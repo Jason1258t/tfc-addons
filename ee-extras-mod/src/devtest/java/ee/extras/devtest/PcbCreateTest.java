@@ -35,6 +35,49 @@ final class PcbCreateTest {
     static BlockPos SECOND_TARGET = BOARD.north(8);
     static BlockPos FLAP_TARGET = BOARD.west(7);
 
+    static CompoundTag namedTopology() {
+        CompoundTag t = PcbTopology.create(3);
+        int[] anchors = {37, 117, 197};
+        String[] names = {"master", "first", "second"};
+        for (int i = 0; i < anchors.length; i++) {
+            int a = anchors[i];
+            PcbTopology.set(t, 0, a, PcbTopology.COMPONENT);
+            PcbModulesTest.call(PcbTopology.class, null, "setPart", t, 0, a, a == 37 ? 54314 : 54313);
+            try {
+                PcbModulesTest.call(Class.forName("ee.extras.pcb.PcbModuleBusNames"), null, "put", t, a, names[i]);
+            } catch (ClassNotFoundException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        for (int cell : new int[]{22, 25, 73, 104, 101, 68}) {
+            PcbTopology.set(t, 0, cell, PcbTopology.TRACE);
+        }
+        for (int y = 1; y <= 12; y++) {
+            PcbTopology.set(t, 0, 16 * y + 3, PcbTopology.BUS);
+        }
+        for (int cell : new int[]{20, 116, 196}) {
+            PcbTopology.set(t, 0, cell, PcbTopology.BUS);
+        }
+        for (int cell : new int[]{102, 120, 150, 182, 200, 230, 136, 216}) {
+            PcbTopology.set(t, 0, cell, PcbTopology.VIA);
+        }
+        for (int x : new int[]{6, 10}) {
+            for (int y = 1; y <= 14; y++) {
+                PcbTopology.set(t, 1, 16 * y + x, PcbTopology.TRACE);
+            }
+        }
+        for (int cell : new int[]{119, 120, 136, 137, 200, 201, 216, 217}) {
+            PcbTopology.set(t, 1, cell, PcbTopology.TRACE);
+        }
+        PcbTopology.set(t, 0, 6, PcbTopology.TERMINAL);
+        PcbTopology.set(t, 1, 6, PcbTopology.VIA);
+        PcbTopology.set(t, 0, 10, PcbTopology.TERMINAL);
+        PcbTopology.set(t, 1, 10, PcbTopology.VIA);
+        PcbModulesTest.call(PcbTopology.class, null, "setEdgeCut", t, 0, 120, 3, true);
+        PcbModulesTest.call(PcbTopology.class, null, "setEdgeCut", t, 1, 120, 3, true);
+        return PcbTopology.normalize(t, 3);
+    }
+
     static void origin(BlockPos origin) {
         BOARD = origin; SUPPLY = BOARD.east(5); DIGITAL = BOARD.east(8);
         ANALOG_TARGET = BOARD.north(5); STATE_TARGET = BOARD.south(5); SECOND_TARGET = BOARD.north(8);
