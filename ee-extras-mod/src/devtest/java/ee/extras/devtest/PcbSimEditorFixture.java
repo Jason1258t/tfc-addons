@@ -9,6 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 /** Два реально скомпилированных модуля 1 кОм + 1 кОм между t0/t1; один — реостат. */
 public final class PcbSimEditorFixture {
     static final int RESISTOR = 7 * 16 + 5, RHEOSTAT = 6 * 16 + 10;
+    static final int NONLINEAR = 7 * 16 + 10;
     static final String VOLTAGE = "U(m" + RHEOSTAT + ")", CURRENT = "I(m" + RHEOSTAT + ")";
     private PcbSimEditorFixture() {}
 
@@ -20,6 +21,26 @@ public final class PcbSimEditorFixture {
         add(tag, RESISTOR, PcbCircuitDevice.Kind.RESISTOR);
         add(tag, RHEOSTAT, PcbCircuitDevice.Kind.RHEOSTAT);
         return tag;
+    }
+
+    /** Два реально скомпилированных модуля 1 кОм + нелинейный (DIODE/LED) между t0/t1. */
+    static CompoundTag nonlinear(boolean led) {
+        var tag = PcbTopology.create(2);
+        for (int x = 0; x <= 15; x++) {
+            PcbTopology.set(tag, 0, 7 * 16 + x, x == 0 || x == 15 ? PcbTopology.TERMINAL : PcbTopology.TRACE);
+        }
+        add(tag, RESISTOR, PcbCircuitDevice.Kind.RESISTOR);
+        add(tag, NONLINEAR, led ? PcbCircuitDevice.Kind.LED : PcbCircuitDevice.Kind.DIODE);
+        return tag;
+    }
+
+    /** Независимый расчёт для всей цепи m122: {напряжение, ток, мощность}. */
+    static double[] expected(boolean led) {
+        double g = 1e-9 / .05 * Math.exp(16) + 1e-11 / (.05 / 8);
+        double cs = g * .8 - 1e-9 * (Math.exp(16) - 1) - 1e-11 / (.05 / 8) * .8;
+        double i = (24 * g - cs) / (1 + (1000 + (led ? 1000 : .01)) * g);
+        double u = 24 - 1000 * i;
+        return new double[]{u, i, u * i};
     }
     private static void add(CompoundTag tag, int anchor, PcbCircuitDevice.Kind kind) {
         try {
