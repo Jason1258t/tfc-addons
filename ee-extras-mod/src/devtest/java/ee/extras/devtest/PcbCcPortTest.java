@@ -114,7 +114,6 @@ public final class PcbCcPortTest {
             CommandSourceStack source = c.getSource();
             ServerLevel level = source.getLevel();
 
-            DevTest.place(level, COMPUTER, ModRegistry.Blocks.COMPUTER_NORMAL.get().defaultBlockState());
             var desktop = level.getBlockEntity(COMPUTER);
             if (!(desktop instanceof ComputerBlockEntity computerBe)) {
                 source.sendSuccess(() -> Component.literal("PCB BOOT FAIL: нет компьютера на " + COMPUTER), false);
@@ -137,31 +136,32 @@ public final class PcbCcPortTest {
     private static String luaScript() {
         return """
                 local p = assert(peripheral.find("cc_port"), "cc_port не найден")
-                p.write("alpha.period", 0, 731)
-                p.write("beta", 0, 1971)
-                assert(p.read("alpha.period", 0) == 731, "alpha.period не прочитан")
-                assert(p.read("beta", 0) == 1971, "beta не прочитана")
-                assert(not pcall(function() p.write("ghost.ram", 0, 1) end), "ghost.ram доступен для записи")
-                assert(not pcall(function() p.write("alpha.left", 0, 1) end), "alpha.left доступен для записи")
-                assert(not pcall(function() p.write("alpha.period", 1, 1) end), "alpha.period индекс 1 доступен для записи")
-                assert(not pcall(function() p.write("alpha.period", 0, 12001) end), "alpha.period значение 12001 доступно для записи")
+                local original = peripheral.getName(p)
+                p.write("alpha", "period", 0, 731)
+                p.write("beta", "period", 0, 1971)
+                assert(p.read("alpha", "period", 0) == 731, "alpha.period не прочитан")
+                assert(p.read("beta", "period", 0) == 1971, "beta не прочитана")
+                assert(not pcall(function() p.write("ram", "[]", 0, 1) end), "ghost.ram доступен для записи")
+                assert(not pcall(function() p.write("alpha", "left", 0, 1) end), "alpha.left доступен для записи")
+                assert(not pcall(function() p.write("alpha", "period", 1, 1) end), "alpha.period индекс 1 доступен для записи")
+                assert(not pcall(function() p.write("alpha", "period", 0, 12001) end), "alpha.period значение 12001 доступно для записи")
                 local f = assert(fs.open("cc-proof", "w"))
                 f.write("NONCE" .. ":ready")
                 f.close()
-                local _, side, name
+                local _, side
                 repeat
-                    _, side, name = os.pullEvent("peripheral_detach")
-                until name == "cc_port"
+                    _, side = os.pullEvent("peripheral_detach")
+                until side == original
                 assert(peripheral.find("cc_port") == nil, "порт всё ещё доступен после отключения")
                 local f = assert(fs.open("cc-proof", "w"))
                 f.write("NONCE" .. ":gone")
                 f.close()
                 repeat
-                    _, side, name = os.pullEvent("peripheral")
-                until name == "cc_port"
+                    _, side = os.pullEvent("peripheral")
+                until side == original
                 p = assert(peripheral.find("cc_port"), "порт не найден после подключения")
-                assert(p.read("alpha.period", 0) == 731, "alpha.period не сохранён после отключения")
-                assert(p.read("beta", 0) == 1971, "beta не сохранена после отключения")
+                assert(p.read("alpha", "period", 0) == 731, "alpha.period не сохранён после отключения")
+                assert(p.read("beta", "period", 0) == 1971, "beta не сохранена после отключения")
                 fs.delete("startup.lua")
                 local f = assert(fs.open("cc-proof", "w"))
                 f.write("NONCE" .. ":back")
