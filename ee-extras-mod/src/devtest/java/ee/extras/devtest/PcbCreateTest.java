@@ -87,6 +87,7 @@ final class PcbCreateTest {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("pcbcreate").requires(source -> source.hasPermission(2));
         root.then(Commands.literal("build").executes(context -> build(context.getSource())));
+        root.then(Commands.literal("named").executes(context -> createNamed(context.getSource())));
         root.then(Commands.literal("supply").then(Commands.argument("volts", DoubleArgumentType.doubleArg(0, 7))
                 .executes(context -> { power(context.getSource().getLevel(), SUPPLY,
                         DoubleArgumentType.getDouble(context, "volts")); return 1; })));
@@ -123,6 +124,29 @@ final class PcbCreateTest {
                 .executes(context -> state(context.getSource(), com.mojang.brigadier.arguments.BoolArgumentType.getBool(context, "value")))));
         root.then(Commands.literal("blank").executes(context -> blank(context.getSource())));
         dispatcher.register(root);
+    }
+
+    static int createNamed(CommandSourceStack source) {
+        var level = source.getLevel();
+        DevTest.place(level, BOARD, Blocks.AIR.defaultBlockState());
+        var topology = namedTopology();
+        DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+        var board = PcbItems.L3_BOARD.toStack();
+        PcbTopology.attach(board, topology);
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        ((PcbCircuitBlock) level.getBlockState(BOARD).getBlock()).setPlacedBy(level, BOARD, level.getBlockState(BOARD), player, board);
+        DevTest.place(level, SUPPLY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+        PcbExtraTest.check(DevTest.spoolWire(player, ee.extras.EeExtras.THIN_SINGLE_SPOOL.toStack(),
+                SUPPLY, 0, BOARD, 1), "земля внешнего источника");
+        PcbExtraTest.check(DevTest.spoolWire(player, ee.extras.EeExtras.THIN_SINGLE_SPOOL.toStack(),
+                SUPPLY, 1, BOARD, 0), "положительный провод");
+        power(level, SUPPLY, 5);
+        link(level, BOARD.north(), Direction.NORTH, ANALOG_TARGET, false);
+        link(level, BOARD.south(), Direction.SOUTH, STATE_TARGET, true);
+        link(level, BOARD.above(), Direction.UP, SECOND_TARGET, false);
+        ((DisplayLinkBlockEntity) level.getBlockEntity(BOARD.above())).getSourceConfig().putInt("Adapter", 1);
+        source.sendSuccess(() -> net.minecraft.network.chat.Component.literal("CREATE NAMED OK"), false);
+        return 1;
     }
 
     static int build(CommandSourceStack source) {
