@@ -12,9 +12,7 @@ import dan200.computercraft.api.peripheral.PeripheralType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
-import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Set;
 
 /** Периферия CC: Tweaked для порта платы EE. Делегирует чтение/запись шинных регистров
  * устройству платы (PcbCircuitDevice). Энергия только на чтение — порт не является
@@ -49,9 +47,8 @@ public final class PcbCcPortPeripheral implements IPeripheral, IDynamicPeriphera
 
     /* ---------- IDynamicPeripheral ---------- */
 
-    /** Компьютеры, к которым в данный момент прикреплён порт (идентификационное множество). */
-    private final Set<IComputerAccess> attached =
-            Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+    /** Компьютеры, к которым в данный момент прикреплён порт с маркерами привязки (идентификационное отображение). */
+    private final IdentityHashMap<IComputerAccess, Object> attached = new IdentityHashMap<>();
 
     @Override
     public String[] getMethodNames() {
@@ -61,7 +58,7 @@ public final class PcbCcPortPeripheral implements IPeripheral, IDynamicPeriphera
     @Override
     public void attach(IComputerAccess computer) {
         synchronized (attached) {
-            attached.add(computer);
+            attached.put(computer, new Object());
         }
     }
 
@@ -100,10 +97,17 @@ public final class PcbCcPortPeripheral implements IPeripheral, IDynamicPeriphera
             throw new LuaException("Неизвестный метод порта (порядковый номер " + ordinal + ")");
         }
 
+        final Object token;
+        synchronized (attached) {
+            token = attached.get(computer);
+            if (token == null) {
+                throw new LuaException("Компьютер не прикреплён к порту платы");
+            }
+        }
         return context.executeMainThreadTask(() -> {
-            // Порт должен быть прикреплён к компьютеру, а блок-сущность — жива и загружена.
+            // Порт должен быть прикреплён к компьютеру с тем же маркером привязки, а блок-сущность — жива и загружена.
             synchronized (attached) {
-                if (!attached.contains(computer)) {
+                if (attached.get(computer) != token) {
                     throw new LuaException("Компьютер не прикреплён к порту платы");
                 }
             }
