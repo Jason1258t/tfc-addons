@@ -1060,14 +1060,6 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         indicatorVoltage = maxIndicatorVoltage;
         BlockState updated = state.setValue(PcbCircuitBlock.LIT, lit).setValue(PcbCircuitBlock.OUTPUT, output);
         if (updated != state) level.setBlockAndUpdate(pos, updated);
-        // При потере питания платы сбрасываем программный вывод адаптеров Create (.value/.text).
-        if (!powered) {
-            for (int i = 0; i < current.parts.size(); i++) {
-                if (current.parts.get(i).kind == Kind.CREATE_INTERFACE && createInterfaces[i] != null) {
-                    createInterfaces[i].clearProgrammatic();
-                }
-            }
-        }
     }
 
     /** Исполнить тик всех процессоров L3 с бюджетом от активных клоков. Возвращает нагрузку процессоров (ватт). */
@@ -1155,6 +1147,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             };
             case L3_STRIP -> l3Strip[part][index];
             case L3_RAM, L3_NVRAM -> "busy".equals(reg) ? (memories[part].busy() ? 1 : 0) : memories[part].read(module, index);
+            case CREATE_INTERFACE -> createInterfaces[part].programmaticValue();
             default -> throw new IllegalArgumentException("Модель модуля не поддерживается CPU: " + entry.kind());
         };
     }
@@ -1190,10 +1183,24 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     default -> throw new IllegalArgumentException("Нет метода дисплея: " + reg);
                 }
             }
+            case CREATE_INTERFACE -> {
+                if (!"value".equals(reg)) throw new IllegalArgumentException("Create интерфейс поддерживает только регистр value: " + module);
+                var adapter = createInterfaces[entry.partIndex()];
+                if (!adapter.powered()) throw new IllegalStateException("Create интерфейс не питется: " + module);
+                adapter.setProgrammaticValue(value);
+            }
             default -> throw new IllegalArgumentException("Модуль только для чтения: " + module);
         }
         deviceSD.setDirty();
         return stall;
+    }
+
+    void writeCpuCreateText(int cpuAnchor, String module, String text) {
+        PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, "text", -1, true);
+        if (entry.kind() != Kind.CREATE_INTERFACE) throw new IllegalArgumentException("Не Create интерфейс: " + module);
+        var adapter = createInterfaces[entry.partIndex()];
+        if (!adapter.powered()) throw new IllegalStateException("Create интерфейс не питется: " + module);
+        adapter.setProgrammaticText(text);
     }
 
     /** Строковый литерал проходит тот же scoped binding и write-only контракт, что число. */
