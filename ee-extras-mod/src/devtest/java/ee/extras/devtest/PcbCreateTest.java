@@ -125,41 +125,35 @@ final class PcbCreateTest {
                     var level = context.getSource().getLevel();
                     var phase = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "phase");
                     var host = new ee.extras.pcb.PcbCpuDevice.HostApiImpl(new ee.extras.pcb.PcbCpuDevice(37, BOARD, level, device(level)));
-                    String actual = null;
+                    final String actual = Component.Serializer.fromJson(text(level, ANALOG_TARGET), level.registryAccess()).getString() + "/" + Component.Serializer.fromJson(text(level, SECOND_TARGET), level.registryAccess()).getString();
                     switch (phase) {
                         case "physical", "cold" -> {
-                            actual = text(level, ANALOG_TARGET) + "/" + text(level, SECOND_TARGET);
-                            PcbExtraTest.check(actual.contains("5.00/0.00"), "physical readback " + actual);
+                            PcbExtraTest.check(actual.equals("5.00/0.00"), "physical readback " + actual);
                             PcbExtraTest.check(host.readReg("first", "value", -1) == 0 && host.readReg("second", "value", -1) == 0, "cold registers zero");
                         }
                         case "write" -> {
                             host.writeReg("first", "value", -1, 12);
                             host.writeText("second", "AB");
-                            actual = text(level, ANALOG_TARGET) + "/" + text(level, SECOND_TARGET);
                         }
                         case "shown" -> {
-                            actual = text(level, ANALOG_TARGET) + "/" + text(level, SECOND_TARGET);
-                            PcbExtraTest.check(actual.contains("12.00/AB"), "shown " + actual);
+                            PcbExtraTest.check(actual.equals("12.00/AB"), "shown " + actual);
                             PcbExtraTest.check(host.readReg("first", "value", -1) == 12 && host.readReg("second", "value", -1) == 0, "shown reads");
                         }
                         case "zero" -> {
                             host.writeReg("first", "value", -1, 0);
-                            actual = text(level, ANALOG_TARGET) + "/" + text(level, SECOND_TARGET);
                         }
                         case "cleared" -> {
-                            actual = text(level, ANALOG_TARGET) + "/" + text(level, SECOND_TARGET);
-                            PcbExtraTest.check(actual.contains("0.00/AB"), "cleared " + actual);
+                            PcbExtraTest.check(actual.equals("0.00/AB"), "cleared " + actual);
                         }
                         case "off" -> {
-                            actual = text(level, ANALOG_TARGET) + "/" + text(level, SECOND_TARGET);
-                            PcbExtraTest.check(!actual.contains("12.00") && !actual.contains("AB"), "off " + actual);
+                            PcbExtraTest.check(actual.equals("/"), "off " + actual);
                             boolean rejected = false;
                             try { host.writeReg("first", "value", -1, 5); } catch (IllegalStateException e) { rejected = true; }
                             PcbExtraTest.check(rejected, "off rejects value write");
                         }
                         default -> throw new IllegalArgumentException("unknown phase " + phase);
                     }
-                    System.out.println("CREATE PROOF OK " + phase + " " + actual);
+                    context.getSource().sendSuccess(() -> Component.literal("CREATE PROOF OK " + phase + " " + actual), false);
                     return 1;
                 })));
         root.then(Commands.literal("state").then(Commands.argument("value", com.mojang.brigadier.arguments.BoolArgumentType.bool())
