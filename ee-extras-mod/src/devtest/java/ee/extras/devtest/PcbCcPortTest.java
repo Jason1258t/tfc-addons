@@ -137,7 +137,8 @@ public final class PcbCcPortTest {
             ServerLevel level = source.getLevel();
             String phase = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "phase");
 
-            boolean skipFile = "cold".equals(phase);
+            if (!Set.of("ready","gone","back","cold","off").contains(phase)) return 0;
+            boolean skipFile = "cold".equals(phase) || "off".equals(phase);
             if (!skipFile) {
                 var desktop = level.getBlockEntity(COMPUTER);
                 if (!(desktop instanceof ComputerBlockEntity computerBe)) {
@@ -168,7 +169,8 @@ public final class PcbCcPortTest {
                 }
                 port.refreshDevice(level, PORT);
                 var dev = port.device();
-                if (dev == null || dev.isOff()) {
+                if (dev == null) return 0;
+                if ("off".equals(phase)) {
                     try {
                         dev.ccRead("alpha", "period", 0);
                         source.sendSuccess(() -> Component.literal("CC PROOF FAIL: чтение должно бросать IllegalStateException"), false);
