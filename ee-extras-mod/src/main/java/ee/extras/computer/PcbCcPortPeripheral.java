@@ -4,9 +4,17 @@ import dan200.computercraft.api.lua.ILuaContext;
 import dan200.computercraft.api.lua.IArguments;
 import dan200.computercraft.api.lua.LuaException;
 import dan200.computercraft.api.lua.MethodResult;
+import dan200.computercraft.api.peripheral.IComputerAccess;
 import dan200.computercraft.api.peripheral.IDynamicPeripheral;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.api.peripheral.PeripheralType;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 /** Периферия CC: Tweaked для порта платы EE. Делегирует чтение/запись шинных регистров
  * устройству платы (PcbCircuitDevice). Энергия только на чтение — порт не является
@@ -34,49 +42,89 @@ public final class PcbCcPortPeripheral implements IPeripheral, IDynamicPeriphera
         if (other == this) return true;
         if (other == null) return false;
         if (other instanceof PcbCcPortPeripheral p) {
-            return java.util.Objects.equals(p.be.pcbPos, be.pcbPos);
+            return p.be == be;
         }
         return false;
     }
 
     /* ---------- IDynamicPeripheral ---------- */
 
+    /** Компьютеры, к которым в данный момент прикреплён порт (идентификационное множество). */
+    private final Set<IComputerAccess> attached =
+            Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+
     @Override
     public String[] getMethodNames() {
-        return METHODS;
+        return METHODS.clone();
     }
 
     @Override
-    public MethodResult callMethod(dan200.computercraft.api.peripheral.IComputerAccess computer,
-            ILuaContext context, int ordinal, IArguments args) throws LuaException {
-        String method = args.getString(0);
-        if ("read".equals(method)) {
-            String module = args.getString(1);
-            String reg = args.getString(2);
-            int index = args.getInt(3);
-            return MethodResult.of(readBus(module, reg, index));
+    public void attach(IComputerAccess computer) {
+        synchronized (attached) {
+            attached.add(computer);
         }
-        if ("write".equals(method)) {
-            String module = args.getString(1);
-            String reg = args.getString(2);
-            int index = args.getInt(3);
-            int value = args.getInt(4);
-            writeBus(module, reg, index, value);
-            return MethodResult.of();
-        }
-        throw new LuaException("Неизвестный метод порта: " + method);
     }
 
-    /* ---------- Шина (делегирование в устройство платы) ---------- */
-
-    private int readBus(String module, String reg, int index) {
-        if (be == null || be.device == null) return 0;
-        // Память данных — только именованный модуль платы под питанием (общего массива нет).
-        return be.device.readBusRegByName(module, reg, index);
+    @Override
+    public void detach(IComputerAccess computer) {
+        synchronized (attached) {
+            attached.remove(computer);
+        }
     }
 
-    private void writeBus(String module, String reg, int index, int value) {
-        if (be == null || be.device == null) return;
-        be.device.writeBusRegByName(module, reg, index, value);
+    @Override
+    public MethodResult callMethod(IComputerAccess computer, ILuaContext context, int ordinal, IArguments args)
+            throws LuaException {
+        // Аргументы копируются до передачи задачи в основной поток VM.
+        final String module;
+        final String reg;
+        final int index;
+        final int value;
+        if (ordinal == 0) {
+            if (args.count() != 3) {
+                throw new LuaException("Неверное число аргументов метода read: " + args.count());
+            }
+            module = args.getString(0);
+            reg = args.getString(1);
+            index = args.getInt(2);
+            value = 0;
+        } else if (ordinal == 1) {
+            if (args.count() != 4) {
+                throw new LuaException("Неверное число аргументов метода write: " + args.count());
+            }
+            module = args.getString(0);
+            reg = args.getString(1);
+            index = args.getInt(2);
+            value = args.getInt(3);
+        } else {
+            throw new LuaException("Неизвестный метод порта (порядковый номер " + ordinal + ")");
+        }
+
+        return context.executeMainThreadTask(() -> {
+            // Порт должен быть прикреплён к компьютеру, а блок-сущность — жива и загружена.
+            synchronized (attached) {
+                if (!attached.contains(computer)) {
+                    throw new LuaException("Компьютер не прикреплён к порту платы");
+                }
+            }
+            final Level level = be.getLevel();
+            final BlockPos pos = be.getBlockPos();
+            if (level == null || be.isRemoved() || !level.isLoaded(pos) || level.getBlockEntity(pos) != be) {
+                throw new LuaException("Блок-сущность порта выгружена или не загружена");
+            }
+            try {
+                be.refreshDevice(level, pos);
+                if (be.device == null) {
+                    throw new LuaException("Порт не подключён к устройству платы");
+                }
+                if (ordinal == 0) {
+                    return new Object[]{be.device.ccRead(module, reg, index)};
+                }
+                be.device.ccWrite(module, reg, index, value);
+                return new Object[0];
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                throw new LuaException("Ошибка доступа к шине платы: " + e.getMessage());
+            }
+        });
     }
 }
