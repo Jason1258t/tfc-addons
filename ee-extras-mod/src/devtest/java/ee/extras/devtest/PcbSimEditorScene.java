@@ -63,6 +63,46 @@ final class PcbSimEditorScene {
         scene.until("имя снова в clientLibraryNames", 600, () -> java.util.List.of("line1201").equals(field(screen().getMenu(), "clientLibraryNames")));
     }
 
+    private static void library(Scene scene) {
+        reopenLibrary(scene);
+        scene.client("открыть Пробу", () -> screen().keyPressed(GLFW.GLFW_KEY_P, 0, 0));
+        scene.until("сессия Пробы подтверждена пакетом", 600, () -> state() != null && state().running() && state().budget() == 50_000);
+        tickAndProbe(scene);
+        scene.client("вставить запись библиотеки с наложением", () -> PacketDistributor.sendToServer(new PcbEditorPackets.LibraryLoad(screen().getMenu().containerId, "line1201", 113)));
+        scene.until("клиентское меню зафиксировало статус наложения", 600, () -> screen().getMenu().status() != 0);
+        scene.client("проверить совпадение на клиенте", () -> scene.check("клиент: совпадение после наложения", matches()));
+        scene.server("проверить сессию и исходную топологию на сервере", c -> {
+            var menu = (PcbEditorMenu) c.player().containerMenu;
+            var entry = table(c.level()).getLibraryEntry("line1201");
+            scene.check("сервер: сессия симуляции жива", menu.sim() != null);
+            scene.check("сервер: исходная топология записи равна текущей", entry.topology().equals(table(c.level()).topology()));
+        });
+        scene.client("вставить запись библиотеки в ячейку 36", () -> PacketDistributor.sendToServer(new PcbEditorPackets.LibraryLoad(screen().getMenu().containerId, "line1201", 36)));
+        scene.until("сессия остановлена без ошибки", 600, () -> state() != null && !state().running() && state().label().isEmpty() && state().budget() == 0);
+        scene.server("проверить остановку сессии и вставленные следы", c -> {
+            var menu = (PcbEditorMenu) c.player().containerMenu;
+            scene.check("сервер: сессия симуляции удалена", menu.sim() == null);
+            var top = table(c.level()).topology();
+            scene.check("сервер: ячейка 36 — след", PcbTopology.get(top, 0, 36) == PcbTopology.TRACE);
+            scene.check("сервер: ячейка 37 — след", PcbTopology.get(top, 0, 37) == PcbTopology.TRACE);
+            scene.check("сервер: ячейка 38 — след", PcbTopology.get(top, 0, 38) == PcbTopology.TRACE);
+        });
+        scene.client("запустить симуляцию снова", () -> PacketDistributor.sendToServer(new PcbEditorPackets.SimStart(screen().getMenu().containerId)));
+        tickAndProbe(scene);
+        scene.client("удалить запись библиотеки и запросить список", () -> {
+            var menu = screen().getMenu();
+            PacketDistributor.sendToServer(new PcbEditorPackets.LibraryDelete(menu.containerId, "line1201"));
+            PacketDistributor.sendToServer(new PcbEditorPackets.LibraryList(menu.containerId));
+        });
+        scene.until("список библиотеки на клиенте пуст", 600, () -> java.util.List.of().equals(field(screen().getMenu(), "clientLibraryNames")));
+    }
+
+    private static void tickAndProbe(Scene scene) {
+        scene.client("один тик симуляции", () -> PacketDistributor.sendToServer(new PcbEditorPackets.SimTick(screen().getMenu().containerId, 1)));
+        scene.until("бюджет EE после тика = 15952", 600, () -> state() != null && state().running() && state().budget() == 15_952);
+        probe(scene, "P(m122)", PcbSimEditorFixture.expected(true)[2], null);
+    }
+
     static void start() {
         final Scene scene = new Scene("pcb-sim-editor").area(16, 10).gui(true);
         NeoForge.EVENT_BUS.addListener(PcbSimEditorScene::frame);
