@@ -3272,6 +3272,7 @@
           "name": "resume",
           "kind": "server",
           "world": "power",
+          "save": true,
           "timeout": 600,
           "cmd": ["sleep 15", "pcbmemory resume-check", "sleep 2", "pcbmemory resume-rate", "sleep 2",
                   "pcbmemory readback-check", "pcbmemory counter", "sleep 4", "pcbmemory reinstall-check",
@@ -3316,7 +3317,83 @@
         "expect": ["MEM_L3_SENSOR_PLACED", "MEM_L3_SENSOR_HEAT_LIGHT cold-dark", "MEM_L3_SENSOR_HEAT_LIGHT hot-bright", "MEM_L3_SENSOR_ROTATION rpm=128.0", "MEM_L3_SENSOR_ROTATION rpm=-128.0"]
       }]
     },
-    "pcb-cc-port": {"note":"#1202 CC hot-plug and Create L3 Display Link","steps":[{"name":"build","kind":"server","levelType":"minecraft:flat","cmd":["forceload add 0 0 15 15","forceload add 224 224 272 272","sleep 4","pcbccport","pcbcreate named","sleep 7","pcbboot","sleep 8","pcbproof ready","pcbcreate proof physical","pcbcreate proof write","setblock 11 -59 5 minecraft:air","sleep 5","pcbproof gone","pcbcreate proof shown","pcbcreate proof zero","setblock 11 -59 5 ee_extras:pcb_cc_port[facing=north]","sleep 5","pcbproof back","pcbcreate proof cleared","setblock 11 -59 3 minecraft:air","pcbcreate supply 0","sleep 5","pcbproof off","pcbcreate proof off","setblock 11 -59 3 minecraft:redstone_block","pcbcreate supply 5","sleep 5","pcbcreate proof physical","pcbcreate proof write","sleep 5","pcbcreate proof shown"],"failFast":true,"expect":["CC SETUP OK","CC PROOF OK ready","CC PROOF OK gone","CC PROOF OK back","CC PROOF OK off","CREATE NAMED OK","CREATE PROOF OK physical","CREATE PROOF OK shown","CREATE PROOF OK cleared","CREATE PROOF OK off","PCB BOOT OK","CREATE PROOF OK write","CREATE PROOF OK zero","CREATE PROOF OK off[\\s\\S]*CREATE PROOF OK physical[\\s\\S]*CREATE PROOF OK write[\\s\\S]*CREATE PROOF OK shown"],"save":true},{"name":"restart","kind":"server","world":"build","cmd":["sleep 8","pcbproof cold","pcbcreate proof cold"],"failFast":true,"expect":["CC PROOF OK cold","CREATE PROOF OK cold"]}]},
+    "pcb-cc-port": {
+      "note": "#1202 CC hot-plug and Create L3 Display Link",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "forceload add 0 0 15 15",
+            "forceload add 224 224 272 272",
+            "sleep 4",
+            "pcbccport",
+            "pcbcreate named",
+            "sleep 7",
+            "pcbboot",
+            "sleep 8",
+            "pcbproof ready",
+            "pcbcreate proof physical",
+            "pcbcreate proof write",
+            "setblock 11 -59 5 minecraft:air",
+            "sleep 5",
+            "pcbproof gone",
+            "pcbcreate proof shown",
+            "pcbcreate proof zero",
+            "setblock 11 -59 5 ee_extras:pcb_cc_port[facing=north]",
+            "sleep 5",
+            "pcbproof back",
+            "pcbcreate proof cleared",
+            "setblock 11 -59 3 minecraft:air",
+            "pcbcreate supply 0",
+            "sleep 5",
+            "pcbproof off",
+            "pcbcreate proof off",
+            "setblock 11 -59 3 minecraft:redstone_block",
+            "pcbcreate supply 5",
+            "sleep 5",
+            "pcbcreate proof physical",
+            "pcbcreate proof write",
+            "sleep 5",
+            "pcbcreate proof shown"
+          ],
+          "failFast": true,
+          "expect": [
+            "CC SETUP OK",
+            "CC PROOF OK ready",
+            "CC PROOF OK gone",
+            "CC PROOF OK back",
+            "CC PROOF OK off",
+            "CREATE NAMED OK",
+            "CREATE PROOF OK physical",
+            "CREATE PROOF OK shown",
+            "CREATE PROOF OK cleared",
+            "CREATE PROOF OK off",
+            "PCB BOOT OK",
+            "CREATE PROOF OK write",
+            "CREATE PROOF OK zero",
+            "CREATE PROOF OK off[\\s\\S]*CREATE PROOF OK physical[\\s\\S]*CREATE PROOF OK write[\\s\\S]*CREATE PROOF OK shown"
+          ],
+          "save": true
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "sleep 8",
+            "pcbproof cold",
+            "pcbcreate proof cold"
+          ],
+          "failFast": true,
+          "expect": [
+            "CC PROOF OK cold",
+            "CREATE PROOF OK cold"
+          ]
+        }
+      ]
+    },
     "pcb-l3-recovery-compiled-strip": {
       "note": "#1039: регистры полосы через реальную скомпилированную привязку L3 в отдельном мире",
       "steps": [
