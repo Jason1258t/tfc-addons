@@ -37,7 +37,7 @@ public final class PcbCcPortRegistration {
 
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(PeripheralCapability.get(), PCB_CC_PORT_BE.get(),
-                (be, side) -> be == null ? null : ((PcbCcPortBlockEntity) be).peripheral));
+                (be, side) -> be == null ? null : ((PcbCcPortBlockEntity) be).peripheral);
     }
 
     public static void addToTab(BuildCreativeModeTabContentsEvent event) {
