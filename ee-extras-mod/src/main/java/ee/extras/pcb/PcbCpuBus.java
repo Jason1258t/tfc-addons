@@ -20,7 +20,12 @@ final class PcbCpuBus {
     private final ModuleContract contract = new ModuleContract();
 
     PcbCpuBus(List<Part> parts, List<PcbWiring.BusBinding> bindings, int cpuAnchor) {
-        Part cpu = parts.stream().filter(p -> p.kind() == Kind.L3_CPU && p.moduleIndex() == cpuAnchor).findFirst().orElse(null);
+        this(parts, bindings, cpuAnchor, Kind.L3_CPU);
+    }
+
+    PcbCpuBus(List<Part> parts, List<PcbWiring.BusBinding> bindings, int cpuAnchor, Kind master) {
+        if (master != Kind.L3_CPU && master != Kind.L3_CC_PORT) throw new IllegalArgumentException("Мастер шины CPU: только L3_CPU или L3_CC_PORT");
+        Part cpu = parts.stream().filter(p -> p.kind() == master && p.moduleIndex() == cpuAnchor).findFirst().orElse(null);
         if (cpu == null || cpu.a() < 0) return;
         int cpuIndex = parts.indexOf(cpu);
         if (bindings.stream().noneMatch(b -> b.moduleIndex() == cpuIndex && b.address() >= 0)) return;

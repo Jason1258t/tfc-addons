@@ -1101,6 +1101,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     int readCpuBusReg(int cpuAnchor, String module, String reg, int index) {
         PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, reg, index, false);
+        return readResolved(entry, module, reg, index);
+    }
+
+    private int readResolved(PcbCpuBus.Entry entry, String module, String reg, int index) {
         // Эти массивы заполняются по якорю топологии; позиции и полоса — по индексу части.
         int anchor = entry.anchor(), part = entry.partIndex();
         return switch (entry.kind()) {
@@ -1123,6 +1127,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     /** Возвращает число тиков, которое шина держит процессор после записи (цикл записи NVRAM). */
     int writeCpuBusReg(int cpuAnchor, String module, String reg, int index, int value) {
         PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, reg, index, true);
+        return writeResolved(entry, module, reg, index, value);
+    }
+
+    private int writeResolved(PcbCpuBus.Entry entry, String module, String reg, int index, int value) {
         int stall = 0;
         switch (entry.kind()) {
             case L3_TIMER -> {
