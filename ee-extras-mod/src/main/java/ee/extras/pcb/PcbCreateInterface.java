@@ -18,8 +18,10 @@ final class PcbCreateInterface {
     private double analog;
     private double digital;
     private double watts;
-    /** Программное число, записанное процессором L3 (.value). 0 — не задано, используется электрическое значение. */
+    /** Программное число, записанное процессором L3 (.value). */
     private int programmaticValue;
+    /** Флаг: число задано явно, включая ноль (отличается от состояния "не задано"). */
+    private boolean programmaticValueSet;
     /** Программный текст, записанный процессором L3 (.text). null — не задано, используется электрическое значение. */
     private String programmaticText;
 
@@ -71,10 +73,13 @@ final class PcbCreateInterface {
             digital /= positive.length;
             watts /= positive.length;
         }
-        if (!powered) high = false;
-        else if (programmaticText == null && programmaticValue == 0) {
-            if (digital >= supply * .6) high = true;
-            else if (digital <= supply * .4) high = false;
+        if (!powered) {
+            high = false;
+            clearProgrammatic();
+        } else if (digital >= supply * .6) {
+            high = true;
+        } else if (digital <= supply * .4) {
+            high = false;
         }
         return new PcbBridgeRectifier.Measurement(watts, maxVoltage, maxCurrent);
     }
@@ -84,28 +89,53 @@ final class PcbCreateInterface {
     }
 
     boolean powered() { return powered; }
-    boolean high() { return powered && (programmaticText != null || programmaticValue != 0 || high); }
-    double analog() { return programmaticValue != 0 ? programmaticValue : analog; }
-    String text() { return programmaticText; }
+    boolean high() {
+        if (!powered) return false;
+        if (programmaticValueSet) return programmaticValue > 0;
+        if (programmaticText != null && !programmaticText.isEmpty()) return true;
+        return high;
+    }
+    double analog() {
+        if (!powered) return 0;
+        return programmaticValueSet ? programmaticValue : analog;
+    }
+    String text() {
+        if (!powered) return null;
+        return programmaticText;
+    }
 
     void setProgrammaticValue(int value) {
+        if (!powered) return;
         this.programmaticValue = value;
-        if (value != 0) high = value > 0;
+        this.programmaticValueSet = true;
+        this.programmaticText = null;
     }
 
     void setProgrammaticText(String text) {
+        if (!powered) return;
         this.programmaticText = text;
-        if (text != null && !text.isEmpty()) high = true;
+        this.programmaticValue = 0;
+        this.programmaticValueSet = false;
     }
 
     void clearProgrammatic() {
         programmaticValue = 0;
+        programmaticValueSet = false;
         programmaticText = null;
     }
 
+    /** Командованное числовое значение или 0, если не задано. */
+    int programmaticValue() {
+        return programmaticValueSet ? programmaticValue : 0;
+    }
+
     void read(CompoundTag tag) {
-        powered = tag.getBoolean("Powered");
-        high = tag.getBoolean("High");
+        // Состояние питания и программные переопределения не восстанавливаются из NBT:
+        // они устанавливаются только fresh измерением EE, чтобы не сообщать устаревшее состояние.
+        // Legacy-поля измерений сохраняются для совместимости.
+        powered = false;
+        high = false;
+        clearProgrammatic();
         supply = tag.getDouble("Supply");
         analog = tag.getDouble("Analog");
         digital = tag.getDouble("Digital");
@@ -122,11 +152,11 @@ final class PcbCreateInterface {
     }
 
     String status() {
-        double showValue = programmaticValue != 0 ? programmaticValue : analog;
+        double showValue = programmaticValueSet ? programmaticValue : analog;
         String showText = programmaticText != null ? programmaticText : "";
         return String.format(java.util.Locale.ROOT, "Create · %.3f В · А %.3f В · Л %s · %s%s%s",
-                supply, showValue, high ? "1" : "0", powered ? "работает" : "нет питания",
+                supply, showValue, high() ? "1" : "0", powered ? "работает" : "нет питания",
                 showText.isEmpty() ? "" : " · текст: " + showText,
-                programmaticValue != 0 ? "" : "");
+                "");
     }
 }
