@@ -277,6 +277,9 @@ public final class Vm {
     }
 
     private void storeTextField(String fieldName, int line) throws VmError {
+        if (!"text".equals(fieldName)) {
+            throw new VmError("Строка допустима только для поля text", line);
+        }
         int stringIndex = pop(line);
         int obj = pop(line);
         if (!state.isModuleMarker(obj)) {
