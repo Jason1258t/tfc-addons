@@ -1097,24 +1097,24 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     // Новый CPU-путь: по реальной привязке данной сети и Kind. Прямые readBusReg/writeBusReg ниже
     // сохраняют прежний внешний контракт и ранее принятые devtest; это отдельный адресный API VM.
-    private int ccCallTime;
+    private long ccCallTime;
     private int ccCallCount;
 
     public int ccRead(String module, String reg, int index) {
-        if (index == 0) index = -1;
+        if (index == 0 && !"[]".equals(reg) && !"cursor".equals(reg)) index = -1;
         PcbCpuBus.Entry entry = ccBus().resolve(module, reg, index, false);
         return readResolved(entry, module, reg, index);
     }
 
     public void ccWrite(String module, String reg, int index, int value) {
-        if (index == 0) index = -1;
+        if (index == 0 && !"[]".equals(reg) && !"cursor".equals(reg)) index = -1;
         PcbCpuBus.Entry entry = ccBus().resolve(module, reg, index, true);
         writeResolved(entry, module, reg, index, value);
     }
 
     private PcbCpuBus ccBus() {
         if (!powered || burnt) throw new IllegalStateException("CC bus unavailable");
-        int time = level.getGameTime();
+        long time = level.getGameTime();
         if (ccCallTime != time) {
             ccCallTime = time;
             ccCallCount = 0;
