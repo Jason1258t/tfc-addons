@@ -406,9 +406,6 @@ public final class PcbCpuDevice {
         public int readReg(String module, String reg, int index) {
             if (module == null) throw new IllegalArgumentException("Нет имени модуля");
             if (cpu.onBus(module)) return cpu.device.readCpuBusReg(cpu.moduleIndex, module, reg, index);
-            if ("create".equals(module) && "value".equals(reg)) {
-                return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
-            }
             throw new IllegalArgumentException("Модуль недоступен на шине CPU: " + module);
         }
 
@@ -416,19 +413,13 @@ public final class PcbCpuDevice {
         public int writeReg(String module, String reg, int index, int value) {
             if (module == null) throw new IllegalArgumentException("Нет имени модуля");
             if (cpu.onBus(module)) return cpu.device.writeCpuBusReg(cpu.moduleIndex, module, reg, index, value);
-            if ("create".equals(module) && "value".equals(reg)) {
-                cpu.device.writeBusReg(module, reg, index, value);
-                return 0;
-            }
             throw new IllegalArgumentException("Модуль недоступен на шине CPU: " + module);
         }
 
         @Override
         public void writeText(String module, String text) {
             if (module == null || text == null) return;
-            if ("create".equals(module)) {
-                cpu.device.writeBusText(module, text);
-            }
+            cpu.device.writeCpuCreateText(cpu.moduleIndex, module, text);
         }
 
         @Override
