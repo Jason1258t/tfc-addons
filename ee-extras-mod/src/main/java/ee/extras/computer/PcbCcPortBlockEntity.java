@@ -23,6 +23,8 @@ public final class PcbCcPortBlockEntity extends BlockEntity {
     BlockPos pcbPos;
     /** Кэшированное устройство платы (обновляется при загрузке/смене chunk). */
     PcbCircuitDevice device;
+    /** Периферия CC: Tweaked для этого порта. */
+    final PcbCcPortPeripheral peripheral = new PcbCcPortPeripheral(this);
     /** Только чтение энергии: порт не является источником или приёмником энергии. */
     private final EnergyStorage energy = new EnergyStorage(0) {
         @Override
