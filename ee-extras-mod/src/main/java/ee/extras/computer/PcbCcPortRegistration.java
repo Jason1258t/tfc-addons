@@ -33,7 +33,6 @@ public final class PcbCcPortRegistration {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
-        PcbCcPortBlock.BE_TYPE = PCB_CC_PORT_BE.get();
     }
 
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
