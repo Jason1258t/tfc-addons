@@ -51,7 +51,16 @@ final class PcbBusBindingsNbt {
                     || PcbModules.ALL[part.moduleType()].busPin() < 0) return List.of();
             // The old Create representation lacks its bus node. Retain its exact stored binding,
             // but do not infer a network or change the legacy adapter's interface.
-            if (part.kind() != Kind.CREATE_INTERFACE) {
+            if (part.kind() == Kind.CREATE_INTERFACE) {
+                int[] pins = part.pins();
+                if (pins.length == 0) {
+                    // legacy unscoped Create binding retained without a network
+                } else if (pins.length > 1 || pins[0] < 0
+                        || !names.computeIfAbsent(pins[0], k -> new HashSet<>()).add(name)
+                        || !addresses.computeIfAbsent(pins[0], k -> new HashSet<>()).add(address)) {
+                    return List.of();
+                }
+            } else {
                 int net = part.kind().l3Sensor() ? part.coilA() : part.a();
                 if (net < 0 || !names.computeIfAbsent(net, k -> new HashSet<>()).add(name)
                         || !addresses.computeIfAbsent(net,k -> new HashSet<>()).add(address)) return List.of();

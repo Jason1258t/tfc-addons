@@ -37,7 +37,14 @@ final class PcbCpuBus {
             if (i < 0 || i >= parts.size() || binding.address() < 0 || !PcbModuleBusNames.valid(name)) continue;
             Part p = parts.get(i);
             // У сенсоров compileAll переносит вывод Ш в coilA для электрической модели.
-            int busNode = p.kind().l3Sensor() ? p.coilA() : p.a();
+            int busNode;
+            if (p.kind() == Kind.CREATE_INTERFACE) {
+                int[] pins = p.pins();
+                if (pins.length != 1) continue;
+                busNode = pins[0];
+            } else {
+                busNode = p.kind().l3Sensor() ? p.coilA() : p.a();
+            }
             if (busNode != cpuNode || p.moduleIndex() < 0 || p.moduleIndex() >= PcbTopology.CELLS * PcbTopology.MAX_LAYERS) continue;
             ModuleContract.ModuleDef def = definition(name, p.kind());
             if (def == null) continue;
@@ -77,6 +84,10 @@ final class PcbCpuBus {
                 def.addRegister("print", ModuleContract.Access.WRITE, false);
                 def.addRegister("clear", ModuleContract.Access.WRITE, false);
                 def.addRegister("cursor", ModuleContract.Access.WRITE, false);
+            }
+            case CREATE_INTERFACE -> {
+                def.addRegister("value", ModuleContract.Access.READ_WRITE, false);
+                def.addRegister("text", ModuleContract.Access.WRITE, false);
             }
             default -> { return null; }
         }
