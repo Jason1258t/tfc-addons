@@ -1097,6 +1097,41 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     // Новый CPU-путь: по реальной привязке данной сети и Kind. Прямые readBusReg/writeBusReg ниже
     // сохраняют прежний внешний контракт и ранее принятые devtest; это отдельный адресный API VM.
+    private int ccCallTime;
+    private int ccCallCount;
+
+    public int ccRead(String module, String reg, int index) {
+        if (index == 0) index = -1;
+        PcbCpuBus.Entry entry = ccBus().resolve(module, reg, index, false);
+        return readResolved(entry, module, reg, index);
+    }
+
+    public void ccWrite(String module, String reg, int index, int value) {
+        if (index == 0) index = -1;
+        PcbCpuBus.Entry entry = ccBus().resolve(module, reg, index, true);
+        writeResolved(entry, module, reg, index, value);
+    }
+
+    private PcbCpuBus ccBus() {
+        if (!powered || burnt) throw new IllegalStateException("CC bus unavailable");
+        int time = level.getGameTime();
+        if (ccCallTime != time) {
+            ccCallTime = time;
+            ccCallCount = 0;
+        }
+        if (++ccCallCount > 64) throw new IllegalStateException("CC bus call limit exceeded");
+        int portCount = 0;
+        PcbCpuBus bus = null;
+        for (Part p : circuit.parts) {
+            if (p.kind() == Kind.L3_CC_PORT) {
+                portCount++;
+                bus = new PcbCpuBus(circuit.parts, busBindings, p.moduleIndex(), Kind.L3_CC_PORT);
+            }
+        }
+        if (portCount != 1) throw new IllegalStateException("Expected exactly one L3_CC_PORT");
+        return bus;
+    }
+
     PcbCpuBus cpuBus(int cpuAnchor) { return new PcbCpuBus(circuit.parts, busBindings, cpuAnchor); }
 
     int readCpuBusReg(int cpuAnchor, String module, String reg, int index) {
