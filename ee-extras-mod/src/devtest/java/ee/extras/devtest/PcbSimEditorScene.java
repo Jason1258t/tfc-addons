@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 import tfc.stand.scene.Scene;
 
@@ -115,6 +116,50 @@ final class PcbSimEditorScene {
         scene.start();
     }
 
+    private static void nonlinear(Scene scene, boolean led) {
+        scene.server(led ? "открыть настоящий чертёжный стол с нелинейным LED" : "открыть настоящий чертёжный стол с нелинейным диодом", c -> {
+            editor = c.at(led ? 3 : 0, 1, 3);
+            DevTest.place(c.level(), editor, PcbItems.EDITOR_BLOCK.get().defaultBlockState());
+            var table = table(c.level());
+            var design = PcbItems.PCB_DESIGN.toStack();
+            PcbTopology.attach(design, PcbSimEditorFixture.nonlinear(led));
+            table.setItem(0, design); table.loadDesign();
+            c.player().teleportTo(c.level(), editor.getX() + .5, editor.getY(), editor.getZ() + .5, 180, 20);
+            table.open(c.player());
+        });
+        scene.until("открыт клиентский PcbEditorScreen", 600, () -> Minecraft.getInstance().screen instanceof PcbEditorScreen);
+        scene.server("зафиксировать неизменяемые чертёж, предметы и соседние блоки", c -> {
+            tableBefore = table(c.level()).saveWithoutMetadata(c.level().registryAccess()).copy();
+            inventoryBefore = c.player().getInventory().save(new ListTag()).copy();
+            blocksBefore = blocks(c.level());
+            scene.check("серверное меню редактора открыто", c.player().containerMenu instanceof PcbEditorMenu);
+        });
+        scene.client("реальное действие P: открыть Пробу", () -> {
+            if (!screen().keyPressed(GLFW.GLFW_KEY_P, 0, 0)) throw new IllegalStateException("Не работает P");
+        });
+        scene.until("серверная сессия Пробы подтверждена пакетом", 600, () -> state() != null && state().running() && state().budget() == 50_000);
+        scene.client("ровно один настоящий тик симуляции без кнопки Шага", () -> {
+            PacketDistributor.sendToServer(new PcbEditorPackets.SimTick(screen().getMenu().containerId, 1));
+        });
+        scene.until("успешный тик: бюджет EE = 15952", 600, () -> state() != null && state().running() && state().error().isEmpty() && state().budget() == 15_952);
+        final double[] ref = PcbSimEditorFixture.expected(led);
+        probe(scene, "U(m122)", ref[0], null);
+        probe(scene, "I(m122)", ref[1], null);
+        probe(scene, "P(m122)", ref[2], led ? "led-power" : "diode-power");
+        scene.server("серверные U, I и P нелинейной цепи сверены, предметы и блоки не изменились", c -> {
+            var sim = ((PcbEditorMenu)c.player().containerMenu).sim();
+            scene.check("сервер: U(m122) = " + ref[0] + " В", sim != null && near(sim.readProbe("U(m122)").voltage(), ref[0]));
+            scene.check("сервер: I(m122) = " + ref[1] + " А", sim != null && near(sim.readProbe("I(m122)").current(), ref[1]));
+            scene.check("сервер: P(m122) = " + ref[2] + " Вт", sim != null && near(sim.readProbe("P(m122)").power(), ref[2]));
+            assertUnchanged(scene, c.level(), c.player());
+        });
+    }
+
+    private static void closeEditor(Scene scene) {
+        scene.client("закрыть настоящий экран редактора", () -> screen().onClose());
+        scene.until("экран закрыт", 600, () -> Minecraft.getInstance().screen == null);
+    }
+
     private static void probe(Scene scene, String label, double result, String shot) {
         scene.client("ввести пробник и нажать Измерить: "+label, () -> {
             expectedLabel = label; expectedValue = result; rendered = 0; waitingReset = false;
@@ -138,9 +183,9 @@ final class PcbSimEditorScene {
         boolean mode = Boolean.TRUE.equals(field(screen(),"simMode"));
         if (waitingReset) return !mode && !st.running() && st.label().isEmpty() && st.error().isEmpty() && st.budget()==0;
         if (!mode || expectedLabel == null || !expectedLabel.equals(st.label()) || !st.error().isEmpty()) return false;
-        String unit = expectedLabel.startsWith("I(") ? "А" : "В";
+        String unit = expectedLabel.startsWith("I(") ? "А" : expectedLabel.startsWith("P(") ? "Вт" : "В";
         if (!unit.equals(st.unit())) return false;
-        double value = "А".equals(unit) ? st.current() : st.voltage();
+        double value = "А".equals(unit) ? st.current() : "Вт".equals(unit) ? st.power() : st.voltage();
         return near(value, expectedValue);
     }
     private static boolean near(double value, double expected) { return Double.isFinite(value) && Math.abs(value-expected)<1e-6; }
