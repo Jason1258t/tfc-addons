@@ -25,6 +25,7 @@ sourceSets {
             java.exclude '**/computer/PcbCcPortBlock.java'
             java.exclude '**/computer/PcbCcPortBlockEntity.java'
             java.exclude '**/computer/PcbCcPortRegistration.java'
+            java.exclude '**/computer/PcbCcPortPeripheral.java'
         }
         // Thermometer требует официальный TFC (net.dries007.tfc), а в сборке используется TFC-Real-World
         // который не содержит нужных классов. Исключаем термометр всегда для локальной сборки.
@@ -39,6 +40,7 @@ sourceSets {
         if (!hasComputerCraft) {
             java.exclude '**/ComputerCraftTest.java'
             java.exclude '**/ComputerPowerTest.java'
+            java.exclude '**/PcbCcPortTest.java'
         }
         // ThermometerTest требует официальный TFC
         java.exclude '**/ThermometerTest.java'
