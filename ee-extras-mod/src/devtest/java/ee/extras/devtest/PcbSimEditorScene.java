@@ -36,6 +36,33 @@ final class PcbSimEditorScene {
 
     private PcbSimEditorScene() {}
 
+    private static void reopenLibrary(Scene scene) {
+        scene.client("сохранить запись библиотеки и запросить список", () -> {
+            var menu = screen().getMenu();
+            PacketDistributor.sendToServer(new PcbEditorPackets.LibrarySave(menu.containerId, "line1201", 113, 115));
+            PacketDistributor.sendToServer(new PcbEditorPackets.LibraryList(menu.containerId));
+        });
+        scene.until("имя есть в clientLibraryNames", 600, () -> java.util.List.of("line1201").equals(field(screen().getMenu(), "clientLibraryNames")));
+        final CompoundTag[] saved = new CompoundTag[1];
+        scene.server("проверить запись библиотеки и скопировать её", c -> {
+            var b = table(c.level());
+            var entry = b.getLibraryEntry("line1201");
+            scene.check("первая ячейка записи", entry.first() == 113);
+            scene.check("последняя ячейка записи", entry.last() == 115);
+            scene.check("топология записи", entry.topology().equals(b.topology()));
+            saved[0] = b.saveWithoutMetadata(c.level().registryAccess());
+        });
+        closeEditor(scene);
+        scene.server("загрузить запись и открыть редактор", c -> {
+            var b = table(c.level());
+            b.loadWithComponents(saved[0], c.level().registryAccess());
+            b.open(c.player());
+        });
+        scene.until("открыт клиентский PcbEditorScreen", 600, () -> Minecraft.getInstance().screen instanceof PcbEditorScreen);
+        scene.client("повторно запросить список библиотеки", () -> PacketDistributor.sendToServer(new PcbEditorPackets.LibraryList(screen().getMenu().containerId)));
+        scene.until("имя снова в clientLibraryNames", 600, () -> java.util.List.of("line1201").equals(field(screen().getMenu(), "clientLibraryNames")));
+    }
+
     static void start() {
         final Scene scene = new Scene("pcb-sim-editor").area(16, 10).gui(true);
         NeoForge.EVENT_BUS.addListener(PcbSimEditorScene::frame);
