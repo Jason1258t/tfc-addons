@@ -183,6 +183,17 @@ final class PcbSimEditorScene {
         scene.start();
     }
 
+    static void startLibrary() {
+        final Scene scene = new Scene("pcb-probe-library-1201").area(16, 10).gui(true);
+        NeoForge.EVENT_BUS.addListener(PcbSimEditorScene::frame);
+        nonlinear(scene,false);
+        closeEditor(scene);
+        nonlinear(scene,true);
+        library(scene);
+        closeEditor(scene);
+        scene.start();
+    }
+
     private static void nonlinear(Scene scene, boolean led) {
         scene.server(led ? "открыть настоящий чертёжный стол с нелинейным LED" : "открыть настоящий чертёжный стол с нелинейным диодом", c -> {
             editor = c.at(led ? 3 : 0, 1, 3);
