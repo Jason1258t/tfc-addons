@@ -131,6 +131,70 @@ public final class PcbCcPortTest {
             source.sendSuccess(() -> Component.literal("PCB BOOT OK: startup.lua записан, ПК включён"), false);
             return 1;
         }));
+
+        d.register(Commands.literal("pcbproof").requires(c -> c.hasPermission(2)).then(Commands.argument("phase", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+            CommandSourceStack source = c.getSource();
+            ServerLevel level = source.getLevel();
+            String phase = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "phase");
+
+            boolean skipFile = "cold".equals(phase);
+            if (!skipFile) {
+                var desktop = level.getBlockEntity(COMPUTER);
+                if (!(desktop instanceof ComputerBlockEntity computerBe)) {
+                    source.sendSuccess(() -> Component.literal("CC PROOF FAIL: нет компьютера на " + COMPUTER), false);
+                    return 0;
+                }
+                try (var in = java.nio.channels.Channels.newInputStream(computerBe.createServerComputer().createRootMount().openForRead("cc-proof"))) {
+                    if (!new String(in.readAllBytes(), StandardCharsets.UTF_8).equals(nonce + ":" + phase)) {
+                        source.sendSuccess(() -> Component.literal("CC PROOF FAIL: proof mismatch"), false);
+                        return 0;
+                    }
+                } catch (IOException e) {
+                    source.sendSuccess(() -> Component.literal("CC PROOF FAIL: " + e), false);
+                    return 0;
+                }
+            }
+
+            if ("gone".equals(phase)) {
+                if (!level.isEmptyBlock(PORT)) {
+                    source.sendSuccess(() -> Component.literal("CC PROOF FAIL: порт не пуст"), false);
+                    return 0;
+                }
+            } else {
+                var portBe = level.getBlockEntity(PORT);
+                if (!(portBe instanceof PcbCcPortBlockEntity port)) {
+                    source.sendSuccess(() -> Component.literal("CC PROOF FAIL: нет порта на " + PORT), false);
+                    return 0;
+                }
+                port.refreshDevice(level, PORT);
+                var dev = port.device();
+                if (dev == null || dev.isOff()) {
+                    try {
+                        dev.ccRead("alpha", "period", 0);
+                        source.sendSuccess(() -> Component.literal("CC PROOF FAIL: чтение должно бросать IllegalStateException"), false);
+                        return 0;
+                    } catch (IllegalStateException ignored) {
+                    }
+                    try {
+                        dev.ccWrite("alpha", "period", 0, 999);
+                        source.sendSuccess(() -> Component.literal("CC PROOF FAIL: запись должна бросать IllegalStateException"), false);
+                        return 0;
+                    } catch (IllegalStateException ignored) {
+                    }
+                } else {
+                    long alpha = dev.ccRead("alpha", "period", 0);
+                    long beta = dev.ccRead("beta", "period", 0);
+                    if (alpha != 731L || beta != 1971L) {
+                        source.sendSuccess(() -> Component.literal("CC PROOF FAIL: таймеры " + alpha + " " + beta), false);
+                        return 0;
+                    }
+                }
+            }
+
+            source.sendSuccess(() -> Component.literal("CC PROOF OK " + phase), false);
+            System.out.println("CC PROOF OK " + phase);
+            return 1;
+        })));
     }
 
     private static String luaScript() {
