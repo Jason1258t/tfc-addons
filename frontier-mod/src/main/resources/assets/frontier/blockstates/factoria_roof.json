@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "formed=false": { "model": "frontier:block/factoria_roof" },
+    "formed=true": { "model": "frontier:block/factoria_roof_formed" }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "frontier",
+  "name": "Frontier — Фактория",
+  "version": "0.1.0",
+  "jar": "frontier-0.1.0.jar",
+  "order": 175,
+  "side": "both",
+  "summary": "Визуальная основа фактории и рынка: каркас, парусиновый навес, контроллер, торговая лавка и планировщик площади.",
+  "needs": "Сервер и все игроки. Это подготовительная версия ресурсов, экономика и расписание NPC ещё не включены.",
+  "blocks": [
+    { "id": "frontier:factoria_frame", "name": "Каркас фактории" },
+    { "id": "frontier:factoria_roof", "name": "Навес фактории" },
+    { "id": "frontier:factoria_core", "name": "Ядро фактории" },
+    { "id": "frontier:market_stall", "name": "Торговая лавка" }
+  ]
+}

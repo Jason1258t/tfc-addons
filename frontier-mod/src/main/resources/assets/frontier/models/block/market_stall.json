@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "wood": "frontier:block/factoria_frame_side",
+    "awning": "frontier:block/market_stall_awning",
+    "planks": "tfc:block/wood/planks/oak",
+    "particle": "frontier:block/factoria_frame_side"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 10, 16],
+      "faces": {
+        "down": { "texture": "#planks" },
+        "up": { "texture": "#planks" },
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    },
+    {
+      "from": [0, 12, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "down": { "texture": "#awning" },
+        "up": { "texture": "#awning" },
+        "north": { "texture": "#awning" },
+        "south": { "texture": "#awning" },
+        "west": { "texture": "#awning" },
+        "east": { "texture": "#awning" }
+      }
+    }
+  ]
+}

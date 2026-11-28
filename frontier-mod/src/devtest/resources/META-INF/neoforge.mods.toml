@@ -1,0 +1,8 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "frontier_devtest"
+version = "1.0.0"
+displayName = "Frontier assets dev test"

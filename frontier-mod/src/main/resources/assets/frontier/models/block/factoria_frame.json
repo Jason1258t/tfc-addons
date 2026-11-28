@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "frontier:block/factoria_frame_side",
+    "end": "tfc:block/wood/planks/oak"
+  }
+}

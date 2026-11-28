@@ -1,0 +1,45 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = mod_version
+group = 'frontier'
+base { archivesName = 'frontier' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+sourceSets {
+    devtest {
+        java.srcDir '../stand-scene/src'
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+neoForge {
+    version = project.neo_version
+    mods {
+        frontier { sourceSet sourceSets.main }
+        frontier_devtest { sourceSet sourceSets.devtest }
+    }
+    addModdingDependenciesTo(sourceSets.devtest)
+    runs {
+        client {
+            client()
+            sourceSet = sourceSets.devtest
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            sourceSet = sourceSets.devtest
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+tasks.register('devtestJar', Jar) {
+    dependsOn tasks.named('devtestClasses')
+    archiveClassifier = 'devtest'
+    from sourceSets.devtest.output
+}

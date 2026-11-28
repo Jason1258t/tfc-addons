@@ -1,0 +1,24 @@
+modLoader = "javafml"
+loaderVersion = "[2,)"
+license = "MIT"
+
+[[mods]]
+modId = "frontier"
+version = "0.1.0"
+displayName = "Frontier — Фактория"
+authors = "TFC Studio"
+description = '''Визуальная основа фактории: помост, столбы, навес, контроллер, торговая лавка и планировщик рынка.'''
+
+[[dependencies.frontier]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.219,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.frontier]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"

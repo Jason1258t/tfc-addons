@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "frontier:block/market_stall" },
+    "facing=south": { "model": "frontier:block/market_stall", "y": 180 },
+    "facing=west": { "model": "frontier:block/market_stall", "y": 270 },
+    "facing=east": { "model": "frontier:block/market_stall", "y": 90 }
+  }
+}
