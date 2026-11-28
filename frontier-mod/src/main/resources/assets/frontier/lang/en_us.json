@@ -3,5 +3,9 @@
   "block.frontier.factoria_roof": "Factoria Roof",
   "block.frontier.factoria_core": "Factoria Core",
   "block.frontier.market_stall": "Market Stall",
-  "item.frontier.market_planner": "Market Planner"
+  "item.frontier.market_planner": "Market Planner",
+  "block.frontier.job_board": "Job Board",
+  "block.frontier.payroll_chest": "Payroll Chest",
+  "block.frontier.stock_ledger": "Stock Ledger",
+  "item.frontier.room_key": "Room Key"
 }

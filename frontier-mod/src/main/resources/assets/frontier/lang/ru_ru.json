@@ -3,5 +3,9 @@
   "block.frontier.factoria_roof": "Навес фактории",
   "block.frontier.factoria_core": "Ядро фактории",
   "block.frontier.market_stall": "Торговая лавка",
-  "item.frontier.market_planner": "Планировщик рынка"
+  "item.frontier.market_planner": "Планировщик рынка",
+  "block.frontier.job_board": "Доска вакансий",
+  "block.frontier.payroll_chest": "Касса зарплатного фонда",
+  "block.frontier.stock_ledger": "Складской учёт",
+  "item.frontier.room_key": "Ключ от комнаты"
 }

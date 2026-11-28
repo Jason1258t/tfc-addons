@@ -2,6 +2,7 @@
   "parent": "minecraft:block/block",
   "textures": {
     "wood": "frontier:block/factoria_frame_side",
+    "post": "frontier:block/factoria_frame_formed",
     "awning": "frontier:block/market_stall_awning",
     "planks": "tfc:block/wood/planks/oak",
     "particle": "frontier:block/factoria_frame_side"
@@ -29,6 +30,46 @@
         "south": { "texture": "#awning" },
         "west": { "texture": "#awning" },
         "east": { "texture": "#awning" }
+      }
+    },
+    {
+      "from": [1, 10, 1],
+      "to": [3, 12, 3],
+      "faces": {
+        "north": { "texture": "#post" },
+        "south": { "texture": "#post" },
+        "west": { "texture": "#post" },
+        "east": { "texture": "#post" }
+      }
+    },
+    {
+      "from": [13, 10, 1],
+      "to": [15, 12, 3],
+      "faces": {
+        "north": { "texture": "#post" },
+        "south": { "texture": "#post" },
+        "west": { "texture": "#post" },
+        "east": { "texture": "#post" }
+      }
+    },
+    {
+      "from": [1, 10, 13],
+      "to": [3, 12, 15],
+      "faces": {
+        "north": { "texture": "#post" },
+        "south": { "texture": "#post" },
+        "west": { "texture": "#post" },
+        "east": { "texture": "#post" }
+      }
+    },
+    {
+      "from": [13, 10, 13],
+      "to": [15, 12, 15],
+      "faces": {
+        "north": { "texture": "#post" },
+        "south": { "texture": "#post" },
+        "west": { "texture": "#post" },
+        "east": { "texture": "#post" }
       }
     }
   ]
