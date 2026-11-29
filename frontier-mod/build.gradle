@@ -26,11 +26,13 @@ neoForge {
     runs {
         client {
             client()
+            if (project.hasProperty('frontierScene')) systemProperty 'stand.scene', project.property('frontierScene')
             sourceSet = sourceSets.devtest
         }
         server {
             server()
             programArgument '--nogui'
+            if (project.hasProperty('frontierActivationTest')) systemProperty 'frontier.activation.test', 'true'
             sourceSet = sourceSets.devtest
         }
     }

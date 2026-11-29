@@ -1,18 +1,33 @@
 package frontier;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
-/** Контроллер фактории; учёт и GUI подключаются следующим этапом MVP. */
-public class FactoriaCoreBlock extends HorizontalDirectionalBlock {
+/** Контроллер фактории: пересчитывает неподвижную схему при изменениях и раз в 40 тиков. */
+public class FactoriaCoreBlock extends BaseEntityBlock {
     public static final MapCodec<FactoriaCoreBlock> CODEC = simpleCodec(FactoriaCoreBlock::new);
+    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty FORMED = FormedBlock.FORMED;
 
     @Override
@@ -33,5 +48,55 @@ public class FactoriaCoreBlock extends HorizontalDirectionalBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, FORMED);
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new FactoriaCoreBlockEntity(pos, state);
+    }
+
+    @Override
+    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
+            BlockEntityType<T> type) {
+        if (level.isClientSide || type != Frontier.FACTORIA_CORE_BE.get()) return null;
+        return (tickLevel, pos, tickState, entity) -> FactoriaCoreBlockEntity.tick(tickLevel, pos,
+                (FactoriaCoreBlockEntity) entity);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core) core.refresh();
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from,
+            boolean moving) {
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core) core.refresh();
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hit) {
+        if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (!(level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core)) return InteractionResult.FAIL;
+        boolean formed = core.refresh();
+        player.displayClientMessage(Component.translatable(formed ? "frontier.factoria.formed" : "frontier.factoria.unformed"),
+                true);
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide) {
+            FactoriaCoreBlockEntity.applyFormed(level, pos, false);
+        }
+        super.onRemove(state, level, pos, newState, moving);
     }
 }

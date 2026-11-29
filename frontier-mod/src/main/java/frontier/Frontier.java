@@ -1,24 +1,29 @@
 package frontier;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Визуальная основа фактории и рыночной площади для сборки TFC Studio. */
+/** Фактория и визуальная основа рыночной площади для сборки TFC Studio. */
 @Mod(Frontier.MOD_ID)
 public class Frontier {
     public static final String MOD_ID = "frontier";
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,
+            MOD_ID);
 
     public static final DeferredBlock<FormedBlock> FACTORIA_FRAME = BLOCKS.register("factoria_frame",
             () -> new FormedBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
@@ -38,10 +43,15 @@ public class Frontier {
     public static final DeferredItem<BlockItem> CORE_ITEM = ITEMS.registerSimpleBlockItem(FACTORIA_CORE);
     public static final DeferredItem<BlockItem> STALL_ITEM = ITEMS.registerSimpleBlockItem(MARKET_STALL);
     public static final DeferredItem<Item> MARKET_PLANNER = ITEMS.registerSimpleItem("market_planner");
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FactoriaCoreBlockEntity>> FACTORIA_CORE_BE =
+            BLOCK_ENTITIES.register("factoria_core", () -> BlockEntityType.Builder
+                    .of(FactoriaCoreBlockEntity::new, FACTORIA_CORE.get())
+                    .build(null));
 
     public Frontier(IEventBus modBus) {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
                 event.accept(CORE_ITEM);

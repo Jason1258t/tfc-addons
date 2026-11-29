@@ -306,7 +306,8 @@ public final class Scene {
         return synced(step, () -> new BlockPos[] {from, to});
     }
 
-    private Scene synced(String step, Supplier<BlockPos[]> box) {
+    /** Синхронизировать блоки в коробке, координаты которой станут известны только после подготовки мира. */
+    public Scene synced(String step, Supplier<BlockPos[]> box) {
         AtomicReference<List<Object[]>> snapshot = new AtomicReference<>();
         return add(step, t -> {
             if (t % 10 == 0 && snapshot.get() == null) {

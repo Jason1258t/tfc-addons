@@ -7,5 +7,7 @@
   "block.frontier.job_board": "Job Board",
   "block.frontier.payroll_chest": "Payroll Chest",
   "block.frontier.stock_ledger": "Stock Ledger",
-  "item.frontier.room_key": "Room Key"
+  "item.frontier.room_key": "Room Key",
+  "frontier.factoria.formed": "Factoria assembled and activated",
+  "frontier.factoria.unformed": "Factoria incomplete: check the foundation, pillars and roof"
 }

@@ -7,5 +7,7 @@
   "block.frontier.job_board": "Доска вакансий",
   "block.frontier.payroll_chest": "Касса зарплатного фонда",
   "block.frontier.stock_ledger": "Складской учёт",
-  "item.frontier.room_key": "Ключ от комнаты"
+  "item.frontier.room_key": "Ключ от комнаты",
+  "frontier.factoria.formed": "Фактория собрана и активирована",
+  "frontier.factoria.unformed": "Фактория не собрана: проверьте основание, опоры и навес"
 }

@@ -1,7 +1,7 @@
 {
   "scenes": {
     "frontier-assets": {
-      "shots": ["factoria-formed", "stalls-and-frames"]
+      "shots": ["factoria-formed", "factoria-unformed", "stalls-and-frames"]
     }
   }
 }
