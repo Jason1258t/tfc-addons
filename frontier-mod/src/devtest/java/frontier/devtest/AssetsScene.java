@@ -45,7 +45,7 @@ public final class AssetsScene {
             }
             scene.check("фактория и четыре поворота лавки установлены", true);
         });
-        scene.camera(4, 2, 0, 14, 155, 12).shot("factoria-formed");
+        scene.camera(0, 1.2, 0, 9, -25, 18).shot("factoria-formed");
         scene.camera(11, 1, 1, 9, 180, 8).shot("stalls-and-frames").start();
     }
 }
