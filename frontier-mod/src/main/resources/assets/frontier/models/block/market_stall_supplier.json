@@ -1,0 +1,6 @@
+{
+  "parent": "frontier:block/market_stall",
+  "textures": {
+    "awning": "frontier:block/market_stall_supplier_awning"
+  }
+}

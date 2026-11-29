@@ -1,0 +1,95 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "wood": "frontier:block/factoria_frame_side",
+    "planks": "tfc:block/wood/planks/oak",
+    "rack": "frontier:block/warehouse_rack",
+    "particle": "frontier:block/factoria_frame_side"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [2, 16, 2],
+      "faces": {
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    },
+    {
+      "from": [14, 0, 0],
+      "to": [16, 16, 2],
+      "faces": {
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    },
+    {
+      "from": [0, 0, 13],
+      "to": [2, 16, 15],
+      "faces": {
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    },
+    {
+      "from": [14, 0, 13],
+      "to": [16, 16, 15],
+      "faces": {
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [16, 2, 15],
+      "faces": {
+        "up": { "texture": "#planks" },
+        "down": { "texture": "#planks" },
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    },
+    {
+      "from": [0, 7, 0],
+      "to": [16, 9, 15],
+      "faces": {
+        "up": { "texture": "#planks" },
+        "down": { "texture": "#planks" },
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    },
+    {
+      "from": [0, 14, 0],
+      "to": [16, 16, 15],
+      "faces": {
+        "up": { "texture": "#planks" },
+        "down": { "texture": "#planks" },
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    },
+    {
+      "from": [0, 0, 15],
+      "to": [16, 16, 15.1],
+      "faces": {
+        "north": { "texture": "#rack", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#rack", "uv": [0, 0, 16, 16] }
+      }
+    }
+  ]
+}

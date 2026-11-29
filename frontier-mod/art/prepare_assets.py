@@ -21,11 +21,26 @@ for src, dst in {
     "roof_canvas.png": "factoria_roof.png",
     "core_front.png": "factoria_core_front.png",
     "stall_awning.png": "market_stall_awning.png",
+    "market_stall_supplier_awning.png": "market_stall_supplier_awning.png",
+    "market_stall_broker_awning.png": "market_stall_broker_awning.png",
+    "construction_table.png": "construction_table_top.png",
     "job_board_front.png": "job_board_front.png",
     "payroll_chest_front.png": "payroll_chest_front.png",
     "stock_ledger_front.png": "stock_ledger_front.png",
 }.items():
     save_block(src, dst)
+
+# Прозрачный фасад стеллажа сохраняет пустоты между полками.
+rack = Image.open(ART / "warehouse_rack.png").convert("RGBA").resize((16, 16), Image.Resampling.LANCZOS)
+rack = rack.quantize(colors=24, method=Image.Quantize.FASTOCTREE).convert("RGBA")
+rack.putalpha(rack.getchannel("A").point(lambda a: 255 if a >= 96 else 0))
+rack.save(RES / "block/warehouse_rack.png")
+
+# Технический фон будущего GUI; слоты и поведение здесь не программируются.
+gui = Image.open(ART / "factoria_core_gui.png").convert("RGB").resize((176, 190), Image.Resampling.LANCZOS)
+gui = gui.quantize(colors=48, method=Image.Quantize.MEDIANCUT).convert("RGB")
+(RES / "gui").mkdir(parents=True, exist_ok=True)
+gui.save(RES / "gui/factoria_core.png")
 
 # Собранный навес получает деревянную окантовку и швы: formed=true видно не только снизу.
 roof = Image.open(RES / "block/factoria_roof.png").convert("RGB")
@@ -56,6 +71,9 @@ def save_item(source: str, target: str) -> None:
 
 save_item("market_planner.png", "market_planner.png")
 save_item("room_key.png", "room_key.png")
+save_item("schematic_order.png", "schematic_order.png")
+save_item("building_blueprint.png", "building_blueprint.png")
+save_item("courier_route.png", "courier_route.png")
 
 # Ванильная развёртка сохраняет лицо и руки; одежда собирается по UV-зонам из палитры концептов.
 base = Image.open(ROOT / "art" / "references" / "villager_base.png").convert("RGBA")
@@ -76,6 +94,11 @@ palettes = {
     "worker_distiller": ((81, 49, 68), (55, 36, 47), (68, 46, 32), (187, 181, 163)),
     "worker_animal_keeper": ((83, 91, 48), (55, 64, 35), (100, 62, 34), (198, 183, 139)),
     "worker_builder": ((137, 53, 42), (94, 38, 33), (72, 46, 29), (205, 190, 153)),
+    "trader_contractor": ((166, 112, 42), (112, 72, 32), (70, 46, 29), (215, 204, 169)),
+    "trader_schematic": ((38, 76, 101), (27, 52, 72), (70, 46, 31), (213, 207, 181)),
+    "guest_job_seeker": ((63, 91, 88), (43, 65, 63), (78, 54, 36), (197, 190, 158)),
+    "worker_farmer": ((91, 103, 51), (62, 73, 38), (84, 54, 30), (220, 211, 175)),
+    "worker_artisan": ((125, 60, 40), (83, 40, 31), (67, 46, 32), (207, 194, 164)),
 }
 # Грани UV основных частей тела жителя 64×64.
 body_front = (20, 20, 28, 32)
@@ -129,12 +152,13 @@ for name, (main, dark, leather, linen) in palettes.items():
     for y in range(0, 16):
         for x in range(32, 64):
             px[x, y] = (0, 0, 0, 0)
+    hat = (183, 150, 59) if name == "worker_farmer" else main
     for y in range(0, 8):
         for x in range(32, 64):
-            px[x, y] = (*main, 255)
+            px[x, y] = (*hat, 255)
     for y in range(8, 11):
         for x in range(32, 64):
-            px[x, y] = (*main, 255)
+            px[x, y] = (*hat, 255)
     # Перекраска ткани по яркости исходной складки. Лицо находится выше y=16;
     # эвристику «кожа по цвету» здесь не используем: она ошибочно сохраняет сапоги телесными.
     for y in range(16, 64):
@@ -157,18 +181,36 @@ for name, (main, dark, leather, linen) in palettes.items():
         for x in (21, 26):
             for y in range(20, 23):
                 px[x, y] = dark
-    if name == "worker_courier":
+    if name in {"worker_courier", "trader_schematic", "guest_job_seeker"}:
         for i in range(7):
             px[21 + i, 21 + i] = leather
             if i < 6:
                 px[22 + i, 21 + i] = leather
         for x in range(20, 28):
             px[x, 20] = linen
-    if name == "worker_builder":
+    if name in {"worker_builder", "trader_contractor"}:
         for y in (24, 27):
             for x in range(21, 27):
                 px[x, y] = (177, 132, 53)
         px[26, 29] = (74, 98, 119)
+    if name == "trader_schematic":
+        px[25, 23] = (198, 157, 63)
+        px[26, 23] = (198, 157, 63)
+        px[26, 29] = (215, 207, 181)
+    if name == "guest_job_seeker":
+        for x, y in ((21, 25), (25, 30), (2, 27), (18, 58)):
+            px[x, y] = linen
+    if name in {"worker_farmer", "worker_artisan"}:
+        apron = linen if name == "worker_farmer" else (48, 53, 52)
+        for y in range(23, 32):
+            for x in range(21, 27):
+                px[x, y] = apron
+        for x in (21, 26):
+            for y in range(20, 23):
+                px[x, y] = apron
+        for x in (22, 24):
+            px[x, 25] = leather
+        px[26, 29] = (177, 132, 53)
     im.save(skins / f"{name}.png")
 
 
@@ -216,14 +258,17 @@ labels = {
     "trader_broker": "Скупщик", "trader_broker_caravan": "Скупщик · караван",
     "worker_stockkeeper": "Кладовщик", "worker_courier": "Курьер", "worker_cheesemaker": "Сыровар",
     "worker_distiller": "Винокур", "worker_animal_keeper": "Животновод", "worker_builder": "Строитель",
+    "trader_contractor": "Подрядчик", "trader_schematic": "Торговец схемами",
+    "guest_job_seeker": "Соискатель работы", "worker_farmer": "Фермер", "worker_artisan": "Ремесленник",
 }
 names = list(palettes)
-gallery = Image.new("RGB", (5 * 224, 3 * 400), (239, 232, 214))
+rows = (len(names) + 4) // 5
+gallery = Image.new("RGB", (5 * 224, rows * 400 + 40), (239, 232, 214))
 d = ImageDraw.Draw(gallery)
 for i, name in enumerate(names):
     x, y = (i % 5) * 224, (i // 5) * 400
     image = skin_front(Image.open(skins / f"{name}.png").convert("RGBA")).resize((160, 320), Image.Resampling.NEAREST)
     gallery.paste(image, (x + 32, y + 12), image)
     d.text((x + 12, y + 348), labels[name], font=font(20), fill=(43, 47, 42))
-d.text((16, 1168), "Технические проекции игровых скинов 64×64 · Easy NPC", font=font(20), fill=(94, 88, 72))
+d.text((16, rows * 400 + 8), "Технические проекции игровых скинов 64×64 · Easy NPC", font=font(20), fill=(94, 88, 72))
 gallery.save(ROOT / "art" / "skins_preview.png")

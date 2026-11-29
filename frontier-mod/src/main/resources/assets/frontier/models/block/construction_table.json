@@ -1,0 +1,68 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "wood": "frontier:block/factoria_frame_side",
+    "planks": "tfc:block/wood/planks/oak",
+    "top": "frontier:block/construction_table_top",
+    "iron": "tfc:block/metal/block/wrought_iron",
+    "particle": "frontier:block/factoria_frame_side"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 1],
+      "to": [4, 12, 4],
+      "faces": {
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" },
+        "down": { "texture": "#iron" }
+      }
+    },
+    {
+      "from": [12, 0, 1],
+      "to": [15, 12, 4],
+      "faces": {
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" },
+        "down": { "texture": "#iron" }
+      }
+    },
+    {
+      "from": [1, 0, 12],
+      "to": [4, 12, 15],
+      "faces": {
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" },
+        "down": { "texture": "#iron" }
+      }
+    },
+    {
+      "from": [12, 0, 12],
+      "to": [15, 12, 15],
+      "faces": {
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" },
+        "down": { "texture": "#iron" }
+      }
+    },
+    {
+      "from": [0, 12, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "up": { "texture": "#top" },
+        "down": { "texture": "#planks" },
+        "north": { "texture": "#wood" },
+        "south": { "texture": "#wood" },
+        "west": { "texture": "#wood" },
+        "east": { "texture": "#wood" }
+      }
+    }
+  ]
+}
