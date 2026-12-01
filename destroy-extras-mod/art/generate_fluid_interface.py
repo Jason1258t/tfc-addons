@@ -31,11 +31,24 @@ def texture(name, base, accents):
 
 
 texture(
-    "fluid_interface_tube",
-    "#172d31",
-    [(x, y, "#32636a") for x, y in ((1, 0), (1, 1), (1, 4), (1, 5), (1, 9), (1, 10), (14, 2), (14, 3), (14, 7), (14, 8))]
-    + [(x, y, "#4c8990") for x, y in ((2, 1), (2, 2), (2, 5), (2, 6), (2, 10))]
-    + [(x, y, "#0c1c20") for x, y in ((0, 15), (15, 15), (15, 0))],
+    "fluid_interface_glass",
+    "#8fb9bd18",
+    [(x, y, "#263b42c0") for x, y in ((0, 0), (15, 0), (0, 15), (15, 15))]
+    + [(0, y, "#3e606888") for y in range(1, 15)]
+    + [(15, y, "#16272d88") for y in range(1, 15)]
+    + [(1, y, "#c1e1df80") for y in (1, 2, 3, 6, 7, 8)]
+    + [(x, 0, "#51747a80") for x in range(1, 15)],
+)
+texture(
+    "fluid_interface_hatch",
+    "#25282a",
+    [(x, y, "#8d4d31") for x in range(1, 15) for y in (1, 14)]
+    + [(x, y, "#8d4d31") for x in (1, 14) for y in range(2, 14)]
+    + [(x, y, "#c07545") for x in range(3, 13) for y in (3, 12)]
+    + [(x, y, "#c07545") for x in (3, 12) for y in range(4, 12)]
+    + [(x, y, "#0c1114") for x in range(4, 12) for y in range(4, 12)]
+    + [(x, y, "#513120") for x, y in ((1, 1), (14, 1), (1, 14), (14, 14))]
+    + [(x, y, "#172126") for x, y in ((4, 4), (11, 4), (4, 11), (11, 11))],
 )
 texture(
     "fluid_interface_input",
@@ -59,7 +72,8 @@ texture("fluid_interface_insulator", "#261d20", [(1, 1, "#593238"), (2, 1, "#593
 
 CASE = f"{NS}:block/machines/processor_case"
 FRONT = f"{NS}:block/machines/fluid_interface_front"
-TUBE = f"{NS}:block/machines/fluid_interface_tube"
+GLASS = f"{NS}:block/machines/fluid_interface_glass"
+HATCH = f"{NS}:block/machines/fluid_interface_hatch"
 INPUT = f"{NS}:block/machines/fluid_interface_input"
 OUTPUT = f"{NS}:block/machines/fluid_interface_output"
 TERMINAL = f"{NS}:block/machines/fluid_interface_terminal"
@@ -89,25 +103,28 @@ elements = [
             "down": {"texture": CASE},
         },
     },
+    # Проём 8×8 в центре текстуры совпадает с Create fluid_pipe: core [4,4,4]→[12,12,12].
+    element([0.875, 3, 3], [1, 13, 13], HATCH, "Левый лючок под трубу Create 8×8"),
+    element([15, 3, 3], [15.125, 13, 13], HATCH, "Правый лючок под трубу Create 8×8"),
 ]
 
-for x, fluid, label in ((2, INPUT, "Входная труба"), (10, OUTPUT, "Выходная труба")):
+for x, fluid, fluid_id, label in ((2, INPUT, "input", "Вход"), (10, OUTPUT, "output", "Выход")):
     elements.extend(
         [
-            element([x, 11, 7], [x + 4, 12, 11], TERMINAL, f"{label}: нижняя муфта"),
-            element([x + 0.5, 12, 7.5], [x + 3.5, 15.5, 10.5], TUBE, f"{label}: защитный кожух"),
-            element([x + 1, 12, 7], [x + 3, 15, 8], fluid, f"{label}: цветная метка"),
-            element([x + 1, 12, 10], [x + 3, 15, 11], fluid, f"{label}: задняя метка"),
-            element([x + 0.5, 15.5, 7.5], [x + 3.5, 16, 10.5], TERMINAL, f"{label}: верхняя крышка"),
+            element([x, 11, 7], [x + 4, 12, 11], TERMINAL, f"{label}: нижняя муфта колбы"),
+            element([x + 0.5, 12, 7.5], [x + 3.5, 15.5, 10.5], GLASS, f"{label}: стеклянная колба"),
+            # Отдельный элемент: будущий BER меняет только верхнюю Y от 12 (пусто) до 15 (полно).
+            element([x + 1, 12, 8], [x + 3, 14.25, 10], fluid, f"{fluid_id}_fluid_level"),
+            element([x + 0.5, 15.5, 7.5], [x + 3.5, 16, 10.5], TERMINAL, f"{label}: верхняя крышка колбы"),
         ]
     )
 
-for y, label in ((4, "Минус"), (8, "Плюс")):
+for x, label in ((4.5, "Минус"), (9, "Плюс")):
     elements.extend(
         [
-            element([15, y, 5.5], [15.5, y + 2.5, 9], INSULATOR, f"Клемма {label}: изолятор"),
-            element([15.5, y + 0.5, 6.25], [16.5, y + 2, 8.25], TERMINAL, f"Клемма {label}: медный контакт"),
-            element([16.5, y + 0.75, 6.5], [16.75, y + 1.75, 8], TERMINAL, f"Клемма {label}: торец"),
+            element([x, 4, 15], [x + 2.5, 6.5, 15.5], INSULATOR, f"Задняя клемма {label}: изолятор"),
+            element([x + 0.5, 4.5, 15.5], [x + 2, 6, 16.5], TERMINAL, f"Задняя клемма {label}: медный контакт"),
+            element([x + 0.75, 4.75, 16.5], [x + 1.75, 5.75, 16.75], TERMINAL, f"Задняя клемма {label}: торец"),
         ]
     )
 
@@ -116,7 +133,8 @@ model = {
     "textures": {
         "case": CASE,
         "front": FRONT,
-        "tube": TUBE,
+        "glass": GLASS,
+        "hatch": HATCH,
         "input": INPUT,
         "output": OUTPUT,
         "terminal": TERMINAL,

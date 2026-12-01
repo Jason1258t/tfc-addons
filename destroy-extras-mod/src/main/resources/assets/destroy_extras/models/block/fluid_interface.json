@@ -3,7 +3,8 @@
   "textures": {
     "case": "destroy_extras:block/machines/processor_case",
     "front": "destroy_extras:block/machines/fluid_interface_front",
-    "tube": "destroy_extras:block/machines/fluid_interface_tube",
+    "glass": "destroy_extras:block/machines/fluid_interface_glass",
+    "hatch": "destroy_extras:block/machines/fluid_interface_hatch",
     "input": "destroy_extras:block/machines/fluid_interface_input",
     "output": "destroy_extras:block/machines/fluid_interface_output",
     "terminal": "destroy_extras:block/machines/fluid_interface_terminal",
@@ -78,7 +79,73 @@
       }
     },
     {
-      "name": "Входная труба: нижняя муфта",
+      "name": "Левый лючок под трубу Create 8×8",
+      "from": [
+        0.875,
+        3,
+        3
+      ],
+      "to": [
+        1,
+        13,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "east": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "south": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "west": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "up": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "down": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        }
+      }
+    },
+    {
+      "name": "Правый лючок под трубу Create 8×8",
+      "from": [
+        15,
+        3,
+        3
+      ],
+      "to": [
+        15.125,
+        13,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "east": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "south": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "west": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "up": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        },
+        "down": {
+          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+        }
+      }
+    },
+    {
+      "name": "Вход: нижняя муфта колбы",
       "from": [
         2,
         11,
@@ -111,7 +178,7 @@
       }
     },
     {
-      "name": "Входная труба: защитный кожух",
+      "name": "Вход: стеклянная колба",
       "from": [
         2.5,
         12,
@@ -124,69 +191,36 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         }
       }
     },
     {
-      "name": "Входная труба: цветная метка",
+      "name": "input_fluid_level",
       "from": [
         3,
         12,
-        7
-      ],
-      "to": [
-        5,
-        15,
         8
       ],
-      "faces": {
-        "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        }
-      }
-    },
-    {
-      "name": "Входная труба: задняя метка",
-      "from": [
-        3,
-        12,
-        10
-      ],
       "to": [
         5,
-        15,
-        11
+        14.25,
+        10
       ],
       "faces": {
         "north": {
@@ -210,7 +244,7 @@
       }
     },
     {
-      "name": "Входная труба: верхняя крышка",
+      "name": "Вход: верхняя крышка колбы",
       "from": [
         2.5,
         15.5,
@@ -243,7 +277,7 @@
       }
     },
     {
-      "name": "Выходная труба: нижняя муфта",
+      "name": "Выход: нижняя муфта колбы",
       "from": [
         10,
         11,
@@ -276,7 +310,7 @@
       }
     },
     {
-      "name": "Выходная труба: защитный кожух",
+      "name": "Выход: стеклянная колба",
       "from": [
         10.5,
         12,
@@ -289,69 +323,36 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_tube"
+          "texture": "destroy_extras:block/machines/fluid_interface_glass"
         }
       }
     },
     {
-      "name": "Выходная труба: цветная метка",
+      "name": "output_fluid_level",
       "from": [
         11,
         12,
-        7
-      ],
-      "to": [
-        13,
-        15,
         8
       ],
-      "faces": {
-        "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        }
-      }
-    },
-    {
-      "name": "Выходная труба: задняя метка",
-      "from": [
-        11,
-        12,
-        10
-      ],
       "to": [
         13,
-        15,
-        11
+        14.25,
+        10
       ],
       "faces": {
         "north": {
@@ -375,7 +376,7 @@
       }
     },
     {
-      "name": "Выходная труба: верхняя крышка",
+      "name": "Выход: верхняя крышка колбы",
       "from": [
         10.5,
         15.5,
@@ -408,49 +409,49 @@
       }
     },
     {
-      "name": "Клемма Минус: изолятор",
+      "name": "Задняя клемма Минус: изолятор",
       "from": [
-        15,
-        4,
-        5.5
-      ],
-      "to": [
-        15.5,
-        6.5,
-        9
-      ],
-      "faces": {
-        "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
-        },
-        "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
-        },
-        "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
-        },
-        "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
-        },
-        "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
-        },
-        "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
-        }
-      }
-    },
-    {
-      "name": "Клемма Минус: медный контакт",
-      "from": [
-        15.5,
         4.5,
-        6.25
+        4,
+        15
       ],
       "to": [
-        16.5,
+        7.0,
+        6.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+        },
+        "east": {
+          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+        },
+        "south": {
+          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+        },
+        "west": {
+          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+        },
+        "up": {
+          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+        },
+        "down": {
+          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+        }
+      }
+    },
+    {
+      "name": "Задняя клемма Минус: медный контакт",
+      "from": [
+        5.0,
+        4.5,
+        15.5
+      ],
+      "to": [
+        6.5,
         6,
-        8.25
+        16.5
       ],
       "faces": {
         "north": {
@@ -474,16 +475,16 @@
       }
     },
     {
-      "name": "Клемма Минус: торец",
+      "name": "Задняя клемма Минус: торец",
       "from": [
-        16.5,
+        5.25,
         4.75,
-        6.5
+        16.5
       ],
       "to": [
-        16.75,
+        6.25,
         5.75,
-        8
+        16.75
       ],
       "faces": {
         "north": {
@@ -507,16 +508,16 @@
       }
     },
     {
-      "name": "Клемма Плюс: изолятор",
+      "name": "Задняя клемма Плюс: изолятор",
       "from": [
-        15,
-        8,
-        5.5
+        9,
+        4,
+        15
       ],
       "to": [
-        15.5,
-        10.5,
-        9
+        11.5,
+        6.5,
+        15.5
       ],
       "faces": {
         "north": {
@@ -540,16 +541,16 @@
       }
     },
     {
-      "name": "Клемма Плюс: медный контакт",
+      "name": "Задняя клемма Плюс: медный контакт",
       "from": [
-        15.5,
-        8.5,
-        6.25
+        9.5,
+        4.5,
+        15.5
       ],
       "to": [
-        16.5,
-        10,
-        8.25
+        11,
+        6,
+        16.5
       ],
       "faces": {
         "north": {
@@ -573,16 +574,16 @@
       }
     },
     {
-      "name": "Клемма Плюс: торец",
+      "name": "Задняя клемма Плюс: торец",
       "from": [
-        16.5,
-        8.75,
-        6.5
-      ],
-      "to": [
-        16.75,
         9.75,
-        8
+        4.75,
+        16.5
+      ],
+      "to": [
+        10.75,
+        5.75,
+        16.75
       ],
       "faces": {
         "north": {
