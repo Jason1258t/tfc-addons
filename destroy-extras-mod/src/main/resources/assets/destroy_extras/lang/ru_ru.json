@@ -152,5 +152,6 @@
   "itemGroup.destroy_extras": "Destroy Extras — химия",
   "goggles.destroy_extras.etching.input": "Раствор: %s / %s мБ",
   "goggles.destroy_extras.etching.spent": "Отработка: %s / %s мБ",
-  "goggles.destroy_extras.etching.boards": "Платы: %s / 4; маска: %s"
+  "goggles.destroy_extras.etching.boards": "Платы: %s / 4; маска: %s",
+  "block.destroy_extras.fluid_interface": "Лабораторный жидкостный интерфейс"
 }

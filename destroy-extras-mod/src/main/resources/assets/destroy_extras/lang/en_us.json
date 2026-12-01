@@ -152,5 +152,6 @@
   "itemGroup.destroy_extras": "Destroy Extras — Chemistry",
   "goggles.destroy_extras.etching.input": "Solution: %s / %s mB",
   "goggles.destroy_extras.etching.spent": "Spent solution: %s / %s mB",
-  "goggles.destroy_extras.etching.boards": "Boards: %s / 4; mask: %s"
+  "goggles.destroy_extras.etching.boards": "Boards: %s / 4; mask: %s",
+  "block.destroy_extras.fluid_interface": "Laboratory fluid interface"
 }
