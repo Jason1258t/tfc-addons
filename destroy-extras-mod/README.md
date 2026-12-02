@@ -211,6 +211,14 @@ API сверено по jar Create 6.0.10 (`FluidHelper`, `ArmInteractionPointTy
 `SKIP_LIBS=1 PROFILE=thermal ./test-server.sh etchingtest`; контроль отказа — `etchingtest negative`.
 Клиентская сцена полной сборки — `etching-bath`.
 
+С 0.12.2 очки Create показывают состояние каждого из четырёх мест отдельно: нет заготовки, готова к обработке,
+несовместимый уровень, травление или готовая плата. Трафарет, рабочий раствор и выход отработки проверяются
+независимо от остальных входов. Для Fe(III) видны текущая и минимальная концентрации; отдельно указаны нехватка
+объёма и места под отработку. Маска L1 без сохранённого рисунка не запускает обработку. Проверка 2026-12-02:
+полный клиент сборки, `etching-full-cycle`, 56 проверок ванны и весь маршрут до платы L1 — PASS. Fe(III) 0,0312
+в 2020 мБ; ванна обработала 250 мБ и выдала плату с 250 мБ отработки. Независимые состояния синхронизированы
+клиенту, кадр очков осмотрен. Протоколы и пять кадров приложены к #415.
+
 ## M11: промышленное травление L2/L3
 
 Рецепты `l2_board` и `l3_board` сайт-датапака M11 используют ту же production-ванну и смесь FeCl₃. Подготовленная
@@ -459,11 +467,17 @@ KEEP=1 ./test-server.sh 'destroyextratest assert persisted'
 `M10Test` идёт только через порты: выходы электролизёра → стенка чана из медных корпусов со стеклянным верхом и светом неба → вода, 7 железных пыли → дно чана → западный порт ванны → плата L1.
 
 ```bash
-PROFILE=thermal ./test-server.sh 'time set day' 'destroyextratest m5build' 'destroyextratest m5rpm 64' \
+PROFILE=thermal ./test-server.sh 'time set day' 'destroyextratest build' 'destroyextratest power 300' \
   'destroyextratest m10build' 'sleep 15' 'destroyextratest m10gas' 'sleep 2' 'destroyextratest m10chlorine' 'sleep 60' \
   'destroyextratest m10water 1000' 'sleep 2' 'destroyextratest m10water 1000' 'sleep 15' 'destroyextratest m10iron 7' \
-  'sleep 20' 'destroyextratest m10etch' 'sleep 22' 'destroyextratest m10assert' 'destroyextratest m10migrate'
+  'sleep 20' 'destroyextratest m10etch' 'sleep 22' 'destroyextratest m10assert'
 ```
+
+Полная воспроизводимая проверка: `addon_stand addon=destroy-extras-mod chain=etching-full-cycle` (сервер,
+проверки независимых состояний и маршрут до платы) или `scene=etching-full-cycle` (клиент, тот же маршрут и
+кадры электролизёра, чана, ванны, готовой платы и диагностики слабого раствора без комплекта). Смеси не
+подставляются: газы берутся из портов электролизёра, реакция идёт в чане, раствор откачивается через его дно.
+Подготовленные тестовые маски задают только рисунок платы; жидкость для полного цикла создаётся реакциями.
 
 В старом сценарии M10 южный порт ванны принимал только HCl без примесей, а газ настоящего чана содержит воздух и остатки H₂/Cl₂: кислоту готовят водой в чане. С 0.12.1 все порты ванны равноправны.
 

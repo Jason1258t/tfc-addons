@@ -64,10 +64,10 @@ import tfc.destroy.extras.recipe.MembraneElectrolysisRecipe;
 public final class DestroyExtrasTest {
     public static final String MOD_ID = DestroyExtras.MOD_ID + "_devtest";
     /** Ячейка электролизёра; удар молотом с севера — вход (электропомпа) смотрит на запад, к источнику. */
-    static final BlockPos PROCESS = new BlockPos(0, -59, 10);
+    static BlockPos PROCESS = new BlockPos(0, -59, 10);
     static final Direction SIDE = Direction.NORTH;
-    private static final BlockPos SOURCE = ElectrolyzerRig.input(PROCESS, SIDE).west();
-    private static final BlockPos BATTERY = PROCESS.offset(0, 2, 4);
+    private static BlockPos SOURCE = ElectrolyzerRig.input(PROCESS, SIDE).west();
+    private static BlockPos BATTERY = PROCESS.offset(0, 2, 4);
     private static final BlockPos VAT = new BlockPos(10, -60, 11);
     private static final ResourceLocation SALT_WATER = DestroyExtras.rl("electrolysis/salt_water");
 
@@ -167,6 +167,12 @@ public final class DestroyExtrasTest {
                 check(ctx, false, "намеренно неверное ожидание M2");
                 return report(ctx);
             })));
+    }
+
+    static void sceneOrigin(BlockPos origin) {
+        PROCESS = origin.offset(0, 1, 10);
+        SOURCE = ElectrolyzerRig.input(PROCESS, SIDE).west();
+        BATTERY = PROCESS.offset(0, 2, 4);
     }
 
     private static int build(CommandSourceStack source) {

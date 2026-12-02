@@ -8,6 +8,10 @@
     },
     "etching-bath": {
       "shots": ["etching-four-boards", "etching-solution"]
+    },
+    "etching-full-cycle": {
+      "shots": ["electrolysis", "vat-solution", "bath-input", "finished-board", "diagnostics"],
+      "timeout": 1800
     }
   },
   "chains": {
@@ -56,6 +60,45 @@
             "кислород в установленном баллоне сохранён",
             "кислород полностью прошёл в приёмный баллон"
           ]
+        }
+      ]
+    },
+    "etching-full-cycle": {
+      "note": "#415: электролиз → чан по гайду → ванна → плата L1",
+      "steps": [
+        {
+          "name": "cycle",
+          "kind": "server",
+          "cmd": [
+            "forceload add -16 -16 48 48",
+            "etchingtest",
+            "time set day",
+            "destroyextratest build",
+            "destroyextratest power 300",
+            "destroyextratest m10build",
+            "sleep 30",
+            "destroyextratest report",
+            "destroyextratest m10gas",
+            "sleep 3",
+            "destroyextratest m10chlorine",
+            "sleep 60",
+            "destroyextratest m10status",
+            "destroyextratest m10water 1000",
+            "sleep 3",
+            "destroyextratest m10water 1000",
+            "sleep 15",
+            "destroyextratest m10status",
+            "destroyextratest m10iron 7",
+            "sleep 20",
+            "destroyextratest m10status",
+            "destroyextratest m10etch",
+            "sleep 25",
+            "destroyextratest m10assert"
+          ],
+          "failFast": true,
+          "failOn": ["DESTROYEXTRATEST FAIL"],
+          "expect": ["получена плата L1", "отработанный раствор 250 мБ"],
+          "save": true
         }
       ]
     }

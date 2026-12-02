@@ -330,6 +330,99 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
         return mixerRpm;
     }
 
+    /** Проверки независимы: отсутствие платы не скрывает плохой раствор или пустой трафарет. */
+    public enum PartState {
+        MISSING, READY, INVALID, INCOMPATIBLE, FINISHED, RUNNING, LOW_VOLUME, LOW_IRON, FULL;
+
+        public Component text() {
+            return Component.translatable("goggles.destroy_extras.etching.part." + name().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
+    private List<RecipeHolder<EtchingRecipe>> diagnosticRecipes() {
+        return level == null ? List.of() : level.getRecipeManager().getAllRecipesFor(ExtrasRecipeTypes.ETCHING_TYPE.get());
+    }
+
+    private EtchingRecipe diagnosticRecipe() {
+        List<RecipeHolder<EtchingRecipe>> recipes = diagnosticRecipes();
+        ItemStack mask = items.getStackInSlot(1);
+        if (recipe != null && recipe.value().validItems(items.getStackInSlot(activeSlot), mask)) return recipe.value();
+        for (int slot : BOARD_SLOTS) {
+            for (var holder : recipes) if (holder.value().validItems(items.getStackInSlot(slot), mask)) return holder.value();
+        }
+        for (var holder : recipes) if (holder.value().validMask(mask)) return holder.value();
+        for (int slot : BOARD_SLOTS) {
+            for (var holder : recipes) if (holder.value().blank().test(items.getStackInSlot(slot))) return holder.value();
+        }
+        for (var holder : recipes) if (holder.value().mask().test(mask)) return holder.value();
+        for (var holder : recipes) if (holder.id().equals(DestroyExtras.rl("etching/l1_board"))) return holder.value();
+        return recipes.isEmpty() ? null : recipes.getFirst().value();
+    }
+
+    public PartState boardState(int index) {
+        int slot = BOARD_SLOTS[index];
+        ItemStack stack = items.getStackInSlot(slot);
+        if (stack.isEmpty()) return PartState.MISSING;
+        for (var holder : diagnosticRecipes()) {
+            EtchingRecipe value = holder.value();
+            if (!value.blank().test(stack)) continue;
+            ItemStack mask = items.getStackInSlot(1);
+            if (!mask.isEmpty() && (!value.mask().test(mask)
+                || !value.validMask(mask) && diagnosticRecipes().stream().anyMatch(h -> h.value().validMask(mask))))
+                return PartState.INCOMPATIBLE;
+            return status == EtchingStatus.RUNNING && slot == activeSlot ? PartState.RUNNING : PartState.READY;
+        }
+        for (var holder : diagnosticRecipes()) if (stack.is(holder.value().output().getItem())) return PartState.FINISHED;
+        return PartState.INVALID;
+    }
+
+    public PartState maskState() {
+        ItemStack mask = items.getStackInSlot(1);
+        if (mask.isEmpty()) return PartState.MISSING;
+        boolean known = false;
+        for (var holder : diagnosticRecipes()) {
+            EtchingRecipe value = holder.value();
+            if (!value.mask().test(mask)) continue;
+            known = true;
+            if (!value.validMask(mask)) continue;
+            boolean hasBlank = false;
+            for (int slot : BOARD_SLOTS) {
+                ItemStack blank = items.getStackInSlot(slot);
+                for (var other : diagnosticRecipes()) if (other.value().blank().test(blank)) hasBlank = true;
+                if (value.blank().test(blank)) return PartState.READY;
+            }
+            if (!hasBlank) return PartState.READY;
+        }
+        return known && diagnosticRecipes().stream().anyMatch(h -> h.value().validMask(mask))
+            ? PartState.INCOMPATIBLE : PartState.INVALID;
+    }
+
+    public float ferricConcentration() {
+        return (float) (EtchingChemistry.moles(input.getFluid(), DestroyMolecules.IRON_III)
+            / Math.max(1, input.getFluidAmount()));
+    }
+
+    public float requiredConcentration() {
+        EtchingRecipe value = diagnosticRecipe();
+        return value == null ? 0 : 2 * value.copperMoles() / value.input().amount();
+    }
+
+    public PartState solutionState() {
+        if (input.getFluid().isEmpty()) return PartState.MISSING;
+        EtchingRecipe value = diagnosticRecipe();
+        if (value == null) return PartState.INVALID;
+        if (!value.input().test(input.getFluid().copyWithAmount(Math.max(input.getFluidAmount(), value.input().amount()))))
+            return PartState.INVALID;
+        if (input.getFluidAmount() < value.input().amount()) return PartState.LOW_VOLUME;
+        return ferricConcentration() + 0.0000004F < requiredConcentration() ? PartState.LOW_IRON : PartState.READY;
+    }
+
+    public PartState spentState() {
+        EtchingRecipe value = diagnosticRecipe();
+        int needed = value == null ? 250 : value.input().amount();
+        return spent.getSpace() < needed ? PartState.FULL : PartState.READY;
+    }
+
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         tooltip.add(Component.translatable("goggles.destroy_extras.etching.status", status.text()));
@@ -339,7 +432,16 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
         tooltip.add(Component.translatable("goggles.destroy_extras.etching.spent", spent.getFluidAmount(), SPENT_CAPACITY));
         int count = 0;
         for (int slot : BOARD_SLOTS) if (!items.getStackInSlot(slot).isEmpty()) count++;
-        tooltip.add(Component.translatable("goggles.destroy_extras.etching.boards", count, items.getStackInSlot(1).getHoverName()));
+        tooltip.add(Component.translatable("goggles.destroy_extras.etching.boards", count));
+        for (int i = 0; i < BOARD_SLOTS.length; i++) {
+            tooltip.add(Component.translatable("goggles.destroy_extras.etching.board_state", i + 1, boardState(i).text()));
+        }
+        tooltip.add(Component.translatable("goggles.destroy_extras.etching.mask_state", maskState().text()));
+        tooltip.add(Component.translatable("goggles.destroy_extras.etching.solution_state", solutionState().text()));
+        tooltip.add(Component.translatable("goggles.destroy_extras.etching.ferric",
+            String.format(java.util.Locale.ROOT, "%.4f", ferricConcentration()),
+            String.format(java.util.Locale.ROOT, "%.4f", requiredConcentration())));
+        tooltip.add(Component.translatable("goggles.destroy_extras.etching.spent_state", spentState().text()));
         return true;
     }
 

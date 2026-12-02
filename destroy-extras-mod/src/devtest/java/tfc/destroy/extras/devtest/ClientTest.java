@@ -37,6 +37,46 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("etching-full-cycle".equals(requested)) {
+            scene = new Scene("etching-full-cycle").area(36, 16);
+            scene.server("независимые состояния и регрессия ванны", c ->
+                EtchingBathTest.run(c.level(), c.at(-10, 0, 0), c.player()));
+            scene.server("сборка полного цикла", c -> {
+                DestroyExtrasTest.sceneOrigin(c.origin());
+                M10Test.sceneOrigin(c.origin());
+                run(c, "time set day",
+                    "destroyextratest build", "destroyextratest power 300", "destroyextratest m10build");
+            });
+            scene.ticks(600).server("газы из электролизёра", c -> run(c, "destroyextratest report", "destroyextratest m10gas"));
+            scene.ticks(60).server("хлор через стенку чана", c -> run(c, "destroyextratest m10chlorine"));
+            scene.gui(false).camera(0, 2, 10, 7, 145, 25).shot("electrolysis");
+            scene.ticks(1200).server("вода в чан", c -> run(c, "destroyextratest m10status", "destroyextratest m10water 1000"));
+            scene.ticks(60).server("вторая порция воды", c -> run(c, "destroyextratest m10water 1000"));
+            scene.ticks(300).server("семь железных пыли", c -> run(c, "destroyextratest m10iron 7"));
+            scene.ticks(400).server("состав готового раствора", c -> run(c, "destroyextratest m10status"));
+            scene.camera(20, 5, 23, 8, 145, 30).shot("vat-solution");
+            scene.server("раствор из дна чана в ванну", c -> run(c, "destroyextratest m10etch"));
+            scene.camera(20, 0.6, 15, 3, 145, 35).shot("bath-input");
+            scene.ticks(500).server("получена плата L1", c -> run(c, "destroyextratest m10assert"));
+            scene.camera(20, 0.6, 15, 3, 35, 40).shot("finished-board");
+            scene.server("диагностика слабого раствора без комплекта", c -> {
+                var bath = (tfc.destroy.extras.etching.EtchingBathBlockEntity) c.level().getBlockEntity(c.at(20, 0, 15));
+                bath.input.setFluid(EtchingBathTest.solution(250, .01f));
+                for (int slot : tfc.destroy.extras.etching.EtchingBathBlockEntity.BOARD_SLOTS) bath.items.setStackInSlot(slot, ItemStack.EMPTY);
+                bath.items.setStackInSlot(1, ItemStack.EMPTY);
+                c.player().setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.simibubi.create.AllItems.GOGGLES.get()));
+                c.player().setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                scene.check("слабый раствор определяется без платы", bath.solutionState() == tfc.destroy.extras.etching.EtchingBathBlockEntity.PartState.LOW_IRON);
+            });
+            scene.until("состояния неполного комплекта пришли клиенту", 200, () ->
+                mc().level.getBlockEntity(scene.origin().offset(20, 0, 15)) instanceof tfc.destroy.extras.etching.EtchingBathBlockEntity bath
+                    && bath.solutionState() == tfc.destroy.extras.etching.EtchingBathBlockEntity.PartState.LOW_IRON
+                    && bath.maskState() == tfc.destroy.extras.etching.EtchingBathBlockEntity.PartState.MISSING
+                    && bath.boardState(0) == tfc.destroy.extras.etching.EtchingBathBlockEntity.PartState.MISSING);
+            scene.gui(true).camera(20, 0.6, 15, 2.5, 35, 40).ticks(80).shot("diagnostics");
+            NeoForge.EVENT_BUS.addListener(this::screen);
+            return;
+        }
         if ("etching-bath".equals(requested)) {
             scene = new Scene("etching-bath");
             scene.server("проверка ванны, жидкостей, ПКМ и механической руки", c -> {
@@ -314,6 +354,18 @@ public final class ClientTest {
         started = true;
         if ("gas-hardware-art".equals(Scene.requested())) hardwareArt();
         scene.start();
+    }
+
+    private void run(Scene.Ctx c, String... commands) {
+        for (String command : commands) {
+            try {
+                int result = c.server().getCommands().getDispatcher().execute(command,
+                    c.server().createCommandSourceStack().withLevel(c.level()).withPermission(4));
+                scene.check(command, result > 0);
+            } catch (Exception e) {
+                throw new IllegalStateException(command, e);
+            }
+        }
     }
 
     private boolean started;

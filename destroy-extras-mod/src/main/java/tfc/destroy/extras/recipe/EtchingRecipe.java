@@ -55,7 +55,11 @@ public final class EtchingRecipe extends BasinRecipe {
     }
 
     public boolean validItems(ItemStack blank, ItemStack mask) {
-        if (!blank().test(blank) || !mask().test(mask)) return false;
+        return blank().test(blank) && validMask(mask);
+    }
+
+    public boolean validMask(ItemStack mask) {
+        if (!mask().test(mask)) return false;
         int level = industrialLevel();
         if (level == 0) return !mask.getComponentsPatch().isEmpty();
         if (!mask.is(ee.extras.pcb.PcbItems.PCB_DESIGN.get())) return false;

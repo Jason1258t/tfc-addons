@@ -38,16 +38,24 @@ import tfc.destroy.extras.etching.EtchingBathBlockEntity;
 
 /** Маршрут игрока без подстановок: порты электролизёра → стенка чана (медь + стекло, свет неба) → вода, железо → ванна. */
 final class M10Test {
-    private static final BlockPos VAT = new BlockPos(20, -55, 25);
-    private static final BlockPos CENTER = VAT.north(2);
-    private static final BlockPos INPUT_WALL = CENTER.east(2);
-    private static final BlockPos FLOOR = CENTER.below(2);
-    private static final BlockPos BATH = new BlockPos(20, -60, 15);
+    private static BlockPos VAT = new BlockPos(20, -55, 25);
+    private static BlockPos CENTER = VAT.north(2);
+    private static BlockPos INPUT_WALL = CENTER.east(2);
+    private static BlockPos FLOOR = CENTER.below(2);
+    private static BlockPos BATH = new BlockPos(20, -60, 15);
     private static int checks;
     private static int failures;
     private static FluidStack pendingChlorine = FluidStack.EMPTY;
 
     private M10Test() {}
+
+    static void sceneOrigin(BlockPos origin) {
+        VAT = origin.offset(20, 5, 25);
+        CENTER = VAT.north(2);
+        INPUT_WALL = CENTER.east(2);
+        FLOOR = CENTER.below(2);
+        BATH = origin.offset(20, 0, 15);
+    }
 
     static void commands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("destroyextratest")

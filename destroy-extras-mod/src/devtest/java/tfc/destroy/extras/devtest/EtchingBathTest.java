@@ -70,6 +70,51 @@ public final class EtchingBathTest {
     public static void run(ServerLevel level, BlockPos pos, ServerPlayer player) {
         level.setBlockAndUpdate(pos, DestroyExtras.ETCHING_BATH_BLOCK.get().defaultBlockState());
         var bath = (EtchingBathBlockEntity) level.getBlockEntity(pos);
+        check(bath.maskState() == EtchingBathBlockEntity.PartState.MISSING, "пустой трафарет виден отдельно");
+        check(bath.solutionState() == EtchingBathBlockEntity.PartState.MISSING, "пустой раствор виден отдельно");
+        bath.input.setFluid(solution(250, .01f));
+        check(bath.solutionState() == EtchingBathBlockEntity.PartState.LOW_IRON,
+            "слабый Fe(III) определяется без платы и трафарета");
+        bath.input.setFluid(solution(100, .12f));
+        check(bath.solutionState() == EtchingBathBlockEntity.PartState.LOW_VOLUME, "мало раствора без комплекта");
+        bath.input.setFluid(solution(250, .12f));
+        check(bath.solutionState() == EtchingBathBlockEntity.PartState.READY, "раствор готов без комплекта");
+        bath.items.setStackInSlot(1, new ItemStack(PcbItems.L1_MASK.get()));
+        check(bath.maskState() == EtchingBathBlockEntity.PartState.INVALID, "пустая маска без рисунка отклонена отдельно");
+        bath.items.setStackInSlot(1, mask());
+        check(bath.maskState() == EtchingBathBlockEntity.PartState.READY, "трафарет готов без заготовки");
+        bath.items.setStackInSlot(1, ItemStack.EMPTY);
+        bath.items.setStackInSlot(0, new ItemStack(PcbItems.L1_BOARD_BLANK.get()));
+        check(bath.boardState(0) == EtchingBathBlockEntity.PartState.READY
+            && bath.boardState(1) == EtchingBathBlockEntity.PartState.MISSING, "каждое место платы независимо");
+        bath.items.setStackInSlot(0, new ItemStack(PcbItems.L1_BOARD.get()));
+        check(bath.boardState(0) == EtchingBathBlockEntity.PartState.FINISHED, "готовая плата отличается от заготовки");
+        bath.spent.setFluid(solution(3900, .01f));
+        check(bath.spentState() == EtchingBathBlockEntity.PartState.FULL, "отработка блокирует только при нехватке объёма партии");
+        bath.spent.setFluid(FluidStack.EMPTY);
+        bath.input.setFluid(FluidStack.EMPTY);
+        bath.items.setStackInSlot(0, ItemStack.EMPTY);
+        bath.items.setStackInSlot(0, new ItemStack(PcbItems.L3_PREPARED_BLANK.get()));
+        bath.items.setStackInSlot(3, new ItemStack(PcbItems.L1_BOARD_BLANK.get()));
+        bath.items.setStackInSlot(1, mask());
+        check(bath.boardState(0) == EtchingBathBlockEntity.PartState.INCOMPATIBLE
+            && bath.boardState(1) == EtchingBathBlockEntity.PartState.READY,
+            "смешанный комплект: L1-трафарет подходит только месту L1");
+        bath.input.setFluid(solution(250, .03f));
+        check(bath.solutionState() == EtchingBathBlockEntity.PartState.READY
+            && Math.abs(bath.requiredConcentration() - .024f) < .000001f,
+            "раствор проверяется для совместимой L1, а не первой L3");
+        var designL3 = new ItemStack(PcbItems.PCB_DESIGN.get());
+        ee.extras.pcb.PcbTopology.attach(designL3, M11Test.topology(3));
+        bath.items.setStackInSlot(1, designL3);
+        bath.items.setStackInSlot(0, new ItemStack(PcbItems.L2_PREPARED_BLANK.get()));
+        check(bath.maskState() == EtchingBathBlockEntity.PartState.INCOMPATIBLE
+            && bath.boardState(0) == EtchingBathBlockEntity.PartState.INCOMPATIBLE,
+            "L3-чертёж и L2-заготовка несовместимы по компонентам");
+        bath.items.setStackInSlot(0, ItemStack.EMPTY);
+        bath.items.setStackInSlot(3, ItemStack.EMPTY);
+        bath.items.setStackInSlot(1, ItemStack.EMPTY);
+        bath.input.setFluid(FluidStack.EMPTY);
         for (Direction side : Direction.values()) {
             var cap = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, side);
             check(cap != null && cap.fill(solution(100, 0.12f), FluidAction.EXECUTE) == 100,
