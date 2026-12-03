@@ -71,7 +71,10 @@ public class FactoriaCoreBlock extends BaseEntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core) core.refresh();
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core) {
+            if (placer instanceof Player player) core.setOwnerOnPlacement(player);
+            core.refresh();
+        }
     }
 
     @Override

@@ -1,0 +1,26 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "tfc"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    " F ",
+    "FFF"
+  ],
+  "key": {
+    "C": {
+      "item": "tfc:burlap_cloth"
+    },
+    "F": {
+      "item": "frontier:factoria_frame"
+    }
+  },
+  "result": {
+    "id": "frontier:market_stall",
+    "count": 1
+  }
+}

@@ -2,6 +2,44 @@
   "scenes": {
     "frontier-assets": {
       "shots": ["factoria-formed", "factoria-unformed", "stalls-and-frames"]
+    },
+    "frontier-first-steps": {
+      "shots": ["factoria-after-restart", "factoria-and-stall"]
+    }
+  },
+  "chains": {
+    "frontier-first-steps": {
+      "note": "Фактория: реальные крафты и установка владельцем → сохранение → новый сервер → клиент и синхронизация",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "cmd": ["frontiertest build", "frontiertest negative"],
+          "expect": ["FRONTIER FIRST STEPS PASS", "FRONTIER FIRST STEPS FAIL: отрицательный контроль"],
+          "expectFail": ["FRONTIER FIRST STEPS FAIL: отрицательный контроль"],
+          "save": true,
+          "timeout": 1800
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "build",
+          "cmd": ["sleep 3", "frontiertest check"],
+          "expect": ["FRONTIER FIRST STEPS PASS"],
+          "failOn": ["FRONTIER FIRST STEPS FAIL"],
+          "save": true,
+          "timeout": 1500
+        },
+        {
+          "name": "client",
+          "kind": "client",
+          "world": "restart",
+          "scene": "frontier-first-steps",
+          "shots": ["factoria-after-restart", "factoria-and-stall"],
+          "timeout": 1500
+        }
+      ]
     }
   }
 }
