@@ -5,6 +5,9 @@
 # 21.1.228+, поэтому сервер тогда идёт на NEO (по умолчанию 21.1.251 — есть в кеше Gradle), сам аддон собран на 21.1.219.
 set -euo pipefail
 cd "$(dirname "$0")"
+RCON_PORT="${RCON_PORT:-25594}"
+SERVER_PORT="${SERVER_PORT:-25574}"
+python3 ../check-test-ports.py "$RCON_PORT" "$SERVER_PORT"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 [ -d libs ] || ./libs.sh
 if [ -z "${KEEP:-}" ]; then rm -rf run; fi
@@ -18,15 +21,15 @@ if [ -n "${SABLE:-}" ]; then
   NEO_ARG=(-Pneo_version="${NEO:-21.1.251}")
 fi
 echo 'eula=true' > run/eula.txt
-cat > run/server.properties <<'P'
-level-type=minecraft\:flat
+cat > run/server.properties <<P
+level-type=minecraft\\:flat
 online-mode=false
 spawn-protection=0
 generate-structures=false
 enable-rcon=true
-rcon.port=25594
+rcon.port=${RCON_PORT}
 rcon.password=check
-server-port=25574
+server-port=${SERVER_PORT}
 P
 if [ $# -eq 0 ]; then
   # A — один генератор без аккумулятора на 4 нагревателя; B — генератор + аккумулятор 50 % без нагрузки (заряд);
@@ -38,6 +41,6 @@ if [ $# -eq 0 ]; then
 fi
 ./gradlew ${NEO_ARG[@]+"${NEO_ARG[@]}"} runServer --console=plain > run/check.log 2>&1 &
 GRADLE=$!
-SERVER_PID=$GRADLE python3 rcon.py 25594 check 'forceload add -16 -16 48 48' "$@" 'stop' || true
+SERVER_PID=$GRADLE python3 rcon.py "$RCON_PORT" check 'forceload add -16 -16 48 48' "$@" 'stop' || true
 wait $GRADLE || true
 grep -E "ERROR|Exception|Caused by|create_aeronautics_extra" run/check.log | grep -v "^\s*at " | head -30 || true

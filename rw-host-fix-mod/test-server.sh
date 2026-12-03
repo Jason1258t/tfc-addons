@@ -6,6 +6,9 @@
 # С аргументами — выполняет их вместо стандартного списка.
 set -euo pipefail
 cd "$(dirname "$0")"
+RCON_PORT="${RCON_PORT:-25598}"
+SERVER_PORT="${SERVER_PORT:-25602}"
+python3 ../check-test-ports.py "$RCON_PORT" "$SERVER_PORT"
 ./build.sh
 cd devserver
 export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
@@ -19,11 +22,12 @@ cp "$MODS"/TerraFirmaCraft-NeoForge-*.jar "$MODS"/Patchouli-*.jar "$MODS"/TFC-Re
 for j in ${EXTRA_MODS:-}; do cp "../$j" run/mods/; done
 printf '[generation_modes]\nhorizontal_scale = 100000\nvertical_scale = 50000\n' > run/world/serverconfig/tfc_real_world/server.toml
 echo 'eula=true' > run/eula.txt
-cat > run/server.properties <<'P'
+cat > run/server.properties <<P
 online-mode=false
 enable-rcon=true
-rcon.port=25598
+rcon.port=${RCON_PORT}
 rcon.password=check
+server-port=${SERVER_PORT}
 P
 ./gradlew runServer --console=plain > run/check.log 2>&1 &
 GRADLE=$!
@@ -31,6 +35,6 @@ if [ $# -eq 0 ]; then
   set -- 'rwtest mixin' 'rwtest clear' 'rwtest portal -297 -4642' 'rwtest portal -297 -6200' 'rwtest portal 13000 0' \
     'rwtest command -297 -6200' 'rwtest coldsweat' 'sleep 2'
 fi
-SERVER_PID=$GRADLE python3 rcon.py 25598 check "$@" 'stop' || true
+SERVER_PID=$GRADLE python3 rcon.py "$RCON_PORT" check "$@" 'stop' || true
 wait $GRADLE || true
 grep -E "ERROR|Exception|Caused by|rw_host_fix|выход из ада|Cold Sweat|rwtest" run/check.log | grep -v "^\s*at " | head -30 || true

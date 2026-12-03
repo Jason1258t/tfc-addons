@@ -5,6 +5,9 @@
 # KEEP=1 — не стирать мир; NO_EE=1 — без Electro Energetics (аддон должен грузиться и без него).
 set -euo pipefail
 cd "$(dirname "$0")"
+RCON_PORT="${RCON_PORT:-25596}"
+SERVER_PORT="${SERVER_PORT:-25572}"
+python3 ../check-test-ports.py "$RCON_PORT" "$SERVER_PORT"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 [ -d libs ] || ./libs.sh
 if [ -z "${KEEP:-}" ]; then rm -rf run; fi
@@ -16,15 +19,15 @@ if [ -z "${NO_IE:-}" ]; then
 fi
 if [ -z "${NO_EE:-}" ]; then cp libs/electroenergetics-*.jar run/mods/; fi
 echo 'eula=true' > run/eula.txt
-cat > run/server.properties <<'P'
-level-type=minecraft\:flat
+cat > run/server.properties <<P
+level-type=minecraft\\:flat
 online-mode=false
 spawn-protection=0
 generate-structures=false
 enable-rcon=true
-rcon.port=25596
+rcon.port=${RCON_PORT}
 rcon.password=check
-server-port=25572
+server-port=${SERVER_PORT}
 P
 if [ $# -eq 0 ]; then
   set -- 'sdtest engines' 'sleep 3' 'sdtest mark' 'sleep 30' 'sdtest report' 'sleep 40' 'sdtest report' \
@@ -33,6 +36,6 @@ if [ $# -eq 0 ]; then
 fi
 ./gradlew runServer --console=plain > run/check.log 2>&1 &
 GRADLE=$!
-SERVER_PID=$GRADLE python3 rcon.py 25596 check 'forceload add -16 -16 48 48' "$@" 'stop' || true
+SERVER_PID=$GRADLE python3 rcon.py "$RCON_PORT" check 'forceload add -16 -16 48 48' "$@" 'stop' || true
 wait $GRADLE || true
 grep -E "ERROR|Exception|Caused by|small_diesel" run/check.log | grep -v "^\s*at " | head -30 || true

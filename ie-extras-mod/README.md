@@ -52,8 +52,8 @@ WoodenCog 1.2.18 (`MixinBasinBlockEntity.getHeatSourceTemperature`) берёт �
 ## Устройство папки
 
 `./libs.sh` — TFC, Patchouli, IE, Create, WoodenCog (и EE + EE Overheat для проверки) из jar сборки (кеш снимка, `npm run pack:fetch`) (только для компиляции и сервера разработки). `./release.sh` —
-ресурсы, сборка, jar и иконка. `./test-server.sh` — сервер разработки (TFC + IE, RCON 25597) и проверочный мод
-`src/devtest` (`/ietest`).
+ресурсы, сборка, jar и иконка. `./test-server.sh` — сервер разработки (TFC + IE) и проверочный мод
+`src/devtest` (`/ietest`). Порты заданы в скрипте; переопределяются `RCON_PORT` / `SERVER_PORT`.
 
 ## Что проверено
 

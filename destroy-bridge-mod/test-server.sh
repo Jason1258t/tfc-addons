@@ -2,22 +2,12 @@
 # Воспроизводимый dedicated server. Сервер останавливается после RCON-сценария; FAIL даёт ненулевой код.
 set -euo pipefail
 cd "$(dirname "$0")"
-export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
-PROFILE="${PROFILE:-minimal}"
 RCON_PORT="${RCON_PORT:-25606}"
 SERVER_PORT="${SERVER_PORT:-25607}"
+python3 ../check-test-ports.py "$RCON_PORT" "$SERVER_PORT"
+export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
+PROFILE="${PROFILE:-minimal}"
 case "$PROFILE" in minimal|thermal|sable) ;; *) echo "Неизвестный PROFILE=$PROFILE" >&2; exit 2 ;; esac
-python3 - "$RCON_PORT" "$SERVER_PORT" <<'PY'
-import socket, sys
-for value in sys.argv[1:]:
-    s = socket.socket()
-    try:
-        s.bind(('127.0.0.1', int(value)))
-    except OSError:
-        raise SystemExit(f'Порт {value} занят; задайте RCON_PORT/SERVER_PORT.')
-    finally:
-        s.close()
-PY
 ./libs.sh
 ./gradlew jar --console=plain
 (cd ../destroy-extras-mod && ./libs.sh && ./gradlew jar --console=plain)

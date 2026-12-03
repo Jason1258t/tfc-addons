@@ -6,12 +6,13 @@
 # С аргументами — выполняет их вместо этого списка (например ./test-server.sh 'rectest gen 64' 'sleep 3' 'rectest genreport').
 set -euo pipefail
 cd "$(dirname "$0")"
+RCON_PORT="${RCON_PORT:-25599}"
+SERVER_PORT="${SERVER_PORT:-25600}"
+python3 ../check-test-ports.py "$RCON_PORT" "$SERVER_PORT"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 # KEEP=1 — не стирать мир (проверка сохранения); OLD_JAR=<jar> — положить ещё и этот jar (старая версия аддона рядом
 # с новой — проверка перехода со старых id); IE=1 — добавить Immersive Engineering из jar сборки (конденсаторы)
 # RCON_PORT / SERVER_PORT — другие порты, если рядом идёт такой же сервер из другого ворктри
-RCON_PORT="${RCON_PORT:-25599}"
-SERVER_PORT="${SERVER_PORT:-25565}"
 if [ -z "${KEEP:-}" ]; then rm -rf run; fi
 mkdir -p run/mods
 rm -f run/mods/*.jar
