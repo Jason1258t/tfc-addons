@@ -2,6 +2,13 @@ package tfc.destroy.extras.electrolyzer;
 
 import blusunrize.immersiveengineering.api.multiblocks.blocks.MultiblockRegistration;
 import blusunrize.immersiveengineering.api.multiblocks.blocks.component.IServerTickableComponent;
+import blusunrize.immersiveengineering.api.multiblocks.blocks.component.IClientTickableComponent;
+import blusunrize.immersiveengineering.common.util.sound.MultiblockSound;
+import java.util.function.BooleanSupplier;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.phys.Vec3;
 import blusunrize.immersiveengineering.api.multiblocks.blocks.env.IInitialMultiblockContext;
 import blusunrize.immersiveengineering.api.multiblocks.blocks.env.IMultiblockContext;
 import blusunrize.immersiveengineering.api.multiblocks.blocks.logic.IMultiblockLogic;
@@ -49,7 +56,7 @@ import tfc.destroy.extras.recipe.MembraneElectrolysisRecipe;
  * питание — нагрузка EE на клетке клемм. Порты заданы в координатах шаблона {@link ElectrolyzerMultiblock}.
  */
 public final class ElectrolyzerLogic implements IMultiblockLogic<ElectrolyzerLogic.State>,
-    IServerTickableComponent<ElectrolyzerLogic.State> {
+    IServerTickableComponent<ElectrolyzerLogic.State>, IClientTickableComponent<ElectrolyzerLogic.State> {
     public static final int INPUT_CAPACITY = 8000;
     public static final int MIXTURE_CAPACITY = 2000;
     public static final int OUTPUT_CAPACITY = 4000;
@@ -167,6 +174,28 @@ public final class ElectrolyzerLogic implements IMultiblockLogic<ElectrolyzerLog
         }
     }
 
+    /** Эффекты ведёт только мастер IE, по состоянию, которое сервер уже присылает очкам и окну. */
+    @Override
+    public void tickClient(IMultiblockContext<State> context) {
+        State state = context.getState();
+        if (state.status != ElectrolyzerStatus.RUNNING) return;
+        var level = context.getLevel();
+        if (!state.isPlayingSound.getAsBoolean()) {
+            state.isPlayingSound = MultiblockSound.startSound(
+                () -> state.status == ElectrolyzerStatus.RUNNING, context.isValid(),
+                level.toAbsolute(new Vec3(1.5, 1.5, 1)),
+                Holder.direct(SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT), 0.22F);
+        }
+        if (!level.shouldTickModulo(4)) return;
+        // Пузырьки перед смотровыми стёклами: видны снаружи, не создают частиц внутри непрозрачного корпуса.
+        for (double x : new double[] {0.265, 2.265}) {
+            Vec3 point = level.toAbsolute(new Vec3(x, 0.5 + level.getRawLevel().random.nextDouble(), 2.02));
+            level.getRawLevel().addParticle(ParticleTypes.BUBBLE_POP, point.x, point.y, point.z, 0, 0.035, 0);
+        }
+        Vec3 terminal = level.toAbsolute(new Vec3(1.5, 2.92, 0.3));
+        level.getRawLevel().addParticle(ParticleTypes.ELECTRIC_SPARK, terminal.x, terminal.y, terminal.z, 0, 0.015, 0);
+    }
+
     public static final class State implements IMultiblockState {
         // Вход принимает любую жидкость: есть ли для неё рецепт, решает машина (состояние «нет рецепта»).
         public final FluidTank input = tank(INPUT_CAPACITY, stack -> true);
@@ -197,6 +226,7 @@ public final class ElectrolyzerLogic implements IMultiblockLogic<ElectrolyzerLog
         final IFluidHandler catholyteOut = new PortHandler(catholyte, false, true);
 
         boolean dirty;
+        private BooleanSupplier isPlayingSound = () -> false;
         private ProcessPowerDevice device;
         private RecipeManager recipeManager;
         private RecipeHolder<MembraneElectrolysisRecipe> recipe;

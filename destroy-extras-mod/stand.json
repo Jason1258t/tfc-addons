@@ -12,6 +12,26 @@
     "etching-full-cycle": {
       "shots": ["electrolysis", "vat-solution", "bath-input", "finished-board", "diagnostics"],
       "timeout": 1800
+    },
+    "electrolyzer-feedback": {
+      "shots": [
+        "idle-south",
+        "active-south",
+        "idle-west",
+        "active-west",
+        "idle-north",
+        "active-north",
+        "idle-east",
+        "active-east",
+        "active-minimal"
+      ]
+    },
+    "electrolyzer-feedback-diagnostic": {
+      "shots": ["idle-south", "active-south", "active-minimal"]
+    },
+    "electrolyzer-feedback-negative": {
+      "shots": ["negative-idle"],
+      "expectFail": ["отрицательный контроль: пузырьки без питания"]
     }
   },
   "chains": {

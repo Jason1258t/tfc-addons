@@ -37,6 +37,13 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("electrolyzer-feedback".equals(requested) || "electrolyzer-feedback-negative".equals(requested)
+            || "electrolyzer-feedback-diagnostic".equals(requested)) {
+            ElectrolyzerFeedbackScene.prepareAudio();
+            scene = ElectrolyzerFeedbackScene.create(requested);
+            NeoForge.EVENT_BUS.addListener(this::screen);
+            return;
+        }
         if ("etching-full-cycle".equals(requested)) {
             scene = new Scene("etching-full-cycle").area(36, 16);
             scene.server("независимые состояния и регрессия ванны", c ->

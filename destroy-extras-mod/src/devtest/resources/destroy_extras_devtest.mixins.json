@@ -3,6 +3,12 @@
   "minVersion": "0.8",
   "package": "tfc.destroy.extras.devtest.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["CommonHooksMixin"],
+  "client": [
+    "CommonHooksMixin",
+    "FeedbackParticlesMixin",
+    "FeedbackIndicatorMixin",
+    "FeedbackSoundManagerAccess",
+    "FeedbackSoundEngineAccess"
+  ],
   "injectors": { "defaultRequire": 1 }
 }

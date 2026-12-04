@@ -14,6 +14,7 @@ public final class ExtrasClient {
     @SubscribeEvent
     static void renderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(DestroyExtras.ETCHING_BATH_BE.get(), EtchingBathRenderer::new);
+        event.registerBlockEntityRenderer(DestroyExtras.ELECTROLYZER.masterBE().get(), ElectrolyzerIndicatorRenderer::new);
     }
 
     @SubscribeEvent
