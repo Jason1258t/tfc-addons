@@ -113,7 +113,7 @@ for x, fluid, fluid_id, label in ((2, INPUT, "input", "Вход"), (10, OUTPUT, 
         [
             element([x, 11, 7], [x + 4, 12, 11], TERMINAL, f"{label}: нижняя муфта колбы"),
             element([x + 0.5, 12, 7.5], [x + 3.5, 15.5, 10.5], GLASS, f"{label}: стеклянная колба"),
-            # Отдельный элемент: будущий BER меняет только верхнюю Y от 12 (пусто) до 15 (полно).
+            # Демонстрационный уровень предмета; в мире BER рисует настоящий объём от Y=12 до Y=15.
             element([x + 1, 12, 8], [x + 3, 14.25, 10], fluid, f"{fluid_id}_fluid_level"),
             element([x + 0.5, 15.5, 7.5], [x + 3.5, 16, 10.5], TERMINAL, f"{label}: верхняя крышка колбы"),
         ]
@@ -130,6 +130,7 @@ for x, label in ((4.5, "Минус"), (9, "Плюс")):
 
 model = {
     "parent": "minecraft:block/block",
+    "render_type": "minecraft:translucent",
     "textures": {
         "case": CASE,
         "front": FRONT,
@@ -143,6 +144,13 @@ model = {
     },
     "elements": elements,
 }
+# Minecraft разрешает текстуру грани через ключ словаря; прямой путь здесь становится missing texture.
+texture_keys = {value: f"#{key}" for key, value in model["textures"].items() if key != "particle"}
+for part in elements:
+    for face in part["faces"].values():
+        face["texture"] = texture_keys[face["texture"]]
+(MODELS / "fluid_interface_display.json").write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n")
+model["elements"] = [e for e in elements if e.get("name") not in ("input_fluid_level", "output_fluid_level")]
 (MODELS / "fluid_interface.json").write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n")
 variants = {}
 for facing, rotation in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
@@ -151,7 +159,7 @@ for facing, rotation in (("north", 0), ("east", 90), ("south", 180), ("west", 27
 
 item_model = RESOURCES / f"assets/{NS}/models/item/fluid_interface.json"
 item_model.parent.mkdir(parents=True, exist_ok=True)
-item_model.write_text(json.dumps({"parent": f"{NS}:block/fluid_interface"}, indent=2) + "\n")
+item_model.write_text(json.dumps({"parent": f"{NS}:block/fluid_interface_display"}, indent=2) + "\n")
 
 loot = RESOURCES / f"data/{NS}/loot_table/blocks/fluid_interface.json"
 loot.parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +172,7 @@ loot.write_text(
                     "rolls": 1,
                     "entries": [{"type": "minecraft:item", "name": f"{NS}:fluid_interface"}],
                     "conditions": [{"condition": "minecraft:survives_explosion"}],
+                    "functions": [{"function": "minecraft:copy_components", "source": "block_entity", "include": ["minecraft:block_entity_data"]}],
                 }
             ],
         },

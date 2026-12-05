@@ -14,9 +14,9 @@
       "item": "ee_extras:l1_mask"
     },
     {
-      "type": "neoforge:single",
-      "fluid": "destroy:mixture",
-      "amount": 250
+      "type": "neoforge:tag",
+      "amount": 250,
+      "tag": "destroy_extras:etchants"
     }
   ],
   "copper_moles": 3.0,

@@ -37,6 +37,11 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("fluid-interface".equals(requested)) {
+            scene = FluidInterfaceScene.create();
+            Scene.launch(scene::start);
+            return;
+        }
         if ("electrolyzer-feedback".equals(requested) || "electrolyzer-feedback-negative".equals(requested)
             || "electrolyzer-feedback-diagnostic".equals(requested)) {
             ElectrolyzerFeedbackScene.prepareAudio();

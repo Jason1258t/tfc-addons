@@ -43,6 +43,9 @@ import tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlock;
 import tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlockEntity;
 import tfc.destroy.extras.recipe.ExtrasRecipeTypes;
 import tfc.destroy.extras.heat.VatElectricHeat;
+import tfc.destroy.extras.fluids.FluidInterfaceBlock;
+import tfc.destroy.extras.fluids.FluidInterfaceBlockEntity;
+import tfc.destroy.extras.fluids.IdentifiedFluids;
 
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -98,6 +101,14 @@ public final class DestroyExtras {
         BLOCK_ENTITIES.register("metallurgical_processor", () -> BlockEntityType.Builder
             .of(MetallurgicalProcessorBlockEntity::new, METALLURGY_BLOCK.get()).build(null));
 
+    public static final DeferredBlock<FluidInterfaceBlock> FLUID_INTERFACE_BLOCK = BLOCKS.register("fluid_interface",
+        () -> new FluidInterfaceBlock(BlockBehaviour.Properties.of().strength(3).requiresCorrectToolForDrops().noOcclusion()));
+    public static final DeferredItem<BlockItem> FLUID_INTERFACE_ITEM = ITEMS.register("fluid_interface",
+        () -> new BlockItem(FLUID_INTERFACE_BLOCK.get(), new Item.Properties()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidInterfaceBlockEntity>> FLUID_INTERFACE_BE =
+        BLOCK_ENTITIES.register("fluid_interface", () -> BlockEntityType.Builder
+            .of(FluidInterfaceBlockEntity::new, FLUID_INTERFACE_BLOCK.get()).build(null));
+
     public static final DeferredItem<Item> ROASTED_TETRAHEDRITE = intermediate("roasted_tetrahedrite");
     public static final DeferredItem<Item> ROASTED_SPHALERITE = intermediate("roasted_sphalerite");
     public static final DeferredItem<Item> GANGUE = intermediate("gangue");
@@ -129,6 +140,7 @@ public final class DestroyExtras {
 
     public DestroyExtras(IEventBus modBus) {
         TABS.register(modBus);
+        IdentifiedFluids.register(modBus);
         EtchingBathArmType.register(modBus);
         GasTankMultiblock.register();
         GasPipes.register(modBus);
@@ -152,6 +164,7 @@ public final class DestroyExtras {
     }
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, FLUID_INTERFACE_BE.get(), (be, side) -> be.port(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ETCHING_BATH_BE.get(), (be, side) -> be.fluids);
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ETCHING_BATH_BE.get(), (be, side) -> be.automation);
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, METALLURGY_BE.get(), (be, side) -> {
@@ -171,6 +184,7 @@ public final class DestroyExtras {
             event.accept(GasPipes.VALVE_ITEM.get());
             GasFillingStation.addToTab(event);
             event.accept(ETCHING_BATH_ITEM.get());
+            event.accept(FLUID_INTERFACE_ITEM.get());
             event.accept(METALLURGY_ITEM.get());
             event.accept(ROASTED_TETRAHEDRITE.get());
             event.accept(ROASTED_SPHALERITE.get());

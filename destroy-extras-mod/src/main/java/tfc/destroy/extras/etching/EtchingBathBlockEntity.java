@@ -200,7 +200,7 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
         FluidStack consumed = input.getFluid().copyWithAmount(amount);
         FluidStack spentResult = EtchingChemistry.spentEtchant(consumed, amount, value.copperMoles());
         boolean hasItems = value.validItems(blank, mask);
-        boolean hasFluid = value.input().test(consumed) && !spentResult.isEmpty();
+        boolean hasFluid = value.acceptsFluid(consumed) && !spentResult.isEmpty();
         ItemStack result = hasItems ? value.result(mask) : ItemStack.EMPTY;
         boolean hasOutputSpace = canOutput(result);
         boolean ready = hasItems && hasFluid && hasOutputSpace
@@ -300,7 +300,7 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
             for (RecipeHolder<EtchingRecipe> candidate : manager.getAllRecipesFor(ExtrasRecipeTypes.ETCHING_TYPE.get())) {
                 EtchingRecipe value = candidate.value();
                 if (value.validItems(items.getStackInSlot(slot), items.getStackInSlot(1))
-                    && value.input().test(input.getFluid())
+                    && value.acceptsFluid(input.getFluid())
                     && EtchingChemistry.canEtch(input.getFluid().copyWithAmount(value.input().amount()),
                         value.input().amount(), value.copperMoles()) && input.getFluidAmount() >= value.input().amount()) {
                     if (activeSlot != slot) progress = 0;
@@ -409,9 +409,11 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
 
     public PartState solutionState() {
         if (input.getFluid().isEmpty()) return PartState.MISSING;
+        if (input.getFluid().is(tfc.destroy.extras.fluids.IdentifiedFluids.ETCHANT.get())
+            && !input.getFluid().has(petrolpark.mc.destroy.DestroyDataComponents.MIXTURE)) return PartState.INVALID;
         EtchingRecipe value = diagnosticRecipe();
         if (value == null) return PartState.INVALID;
-        if (!value.input().test(input.getFluid().copyWithAmount(Math.max(input.getFluidAmount(), value.input().amount()))))
+        if (!value.acceptsFluid(input.getFluid().copyWithAmount(Math.max(input.getFluidAmount(), value.input().amount()))))
             return PartState.INVALID;
         if (input.getFluidAmount() < value.input().amount()) return PartState.LOW_VOLUME;
         return ferricConcentration() + 0.0000004F < requiredConcentration() ? PartState.LOW_IRON : PartState.READY;

@@ -14,7 +14,18 @@ public final class ExtrasClient {
     @SubscribeEvent
     static void renderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(DestroyExtras.ETCHING_BATH_BE.get(), EtchingBathRenderer::new);
+        event.registerBlockEntityRenderer(DestroyExtras.FLUID_INTERFACE_BE.get(), FluidInterfaceRenderer::new);
         event.registerBlockEntityRenderer(DestroyExtras.ELECTROLYZER.masterBE().get(), ElectrolyzerIndicatorRenderer::new);
+    }
+
+    @SubscribeEvent
+    static void fluids(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+        event.registerFluidType(new net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions() {
+            @Override public net.minecraft.resources.ResourceLocation getStillTexture() { return net.minecraft.resources.ResourceLocation.withDefaultNamespace("block/water_still"); }
+            @Override public net.minecraft.resources.ResourceLocation getFlowingTexture() { return net.minecraft.resources.ResourceLocation.withDefaultNamespace("block/water_flow"); }
+            @Override public int getTintColor() { return 0xFFB36C24; }
+            @Override public int getTintColor(net.neoforged.neoforge.fluids.FluidStack stack) { return petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid.getTintColor(stack); }
+        }, tfc.destroy.extras.fluids.IdentifiedFluids.ETCHANT_TYPE.get());
     }
 
     @SubscribeEvent

@@ -1,0 +1,611 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "case": "destroy_extras:block/machines/processor_case",
+    "front": "destroy_extras:block/machines/fluid_interface_front",
+    "glass": "destroy_extras:block/machines/fluid_interface_glass",
+    "hatch": "destroy_extras:block/machines/fluid_interface_hatch",
+    "input": "destroy_extras:block/machines/fluid_interface_input",
+    "output": "destroy_extras:block/machines/fluid_interface_output",
+    "terminal": "destroy_extras:block/machines/fluid_interface_terminal",
+    "insulator": "destroy_extras:block/machines/fluid_interface_insulator",
+    "particle": "destroy_extras:block/machines/processor_case"
+  },
+  "elements": [
+    {
+      "name": "Плоское основание",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        1,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#case"
+        },
+        "east": {
+          "texture": "#case"
+        },
+        "south": {
+          "texture": "#case"
+        },
+        "west": {
+          "texture": "#case"
+        },
+        "up": {
+          "texture": "#case"
+        },
+        "down": {
+          "texture": "#case"
+        }
+      }
+    },
+    {
+      "name": "Корпус лабораторного компьютера",
+      "from": [
+        1,
+        1,
+        1
+      ],
+      "to": [
+        15,
+        11,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#front"
+        },
+        "east": {
+          "texture": "#case"
+        },
+        "south": {
+          "texture": "#case"
+        },
+        "west": {
+          "texture": "#case"
+        },
+        "up": {
+          "texture": "#case"
+        },
+        "down": {
+          "texture": "#case"
+        }
+      }
+    },
+    {
+      "name": "Левый уменьшенный лючок под трубу",
+      "from": [
+        0.875,
+        4.6667,
+        4.6667
+      ],
+      "to": [
+        1,
+        11.3333,
+        11.3333
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hatch"
+        },
+        "east": {
+          "texture": "#hatch"
+        },
+        "south": {
+          "texture": "#hatch"
+        },
+        "west": {
+          "texture": "#hatch"
+        },
+        "up": {
+          "texture": "#hatch"
+        },
+        "down": {
+          "texture": "#hatch"
+        }
+      }
+    },
+    {
+      "name": "Правый уменьшенный лючок под трубу",
+      "from": [
+        15,
+        4.6667,
+        4.6667
+      ],
+      "to": [
+        15.125,
+        11.3333,
+        11.3333
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hatch"
+        },
+        "east": {
+          "texture": "#hatch"
+        },
+        "south": {
+          "texture": "#hatch"
+        },
+        "west": {
+          "texture": "#hatch"
+        },
+        "up": {
+          "texture": "#hatch"
+        },
+        "down": {
+          "texture": "#hatch"
+        }
+      }
+    },
+    {
+      "name": "Вход: нижняя муфта колбы",
+      "from": [
+        2,
+        11,
+        7
+      ],
+      "to": [
+        6,
+        12,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#terminal"
+        },
+        "east": {
+          "texture": "#terminal"
+        },
+        "south": {
+          "texture": "#terminal"
+        },
+        "west": {
+          "texture": "#terminal"
+        },
+        "up": {
+          "texture": "#terminal"
+        },
+        "down": {
+          "texture": "#terminal"
+        }
+      }
+    },
+    {
+      "name": "Вход: стеклянная колба",
+      "from": [
+        2.5,
+        12,
+        7.5
+      ],
+      "to": [
+        5.5,
+        15.5,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "input_fluid_level",
+      "from": [
+        3,
+        12,
+        8
+      ],
+      "to": [
+        5,
+        14.25,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#input"
+        },
+        "east": {
+          "texture": "#input"
+        },
+        "south": {
+          "texture": "#input"
+        },
+        "west": {
+          "texture": "#input"
+        },
+        "up": {
+          "texture": "#input"
+        },
+        "down": {
+          "texture": "#input"
+        }
+      }
+    },
+    {
+      "name": "Вход: верхняя крышка колбы",
+      "from": [
+        2.5,
+        15.5,
+        7.5
+      ],
+      "to": [
+        5.5,
+        16,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#terminal"
+        },
+        "east": {
+          "texture": "#terminal"
+        },
+        "south": {
+          "texture": "#terminal"
+        },
+        "west": {
+          "texture": "#terminal"
+        },
+        "up": {
+          "texture": "#terminal"
+        },
+        "down": {
+          "texture": "#terminal"
+        }
+      }
+    },
+    {
+      "name": "Выход: нижняя муфта колбы",
+      "from": [
+        10,
+        11,
+        7
+      ],
+      "to": [
+        14,
+        12,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#terminal"
+        },
+        "east": {
+          "texture": "#terminal"
+        },
+        "south": {
+          "texture": "#terminal"
+        },
+        "west": {
+          "texture": "#terminal"
+        },
+        "up": {
+          "texture": "#terminal"
+        },
+        "down": {
+          "texture": "#terminal"
+        }
+      }
+    },
+    {
+      "name": "Выход: стеклянная колба",
+      "from": [
+        10.5,
+        12,
+        7.5
+      ],
+      "to": [
+        13.5,
+        15.5,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "name": "output_fluid_level",
+      "from": [
+        11,
+        12,
+        8
+      ],
+      "to": [
+        13,
+        14.25,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#output"
+        },
+        "east": {
+          "texture": "#output"
+        },
+        "south": {
+          "texture": "#output"
+        },
+        "west": {
+          "texture": "#output"
+        },
+        "up": {
+          "texture": "#output"
+        },
+        "down": {
+          "texture": "#output"
+        }
+      }
+    },
+    {
+      "name": "Выход: верхняя крышка колбы",
+      "from": [
+        10.5,
+        15.5,
+        7.5
+      ],
+      "to": [
+        13.5,
+        16,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#terminal"
+        },
+        "east": {
+          "texture": "#terminal"
+        },
+        "south": {
+          "texture": "#terminal"
+        },
+        "west": {
+          "texture": "#terminal"
+        },
+        "up": {
+          "texture": "#terminal"
+        },
+        "down": {
+          "texture": "#terminal"
+        }
+      }
+    },
+    {
+      "name": "Задняя клемма Минус: изолятор",
+      "from": [
+        4.5,
+        4,
+        15
+      ],
+      "to": [
+        7.0,
+        6.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#insulator"
+        },
+        "east": {
+          "texture": "#insulator"
+        },
+        "south": {
+          "texture": "#insulator"
+        },
+        "west": {
+          "texture": "#insulator"
+        },
+        "up": {
+          "texture": "#insulator"
+        },
+        "down": {
+          "texture": "#insulator"
+        }
+      }
+    },
+    {
+      "name": "Задняя клемма Минус: медный контакт",
+      "from": [
+        5.0,
+        4.5,
+        15.5
+      ],
+      "to": [
+        6.5,
+        6,
+        16.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#terminal"
+        },
+        "east": {
+          "texture": "#terminal"
+        },
+        "south": {
+          "texture": "#terminal"
+        },
+        "west": {
+          "texture": "#terminal"
+        },
+        "up": {
+          "texture": "#terminal"
+        },
+        "down": {
+          "texture": "#terminal"
+        }
+      }
+    },
+    {
+      "name": "Задняя клемма Минус: торец",
+      "from": [
+        5.25,
+        4.75,
+        16.5
+      ],
+      "to": [
+        6.25,
+        5.75,
+        16.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#terminal"
+        },
+        "east": {
+          "texture": "#terminal"
+        },
+        "south": {
+          "texture": "#terminal"
+        },
+        "west": {
+          "texture": "#terminal"
+        },
+        "up": {
+          "texture": "#terminal"
+        },
+        "down": {
+          "texture": "#terminal"
+        }
+      }
+    },
+    {
+      "name": "Задняя клемма Плюс: изолятор",
+      "from": [
+        9,
+        4,
+        15
+      ],
+      "to": [
+        11.5,
+        6.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#insulator"
+        },
+        "east": {
+          "texture": "#insulator"
+        },
+        "south": {
+          "texture": "#insulator"
+        },
+        "west": {
+          "texture": "#insulator"
+        },
+        "up": {
+          "texture": "#insulator"
+        },
+        "down": {
+          "texture": "#insulator"
+        }
+      }
+    },
+    {
+      "name": "Задняя клемма Плюс: медный контакт",
+      "from": [
+        9.5,
+        4.5,
+        15.5
+      ],
+      "to": [
+        11,
+        6,
+        16.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#terminal"
+        },
+        "east": {
+          "texture": "#terminal"
+        },
+        "south": {
+          "texture": "#terminal"
+        },
+        "west": {
+          "texture": "#terminal"
+        },
+        "up": {
+          "texture": "#terminal"
+        },
+        "down": {
+          "texture": "#terminal"
+        }
+      }
+    },
+    {
+      "name": "Задняя клемма Плюс: торец",
+      "from": [
+        9.75,
+        4.75,
+        16.5
+      ],
+      "to": [
+        10.75,
+        5.75,
+        16.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#terminal"
+        },
+        "east": {
+          "texture": "#terminal"
+        },
+        "south": {
+          "texture": "#terminal"
+        },
+        "west": {
+          "texture": "#terminal"
+        },
+        "up": {
+          "texture": "#terminal"
+        },
+        "down": {
+          "texture": "#terminal"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:translucent"
+}

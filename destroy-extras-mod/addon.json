@@ -1,12 +1,12 @@
 {
   "id": "destroy_extras",
   "name": "Destroy Extras — химические машины",
-  "version": "0.12.3",
-  "jar": "destroy-extras-0.12.3.jar",
-  "sha256": "0d5a15da0114a7bdbdf1c015c5ef8f886d7c8ec0cb31764514438aab7c6248a8",
+  "version": "0.13.1",
+  "jar": "destroy-extras-0.13.1.jar",
+  "sha256": "533b3412166dee85b8929949df1f57215c4fd4497b2986ea178a227fb2706f5b",
   "order": 801,
   "side": "both",
-  "summary": "Мембранный электролизёр, баки и универсальные трубки для водорода, хлора, азота и кислорода. Устанавливаемые баллоны, вентили и узел заправки. Травление плат L1–L3 и химическая металлургия Destroy.",
+  "summary": "Мембранный электролизёр, жидкостный интерфейс для распознавания травильного раствора, травление плат L1–L3 и химическая металлургия Destroy. Газовые баки, универсальные трубки, баллоны, вентили и узел заправки.",
   "needs": "Сервер и все игроки; ставится обычным tfc pull. NeoForge 21.1.251+, Destroy 0.4.6-eligibbs, Petrolpark 1.5.11, Destroy Bridge 0.2.0, EE Extras 2.9.0+, Create 6.0.10, Electro Energetics 1.1.2+ и Immersive Engineering 12.4.2+. Survival-рецепты также используют TFC. Нержавеющие баки и баллоны используют Firmalife.",
   "blocks": [
     {
@@ -54,6 +54,33 @@
             "item": "create:copper_casing"
           }
         }
+      }
+    },
+    {
+      "id": "destroy_extras:fluid_interface",
+      "name": "Жидкостный интерфейс",
+      "image": "fluid_interface.png",
+      "recipe": {
+        "pattern": ["TET", "PMP", "III"],
+        "key": {
+          "T": {
+            "item": "create:fluid_tank"
+          },
+          "E": {
+            "item": "create:electron_tube"
+          },
+          "P": {
+            "item": "create:fluid_pipe"
+          },
+          "M": {
+            "item": "create:precision_mechanism"
+          },
+          "I": {
+            "tag": "c:plates/iron",
+            "item": "tfc:metal/sheet/wrought_iron"
+          }
+        },
+        "type": "create:mechanical_crafting"
       }
     },
     {

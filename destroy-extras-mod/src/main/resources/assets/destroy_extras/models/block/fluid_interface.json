@@ -26,22 +26,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         }
       }
     },
@@ -59,22 +59,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_front"
+          "texture": "#front"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/processor_case"
+          "texture": "#case"
         }
       }
     },
@@ -92,22 +92,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         }
       }
     },
@@ -125,22 +125,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_hatch"
+          "texture": "#hatch"
         }
       }
     },
@@ -158,22 +158,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         }
       }
     },
@@ -191,55 +191,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
-        }
-      }
-    },
-    {
-      "name": "input_fluid_level",
-      "from": [
-        3,
-        12,
-        8
-      ],
-      "to": [
-        5,
-        14.25,
-        10
-      ],
-      "faces": {
-        "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
-        },
-        "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_input"
+          "texture": "#glass"
         }
       }
     },
@@ -257,22 +224,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         }
       }
     },
@@ -290,22 +257,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         }
       }
     },
@@ -323,55 +290,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
+          "texture": "#glass"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_glass"
-        }
-      }
-    },
-    {
-      "name": "output_fluid_level",
-      "from": [
-        11,
-        12,
-        8
-      ],
-      "to": [
-        13,
-        14.25,
-        10
-      ],
-      "faces": {
-        "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
-        },
-        "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_output"
+          "texture": "#glass"
         }
       }
     },
@@ -389,22 +323,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         }
       }
     },
@@ -422,22 +356,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         }
       }
     },
@@ -455,22 +389,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         }
       }
     },
@@ -488,22 +422,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         }
       }
     },
@@ -521,22 +455,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_insulator"
+          "texture": "#insulator"
         }
       }
     },
@@ -554,22 +488,22 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         }
       }
     },
@@ -587,24 +521,25 @@
       ],
       "faces": {
         "north": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         },
         "down": {
-          "texture": "destroy_extras:block/machines/fluid_interface_terminal"
+          "texture": "#terminal"
         }
       }
     }
-  ]
+  ],
+  "render_type": "minecraft:translucent"
 }

@@ -32,6 +32,24 @@
     "electrolyzer-feedback-negative": {
       "shots": ["negative-idle"],
       "expectFail": ["отрицательный контроль: пузырьки без питания"]
+    },
+    "fluid-interface": {
+      "shots": [
+        "input-waiting",
+        "output-north",
+        "output-east",
+        "output-south",
+        "output-west",
+        "diagnostics",
+        "unrecognised",
+        "minimum-dose",
+        "remainder",
+        "remainder-poured"
+      ],
+      "timeout": 1800,
+      "classes": ["tfc.destroy.extras.devtest.FluidInterfaceScene"],
+      "failOn": ["FLUIDINTERFACE FAIL.*$"],
+      "expectFail": ["контроль объёма: 376 вместо 375"]
     }
   },
   "chains": {
@@ -119,6 +137,101 @@
           "failOn": ["DESTROYEXTRATEST FAIL"],
           "expect": ["получена плата L1", "отработанный раствор 250 мБ"],
           "save": true
+        }
+      ]
+    },
+    "fluid-interface-restart": {
+      "note": "#431: неполная порция без питания → перезапуск → анализ, выдача и неизменённые жидкости → перезапуск результата → клиент",
+      "steps": [
+        {
+          "name": "sealed",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "cmd": [
+            "setworldspawn 0 151 0",
+            "forceload add -16 -16 16 16",
+            "fluidinterfacetest setup",
+            "fluidinterfacetest power 0",
+            "sleep 2",
+            "fluidinterfacetest feed auto",
+            "sleep 2",
+            "fluidinterfacetest assert waiting"
+          ],
+          "failFast": true,
+          "failOn": ["FLUIDINTERFACE FAIL"],
+          "expect": ["FLUIDINTERFACE ALL PASS setup", "FLUIDINTERFACE ALL PASS assert"],
+          "save": true,
+          "timeout": 1200
+        },
+        {
+          "name": "analyse",
+          "kind": "server",
+          "world": "sealed",
+          "cmd": [
+            "forceload add -16 -16 16 16",
+            "fluidinterfacetest assert waiting",
+            "fluidinterfacetest power 120",
+            "sleep 5",
+            "fluidinterfacetest assert known",
+            "fluidinterfacetest feed minimum",
+            "sleep 3",
+            "fluidinterfacetest assert minimum",
+            "fluidinterfacetest feed unknown",
+            "sleep 3",
+            "fluidinterfacetest assert unknown",
+            "fluidinterfacetest feed water",
+            "sleep 3",
+            "fluidinterfacetest assert water",
+            "fluidinterfacetest feed named",
+            "sleep 3",
+            "fluidinterfacetest assert named",
+            "fluidinterfacetest feed auto",
+            "sleep 3",
+            "fluidinterfacetest assert pending"
+          ],
+          "failFast": true,
+          "failOn": ["FLUIDINTERFACE FAIL"],
+          "expect": ["FLUIDINTERFACE ALL PASS power", "FLUIDINTERFACE ALL PASS assert"],
+          "save": true,
+          "timeout": 1200
+        },
+        {
+          "name": "result",
+          "kind": "server",
+          "world": "analyse",
+          "cmd": [
+            "forceload add -16 -16 16 16",
+            "fluidinterfacetest assert pending",
+            "fluidinterfacetest move",
+            "fluidinterfacetest assert pending",
+            "fluidinterfacetest assert known"
+          ],
+          "failFast": true,
+          "failOn": ["FLUIDINTERFACE FAIL"],
+          "expect": ["FLUIDINTERFACE ALL PASS move", "FLUIDINTERFACE ALL PASS assert"],
+          "save": true,
+          "timeout": 1200
+        },
+        {
+          "name": "client",
+          "kind": "client",
+          "world": "result",
+          "scene": "fluid-interface",
+          "timeout": 1800,
+          "shots": [
+            "input-waiting",
+            "output-north",
+            "output-east",
+            "output-south",
+            "output-west",
+            "diagnostics",
+            "unrecognised",
+            "minimum-dose",
+            "remainder",
+            "remainder-poured"
+          ],
+          "failOn": ["FLUIDINTERFACE FAIL.*$"],
+          "expectFail": ["контроль объёма: 376 вместо 375"]
         }
       ]
     }

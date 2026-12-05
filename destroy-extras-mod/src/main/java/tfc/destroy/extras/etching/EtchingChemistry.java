@@ -3,6 +3,8 @@ package tfc.destroy.extras.etching;
 import net.minecraft.nbt.CompoundTag;
 import net.neoforged.neoforge.fluids.FluidStack;
 import petrolpark.mc.destroy.DestroyDataComponents;
+import petrolpark.mc.destroy.DestroyFluids;
+import tfc.destroy.extras.fluids.IdentifiedFluids;
 import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
 import petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules;
 import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
@@ -20,7 +22,10 @@ public final class EtchingChemistry {
     }
 
     public static boolean canEtch(FluidStack input, int amount, float copperMoles) {
-        return !input.isEmpty() && input.getAmount() >= amount && amount > 0 && copperMoles > 0
+        return !input.isEmpty() && input.has(DestroyDataComponents.MIXTURE)
+            && (DestroyFluids.isMixture(input) || input.is(IdentifiedFluids.ETCHANT.get()) || input.is(IdentifiedFluids.FLOWING_ETCHANT.get()))
+            && Double.isFinite(moles(input, DestroyMolecules.IRON_III))
+            && input.getAmount() >= amount && amount > 0 && copperMoles > 0
             && moles(input, DestroyMolecules.IRON_III) + 0.0001 >= 2.0 * copperMoles;
     }
 
