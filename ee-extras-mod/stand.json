@@ -1,7 +1,10 @@
 {
   "scenes": {
     "insulator-anchors": {
-      "shots": ["free-suspension", "first-string-selected", "anchored-span"]
+      "shots": ["free-suspension", "first-string-selected", "anchored-span"],
+      "profiles": [
+        { "id": "300V", "nominal": 300, "voltage": { "min": 290, "max": 300.1 } }
+      ]
     },
     "wall-disconnect": {
       "shots": ["disconnect-closed", "disconnect-open"]
