@@ -4,8 +4,10 @@ import com.george_vi.electroenergetics.CEEBlocks;
 import com.george_vi.electroenergetics.CEEDataComponents;
 import com.george_vi.electroenergetics.CEEItems;
 import com.george_vi.electroenergetics.client.WireRenderer;
+import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
 import com.george_vi.electroenergetics.content.wire.interaction.WireInteractionHandler;
 import com.george_vi.electroenergetics.content.wire_spool.WireApplyingBehaviour;
+import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
 import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
 import com.george_vi.electroenergetics.foundation.nodes.InWorldNodeConnection;
 import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
@@ -146,15 +148,39 @@ final class InsulatorAnchorScene {
             scene.check("вход подключён катушкой", sd.isConnected(span[0].node1(), terminals[0]));
             scene.check("выход подключён катушкой", sd.isConnected(span[0].node2(), terminals[2]));
             scene.check("обратный провод подключён катушкой", sd.isConnected(terminals[1], terminals[3]));
-            String volts = Extras.vm(com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(c.level()),
-                    terminals[2].sourcePos());
-            scene.note("напряжение после монтажа " + volts);
+            double nominal = boardNominal();
+            var devices = DevicesSavedData.load(c.level());
+            var battery = devices.getDevice(terminals[0].sourcePos(), CreativeBatteryDevice.class);
+            scene.check("батарея найдена", battery != null);
+            if (battery != null) battery.voltage = nominal;
+            String volts = Extras.vm(devices, terminals[2].sourcePos());
+            scene.note("напряжение после монтажа " + volts + " В, номинал батареи " + nominal + " В");
             double value = Double.parseDouble(volts.replace(',', '.'));
-            scene.check("под нагрузкой более 290 В", value > 290 && value <= 300.1);
+            double min = boardVoltageMin();
+            double max = boardVoltageMax();
+            scene.check("под нагрузкой напряжение в допуске " + min + ".." + max + " В",
+                    value > min && value <= max);
         });
         scene.server("убрать катушку", c -> c.player().setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
         scene.camera(0, 5.5, 0, 24, 180, 7);
         scene.shot("anchored-span").start();
+    }
+
+    private static double boardNominal() {
+        return envDouble("STAND_BOARD_NOMINAL", 300.0);
+    }
+
+    private static double boardVoltageMin() {
+        return envDouble("STAND_BOARD_VOLT_MIN", 290.0);
+    }
+
+    private static double boardVoltageMax() {
+        return envDouble("STAND_BOARD_VOLT_MAX", 300.1);
+    }
+
+    private static double envDouble(String name, double fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : Double.parseDouble(value.trim().replace(',', '.'));
     }
 
 }
