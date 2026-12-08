@@ -604,6 +604,11 @@
       "image": "l1_board.png"
     },
     {
+      "id": "ee_extras:pcb_led_strip",
+      "name": "Секционная световая полоса 2×5",
+      "image": "pcb_led_strip.png"
+    },
+    {
       "id": "ee_extras:pcb_design_table",
       "name": "Стол для проектирования плат",
       "image": "pcb_design_table.png"
