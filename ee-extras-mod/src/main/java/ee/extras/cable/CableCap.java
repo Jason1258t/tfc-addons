@@ -154,7 +154,7 @@ public class CableCap extends SavedData {
         for (int id : c)
             if (!sd.getConnections(new InWorldNode(id, pos)).isEmpty()) return CableLaying.deny(level, player, pos, "cap.busy");
 
-        caps.caps.add(pos);
+        caps.caps.add(new Cap(pos, c[0], c[1]));
         caps.setDirty();
         CableCapSync.changed(sl, pos);
         if (player == null || !player.isCreative()) stack.shrink(1);
@@ -189,10 +189,6 @@ public class CableCap extends SavedData {
         if (c == null) return null;
         var cap = new Cap(hit.getBlockPos(), c[0], c[1]);
         return all(level, hit.getBlockPos()).contains(cap) ? cap.end() : null;
-    }
-
-    public static InteractionResult put(Level level, BlockPos pos, Player player, ItemStack stack) {
-        return put(level, pos, player, stack, Vec3.atCenterOf(pos));
     }
 
     public static InteractionResult put(

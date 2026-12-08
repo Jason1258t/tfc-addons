@@ -15,6 +15,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -98,6 +99,7 @@ public final class CableHud {
         PanelPorts.Hit port = PanelPorts.identify(mc.level, hit);
         CableEnd end = CableEnd.hit(mc.level,hit);
         if (end == null) return;
+        BlockState state = mc.level.getBlockState(hit.getBlockPos());
         if (end.base() == ee.extras.pcb.PcbPowerInlet.BASE && stack.getItem() instanceof ThinSpoolItem
                 && (stack.has(CEEDataComponents.SELECTED_NODE) || !stack.has(CEEDataComponents.SELECTED_WIRE_TERMINATION)
                     && !ee.extras.pcb.PcbPowerInlet.hit(mc.level,hit.getBlockPos(),state,hit.getLocation()))) return;
