@@ -17,10 +17,12 @@ rm -f run/mods/*.jar
 for jar in create-1.21.1-6.0.10.jar electroenergetics-1.21.1-1.1.2.jar TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar Patchouli-1.21.1-93-NEOFORGE.jar destroy-1.21.1-0.4.6-eligibbs.jar petrolpark-1.21.1-1.5.11.jar; do
   cp "libs/$jar" run/mods/
 done
+DESTROY_EXTRAS_VERSION=$(sed -n 's/^mod_version=//p' ../destroy-extras-mod/gradle.properties)
+VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 if [ -n "${OLD_JAR:-}" ]; then
   cp "$OLD_JAR" run/mods/
 else
-  cp ../destroy-extras-mod/build/libs/destroy-extras-0.1.0.jar run/mods/
+  cp "../destroy-extras-mod/build/libs/destroy-extras-$DESTROY_EXTRAS_VERSION.jar" run/mods/
 fi
 MODS="${MODS:-${TFC_MODS_DIR:-${TFC_PACK_CACHE:-$HOME/.cache/tfc-plans/pack}/mods}}"
 if [ "$PROFILE" = thermal ]; then
@@ -29,7 +31,7 @@ fi
 if [ "$PROFILE" = sable ]; then cp "$MODS/sable-neoforge-1.21.1-2.0.5.jar" run/mods/; fi
 {
   echo "profile=$PROFILE rcon=$RCON_PORT server=$SERVER_PORT keep=${KEEP:-0} old_jar=${OLD_JAR:-}"
-  shasum -a 256 run/mods/*.jar build/libs/destroy-bridge-0.1.0.jar
+  shasum -a 256 run/mods/*.jar "build/libs/destroy-bridge-$VERSION.jar"
 } > run/manifest.txt
 echo 'eula=true' > run/eula.txt
 cat > run/server.properties <<P
