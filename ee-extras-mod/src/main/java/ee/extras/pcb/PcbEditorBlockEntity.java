@@ -39,17 +39,75 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
     }
 
     public void setCell(int layer, int cell, int value) {
-        PcbTopology.set(topology, layer, cell, value);
+        int owner = PcbFootprint.owner(topology, layer, cell);
+        if (owner >= 0) {
+            if (value != PcbTopology.EMPTY) return;
+            PcbTopology.set(topology, layer, owner % PcbTopology.CELLS, PcbTopology.EMPTY);
+        } else {
+            PcbTopology.set(topology, layer, cell, value);
+        }
         sync();
     }
 
-    public void setPart(int layer, int cell, int definition) {
+    public boolean setPart(int layer, int cell, int definition) {
+        if (!PcbFootprint.canPlace(topology, layer, cell, definition, -1)) return false;
         PcbTopology.set(topology, layer, cell, PcbTopology.COMPONENT);
         PcbTopology.setPart(topology, layer, cell, definition);
         sync();
+        return true;
+    }
+
+    boolean updatePart(int layer, int anchor, int definition) {
+        int index = layer * PcbTopology.CELLS + anchor;
+        int[] definitions = topology.getIntArray(PcbWiring.KEY);
+        if (index < 0 || index >= definitions.length || definitions[index] == 0
+                || !PcbFootprint.canPlace(topology, layer, anchor, definition, index)) return false;
+        PcbTopology.setPart(topology, layer, anchor, definition);
+        sync();
+        return true;
+    }
+
+    boolean movePart(int layer, int anchor, int target) {
+        int[] definitions = topology.getIntArray(PcbWiring.KEY);
+        int index = layer * PcbTopology.CELLS + anchor;
+        if (index >= definitions.length || definitions[index] == 0
+                || !PcbFootprint.canPlace(topology, layer, target, definitions[index], index)) return false;
+        int definition = definitions[index];
+        CompoundTag parameters = PcbParameters.get(topology, index).copy();
+        long instance = PcbModuleIds.get(topology, index);
+        PcbTopology.set(topology, layer, anchor, PcbTopology.EMPTY);
+        PcbTopology.set(topology, layer, target, PcbTopology.COMPONENT);
+        PcbTopology.setPart(topology, layer, target, definition);
+        PcbParameters.put(topology, layer * PcbTopology.CELLS + target, parameters);
+        PcbModuleIds.put(topology, layer * PcbTopology.CELLS + target, instance);
+        PcbModuleIds.ensure(topology, layer * PcbTopology.CELLS + target);
+        sync();
+        return true;
+    }
+
+    boolean setParameters(int index, CompoundTag parameters) {
+        int[] definitions = topology.getIntArray(PcbWiring.KEY);
+        if (index < 0 || index >= definitions.length || !PcbWiring.valid(definitions[index])
+                || !PcbParameters.valid(definitions[index], parameters)) return false;
+        PcbParameters.put(topology, index, parameters);
+        sync();
+        return true;
+    }
+
+    boolean toggleEdge(int layer, int cell, int direction) {
+        int next = PcbTopology.neighbor(cell, direction);
+        if (next < 0 || PcbTopology.cut(topology, cell) || PcbTopology.cut(topology, next)
+                || PcbFootprint.owner(topology, layer, cell) >= 0 || PcbFootprint.owner(topology, layer, next) >= 0) return false;
+        PcbTopology.setEdgeCut(topology, layer, cell, direction, !PcbTopology.edgeCut(topology, layer, cell, direction));
+        sync();
+        return true;
     }
 
     void toggleCut(int cell) {
+        for (int layer = 0; layer < PcbTopology.level(topology); layer++) {
+            int owner = PcbFootprint.owner(topology, layer, cell);
+            if (owner >= 0) PcbTopology.set(topology, layer, owner % PcbTopology.CELLS, PcbTopology.EMPTY);
+        }
         PcbTopology.toggleCut(topology, cell);
         sync();
     }
@@ -62,6 +120,13 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
     public void clear(int level) {
         topology = PcbTopology.create(level);
         sync();
+    }
+
+    boolean renameProject(String name) {
+        if(name.length()>40 || name.codePoints().anyMatch(Character::isISOControl))return false;
+        name=name.strip();
+        if(name.isEmpty())topology.remove("ProjectName");else topology.putString("ProjectName",name);
+        sync();return true;
     }
 
     public void loadDesign() {
@@ -133,6 +198,19 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
         if (parts == null || !design.getBoolean(PcbAssembly.ASSEMBLED)) return PcbAssembly.NO_RECOVERY;
         return PcbAssembly.salvage(player, parts, design.getLong("BlownFuses")) > 0
                 ? PcbAssembly.RECOVERED : PcbAssembly.NO_RECOVERY;
+    }
+
+    void replaceTopology(CompoundTag snapshot) {
+        topology = snapshot.copy();
+        sync();
+    }
+
+    void restoreTopology(CompoundTag snapshot) {
+        topology = snapshot.copy();
+        // Старый пакет настроек не должен примениться к восстановленному экземпляру.
+        topology.remove(PcbModuleIds.KEY);
+        PcbModuleIds.normalize(new CompoundTag(), topology);
+        sync();
     }
 
     private void sync() {

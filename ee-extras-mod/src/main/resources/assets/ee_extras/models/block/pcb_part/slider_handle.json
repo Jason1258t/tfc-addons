@@ -1,0 +1,39 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "cap": "ee_extras:block/pcb_part/module_handle",
+    "particle": "#cap"
+  },
+  "elements": [
+    {
+      "from": [7.58, 0.75, 7.88],
+      "to": [8.42, 1.7, 8.12],
+      "faces": {
+        "up": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    }
+  ]
+}

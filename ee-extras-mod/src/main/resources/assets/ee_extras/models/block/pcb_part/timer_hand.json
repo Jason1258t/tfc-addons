@@ -1,0 +1,39 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "hand": "ee_extras:block/pcb_part/module_red",
+    "particle": "#hand"
+  },
+  "elements": [
+    {
+      "from": [7.97, 0.9, 7.68],
+      "to": [8.03, 1.1, 8.04],
+      "faces": {
+        "up": {
+          "texture": "#hand",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#hand",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#hand",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#hand",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#hand",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#hand",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    }
+  ]
+}

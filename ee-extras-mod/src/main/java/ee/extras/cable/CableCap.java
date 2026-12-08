@@ -86,8 +86,8 @@ public class CableCap extends SavedData {
     }
 
     public static int[] contacts(Level level, BlockPos pos, BlockState state) {
-        if (!(state.getBlock() instanceof ElectricalDeviceBlock<?> d)
-                || state.getBlock() instanceof BundledWireTerminationBlock
+        if (ee.extras.pcb.PcbPowerInlet.cableEnd(level,pos,state) != null) return null;
+        if (!(state.getBlock() instanceof ElectricalDeviceBlock<?> d) || state.getBlock() instanceof BundledWireTerminationBlock
                 || state.getBlock() instanceof CableJunction) return null;
         var nodes = d.getNodePositions(level, pos, state);
         return nodes == null
@@ -135,6 +135,33 @@ public class CableCap extends SavedData {
                 .findFirst()
                 .map(Cap::end)
                 .orElse(null);
+    }
+    /** Крышкой по прибору: поставить, если подходит, иначе — понятный отказ */
+    public static InteractionResult put(Level level, BlockPos pos, Player player, ItemStack stack) {
+        BlockState state = level.getBlockState(pos);
+        if (ee.extras.pcb.PcbPowerInlet.cableEnd(level,pos,state) != null)
+            return deny(level,player,pos,Component.literal("У платы уже есть кабельный ввод блока питания"));
+        int[] c = contacts(level, pos, state);
+        if (!(level instanceof ServerLevel sl))
+            return c != null && c.length == 2 && !present(level, pos) && !CableClient.hasWires(pos, c)
+                    ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        if (c == null) return CableLaying.deny(level, player, pos, "cap.not_device");
+        if (c.length != 2) return deny(level, player, pos, Component.translatable("ee_extras.cable.cap.contacts", c.length));
+        CableCap caps = get(sl);
+        if (caps.has(pos)) return CableLaying.deny(level, player, pos, "cap.already");
+        ((ElectricalDeviceBlock<?>) state.getBlock()).ensureNodesExist(sl, pos, state);
+        InfrastructureSavedData sd = InfrastructureSavedData.load(sl);
+        for (int id : c)
+            if (!sd.getConnections(new InWorldNode(id, pos)).isEmpty()) return CableLaying.deny(level, player, pos, "cap.busy");
+
+        caps.caps.add(pos);
+        caps.setDirty();
+        CableCapSync.changed(sl, pos);
+        if (player == null || !player.isCreative()) stack.shrink(1);
+        AllSoundEvents.WRENCH_ROTATE.playOnServer(level, pos);
+        if (player != null)
+            player.displayClientMessage(Component.translatable("ee_extras.cable.cap.placed", label(sl, pos, state, c, 0), label(sl, pos, state, c, 1)), true);
+        return InteractionResult.SUCCESS;
     }
 
     private static int[] nearest(Level level, BlockPos pos, Vec3 worldHit) {

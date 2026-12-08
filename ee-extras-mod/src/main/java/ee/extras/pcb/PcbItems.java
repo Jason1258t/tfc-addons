@@ -32,6 +32,10 @@ public final class PcbItems {
 
     private static final DeferredRegister<DisplaySource> DISPLAY_SOURCES =
             DeferredRegister.create(CreateRegistries.DISPLAY_SOURCE, EeExtras.MOD_ID);
+    private static final DeferredHolder<DisplaySource, PcbCreateSource> CREATE_VOLTAGE_SOURCE =
+            DISPLAY_SOURCES.register("pcb_create_voltage", () -> new PcbCreateSource(false));
+    private static final DeferredHolder<DisplaySource, PcbCreateSource> CREATE_STATE_SOURCE =
+            DISPLAY_SOURCES.register("pcb_create_state", () -> new PcbCreateSource(true));
     private static final DeferredHolder<DisplaySource, PcbMeterSource> METER_SOURCE =
             DISPLAY_SOURCES.register("pcb_meter", PcbMeterSource::new);
 
@@ -143,13 +147,40 @@ public final class PcbItems {
     public static final DeferredItem<Item> ENDER_TRANSCEIVER = item("ender_transceiver", 16);
     public static final DeferredItem<Item> SPEAKER_DRIVER = item("speaker_driver", 16);
     public static final DeferredItem<Item> AUDIO_AMPLIFIER = item("audio_amplifier", 16);
+    public static final DeferredItem<Item> LED_PANEL = item("pcb_led_panel", 16);
+    public static final DeferredItem<Item> LED_STRIP = item("pcb_led_strip", 16);
+    public static final DeferredItem<Item> D_FLIP_FLOP = item("pcb_flip_flop", 16);
+public static final DeferredItem<Item> COUNTER = item("pcb_counter", 16);
+public static final DeferredItem<Item> REGISTER = item("pcb_register", 16);
+public static final DeferredItem<Item> DECODER = item("pcb_decoder", 16);
+    public static final DeferredItem<Item> COMPARATOR = item("pcb_comparator", 16);
+    public static final DeferredItem<Item> SELECTOR = item("pcb_selector", 16);
+    public static final DeferredItem<Item> LATCHING_RELAY = item("pcb_latching_relay", 16);
+    public static final DeferredItem<Item> MECHANICAL_TIMER = item("pcb_mechanical_timer", 16);
+    public static final DeferredItem<Item> CLOCK = item("pcb_clock", 16);
+    public static final DeferredItem<Item> RHEOSTAT = item("pcb_rheostat", 16);
+    public static final DeferredItem<Item> LOGIC_GATES = item("pcb_logic_gates",16);
+    public static final DeferredItem<Item> CREATE_INTERFACE = item("pcb_create_interface", 16);
+    public static final DeferredItem<Item> SEVEN_SEGMENT = item("pcb_seven_segment", 16);
+    public static final DeferredItem<Item> BUZZER = item("pcb_buzzer", 16);
+    public static final DeferredItem<Item> ROTARY_KNOB = item("pcb_rotary_knob", 16);
+    public static final DeferredItem<Item> POTENTIOMETER = item("pcb_potentiometer", 16);
+    public static final DeferredItem<Item> TEMPERATURE_SENSOR = item("pcb_temperature_sensor",16);
+    public static final DeferredItem<Item> CONNECTOR_8 = item("pcb_connector_8",16);
+    public static final DeferredItem<Item> OPTOCOUPLER = item("pcb_optocoupler",16);
+    public static final DeferredItem<Item> ROTATION_SENSOR = item("pcb_rotation_sensor",16);
+    public static final DeferredItem<Item> LIGHT_SENSOR = item("pcb_light_sensor",16);
+    public static final DeferredItem<Item> VOLTAGE_REGULATOR = item("pcb_voltage_regulator",16);
+    public static final DeferredItem<Item> BRIDGE_RECTIFIER = item("pcb_bridge_rectifier", 16);
+    public static final DeferredItem<Item> STEP_UP_TRANSFORMER = item("pcb_step_up_transformer", 16);
+    public static final DeferredItem<Item> ONBOARD_TRANSFORMER = item("pcb_onboard_transformer", 16);
     public static final DeferredItem<Item> POWER_SUPPLY = item("power_supply", 16);
     public static final DeferredItem<Item> BATTERY_MODULE = item("battery_module", 16);
     public static final DeferredItem<Item> MAGNETIC_DISK_MEDIUM = item("magnetic_disk_medium", 32);
 
     private static final List<DeferredItem<? extends Item>> ELECTRONICS = List.of(COPPER_FOIL, GLASS_FIBER, GLASS_FABRIC,
             EPOXY_LAMINATE, PHOTORESIST, L2_BOARD_BLANK, L3_BOARD_BLANK, L2_PREPARED_BLANK, L3_PREPARED_BLANK,
-            L2_ETCHED_BOARD, L3_ETCHED_BOARD, L2_BOARD, L3_BOARD, SOLDER_WIRE, ROSIN_FLUX, LED, BUTTON_CAP, SWITCH_CAP, RESISTOR, CAPACITOR, INDUCTOR,
+            L2_ETCHED_BOARD, L3_ETCHED_BOARD, L2_BOARD, L3_BOARD, SOLDER_WIRE, ROSIN_FLUX, LED, BUTTON_CAP, SWITCH_CAP, RHEOSTAT, POTENTIOMETER, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, SELECTOR, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, RESISTOR, CAPACITOR, INDUCTOR,
             CONNECTOR, SILICON_DIODE, TRANSISTOR, BASIC_IC, ADVANCED_IC, SILICON_WAFER, ABS_SHEET, ABS_KEYBOARD_BLANK,
             PET_FILM, RGB_PHOSPHOR, SHADOW_MASK, PERMANENT_MAGNET, SPEAKER_CONE, BATTERY_ELECTROLYTE, INK_CARTRIDGE,
             CONTROL_BOARD_L1,
@@ -157,7 +188,7 @@ public final class PcbItems {
             POCKET_INPUT, DISPLAY_DRIVER, ADVANCED_DISPLAY_DRIVER, DISPLAY_CRT, DISPLAY_ADVANCED, POCKET_DISPLAY, POCKET_COLOR_DISPLAY, ANTENNA,
             NETWORK_PORT, COMPUTER_CASE, ADVANCED_COMPUTER_CASE, POCKET_CASE, PERIPHERAL_CASE, SMALL_MOTOR,
             PRECISION_ACTUATOR, STORAGE_BAY, ROBOT_CHASSIS, DISK_TRANSPORT, PRINT_MECHANISM, NETWORK_TRANSCEIVER,
-            ENDER_TRANSCEIVER, SPEAKER_DRIVER, AUDIO_AMPLIFIER, POWER_SUPPLY, BATTERY_MODULE, MAGNETIC_DISK_MEDIUM);
+            ENDER_TRANSCEIVER, SPEAKER_DRIVER, AUDIO_AMPLIFIER, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, VOLTAGE_REGULATOR, BRIDGE_RECTIFIER, STEP_UP_TRANSFORMER, ONBOARD_TRANSFORMER, POWER_SUPPLY, BATTERY_MODULE, MAGNETIC_DISK_MEDIUM);
 
     public static final DeferredHolder<SimulatedDeviceType<?>, SimulatedDeviceType<PcbCircuitDevice>> CIRCUIT_DEVICE =
             EeExtras.DEVICES.register("pcb_circuit", () -> new SimulatedDeviceType<>(
@@ -195,7 +226,11 @@ public final class PcbItems {
         DATA_COMPONENTS.register(modBus);
         DISPLAY_SOURCES.register(modBus);
         modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(
-                () -> DisplaySource.BY_BLOCK.add(CIRCUIT_BLOCK.get(), METER_SOURCE.get())));
+                () -> {
+                    DisplaySource.BY_BLOCK.add(CIRCUIT_BLOCK.get(), METER_SOURCE.get());
+                    DisplaySource.BY_BLOCK.add(CIRCUIT_BLOCK.get(), CREATE_VOLTAGE_SOURCE.get());
+                    DisplaySource.BY_BLOCK.add(CIRCUIT_BLOCK.get(), CREATE_STATE_SOURCE.get());
+                }));
         MENUS.register(modBus);
         PcbProcessRecipes.register(modBus);
     }

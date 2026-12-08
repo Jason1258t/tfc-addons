@@ -19,7 +19,9 @@
     "DiskRecipeMixin",
     "UpgradeManagerMixin",
     "ServerComputerPowerMixin",
-    "PocketComputerPowerMixin"
+    "PocketComputerPowerMixin",
+    "PcbBridgeConvergenceMixin",
+    "WireNodeHintMixin"
   ],
   "client": [
     "ClientDriveMountsMixin",
@@ -27,7 +29,8 @@
     "WireRendererCapMixin",
     "BundledWirePreviewMixin",
     "InsulatorTipTargetMixin",
-    "WireRaycastMixin"
+    "WireRaycastMixin",
+    "PcbContactOutlineMixin"
   ],
   "injectors": { "defaultRequire": 0 }
 }

@@ -30,12 +30,23 @@ import tfc.stand.scene.Scene;
 /** Настоящий клиент (test-client.sh): прожектор IE превращается кликом катушкой, состояние и блок-сущность доходят до клиента, снимки вида */
 @EventBusSubscriber(modid = "ee_extras_devtest", value = Dist.CLIENT)
 public final class ClientTest {
+    private static final boolean PCB_EXTRA_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-extra-photos"));
+    private static final boolean PCB_SENSOR_EDITOR_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-sensor-editor-photos"));
+    private static final boolean PCB_CONNECTOR_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-connector-photos"));
+    private static final boolean PCB_OPTO_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-opto-photos"));
+    private static final boolean PCB_ROTATION_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-rotation-photos"));
+    private static final boolean PCB_SENSOR_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-sensor-photos"));
+    private static final boolean PCB_REGULATOR_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-regulator-photos"));
+    private static final boolean PCB_BRIDGE_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-bridge-photos"));
+    private static final boolean PCB_STEPUP_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-stepup-photos"));
+    private static final boolean PCB_POWER_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-power-photos"));
     private static final boolean PCB_UPGRADE_PHOTOS = java.nio.file.Files.exists(
             java.nio.file.Path.of("pcb-upgrade-photos"));
     private static final boolean PCB_MOUNT_PHOTOS = java.nio.file.Files.exists(
             java.nio.file.Path.of("pcb-mount-photos"));
     /** Сцена стенда (tools/stand-scene), если стенд её просит: тогда старая автоматика ниже не работает */
     private static final String SCENE = Scene.requested();
+    private static final boolean PCB_MODULE_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-module-photos")) || java.nio.file.Files.exists(java.nio.file.Path.of("pcb-contact-photos"));
     private static boolean started;
 
     static {
@@ -70,33 +81,24 @@ public final class ClientTest {
 
     @SubscribeEvent
     public static void screen(ScreenEvent.Init.Post e) {
-        if (SCENE != null || PCB_UPGRADE_PHOTOS || PCB_MOUNT_PHOTOS || started || !(e.getScreen() instanceof TitleScreen)) return;
+        if (SCENE != null || PCB_EXTRA_PHOTOS || PCB_CONNECTOR_PHOTOS || PCB_BRIDGE_PHOTOS || PCB_STEPUP_PHOTOS || PCB_POWER_PHOTOS || PCB_MODULE_PHOTOS || PCB_UPGRADE_PHOTOS || PCB_MOUNT_PHOTOS || started || !(e.getScreen() instanceof TitleScreen)) return;
         started = true;
+        if (SCENE != null || PCB_UPGRADE_PHOTOS || PCB_MOUNT_PHOTOS || started || !(e.getScreen() instanceof TitleScreen)) return;
         // Сцены на общей заготовке: каждая сама создаёт мир и ведёт шаги
         if (IntegratedDrivesScene.ON) {
-            IntegratedDrivesScene.start();
-            return;
         }
         if (ElectricMachinesScene.ON) {
-            ElectricMachinesScene.start();
-            return;
         }
         if (WallDisconnectScene.ON) {
-            WallDisconnectScene.start();
-            return;
         }
         if (ElectricPressScene.ON) {
-            ElectricPressScene.start();
-            return;
         }
         if (InsulatorAnchorScene.ON) {
-            InsulatorAnchorScene.start();
-            return;
         }
         if (FlywheelWireTest.ON) {
-            FlywheelWireTest.start();
-            return;
         }
+        if (PcbCreateScene.ON) { PcbCreateScene.start(); return; }
+        if (PcbAcceptanceScene.ON) { PcbAcceptanceScene.start(); return; }
         Minecraft mc = Minecraft.getInstance();
         mc.options.pauseOnLostFocus = false;
         var settings = new LevelSettings("eetest", GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
@@ -106,6 +108,7 @@ public final class ClientTest {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
+        if (PcbCreateScene.ON || PcbAcceptanceScene.ON) return;
         Minecraft mc = Minecraft.getInstance();
         // Stand-сцена (tools/stand-scene) работает через свой EventBus (Scene.launch) — её тик не нужен
         // Старые сцены (ON-флаги) идут через этот тик
@@ -113,6 +116,20 @@ public final class ClientTest {
         tick++;
         var server = mc.getSingleplayerServer();
         try {
+            if (PCB_EXTRA_PHOTOS) { PcbExtraPhotos.tick(mc,server); return; }
+            if (PCB_CONNECTOR_PHOTOS) { PcbConnectorPhotos.tick(mc,server); return; }
+            if (PCB_OPTO_PHOTOS) { PcbOptoPhotos.tick(mc,server); return; }
+            if (PCB_ROTATION_PHOTOS) { PcbRotationPhotos.tick(mc,server); return; }
+            if (PCB_SENSOR_EDITOR_PHOTOS) { PcbSensorEditorPhotos.tick(mc,server); return; }
+            if (PCB_SENSOR_PHOTOS) { PcbSensorPhotos.tick(mc,server,tick); return; }
+            if (PCB_REGULATOR_PHOTOS) { PcbRegulatorPhotos.tick(mc,server,tick); return; }
+            if (PCB_BRIDGE_PHOTOS) { PcbBridgePhotos.tick(mc,server,tick); return; }
+            if (PCB_STEPUP_PHOTOS) { PcbStepUpPhotos.tick(mc,server,tick); return; }
+            if (PCB_POWER_PHOTOS) { PcbPowerPhotos.tick(mc,server,tick); return; }
+            if (PCB_MODULE_PHOTOS) {
+                PcbModulePhotos.tick(mc, server, tick);
+                return;
+            }
             if (PCB_UPGRADE_PHOTOS) {
                 PcbUpgradePhotos.tick(mc, server, tick);
                 return;

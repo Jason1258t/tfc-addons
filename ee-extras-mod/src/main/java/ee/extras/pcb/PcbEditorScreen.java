@@ -3,36 +3,102 @@ package ee.extras.pcb;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
 
 /** Русский экран редактора: клик по ячейке применяет выбранный инструмент на текущем слое. */
 public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
-    private static final int GRID_X = 12;
-    private static final int GRID_Y = 26;
-    private static final int CELL = 7;
-    private static final String[] PARTS = {"Резистор", "Реле", "Кнопка", "Переключатель",
-            "Индикатор", "Редстоун-вход", "Редстоун-выход", "Конденсатор", "Диод", "Предохранитель",
-            "Вольтметр", "Амперметр", "Транзистор", "Светодиод"};
-    private static final String[] TOOLS = {"Трасса", "Метка", "Переход", "Вывод", "Ластик", "Деталь", "Контур"};
+    private net.minecraft.client.gui.components.EditBox nominalInput;
+    private EditBox projectName;
+    private String previousProjectName = "";
+    private net.minecraft.client.gui.components.EditBox thresholdInput;
+    private boolean numbersDirty;
+    private boolean refreshingNumbers;
+    private int numbersAnchor = -2;
+    private int numbersDefinition;
+    private long numbersInstance;
+    private boolean catalogOpen;
+    private boolean bomOpen;
+    private boolean diagnosticsOpen;
+    private int diagnosticScroll;
+    private java.util.List<PcbDiagnostics.Issue> diagnostics = java.util.List.of();
+    private int bomScroll;
+    private boolean panning;
+    private boolean showOtherLayers = true;
+    private int regionFirst = -1, regionLast = -1;
+    private boolean selectingRegion, hasClipboard;
+    private int regionMode;
+    private int templateFirst = -1, templateLast = -1;
+
+    private void regionPacket(int action, int target) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.Region(menu.containerId, action, regionFirst, regionLast, target));
+    }
+
+    private void copyRegion() {
+        regionPacket(0, 0);
+        hasClipboard = true;
+        templateFirst = regionFirst;
+        templateLast = regionLast;
+    }
+
+    private boolean insideRegion(int cell) {
+        return regionFirst >= 0 && regionLast >= 0
+                && cell % 16 >= Math.min(regionFirst % 16, regionLast % 16) && cell % 16 <= Math.max(regionFirst % 16, regionLast % 16)
+                && cell / 16 >= Math.min(regionFirst / 16, regionLast / 16) && cell / 16 <= Math.max(regionFirst / 16, regionLast / 16);
+    }
+    private net.minecraft.client.gui.components.EditBox catalogSearch;
+    private String catalogSection = "Все";
+    private int catalogScroll;
+    private final java.util.ArrayList<Integer> recent = new java.util.ArrayList<>();
+    private static final String[] SECTIONS = java.util.stream.Stream.concat(java.util.stream.Stream.of("Все"),
+            java.util.Arrays.stream(PcbModules.ALL).map(PcbModules.Module::section).distinct()).toArray(String[]::new);
+    private boolean sidePalette;
+    private int canvasLeft = 12;
+    private final boolean[] highlighted = new boolean[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    private int canvasRight = 156;
+    private int canvasBottom = 170;
+    private boolean insideCanvas(double x, double y) { return x >= canvasLeft && x < canvasRight && y >= 26 && y < canvasBottom; }
+    public int canvasCenterX() { return leftPos + (canvasLeft + canvasRight) / 2; }
+    public int canvasCenterY() { return topPos + (26 + canvasBottom) / 2; }
+    public int cellScreenX(int x) { return leftPos + GRID_X + x * CELL + CELL / 2; }
+    public int cellScreenY(int y) { return topPos + GRID_Y + y * CELL + CELL / 2; }
+    private void fitCanvas() {
+        CELL = Math.clamp(Math.min((canvasRight - canvasLeft) / 16, (canvasBottom - 26) / 16), 5, 25);
+        GRID_X = canvasLeft + (canvasRight - canvasLeft - CELL * 16) / 2;
+        GRID_Y = 26 + (canvasBottom - 26 - CELL * 16) / 2;
+    }
+    private int lastHoverCell = -1;
+    private int lastPaint = -1;
+    private int palettePage;
+    private int lastSelected = -1;
+    private int GRID_X = 12;
+    private int GRID_Y = 26;
+    private int CELL = 9;
+    private static final String[] PARTS = java.util.Arrays.stream(PcbModules.ALL).map(PcbModules.Module::name).toArray(String[]::new);
+    private static final String[] TOOLS = {"Трасса T", "Метка", "Переход", "Вывод G", "Ластик E", "Деталь K", "Контур C", "Выбор V", "Разрыв"};
     private static final String[] TOOL_HINTS = {
             "Провести дорожку на текущем слое", "Метка компонента для пассивного чертежа",
             "Соединить дорожки на разных слоях", "Добавить контакт на краю первого слоя",
-            "Очистить ячейку текущего слоя", "Поставить выбранную электрическую деталь",
-            "Вырезать ячейку платы или вернуть материал"
+            "Очистить ячейку текущего слоя", "Поставить деталь на монтажной стороне (слой 1)",
+            "Вырезать ячейку платы или вернуть материал",
+            "Модуль: клик и новое место; группа: Shift+рамка, клик внутри и новое место; Ctrl+C/V — копия",
+            "Нажать на границу ячеек: разорвать соединение или восстановить его"
     };
-    private static final int TOOL_X = 140;
+    private int TOOL_X = 164;
     private static final int TOOL_Y = 27;
     private static final int TOOL_WIDTH = 42;
     private static final int TOOL_HEIGHT = 15;
-    private static final int PALETTE_X = 175;
-    private static final int PALETTE_Y = 153;
-    private static final int PALETTE_CELL = 13;
-    private static final int PALETTE_COLUMNS = 7;
-    private static final int SETTINGS_Y = 181;
+    private int PALETTE_X = 199;
+    private int PALETTE_Y = 153;
+    private static final int PALETTE_CELL = 11;
+    private static final int PALETTE_COLUMNS = 8;
+    private int SETTINGS_Y = 181;
     private static final int SETTINGS_ROW = 15;
     private static final int[] PART_BUTTONS = {PcbEditorMenu.ROTATE, PcbEditorMenu.OHMS, PcbEditorMenu.VOLTS};
     private static final int[] BUTTON_Y = {73, 86, 99, 112, 125, 138};
@@ -41,25 +107,318 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
 
     public PcbEditorScreen(PcbEditorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        imageWidth = 280;
-        imageHeight = 234;
+        imageWidth = 304;
+        imageHeight = 250;
         inventoryLabelY = 10000;
     }
 
+    @Override
+    protected void init() {
+        imageWidth = width;
+        imageHeight = height;
+        super.init();
+        TOOL_X = width - 140;
+        PALETTE_X = TOOL_X + 35;
+        PALETTE_Y = Math.max(143, height - 97);
+        SETTINGS_Y = PALETTE_Y + 28;
+        sidePalette = width >= 540 && height >= 300;
+        canvasLeft = sidePalette ? 144 : 12;
+        canvasRight = TOOL_X - 8;
+        canvasBottom = height - 84;
+        fitCanvas();
+        menu.layoutClientSlots(imageWidth, imageHeight);
+        String query = catalogSearch == null ? "" : catalogSearch.getValue();
+        catalogSearch = new net.minecraft.client.gui.components.EditBox(font, 120, 28, Math.max(100, width - 136), 18, Component.literal("Поиск модулей"));
+        catalogSearch.setMaxLength(80);
+        catalogSearch.setHint(Component.literal("Имя, раздел, размер или вывод…"));
+        catalogSearch.setValue(query);
+        catalogSearch.setResponder(value -> catalogScroll = 0);
+        placeSearch();
+        addRenderableWidget(catalogSearch);
+        projectName = new EditBox(font, canvasLeft, 12, Math.max(60, TOOL_X - 122 - canvasLeft), 16,
+                Component.literal("Имя проекта (Enter — сохранить)"));
+        projectName.setMaxLength(40);
+        projectName.setHint(Component.literal("Имя проекта…"));
+        refreshProjectName();
+        addRenderableWidget(projectName);
+        nominalInput = numberField(SETTINGS_Y + SETTINGS_ROW);
+        thresholdInput = numberField(SETTINGS_Y + SETTINGS_ROW * 2);
+        numbersAnchor = -2;
+        numbersDirty = false;
+    }
+
+    private net.minecraft.client.gui.components.EditBox numberField(int y) {
+        var field = new net.minecraft.client.gui.components.EditBox(font, PALETTE_X + 2, y, 66, 14, Component.literal("Числовое значение"));
+        field.setMaxLength(16);
+        field.setFilter(value -> value.matches("[0-9eE+.,\\-]*"));
+        field.setResponder(value -> { if (!refreshingNumbers) numbersDirty = true; });
+        addRenderableWidget(field);
+        return field;
+    }
+
+    private static String number(double value) { return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString(); }
+
+    private void releaseNumbers() {
+        nominalInput.setFocused(false); thresholdInput.setFocused(false);
+        if (getFocused() == nominalInput || getFocused() == thresholdInput) setFocused(null);
+    }
+
+    private void refreshNumbers() {
+        boolean changed = numbersAnchor != menu.selected() || numbersDefinition != menu.selectedDefinition() || numbersInstance != menu.instanceId();
+        if (changed) { releaseNumbers(); numbersDirty = false; }
+        numbersAnchor = menu.selected(); numbersDefinition = menu.selectedDefinition(); numbersInstance = menu.instanceId();
+        var module = PcbModules.ALL[menu.part()];
+        nominalInput.setVisible(!catalogOpen && !bomOpen && !diagnosticsOpen && module.resistanceSetting());
+        thresholdInput.setVisible(!catalogOpen && !bomOpen && !diagnosticsOpen && module.thresholdSetting() && !(menu.getSlot(0).getItem().getItem() instanceof PcbSupplyItem));
+        if (!numbersDirty && !nominalInput.isFocused() && !thresholdInput.isFocused()) {
+            refreshingNumbers = true;
+            nominalInput.setValue(number(menu.nominalValue()));
+            thresholdInput.setValue(number(menu.thresholdValue()));
+            refreshingNumbers = false;
+            nominalInput.setTextColor(0xFFE3E9DE); thresholdInput.setTextColor(0xFFE3E9DE);
+        }
+    }
+
+    private boolean commitNumbers() {
+        if (!numbersDirty) return true;
+        double nominal, threshold;
+        try {
+            nominal = nominalInput.isVisible() ? Double.parseDouble(nominalInput.getValue().replace(',', '.')) : menu.nominalValue();
+            threshold = thresholdInput.isVisible() ? Double.parseDouble(thresholdInput.getValue().replace(',', '.')) : menu.thresholdValue();
+        } catch (NumberFormatException ignored) {
+            nominalInput.setTextColor(0xFFE57C72); thresholdInput.setTextColor(0xFFE57C72); return false;
+        }
+        var packet = new PcbEditorPackets.Parameters(menu.containerId, numbersAnchor, numbersDefinition, nominal, threshold, numbersInstance);
+        if (!menu.applyParameters(packet)) {
+            nominalInput.setTextColor(0xFFE57C72); thresholdInput.setTextColor(0xFFE57C72); return false;
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(packet);
+        numbersDirty = false;
+        diagnostics = java.util.List.of();
+        releaseNumbers();
+        return true;
+    }
+
+    private void openCatalog(boolean open) {
+        catalogOpen = open;
+        panning = false;
+        placeSearch();
+        catalogSearch.setFocused(open);
+        setFocused(open ? catalogSearch : null);
+        lastPaint = -1;
+    }
+
+    private void placeSearch() {
+        catalogSearch.setX(catalogOpen ? 120 : 12);
+        catalogSearch.setY(28);
+        catalogSearch.setWidth(catalogOpen ? Math.max(100, width - 136) : 120);
+        catalogSearch.setHint(Component.literal(catalogOpen ? "Имя, раздел, размер или вывод…" : "Поиск…"));
+        catalogSearch.setVisible(catalogOpen || sidePalette);
+    }
+
+    private int sideListTop() { return 54 + (SECTIONS.length + 1) / 2 * 15; }
+    private int sideRows() { return Math.max(1, (canvasBottom - sideListTop()) / 30); }
+    private int sidePartAt(double x, double y) {
+        if (!sidePalette || x < 12 || x >= 132 || y < sideListTop() || y >= sideListTop() + sideRows() * 30) return -1;
+        int row = (int) (y - sideListTop()) / 30 + catalogScroll;
+        var parts = filteredParts();
+        return row < parts.size() ? parts.get(row) : -1;
+    }
+
+    private java.util.List<Integer> filteredParts() {
+        var result = new java.util.ArrayList<Integer>();
+        for (int i = 0; i < PcbModules.ALL.length; i++) {
+            var module = PcbModules.ALL[i];
+            if ((catalogSection.equals("Все") || catalogSection.equals(module.section())) && module.matches(catalogSearch.getValue())) result.add(i);
+        }
+        return result;
+    }
+
+    private int catalogRows() { return Math.max(1, (height - 78) / 34); }
+
+    private void choosePart(int part) {
+        if (!menu.available(part)) return;
+        recent.remove(Integer.valueOf(part));
+        recent.add(0, part);
+        if (recent.size() > 5) recent.remove(5);
+        click(PcbEditorMenu.SELECT_PART + part);
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (projectName.isFocused()) {
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                PacketDistributor.sendToServer(new PcbEditorPackets.Rename(
+                        menu.containerId, projectName.getValue(), previousProjectName));
+                setFocused(null);
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+                setFocused(null);
+                return true;
+            }
+            projectName.keyPressed(key, scan, modifiers);
+            return true;
+        }
+        if (nominalInput.isFocused() || thresholdInput.isFocused()) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) { commitNumbers(); return true; }
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { numbersDirty = false; releaseNumbers(); return true; }
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
+                var target = nominalInput.isFocused() && thresholdInput.isVisible() ? thresholdInput : nominalInput;
+                nominalInput.setFocused(false); thresholdInput.setFocused(false); target.setFocused(true); setFocused(target); return true;
+            }
+            (nominalInput.isFocused() ? nominalInput : thresholdInput).keyPressed(key, scan, modifiers);
+            return true;
+        }
+        if (diagnosticsOpen) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) diagnosticsOpen = false;
+            return true;
+        }
+        if (bomOpen) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || key == org.lwjgl.glfw.GLFW.GLFW_KEY_M) { bomOpen = false; return true; }
+            return true;
+        }
+        if (catalogOpen) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { openCatalog(false); return true; }
+            catalogSearch.keyPressed(key, scan, modifiers);
+            return true;
+        }
+        if (sidePalette && catalogSearch.isFocused()) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { catalogSearch.setFocused(false); setFocused(null); return true; }
+            catalogSearch.keyPressed(key, scan, modifiers); return true;
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && (regionMode != 0 || regionFirst >= 0)) {
+            regionMode = 0; regionFirst = regionLast = -1; selectingRegion = false; return true;
+        }
+        if (hasControlDown() && key == org.lwjgl.glfw.GLFW.GLFW_KEY_C && regionFirst >= 0) {
+            copyRegion(); return true;
+        }
+        if (hasControlDown() && key == org.lwjgl.glfw.GLFW.GLFW_KEY_V && hasClipboard) {
+            regionMode = 2; return true;
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_H) { showOtherLayers = !showOtherLayers; return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_F7) { click(PcbEditorMenu.CHECK); return true; }
+        if (hasControlDown() && (key == org.lwjgl.glfw.GLFW.GLFW_KEY_Z || key == org.lwjgl.glfw.GLFW.GLFW_KEY_Y)) {
+            click(key == org.lwjgl.glfw.GLFW.GLFW_KEY_Y || hasShiftDown() ? PcbEditorMenu.REDO : PcbEditorMenu.UNDO);
+            return true;
+        }
+        if (hasControlDown() || hasAltDown()) return super.keyPressed(key, scan, modifiers);
+        if (key >= 49 && key <= 53 && key - 49 < recent.size()) { choosePart(recent.get(key - 49)); return true; }
+        int tool = switch (key) {
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_V -> PcbEditorMenu.MOVE_TOOL;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_T -> 0;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_G -> 3;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_E -> 4;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_C -> PcbEditorMenu.CUT_TOOL;
+            default -> -1;
+        };
+        if (tool >= 0) { click(PcbEditorMenu.SELECT_TOOL + tool); return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_F) { click(PcbEditorMenu.MIRROR); return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_R) { click(PcbEditorMenu.ROTATE); return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
+            click(PcbEditorMenu.SELECT_TOOL + 2);
+            if (lastPaint >= 0) {
+                click(lastPaint);
+                click(PcbEditorMenu.LAYER);
+                click(PcbEditorMenu.SELECT_TOOL);
+            }
+            return true;
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_Q && lastHoverCell >= 0) { click(PcbEditorMenu.PICK + lastHoverCell); return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_M) { bomOpen = true; return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_HOME) { fitCanvas(); return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_K) { openCatalog(true); return true; }
+        return super.keyPressed(key, scan, modifiers);
+    }
+
     private void click(int id) {
+        if (id == PcbEditorMenu.CHECK) {
+            diagnostics = PcbDiagnostics.check(menu.topology());
+            diagnosticScroll = 0;
+            diagnosticsOpen = true;
+        } else if (id >= 0 && id < PcbTopology.CELLS || id >= PcbEditorMenu.EDGE && id < PcbEditorMenu.EDGE + PcbTopology.CELLS * 4
+                || id == PcbEditorMenu.CLEAR || id == PcbEditorMenu.LOAD || id == PcbEditorMenu.ROTATE || id == PcbEditorMenu.LEVEL)
+            diagnostics = java.util.List.of();
         if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (projectName.isVisible() && projectName.mouseClicked(mouseX, mouseY, button)) {
+            releaseNumbers();
+            setFocused(projectName);
+            return true;
+        }
+        if (projectName.isFocused()) setFocused(null);
+        if (diagnosticsOpen) {
+            if (mouseY < 22 && mouseX >= width - 52) { diagnosticsOpen = false; return true; }
+            int row = (int) (mouseY - 48) / 28 + diagnosticScroll;
+            if (mouseY >= 48 && mouseY < 48 + diagnosticRows() * 28 && row < diagnostics.size()) {
+                var issue = diagnostics.get(row);
+                if (issue.cell() >= 0 && issue.layer() >= 0 && issue.layer() < menu.level()) {
+                    int steps = Math.floorMod(issue.layer() - menu.layer(), menu.level());
+                    for (int i = 0; i < steps; i++) click(PcbEditorMenu.LAYER);
+                    GRID_X = (canvasLeft + canvasRight) / 2 - issue.cell() % 16 * CELL - CELL / 2;
+                    GRID_Y = (26 + canvasBottom) / 2 - issue.cell() / 16 * CELL - CELL / 2;
+                    diagnosticsOpen = false;
+                }
+            }
+            return true;
+        }
+        if (!catalogOpen && !bomOpen) {
+            boolean nominalHit = nominalInput.isVisible() && nominalInput.isMouseOver(mouseX, mouseY);
+            boolean thresholdHit = thresholdInput.isVisible() && thresholdInput.isMouseOver(mouseX, mouseY);
+            if (!nominalHit && !thresholdHit && !commitNumbers()) return true;
+            if (nominalHit || thresholdHit) {
+                var target = nominalHit ? nominalInput : thresholdInput;
+                nominalInput.setFocused(false); thresholdInput.setFocused(false);
+                target.mouseClicked(mouseX, mouseY, button); setFocused(target); return true;
+            }
+            releaseNumbers();
+        }
+        if (bomOpen) { if (mouseY < 22 && mouseX >= width - 52) bomOpen = false; return true; }
+        if (catalogOpen) {
+            if (mouseY < 22 && mouseX >= width - 52) { openCatalog(false); return true; }
+            if (mouseX < 110 && mouseY >= 55) {
+                int section = (int) (mouseY - 55) / 24;
+                if (section < SECTIONS.length) { catalogSection = SECTIONS[section]; catalogScroll = 0; }
+                return true;
+            }
+            if (mouseX >= 120 && mouseX < width - 16 && mouseY >= 55 && mouseY < 55 + catalogRows() * 34) {
+                int row = (int) (mouseY - 55) / 34 + catalogScroll;
+                var parts = filteredParts();
+                if (row < parts.size() && menu.available(parts.get(row))) { choosePart(parts.get(row)); openCatalog(false); }
+                return true;
+            }
+            return super.mouseClicked(mouseX, mouseY, button);
+        }
         double localX = mouseX - leftPos;
         double localY = mouseY - topPos;
+        if (button == 0 && localY >= 14 && localY < 25 && localX >= TOOL_X - 106 && localX < TOOL_X - 4) {
+            click(localX < TOOL_X - 55 ? PcbEditorMenu.UNDO : PcbEditorMenu.REDO);
+            return true;
+        }
+        if (sidePalette) {
+            if (catalogSearch.isMouseOver(mouseX, mouseY)) {
+                catalogSearch.mouseClicked(mouseX, mouseY, button); setFocused(catalogSearch); return true;
+            }
+            catalogSearch.setFocused(false);
+            if (getFocused() == catalogSearch) setFocused(null);
+            if (localX >= 12 && localX < 132 && localY >= 50 && localY < sideListTop() - 4) {
+                int section = (int) (localY - 50) / 15 * 2 + (int) (localX - 12) / 60;
+                if (section < SECTIONS.length) { catalogSection = SECTIONS[section]; catalogScroll = 0; }
+                return true;
+            }
+            int candidate = sidePartAt(localX, localY);
+            if (candidate >= 0) { if (button == 0) choosePart(candidate); return true; }
+        }
+        if (localX >= 184 && localX < TOOL_X - 8 && localY >= height - 74 && localY < height - 48) { bomOpen = true; return true; }
         int tool = toolAt(localX, localY);
         if (tool >= 0) {
             click(PcbEditorMenu.SELECT_TOOL + tool);
             return true;
         }
-        if (localX >= 140 && localX < 266) {
+        if (localX >= TOOL_X && localX < TOOL_X + 126) {
             for (int i = 0; i < BUTTON_Y.length; i++) {
                 if (localY >= BUTTON_Y[i] && localY < BUTTON_Y[i] + 13) {
                     click(BUTTON_ID[i]);
@@ -67,37 +426,125 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                 }
             }
         }
-        int part = partAt(localX, localY);
-        if (part >= 0) {
-            if (button == 0 && menu.available(part)) click(PcbEditorMenu.SELECT_PART + part);
+        if (localX >= TOOL_X && localX < PALETTE_X - 3 && localY >= PALETTE_Y && localY < PALETTE_Y + 22) {
+            openCatalog(true);
             return true;
         }
-        if (localX >= PALETTE_X && localX < 266 && localY >= SETTINGS_Y
+        int part = partAt(localX, localY);
+        if (part >= 0) {
+            if (button == 0) choosePart(part);
+            return true;
+        }
+        if (localX >= PALETTE_X && localX < TOOL_X + 126 && localY >= SETTINGS_Y
                 && localY < SETTINGS_Y + SETTINGS_ROW * PART_BUTTONS.length) {
             int action = PART_BUTTONS[(int) (localY - SETTINGS_Y) / SETTINGS_ROW];
             if (action == PcbEditorMenu.ROTATE && button == 1
-                    && PcbWiring.KINDS[menu.part()] == PcbCircuitDevice.Kind.RELAY) action = PcbEditorMenu.CONTACT;
-            click(action);
+                    && PcbWiring.KINDS[menu.part()] == PcbCircuitDevice.Kind.RELAY && PcbModules.ALL[menu.part()].pins() == 4) action = PcbEditorMenu.CONTACT;
+            if (action == PcbEditorMenu.ROTATE || action == PcbEditorMenu.CONTACT || menu.getSlot(0).getItem().getItem() instanceof PcbSupplyItem) click(action);
             return true;
         }
+        if (!insideCanvas(localX, localY)) return super.mouseClicked(mouseX, mouseY, button);
+        if (button == 2) { panning = true; return true; }
         int x = (int) Math.floor((localX - GRID_X) / CELL);
         int y = (int) Math.floor((localY - GRID_Y) / CELL);
         if (x >= 0 && y >= 0 && x < PcbTopology.SIZE && y < PcbTopology.SIZE) {
-            if (button == 0) click(y * PcbTopology.SIZE + x);
+            int cell = y * 16 + x;
+            if (button == 0 && regionMode != 0) {
+                regionPacket(regionMode, cell);
+                regionMode = 0;
+                regionFirst = regionLast = -1;
+                return true;
+            }
+            if (button == 0 && menu.tool() == PcbEditorMenu.MOVE_TOOL && hasShiftDown()) {
+                regionFirst = regionLast = cell; selectingRegion = true; return true;
+            }
+            if (button == 0 && menu.tool() == PcbEditorMenu.MOVE_TOOL && insideRegion(cell)) {
+                copyRegion(); regionMode = 1; return true;
+            }
+            if (button == 0 && menu.tool() == PcbEditorMenu.EDGE_TOOL) {
+                double sx = localX - GRID_X - x * CELL, sy = localY - GRID_Y - y * CELL;
+                int direction = Math.min(sx, CELL - sx) <= Math.min(sy, CELL - sy) ? (sx < CELL / 2.0 ? 0 : 1) : (sy < CELL / 2.0 ? 2 : 3);
+                click(PcbEditorMenu.EDGE + (y * PcbTopology.SIZE + x) * 4 + direction);
+            } else if (button == 0) {
+                click(y * PcbTopology.SIZE + x);
+                if (menu.tool() == 0 || menu.tool() == 4) lastPaint = y * PcbTopology.SIZE + x;
+            }
+            else if (button == 1) click(PcbEditorMenu.PICK + y * PcbTopology.SIZE + x);
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private static int partAt(double x, double y) {
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        if (bomOpen || diagnosticsOpen) return true;
+        if (catalogOpen) return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+        if (selectingRegion && button == 0) {
+            int x = Math.clamp((int) Math.floor((mouseX - leftPos - GRID_X) / CELL), 0, 15);
+            int y = Math.clamp((int) Math.floor((mouseY - topPos - GRID_Y) / CELL), 0, 15);
+            regionLast = y * 16 + x;
+            return true;
+        }
+        if (button == 2 && panning) { GRID_X += (int) dx; GRID_Y += (int) dy; return true; }
+        if (button != 0 || lastPaint < 0 || menu.tool() != 0 && menu.tool() != 4)
+            return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+        int x = (int) Math.floor((mouseX - leftPos - GRID_X) / CELL);
+        int y = (int) Math.floor((mouseY - topPos - GRID_Y) / CELL);
+        if (!insideCanvas(mouseX - leftPos, mouseY - topPos) || x < 0 || y < 0 || x >= PcbTopology.SIZE || y >= PcbTopology.SIZE) { lastPaint = -1; return true; }
+        int oldX = lastPaint % PcbTopology.SIZE, oldY = lastPaint / PcbTopology.SIZE;
+        while (oldX != x) { oldX += Integer.signum(x - oldX); click(oldY * PcbTopology.SIZE + oldX); }
+        while (oldY != y) { oldY += Integer.signum(y - oldY); click(oldY * PcbTopology.SIZE + oldX); }
+        lastPaint = y * PcbTopology.SIZE + x;
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        lastPaint = -1;
+        if (selectingRegion && button == 0) { selectingRegion = false; return true; }
+        panning = false;
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    private int partAt(double x, double y) {
         if (x < PALETTE_X || x >= PALETTE_X + PALETTE_CELL * PALETTE_COLUMNS
                 || y < PALETTE_Y || y >= PALETTE_Y + 2 * PALETTE_CELL) return -1;
         int part = (int) ((y - PALETTE_Y) / PALETTE_CELL) * PALETTE_COLUMNS
-                + (int) ((x - PALETTE_X) / PALETTE_CELL);
+                + (int) ((x - PALETTE_X) / PALETTE_CELL) + palettePage * 16;
         return part < PARTS.length ? part : -1;
     }
 
-    private static int toolAt(double x, double y) {
+    private static int pageCount() { return (PARTS.length + 15) / 16; }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (diagnosticsOpen) { diagnosticScroll = Math.clamp(diagnosticScroll + (vertical < 0 ? 1 : -1), 0, Math.max(0, diagnostics.size() - diagnosticRows())); return true; }
+        if (bomOpen) { bomScroll = Math.clamp(bomScroll + (vertical < 0 ? 1 : -1), 0, Math.max(0, bill().size() - Math.max(1, (height - 64) / 24))); return true; }
+        if (catalogOpen) {
+            catalogScroll = Math.clamp(catalogScroll + (vertical < 0 ? 1 : -1), 0, Math.max(0, filteredParts().size() - catalogRows()));
+            return true;
+        }
+        double x = mouseX - leftPos;
+        double y = mouseY - topPos;
+        if (sidePalette && x >= 12 && x < 132 && y >= sideListTop() && y < canvasBottom) {
+            catalogScroll = Math.clamp(catalogScroll + (vertical < 0 ? 1 : -1), 0, Math.max(0, filteredParts().size() - sideRows())); return true;
+        }
+        if (insideCanvas(x, y)) {
+            int next = Math.clamp(CELL + (vertical > 0 ? 2 : -2), 5, 25);
+            double worldX = (x - GRID_X) / CELL, worldY = (y - GRID_Y) / CELL;
+            GRID_X = (int) Math.round(x - worldX * next);
+            GRID_Y = (int) Math.round(y - worldY * next);
+            CELL = next;
+            return true;
+        }
+        if (x >= TOOL_X && x < TOOL_X + 126 && y >= PALETTE_Y && y < PALETTE_Y + 22) {
+            palettePage = Math.floorMod(palettePage + (vertical < 0 ? 1 : -1), pageCount());
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+    }
+
+    private int toolAt(double x, double y) {
         if (x < TOOL_X || x >= TOOL_X + 3 * TOOL_WIDTH || y < TOOL_Y || y >= TOOL_Y + 3 * TOOL_HEIGHT) return -1;
         int tool = (int) ((y - TOOL_Y) / TOOL_HEIGHT) * 3 + (int) ((x - TOOL_X) / TOOL_WIDTH);
         return tool < TOOLS.length ? tool : -1;
@@ -105,8 +552,59 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        refreshNumbers();
+        projectName.setVisible(!catalogOpen && !bomOpen && !diagnosticsOpen);
+        if (!projectName.isFocused()) refreshProjectName();
+        int hoverX = mouseX - leftPos - GRID_X, hoverY = mouseY - topPos - GRID_Y;
+        lastHoverCell = insideCanvas(mouseX - leftPos, mouseY - topPos) && hoverX >= 0 && hoverY >= 0 && hoverX < CELL * 16 && hoverY < CELL * 16
+                ? hoverY / CELL * 16 + hoverX / CELL : -1;
+        if (lastSelected != menu.part()) {
+            lastSelected = menu.part();
+            palettePage = menu.part() / 16;
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (diagnosticsOpen) { renderDiagnostics(graphics, mouseX, mouseY); return; }
+        if (bomOpen) { renderBill(graphics); return; }
+        if (catalogOpen) { renderCatalog(graphics, mouseX, mouseY, partialTick); return; }
         renderTooltip(graphics, mouseX, mouseY);
+        int sidePart = sidePartAt(mouseX - leftPos, mouseY - topPos);
+        if (sidePart >= 0) {
+            var entry = PcbModules.ALL[sidePart];
+            var tips = new java.util.ArrayList<Component>();
+            tips.add(Component.literal(entry.name() + " · " + entry.width() + "×" + entry.height() + " · " + (menu.available(sidePart) ? "L" : "с L") + entry.level()));
+            for (int pin = 0; pin < entry.pins(); pin++) tips.add(Component.literal(entry.pinLabel(pin)));
+            if(entry.kind()==PcbCircuitDevice.Kind.CONNECTOR_8) {
+                tips.add(Component.literal("Девять отдельных проводов катушкой: 1→1 … 8→8, общий→общий"));
+                tips.add(Component.literal("Пассивный разъём · 0–6 В · 10 мА/линию · общий 80 мА"));
+                tips.add(Component.literal("Питание плат отдельно; отключение общего не гарантирует отсутствие обходных токов"));
+            }
+            if(entry.kind()==PcbCircuitDevice.Kind.OPTOCOUPLER) {
+                tips.add(Component.literal("Вход: диод + 1 кОм · ВКЛ ≥2 мА / ВЫКЛ ≤1 мА · до 10 мА"));
+                tips.add(Component.literal("Раздельное питание выхода 3–6 В DC · нагрузка до 5 мА"));
+                tips.add(Component.literal("Без питания выход низкий · земли соединять не нужно"));
+            }
+            if (entry.kind() == PcbCircuitDevice.Kind.CREATE_INTERFACE) {
+                tips.add(Component.literal("Питание 3–6 В DC · 0,5 мА при 5 В · входы 1 ГОм"));
+                tips.add(Component.literal("Display Link: напряжение или состояние · обновление раз в секунду"));
+                tips.add(Component.literal("Без питания табло очищается · логический вход управляет выходом лампы"));
+            }
+            if(entry.kind().sensor()) {
+                tips.add(Component.literal(entry.kind()==PcbCircuitDevice.Kind.ROTATION_SENSOR ? "−256…+256 об/мин · механизм Create за платой · остановка 2,5 В" : entry.kind()==PcbCircuitDevice.Kind.TEMPERATURE_SENSOR ? "−40…160 °C · блок за платой, иначе воздух TFC" : "Свет 0…15 перед платой · небо с учётом времени суток"));
+                tips.add(Component.literal("3–6 В DC · 0,5–4,5 В при 5 В без нагрузки · 0,5 мА"));
+                tips.add(Component.literal("Выход: 100 Ом + делитель 10 кОм · подключайте к компаратору"));
+            }
+            if(entry.kind()==PcbCircuitDevice.Kind.VOLTAGE_REGULATOR) tips.add(Component.literal("Шунт 5 В · балласт 150 Ом · защита 90°C/60°C"));
+            graphics.renderTooltip(font, tips, Optional.empty(), mouseX, mouseY); return;
+        }
+        var inputModule = PcbModules.ALL[menu.part()];
+        if (nominalInput.isVisible() && nominalInput.isMouseOver(mouseX, mouseY)) {
+            String hint = "От " + number(PcbParameters.minimum(inputModule)) + " до " + number(PcbParameters.maximum(inputModule)) + " " + PcbParameters.unit(inputModule)
+                    + (inputModule.timed() ? "; шаг 0,05 с" : "; ряд: 10, 47, 100, 220, 470, 1000") + ". Enter — применить";
+            graphics.renderTooltip(font, Component.literal(hint), mouseX, mouseY); return;
+        }
+        if (thresholdInput.isVisible() && thresholdInput.isMouseOver(mouseX, mouseY)) {
+            graphics.renderTooltip(font, Component.literal("Больше 0, до " + number(PcbParameters.maxThreshold(inputModule)) + (PcbParameters.amps(inputModule) ? " А" : " В") + ". Enter — применить"), mouseX, mouseY); return;
+        }
         int tool = toolAt(mouseX - leftPos, mouseY - topPos);
         if (tool >= 0) {
             graphics.renderTooltip(font, Component.literal(TOOL_HINTS[tool]), mouseX, mouseY);
@@ -114,27 +612,32 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         }
         int localX = mouseX - leftPos;
         int localY = mouseY - topPos;
+        if (localX >= TOOL_X && localX < PALETTE_X - 3 && localY >= PALETTE_Y && localY < PALETTE_Y + 22) {
+            graphics.renderTooltip(font, Component.literal("Каталог K: поиск и разделы; колесо — быстрые страницы"), mouseX, mouseY);
+            return;
+        }
         int part = partAt(localX, localY);
         if (part >= 0) {
-            String label = PARTS[part];
+            int definition = PcbWiring.component(part, 0, 0, 0, false);
+            String label = PARTS[part] + " · " + PcbFootprint.width(definition) + "×" + PcbFootprint.height(definition);
             if (!menu.available(part)) label += " · с L" + PcbWiring.minimumLevel(part);
             graphics.renderTooltip(font, Component.literal(label), mouseX, mouseY);
             return;
         }
-        if (localX >= 12 && localX < 136 && localY >= 142 && localY < 154) {
+        if (localX >= TOOL_X && localX < TOOL_X + 126 && localY >= height - 20 && localY < height - 7) {
             graphics.renderTooltip(font, Component.literal(menu.statusText()), mouseX, mouseY);
             return;
         }
-        if (localX >= 244 && localX < 260 && localY >= 8 && localY < 24 && !menu.getSlot(0).hasItem()) {
+        if (localX >= width - 36 && localX < width - 20 && localY >= 8 && localY < 24 && !menu.getSlot(0).hasItem()) {
             graphics.renderTooltip(font, Component.literal("Бумага или чертёж. Чистую плату можно оставить в инвентаре."),
                     mouseX, mouseY);
             return;
         }
+        if (!insideCanvas(localX, localY)) return;
         int x = localX - GRID_X;
         int y = mouseY - topPos - GRID_Y;
-        if (x < 0 || y < 0 || x >= CELL * PcbTopology.SIZE || y >= CELL * PcbTopology.SIZE
-                || menu.editor() == null) return;
-        CompoundTag topology = menu.editor().topology();
+        if (x < 0 || y < 0 || x >= CELL * PcbTopology.SIZE || y >= CELL * PcbTopology.SIZE) return;
+        CompoundTag topology = menu.topology();
         int cell = y / CELL * PcbTopology.SIZE + x / CELL;
         if (menu.layer() == 0 && PcbTopology.get(topology, 0, cell) == PcbTopology.TERMINAL) {
             int number = 1;
@@ -143,14 +646,51 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             return;
         }
         int[] definitions = topology.getIntArray(PcbWiring.KEY);
-        int index = menu.layer() * PcbTopology.CELLS + cell;
-        if (index >= definitions.length || definitions[index] == 0) return;
+        int index = PcbFootprint.owner(definitions, menu.layer(), cell);
+        if (index < 0) {
+                    int start = menu.layer() * PcbTopology.CELLS;
+            for (int anchor = start; anchor < Math.min(start + PcbTopology.CELLS, definitions.length); anchor++) {
+                int definition = definitions[anchor];
+                if (!PcbFootprint.valid(definition)) continue;
+                var module = PcbModules.get(definition);
+                for (int pin = 0; pin < module.pins(); pin++) {
+                    if (PcbWiring.pinCell(anchor, definition, pin) != start + cell) continue;
+                    graphics.renderTooltip(font, Component.literal(module.name() + " · " + module.pinLabel(pin)), mouseX, mouseY);
+                    return;
+                }
+            }
+            if (highlighted[menu.layer() * PcbTopology.CELLS + cell]) {
+                int contacts = 0;
+                for (int anchor = 0; anchor < definitions.length; anchor++) {
+                    if (!PcbFootprint.valid(definitions[anchor])) continue;
+                    for (int pin = 0; pin < PcbModules.get(definitions[anchor]).pins(); pin++) {
+                        int pad = PcbWiring.pinCell(anchor, definitions[anchor], pin);
+                        if (pad >= 0 && highlighted[pad]) contacts++;
+                    }
+                }
+                graphics.renderTooltip(font, Component.literal("Сеть · контактов модулей: " + contacts), mouseX, mouseY);
+            }
+            return;
+        }
         int type = PcbWiring.type(definitions[index]);
         if (type >= PARTS.length) return;
         var item = PcbAssembly.item(PcbWiring.KINDS[type]);
         var component = new net.minecraft.world.item.ItemStack(item);
-        graphics.renderTooltip(font, List.of(Component.literal(PARTS[type]), component.getHoverName()), Optional.empty(),
-                mouseX, mouseY);
+        var details = new java.util.ArrayList<Component>();
+        details.add(Component.literal(PARTS[type] + " · " + PcbFootprint.width(definitions[index]) + "×" + PcbFootprint.height(definitions[index])));
+        details.add(component.getHoverName());
+        if (PcbWiring.KINDS[type].supply()) {
+            details.add(Component.literal("Вход: двухжильный кабель 300 В~ прямо к корпусу"));
+            details.add(Component.literal("Холостой выход: 1–48 В~, ток ограничен; DC не преобразуется"));
+        }
+        if (PcbWiring.KINDS[type] == PcbCircuitDevice.Kind.STEP_UP_TRANSFORMER) {
+            details.add(Component.literal("Вход до 48 В~ · Холостой выход ×10, до 480 В~"));
+            details.add(Component.literal("Вторичка: балласт 20 кОм · максимум 24 мА при 48 В на входе"));
+            details.add(Component.literal("ВВ выводить наружу: обычные детали сохраняют предел платы"));
+            details.add(Component.literal("DC не повышает · Пустая рука: измерения"));
+        }
+        details.add(Component.literal("ПКМ: настроить · Перенос: переместить"));
+        graphics.renderTooltip(font, details, Optional.empty(), mouseX, mouseY);
     }
 
     @Override
@@ -162,17 +702,17 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             graphics.fill(x - 1, y - 1, x + 17, y + 17, 0xFF455057);
             graphics.fill(x, y, x + 16, y + 16, 0xFF11191D);
         }
-        graphics.fill(leftPos + GRID_X - 2, topPos + GRID_Y - 2, leftPos + GRID_X + 112 + 2,
-                topPos + GRID_Y + 112 + 2, 0xFF0B1114);
-        PcbEditorBlockEntity editor = menu.editor();
-        CompoundTag topology = editor == null ? PcbTopology.create(menu.level()) : editor.topology();
+        graphics.fill(leftPos + canvasLeft - 2, topPos + 24, leftPos + canvasRight + 2, topPos + canvasBottom + 2, 0xFF0B1114);
+        graphics.enableScissor(leftPos + canvasLeft, topPos + 26, leftPos + canvasRight, topPos + canvasBottom);
+        CompoundTag topology = menu.topology();
         int[] definitions = topology.getIntArray(PcbWiring.KEY);
+        highlightNetwork(topology);
         for (int y = 0; y < PcbTopology.SIZE; y++) {
             for (int x = 0; x < PcbTopology.SIZE; x++) {
                 int cell = y * PcbTopology.SIZE + x;
                 int value = PcbTopology.get(topology, menu.layer(), cell);
                 int color = PcbTopology.cut(topology, cell) ? 0xFF0B1114 : switch (value) {
-                    case PcbTopology.TRACE -> 0xFFD17B45;
+                    case PcbTopology.TRACE -> (x + y) % 2 == 0 ? 0xFF153C32 : 0xFF12362D;
                     case PcbTopology.COMPONENT -> 0xFFE3D36A;
                     case PcbTopology.VIA -> 0xFF69D4DB;
                     case PcbTopology.TERMINAL -> 0xFF79D878;
@@ -181,20 +721,64 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                 int sx = leftPos + GRID_X + x * CELL;
                 int sy = topPos + GRID_Y + y * CELL;
                 graphics.fill(sx, sy, sx + CELL - 1, sy + CELL - 1, color);
-                int index = menu.layer() * PcbTopology.CELLS + cell;
-                if (value == PcbTopology.COMPONENT && index < definitions.length && definitions[index] != 0) {
-                    drawPart(graphics, PcbWiring.type(definitions[index]), sx, sy, 6 / 16f);
+                if (showOtherLayers && !PcbTopology.cut(topology, cell)) {
+                    for (int other = 0; other < menu.level(); other++) {
+                        if (other == menu.layer() || !PcbWiring.conductor(PcbTopology.get(topology, other, cell))) continue;
+                        int ghost = new int[]{0x667CC6A1, 0x6669AEDB, 0x66CF9DE8}[other];
+                        int cx = sx + CELL / 2, cy = sy + CELL / 2;
+                        graphics.fill(cx - 1, cy - 1, cx + 2, cy + 2, ghost);
+                        if (x > 0 && PcbBoardRenderer.joins(topology, definitions, other, cell, cell - 1)) graphics.fill(sx, cy - 1, cx, cy + 2, ghost);
+                        if (x < 15 && PcbBoardRenderer.joins(topology, definitions, other, cell, cell + 1)) graphics.fill(cx, cy - 1, sx + CELL, cy + 2, ghost);
+                        if (y > 0 && PcbBoardRenderer.joins(topology, definitions, other, cell, cell - 16)) graphics.fill(cx - 1, sy, cx + 2, cy, ghost);
+                        if (y < 15 && PcbBoardRenderer.joins(topology, definitions, other, cell, cell + 16)) graphics.fill(cx - 1, cy, cx + 2, sy + CELL, ghost);
+                    }
                 }
+                if (PcbWiring.conductor(value)) {
+                    int ink = value == PcbTopology.VIA ? 0xFF69D4DB : value == PcbTopology.TERMINAL ? 0xFF79D878 : 0xFFD17B45;
+                    if (highlighted[menu.layer() * PcbTopology.CELLS + cell]) ink = 0xFFFFE59A;
+                    int cx = sx + CELL / 2, cy = sy + CELL / 2;
+                    int radius = value == PcbTopology.TRACE ? 1 : 2;
+                    graphics.fill(cx - radius, cy - radius, cx + radius + 1, cy + radius + 1, ink);
+                    if (x > 0 && PcbBoardRenderer.joins(topology, definitions, menu.layer(), cell, cell - 1)) graphics.fill(sx, cy, cx, cy + 1, ink);
+                    if (x < 15 && PcbBoardRenderer.joins(topology, definitions, menu.layer(), cell, cell + 1)) graphics.fill(cx, cy, sx + CELL, cy + 1, ink);
+                    if (y > 0 && PcbBoardRenderer.joins(topology, definitions, menu.layer(), cell, cell - 16)) graphics.fill(cx, sy, cx + 1, cy, ink);
+                    if (y < 15 && PcbBoardRenderer.joins(topology, definitions, menu.layer(), cell, cell + 16)) graphics.fill(cx, cy, cx + 1, sy + CELL, ink);
+                }
+                if (PcbTopology.edgeCut(topology, menu.layer(), cell, 1)) graphics.fill(sx + CELL - 1, sy + CELL / 2 - 2, sx + CELL + 1, sy + CELL / 2 + 2, 0xFFE57C72);
+                if (PcbTopology.edgeCut(topology, menu.layer(), cell, 3)) graphics.fill(sx + CELL / 2 - 2, sy + CELL - 1, sx + CELL / 2 + 2, sy + CELL + 1, 0xFFE57C72);
+
             }
+        }
+        if (showOtherLayers && menu.layer() != 0) {
+            for (int anchor = 0; anchor < Math.min(PcbTopology.CELLS, definitions.length); anchor++) {
+                if (!PcbFootprint.valid(definitions[anchor])) continue;
+                int x = leftPos + GRID_X + anchor % 16 * CELL, y = topPos + GRID_Y + anchor / 16 * CELL;
+                int w = PcbFootprint.width(definitions[anchor]) * CELL, h = PcbFootprint.height(definitions[anchor]) * CELL;
+                graphics.fill(x, y, x + w, y + h, 0x224FC89A);
+                graphics.renderOutline(x, y, w, h, 0x667CC6A1);
+            }
+        }
+        int start = menu.layer() * PcbTopology.CELLS;
+        for (int index = start; index < Math.min(start + PcbTopology.CELLS, definitions.length); index++) {
+            if (!PcbFootprint.valid(definitions[index])) continue;
+            drawModule(graphics, definitions[index], index % PcbTopology.CELLS,
+                    (menu.moving() == index % PcbTopology.CELLS || menu.selected() == index % PcbTopology.CELLS) ? 0xFFDFB75A : 0xFF456B62, false);
         }
         int hoverX = mouseX - leftPos - GRID_X;
         int hoverY = mouseY - topPos - GRID_Y;
-        if (menu.tool() == 5 && menu.available(menu.part()) && hoverX >= 0 && hoverY >= 0
-                && hoverX < CELL * PcbTopology.SIZE && hoverY < CELL * PcbTopology.SIZE) {
+        if (insideCanvas(mouseX - leftPos, mouseY - topPos) && hoverX >= 0 && hoverY >= 0 && hoverX < CELL * PcbTopology.SIZE && hoverY < CELL * PcbTopology.SIZE) {
             int cell = hoverY / CELL * PcbTopology.SIZE + hoverX / CELL;
-            if (!PcbTopology.cut(topology, cell)) {
-                int definition = menu.selectedDefinition();
-                int pins = PcbWiring.KINDS[menu.part()].controlled() ? 4 : 2;
+            int definition = menu.selectedDefinition();
+            int ignored = -1;
+            if (menu.tool() == PcbEditorMenu.MOVE_TOOL && menu.moving() >= 0) {
+                ignored = start + menu.moving();
+                definition = ignored < definitions.length ? definitions[ignored] : 0;
+            }
+            if ((menu.tool() == 5 || ignored >= 0) && PcbFootprint.valid(definition)) {
+                boolean allowed = menu.available(PcbWiring.type(definition))
+                        && PcbFootprint.canPlace(topology, menu.layer(), cell, definition, ignored);
+                drawModule(graphics, definition, cell, allowed ? 0xAA65AB87 : 0xAAC9524A, true);
+                int pins = PcbModules.get(definition).pins();
                 for (int pin = 0; pin < pins; pin++) {
                     int contact = PcbWiring.pinCell(cell, definition, pin);
                     if (contact < 0) continue;
@@ -203,19 +787,44 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                     boolean connected = !PcbTopology.cut(topology, contact)
                             && PcbWiring.conductor(PcbTopology.get(topology, menu.layer(), contact));
                     graphics.renderOutline(sx, sy, CELL, CELL, connected ? 0xFF79D878 : 0xFFE57C72);
+                    if (CELL >= 12) graphics.drawString(font, PcbModules.get(definition).pinType(pin).symbol, sx + 2, sy + 2, 0xFFEDEDDD, false);
                 }
-                int sx = leftPos + GRID_X + hoverX / CELL * CELL;
-                int sy = topPos + GRID_Y + hoverY / CELL * CELL;
-                graphics.fill(sx, sy, sx + CELL - 1, sy + CELL - 1, 0xFF93B690);
-                drawPart(graphics, menu.part(), sx, sy, 6 / 16f);
             }
         }
-        for (int part = 0; part < PARTS.length; part++) {
-            int x = leftPos + PALETTE_X + part % PALETTE_COLUMNS * PALETTE_CELL;
-            int y = topPos + PALETTE_Y + part / PALETTE_COLUMNS * PALETTE_CELL;
+        for (var issue : diagnostics) {
+            if (issue.layer() != menu.layer() || issue.cell() < 0) continue;
+            int sx = leftPos + GRID_X + issue.cell() % 16 * CELL, sy = topPos + GRID_Y + issue.cell() / 16 * CELL;
+            graphics.pose().pushPose(); graphics.pose().translate(0, 0, 200);
+            graphics.renderOutline(sx, sy, CELL, CELL, 0xFFFF7566);
+            graphics.drawString(font, "!", sx + 1, sy + 1, 0xFFFFB294, false);
+            graphics.pose().popPose();
+        }
+        int firstRegion = regionMode == 2 ? templateFirst : regionFirst;
+        int lastRegion = regionMode == 2 ? templateLast : regionLast;
+        if (firstRegion >= 0 && lastRegion >= 0) {
+            int x0 = Math.min(firstRegion % 16, lastRegion % 16), y0 = Math.min(firstRegion / 16, lastRegion / 16);
+            int w = Math.abs(firstRegion % 16 - lastRegion % 16) + 1, h = Math.abs(firstRegion / 16 - lastRegion / 16) + 1;
+            int sx = leftPos + GRID_X + x0 * CELL, sy = topPos + GRID_Y + y0 * CELL;
+            if (regionFirst >= 0) {
+                graphics.fill(sx, sy, sx + w * CELL, sy + h * CELL, 0x334EA6DF);
+                graphics.renderOutline(sx, sy, w * CELL, h * CELL, PcbRegion.selection(topology, regionFirst, regionLast) ? 0xFF8DD6F0 : 0xFFFF7566);
+            }
+            if (regionMode != 0 && lastHoverCell >= 0) {
+                sx = leftPos + GRID_X + lastHoverCell % 16 * CELL;
+                sy = topPos + GRID_Y + lastHoverCell / 16 * CELL;
+                boolean fits = lastHoverCell % 16 + w <= 16 && lastHoverCell / 16 + h <= 16;
+                graphics.fill(sx, sy, sx + w * CELL, sy + h * CELL, fits ? 0x334EA6DF : 0x33F07566);
+                graphics.renderOutline(sx, sy, w * CELL, h * CELL, fits ? 0xFF8DD6F0 : 0xFFFF7566);
+            }
+        }
+        graphics.disableScissor();
+        if (sidePalette) renderSidePalette(graphics);
+        for (int part = palettePage * 16; part < Math.min(PARTS.length, palettePage * 16 + 16); part++) {
+            int x = leftPos + PALETTE_X + (part - palettePage * 16) % PALETTE_COLUMNS * PALETTE_CELL;
+            int y = topPos + PALETTE_Y + (part - palettePage * 16) / PALETTE_COLUMNS * PALETTE_CELL;
             graphics.fill(x, y, x + PALETTE_CELL - 1, y + PALETTE_CELL - 1,
                     part == menu.part() && menu.tool() == 5 ? 0xFF3E7863 : 0xFF46535A);
-            drawPart(graphics, part, x, y, 0.75f);
+            drawPart(graphics, part, x, y, 0.625f);
             if (!menu.available(part)) {
                 graphics.pose().pushPose();
                 graphics.pose().translate(0, 0, 200);
@@ -223,9 +832,12 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                 graphics.pose().popPose();
             }
         }
+        graphics.fill(leftPos + TOOL_X, topPos + PALETTE_Y, leftPos + PALETTE_X - 3, topPos + PALETTE_Y + 22, 0xFF46535A);
         for (int row = 0; row < PART_BUTTONS.length; row++) {
             int y = topPos + SETTINGS_Y + row * SETTINGS_ROW;
-            graphics.fill(leftPos + PALETTE_X, y, leftPos + 266, y + SETTINGS_ROW - 1, 0xFF66706C);
+            boolean enabled = row == 0 || row == 1 && PcbModules.ALL[menu.part()].resistanceSetting()
+                    || row == 2 && (PcbModules.ALL[menu.part()].thresholdSetting() || menu.getSlot(0).getItem().getItem() instanceof PcbSupplyItem);
+            graphics.fill(leftPos + PALETTE_X, y, leftPos + TOOL_X + 126, y + SETTINGS_ROW - 1, enabled ? 0xFF66706C : 0xFF303C3A);
         }
         for (int tool = 0; tool < TOOLS.length; tool++) {
             int x = leftPos + TOOL_X + tool % 3 * TOOL_WIDTH;
@@ -235,24 +847,207 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         }
         for (int i = 0; i < BUTTON_Y.length; i++) {
             int y = BUTTON_Y[i];
-            graphics.fill(leftPos + 140, topPos + y, leftPos + 266, topPos + y + 13, 0xFF101416);
-            graphics.fill(leftPos + 141, topPos + y + 1, leftPos + 265, topPos + y + 12, 0xFF66706C);
+            graphics.fill(leftPos + TOOL_X, topPos + y, leftPos + TOOL_X + 126, topPos + y + 13, 0xFF101416);
+            graphics.fill(leftPos + TOOL_X + 1, topPos + y + 1, leftPos + TOOL_X + 125, topPos + y + 12, 0xFF66706C);
         }
+    }
+
+    private void renderSidePalette(GuiGraphics graphics) {
+        graphics.fill(8, 24, 136, canvasBottom + 2, 0xFF1A292F);
+        for (int section = 0; section < SECTIONS.length; section++) {
+            String name = SECTIONS[section];
+            long count = java.util.Arrays.stream(PcbModules.ALL).filter(module -> name.equals("Все") || name.equals(module.section())).count();
+            int x = 12 + section % 2 * 60, y = 50 + section / 2 * 15;
+            graphics.fill(x, y, x + 58, y + 13, catalogSection.equals(name) ? 0xFF3C6658 : 0xFF2A3E43);
+            String shortName = name.equals("Все") ? name : font.plainSubstrByWidth(name, 35);
+            graphics.drawString(font, shortName + " " + count, x + 2, y + 3, 0xFFDCE7DF, false);
+        }
+        var parts = filteredParts();
+        catalogScroll = Math.min(catalogScroll, Math.max(0, parts.size() - sideRows()));
+        for (int row = 0; row < sideRows() && row + catalogScroll < parts.size(); row++) {
+            int part = parts.get(row + catalogScroll), y = sideListTop() + row * 30;
+            var module = PcbModules.ALL[part]; boolean available = menu.available(part);
+            graphics.fill(12, y, 132, y + 28, part == menu.part() ? 0xFF36584F : 0xFF263A40);
+            drawPart(graphics, part, 15, y + 5, 1f);
+            if (!available) {
+                graphics.pose().pushPose(); graphics.pose().translate(0, 0, 200);
+                graphics.fill(15, y + 5, 31, y + 21, 0x99141E23); graphics.pose().popPose();
+            }
+            graphics.drawString(font, font.plainSubstrByWidth(module.name(), 94), 35, y + 4, available ? 0xFFE2E9DF : 0xFF7F9189, false);
+            graphics.drawString(font, module.width() + "×" + module.height() + " · " + (available ? "L" : "с L") + module.level(), 35, y + 17, available ? 0xFFA4BFAE : 0xFF7F9189, false);
+        }
+        if (parts.isEmpty()) graphics.drawString(font, "Ничего не найдено", 14, sideListTop() + 6, 0xFFAFBFB4, false);
+    }
+
+    private int diagnosticRows() { return Math.max(1, (height - 68) / 28); }
+
+    private void renderDiagnostics(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.pose().pushPose(); graphics.pose().translate(0, 0, 500);
+        graphics.fill(0, 0, width, height, 0xFF141E23);
+        graphics.drawString(font, "Проверка платы · F7", 12, 9, 0xFFE7ECE8, false);
+        graphics.drawString(font, "Закрыть", width - 48, 9, 0xFFD3DDD7, false);
+        graphics.drawString(font, diagnostics.isEmpty() ? "Ошибок не найдено" : "Ошибок: " + diagnostics.size() + ". Нажмите строку, чтобы перейти к месту", 12, 31, diagnostics.isEmpty() ? 0xFF8DD5A4 : 0xFFE7B39A, false);
+        for (int row = 0; row < diagnosticRows() && row + diagnosticScroll < diagnostics.size(); row++) {
+            var issue = diagnostics.get(row + diagnosticScroll);
+            int y = 48 + row * 28;
+            graphics.fill(8, y, width - 8, y + 26, 0xFF293B40);
+            String location = issue.cell() < 0 ? "Общая" : "L" + (issue.layer() + 1) + " · " + (issue.cell() % 16 + 1) + ":" + (issue.cell() / 16 + 1);
+            graphics.drawString(font, location, 12, y + 3, 0xFFFF9A81, false);
+            graphics.drawString(font, font.plainSubstrByWidth(issue.message(), width - 30), 12, y + 15, 0xFFE0E8E1, false);
+            if (mouseX >= 8 && mouseX < width - 8 && mouseY >= y && mouseY < y + 26)
+                graphics.renderTooltip(font, Component.literal(issue.message()), mouseX, mouseY);
+        }
+        graphics.drawString(font, "Esc: вернуться · колесо: список", 12, height - 12, 0xFF9FB5AD, false);
+        graphics.pose().popPose();
+    }
+
+    private java.util.Map<net.minecraft.world.item.Item, Integer> bill() {
+        var needed = new java.util.LinkedHashMap<net.minecraft.world.item.Item, Integer>();
+        for (int definition : menu.topology().getIntArray(PcbWiring.KEY)) {
+            if (!PcbFootprint.valid(definition)) continue;
+            var item = PcbAssembly.item(PcbModules.get(definition).kind());
+            if (item != net.minecraft.world.item.Items.AIR) needed.merge(item, 1, Integer::sum);
+        }
+        return needed;
+    }
+
+    private void renderBill(GuiGraphics graphics) {
+        graphics.pose().pushPose(); graphics.pose().translate(0, 0, 500);
+        graphics.fill(0, 0, width, height, 0xFF141E23);
+        graphics.drawString(font, "Ведомость деталей", 12, 9, 0xFFE7ECE8, false);
+        graphics.drawString(font, "Закрыть", width - 48, 9, 0xFFD3DDD7, false);
+        graphics.drawString(font, "Предмет", 38, 32, 0xFF9FB5AD, false);
+        graphics.drawString(font, "Нужно / есть / не хватает", width - 170, 32, 0xFF9FB5AD, false);
+        var entries = new java.util.ArrayList<>(bill().entrySet());
+        int rows = Math.max(1, (height - 64) / 24);
+        bomScroll = Math.min(bomScroll, Math.max(0, entries.size() - rows));
+        for (int row = 0; row < rows && row + bomScroll < entries.size(); row++) {
+            var entry = entries.get(row + bomScroll);
+            int y = 49 + row * 24;
+            int have = minecraft.player.getInventory().items.stream().filter(stack -> stack.is(entry.getKey())).mapToInt(ItemStack::getCount).sum();
+            int missing = Math.max(0, entry.getValue() - have);
+            graphics.fill(8, y, width - 8, y + 22, 0xFF26383D);
+            graphics.renderItem(new ItemStack(entry.getKey()), 12, y + 3);
+            graphics.drawString(font, font.plainSubstrByWidth(new ItemStack(entry.getKey()).getHoverName().getString(), Math.max(50, width - 222)), 36, y + 7, 0xFFE0E8E1, false);
+            graphics.drawString(font, entry.getValue() + " / " + have + " / " + missing, width - 150, y + 7, missing == 0 ? 0xFF8DD5A4 : 0xFFE59B82, false);
+        }
+        graphics.drawString(font, "M / Esc: вернуться · колесо: список", 12, height - 12, 0xFF9FB5AD, false);
+        graphics.pose().popPose();
+    }
+
+    private void highlightNetwork(CompoundTag topology) {
+        java.util.Arrays.fill(highlighted, false);
+        if (lastHoverCell < 0 || !PcbWiring.conductor(PcbTopology.get(topology, menu.layer(), lastHoverCell))) return;
+        var queue = new java.util.ArrayDeque<Integer>();
+        int first = menu.layer() * PcbTopology.CELLS + lastHoverCell;
+        queue.add(first); highlighted[first] = true;
+        while (!queue.isEmpty()) {
+            int index = queue.removeFirst(), layer = index / PcbTopology.CELLS, cell = index % PcbTopology.CELLS;
+            for (int direction = 0; direction < 4; direction++) {
+                int next = PcbTopology.neighbor(cell, direction);
+                if (next < 0 || !PcbTopology.connected(topology, layer, cell, next)
+                        || !PcbWiring.conductor(PcbTopology.get(topology, layer, next))) continue;
+                int target = layer * PcbTopology.CELLS + next;
+                if (!highlighted[target]) { highlighted[target] = true; queue.add(target); }
+            }
+            for (int other = 0; other < menu.level(); other++) {
+                int target = other * PcbTopology.CELLS + cell;
+                if (!highlighted[target] && PcbWiring.conductor(PcbTopology.get(topology, other, cell))
+                        && (PcbTopology.get(topology, layer, cell) == PcbTopology.VIA || PcbTopology.get(topology, other, cell) == PcbTopology.VIA)) {
+                    highlighted[target] = true; queue.add(target);
+                }
+            }
+        }
+    }
+
+    private void renderCatalog(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 500);
+        graphics.fill(0, 0, width, height, 0xFF141E23);
+        graphics.drawString(font, "Каталог модулей · L" + menu.level(), 12, 9, 0xFFE7ECE8, false);
+        graphics.drawString(font, "Закрыть", width - 48, 9, 0xFFD3DDD7, false);
+        graphics.drawString(font, "Разделы", 12, 33, 0xFF9FB5AD, false);
+        for (int section = 0; section < SECTIONS.length; section++) {
+            String name = SECTIONS[section];
+            long count = java.util.Arrays.stream(PcbModules.ALL).filter(module -> name.equals("Все") || name.equals(module.section())).count();
+            int y = 55 + section * 24;
+            graphics.fill(8, y, 110, y + 22, catalogSection.equals(name) ? 0xFF365E51 : 0xFF22343A);
+            graphics.drawString(font, name + " " + count, 12, y + 7, 0xFFE0E8E1, false);
+        }
+        catalogSearch.render(graphics, mouseX, mouseY, partialTick);
+        var parts = filteredParts();
+        catalogScroll = Math.min(catalogScroll, Math.max(0, parts.size() - catalogRows()));
+        for (int row = 0; row < catalogRows() && row + catalogScroll < parts.size(); row++) {
+            int part = parts.get(row + catalogScroll);
+            var module = PcbModules.ALL[part];
+            int y = 55 + row * 34;
+            boolean available = menu.available(part);
+            graphics.fill(120, y, width - 16, y + 32, available ? 0xFF293E43 : 0xFF202B30);
+            drawPart(graphics, part, 125, y + 3, 1.4f);
+            if (!available) {
+                graphics.pose().pushPose(); graphics.pose().translate(0, 0, 200);
+                graphics.fill(125, y + 3, 148, y + 26, 0x99141E23); graphics.pose().popPose();
+            }
+            graphics.drawString(font, font.plainSubstrByWidth(module.name(), Math.max(40, width - 178)), 154, y + 4, available ? 0xFFE4EAE2 : 0xFF88918D, false);
+            String detail = module.width() + "×" + module.height() + " · " + module.section() + " · " + (available ? "L" : "с L") + module.level();
+            graphics.drawString(font, detail, 154, y + 19, available ? 0xFFAFC4B9 : 0xFF737F79, false);
+            if (mouseX >= 120 && mouseX < width - 16 && mouseY >= y && mouseY < y + 32) {
+                graphics.renderOutline(120, y, width - 136, 32, 0xFF81B8A1);
+            }
+        }
+        if (parts.isEmpty()) graphics.drawString(font, "Нет подходящих модулей", 124, 63, 0xFFB2C0B8, false);
+        graphics.drawString(font, "Найдено: " + parts.size() + " · колесо: список · Esc: вернуться", 120, height - 14, 0xFF9CB4A6, false);
+        graphics.pose().popPose();
+    }
+
+    private void drawModule(GuiGraphics graphics, int definition, int cell, int color, boolean ghost) {
+        int x = leftPos + GRID_X + cell % PcbTopology.SIZE * CELL;
+        int y = topPos + GRID_Y + cell / PcbTopology.SIZE * CELL;
+        int w = PcbFootprint.width(definition) * CELL;
+        int h = PcbFootprint.height(definition) * CELL;
+        // Предпросмотр обрезается по рабочему полю, даже если корпус выходит за край.
+
+        graphics.fill(x, y, x + w - 1, y + h - 1, color);
+        graphics.renderOutline(x, y, w - 1, h - 1, ghost ? 0xFFE8ECCC : 0xFF9CBFB0);
+        drawModel(graphics, definition, x, y, CELL);
+    }
+
+    private static void drawModel(GuiGraphics graphics, int definition, float x, float y, float cellSize) {
+        graphics.flush();
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 150);
+        graphics.pose().scale(16 * cellSize, -16 * cellSize, 16 * cellSize);
+        graphics.pose().mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));
+        var vertices = graphics.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
+                net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS));
+        PcbPartModels.render(definition, 0, 0, false, 0L, false, false, 50,
+                graphics.pose(), vertices, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
+                net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+        graphics.pose().popPose();
+        graphics.flush();
     }
 
     private static void drawPart(GuiGraphics graphics, int type, int x, int y, float scale) {
         if (type >= PARTS.length) return;
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0);
-        graphics.pose().scale(scale, scale, 1);
-        graphics.renderFakeItem(new ItemStack(PcbAssembly.item(PcbWiring.KINDS[type])), 0, 0);
-        graphics.pose().popPose();
+        int definition = PcbWiring.component(type, 0, 0, 0, false);
+        float size = 16 * scale;
+        float cellSize = size / Math.max(PcbFootprint.width(definition), PcbFootprint.height(definition));
+        drawModel(graphics, definition, x + (size - PcbFootprint.width(definition) * cellSize) / 2,
+                y + (size - PcbFootprint.height(definition) * cellSize) / 2, cellSize);
+    }
+
+    private void refreshProjectName() {
+        previousProjectName = menu.topology().getString("ProjectName");
+        if (!projectName.getValue().equals(previousProjectName)) projectName.setValue(previousProjectName);
     }
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, title, 12, 8, 0xFFE7ECE8, false);
-        graphics.drawString(font, "Инструменты", 140, 16, 0xFFD5DDD8, false);
+        graphics.fill(TOOL_X - 106, 14, TOOL_X - 57, 25, 0xFF3A5148);
+        graphics.fill(TOOL_X - 55, 14, TOOL_X - 4, 25, 0xFF3A5148);
+        graphics.drawCenteredString(font, "Отмена", TOOL_X - 82, 16, 0xFFE7ECE8);
+        graphics.drawCenteredString(font, "Повтор", TOOL_X - 29, 16, 0xFFE7ECE8);
+        graphics.drawString(font, "Инструменты", TOOL_X, 16, 0xFFD5DDD8, false);
         for (int tool = 0; tool < TOOLS.length; tool++) {
             int x = TOOL_X + tool % 3 * TOOL_WIDTH + TOOL_WIDTH / 2;
             int y = TOOL_Y + tool / 3 * TOOL_HEIGHT + 3;
@@ -272,28 +1067,61 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                                 ? "ee_extras.pcb.save" : "ee_extras.pcb.assemble");
                 default -> Component.translatable("ee_extras.pcb." + new String[] {"layer", "level", "check", "save", "load", "clear"}[i]);
             };
-            graphics.drawCenteredString(font, label, 203, BUTTON_Y[i] + 2, 0xFFFFFFFF);
+            graphics.drawCenteredString(font, label, TOOL_X + 63, BUTTON_Y[i] + 2, 0xFFFFFFFF);
         }
+        var selectedModule = PcbModules.ALL[menu.part()];
+        if (PALETTE_Y >= 205) {
+            graphics.drawString(font, font.plainSubstrByWidth(selectedModule.name(), 124), TOOL_X, 154, 0xFFE3E9DE, false);
+            graphics.drawString(font, selectedModule.width() + "×" + selectedModule.height() + " · L" + selectedModule.level(), TOOL_X, 168, 0xFFA4C1B2, false);
+            if (selectedModule.kind().supply() && PALETTE_Y >= 242) {
+                graphics.drawString(font, "Вход: кабель 300 В~", TOOL_X, 208, 0xFFE9A175, false);
+                graphics.drawString(font, "Холостой выход 1–48 В~", TOOL_X, 220, 0xFFA4C1B2, false);
+            }
+            for (int pin = 0; pin < selectedModule.pins() && 182 + pin * 11 < PALETTE_Y - 12; pin++)
+                graphics.drawString(font, font.plainSubstrByWidth(selectedModule.pinLabel(pin), 124), TOOL_X, 182 + pin * 11, selectedModule.pinType(pin).color, false);
+        }
+        graphics.drawCenteredString(font, (palettePage + 1) + "/" + pageCount(), TOOL_X + 16, PALETTE_Y + 6, 0xFFFFFFFF);
         PcbCircuitDevice.Kind kind = PcbWiring.KINDS[menu.part()];
         double value = PcbWiring.OHMS[menu.resistance()];
-        if (kind == PcbCircuitDevice.Kind.LAMP || kind == PcbCircuitDevice.Kind.LED) value = PcbCircuitDevice.indicatorResistance(value);
+        if (kind == PcbCircuitDevice.Kind.LAMP || kind.led()) value = PcbCircuitDevice.indicatorResistance(value);
         ItemStack input = menu.getSlot(0).getItem();
         boolean supply = input.getItem() instanceof PcbSupplyItem;
         double limit = supply ? PcbSupplyBlock.VOLTS[PcbSupplyItem.setting(input)] : PcbWiring.VOLTS[menu.threshold()];
         String[] arrows = {"→", "↓", "←", "↑"};
-        String orientation = arrows[menu.rotation()];
-        if (kind == PcbCircuitDevice.Kind.RELAY) orientation += menu.normallyClosed() ? " · НЗ" : " · НО";
+        String orientation = arrows[menu.rotation()] + (PcbWiring.mirrored(menu.selectedDefinition()) ? " · F" : "");
+        if (kind == PcbCircuitDevice.Kind.RELAY) orientation += " · НО/НЗ";
         String[] partLabels = {"Поворот " + orientation,
                 kind == PcbCircuitDevice.Kind.CAPACITOR ? (int) value + " мФ" : (int) value + " Ом",
                 supply ? (int) limit + " В на выходе" : kind == PcbCircuitDevice.Kind.FUSE || kind == PcbCircuitDevice.Kind.AMMETER
                         ? limit / 100 + " А" : (int) limit + " В"};
+        if (PcbModules.ALL[menu.part()].timed()) {
+            int ticks = PcbWiring.period(menu.part(), menu.resistance());
+            partLabels[1] = ticks < 20 ? ticks + " тиков" : ticks / 20.0 + " с";
+        }
+        if (!PcbModules.ALL[menu.part()].resistanceSetting()) partLabels[1] = "Без номинала";
+        if (!supply && !PcbModules.ALL[menu.part()].thresholdSetting())
+            partLabels[2] = PcbModules.ALL[menu.part()].adjustable() ? "Положение в мире" : "Без порога";
+        if (kind == PcbCircuitDevice.Kind.MECHANICAL_TIMER) partLabels[2] = "Shift: отмена";
+        if (kind == PcbCircuitDevice.Kind.CLOCK) partLabels[2] = "Питание ≥ 3 В";
+        partLabels[1] = nominalInput.isVisible() ? PcbParameters.unit(PcbModules.ALL[menu.part()]) : partLabels[1];
+        partLabels[2] = thresholdInput.isVisible() ? (PcbModules.ALL[menu.part()].kind().supply() ? "В~" : PcbParameters.amps(PcbModules.ALL[menu.part()]) ? "А" : "В") : partLabels[2];
         for (int row = 0; row < partLabels.length; row++) {
-            graphics.drawCenteredString(font, partLabels[row], 220, SETTINGS_Y + 3 + row * SETTINGS_ROW, 0xFFFFFFFF);
+            if (row == 1 && nominalInput.isVisible() || row == 2 && thresholdInput.isVisible()) {
+                graphics.drawString(font, partLabels[row], PALETTE_X + 72, SETTINGS_Y + 3 + row * SETTINGS_ROW, 0xFFE3E9DE, false);
+                continue;
+            }
+            graphics.drawCenteredString(font, partLabels[row], PALETTE_X + 45, SETTINGS_Y + 3 + row * SETTINGS_ROW, 0xFFFFFFFF);
+        }
+        if (TOOL_X > 260) {
+            graphics.drawString(font, "Ctrl+Z: отмена · +Shift: повтор", 184, height - 23, 0xFF9FB5AD, false);
+            graphics.drawString(font, "Ведомость M", 184, height - 68, 0xFFE0E8E1, false);
+            graphics.drawString(font, "Деталей: " + bill().values().stream().mapToInt(Integer::intValue).sum() + "/64", 184, height - 53, 0xFF9FB5AD, false);
+            graphics.drawString(font, "Масштаб " + Math.round(CELL / 9.0 * 100) + "% · Home · Слои H", 184, height - 38, 0xFF9FB5AD, false);
         }
         int color = menu.status() == 1 ? 0xFF79D878 : menu.status() >= 4 ? 0xFFE57C72 : 0xFFB6C0BA;
         String status = menu.status() == 0 ? "Проект не проверен" : menu.statusText();
         if (font.width(status) > 124) status = font.plainSubstrByWidth(status, 116) + "…";
-        graphics.drawString(font, status, 12, 143, color, false);
+        graphics.drawString(font, status, TOOL_X + 2, height - 20, color, false);
     }
 
 }

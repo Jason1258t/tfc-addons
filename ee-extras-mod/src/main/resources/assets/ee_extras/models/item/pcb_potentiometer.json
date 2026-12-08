@@ -1,0 +1,170 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "base": "ee_extras:block/pcb_part/module_housing",
+    "rail": "ee_extras:block/pcb_part/module_metal",
+    "mark": "ee_extras:block/pcb_part/module_mark",
+    "particle": "#cap",
+    "cap": "ee_extras:block/pcb_part/module_handle",
+    "scale": "ee_extras:block/pcb_part/module_slider"
+  },
+  "elements": [
+    {
+      "from": [4.24, 0, 0.48],
+      "to": [11.76, 2.0, 15.52],
+      "faces": {
+        "up": {
+          "texture": "#scale",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [7.28, 2.0, 0.96],
+      "to": [8.72, 3.0, 15.04],
+      "faces": {
+        "up": {
+          "texture": "#rail",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#rail",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#rail",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#rail",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#rail",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#rail",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [4.4, 2.0, 0.8],
+      "to": [5.04, 2.8, 2.4],
+      "faces": {
+        "up": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [4.4, 2.0, 13.6],
+      "to": [5.04, 2.8, 15.2],
+      "faces": {
+        "up": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [4.64, 3.0, 6.08],
+      "to": [11.36, 6.8, 9.92],
+      "faces": {
+        "up": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#cap",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [35, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [1, 1, 1]
+    }
+  }
+}

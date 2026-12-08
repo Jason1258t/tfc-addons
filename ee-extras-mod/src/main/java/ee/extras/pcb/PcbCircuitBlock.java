@@ -79,14 +79,50 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
         return Direction.getNearest(vector.x, vector.y, vector.z);
     }
 
-    static int hitCell(Vec3 hit, Direction face) {
+    static Vec3 localPoint(Vec3 hit, Direction face) {
         Vec3 origin = mountedPoint(Vec3.ZERO, face);
         Vec3 delta = hit.subtract(origin);
         Vec3 right = mountedPoint(new Vec3(1, 0, 0), face).subtract(origin);
         Vec3 back = mountedPoint(new Vec3(0, 0, 1), face).subtract(origin);
-        int x = (int) Math.floor(delta.dot(right) / right.lengthSqr() * PcbTopology.SIZE);
-        int z = (int) Math.floor(delta.dot(back) / back.lengthSqr() * PcbTopology.SIZE);
+        return new Vec3(delta.dot(right) / right.lengthSqr(), 0, delta.dot(back) / back.lengthSqr());
+    }
+
+    static int hitCell(Vec3 hit, Direction face) {
+        Vec3 point = localPoint(hit, face);
+        int x = (int) Math.floor(point.x * PcbTopology.SIZE);
+        int z = (int) Math.floor(point.z * PcbTopology.SIZE);
         return x < 0 || z < 0 || x >= PcbTopology.SIZE || z >= PcbTopology.SIZE ? -1 : z * PcbTopology.SIZE + x;
+    }
+
+    static int sliderPosition(Vec3 point, int index, int definition) {
+        int anchor = index % PcbTopology.CELLS;
+        double x = (point.x * PcbTopology.SIZE - anchor % PcbTopology.SIZE) / PcbFootprint.width(definition);
+        double z = (point.z * PcbTopology.SIZE - anchor / PcbTopology.SIZE) / PcbFootprint.height(definition);
+        if (PcbModules.get(definition).kind() == PcbCircuitDevice.Kind.ROTARY_KNOB) {
+            double dx=x-.5, dz=z-.5;
+            for(int r=0;r<PcbWiring.rotation(definition);r++) { double next=dz; dz=-dx; dx=next; }
+            if(PcbWiring.mirrored(definition))dx=-dx;
+            double angle=Math.toDegrees(Math.atan2(dx,-dz));
+            return (int)Math.clamp(Math.round((angle+135)/270*100),0,100);
+        }
+        double value = switch (PcbWiring.rotation(definition)) { case 1 -> 1 - x; case 2 -> 1 - z; case 3 -> x; default -> z; };
+        return (int) Math.clamp(Math.round(value * 100), 0, 100);
+    }
+
+    static net.minecraft.world.phys.AABB contactBounds(int cell, Direction face) {
+        Vec3 first = mountedPoint(new Vec3(cell % 16 / 16.0, 1.0/16, cell / 16 / 16.0), face);
+        Vec3 last = mountedPoint(new Vec3((cell % 16 + 1) / 16.0, 2.0/16, (cell / 16 + 1) / 16.0), face);
+        return new net.minecraft.world.phys.AABB(first, last);
+    }
+
+    @Override
+    public float getNodeSize(Level level, BlockPos pos, BlockState state, int node) {
+        if (state.getValue(CUSTOM) && level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) {
+            if (PcbConnector.contains(node)) return .6f/16;
+            int[] contacts = board.positionedContacts();
+            if (contacts != null && node >= 0 && node < contacts.length) return .75f/16;
+        }
+        return .25f;
     }
 
     static VoxelShape mountedShape(VoxelShape local, Direction face) {
@@ -123,6 +159,8 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
                     nodes.put(id, mountedPoint(new Vec3((cell % PcbTopology.SIZE + 0.5) / PcbTopology.SIZE,
                             2.0 / 16, (cell / PcbTopology.SIZE + 0.5) / PcbTopology.SIZE), state.getValue(FACING)));
                 }
+                PcbPowerInlet.addNodes(board, state, nodes);
+                PcbConnector.addNodes(board,state,nodes);
                 return nodes;
             }
         }
@@ -132,12 +170,19 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
     }
 
     @Override
+    public boolean isNodeAccessible(Level level, BlockPos pos, BlockState state, int node) {
+        return getNodePositions(level,pos,state).containsKey(node) && (node < PcbPowerInlet.BASE || PcbConnector.contains(node));
+    }
+
+    @Override
     public Vec3 getNodePosition(Level level, BlockPos pos, BlockState state, int node) {
         return getNodePositions(level, pos, state).get(node);
     }
 
     @Override
     public MutableComponent getNodeLabel(Level level, BlockPos pos, BlockState state, int node) {
+        if (PcbConnector.contains(node)) return Component.literal("Разъём 8 линий · " + (PcbConnector.pin(node)==8 ? "Общий" : "Линия " + (PcbConnector.pin(node)+1)));
+        if (node >= PcbPowerInlet.BASE) return Component.literal(node == PcbPowerInlet.BASE ? "Ввод бортового трансформатора" : "Первичная жила " + (node-PcbPowerInlet.BASE));
         return Component.translatable("ee_extras.pcb.terminal", node + 1);
     }
 
@@ -203,7 +248,7 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         int cell = hitCell(hit.getLocation().subtract(Vec3.atLowerCornerOf(pos)), state.getValue(FACING));
         int index = board.controlAt(cell);
-        if (state.getValue(BURNT) || index < 0 || board.hasCap(cell)
+        if (state.getValue(BURNT) || index < 0 || !board.acceptsCap(index) || board.hasCap(cell)
                 || (stack.is(PcbItems.SWITCH_CAP.get()) != board.isSwitch(index))) return ItemInteractionResult.FAIL;
         if (!level.isClientSide) {
             board.addCap(cell);
@@ -221,7 +266,21 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
             if (index < 0) return InteractionResult.PASS;
             if (level instanceof ServerLevel server) {
                 var device = DevicesSavedData.load(server).getDevice(pos, PcbCircuitDevice.class);
-                if (device != null) device.interactComponent(board.componentOrdinal(index), level.getGameTime());
+                if (device != null) {
+                    if (board.adjustable(index)) {
+                        int definition = board.topology().getIntArray(PcbWiring.KEY)[index];
+                        int value = sliderPosition(localPoint(hit.getLocation().subtract(Vec3.atLowerCornerOf(pos)), state.getValue(FACING)), index, definition);
+                        boolean selector = PcbModules.get(definition).kind() == PcbCircuitDevice.Kind.THREE_POSITION_SWITCH;
+                        if (selector) value = PcbCircuitDevice.selectorPosition(value);
+                        if (device.adjustComponent(board.componentOrdinal(index), value)) {
+                            String label = selector ? (value == 0 ? "контакт I" : value == 100 ? "контакт II" : "центр, цепи разомкнуты") : value + " %";
+                            player.displayClientMessage(Component.literal("Положение: " + label), true);
+                        }
+                    } else {
+                        String message = device.interactComponent(board.componentOrdinal(index), level.getGameTime(), player.isShiftKeyDown());
+                        if (message != null) player.displayClientMessage(Component.literal(message), true);
+                    }
+                }
             }
         } else if (level instanceof ServerLevel server) {
             var device = DevicesSavedData.load(server).getDevice(pos, PcbCircuitDevice.class);

@@ -1,0 +1,191 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "base": "ee_extras:block/pcb_part/module_housing",
+    "dial": "ee_extras:block/pcb_part/module_dial",
+    "mark": "ee_extras:block/pcb_part/module_dark",
+    "particle": "#base"
+  },
+  "elements": [
+    {
+      "from": [7.53, 0, 7.53],
+      "to": [8.47, 0.65, 8.47],
+      "faces": {
+        "up": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#base",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [7.59, 0.65, 7.59],
+      "to": [8.41, 0.85, 8.41],
+      "faces": {
+        "up": {
+          "texture": "#dial",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#dial",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#dial",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#dial",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#dial",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#dial",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [7.965, 0.85, 7.625],
+      "to": [8.035, 0.9, 7.695],
+      "faces": {
+        "up": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [7.965, 0.85, 8.305],
+      "to": [8.035, 0.9, 8.375],
+      "faces": {
+        "up": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [7.625, 0.85, 7.965],
+      "to": [7.695, 0.9, 8.035],
+      "faces": {
+        "up": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    },
+    {
+      "from": [8.305, 0.85, 7.965],
+      "to": [8.375, 0.9, 8.035],
+      "faces": {
+        "up": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "down": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "north": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "east": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        },
+        "west": {
+          "texture": "#mark",
+          "uv": [0, 0, 16, 16]
+        }
+      }
+    }
+  ]
+}

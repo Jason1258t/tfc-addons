@@ -1,19 +1,39 @@
 {
   "scenes": {
     "insulator-anchors": {
-      "shots": ["free-suspension", "first-string-selected", "anchored-span"],
+      "shots": [
+        "free-suspension",
+        "first-string-selected",
+        "anchored-span"
+      ],
       "profiles": [
-        { "id": "300V", "nominal": 300, "voltage": { "min": 290, "max": 300.1 } }
+        {
+          "id": "300V",
+          "nominal": 300,
+          "voltage": {
+            "min": 290,
+            "max": 300.1
+          }
+        }
       ]
     },
     "wall-disconnect": {
-      "shots": ["disconnect-closed", "disconnect-open"]
+      "shots": [
+        "disconnect-closed",
+        "disconnect-open"
+      ]
     },
     "integrated-drives": {
-      "shots": ["belt-before", "belt-drive", "auger-drive"]
+      "shots": [
+        "belt-before",
+        "belt-drive",
+        "auger-drive"
+      ]
     },
     "electric-press": {
-      "shots": ["electric-press"]
+      "shots": [
+        "electric-press"
+      ]
     },
     "electric-machines": {
       "shots": [
@@ -25,13 +45,52 @@
       ]
     },
     "insulator-chain": {
-      "shots": ["two-anchored-spans", "support-jumper"]
+      "shots": [
+        "two-anchored-spans",
+        "support-jumper"
+      ]
     },
     "panel-inlets": {
-      "shots": ["inlets-south", "inlets-west", "inlets-north", "inlets-east"]
+      "shots": [
+        "inlets-south",
+        "inlets-west",
+        "inlets-north",
+        "inlets-east"
+      ]
     },
     "signal-wires": {
-      "shots": ["all-facings", "back-facings"]
+      "shots": [
+        "all-facings",
+        "back-facings"
+      ]
+    },
+    "pcb-create": {
+      "shots": [
+        "adapter",
+        "voltage",
+        "second-adapter",
+        "flap-display",
+        "state",
+        "lamp-on",
+        "lamp-off",
+        "complete",
+        "editor-catalog",
+        "editor-mounted",
+        "editor-redo"
+      ]
+    },
+    "pcb-acceptance": {
+      "shots": [
+        "knob",
+        "buzzer",
+        "seven-segment",
+        "nand",
+        "mechanical-timer",
+        "selector-0",
+        "selector-50",
+        "selector-100",
+        "overview"
+      ]
     }
   },
   "chains": {
@@ -67,7 +126,9 @@
             "rectest report"
           ],
           "failFast": true,
-          "failOn": ["Test failed"],
+          "failOn": [
+            "Test failed"
+          ],
           "expect": [
             "Test passed[\\s\\S]*Test passed[\\s\\S]*Test passed",
             "трёхфазный: на выходе [1-9][.,][0-9]+ В[^\\n]*; батарея 10[.,]0 В, частота 1[.,]0[^\\n]*однофазный:[^\\n]*; батарея 10[.,]0 В, частота 1[.,]0"
@@ -98,25 +159,37 @@
             "eepersist check"
           ],
           "failFast": true,
-          "expect": ["Настройки сохранены"],
+          "expect": [
+            "Настройки сохранены"
+          ],
           "save": true
         },
         {
           "name": "restart-1",
           "kind": "server",
           "world": "configure",
-          "cmd": ["sleep 3", "eepersist check"],
+          "cmd": [
+            "sleep 3",
+            "eepersist check"
+          ],
           "failFast": true,
-          "expect": ["Настройки сохранены"],
+          "expect": [
+            "Настройки сохранены"
+          ],
           "save": true
         },
         {
           "name": "restart-2",
           "kind": "server",
           "world": "restart-1",
-          "cmd": ["sleep 3", "eepersist check"],
+          "cmd": [
+            "sleep 3",
+            "eepersist check"
+          ],
           "failFast": true,
-          "expect": ["Настройки сохранены"]
+          "expect": [
+            "Настройки сохранены"
+          ]
         }
       ]
     },
@@ -128,20 +201,33 @@
           "kind": "server",
           "levelType": "tfc:overworld",
           "timeout": 1200,
-          "cmd": ["pcbmount"],
+          "cmd": [
+            "pcbmount"
+          ],
           "failFast": true,
-          "expect": ["PCB MOUNT PASS"],
-          "failOn": ["PCB MOUNT FAIL"],
+          "expect": [
+            "PCB MOUNT PASS"
+          ],
+          "failOn": [
+            "PCB MOUNT FAIL"
+          ],
           "save": true
         },
         {
           "name": "restart",
           "kind": "server",
           "world": "mount",
-          "cmd": ["sleep 10", "pcbcheck"],
+          "cmd": [
+            "sleep 10",
+            "pcbcheck"
+          ],
           "failFast": true,
-          "expect": ["PCB MOUNT PASS"],
-          "failOn": ["PCB MOUNT FAIL"],
+          "expect": [
+            "PCB MOUNT PASS"
+          ],
+          "failOn": [
+            "PCB MOUNT FAIL"
+          ],
           "save": true
         },
         {
@@ -180,8 +266,2964 @@
             "rectest anchors chainreleased"
           ],
           "failFast": true,
-          "expect": ["ВЫБОР ГИРЛЯНД ОК", "ПРОЛЁТ ОК", "ПИТАНИЕ ОК", "ЦЕПОЧКА ОК", "НЕЗАВИСИМОЕ СНЯТИЕ ОК"],
-          "failOn": ["ОШИБКА"]
+          "expect": [
+            "ВЫБОР ГИРЛЯНД ОК",
+            "ПРОЛЁТ ОК",
+            "ПИТАНИЕ ОК",
+            "ЦЕПОЧКА ОК",
+            "НЕЗАВИСИМОЕ СНЯТИЕ ОК"
+          ],
+          "failOn": [
+            "ОШИБКА"
+          ]
+        }
+      ]
+    },
+    "pcb-input-restart": {
+      "note": "#315: внешние делители и параллельные входы микросхем, сохранение, перезапуск и вход клиентом",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "cmd": [
+            "forceload add 192 192 240 224",
+            "setworldspawn 202 -59 198",
+            "sleep 10",
+            "pcbinput matrix",
+            "sleep 15",
+            "pcbinput matrix-check",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "Матрица входов 0: 2\\.[45]",
+            "Матрица входов 1: 2\\.[45]",
+            "Матрица входов 2: 2\\.[45]",
+            "Матрица входов 3: 2\\.[45]",
+            "Матрица входов 4: 2\\.[45]",
+            "Матрица входов 5: 2\\.[45]",
+            "Матрица входов 6: 2\\.[45]",
+            "Матрица входов 7: 2\\.[45]"
+          ],
+          "save": true
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "sleep 15",
+            "pcbinput matrix-check"
+          ],
+          "failFast": true,
+          "expect": [
+            "Матрица входов 0: 2\\.[45]",
+            "Матрица входов 1: 2\\.[45]",
+            "Матрица входов 2: 2\\.[45]",
+            "Матрица входов 3: 2\\.[45]",
+            "Матрица входов 4: 2\\.[45]",
+            "Матрица входов 5: 2\\.[45]",
+            "Матрица входов 6: 2\\.[45]",
+            "Матрица входов 7: 2\\.[45]"
+          ],
+          "save": true
+        },
+        {
+          "name": "client",
+          "kind": "client",
+          "world": "restart",
+          "shots": 2
+        }
+      ]
+    },
+    "pcb-name-restart": {
+      "note": "#301.29: имя проекта в редакторе, чертеже и собранной плате после перезапуска",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "forceload add 0 0 95 159",
+            "sleep 3",
+            "pcbextra prepare-restart"
+          ],
+          "failFast": true,
+          "expect": [
+            "Имя проекта: сервер/чужое меню/устаревший запрос/лимит/отмена/повтор/предмет/NBT/загрузка — успешно",
+            "Имя редактора и установленной платы сохранено"
+          ],
+          "save": true
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "sleep 5",
+            "pcbextra check-saved-name"
+          ],
+          "failFast": true,
+          "expect": [
+            "Имя редактора и установленной платы сохранено"
+          ]
+        }
+      ]
+    },
+    "pcb-create-restart": {
+      "note": "#301.26: интерфейс Create, независимые адаптеры/получатели, питание, сохранение и клиент",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "forceload add 224 224 272 272",
+            "pcbcreate build",
+            "sleep 5",
+            "pcbcreate check 2.5",
+            "!pcbcreate check 4",
+            "pcbcreate displays",
+            "pcbcreate state true",
+            "pcbcreate digital 1.9",
+            "sleep 2",
+            "pcbcreate state false",
+            "pcbcreate digital 2.5",
+            "sleep 2",
+            "pcbcreate state false",
+            "pcbcreate digital 3.1",
+            "sleep 2",
+            "pcbcreate state true",
+            "pcbcreate digital 2.5",
+            "sleep 2",
+            "pcbcreate state true",
+            "pcbcreate digital 5",
+            "pcbcreate supply 0",
+            "sleep 3",
+            "pcbcreate check 0",
+            "pcbcreate blank",
+            "pcbcreate state false",
+            "pcbcreate supply 2",
+            "sleep 3",
+            "pcbcreate check 1",
+            "pcbcreate blank",
+            "pcbcreate supply 5",
+            "pcbcreate reverse",
+            "sleep 3",
+            "pcbcreate check -2.5",
+            "pcbcreate blank",
+            "pcbcreate normal",
+            "pcbcreate supply 7",
+            "sleep 3",
+            "pcbcreate check 3.5",
+            "pcbcreate blank",
+            "pcbcreate ac",
+            "sleep 3",
+            "pcbcreate blank",
+            "pcbcreate supply 5",
+            "sleep 3",
+            "pcbcreate displays",
+            "pcbcreate state true",
+            "forceload remove 224 224 272 272",
+            "sleep 35",
+            "execute unless loaded 240 -60 240 run say CHUNK_UNLOADED",
+            "forceload add 224 224 272 272",
+            "sleep 5",
+            "execute if loaded 240 -60 240 run say CHUNK_LOADED",
+            "pcbcreate check 2.5",
+            "pcbcreate displays",
+            "pcbcreate state true"
+          ],
+          "failFast": true,
+          "expect": [
+            "Два физических приёмника Create",
+            "Лампа Create Deco: true",
+            "Оба табло и выход лампы очищены",
+            "CHUNK_UNLOADED",
+            "CHUNK_LOADED"
+          ],
+          "save": true
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "sleep 5",
+            "pcbcreate check 2.5",
+            "pcbcreate displays",
+            "pcbcreate state true"
+          ],
+          "failFast": true,
+          "expect": [
+            "Два физических приёмника Create",
+            "Лампа Create Deco: true"
+          ]
+        },
+        {
+          "name": "client",
+          "kind": "client",
+          "scene": "pcb-create",
+          "shots": [
+            "adapter",
+            "voltage",
+            "second-adapter",
+            "flap-display",
+            "state",
+            "lamp-on",
+            "lamp-off",
+            "complete",
+            "editor-catalog",
+            "editor-mounted",
+            "editor-redo"
+          ],
+          "timeout": 1200
+        }
+      ]
+    },
+    "pcb-l1-latch-lifecycle": {
+      "note": "#301.27: настоящий чанк релейного флага, сохранённый эталон и холодный перезапуск",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblatch build",
+            "!pcblifecycle chunk false 8 -60 8",
+            "!pcblifecycle same missing-negative-control",
+            "sleep 2",
+            "pcblatch set 24",
+            "sleep 2",
+            "pcblatch expect true 24",
+            "pcblatch set 0",
+            "pcblatch power 0",
+            "sleep 2",
+            "pcblatch expect true 0",
+            "pcblifecycle remember latch-state Latched 8 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember latch-circuit Circuit 8 -60 8",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 8 -60 8",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 8 -60 8",
+            "expect Loaded=1",
+            "pcblifecycle same latch-state",
+            "expect Equal=1",
+            "pcblifecycle same latch-circuit",
+            "expect Equal=1",
+            "pcblatch expect true 0",
+            "pcblatch power 24",
+            "sleep 2",
+            "pcblatch expect true 24",
+            "pcblatch reset 24",
+            "sleep 2",
+            "pcblatch expect false 0",
+            "!pcblifecycle same latch-state",
+            "pcblatch reset 0",
+            "pcblatch set 24",
+            "sleep 2",
+            "pcblatch set 0",
+            "pcblatch power 0",
+            "sleep 2",
+            "pcblatch expect true 0",
+            "pcblifecycle same latch-state",
+            "expect Equal=1",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "failOn": [
+            "PCB_LIFECYCLE_FAIL"
+          ],
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcblifecycle same latch-state",
+            "expect Equal=1",
+            "pcblifecycle same latch-circuit",
+            "expect Equal=1",
+            "pcblatch expect true 0",
+            "pcblatch power 24",
+            "sleep 2",
+            "pcblatch expect true 24",
+            "pcblatch reset 24",
+            "sleep 2",
+            "pcblatch expect false 0"
+          ],
+          "failFast": true,
+          "failOn": [
+            "PCB_LIFECYCLE_FAIL"
+          ],
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l1-timer-lifecycle": {
+      "note": "#301.27: механический таймер — истечение во время реальной выгрузки, удерживаемый взвод и холодный перезапуск",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcbtimers mechanical",
+            "!pcblifecycle chunk false 8 -60 8",
+            "!pcblifecycle same missing-negative-control",
+            "sleep 2",
+            "pcbtimers expect 0",
+            "pcbtimers wind 24",
+            "sleep 1",
+            "pcbtimers wind 0",
+            "pcblifecycle remember timer-due TimerDue 24 -60 16",
+            "expect Saved=1",
+            "pcblifecycle remember timer-circuit Circuit 24 -60 16",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 24 -60 16",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 24 -60 16",
+            "expect Loaded=1",
+            "pcblifecycle same timer-due",
+            "expect Equal=1",
+            "pcblifecycle same timer-circuit",
+            "expect Equal=1",
+            "pcbtimers expect 24",
+            "pcbtimers reset",
+            "sleep 2",
+            "pcbtimers expect 0",
+            "pcbtimers wind 24",
+            "sleep 5",
+            "pcbtimers expect 24",
+            "pcblifecycle remember timer-held-due TimerDue 24 -60 16",
+            "expect Saved=1",
+            "pcblifecycle remember timer-held-input WindingHigh 24 -60 16",
+            "expect Saved=1",
+            "sleep 5",
+            "pcblifecycle same timer-held-due",
+            "expect Equal=1",
+            "pcbtimers expect 24",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "failOn": [
+            "PCB_LIFECYCLE_FAIL"
+          ],
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcblifecycle same timer-held-due",
+            "expect Equal=1",
+            "pcblifecycle same timer-held-input",
+            "expect Equal=1",
+            "pcblifecycle same timer-circuit",
+            "expect Equal=1",
+            "pcbtimers expect 24",
+            "pcbtimers reset",
+            "sleep 2",
+            "pcbtimers expect 0",
+            "sleep 5",
+            "pcbtimers expect 0",
+            "pcbtimers wind 0",
+            "sleep 1",
+            "pcbtimers wind 24",
+            "sleep 5",
+            "pcbtimers expect 24"
+          ],
+          "failFast": true,
+          "failOn": [
+            "PCB_LIFECYCLE_FAIL"
+          ],
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l2-flip-lifecycle": {
+      "note": "#301.27: flip — реальные нагруженные выходы, выгрузка, сохранённый эталон, холодный процесс и новая смена входа",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcbseq flip",
+            "sleep 2",
+            "pcbseq inputs 3",
+            "sleep 2",
+            "pcbseq inputs 2",
+            "sleep 2",
+            "pcbseq expect 1",
+            "pcblifecycle remember flip-words LogicWords 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember flip-inputs LogicInputs 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember flip-circuit Circuit 16 -60 8",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 16 -60 8",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 16 -60 8",
+            "expect Loaded=1",
+            "pcbseq resume",
+            "pcblifecycle same flip-words",
+            "expect Equal=1",
+            "pcblifecycle same flip-inputs",
+            "expect Equal=1",
+            "pcblifecycle same flip-circuit",
+            "expect Equal=1",
+            "pcbseq expect 1",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcbseq resume",
+            "pcblifecycle same flip-words",
+            "expect Equal=1",
+            "pcblifecycle same flip-inputs",
+            "expect Equal=1",
+            "pcblifecycle same flip-circuit",
+            "expect Equal=1",
+            "pcbseq expect 1",
+            "pcbseq inputs 0",
+            "sleep 2",
+            "pcbseq inputs 2",
+            "sleep 2",
+            "pcbseq expect 0"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l2-counter-lifecycle": {
+      "note": "#301.27: counter — реальные нагруженные выходы, выгрузка, сохранённый эталон, холодный процесс и новая смена входа",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcbseq counter",
+            "sleep 2",
+            "pcbseq inputs 1",
+            "sleep 2",
+            "pcbseq expect 1",
+            "pcblifecycle remember counter-words LogicWords 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember counter-inputs LogicInputs 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember counter-circuit Circuit 16 -60 8",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 16 -60 8",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 16 -60 8",
+            "expect Loaded=1",
+            "pcbseq resume",
+            "pcblifecycle same counter-words",
+            "expect Equal=1",
+            "pcblifecycle same counter-inputs",
+            "expect Equal=1",
+            "pcblifecycle same counter-circuit",
+            "expect Equal=1",
+            "pcbseq expect 1",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcbseq resume",
+            "pcblifecycle same counter-words",
+            "expect Equal=1",
+            "pcblifecycle same counter-inputs",
+            "expect Equal=1",
+            "pcblifecycle same counter-circuit",
+            "expect Equal=1",
+            "pcbseq expect 1",
+            "pcbseq inputs 0",
+            "sleep 2",
+            "pcbseq inputs 1",
+            "sleep 2",
+            "pcbseq expect 2"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l2-register-lifecycle": {
+      "note": "#301.27: register — реальные нагруженные выходы, выгрузка, сохранённый эталон, холодный процесс и новая смена входа",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcbseq register",
+            "sleep 2",
+            "pcbseq inputs 21",
+            "sleep 2",
+            "pcbseq inputs 31",
+            "sleep 2",
+            "pcbseq expect 5",
+            "pcblifecycle remember register-words LogicWords 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember register-inputs LogicInputs 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember register-circuit Circuit 16 -60 8",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 16 -60 8",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 16 -60 8",
+            "expect Loaded=1",
+            "pcbseq resume",
+            "pcblifecycle same register-words",
+            "expect Equal=1",
+            "pcblifecycle same register-inputs",
+            "expect Equal=1",
+            "pcblifecycle same register-circuit",
+            "expect Equal=1",
+            "pcbseq expect 5",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcbseq resume",
+            "pcblifecycle same register-words",
+            "expect Equal=1",
+            "pcblifecycle same register-inputs",
+            "expect Equal=1",
+            "pcblifecycle same register-circuit",
+            "expect Equal=1",
+            "pcbseq expect 5",
+            "pcbseq inputs 15",
+            "sleep 2",
+            "pcbseq inputs 31",
+            "sleep 2",
+            "pcbseq expect 15"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l2-decoder-lifecycle": {
+      "note": "#301.27: decoder — реальные нагруженные выходы, выгрузка, сохранённый эталон, холодный процесс и новая смена входа",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcbseq decoder",
+            "sleep 2",
+            "pcbseq inputs 2",
+            "sleep 2",
+            "pcbseq expect 4",
+            "pcblifecycle remember decoder-words LogicWords 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember decoder-inputs LogicInputs 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember decoder-circuit Circuit 16 -60 8",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 16 -60 8",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 16 -60 8",
+            "expect Loaded=1",
+            "pcbseq resume",
+            "pcblifecycle same decoder-words",
+            "expect Equal=1",
+            "pcblifecycle same decoder-inputs",
+            "expect Equal=1",
+            "pcblifecycle same decoder-circuit",
+            "expect Equal=1",
+            "pcbseq expect 4",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcbseq resume",
+            "pcblifecycle same decoder-words",
+            "expect Equal=1",
+            "pcblifecycle same decoder-inputs",
+            "expect Equal=1",
+            "pcblifecycle same decoder-circuit",
+            "expect Equal=1",
+            "pcbseq expect 4",
+            "pcbseq inputs 3",
+            "sleep 2",
+            "pcbseq expect 8"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l2-gates-lifecycle": {
+      "note": "#301.27: gates — реальные нагруженные выходы, выгрузка, сохранённый эталон, холодный процесс и новая смена входа",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcbseq gates",
+            "sleep 2",
+            "pcbseq inputs 3",
+            "sleep 2",
+            "pcbseq expect 14",
+            "pcblifecycle remember gates-words LogicWords 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember gates-inputs LogicInputs 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember gates-circuit Circuit 16 -60 8",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 16 -60 8",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 16 -60 8",
+            "expect Loaded=1",
+            "pcbseq resume",
+            "pcblifecycle same gates-words",
+            "expect Equal=1",
+            "pcblifecycle same gates-inputs",
+            "expect Equal=1",
+            "pcblifecycle same gates-circuit",
+            "expect Equal=1",
+            "pcbseq expect 14",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcbseq resume",
+            "pcblifecycle same gates-words",
+            "expect Equal=1",
+            "pcblifecycle same gates-inputs",
+            "expect Equal=1",
+            "pcblifecycle same gates-circuit",
+            "expect Equal=1",
+            "pcbseq expect 14",
+            "pcbseq inputs 255",
+            "sleep 2",
+            "pcbseq expect 0"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l2-comparator-lifecycle": {
+      "note": "#301.27: компаратор — реальный нагруженный выход/мощность после выгрузки и холодного перезапуска",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblogic comparator",
+            "sleep 3",
+            "pcblogic input 3",
+            "sleep 2",
+            "pcblogic expect 4.54545 0.0252273",
+            "pcblifecycle remember comparator-circuit Circuit 8 -60 24",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 8 -60 24",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 8 -60 24",
+            "expect Loaded=1",
+            "pcblifecycle same comparator-circuit",
+            "expect Equal=1",
+            "pcblogic expect 4.54545 0.0252273",
+            "pcblogic input 1",
+            "sleep 2",
+            "pcblogic expect 0 0.0025",
+            "pcblogic input 3",
+            "sleep 2",
+            "pcblogic expect 4.54545 0.0252273",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcblifecycle same comparator-circuit",
+            "expect Equal=1",
+            "pcblogic expect 4.54545 0.0252273",
+            "pcblogic input 1",
+            "sleep 2",
+            "pcblogic expect 0 0.0025",
+            "pcblogic supply 0",
+            "sleep 2",
+            "pcblogic expect 0 0",
+            "pcblogic supply 5",
+            "pcblogic input 3",
+            "sleep 2",
+            "pcblogic expect 4.54545 0.0252273"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l2-clock-lifecycle": {
+      "note": "#301.27: клок — сохранённая фаза, реальная выгрузка и100измеренных тиков до/после/после холодного процесса",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcbtimers clock",
+            "sleep 3",
+            "pcbtimers watch",
+            "sleep 6",
+            "pcbtimers report",
+            "pcblifecycle remember clock-circuit Circuit 24 -60 16",
+            "expect Saved=1",
+            "pcblifecycle remember clock-phase TimerDue 24 -60 16",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 24 -60 16",
+            "expect Loaded=0",
+            "forceload add 0 0 47 31",
+            "sleep 5",
+            "pcblifecycle chunk true 24 -60 16",
+            "expect Loaded=1",
+            "pcblifecycle same clock-circuit",
+            "expect Equal=1",
+            "pcblifecycle same clock-phase",
+            "expect Equal=1",
+            "pcbtimers watch",
+            "sleep 6",
+            "pcbtimers report",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 5",
+            "pcblifecycle same clock-circuit",
+            "expect Equal=1",
+            "pcblifecycle same clock-phase",
+            "expect Equal=1",
+            "pcbtimers watch",
+            "sleep 6",
+            "pcbtimers report",
+            "pcbtimers wind 0",
+            "sleep 2",
+            "pcbtimers expect 0",
+            "pcbtimers wind 5",
+            "sleep 2",
+            "pcbtimers watch",
+            "sleep 6",
+            "pcbtimers report"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-l1-stepup-lifecycle": {
+      "note": "#301.27: ВВ-трансформатор — внешний нагруженный вольтметр/баланс, настоящая выгрузка и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 47",
+            "sleep 5",
+            "pcbstepup ac",
+            "sleep 5",
+            "pcbstepup expect 196.6953",
+            "pcblifecycle remember stepup-circuit Circuit 24 -60 24",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 24 -60 24",
+            "expect Loaded=0",
+            "forceload add 0 0 47 47",
+            "sleep 5",
+            "pcblifecycle chunk true 24 -60 24",
+            "expect Loaded=1",
+            "pcblifecycle same stepup-circuit",
+            "expect Equal=1",
+            "pcbstepup expect 196.6953",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK",
+            "баланс/токи/плата — OK"
+          ],
+          "save": true
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "save",
+          "cmd": [
+            "sleep 5",
+            "pcblifecycle same stepup-circuit",
+            "expect Equal=1",
+            "pcbstepup expect 196.6953",
+            "pcbstepup off",
+            "sleep 3",
+            "pcbstepup expect 0",
+            "pcbstepup volts 24",
+            "sleep 5",
+            "pcbstepup expect 196.6953"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK",
+            "баланс/токи/плата — OK"
+          ],
+          "save": true
+        }
+      ]
+    },
+    "pcb-bridge-lifecycle": {
+      "note": "#301.27: bridge — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 16 16 47 47",
+            "sleep 5",
+            "pcbsensor at 32 -60 32",
+            "pcbbridge demo",
+            "sleep 15",
+            "pcbbridge write",
+            "sleep 3",
+            "pcbbridge demo-hold",
+            "pcblifecycle remember family-bridge-circuit Circuit 32 -60 32",
+            "expect Saved=1",
+            "pcblifecycle remember family-bridge-word LogicWords 32 -60 32",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 32 -60 32",
+            "expect Loaded=0",
+            "forceload add 16 16 47 47",
+            "sleep 15",
+            "pcblifecycle chunk true 32 -60 32",
+            "expect Loaded=1",
+            "pcblifecycle same family-bridge-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-bridge-word",
+            "expect Equal=1",
+            "pcbbridge demo-hold",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcbsensor at 32 -60 32",
+            "pcbbridge resume",
+            "pcblifecycle same family-bridge-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-bridge-word",
+            "expect Equal=1",
+            "pcbbridge demo-hold"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-regulator-lifecycle": {
+      "note": "#301.27: regulator — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 16 16 47 47",
+            "sleep 5",
+            "pcbsensor at 32 -60 32",
+            "pcbregulator demo",
+            "sleep 15",
+            "pcbregulator write",
+            "sleep 3",
+            "pcbregulator hold",
+            "pcbregulator watch",
+            "sleep 5",
+            "pcbregulator stable",
+            "pcblifecycle remember family-regulator-circuit Circuit 32 -60 32",
+            "expect Saved=1",
+            "pcblifecycle remember family-regulator-word LogicWords 32 -60 32",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 32 -60 32",
+            "expect Loaded=0",
+            "forceload add 16 16 47 47",
+            "sleep 15",
+            "pcblifecycle chunk true 32 -60 32",
+            "expect Loaded=1",
+            "pcblifecycle same family-regulator-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-regulator-word",
+            "expect Equal=1",
+            "pcbregulator hold",
+            "pcbregulator watch",
+            "sleep 5",
+            "pcbregulator stable",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcbsensor at 32 -60 32",
+            "pcbregulator resume",
+            "pcblifecycle same family-regulator-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-regulator-word",
+            "expect Equal=1",
+            "pcbregulator hold",
+            "pcbregulator watch",
+            "sleep 5",
+            "pcbregulator stable"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-temperature-lifecycle": {
+      "note": "#301.27: temperature — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 16 16 47 47",
+            "sleep 5",
+            "pcbsensor select-temperature",
+            "pcbsensor temperature",
+            "sleep 15",
+            "pcbsensor threshold 50",
+            "sleep 2",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcbsensor unlit",
+            "pcblifecycle remember family-temperature-circuit Circuit 32 -60 32",
+            "expect Saved=1",
+            "pcblifecycle remember family-temperature-threshold Positions 32 -60 32",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 32 -60 32",
+            "expect Loaded=0",
+            "forceload add 16 16 47 47",
+            "sleep 15",
+            "pcblifecycle chunk true 32 -60 32",
+            "expect Loaded=1",
+            "pcblifecycle same family-temperature-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-temperature-threshold",
+            "expect Equal=1",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcbsensor unlit",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcbsensor select-temperature",
+            "pcbsensor resume",
+            "pcblifecycle same family-temperature-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-temperature-threshold",
+            "expect Equal=1",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcbsensor unlit"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-light-lifecycle": {
+      "note": "#301.27: light — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 48 16 79 47",
+            "sleep 5",
+            "pcbsensor select-light",
+            "pcbsensor light",
+            "sleep 15",
+            "pcbsensor threshold 50",
+            "sleep 2",
+            "pcbsensor report",
+            "pcbsensor unlit",
+            "pcbsensor bright",
+            "sleep 3",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcbsensor lit",
+            "pcblifecycle remember family-light-circuit Circuit 64 -60 32",
+            "expect Saved=1",
+            "pcblifecycle remember family-light-threshold Positions 64 -60 32",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 64 -60 32",
+            "expect Loaded=0",
+            "forceload add 48 16 79 47",
+            "sleep 15",
+            "pcblifecycle chunk true 64 -60 32",
+            "expect Loaded=1",
+            "pcblifecycle same family-light-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-light-threshold",
+            "expect Equal=1",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcbsensor lit",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcbsensor select-light",
+            "pcbsensor resume",
+            "pcblifecycle same family-light-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-light-threshold",
+            "expect Equal=1",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcbsensor lit"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-rotation-lifecycle": {
+      "note": "#301.27: rotation — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 16 16 47 47",
+            "sleep 5",
+            "pcbsensor at 32 -60 32",
+            "pcbrotation demo",
+            "sleep 15",
+            "pcbrotation check 128",
+            "pcbsensor expect-supply 5",
+            "pcbsensor lit",
+            "pcblifecycle remember family-rotation-circuit Circuit 32 -60 32",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 32 -60 32",
+            "expect Loaded=0",
+            "forceload add 16 16 47 47",
+            "sleep 15",
+            "pcblifecycle chunk true 32 -60 32",
+            "expect Loaded=1",
+            "pcblifecycle same family-rotation-circuit",
+            "expect Equal=1",
+            "pcbrotation check 128",
+            "pcbsensor expect-supply 5",
+            "pcbsensor lit",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcbsensor at 32 -60 32",
+            "pcblifecycle same family-rotation-circuit",
+            "expect Equal=1",
+            "pcbrotation check 128",
+            "pcbsensor expect-supply 5",
+            "pcbsensor lit",
+            "pcbrotation speed 0",
+            "sleep 3",
+            "pcbrotation check 0",
+            "pcbrotation speed -128",
+            "sleep 3",
+            "pcbrotation check -128"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-opto-lifecycle": {
+      "note": "#301.27: opto — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 16 32 47 47",
+            "sleep 5",
+            "pcbsensor at 32 -60 32",
+            "pcbopto demo",
+            "sleep 15",
+            "pcbopto high",
+            "pcbopto isolated",
+            "pcbsensor lit",
+            "pcblifecycle remember family-opto-circuit Circuit 32 -60 32",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 32 -60 32",
+            "expect Loaded=0",
+            "forceload add 16 32 47 47",
+            "sleep 15",
+            "pcblifecycle chunk true 32 -60 32",
+            "expect Loaded=1",
+            "pcblifecycle same family-opto-circuit",
+            "expect Equal=1",
+            "pcbopto high",
+            "pcbopto isolated",
+            "pcbsensor lit",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcbsensor at 32 -60 32",
+            "pcblifecycle same family-opto-circuit",
+            "expect Equal=1",
+            "pcbopto high",
+            "pcbopto isolated",
+            "pcbsensor lit"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-onboard-lifecycle": {
+      "note": "#301.27: onboard — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 31 15",
+            "sleep 5",
+            "pcbonboard ac",
+            "sleep 10",
+            "pcbonboard expect 11.718",
+            "pcbonboard status",
+            "pcbonboard report",
+            "pcblifecycle remember family-onboard-circuit Circuit 12 -60 12",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 12 -60 12",
+            "expect Loaded=0",
+            "forceload add 0 0 31 15",
+            "sleep 10",
+            "pcblifecycle chunk true 12 -60 12",
+            "expect Loaded=1",
+            "pcblifecycle same family-onboard-circuit",
+            "expect Equal=1",
+            "pcbonboard expect 11.718",
+            "pcbonboard status",
+            "pcbonboard report",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 10",
+            "pcblifecycle same family-onboard-circuit",
+            "expect Equal=1",
+            "pcbonboard expect 11.718",
+            "pcbonboard status",
+            "pcbonboard report"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-lights-lifecycle": {
+      "note": "#301.27: lights — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 16 31 31",
+            "sleep 5",
+            "pcblights build",
+            "pcblights power 21",
+            "sleep 3",
+            "pcblights expect 21",
+            "pcblifecycle remember family-lights-circuit Circuit 8 -60 24",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 8 -60 24",
+            "expect Loaded=0",
+            "forceload add 0 16 31 31",
+            "sleep 15",
+            "pcblifecycle chunk true 8 -60 24",
+            "expect Loaded=1",
+            "pcblifecycle same family-lights-circuit",
+            "expect Equal=1",
+            "pcblights expect 21",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcblifecycle same family-lights-circuit",
+            "expect Equal=1",
+            "pcblights expect 21",
+            "pcblights power 31",
+            "sleep 3",
+            "pcblights expect 31"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-pot-lifecycle": {
+      "note": "#301.27: pot — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 47",
+            "sleep 5",
+            "pcbknobs pot",
+            "sleep 3",
+            "pcbknobs set 25",
+            "sleep 3",
+            "pcbknobs expect 18",
+            "pcblifecycle remember family-pot-circuit Circuit 24 -60 24",
+            "expect Saved=1",
+            "pcblifecycle remember family-pot-positions Positions 24 -60 24",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 24 -60 24",
+            "expect Loaded=0",
+            "forceload add 0 0 47 47",
+            "sleep 15",
+            "pcblifecycle chunk true 24 -60 24",
+            "expect Loaded=1",
+            "pcblifecycle same family-pot-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-pot-positions",
+            "expect Equal=1",
+            "pcbknobs expect 18",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcblifecycle same family-pot-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-pot-positions",
+            "expect Equal=1",
+            "pcbknobs expect 18",
+            "pcbknobs set 75",
+            "sleep 3",
+            "pcbknobs expect 6"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-rheostat-lifecycle": {
+      "note": "#301.27: rheostat — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 47 47",
+            "sleep 5",
+            "pcbknobs rheostat",
+            "sleep 3",
+            "pcbknobs set 50",
+            "sleep 3",
+            "pcbknobs expect 16",
+            "pcblifecycle remember family-rheostat-circuit Circuit 24 -60 24",
+            "expect Saved=1",
+            "pcblifecycle remember family-rheostat-positions Positions 24 -60 24",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 24 -60 24",
+            "expect Loaded=0",
+            "forceload add 0 0 47 47",
+            "sleep 15",
+            "pcblifecycle chunk true 24 -60 24",
+            "expect Loaded=1",
+            "pcblifecycle same family-rheostat-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-rheostat-positions",
+            "expect Equal=1",
+            "pcbknobs expect 16",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcblifecycle same family-rheostat-circuit",
+            "expect Equal=1",
+            "pcblifecycle same family-rheostat-positions",
+            "expect Equal=1",
+            "pcbknobs expect 16",
+            "pcbknobs set 75",
+            "sleep 3",
+            "pcbknobs expect 13.7143"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-connector-lifecycle": {
+      "note": "#301.27: connector — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 21216 -11504 21247 -11456",
+            "sleep 5",
+            "pcbconnector geometry",
+            "pcbconnector demo",
+            "sleep 30",
+            "pcbconnector mask 255",
+            "sleep 3",
+            "pcbconnector audit",
+            "pcbconnector cache-check",
+            "pcbconnector expect 255",
+            "pcbconnector temperatures",
+            "pcbconnector measure",
+            "pcblifecycle remember family-connector-tx Circuit 21230 300 -11477",
+            "expect Saved=1",
+            "pcblifecycle remember family-connector-rx Circuit 21233 300 -11477",
+            "expect Saved=1",
+            "pcblifecycle remember family-connector-switches Switches 21230 300 -11477",
+            "expect Saved=1",
+            "pcblifecycle remember family-connector-tx-supply Circuit 21230 300 -11480",
+            "expect Saved=1",
+            "pcblifecycle remember family-connector-rx-supply Circuit 21233 300 -11480",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 21230 300 -11477",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 21233 300 -11477",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 21230 300 -11480",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 21233 300 -11480",
+            "expect Loaded=0",
+            "forceload add 21216 -11504 21247 -11456",
+            "sleep 20",
+            "pcblifecycle chunk true 21230 300 -11477",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 21233 300 -11477",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 21230 300 -11480",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 21233 300 -11480",
+            "expect Loaded=1",
+            "pcblifecycle same family-connector-tx",
+            "expect Equal=1",
+            "pcblifecycle same family-connector-rx",
+            "expect Equal=1",
+            "pcblifecycle same family-connector-switches",
+            "expect Equal=1",
+            "pcblifecycle same family-connector-tx-supply",
+            "expect Equal=1",
+            "pcblifecycle same family-connector-rx-supply",
+            "expect Equal=1",
+            "pcbconnector audit",
+            "pcbconnector cache-check",
+            "pcbconnector expect 255",
+            "pcbconnector temperatures",
+            "pcbconnector measure",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 20",
+            "pcblifecycle same family-connector-tx",
+            "expect Equal=1",
+            "pcblifecycle same family-connector-rx",
+            "expect Equal=1",
+            "pcblifecycle same family-connector-switches",
+            "expect Equal=1",
+            "pcblifecycle same family-connector-tx-supply",
+            "expect Equal=1",
+            "pcblifecycle same family-connector-rx-supply",
+            "expect Equal=1",
+            "pcbconnector audit",
+            "pcbconnector cache-check",
+            "pcbconnector expect 255",
+            "pcbconnector temperatures",
+            "pcbconnector measure",
+            "pcbconnector mask 85",
+            "sleep 3",
+            "pcbconnector expect 85",
+            "pcbconnector mask 255",
+            "sleep 3",
+            "pcbconnector expect 255",
+            "pcbconnector sample-start",
+            "sleep 5",
+            "pcbconnector sample-check"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-catalogue-lifecycle": {
+      "note": "#301.27: catalogue — реальная демонстрация, питание/нагрузка, настоящий чанк и холодный процесс",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 0 95 159",
+            "sleep 5",
+            "pcbextra prepare-restart",
+            "sleep 5",
+            "pcbextra at 64 -60 64",
+            "pcbextra position 25",
+            "pcbextra at 64 -60 128",
+            "pcbextra mask 111",
+            "pcbseq resume",
+            "pcbseq inputs 3",
+            "sleep 3",
+            "pcbextra check-saved-name",
+            "pcbextra at 64 -60 64",
+            "pcbextra meter 3.15789",
+            "pcbextra at 64 -60 96",
+            "pcbextra sound 1",
+            "pcbextra at 64 -60 128",
+            "pcbextra lit 111",
+            "pcbseq resume",
+            "pcbseq expect 14",
+            "pcblifecycle remember family-catalogue-knob Circuit 64 -60 64",
+            "expect Saved=1",
+            "pcblifecycle remember family-catalogue-knob-position Positions 64 -60 64",
+            "expect Saved=1",
+            "pcblifecycle remember family-catalogue-buzzer Circuit 64 -60 96",
+            "expect Saved=1",
+            "pcblifecycle remember family-catalogue-display Circuit 64 -60 128",
+            "expect Saved=1",
+            "pcblifecycle remember family-catalogue-nand Circuit 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember family-catalogue-nand-word LogicWords 16 -60 8",
+            "expect Saved=1",
+            "pcblifecycle remember family-catalogue-nand-inputs LogicInputs 16 -60 8",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 64 -60 64",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 64 -60 96",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 64 -60 128",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 16 -60 8",
+            "expect Loaded=0",
+            "forceload add 0 0 95 159",
+            "sleep 15",
+            "pcblifecycle chunk true 64 -60 64",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 64 -60 96",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 64 -60 128",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 16 -60 8",
+            "expect Loaded=1",
+            "pcblifecycle same family-catalogue-knob",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-knob-position",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-buzzer",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-display",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-nand",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-nand-word",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-nand-inputs",
+            "expect Equal=1",
+            "pcbextra check-saved-name",
+            "pcbextra at 64 -60 64",
+            "pcbextra meter 3.15789",
+            "pcbextra at 64 -60 96",
+            "pcbextra sound 1",
+            "pcbextra at 64 -60 128",
+            "pcbextra lit 111",
+            "pcbseq resume",
+            "pcbseq expect 14",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "cmd": [
+            "sleep 15",
+            "pcblifecycle same family-catalogue-knob",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-knob-position",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-buzzer",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-display",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-nand",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-nand-word",
+            "expect Equal=1",
+            "pcblifecycle same family-catalogue-nand-inputs",
+            "expect Equal=1",
+            "pcbextra check-saved-name",
+            "pcbextra at 64 -60 64",
+            "pcbextra meter 3.15789",
+            "pcbextra at 64 -60 96",
+            "pcbextra sound 1",
+            "pcbextra at 64 -60 128",
+            "pcbextra lit 111",
+            "pcbseq resume",
+            "pcbseq expect 14"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "save": true,
+          "world": "save"
+        }
+      ]
+    },
+    "pcb-temperature-diagnostic-baseline": {
+      "note": "#395/#301.27: диагностика удержания чанка, вариант baseline; это не общая приёмка термодатчика",
+      "steps": [
+        {
+          "name": "probe",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 16 16 47 47",
+            "sleep 5",
+            "pcbsensor select-temperature",
+            "pcbsensor temperature",
+            "sleep 15",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcblifecycle tickets 32 -60 32",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle tickets 32 -60 32",
+            "sleep 80",
+            "pcblifecycle tickets 32 -60 32",
+            "sleep 60",
+            "pcblifecycle tickets 32 -60 32",
+            "pcblifecycle chunk false 32 -60 32",
+            "expect Loaded=0"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "Заявки чанка"
+          ]
+        }
+      ]
+    },
+    "pcb-temperature-diagnostic-no-board": {
+      "note": "#395/#301.27: диагностика удержания чанка, вариант no-board; это не общая приёмка термодатчика",
+      "steps": [
+        {
+          "name": "probe",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 16 16 47 47",
+            "sleep 5",
+            "pcbsensor select-temperature",
+            "pcbsensor temperature",
+            "sleep 15",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcblifecycle tickets 32 -60 32",
+            "setblock 32 -60 32 minecraft:air",
+            "sleep 3",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle tickets 32 -60 32",
+            "pcblifecycle chunk false 32 -60 32",
+            "expect Loaded=0"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "Заявки чанка"
+          ]
+        }
+      ]
+    },
+    "pcb-temperature-diagnostic-no-crucible": {
+      "note": "#395/#301.27: диагностика удержания чанка, вариант no-crucible; это не общая приёмка термодатчика",
+      "steps": [
+        {
+          "name": "probe",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 16 16 47 47",
+            "sleep 5",
+            "pcbsensor select-temperature",
+            "pcbsensor temperature",
+            "sleep 15",
+            "pcbsensor report",
+            "pcbsensor expect-supply 5",
+            "pcblifecycle tickets 32 -60 32",
+            "pcbsensor air",
+            "sleep 3",
+            "pcbsensor report",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle tickets 32 -60 32",
+            "pcblifecycle chunk false 32 -60 32",
+            "expect Loaded=0"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "Заявки чанка"
+          ]
+        }
+      ]
+    },
+    "pcb-flip-protection": {
+      "steps": [
+        {
+          "name": "protection",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 31",
+            "pcbseq flip",
+            "sleep 5",
+            "!pcbprotection state true 16 -60 8",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 2",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 8",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 5",
+            "pcbseq inputs 0",
+            "sleep 2",
+            "pcbseq inputs 3",
+            "sleep 2",
+            "pcbseq expect 1",
+            "pcbprotection short 3 6 16 -60 8",
+            "pcbprotection short 4 6 16 -60 8",
+            "sleep 3",
+            "pcbprotection state false 16 -60 8",
+            "pcbprotection state false 12 -60 8",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 10",
+            "expect Meter=0±0.01",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection power 160 20 -60 8",
+            "sleep 3",
+            "pcbprotection state true 16 -60 8"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-counter-protection": {
+      "steps": [
+        {
+          "name": "protection",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 31",
+            "pcbseq counter",
+            "sleep 5",
+            "!pcbprotection state true 16 -60 8",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 2",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 8",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 5",
+            "pcbseq inputs 0",
+            "sleep 2",
+            "pcbseq inputs 1",
+            "sleep 2",
+            "pcbseq expect 1",
+            "pcbprotection short 2 7 16 -60 8",
+            "pcbprotection short 3 7 16 -60 8",
+            "pcbprotection short 4 7 16 -60 8",
+            "pcbprotection short 5 7 16 -60 8",
+            "sleep 3",
+            "pcbprotection state false 16 -60 8",
+            "pcbprotection state false 12 -60 8",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 10",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 12",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 14",
+            "expect Meter=0±0.01",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection power 160 20 -60 8",
+            "sleep 3",
+            "pcbprotection state true 16 -60 8"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-register-protection": {
+      "steps": [
+        {
+          "name": "protection",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 31",
+            "pcbseq register",
+            "sleep 5",
+            "!pcbprotection state true 16 -60 8",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 2",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 8",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 5",
+            "pcbseq inputs 0",
+            "sleep 2",
+            "pcbseq inputs 31",
+            "sleep 2",
+            "pcbseq expect 15",
+            "pcbprotection short 5 10 16 -60 8",
+            "pcbprotection short 6 10 16 -60 8",
+            "pcbprotection short 7 10 16 -60 8",
+            "pcbprotection short 8 10 16 -60 8",
+            "sleep 3",
+            "pcbprotection state false 16 -60 8",
+            "pcbprotection state false 12 -60 8",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 10",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 12",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 14",
+            "expect Meter=0±0.01",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection power 160 20 -60 8",
+            "sleep 3",
+            "pcbprotection state true 16 -60 8"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-decoder-protection": {
+      "steps": [
+        {
+          "name": "protection",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 31",
+            "pcbseq decoder",
+            "sleep 5",
+            "!pcbprotection state true 16 -60 8",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 2",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 8",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 5",
+            "pcbseq inputs 0",
+            "sleep 2",
+            "pcbseq inputs 3",
+            "sleep 2",
+            "pcbseq expect 8",
+            "pcbprotection short 2 7 16 -60 8",
+            "pcbprotection short 3 7 16 -60 8",
+            "pcbprotection short 4 7 16 -60 8",
+            "pcbprotection short 5 7 16 -60 8",
+            "sleep 3",
+            "pcbprotection state false 16 -60 8",
+            "pcbprotection state false 12 -60 8",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 10",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 12",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 14",
+            "expect Meter=0±0.01",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection power 160 20 -60 8",
+            "sleep 3",
+            "pcbprotection state true 16 -60 8"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-gates-protection": {
+      "steps": [
+        {
+          "name": "protection",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 31",
+            "pcbseq gates",
+            "sleep 5",
+            "!pcbprotection state true 16 -60 8",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 2",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 8",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection state false 16 -60 8",
+            "pcbseq power 5",
+            "pcbseq inputs 0",
+            "sleep 2",
+            "pcbseq inputs 0",
+            "sleep 2",
+            "pcbseq expect 15",
+            "pcbprotection short 8 13 16 -60 8",
+            "pcbprotection short 9 13 16 -60 8",
+            "pcbprotection short 10 13 16 -60 8",
+            "pcbprotection short 11 13 16 -60 8",
+            "sleep 3",
+            "pcbprotection state false 16 -60 8",
+            "pcbprotection state false 12 -60 8",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 10",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 12",
+            "expect Meter=0±0.01",
+            "pcbprotection state false 12 -60 14",
+            "expect Meter=0±0.01",
+            "pcbseq power 0",
+            "sleep 2",
+            "pcbseq off",
+            "pcbprotection power 160 20 -60 8",
+            "sleep 3",
+            "pcbprotection state true 16 -60 8"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-comparator-protection": {
+      "steps": [
+        {
+          "name": "protection",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcblogic comparator",
+            "sleep 5",
+            "!pcbprotection state true 8 -60 24",
+            "pcblogic input 3",
+            "sleep 2",
+            "pcblogic expect 4.54545 0.0252252",
+            "pcbprotection power 0 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 2 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 8 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 5 12 -60 24",
+            "sleep 3",
+            "pcbprotection short 0 3 8 -60 24",
+            "sleep 3",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 160 12 -60 24",
+            "sleep 3",
+            "pcbprotection state true 8 -60 24"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-clock-protection": {
+      "steps": [
+        {
+          "name": "protection",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcbtimers clock",
+            "sleep 5",
+            "!pcbprotection state true 24 -60 16",
+            "pcbtimers watch",
+            "sleep 5",
+            "pcbtimers report",
+            "pcbprotection power 0 28 -60 16",
+            "sleep 2",
+            "pcbprotection state false 24 -60 16",
+            "expect Meter=0±0.01",
+            "pcbprotection power 2 28 -60 16",
+            "sleep 2",
+            "pcbprotection state false 24 -60 16",
+            "expect Meter=0±0.01",
+            "pcbprotection power 8 28 -60 16",
+            "sleep 2",
+            "pcbprotection state false 24 -60 16",
+            "expect Meter=0±0.01",
+            "pcbprotection power 5 28 -60 16",
+            "sleep 3",
+            "pcbprotection short 2 3 24 -60 16",
+            "sleep 3",
+            "pcbprotection state false 24 -60 16",
+            "expect Meter=0±0.01",
+            "pcbtimers short-watch",
+            "sleep 6",
+            "pcbtimers short-report",
+            "pcbprotection power 160 28 -60 16",
+            "sleep 3",
+            "pcbprotection state true 24 -60 16"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK",
+            "CLOCK_SHORT_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-lamps-lifecycle": {
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 64 0 111 47",
+            "sleep 5",
+            "pcblamps build",
+            "sleep 10",
+            "pcblamps expect 7",
+            "!pcblamps expect 0",
+            "pcblifecycle remember lamps-circuit Circuit 82 -60 16",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 82 -60 16",
+            "expect Loaded=0",
+            "forceload add 64 0 111 47",
+            "sleep 10",
+            "pcblifecycle chunk true 82 -60 16",
+            "expect Loaded=1",
+            "pcblifecycle same lamps-circuit",
+            "expect Equal=1",
+            "pcblamps expect 7",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LAMPS_OK"
+          ],
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "save",
+          "cmd": [
+            "sleep 10",
+            "pcblifecycle same lamps-circuit",
+            "expect Equal=1",
+            "pcblamps expect 7",
+            "pcbprotection power 0 84 -60 21",
+            "sleep 3",
+            "pcblamps expect 0",
+            "pcbprotection power 24 84 -60 21",
+            "sleep 5",
+            "pcblamps expect 7",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LAMPS_OK"
+          ]
+        }
+      ]
+    },
+    "pcb-latch-short": {
+      "steps": [
+        {
+          "name": "short",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcblatch build",
+            "sleep 5",
+            "pcblatch set 24",
+            "sleep 2",
+            "pcblatch set 0",
+            "pcblatch expect true 24",
+            "pcbprotection state false 8 -60 8",
+            "!pcbprotection state true 8 -60 8",
+            "pcbprotection short 2 4 8 -60 8",
+            "sleep 2",
+            "pcbprotection state true 8 -60 8"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-mechanical-short": {
+      "steps": [
+        {
+          "name": "short",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcbtimers mechanical",
+            "sleep 5",
+            "pcbtimers wind 24",
+            "sleep 5",
+            "pcbtimers expect 24",
+            "pcbprotection state false 24 -60 16",
+            "!pcbprotection state true 24 -60 16",
+            "pcbprotection short 2 3 24 -60 16",
+            "sleep 2",
+            "pcbprotection state true 24 -60 16"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-pot-overvoltage": {
+      "steps": [
+        {
+          "name": "overvoltage",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcbknobs pot",
+            "sleep 5",
+            "pcbprotection state false 24 -60 24",
+            "!pcbprotection state true 24 -60 24",
+            "pcbprotection power 60 28 -60 24",
+            "sleep 2",
+            "pcbprotection state true 24 -60 24"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-rheostat-overvoltage": {
+      "steps": [
+        {
+          "name": "overvoltage",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcbknobs rheostat",
+            "sleep 5",
+            "pcbprotection state false 24 -60 24",
+            "!pcbprotection state true 24 -60 24",
+            "pcbprotection power 60 28 -60 24",
+            "sleep 2",
+            "pcbprotection state true 24 -60 24"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-latch-wind-overvoltage": {
+      "steps": [
+        {
+          "name": "overvoltage",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcblatch build",
+            "sleep 5",
+            "pcbprotection state false 8 -60 8",
+            "!pcbprotection state true 8 -60 8",
+            "pcbprotection power 60 14 -60 8",
+            "sleep 2",
+            "pcbprotection state true 8 -60 8"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-mechanical-wind-overvoltage": {
+      "steps": [
+        {
+          "name": "overvoltage",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcbtimers mechanical",
+            "sleep 5",
+            "pcbprotection state false 24 -60 16",
+            "!pcbprotection state true 24 -60 16",
+            "pcbprotection power 60 30 -60 16",
+            "sleep 2",
+            "pcbprotection state true 24 -60 16"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-strip-l1-acceptance": {
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 0 16 31 31",
+            "sleep 5",
+            "pcblights reverse-l1",
+            "pcblights power 31",
+            "sleep 5",
+            "pcblights expect 27",
+            "pcblights measure",
+            "pcblights power 0",
+            "sleep 3",
+            "pcblights expect 0",
+            "pcblights measure",
+            "expect Watts=0±0.001",
+            "pcblights build-l1",
+            "pcblights power 21",
+            "sleep 5",
+            "pcblights expect 21",
+            "pcblights measure",
+            "pcblifecycle remember strip-l1-circuit Circuit 8 -60 24",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 8 -60 24",
+            "expect Loaded=0",
+            "forceload add 0 16 31 31",
+            "sleep 10",
+            "pcblifecycle chunk true 8 -60 24",
+            "expect Loaded=1",
+            "pcblifecycle same strip-l1-circuit",
+            "expect Equal=1",
+            "pcblights expect 21",
+            "pcblights measure",
+            "save-all flush"
+          ],
+          "save": true,
+          "failFast": true,
+          "expect": [
+            "PCB_STRIP_MEASURE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "save",
+          "cmd": [
+            "sleep 10",
+            "pcblifecycle same strip-l1-circuit",
+            "expect Equal=1",
+            "pcblights expect 21",
+            "pcblights measure",
+            "pcblights power 31",
+            "sleep 3",
+            "pcblights expect 31",
+            "pcblights measure",
+            "save-all flush"
+          ],
+          "save": true,
+          "failFast": true,
+          "expect": [
+            "PCB_STRIP_MEASURE_OK"
+          ]
+        },
+        {
+          "name": "overvoltage",
+          "kind": "server",
+          "world": "restart",
+          "cmd": [
+            "sleep 10",
+            "pcblights expect 31",
+            "pcblights measure",
+            "!pcbprotection state true 8 -60 24",
+            "pcbprotection power 60 12 -62 30",
+            "sleep 3",
+            "pcbprotection state true 8 -60 24"
+          ],
+          "save": true,
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ]
+        }
+      ]
+    },
+    "pcb-pot-short": {
+      "steps": [
+        {
+          "name": "short",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcbknobs pot",
+            "pcbknobs set 25",
+            "sleep 5",
+            "pcbknobs expect 18",
+            "pcbprotection load 2 1 0.01 24 -60 24",
+            "sleep 3",
+            "pcbprotection state false 24 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 0 28 -60 24",
+            "sleep 3",
+            "pcbprotection state false 24 -60 24",
+            "expect Watts=0±0.001",
+            "pcbprotection power 24 28 -60 24",
+            "sleep 3",
+            "pcbprotection state false 24 -60 24",
+            "expect Meter=0±0.01"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-rheostat-short": {
+      "steps": [
+        {
+          "name": "short",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcbknobs rheostat",
+            "pcbknobs set 50",
+            "sleep 5",
+            "pcbknobs expect 16",
+            "pcbprotection load 2 1 0.01 24 -60 24",
+            "sleep 3",
+            "pcbprotection state false 24 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 0 28 -60 24",
+            "sleep 3",
+            "pcbprotection state false 24 -60 24",
+            "expect Watts=0±0.001",
+            "pcbprotection power 24 28 -60 24",
+            "sleep 3",
+            "pcbprotection state false 24 -60 24",
+            "expect Meter=0±0.01"
+          ],
+          "failFast": true,
+          "save": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-contacts-lifecycle": {
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add -16 -16 63 47",
+            "sleep 5",
+            "pcbcontacts at 0 -60 0",
+            "pcbcontacts switch",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "pcbcontacts click",
+            "sleep 3",
+            "pcbcontacts expect 24",
+            "pcblifecycle remember contacts-switch-circuit Circuit 0 -60 0",
+            "expect Saved=1",
+            "pcblifecycle remember contacts-switch-state Switches 0 -60 0",
+            "expect Saved=1",
+            "pcbcontacts at 0 -60 16",
+            "pcbcontacts relay",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "pcbcontacts base 5",
+            "sleep 3",
+            "pcbcontacts expect 24",
+            "pcblifecycle remember contacts-relay-circuit Circuit 0 -60 16",
+            "expect Saved=1",
+            "pcbcontacts at 32 -60 0",
+            "pcbcontacts transistor",
+            "sleep 3",
+            "pcbcontacts expect 24",
+            "pcbcontacts base 1",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "pcblifecycle remember contacts-transistor-circuit Circuit 32 -60 0",
+            "expect Saved=1",
+            "pcbcontacts at 32 -60 16",
+            "pcbcontacts selector",
+            "sleep 3",
+            "pcbcontacts select 100",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "pcblifecycle remember contacts-selector-circuit Circuit 32 -60 16",
+            "expect Saved=1",
+            "pcblifecycle remember contacts-selector-state Positions 32 -60 16",
+            "expect Saved=1",
+            "forceload remove all",
+            "sleep 40",
+            "pcblifecycle chunk false 0 -60 0",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 0 -60 16",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 32 -60 0",
+            "expect Loaded=0",
+            "pcblifecycle chunk false 32 -60 16",
+            "expect Loaded=0",
+            "forceload add -16 -16 63 47",
+            "sleep 10",
+            "pcblifecycle chunk true 0 -60 0",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 0 -60 16",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 32 -60 0",
+            "expect Loaded=1",
+            "pcblifecycle chunk true 32 -60 16",
+            "expect Loaded=1",
+            "pcbcontacts at 0 -60 0",
+            "pcblifecycle same contacts-switch-circuit",
+            "expect Equal=1",
+            "pcblifecycle same contacts-switch-state",
+            "expect Equal=1",
+            "pcbcontacts expect 24",
+            "pcbcontacts at 0 -60 16",
+            "pcblifecycle same contacts-relay-circuit",
+            "expect Equal=1",
+            "pcbcontacts expect 24",
+            "pcbcontacts at 32 -60 0",
+            "pcblifecycle same contacts-transistor-circuit",
+            "expect Equal=1",
+            "pcbcontacts expect 0",
+            "pcbcontacts at 32 -60 16",
+            "pcblifecycle same contacts-selector-circuit",
+            "expect Equal=1",
+            "pcblifecycle same contacts-selector-state",
+            "expect Equal=1",
+            "pcbcontacts expect 0",
+            "save-all flush"
+          ],
+          "save": true,
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ],
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "save",
+          "cmd": [
+            "sleep 10",
+            "pcbcontacts at 0 -60 0",
+            "pcblifecycle same contacts-switch-circuit",
+            "expect Equal=1",
+            "pcblifecycle same contacts-switch-state",
+            "expect Equal=1",
+            "pcbcontacts expect 24",
+            "pcbcontacts at 0 -60 16",
+            "pcblifecycle same contacts-relay-circuit",
+            "expect Equal=1",
+            "pcbcontacts expect 24",
+            "pcbcontacts at 32 -60 0",
+            "pcblifecycle same contacts-transistor-circuit",
+            "expect Equal=1",
+            "pcbcontacts expect 0",
+            "pcbcontacts at 32 -60 16",
+            "pcblifecycle same contacts-selector-circuit",
+            "expect Equal=1",
+            "pcblifecycle same contacts-selector-state",
+            "expect Equal=1",
+            "pcbcontacts expect 0",
+            "pcbcontacts at 0 -60 0",
+            "pcbcontacts click",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "pcbcontacts click",
+            "sleep 3",
+            "pcbcontacts expect 24",
+            "pcbcontacts at 0 -60 16",
+            "pcbcontacts base 0",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "pcbcontacts base 5",
+            "sleep 3",
+            "pcbcontacts expect 24",
+            "pcbcontacts at 32 -60 0",
+            "pcbcontacts base 0.5",
+            "sleep 3",
+            "pcbcontacts expect 24",
+            "pcbcontacts base 1",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "pcbcontacts at 32 -60 16",
+            "pcbcontacts select 50",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "pcbcontacts select 0",
+            "sleep 3",
+            "pcbcontacts expect 24",
+            "pcbcontacts select 100",
+            "sleep 3",
+            "pcbcontacts expect 0",
+            "save-all flush"
+          ],
+          "save": true,
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ]
+        },
+        {
+          "name": "overvoltage",
+          "kind": "server",
+          "world": "restart",
+          "cmd": [
+            "sleep 10",
+            "pcbcontacts at 0 -60 0",
+            "pcblifecycle same contacts-switch-circuit",
+            "expect Equal=1",
+            "pcblifecycle same contacts-switch-state",
+            "expect Equal=1",
+            "pcbcontacts expect 24",
+            "pcbcontacts at 0 -60 16",
+            "pcblifecycle same contacts-relay-circuit",
+            "expect Equal=1",
+            "pcbcontacts expect 24",
+            "pcbcontacts at 32 -60 0",
+            "pcblifecycle same contacts-transistor-circuit",
+            "expect Equal=1",
+            "pcbcontacts expect 0",
+            "pcbcontacts at 32 -60 16",
+            "pcblifecycle same contacts-selector-circuit",
+            "expect Equal=1",
+            "pcblifecycle same contacts-selector-state",
+            "expect Equal=1",
+            "pcbcontacts expect 0",
+            "pcbprotection power 60 4 -60 0",
+            "sleep 3",
+            "pcbprotection state true 0 -60 0",
+            "pcbprotection power 60 4 -60 16",
+            "sleep 3",
+            "pcbprotection state true 0 -60 16",
+            "pcbprotection power 160 36 -60 0",
+            "sleep 3",
+            "pcbprotection state true 32 -60 0",
+            "pcbprotection power 60 36 -60 16",
+            "sleep 3",
+            "pcbprotection state true 32 -60 16"
+          ],
+          "save": true,
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK"
+          ]
         }
       ]
     }
