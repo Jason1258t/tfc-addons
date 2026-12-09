@@ -62,7 +62,15 @@ final class PcbRegion {
                 if (PcbWiring.valid(definitions[from])) {
                     PcbTopology.setPart(result, layer, cell, definitions[from]);
                     PcbParameters.put(result, to, PcbParameters.get(source, from).copy());
-                    if (move) PcbModuleIds.put(result, to, PcbModuleIds.get(source, from));
+                    if (move) {
+                        PcbModuleIds.put(result, to, PcbModuleIds.get(source, from));
+                        String sourceName = PcbModuleBusNames.get(source, from);
+                        if (!sourceName.isEmpty()) PcbModuleBusNames.put(result, to, sourceName);
+                    } else {
+                        // Копия модуля получает свежее имя шины, чтобы не дублировать имя оригинала.
+                        PcbModuleBusNames.put(result, to, "");
+                        PcbModuleBusNames.ensure(result, to);
+                    }
                 }
             }
         }

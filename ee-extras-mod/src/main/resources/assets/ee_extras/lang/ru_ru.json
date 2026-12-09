@@ -435,6 +435,21 @@
   "ee_extras.pcb.create_voltage": "Адаптер платы · напряжение (В)",
   "ee_extras.pcb.create_state": "Адаптер платы · состояние",
   "ee_extras.pcb.create_adapter": "Адаптер %s",
-  "ee_extras.pcb.create_adapter_title": "Номер адаптера на плате"
-
+  "ee_extras.pcb.create_adapter_title": "Номер адаптера на плате",
+  "item.ee_extras.l3_cpu": "Процессор L3",
+  "item.ee_extras.l3_ram": "ОЗУ L3",
+  "item.ee_extras.l3_keyboard": "Клавиатура L3",
+  "item.ee_extras.l3_display": "Дисплей L3",
+  "item.ee_extras.l3_timer": "Таймер L3",
+  "item.ee_extras.l3_eeprom": "НЗ-память L3",
+  "ee_extras.pcb.tool.9": "шина L3",
+  "ee_extras.pcb.bus.duplicate": "Шина L3: повторяется имя модуля",
+  "ee_extras.pcb.bus.unnamed": "Шина L3: у модуля не задано имя",
+  "ee_extras.pcb.bus.off_bus": "Шина L3: модуль не подключён к шине (вывод Ш)",
+  "ee_extras.pcb.module.l3_cpu": "Процессор",
+  "ee_extras.pcb.module.l3_ram": "ОЗУ",
+  "ee_extras.pcb.module.l3_keyboard": "Клавиатура",
+  "ee_extras.pcb.module.l3_display": "Дисплей",
+  "ee_extras.pcb.module.l3_timer": "Таймер L3",
+  "ee_extras.pcb.module.l3_eeprom": "НЗ-память"
 }

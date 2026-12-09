@@ -18,6 +18,8 @@ public final class PcbTopology {
     public static final int COMPONENT = 2;
     public static final int VIA = 3;
     public static final int TERMINAL = 4;
+    /** Сегмент шины L3: отдельная сеть, не проводящая для L1/L2-цепей. */
+    public static final int BUS = 5;
 
     static final String EDGES = "TraceCuts";
     static final String PIN_EDGES = "PinCuts";
@@ -77,7 +79,7 @@ public final class PcbTopology {
         byte[] old = source.getByteArray("Cells");
         byte[] cells = Arrays.copyOf(old, CELLS * MAX_LAYERS);
         for (int i = 0; i < cells.length; i++) {
-            if (cells[i] < EMPTY || cells[i] > TERMINAL || cut(source, i % CELLS)) cells[i] = EMPTY;
+            if (cells[i] < EMPTY || cells[i] > BUS || cut(source, i % CELLS)) cells[i] = EMPTY;
         }
         result.putByteArray("Cells", cells);
         if (source.contains(EDGES)) {
@@ -108,6 +110,7 @@ public final class PcbTopology {
         if(name.length()<=40 && name.codePoints().noneMatch(Character::isISOControl) && !name.isEmpty()) result.putString("ProjectName",name);
         PcbFootprint.rebuildPinCuts(result);
         PcbModuleIds.normalize(source, result);
+        PcbModuleBusNames.normalize(source, result);
         return result;
     }
 
@@ -161,8 +164,12 @@ public final class PcbTopology {
         if (definition == 0 || previous != 0 && PcbWiring.type(previous) != PcbWiring.type(definition)) {
             PcbParameters.put(tag, index, new CompoundTag());
             PcbModuleIds.put(tag, index, 0);
+            PcbModuleBusNames.put(tag, index, "");
         }
-        if (PcbWiring.valid(definition)) PcbModuleIds.ensure(tag, index);
+        if (PcbWiring.valid(definition)) {
+            PcbModuleIds.ensure(tag, index);
+            PcbModuleBusNames.ensure(tag, index);
+        }
         tag.putIntArray(PcbWiring.KEY, parts);
         PcbFootprint.rebuildPinCuts(tag);
     }
@@ -186,6 +193,8 @@ public final class PcbTopology {
     public static void copyInto(CompoundTag source, CompoundTag target) {
         if (source.contains(PcbModuleIds.KEY)) target.put(PcbModuleIds.KEY, source.getCompound(PcbModuleIds.KEY).copy());
         else target.remove(PcbModuleIds.KEY);
+        if (source.contains(PcbModuleBusNames.KEY)) target.put(PcbModuleBusNames.KEY, source.getCompound(PcbModuleBusNames.KEY).copy());
+        else target.remove(PcbModuleBusNames.KEY);
         if (source.contains(PcbParameters.KEY)) target.put(PcbParameters.KEY, source.getCompound(PcbParameters.KEY).copy());
         else target.remove(PcbParameters.KEY);
         target.putInt("Level", level(source));
@@ -215,7 +224,7 @@ public final class PcbTopology {
         if (source.getInt("Version") != VERSION) return UNSUPPORTED;
         if (!PcbParameters.valid(source)) return PcbParameters.ERROR;
         CompoundTag tag = normalize(source, 1);
-        if (PcbWiring.active(tag)) return PcbWiring.compile(tag) == null ? PcbWiring.ERROR : null;
+        if (PcbWiring.active(tag)) return PcbWiring.compileAll(tag).error();
         int level = level(tag);
         int components = 0;
         int terminals = 0;

@@ -25,7 +25,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private static final int LEGACY_TERMINALS = 4;
     static final int MAX_TERMINALS = 4 * (PcbTopology.SIZE - 1);
     private static final int MAX_PARTS = 64;
-    private static final int MAX_NODES = MAX_TERMINALS + PcbTopology.CELLS * PcbTopology.MAX_LAYERS;
+    private static final int MAX_NODES = MAX_TERMINALS + PcbTopology.CELLS * PcbTopology.MAX_LAYERS + MAX_PARTS; // +узлы сетей шины L3
     private static final double CONTACT = 0.01;
     private static final double OPEN = 1e9;
     private static final double CAPACITOR_ESR = 0.1;
@@ -127,6 +127,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     }
 
     private volatile int[] logicWords = new int[MAX_PARTS], logicInputs = new int[MAX_PARTS];
+    private volatile java.util.List<PcbWiring.BusBinding> busBindings = java.util.List.of();
     private volatile long logicHigh, logicPowered;
     private static final double LOGIC_DRIVER_OHMS = 100;
     private volatile long windingHigh;
@@ -160,7 +161,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     public enum Kind {
         TRACE, RESISTOR, RELAY, BUTTON, SWITCH, LAMP, REDSTONE_IN, REDSTONE_OUT,
-        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE;
+        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM;
+
+        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM; }
 
         boolean potentiometer() { return this == POTENTIOMETER || this == ROTARY_KNOB; }
 
@@ -232,14 +235,28 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     }
 
     public void setCircuit(List<Part> parts) {
-        setCircuit(parts, Rating.L1);
+        setCircuit(parts, Rating.L1, LEGACY_TERMINALS, List.of());
     }
 
     public void setCircuit(List<Part> parts, Rating rating) {
-        setCircuit(parts, rating, LEGACY_TERMINALS);
+        setCircuit(parts, rating, LEGACY_TERMINALS, List.of());
     }
 
     void setCircuit(List<Part> parts, Rating rating, int terminals) {
+        setCircuit(parts, rating, terminals, List.of());
+    }
+
+    /** Адреса модулей на шине L3 после последней сборки (индекс модуля, имя, адрес в сети шины). */
+    java.util.List<PcbWiring.BusBinding> busBindings() {
+        return busBindings;
+    }
+
+    void setCircuit(List<Part> parts, Rating rating, List<PcbWiring.BusBinding> bus) {
+        setCircuit(parts, rating, LEGACY_TERMINALS, bus);
+    }
+
+    void setCircuit(List<Part> parts, Rating rating, int terminals, List<PcbWiring.BusBinding> bus) {
+        busBindings = bus == null ? List.of() : List.copyOf(bus);
         if (parts.size() > MAX_PARTS || parts.stream().anyMatch(part -> !part.valid()) || parts.stream().filter(part -> part.kind.supply()).count() > 1) {
             throw new IllegalArgumentException("Недопустимая схема платы");
         }
@@ -366,6 +383,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (part.kind.sensor()) { sensors[i].preTick(collector,part); continue; }
             if (part.kind == Kind.VOLTAGE_REGULATOR) { regulators[i].preTick(collector,part); continue; }
             if (part.kind == Kind.BRIDGE_RECTIFIER) { bridges[i].preTick(collector,part); continue; }
+            if (part.kind.busModule()) continue; // L3: пассивен, без электрики до отдельной задачи
             int branch = MAX_NODES + i;
             double sense = senseResistance(part);
             int returnNode = part.kind.potentiometer() ? part.coilA : part.b;
@@ -487,6 +505,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         long nextFuses = blownFuses;
         for (int i = 0; i < current.parts.size(); i++) {
             Part part = current.parts.get(i);
+            if (part.kind.busModule()) continue; // L3: пассивен, без электрики до отдельной задачи
             if (part.kind.supply()) {
                 onboardPower.postTick(results, part);
                 deviceSD.setDirty();
@@ -658,6 +677,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 component++;
                 controlPositions[component] = positions[i];
             }
+            if (part.kind.busModule()) continue; // L3: пассивен, без электрики до отдельной задачи
             if (part.kind == Kind.BUTTON && (pressed || (pressedComponents & (1L << i)) != 0)
                     || part.kind == Kind.THREE_POSITION_SWITCH && positions[i] != 50
                     || part.kind == Kind.SWITCH && (switched != ((switches & (1L << i)) != 0)))
@@ -874,6 +894,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         }
         ListTag serialized = tag.getList("Circuit", Tag.TAG_COMPOUND);
         if (serialized.size() > MAX_PARTS) return;
+        var restoredBus = new ArrayList<PcbWiring.BusBinding>();
+        for (Tag entry : tag.getList("BusBindings", Tag.TAG_COMPOUND)) {
+            CompoundTag item = (CompoundTag) entry;
+            restoredBus.add(new PcbWiring.BusBinding(item.getInt("ModuleIndex"), item.getString("Name"), item.getInt("Address")));
+        }
+        busBindings = restoredBus.isEmpty() ? List.of() : List.copyOf(restoredBus);
         List<Part> parts = new ArrayList<>();
         for (Tag entry : serialized) {
             CompoundTag item = (CompoundTag) entry;
@@ -957,6 +983,15 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         tag.put("Charge", charges);
         tag.putDouble("Overload", overload);
         tag.putString("Rating", rating.name());
+        var busList = new ListTag();
+        for (PcbWiring.BusBinding binding : busBindings) {
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("ModuleIndex", binding.moduleIndex());
+            entry.putString("Name", binding.name());
+            entry.putInt("Address", binding.address());
+            busList.add(entry);
+        }
+        tag.put("BusBindings", busList);
         tag.putDouble("Watts", measuredWatts);
         tag.putDouble("IndicatorVoltage", indicatorVoltage);
         ListTag serialized = new ListTag();

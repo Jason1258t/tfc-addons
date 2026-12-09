@@ -15,6 +15,10 @@ import org.lwjgl.glfw.GLFW;
 /** Русский экран редактора: клик по ячейке применяет выбранный инструмент на текущем слое. */
 public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     private net.minecraft.client.gui.components.EditBox nominalInput;
+    private net.minecraft.client.gui.components.EditBox nameInput;
+    private boolean nameDirty;
+    private int nameAnchor = -2, nameDefinition;
+    private long nameInstance = -2;
     private EditBox projectName;
     private String previousProjectName = "";
     private net.minecraft.client.gui.components.EditBox thresholdInput;
@@ -81,14 +85,15 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     private int GRID_Y = 26;
     private int CELL = 9;
     private static final String[] PARTS = java.util.Arrays.stream(PcbModules.ALL).map(PcbModules.Module::name).toArray(String[]::new);
-    private static final String[] TOOLS = {"Трасса T", "Метка", "Переход", "Вывод G", "Ластик E", "Деталь K", "Контур C", "Выбор V", "Разрыв"};
+    private static final String[] TOOLS = {"Трасса T", "Метка", "Переход", "Вывод G", "Ластик E", "Деталь K", "Контур C", "Выбор V", "Разрыв", "Шина B"};
     private static final String[] TOOL_HINTS = {
             "Провести дорожку на текущем слое", "Метка компонента для пассивного чертежа",
             "Соединить дорожки на разных слоях", "Добавить контакт на краю первого слоя",
             "Очистить ячейку текущего слоя", "Поставить деталь на монтажной стороне (слой 1)",
             "Вырезать ячейку платы или вернуть материал",
             "Модуль: клик и новое место; группа: Shift+рамка, клик внутри и новое место; Ctrl+C/V — копия",
-            "Нажать на границу ячеек: разорвать соединение или восстановить его"
+            "Нажать на границу ячеек: разорвать соединение или восстановить его",
+            "Шина L3: клик — провести или убрать сегмент; модули с выводом Ш навешиваются на шину"
     };
     private int TOOL_X = 164;
     private static final int TOOL_Y = 27;
@@ -143,8 +148,17 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         addRenderableWidget(projectName);
         nominalInput = numberField(SETTINGS_Y + SETTINGS_ROW);
         thresholdInput = numberField(SETTINGS_Y + SETTINGS_ROW * 2);
+        nameInput = new net.minecraft.client.gui.components.EditBox(font, PALETTE_X + 2, SETTINGS_Y + SETTINGS_ROW * 3, 88, 14, Component.literal("Имя на шине"));
+        nameInput.setMaxLength(24);
+        nameInput.setHint(Component.literal("Имя на шине"));
+        nameInput.setFilter(value -> value.matches("[A-Za-z0-9_]*"));
+        nameInput.setResponder(value -> { if (!refreshingNumbers) nameDirty = true; });
+        nameInput.setVisible(false);
+        addRenderableWidget(nameInput);
         numbersAnchor = -2;
+        nameAnchor = -2;
         numbersDirty = false;
+        nameDirty = false;
     }
 
     private net.minecraft.client.gui.components.EditBox numberField(int y) {
@@ -159,8 +173,8 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     private static String number(double value) { return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString(); }
 
     private void releaseNumbers() {
-        nominalInput.setFocused(false); thresholdInput.setFocused(false);
-        if (getFocused() == nominalInput || getFocused() == thresholdInput) setFocused(null);
+        nominalInput.setFocused(false); thresholdInput.setFocused(false); nameInput.setFocused(false);
+        if (getFocused() == nominalInput || getFocused() == thresholdInput || getFocused() == nameInput) setFocused(null);
     }
 
     private void refreshNumbers() {
@@ -170,6 +184,16 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         var module = PcbModules.ALL[menu.part()];
         nominalInput.setVisible(!catalogOpen && !bomOpen && !diagnosticsOpen && module.resistanceSetting());
         thresholdInput.setVisible(!catalogOpen && !bomOpen && !diagnosticsOpen && module.thresholdSetting() && !(menu.getSlot(0).getItem().getItem() instanceof PcbSupplyItem));
+        boolean nameVisible = !catalogOpen && !bomOpen && !diagnosticsOpen && menu.selectedBusModule();
+        nameInput.setVisible(nameVisible);
+        boolean nameChanged = nameAnchor != menu.selected() || nameDefinition != numbersDefinition || nameInstance != numbersInstance;
+        if (nameChanged) { nameAnchor = menu.selected(); nameDefinition = numbersDefinition; nameInstance = numbersInstance; nameDirty = false; }
+        if (!nameDirty && !nameInput.isFocused()) {
+            refreshingNumbers = true;
+            nameInput.setValue(menu.moduleBusName());
+            nameInput.setTextColor(0xFFE3E9DE);
+            refreshingNumbers = false;
+        }
         if (!numbersDirty && !nominalInput.isFocused() && !thresholdInput.isFocused()) {
             refreshingNumbers = true;
             nominalInput.setValue(number(menu.nominalValue()));
@@ -177,6 +201,21 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             refreshingNumbers = false;
             nominalInput.setTextColor(0xFFE3E9DE); thresholdInput.setTextColor(0xFFE3E9DE);
         }
+    }
+
+    private boolean commitName() {
+        if (!nameDirty) return true;
+        String name = nameInput.getValue().trim();
+        var packet = new PcbEditorPackets.ModuleName(menu.containerId, nameAnchor, nameDefinition, nameInstance, name);
+        if (!menu.applyModuleName(packet)) {
+            nameInput.setTextColor(0xFFE57C72);
+            return false;
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(packet);
+        nameDirty = false;
+        diagnostics = java.util.List.of();
+        nameInput.setTextColor(0xFFE3E9DE);
+        return true;
     }
 
     private boolean commitNumbers() {
@@ -260,14 +299,23 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             projectName.keyPressed(key, scan, modifiers);
             return true;
         }
-        if (nominalInput.isFocused() || thresholdInput.isFocused()) {
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) { commitNumbers(); return true; }
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { numbersDirty = false; releaseNumbers(); return true; }
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
-                var target = nominalInput.isFocused() && thresholdInput.isVisible() ? thresholdInput : nominalInput;
-                nominalInput.setFocused(false); thresholdInput.setFocused(false); target.setFocused(true); setFocused(target); return true;
+        if (nominalInput.isFocused() || thresholdInput.isFocused() || nameInput.isFocused()) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+                if (nameInput.isFocused()) commitName(); else commitNumbers();
+                return true;
             }
-            (nominalInput.isFocused() ? nominalInput : thresholdInput).keyPressed(key, scan, modifiers);
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { numbersDirty = false; nameDirty = false; releaseNumbers(); return true; }
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
+                var fields = new java.util.ArrayList<EditBox>();
+                if (nominalInput.isVisible()) fields.add(nominalInput);
+                if (thresholdInput.isVisible()) fields.add(thresholdInput);
+                if (nameInput.isVisible()) fields.add(nameInput);
+                int current = fields.indexOf(getFocused() instanceof EditBox box ? box : null);
+                var target = fields.get((Math.max(current, 0) + 1) % fields.size());
+                nominalInput.setFocused(false); thresholdInput.setFocused(false); nameInput.setFocused(false);
+                target.setFocused(true); setFocused(target); return true;
+            }
+            (nameInput.isFocused() ? nameInput : nominalInput.isFocused() ? nominalInput : thresholdInput).keyPressed(key, scan, modifiers);
             return true;
         }
         if (diagnosticsOpen) {
@@ -310,6 +358,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             case org.lwjgl.glfw.GLFW.GLFW_KEY_G -> 3;
             case org.lwjgl.glfw.GLFW.GLFW_KEY_E -> 4;
             case org.lwjgl.glfw.GLFW.GLFW_KEY_C -> PcbEditorMenu.CUT_TOOL;
+            case org.lwjgl.glfw.GLFW.GLFW_KEY_B -> PcbEditorMenu.BUS_TOOL;
             default -> -1;
         };
         if (tool >= 0) { click(PcbEditorMenu.SELECT_TOOL + tool); return true; }
@@ -329,6 +378,12 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_HOME) { fitCanvas(); return true; }
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_K) { openCatalog(true); return true; }
         return super.keyPressed(key, scan, modifiers);
+    }
+
+    private static boolean joinsInk(CompoundTag topology, int[] definitions, int layer, int from, int to, boolean bus) {
+        boolean targetIsBus = PcbTopology.get(topology, layer, to) == PcbTopology.BUS;
+        return bus ? targetIsBus && PcbTopology.connected(topology, layer, from, to)
+                : PcbBoardRenderer.joins(topology, definitions, layer, from, to);
     }
 
     private void click(int id) {
@@ -368,10 +423,12 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         if (!catalogOpen && !bomOpen) {
             boolean nominalHit = nominalInput.isVisible() && nominalInput.isMouseOver(mouseX, mouseY);
             boolean thresholdHit = thresholdInput.isVisible() && thresholdInput.isMouseOver(mouseX, mouseY);
-            if (!nominalHit && !thresholdHit && !commitNumbers()) return true;
-            if (nominalHit || thresholdHit) {
-                var target = nominalHit ? nominalInput : thresholdInput;
-                nominalInput.setFocused(false); thresholdInput.setFocused(false);
+            boolean nameHit = nameInput.isVisible() && nameInput.isMouseOver(mouseX, mouseY);
+            if (!nominalHit && !thresholdHit && !nameHit && !commitNumbers()) return true;
+            if (!nominalHit && !thresholdHit && !nameHit && !commitName()) return true;
+            if (nominalHit || thresholdHit || nameHit) {
+                var target = nameHit ? (EditBox) nameInput : nominalHit ? nominalInput : thresholdInput;
+                nominalInput.setFocused(false); thresholdInput.setFocused(false); nameInput.setFocused(false);
                 target.mouseClicked(mouseX, mouseY, button); setFocused(target); return true;
             }
             releaseNumbers();
@@ -467,7 +524,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                 click(PcbEditorMenu.EDGE + (y * PcbTopology.SIZE + x) * 4 + direction);
             } else if (button == 0) {
                 click(y * PcbTopology.SIZE + x);
-                if (menu.tool() == 0 || menu.tool() == 4) lastPaint = y * PcbTopology.SIZE + x;
+                if (menu.tool() == 0 || menu.tool() == 4 || menu.tool() == PcbEditorMenu.BUS_TOOL) lastPaint = y * PcbTopology.SIZE + x;
             }
             else if (button == 1) click(PcbEditorMenu.PICK + y * PcbTopology.SIZE + x);
             return true;
@@ -486,7 +543,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             return true;
         }
         if (button == 2 && panning) { GRID_X += (int) dx; GRID_Y += (int) dy; return true; }
-        if (button != 0 || lastPaint < 0 || menu.tool() != 0 && menu.tool() != 4)
+        if (button != 0 || lastPaint < 0 || menu.tool() != 0 && menu.tool() != 4 && menu.tool() != PcbEditorMenu.BUS_TOOL)
             return super.mouseDragged(mouseX, mouseY, button, dx, dy);
         int x = (int) Math.floor((mouseX - leftPos - GRID_X) / CELL);
         int y = (int) Math.floor((mouseY - topPos - GRID_Y) / CELL);
@@ -545,7 +602,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     }
 
     private int toolAt(double x, double y) {
-        if (x < TOOL_X || x >= TOOL_X + 3 * TOOL_WIDTH || y < TOOL_Y || y >= TOOL_Y + 3 * TOOL_HEIGHT) return -1;
+        if (x < TOOL_X || x >= TOOL_X + 3 * TOOL_WIDTH || y < TOOL_Y || y >= TOOL_Y + 4 * TOOL_HEIGHT) return -1;
         int tool = (int) ((y - TOOL_Y) / TOOL_HEIGHT) * 3 + (int) ((x - TOOL_X) / TOOL_WIDTH);
         return tool < TOOLS.length ? tool : -1;
     }
@@ -716,6 +773,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                     case PcbTopology.COMPONENT -> 0xFFE3D36A;
                     case PcbTopology.VIA -> 0xFF69D4DB;
                     case PcbTopology.TERMINAL -> 0xFF79D878;
+                    case PcbTopology.BUS -> (x + y) % 2 == 0 ? 0xFF33243F : 0xFF2E2238;
                     default -> (x + y) % 2 == 0 ? 0xFF153C32 : 0xFF12362D;
                 };
                 int sx = leftPos + GRID_X + x * CELL;
@@ -723,7 +781,8 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                 graphics.fill(sx, sy, sx + CELL - 1, sy + CELL - 1, color);
                 if (showOtherLayers && !PcbTopology.cut(topology, cell)) {
                     for (int other = 0; other < menu.level(); other++) {
-                        if (other == menu.layer() || !PcbWiring.conductor(PcbTopology.get(topology, other, cell))) continue;
+                        int otherValue = PcbTopology.get(topology, other, cell);
+                        if (other == menu.layer() || !PcbWiring.conductor(otherValue) && otherValue != PcbTopology.BUS) continue;
                         int ghost = new int[]{0x667CC6A1, 0x6669AEDB, 0x66CF9DE8}[other];
                         int cx = sx + CELL / 2, cy = sy + CELL / 2;
                         graphics.fill(cx - 1, cy - 1, cx + 2, cy + 2, ghost);
@@ -733,16 +792,17 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                         if (y < 15 && PcbBoardRenderer.joins(topology, definitions, other, cell, cell + 16)) graphics.fill(cx - 1, cy, cx + 2, sy + CELL, ghost);
                     }
                 }
-                if (PcbWiring.conductor(value)) {
-                    int ink = value == PcbTopology.VIA ? 0xFF69D4DB : value == PcbTopology.TERMINAL ? 0xFF79D878 : 0xFFD17B45;
+                if (PcbWiring.conductor(value) || value == PcbTopology.BUS) {
+                    int ink = value == PcbTopology.VIA ? 0xFF69D4DB : value == PcbTopology.TERMINAL ? 0xFF79D878 : value == PcbTopology.BUS ? PcbModules.PinType.BUS.color : 0xFFD17B45;
                     if (highlighted[menu.layer() * PcbTopology.CELLS + cell]) ink = 0xFFFFE59A;
                     int cx = sx + CELL / 2, cy = sy + CELL / 2;
                     int radius = value == PcbTopology.TRACE ? 1 : 2;
                     graphics.fill(cx - radius, cy - radius, cx + radius + 1, cy + radius + 1, ink);
-                    if (x > 0 && PcbBoardRenderer.joins(topology, definitions, menu.layer(), cell, cell - 1)) graphics.fill(sx, cy, cx, cy + 1, ink);
-                    if (x < 15 && PcbBoardRenderer.joins(topology, definitions, menu.layer(), cell, cell + 1)) graphics.fill(cx, cy, sx + CELL, cy + 1, ink);
-                    if (y > 0 && PcbBoardRenderer.joins(topology, definitions, menu.layer(), cell, cell - 16)) graphics.fill(cx, sy, cx + 1, cy, ink);
-                    if (y < 15 && PcbBoardRenderer.joins(topology, definitions, menu.layer(), cell, cell + 16)) graphics.fill(cx, cy, cx + 1, sy + CELL, ink);
+                    boolean busInk = value == PcbTopology.BUS;
+                    if (x > 0 && joinsInk(topology, definitions, menu.layer(), cell, cell - 1, busInk)) graphics.fill(sx, cy, cx, cy + 1, ink);
+                    if (x < 15 && joinsInk(topology, definitions, menu.layer(), cell, cell + 1, busInk)) graphics.fill(cx, cy, sx + CELL, cy + 1, ink);
+                    if (y > 0 && joinsInk(topology, definitions, menu.layer(), cell, cell - 16, busInk)) graphics.fill(cx, sy, cx + 1, cy, ink);
+                    if (y < 15 && joinsInk(topology, definitions, menu.layer(), cell, cell + 16, busInk)) graphics.fill(cx, cy, cx + 1, sy + CELL, ink);
                 }
                 if (PcbTopology.edgeCut(topology, menu.layer(), cell, 1)) graphics.fill(sx + CELL - 1, sy + CELL / 2 - 2, sx + CELL + 1, sy + CELL / 2 + 2, 0xFFE57C72);
                 if (PcbTopology.edgeCut(topology, menu.layer(), cell, 3)) graphics.fill(sx + CELL / 2 - 2, sy + CELL - 1, sx + CELL / 2 + 2, sy + CELL + 1, 0xFFE57C72);
@@ -784,8 +844,10 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                     if (contact < 0) continue;
                     int sx = leftPos + GRID_X + contact % PcbTopology.SIZE * CELL;
                     int sy = topPos + GRID_Y + contact / PcbTopology.SIZE * CELL;
+                    boolean busPin = PcbModules.get(definition).pinType(pin) == PcbModules.PinType.BUS;
+                    int contactValue = PcbTopology.get(topology, menu.layer(), contact);
                     boolean connected = !PcbTopology.cut(topology, contact)
-                            && PcbWiring.conductor(PcbTopology.get(topology, menu.layer(), contact));
+                            && (PcbWiring.conductor(contactValue) || busPin && contactValue == PcbTopology.BUS);
                     graphics.renderOutline(sx, sy, CELL, CELL, connected ? 0xFF79D878 : 0xFFE57C72);
                     if (CELL >= 12) graphics.drawString(font, PcbModules.get(definition).pinType(pin).symbol, sx + 2, sy + 2, 0xFFEDEDDD, false);
                 }
@@ -1105,6 +1167,9 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         if (kind == PcbCircuitDevice.Kind.CLOCK) partLabels[2] = "Питание ≥ 3 В";
         partLabels[1] = nominalInput.isVisible() ? PcbParameters.unit(PcbModules.ALL[menu.part()]) : partLabels[1];
         partLabels[2] = thresholdInput.isVisible() ? (PcbModules.ALL[menu.part()].kind().supply() ? "В~" : PcbParameters.amps(PcbModules.ALL[menu.part()]) ? "А" : "В") : partLabels[2];
+        if (nameInput.isVisible()) {
+            graphics.drawString(font, "Имя на шине", PALETTE_X + 94, SETTINGS_Y + SETTINGS_ROW * 3 + 3, 0xFFA4C1B2, false);
+        }
         for (int row = 0; row < partLabels.length; row++) {
             if (row == 1 && nominalInput.isVisible() || row == 2 && thresholdInput.isVisible()) {
                 graphics.drawString(font, partLabels[row], PALETTE_X + 72, SETTINGS_Y + 3 + row * SETTINGS_ROW, 0xFFE3E9DE, false);

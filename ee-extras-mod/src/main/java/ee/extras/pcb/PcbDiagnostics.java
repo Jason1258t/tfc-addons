@@ -27,9 +27,14 @@ final class PcbDiagnostics {
                 issues.add(new Issue(layer, cell, module.name() + ": неверный номинал или порог"));
             for (int pin = 0; pin < module.pins() && issues.size() < 256; pin++) {
                 int pad = PcbWiring.pinCell(index, definition, pin);
+                boolean busPin = module.pinType(pin) == PcbModules.PinType.BUS;
                 if (pad < 0) issues.add(new Issue(layer, cell, module.name() + ": вывод " + module.pinName(pin) + " за краем платы"));
-                else if (!PcbWiring.conductor(PcbTopology.get(topology, layer, pad % PcbTopology.CELLS)) || PcbTopology.cut(topology, pad % PcbTopology.CELLS))
-                    issues.add(new Issue(layer, pad % PcbTopology.CELLS, module.name() + ": не подключён вывод " + module.pinName(pin)));
+                else {
+                    int padValue = PcbTopology.get(topology, layer, pad % PcbTopology.CELLS);
+                    boolean linked = busPin ? padValue == PcbTopology.BUS : PcbWiring.conductor(padValue);
+                    if (!linked || PcbTopology.cut(topology, pad % PcbTopology.CELLS))
+                        issues.add(new Issue(layer, pad % PcbTopology.CELLS, module.name() + ": не подключён вывод " + module.pinName(pin)));
+                }
             }
         }
         for (int layer = 0; layer < PcbTopology.level(topology) && issues.size() < 256; layer++) {

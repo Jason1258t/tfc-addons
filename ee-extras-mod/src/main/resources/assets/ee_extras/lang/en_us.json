@@ -435,6 +435,21 @@
   "ee_extras.pcb.create_voltage": "PCB Adapter · Voltage (V)",
   "ee_extras.pcb.create_state": "PCB Adapter · State",
   "ee_extras.pcb.create_adapter": "Adapter %s",
-  "ee_extras.pcb.create_adapter_title": "Adapter number on the board"
-
+  "ee_extras.pcb.create_adapter_title": "Adapter number on the board",
+  "item.ee_extras.l3_cpu": "L3 CPU",
+  "item.ee_extras.l3_ram": "L3 RAM",
+  "item.ee_extras.l3_keyboard": "L3 Keyboard",
+  "item.ee_extras.l3_display": "L3 Display",
+  "item.ee_extras.l3_timer": "L3 Timer",
+  "item.ee_extras.l3_eeprom": "L3 EEPROM",
+  "ee_extras.pcb.tool.9": "L3 bus",
+  "ee_extras.pcb.bus.duplicate": "L3 bus: duplicate module name",
+  "ee_extras.pcb.bus.unnamed": "L3 bus: module name is not set",
+  "ee_extras.pcb.bus.off_bus": "L3 bus: module is not connected to the bus (pin B)",
+  "ee_extras.pcb.module.l3_cpu": "L3 CPU",
+  "ee_extras.pcb.module.l3_ram": "L3 RAM",
+  "ee_extras.pcb.module.l3_keyboard": "L3 Keyboard",
+  "ee_extras.pcb.module.l3_display": "L3 Display",
+  "ee_extras.pcb.module.l3_timer": "L3 Timer",
+  "ee_extras.pcb.module.l3_eeprom": "L3 EEPROM"
 }

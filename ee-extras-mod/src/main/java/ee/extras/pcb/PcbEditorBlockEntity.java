@@ -85,6 +85,24 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
         return true;
     }
 
+    /** Имя модуля на шине L3: пустое — сброс к имени по умолчанию. Дубликат проверяет вызывающая сторона. */
+    boolean renameModuleBus(int index, String name) {
+        int[] definitions = topology.getIntArray(PcbWiring.KEY);
+        if (index < 0 || index >= definitions.length || !PcbWiring.valid(definitions[index])) return false;
+        var module = PcbModules.get(definitions[index]);
+        if (module.busPin() < 0) return false;
+        String clean = name == null ? "" : name.trim();
+        if (clean.isEmpty()) {
+            PcbModuleBusNames.put(topology, index, "");
+            PcbModuleBusNames.ensure(topology, index);
+        } else {
+            if (!PcbModuleBusNames.valid(clean)) return false;
+            PcbModuleBusNames.put(topology, index, clean);
+        }
+        sync();
+        return true;
+    }
+
     boolean setParameters(int index, CompoundTag parameters) {
         int[] definitions = topology.getIntArray(PcbWiring.KEY);
         if (index < 0 || index >= definitions.length || !PcbWiring.valid(definitions[index])

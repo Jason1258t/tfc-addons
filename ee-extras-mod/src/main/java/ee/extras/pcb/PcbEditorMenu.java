@@ -43,6 +43,8 @@ public class PcbEditorMenu extends AbstractContainerMenu {
     static final int CUT_TOOL = 6;
     static final int MOVE_TOOL = 7;
     static final int EDGE_TOOL = 8;
+    static final int BUS_TOOL = 9;
+    static final String NAME_ERROR = "Имя модуля: латиница, цифры и _, до 24 символов";
     static final int EDGE = 3000;
     static final int PICK = 2000;
 
@@ -71,7 +73,8 @@ public class PcbEditorMenu extends AbstractContainerMenu {
             "Выводы должны быть на краю нижнего слоя", "Нужно компонентов: не менее 2",
             "Нужно компонентов: не менее 4", "Нужно компонентов: не менее 8",
             "Нужно не менее двух выводов на краю платы", "Пустой проект", "Есть обрыв или неподключённый вывод",
-            PcbWiring.ERROR, PcbBoardItem.EDITOR_ERROR, PcbAssembly.MISSING, PcbAssembly.RECOVERED, PcbAssembly.NO_RECOVERY, PcbFootprint.ERROR, PcbTopology.UNSUPPORTED, "Компоненты устанавливаются на слое 1", PcbParameters.ERROR, PcbRegion.ERROR
+            PcbWiring.ERROR, PcbBoardItem.EDITOR_ERROR, PcbAssembly.MISSING, PcbAssembly.RECOVERED, PcbAssembly.NO_RECOVERY, PcbFootprint.ERROR, PcbTopology.UNSUPPORTED, "Компоненты устанавливаются на слое 1", PcbParameters.ERROR, PcbRegion.ERROR,
+            PcbWiring.BUS_DUPLICATE, PcbWiring.BUS_UNNAMED, PcbWiring.BUS_OFF_BUS, NAME_ERROR
     };
 
     /** Клиентская фабрика MenuType. */
@@ -184,6 +187,42 @@ public class PcbEditorMenu extends AbstractContainerMenu {
         }
         draftNominal = module.resistanceSetting() ? packet.nominal() : Double.NaN;
         draftThreshold = module.thresholdSetting() ? packet.threshold() : Double.NaN;
+        status.set(0);
+        return true;
+    }
+
+    boolean selectedBusModule() {
+        return selected() >= 0 && PcbModules.ALL[part()].busPin() >= 0;
+    }
+
+    String moduleBusName() {
+        if (!selectedBusModule()) return "";
+        return PcbModuleBusNames.get(topology(), layer() * PcbTopology.CELLS + selected());
+    }
+
+    boolean applyModuleName(PcbEditorPackets.ModuleName packet) {
+        if (editor == null) return false;
+        var before = beginEdit();
+        boolean applied = applyModuleNameInternal(packet);
+        finishEdit(before);
+        return applied;
+    }
+
+    private boolean applyModuleNameInternal(PcbEditorPackets.ModuleName packet) {
+        if (editor == null || packet.container() != containerId || packet.anchor() != selected()
+                || packet.definition() != selectedDefinition() || packet.instance() != instanceId()
+                || editor.topology().getInt("Version") != PcbTopology.VERSION) return false;
+        int index = layer() * PcbTopology.CELLS + selected();
+        int[] definitions = editor.topology().getIntArray(PcbWiring.KEY);
+        if (index < 0 || index >= definitions.length || definitions[index] != packet.definition()) return false;
+        int busPin = PcbModules.get(packet.definition()).busPin();
+        if (busPin < 0) return false;
+        String name = packet.name().trim();
+        if (!name.isEmpty()) {
+            if (!PcbModuleBusNames.valid(name)) { status.set(statusCode(NAME_ERROR)); return false; }
+            if (PcbWiring.busNameTaken(editor.topology(), index, name)) { status.set(statusCode(PcbWiring.BUS_DUPLICATE)); return false; }
+        }
+        if (!editor.renameModuleBus(index, name)) { status.set(statusCode(PcbFootprint.ERROR)); return false; }
         status.set(0);
         return true;
     }
@@ -315,7 +354,7 @@ public class PcbEditorMenu extends AbstractContainerMenu {
             layer.set(Math.min(layer(), currentLevel - 1));
             if (!available(part())) part.set(0);
         }
-        if (id >= SELECT_TOOL && id <= SELECT_TOOL + EDGE_TOOL) {
+        if (id >= SELECT_TOOL && id <= SELECT_TOOL + BUS_TOOL) {
             moving.set(-1);
             selected.set(-1);
             tool.set(id - SELECT_TOOL);
@@ -372,6 +411,12 @@ public class PcbEditorMenu extends AbstractContainerMenu {
                 return true;
             }
             if (PcbTopology.cut(editor.topology(), id)) return false;
+            if (tool.get() == BUS_TOOL) {
+                int current = PcbTopology.get(editor.topology(), layer(), id);
+                editor.setCell(layer(), id, current == PcbTopology.BUS ? PcbTopology.EMPTY : PcbTopology.BUS);
+                status.set(0);
+                return true;
+            }
             if (tool.get() == 5) {
                 if (layer() != 0) { status.set(statusCode("Компоненты устанавливаются на слое 1")); return true; }
                 if (!available(part())) return false;
@@ -395,7 +440,7 @@ public class PcbEditorMenu extends AbstractContainerMenu {
         }
         int previousDefinition = selectedDefinition();
         switch (id) {
-            case TOOL -> tool.set((tool.get() + 1) % (EDGE_TOOL + 1));
+            case TOOL -> tool.set((tool.get() + 1) % (BUS_TOOL + 1));
             case PART -> {
                 draftNominal = draftThreshold = Double.NaN;
                 tool.set(5);

@@ -30,6 +30,16 @@ public final class PcbEditorPackets {
         @Override public Type<Region> type() { return TYPE; }
     }
 
+    /** Имя модуля на шине L3: пустая строка — вернуть имя по умолчанию. */
+    public record ModuleName(int container, int anchor, int definition, long instance, String name) implements CustomPacketPayload {
+        private static final Type<ModuleName> TYPE = new Type<>(EeExtras.rl("pcb_module_name"));
+        private static final StreamCodec<ByteBuf, ModuleName> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ModuleName::container, ByteBufCodecs.INT, ModuleName::anchor,
+                ByteBufCodecs.VAR_INT, ModuleName::definition, ByteBufCodecs.VAR_LONG, ModuleName::instance,
+                ByteBufCodecs.stringUtf8(64), ModuleName::name, ModuleName::new);
+        @Override public Type<ModuleName> type() { return TYPE; }
+    }
+
     public record Rename(int container,String name,String previous) implements CustomPacketPayload {
         private static final Type<Rename> TYPE=new Type<>(EeExtras.rl("pcb_rename"));
         private static final StreamCodec<ByteBuf,Rename> CODEC=StreamCodec.composite(ByteBufCodecs.VAR_INT,Rename::container,
@@ -53,6 +63,10 @@ public final class PcbEditorPackets {
         event.registrar("1").playToServer(Rename.TYPE,Rename.CODEC,(packet,context)->{
             var player=context.player();
             if(player.containerMenu instanceof PcbEditorMenu menu && menu.containerId==packet.container() && menu.stillValid(player))menu.renameProject(packet);
+        });
+        event.registrar("1").playToServer(ModuleName.TYPE,ModuleName.CODEC,(packet,context)->{
+            var player=context.player();
+            if(player.containerMenu instanceof PcbEditorMenu menu && menu.containerId==packet.container() && menu.stillValid(player))menu.applyModuleName(packet);
         });
         event.registrar("1").playToServer(Region.TYPE, Region.CODEC, (packet, context) -> {
             var player = context.player();

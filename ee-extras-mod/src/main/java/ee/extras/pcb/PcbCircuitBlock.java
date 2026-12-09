@@ -205,14 +205,15 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
         var device = DevicesSavedData.load(server).getDevice(pos, PcbCircuitDevice.class);
         int boardLevel = PcbBoardItem.level(stack);
         if (topology == null || device == null || boardLevel == 0) return;
-        var parts = PcbWiring.compile(topology);
-        if (parts == null) return;
+        var compiled = PcbWiring.compileAll(topology);
+        if (compiled.error() != null) return;
+        var parts = compiled.parts();
         entity.setBoard(stack);
         int[] contacts = entity.positionedContacts();
         if (contacts == null) {
-            device.setCircuit(parts, PcbCircuitDevice.Rating.values()[boardLevel - 1]);
+            device.setCircuit(parts, PcbCircuitDevice.Rating.values()[boardLevel - 1], compiled.bus());
         } else {
-            device.setCircuit(parts, PcbCircuitDevice.Rating.values()[boardLevel - 1], contacts.length);
+            device.setCircuit(parts, PcbCircuitDevice.Rating.values()[boardLevel - 1], contacts.length, compiled.bus());
             level.setBlock(pos, state.setValue(CUSTOM, true), Block.UPDATE_ALL);
             ensureNodesExist(server, pos, level.getBlockState(pos));
         }

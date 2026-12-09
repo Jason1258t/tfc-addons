@@ -60,6 +60,7 @@ final class PcbFootprint {
                     int other = owner(definitions, otherLayer, cell);
                     if (other >= 0 && other != ignored) return false;
                 }
+                // BUS (PcbTopology.BUS) тоже не EMPTY — модуль не может перекрыть шину L3.
                 if (PcbTopology.cut(tag, cell) || owner >= 0 && owner != ignored
                         || value != PcbTopology.EMPTY && !(ignored >= 0 && owner == ignored && value == PcbTopology.COMPONENT)) return false;
             }
@@ -168,6 +169,7 @@ final class PcbFootprint {
                 for (int x = 0; x < width(definition); x++) {
                     int index = i + y * PcbTopology.SIZE + x;
                     int cell = index % PcbTopology.CELLS;
+                    // Корпус не может накрывать BUS: эти ячейки не EMPTY.
                     if (occupied[cell] >= 0 || PcbTopology.cut(tag, cell)
                             || index != i && PcbTopology.get(tag, index / PcbTopology.CELLS, cell) != PcbTopology.EMPTY) return false;
                     occupied[cell] = i;

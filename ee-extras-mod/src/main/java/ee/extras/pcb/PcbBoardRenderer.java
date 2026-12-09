@@ -60,6 +60,7 @@ final class PcbBoardRenderer implements BlockEntityRenderer<PcbCircuitBlockEntit
             int color = burnt ? 0xFF2C2928 : switch (PcbTopology.get(topology, layer, cell)) {
                 case PcbTopology.TRACE -> 0xFFA16635;
                 case PcbTopology.VIA -> 0xFF8AA19A;
+                case PcbTopology.BUS -> 0xFFC49BDD;
                 default -> substrate;
             };
             painter.top(x0, z0, x1, z1, 1f / 16, substrate);
@@ -120,6 +121,7 @@ final class PcbBoardRenderer implements BlockEntityRenderer<PcbCircuitBlockEntit
     static boolean joins(CompoundTag topology, int[] definitions, int layer, int from, int to) {
         if (PcbTopology.cut(topology, to) || !PcbTopology.connected(topology, layer, from, to)) return false;
         int value = PcbTopology.get(topology, layer, to);
+        if (value == PcbTopology.BUS) return value == PcbTopology.get(topology, layer, from);
         if (PcbWiring.conductor(value)) return true;
         int index = PcbFootprint.owner(definitions, layer, to);
         if (index < 0) return false;

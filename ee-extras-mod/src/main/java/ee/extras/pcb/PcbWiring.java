@@ -16,8 +16,17 @@ final class PcbWiring {
     static final double[] VOLTS = {3, 5, 12, 24, 48, 96, 128, 230};
     static final Kind[] KINDS = Arrays.stream(PcbModules.ALL).map(PcbModules.Module::kind).toArray(Kind[]::new);
     static final String ERROR = "Проверьте выводы и контакты";
+    static final String BUS_DUPLICATE = "Шина L3: повторяется имя модуля";
+    static final String BUS_UNNAMED = "Шина L3: у модуля не задано имя";
+    static final String BUS_OFF_BUS = "Шина L3: модуль не подключён к шине (вывод Ш)";
     private static final int CELLS = PcbTopology.CELLS;
     private static final int SIZE = PcbTopology.SIZE;
+
+    /** Адрес модуля на шине L3: порядковый номер среди модулей одной сети шины (по номеру ячейки). */
+    record BusBinding(int moduleIndex, String name, int address) {}
+
+    /** Результат разбора платы: детали для EE-симуляции, адреса модулей на шине или текст ошибки. */
+    record Compiled(List<Part> parts, List<BusBinding> bus, String error) {}
 
     private PcbWiring() {}
 
@@ -55,11 +64,17 @@ final class PcbWiring {
     }
 
     static List<Part> compile(CompoundTag tag) {
-        if (tag.getInt("Version") != PcbTopology.VERSION || !PcbFootprint.validate(tag) || !PcbParameters.valid(tag)) return null;
+        Compiled result = compileAll(tag);
+        return result.error() == null ? result.parts() : null;
+    }
+
+    static Compiled compileAll(CompoundTag tag) {
+        if (tag.getInt("Version") != PcbTopology.VERSION || !PcbFootprint.validate(tag) || !PcbParameters.valid(tag))
+            return new Compiled(null, List.of(), ERROR);
         int[] definitions = Arrays.copyOf(tag.getIntArray(KEY), PcbTopology.MAX_LAYERS * CELLS);
         byte[] cells = tag.getByteArray("Cells");
         int size = PcbTopology.level(tag) * CELLS;
-        if (cells.length < size) return null;
+        if (cells.length < size) return new Compiled(null, List.of(), ERROR);
         int[] groups = new int[size];
         Arrays.fill(groups, -1);
         for (int i = 0; i < size; i++) {
@@ -77,6 +92,8 @@ final class PcbWiring {
                 }
             }
         }
+        // Сети шины L3: компоненты связности BUS-ячеек внутри слоя (переходы между слоями шине недоступны).
+        int[] busGroups = busGroups(tag);
         List<Part> parts = new ArrayList<>();
         int[] nodes = new int[size];
         Arrays.fill(nodes, -1);
@@ -84,14 +101,18 @@ final class PcbWiring {
         int terminals = 0;
         for (int i = 0; i < size; i++) {
             if (cells[i] != PcbTopology.TERMINAL) continue;
-            if ((!positioned && terminals == 4) || i >= CELLS || !edge(i)) return null;
+            if ((!positioned && terminals == 4) || i >= CELLS || !edge(i)) return new Compiled(null, List.of(), ERROR);
             int group = root(groups, i);
             if (nodes[group] < 0) nodes[group] = terminals;
             else parts.add(new Part(Kind.TRACE, nodes[group], terminals, 1, 0, 0, 1));
             terminals++;
         }
-        if (!positioned && terminals < 2) return null;
+        if (!positioned && terminals < 2) return new Compiled(null, List.of(), ERROR);
         int nextNode = positioned ? terminals : 4;
+        java.util.Map<Integer, Integer> busNodes = new java.util.HashMap<>();
+        int[] busNetwork = new int[size];
+        Arrays.fill(busNetwork, -1);
+        List<Integer> busComponents = new ArrayList<>();
         for (int i = 0; i < size; i++) {
             if (cells[i] != PcbTopology.COMPONENT) continue;
             int definition = definitions[i];
@@ -99,17 +120,31 @@ final class PcbWiring {
             int resistance = resistance(definition);
             int threshold = threshold(definition);
             if (!valid(definition))
-                return null;
+                return new Compiled(null, List.of(), ERROR);
             Kind kind = KINDS[type];
             var module = PcbModules.get(definition);
+            int busPin = module.busPin();
             int[] pins = new int[Math.max(4, module.pins())];
-            for (int pin = 0; pin < PcbModules.get(definition).pins(); pin++) {
+            for (int pin = 0; pin < module.pins(); pin++) {
                 int neighbor = pinCell(i, definition, pin);
-                if (neighbor < 0 || groups[neighbor] < 0) return null;
+                if (busPin >= 0 && pin == busPin) {
+                    if (neighbor < 0 || cells[neighbor] != PcbTopology.BUS) return new Compiled(null, List.of(), BUS_OFF_BUS);
+                    int net = root(busGroups, neighbor);
+                    Integer node = busNodes.get(net);
+                    if (node == null) {
+                        node = nextNode++;
+                        busNodes.put(net, node);
+                    }
+                    pins[pin] = node;
+                    busNetwork[i] = net;
+                    continue;
+                }
+                if (neighbor < 0 || groups[neighbor] < 0) return new Compiled(null, List.of(), ERROR);
                 int group = root(groups, neighbor);
                 if (nodes[group] < 0) nodes[group] = nextNode++;
                 pins[pin] = nodes[group];
             }
+            if (busPin >= 0) busComponents.add(i);
             var parameters = PcbParameters.get(tag, i);
             double nominal = PcbParameters.nominal(definition, parameters);
             double limit = PcbParameters.threshold(definition, parameters) * (PcbParameters.amps(module) ? 100 : 1);
@@ -130,6 +165,7 @@ final class PcbWiring {
                     default -> -1;
                 };
                 double ohms = module.timed() ? OHMS[resistance] : nominal;
+            if (busPin >= 0) ohms = 1e9; // OPEN: модуль L3 без электрики, ветка не потребляет ток
                 if (kind == Kind.COMPARATOR || kind == Kind.CLOCK || kind == Kind.CREATE_INTERFACE) {
                     a = pins[kind == Kind.COMPARATOR ? 3 : 2];
                     b = pins[kind == Kind.COMPARATOR ? 4 : 3];
@@ -144,17 +180,73 @@ final class PcbWiring {
                 if (PcbLogic.chip(kind)) { a=pins[module.pins()-2]; b=pins[module.pins()-1]; ohms=10000; }
                 Part part = new Part(kind, a, b, ohms, inputA, inputB,
                         module.timed() ? Math.round(nominal * 20) : limit, normallyClosed, i, type, alternate,(PcbLogic.chip(kind) || kind == Kind.CONNECTOR_8) ? java.util.Arrays.copyOf(pins,module.pins()) : new int[0]);
-                if (!part.valid() || parts.size() == 64) return null;
+                if (!part.valid() || parts.size() == 64) return new Compiled(null, List.of(), ERROR);
                 parts.add(part);
             }
         }
-        return parts.isEmpty() || parts.size() > 64 ? null : List.copyOf(parts);
+        List<BusBinding> bus = new ArrayList<>();
+        if (!busComponents.isEmpty()) {
+            java.util.Map<Integer, Integer> counters = new java.util.HashMap<>();
+            java.util.Map<Integer, java.util.Set<String>> seen = new java.util.HashMap<>();
+            for (int index : busComponents) {
+                int net = busNetwork[index];
+                String name = PcbModuleBusNames.get(tag, index);
+                if (name.isEmpty()) return new Compiled(null, List.of(), BUS_UNNAMED);
+                var names = seen.computeIfAbsent(net, key -> new java.util.HashSet<>());
+                if (!names.add(name)) return new Compiled(null, List.of(), BUS_DUPLICATE);
+                int address = counters.getOrDefault(net, 0);
+                counters.put(net, address + 1);
+                bus.add(new BusBinding(index, name, address));
+            }
+        }
+        return parts.isEmpty() || parts.size() > 64 ? new Compiled(null, List.of(), ERROR)
+                : new Compiled(List.copyOf(parts), List.copyOf(bus), null);
     }
 
     static int componentOrdinal(int[] definitions, int index) {
         int ordinal = 0;
         for (int i = 0; i < index; i++) if (definitions[i] != 0) ordinal += PcbModules.get(definitions[i]).sections();
         return ordinal;
+    }
+
+    private static int[] busGroups(CompoundTag tag) {
+        byte[] cells = tag.getByteArray("Cells");
+        int size = PcbTopology.level(tag) * CELLS;
+        if (cells.length < size) return null;
+        int[] busGroups = new int[size];
+        Arrays.fill(busGroups, -1);
+        for (int i = 0; i < size; i++) if (cells[i] == PcbTopology.BUS) busGroups[i] = i;
+        for (int i = 0; i < size; i++) {
+            if (busGroups[i] < 0) continue;
+            int x = i % SIZE;
+            int y = i % CELLS / SIZE;
+            if (x > 0 && busGroups[i - 1] >= 0 && PcbTopology.connected(tag, i / CELLS, i % CELLS, i % CELLS - 1)) join(busGroups, i, i - 1);
+            if (y > 0 && busGroups[i - SIZE] >= 0 && PcbTopology.connected(tag, i / CELLS, i % CELLS, i % CELLS - SIZE)) join(busGroups, i, i - SIZE);
+        }
+        return busGroups;
+    }
+
+    /** Занято ли имя другим модулем на той же сети шины (для проверки при переименовании). */
+    static boolean busNameTaken(CompoundTag tag, int index, String name) {
+        if (name.isEmpty()) return false;
+        int[] definitions = tag.getIntArray(KEY);
+        if (index < 0 || index >= definitions.length || !valid(definitions[index])) return false;
+        int busPin = PcbModules.get(definitions[index]).busPin();
+        if (busPin < 0) return false;
+        int pinCell = pinCell(index, definitions[index], busPin);
+        int[] groups = busGroups(tag);
+        if (groups == null || pinCell < 0 || pinCell >= groups.length || groups[pinCell] < 0) return false;
+        int net = root(groups, pinCell);
+        for (int i = 0; i < definitions.length; i++) {
+            if (i == index || definitions[i] == 0 || !valid(definitions[i])) continue;
+            int otherBus = PcbModules.get(definitions[i]).busPin();
+            if (otherBus < 0) continue;
+            int otherCell = pinCell(i, definitions[i], otherBus);
+            if (otherCell < 0 || otherCell >= groups.length || groups[otherCell] < 0) continue;
+            if (root(groups, otherCell) != net) continue;
+            if (name.equals(PcbModuleBusNames.get(tag, i))) return true;
+        }
+        return false;
     }
 
     static boolean conductor(int cell) {
