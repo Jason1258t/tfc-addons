@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Прогон плана на полном клиенте сборки (test1a, npm run client-stand): ./run.sh <план> [флаги client-stand run…]
+# Прогон плана на полном клиенте сборки (home-server, npm run client-stand): ./run.sh <план> [флаги client-stand run…]
 # План — plans/<план>.txt, длительность — строка «# settle: <с>». Итоги — строки «[STRESS]» в latest.log прогона.
 set -euo pipefail
 cd "$(dirname "$0")"
