@@ -1,0 +1,20 @@
+{
+  "type": "create:mechanical_crafting",
+  "pattern": ["ICI", "CAC", "ICI"],
+  "key": {
+    "I": {
+      "item": "ee_extras:silicon_wafer"
+    },
+    "C": {
+      "item": "ee_extras:connector"
+    },
+    "A": {
+      "item": "ee_extras:advanced_ic"
+    }
+  },
+  "result": {
+    "id": "ee_extras:pcb_ram",
+    "count": 1
+  },
+  "accept_mirrored": true
+}

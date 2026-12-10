@@ -153,6 +153,11 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private double measuredWatts;
     private Kind meterKind;
     private double meterValue;
+    /** Адресуемое ОЗУ модулей L3: ram[0..255] 16-битных знаковых слов по контракту шины. */
+    private volatile int[] ram = new int[256];
+    private volatile boolean ramPowered = false;
+    /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
+    private volatile int ramError = 0;
 
     public PcbCircuitDevice(Level level, BlockPos pos, DevicesSavedData devices, SimulatedDeviceType<?> type) {
         super(level, pos, devices, type);
@@ -274,6 +279,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         switches = 0;
         pressedComponents = 0;
         java.util.Arrays.fill(buttonExpiries, 0);
+        java.util.Arrays.fill(ram, 0);
+        ramPowered = false;
+        ramError = 0;
         this.rating = rating;
         circuit = new Circuit(parts, terminals);
         deviceSD.setDirty();
@@ -635,6 +643,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         overload = nextOverload;
         if (invalidBridge || maxVoltage > rating.volts + 1e-6 || maxInsulationVoltage > 480 + 1e-6 || overload >= OVERLOAD_TICKS) {
             burnt = true;
+            java.util.Arrays.fill(ram, 0);
+            ramPowered = false;
             deviceSD.setDirty();
             level.setBlockAndUpdate(pos, state.setValue(PcbCircuitBlock.BURNT, true)
                     .setValue(PcbCircuitBlock.LIT, false).setValue(PcbCircuitBlock.OUTPUT, 0));
@@ -677,7 +687,18 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 component++;
                 controlPositions[component] = positions[i];
             }
-            if (part.kind.busModule()) continue; // L3: пассивен, без электрики до отдельной задачи
+            if (part.kind.busModule()) {
+                // Нагрузка модулей L3 шины; ОЗУ стирается при потере питания.
+                if (part.kind == Kind.L3_RAM) {
+                    measuredWatts += 0.25;
+                    maxCurrent = Math.max(maxCurrent, 0.05);
+                    if (!ramPowered) {
+                        java.util.Arrays.fill(ram, 0);
+                        deviceSD.setDirty();
+                    }
+                }
+                continue;
+            }
             if (part.kind == Kind.BUTTON && (pressed || (pressedComponents & (1L << i)) != 0)
                     || part.kind == Kind.THREE_POSITION_SWITCH && positions[i] != 50
                     || part.kind == Kind.SWITCH && (switched != ((switches & (1L << i)) != 0)))
@@ -848,6 +869,51 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         return meterValue;
     }
 
+    /** Код последней ошибки шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
+    int ramError() { return ramError; }
+
+    /** Читает слово из ОЗУ модуля L3 по адресу на шине. Возвращает int16-значение или отрицательный код ошибки. */
+    int ramRead(int moduleAddress, int wordAddress) {
+        Integer moduleIndex = ramModuleIndex(moduleAddress);
+        if (moduleIndex == null) { ramError = 1; return -1; }
+        if (wordAddress < 0 || wordAddress > 255) { ramError = 2; return -2; }
+        ramError = 0;
+        return toInt16(ram[wordAddress]);
+    }
+
+    /** Пишет слово в ОЗУ модуля L3 по адресу на шине. Значение оборачивается по int16. */
+    void ramWrite(int moduleAddress, int wordAddress, int value) {
+        Integer moduleIndex = ramModuleIndex(moduleAddress);
+        if (moduleIndex == null) { ramError = 1; return; }
+        if (wordAddress < 0 || wordAddress > 255) { ramError = 2; return; }
+        ramError = 0;
+        ram[wordAddress] = toInt16(value);
+    }
+
+    /** Индекс модуля ОЗУ с заданным адресом на шине, или null, если такого модуля нет. */
+    private Integer ramModuleIndex(int moduleAddress) {
+        for (PcbWiring.BusBinding binding : busBindings) {
+            if (binding.address() == moduleAddress && isRamModule(binding.moduleIndex())) return binding.moduleIndex();
+        }
+        return null;
+    }
+
+    private boolean isRamModule(int moduleIndex) {
+        return moduleIndex >= 0 && moduleIndex < circuit.parts.size()
+                && circuit.parts.get(moduleIndex).kind == Kind.L3_RAM;
+    }
+
+    private static int toInt16(int value) {
+        value &= 0xFFFF;
+        return value > 32767 ? value - 65536 : value;
+    }
+
+    void setRamPowered(boolean powered) {
+        ramPowered = powered;
+    }
+
+    boolean ramPowered() { return ramPowered; }
+
     PcbCreateInterface createInterface(int ordinal) {
         if (burnt || ordinal < 0) return null;
         for (PcbCreateInterface adapter : createInterfaces) {
@@ -875,6 +941,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         int[] savedWords=tag.getIntArray("LogicWords"), savedInputs=tag.getIntArray("LogicInputs");
         for (int i=0;i<Math.min(savedWords.length,MAX_PARTS);i++) logicWords[i]=savedWords[i]&15;
         for (int i=0;i<Math.min(savedInputs.length,MAX_PARTS);i++) logicInputs[i]=savedInputs[i]&31;
+        var savedRam = tag.getIntArray("Ram");
+        for (int i = 0; i < Math.min(savedRam.length, ram.length); i++) ram[i] = toInt16(savedRam[i]);
+        ramPowered = tag.getBoolean("RamPowered");
+        ramError = tag.getInt("RamError");
         windingHigh = tag.getLong("WindingHigh");
         pausedClocks = tag.getLong("PausedClocks");
         positions = defaultPositions();
@@ -967,6 +1037,11 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         tag.putLongArray("TimerDue", timerDue);
         tag.putLong("WindingHigh", windingHigh);
         tag.putIntArray("LogicWords",logicWords); tag.putIntArray("LogicInputs",logicInputs);
+        var ramTag = new int[ram.length];
+        for (int i = 0; i < ram.length; i++) ramTag[i] = ram[i];
+        tag.putIntArray("Ram", ramTag);
+        tag.putBoolean("RamPowered", ramPowered);
+        tag.putInt("RamError", ramError);
         tag.putLong("PausedClocks", pausedClocks);
         tag.putIntArray("Positions", positions);
         tag.putBoolean("Switch", switched);
