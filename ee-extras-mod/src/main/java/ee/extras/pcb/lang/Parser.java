@@ -55,7 +55,7 @@ public final class Parser {
         return size;
     }
 
-    private static int estimateStmt(Stmt stmt) {
+    static int estimateStmt(Stmt stmt) {
         int s = 1;
         if (stmt instanceof If iff) {
             s += estimateExpr(iff.condition);
