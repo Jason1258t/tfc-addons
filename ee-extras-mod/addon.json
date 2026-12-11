@@ -1,7 +1,7 @@
 {
   "id": "ee_extras",
   "name": "EE Extras — электрика для Electro Energetics",
-  "version": "2.30.1",
+  "version": "2.30.0",
   "jar": "ee-extras-2.30.0.jar",
   "sha256": "1c5523c2e7a2d0dc28b1b76edbe6c37e4114561f89cb303c17907ea574315462",
   "order": 10,
