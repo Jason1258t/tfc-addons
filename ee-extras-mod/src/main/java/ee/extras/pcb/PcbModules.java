@@ -104,7 +104,8 @@ final class PcbModules {
                 case RESISTOR, RHEOSTAT, CAPACITOR, FUSE -> "Пассивные";
                 case ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR -> "Питание";
                 case MECHANICAL_TIMER, CLOCK -> "Время";
-                case TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR -> "Датчики";
+                case TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR,
+                     L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR -> "Датчики";
                 case COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, LOGIC_GATES -> "Логика";
                 default -> "Коммутация";
             };
@@ -180,7 +181,10 @@ final class PcbModules {
             new Module(Kind.L3_TIMER, "Таймер L3", "clock", 2, 3, 3),
             new Module(Kind.L3_EEPROM, "НЗ-память", "flip_flop", 3, 2, 3),
             new Module(Kind.L3_BUTTON, "Адресуемая кнопка L3", "l3_button", 2, 2, 3),
-            new Module(Kind.L3_KNOB, "Адресуемый ползунок L3", "l3_knob", 2, 4, 3)
+            new Module(Kind.L3_KNOB, "Адресуемый ползунок L3", "l3_knob", 2, 4, 3),
+            new Module(Kind.L3_TEMPERATURE_SENSOR, "Адресуемый термодатчик L3", "l3_temperature_sensor", 2, 2, 3),
+            new Module(Kind.L3_LIGHT_SENSOR, "Адресуемый датчик освещения L3", "l3_light_sensor", 2, 2, 3),
+            new Module(Kind.L3_ROTATION_SENSOR, "Адресуемый датчик вращения L3", "l3_rotation_sensor", 2, 2, 3)
     };
 
     private PcbModules() {}

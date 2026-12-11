@@ -3034,6 +3034,36 @@
           "expect": ["PCB_LIFECYCLE_OK"]
         }
       ]
+    },
+    "pcb-l3-sensor-l3": {
+      "note": "Адресуемые датчики L3 — чтение .value 0..1000 через шину, только чтение, потеря питания/save/unload/cold",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 23 -60 27 -60",
+            "sleep 5",
+            "pcbl3sensor build light",
+            "pcbl3sensor write",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": ["Адресуемый датчик L3", "Запись в .value отклонена"],
+          "save": true
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "save",
+          "cmd": ["sleep 15", "pcbl3sensor write"],
+          "failFast": true,
+          "expect": ["Запись в .value отклонена"]
+        }
+      ]
     }
   }
 }

@@ -444,6 +444,9 @@
   "item.ee_extras.l3_eeprom": "L3 EEPROM",
   "item.ee_extras.pcb_l3_button": "Addressable L3 Button",
   "item.ee_extras.pcb_l3_knob": "Addressable L3 Knob",
+  "item.ee_extras.pcb_l3_temperature_sensor": "Addressable L3 Temperature Sensor",
+  "item.ee_extras.pcb_l3_light_sensor": "Addressable L3 Light Sensor",
+  "item.ee_extras.pcb_l3_rotation_sensor": "Addressable L3 Rotation Sensor",
   "ee_extras.pcb.tool.9": "L3 bus",
   "ee_extras.pcb.bus.duplicate": "L3 bus: duplicate module name",
   "ee_extras.pcb.bus.unnamed": "L3 bus: module name is not set",
@@ -455,5 +458,8 @@
   "ee_extras.pcb.module.l3_timer": "L3 Timer",
   "ee_extras.pcb.module.l3_eeprom": "L3 EEPROM",
   "ee_extras.pcb.module.l3_button": "Addressable L3 Button",
-  "ee_extras.pcb.module.l3_knob": "Addressable L3 Knob"
+  "ee_extras.pcb.module.l3_knob": "Addressable L3 Knob",
+  "ee_extras.pcb.module.l3_temperature_sensor": "Addressable L3 Temperature Sensor",
+  "ee_extras.pcb.module.l3_light_sensor": "Addressable L3 Light Sensor",
+  "ee_extras.pcb.module.l3_rotation_sensor": "Addressable L3 Rotation Sensor"
 }

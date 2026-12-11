@@ -1270,6 +1270,48 @@
       }
     },
     {
+      "id": "ee_extras:pcb_l3_temperature_sensor",
+      "name": "Адресуемый термодатчик L3",
+      "image": "pcb_l3_temperature_sensor.png",
+      "recipe": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          { "item": "ee_extras:copper_foil" },
+          { "item": "ee_extras:silicon_wafer" },
+          { "item": "minecraft:redstone" },
+          { "item": "ee_extras:l3_board_blank" }
+        ]
+      }
+    },
+    {
+      "id": "ee_extras:pcb_l3_light_sensor",
+      "name": "Адресуемый датчик освещения L3",
+      "image": "pcb_l3_light_sensor.png",
+      "recipe": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          { "item": "ee_extras:copper_foil" },
+          { "item": "ee_extras:silicon_wafer" },
+          { "item": "minecraft:redstone" },
+          { "item": "ee_extras:l3_board_blank" }
+        ]
+      }
+    },
+    {
+      "id": "ee_extras:pcb_l3_rotation_sensor",
+      "name": "Адресуемый датчик вращения L3",
+      "image": "pcb_l3_rotation_sensor.png",
+      "recipe": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          { "item": "ee_extras:copper_foil" },
+          { "item": "ee_extras:silicon_wafer" },
+          { "item": "minecraft:redstone" },
+          { "item": "ee_extras:l3_board_blank" }
+        ]
+      }
+    },
+    {
       "id": "ee_extras:pcb_switch_cap",
       "name": "Накладка переключателя платы",
       "image": "pcb_switch_cap.png",

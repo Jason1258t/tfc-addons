@@ -71,6 +71,9 @@ final class PcbSensor {
         return new PcbBridgeRectifier.Measurement(watts,Double.isFinite(watts)&&Double.isFinite(supplyRms)&&Double.isFinite(outputRms)?Math.max(supplyRms,outputRms):Double.POSITIVE_INFINITY,amps);
     }
     void write(CompoundTag t){t.putDouble("SupplyRms",supplyRms);t.putDouble("OutputRms",outputRms);t.putDouble("InputWatts",inputWatts);t.putDouble("OutputWatts",outputWatts);t.putDouble("Reading",reading);t.putDouble("Fraction",fraction);t.putDouble("Supply",supply);t.putDouble("Output",output);t.putDouble("Watts",watts);t.putDouble("Amps",amps);t.putBoolean("Powered",powered);t.putString("Source",source);t.putDouble("OutputResistance",DRIVER+upper*lower/(upper+lower));}
+    /** Значение для шины L3: нормализованное измерение 0..1000, только чтение. */
+    int busValue() { return (int)Math.clamp(fraction * 1000, 0, 1000); }
+    boolean isPowered() { return powered; }
     String status(){
         String target=source.equals("воздух TFC")?"воздух":source.equals("блок за платой")?"блок":"нет данных";
         String label=rotation?String.format(java.util.Locale.ROOT,"Вращение %+.1f об/мин (%s)",reading,source):temperature?String.format(java.util.Locale.ROOT,"Темп. %.1f°C (%s)",reading,target):"Свет "+Math.round(reading)+"/15";

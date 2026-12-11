@@ -196,6 +196,9 @@ public static final DeferredItem<Item> DECODER = item("pcb_decoder", 16);
     public static final DeferredItem<Item> L3_EEPROM_ITEM = item("l3_eeprom", 16);
     public static final DeferredItem<Item> L3_BUTTON_ITEM = item("pcb_l3_button", 16);
     public static final DeferredItem<Item> L3_KNOB_ITEM = item("pcb_l3_knob", 16);
+    public static final DeferredItem<Item> L3_TEMPERATURE_SENSOR_ITEM = item("pcb_l3_temperature_sensor", 16);
+    public static final DeferredItem<Item> L3_LIGHT_SENSOR_ITEM = item("pcb_l3_light_sensor", 16);
+    public static final DeferredItem<Item> L3_ROTATION_SENSOR_ITEM = item("pcb_l3_rotation_sensor", 16);
     public static final DeferredItem<Item> POWER_SUPPLY = item("power_supply", 16);
     public static final DeferredItem<Item> BATTERY_MODULE = item("battery_module", 16);
     public static final DeferredItem<Item> MAGNETIC_DISK_MEDIUM = item("magnetic_disk_medium", 32);
@@ -210,7 +213,7 @@ public static final DeferredItem<Item> DECODER = item("pcb_decoder", 16);
             POCKET_INPUT, DISPLAY_DRIVER, ADVANCED_DISPLAY_DRIVER, DISPLAY_CRT, DISPLAY_ADVANCED, POCKET_DISPLAY, POCKET_COLOR_DISPLAY, ANTENNA,
             NETWORK_PORT, COMPUTER_CASE, ADVANCED_COMPUTER_CASE, POCKET_CASE, PERIPHERAL_CASE, SMALL_MOTOR,
             PRECISION_ACTUATOR, STORAGE_BAY, ROBOT_CHASSIS, DISK_TRANSPORT, PRINT_MECHANISM, NETWORK_TRANSCEIVER,
-            ENDER_TRANSCEIVER, SPEAKER_DRIVER, AUDIO_AMPLIFIER, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, VOLTAGE_REGULATOR, BRIDGE_RECTIFIER, STEP_UP_TRANSFORMER, ONBOARD_TRANSFORMER, POWER_SUPPLY, BATTERY_MODULE, MAGNETIC_DISK_MEDIUM, L3_CPU_ITEM, L3_RAM_ITEM, L3_KEYBOARD_ITEM, L3_DISPLAY_ITEM, L3_TIMER_ITEM, L3_EEPROM_ITEM, L3_BUTTON_ITEM, L3_KNOB_ITEM);
+            ENDER_TRANSCEIVER, SPEAKER_DRIVER, AUDIO_AMPLIFIER, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, VOLTAGE_REGULATOR, BRIDGE_RECTIFIER, STEP_UP_TRANSFORMER, ONBOARD_TRANSFORMER, POWER_SUPPLY, BATTERY_MODULE, MAGNETIC_DISK_MEDIUM, L3_CPU_ITEM, L3_RAM_ITEM, L3_KEYBOARD_ITEM, L3_DISPLAY_ITEM, L3_TIMER_ITEM, L3_EEPROM_ITEM, L3_BUTTON_ITEM, L3_KNOB_ITEM, L3_TEMPERATURE_SENSOR_ITEM, L3_LIGHT_SENSOR_ITEM, L3_ROTATION_SENSOR_ITEM);
 
     public static final DeferredHolder<SimulatedDeviceType<?>, SimulatedDeviceType<PcbCircuitDevice>> CIRCUIT_DEVICE =
             EeExtras.DEVICES.register("pcb_circuit", () -> new SimulatedDeviceType<>(

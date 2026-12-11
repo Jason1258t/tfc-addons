@@ -172,6 +172,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private volatile boolean ramPowered = false;
     /** Нажатие адресуемой кнопки L3 по индексу модуля: читается в текущем тике. */
     private volatile boolean[] l3ButtonPressed = new boolean[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    /** Последнее измеренное значение адресуемого датчика L3 по индексу модуля: 0..1000, только чтение. */
+    private volatile int[] l3SensorValue = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
     private volatile int ramError = 0;
 
@@ -182,13 +184,15 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     public enum Kind {
         TRACE, RESISTOR, RELAY, BUTTON, SWITCH, LAMP, REDSTONE_IN, REDSTONE_OUT,
-        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB;
+        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB, L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR;
 
-        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB; }
+        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB || this == L3_TEMPERATURE_SENSOR || this == L3_LIGHT_SENSOR || this == L3_ROTATION_SENSOR; }
 
         boolean potentiometer() { return this == POTENTIOMETER || this == ROTARY_KNOB; }
 
-        boolean sensor() { return this == TEMPERATURE_SENSOR || this == LIGHT_SENSOR || this == ROTATION_SENSOR; }
+        boolean l3Sensor() { return this == L3_TEMPERATURE_SENSOR || this == L3_LIGHT_SENSOR || this == L3_ROTATION_SENSOR; }
+
+        boolean sensor() { return this == TEMPERATURE_SENSOR || this == LIGHT_SENSOR || this == ROTATION_SENSOR || l3Sensor(); }
 
         boolean supply() { return this == ONBOARD_TRANSFORMER; }
 
@@ -296,6 +300,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         pressedComponents = 0;
         java.util.Arrays.fill(buttonExpiries, 0);
         java.util.Arrays.fill(l3ButtonPressed, false);
+        java.util.Arrays.fill(l3SensorValue, 0);
         java.util.Arrays.fill(ram, 0);
         ramPowered = false;
         ramError = 0;
@@ -423,7 +428,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (part.kind.sensor()) { sensors[i].preTick(collector,part); continue; }
             if (part.kind == Kind.VOLTAGE_REGULATOR) { regulators[i].preTick(collector,part); continue; }
             if (part.kind == Kind.BRIDGE_RECTIFIER) { bridges[i].preTick(collector,part); continue; }
-            if (part.kind.busModule()) continue; // L3: пассивен, без электрики до отдельной задачи
+            if (part.kind.busModule() && !part.kind.l3Sensor()) continue; // L3: пассивен, без электрики до отдельной задачи; датчики L3 измеряют реальное значение
             int branch = MAX_NODES + i;
             double sense = senseResistance(part);
             int returnNode = part.kind.potentiometer() ? part.coilA : part.b;
@@ -545,7 +550,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         long nextFuses = blownFuses;
         for (int i = 0; i < current.parts.size(); i++) {
             Part part = current.parts.get(i);
-            if (part.kind.busModule()) continue; // L3: пассивен, без электрики до отдельной задачи
+            if (part.kind.busModule() && !part.kind.l3Sensor()) continue; // L3: пассивен, без электрики до отдельной задачи; датчики L3 измеряют реальное значение
             if (part.kind.supply()) {
                 onboardPower.postTick(results, part);
                 deviceSD.setDirty();
@@ -576,7 +581,14 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             }
             if (part.kind == Kind.OPTOCOUPLER) { var m=optos[i].measure(results,part); watts+=m.watts(); maxVoltage=Math.max(maxVoltage,m.volts()); maxCurrent=Math.max(maxCurrent,m.amps()); deviceSD.setDirty(); continue; }
             if (part.kind.sensor()) {
-                var m=sensors[i].measure(results,part); watts+=m.watts(); maxVoltage=Math.max(maxVoltage,m.volts()); maxCurrent=Math.max(maxCurrent,m.amps()); deviceSD.setDirty(); continue;
+                var m=sensors[i].measure(results,part); watts+=m.watts(); maxVoltage=Math.max(maxVoltage,m.volts()); maxCurrent=Math.max(maxCurrent,m.amps()); deviceSD.setDirty();
+                if (part.kind.l3Sensor()) {
+                    // Адресуемый датчик L3 — потребитель питания на шине; измеренное значение сохраняется для чтения по шине (.value).
+                    watts += 0.1;
+                    maxCurrent = Math.max(maxCurrent, 0.02);
+                    l3SensorValue[part.moduleIndex] = sensors[i].busValue();
+                }
+                continue;
             }
             if (part.kind == Kind.BRIDGE_RECTIFIER || part.kind == Kind.VOLTAGE_REGULATOR) {
                 var measurement=part.kind == Kind.BRIDGE_RECTIFIER ? bridges[i].measure(results,part) : regulators[i].measure(results,part);
@@ -947,6 +959,27 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     if (mi >= 0 && mi < positions.length && mi < circuit.parts.size()
                             && circuit.parts.get(mi).kind == Kind.L3_KNOB) {
                         return positions[mi]; // 0..1000, read-only
+                    }
+                }
+            }
+            return 0;
+        }
+        // Адресуемые датчики L3: .value — только чтение, 0..1000, реальное измерение.
+        if (("temperature".equals(module) || "light".equals(module) || "rotation".equals(module)) && "value".equals(reg)) {
+            Kind kind = switch (module) {
+                case "temperature" -> Kind.L3_TEMPERATURE_SENSOR;
+                case "light" -> Kind.L3_LIGHT_SENSOR;
+                case "rotation" -> Kind.L3_ROTATION_SENSOR;
+                default -> null;
+            };
+            if (kind != null) {
+                for (PcbWiring.BusBinding b : busBindings) {
+                    if (b.name().equals(module)) {
+                        int mi = b.moduleIndex();
+                        if (mi >= 0 && mi < l3SensorValue.length && mi < circuit.parts.size()
+                                && circuit.parts.get(mi).kind == kind) {
+                            return l3SensorValue[mi];
+                        }
                     }
                 }
             }

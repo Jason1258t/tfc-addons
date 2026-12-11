@@ -48,6 +48,9 @@ final class PcbModuleBusNames {
             case L3_EEPROM -> "eeprom";
             case L3_BUTTON -> "btn";
             case L3_KNOB -> "knob";
+            case L3_TEMPERATURE_SENSOR -> "temperature";
+            case L3_LIGHT_SENSOR -> "light";
+            case L3_ROTATION_SENSOR -> "rotation";
             default -> "mod";
         };
     }
