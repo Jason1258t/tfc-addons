@@ -455,5 +455,7 @@
   "item.ee_extras.pcb_l3_button": "Адресуемая кнопка L3",
   "ee_extras.pcb.module.l3_button": "Адресуемая кнопка L3",
   "item.ee_extras.pcb_l3_knob": "Адресуемый ползунок L3",
-  "ee_extras.pcb.module.l3_knob": "Адресуемый ползунок L3"
+  "ee_extras.pcb.module.l3_knob": "Адресуемый ползунок L3",
+  "item.ee_extras.pcb_l3_strip": "Адресуемая полоса L3",
+  "ee_extras.pcb.module.l3_strip": "Адресуемая полоса L3"
 }

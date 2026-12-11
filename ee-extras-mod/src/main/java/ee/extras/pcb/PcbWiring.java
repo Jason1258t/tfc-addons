@@ -149,8 +149,10 @@ final class PcbWiring {
             double nominal = PcbParameters.nominal(definition, parameters);
             double limit = PcbParameters.threshold(definition, parameters) * (PcbParameters.amps(module) ? 100 : 1);
             boolean normallyClosed = false;
-            for (int section = 0; section < module.sections(); section++) {
-                int first = kind == Kind.SEVEN_SEGMENT ? section : module.sections() > 1 ? section * 2 : 0;
+            // Адресуемая полоса L3 — один электротехнический узел (Ш/П/З), её 5 секций управляются программно.
+            int sectionCount = kind == Kind.L3_STRIP ? 1 : module.sections();
+            for (int section = 0; section < sectionCount; section++) {
+                int first = kind == Kind.SEVEN_SEGMENT ? section : module.sections() > 1 && kind != Kind.L3_STRIP ? section * 2 : 0;
                 int a = pins[first], b = pins[kind == Kind.SEVEN_SEGMENT ? 7 : first + 1];
                 int inputA = module.sections() > 1 ? 0 : pins[2];
                 int inputB = module.sections() > 1 ? 0 : switch (kind) {

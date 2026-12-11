@@ -98,7 +98,7 @@ final class PcbModules {
             return switch (kind) {
                 case L3_CPU, L3_RAM, L3_EEPROM -> "Вычисления";
                 case L3_KEYBOARD, L3_TIMER, L3_BUTTON, L3_KNOB -> "Управление";
-                case L3_DISPLAY -> "Индикация";
+                case L3_DISPLAY, L3_STRIP -> "Индикация";
                 case BUTTON, SWITCH, THREE_POSITION_SWITCH, REDSTONE_IN, POTENTIOMETER, ROTARY_KNOB -> "Управление";
                 case CREATE_INTERFACE, SEVEN_SEGMENT, BUZZER, LAMP, LED, LED_PANEL, LED_STRIP, REDSTONE_OUT, VOLTMETER, AMMETER -> "Индикация";
                 case RESISTOR, RHEOSTAT, CAPACITOR, FUSE -> "Пассивные";
@@ -180,7 +180,8 @@ final class PcbModules {
             new Module(Kind.L3_TIMER, "Таймер L3", "clock", 2, 3, 3),
             new Module(Kind.L3_EEPROM, "НЗ-память", "flip_flop", 3, 2, 3),
             new Module(Kind.L3_BUTTON, "Адресуемая кнопка L3", "l3_button", 2, 2, 3),
-            new Module(Kind.L3_KNOB, "Адресуемый ползунок L3", "l3_knob", 2, 4, 3)
+            new Module(Kind.L3_KNOB, "Адресуемый ползунок L3", "l3_knob", 2, 4, 3),
+            new Module(Kind.L3_STRIP, "Адресуемая полоса L3", "l3_strip", 2, 5, 3, 5)
     };
 
     private PcbModules() {}

@@ -35,6 +35,8 @@ final class PcbPartModels {
         event.register(id("light_segment_glow"));
         event.register(id("led_panel_on"));
         event.register(id("led_strip_segment_on"));
+        event.register(id("l3_strip"));
+        event.register(id("l3_strip_segment_on"));
         event.register(id("button_on"));
         event.register(id("l3_button_on"));
         event.register(id("switch_on"));
@@ -78,7 +80,7 @@ final class PcbPartModels {
         }
         if (module.sections() > 1) {
             boolean seven=module.kind() == PcbCircuitDevice.Kind.SEVEN_SEGMENT;
-            var segment = minecraft.getModelManager().getModel(id("led_strip_segment_on"));
+            var segment = minecraft.getModelManager().getModel(id(module.kind() == PcbCircuitDevice.Kind.L3_STRIP ? "l3_strip_segment_on" : "led_strip_segment_on"));
             for (int section = 0; section < module.sections(); section++) {
                 if ((sections & (1L << section)) == 0) continue;
                 poses.pushPose();

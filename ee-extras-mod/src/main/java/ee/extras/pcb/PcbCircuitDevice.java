@@ -162,6 +162,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private volatile boolean[] l3ButtonPressed = new boolean[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
     private volatile int ramError = 0;
+    /** Значения секций адресуемой полосы L3 по модулю: strip[0..4], 0 — выключена, 1..1000 — уровень яркости. */
+    private volatile int[][] l3Strip = new int[MAX_PARTS][STRIP_SECTIONS];
+    /** Число секций у адресуемой полосы 2×5. */
+    static final int STRIP_SECTIONS = 5;
+    /** Код последней ошибки шины полосы: 0 — ок, 1 — модуль не найден/не полоса, 2 — секция вне 0..4. */
+    private volatile int stripError = 0;
 
     public PcbCircuitDevice(Level level, BlockPos pos, DevicesSavedData devices, SimulatedDeviceType<?> type) {
         super(level, pos, devices, type);
@@ -170,9 +176,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     public enum Kind {
         TRACE, RESISTOR, RELAY, BUTTON, SWITCH, LAMP, REDSTONE_IN, REDSTONE_OUT,
-        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB;
+        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB, L3_STRIP;
 
-        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB; }
+        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB || this == L3_STRIP; }
 
         boolean potentiometer() { return this == POTENTIOMETER || this == ROTARY_KNOB; }
 
@@ -180,7 +186,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
         boolean supply() { return this == ONBOARD_TRANSFORMER; }
 
-        boolean led() { return this == LED || this == LED_PANEL || this == LED_STRIP || this == SEVEN_SEGMENT; }
+        boolean led() { return this == LED || this == LED_PANEL || this == LED_STRIP || this == SEVEN_SEGMENT || this == L3_STRIP; }
 
         boolean controlled() {
             return this == RELAY || this == TRANSISTOR;
@@ -287,6 +293,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         java.util.Arrays.fill(ram, 0);
         ramPowered = false;
         ramError = 0;
+        for (int i = 0; i < l3Strip.length; i++) java.util.Arrays.fill(l3Strip[i], 0);
+        stripError = 0;
         this.rating = rating;
         circuit = new Circuit(parts, terminals);
         rebuildCpus(parts);
@@ -734,6 +742,25 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     controlStates |= 1L << component;
                     deviceSD.setDirty();
                 }
+                if (part.kind == Kind.L3_STRIP) {
+                    // Адресуемая полоса L3: нагрузка зависит от зажжённых секций, каждая секция горит独立.
+                    int mi = part.moduleIndex;
+                    int[] vals = l3Strip[mi];
+                    int litCount = 0;
+                    for (int s = 0; s < STRIP_SECTIONS; s++) {
+                        if (vals[s] > 0) {
+                            litCount++;
+                            litIndicators |= 1L << (component + s);
+                        }
+                    }
+                    watts += 0.05 * litCount;
+                    maxCurrent = Math.max(maxCurrent, 0.01 * litCount);
+                    if (!powered) {
+                        // Безопасное выключение без питания: все секции гаснут.
+                        if (litCount > 0) { java.util.Arrays.fill(vals, 0); deviceSD.setDirty(); }
+                    }
+                    if (litCount > 0) controlStates |= 1L << component;
+                }
                 continue;
             }
             if (part.kind == Kind.BUTTON && (pressed || (pressedComponents & (1L << i)) != 0)
@@ -940,11 +967,45 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             }
             return 0;
         }
+        if ("strip".equals(module)) {
+            // strip[i] — значение секции i (0..4), 0 — выключена, 1..1000 — яркость.
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (b.name().equals("strip")) {
+                    int mi = b.moduleIndex();
+                    if (mi >= 0 && mi < l3Strip.length && mi < circuit.parts.size()
+                            && circuit.parts.get(mi).kind == Kind.L3_STRIP) {
+                        if (reg == null) {
+                            if (index < 0 || index >= STRIP_SECTIONS) { stripError = 2; return -2; }
+                            stripError = 0;
+                            return l3Strip[mi][index];
+                        }
+                    }
+                }
+            }
+            stripError = 1;
+            return -1;
+        }
         return 0;
     }
 
     /** Запись в шинный регистр модуля через busBindings (для HostApi CPU). */
     void writeBusReg(int moduleIndex, String module, String reg, int index, int value) {
+        if ("strip".equals(module)) {
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (b.name().equals("strip")) {
+                    int mi = b.moduleIndex();
+                    if (mi >= 0 && mi < l3Strip.length && mi < circuit.parts.size()
+                            && circuit.parts.get(mi).kind == Kind.L3_STRIP && reg == null) {
+                        if (index < 0 || index >= STRIP_SECTIONS) { stripError = 2; return; }
+                        stripError = 0;
+                        l3Strip[mi][index] = Math.clamp(value, 0, 1000);
+                        deviceSD.setDirty();
+                        return;
+                    }
+                }
+            }
+            stripError = 1;
+        }
     }
 
     /** Сохранить состояние всех процессоров L3 в NBT платы. */
@@ -1066,6 +1127,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         for (int i = 0; i < Math.min(savedRam.length, ram.length); i++) ram[i] = toInt16(savedRam[i]);
         ramPowered = tag.getBoolean("RamPowered");
         ramError = tag.getInt("RamError");
+        var savedStrip = tag.getIntArray("L3Strip");
+        int stripLen = Math.min(savedStrip.length, MAX_PARTS * STRIP_SECTIONS);
+        for (int i = 0; i < stripLen; i++) l3Strip[i / STRIP_SECTIONS][i % STRIP_SECTIONS] = toInt16(savedStrip[i]);
+        stripError = tag.getInt("StripError");
         windingHigh = tag.getLong("WindingHigh");
         pausedClocks = tag.getLong("PausedClocks");
         positions = defaultPositions();
@@ -1163,6 +1228,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         tag.putIntArray("Ram", ramTag);
         tag.putBoolean("RamPowered", ramPowered);
         tag.putInt("RamError", ramError);
+        var stripTag = new int[MAX_PARTS * STRIP_SECTIONS];
+        for (int i = 0; i < MAX_PARTS; i++)
+            for (int s = 0; s < STRIP_SECTIONS; s++)
+                stripTag[i * STRIP_SECTIONS + s] = l3Strip[i][s];
+        tag.putIntArray("L3Strip", stripTag);
+        tag.putInt("StripError", stripError);
         tag.putLong("PausedClocks", pausedClocks);
         tag.putIntArray("Positions", positions);
         tag.putBoolean("Switch", switched);
