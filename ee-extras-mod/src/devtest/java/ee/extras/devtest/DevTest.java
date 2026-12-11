@@ -101,6 +101,7 @@ public class DevTest {
         MeteringPumpTest.register(d);
         PcbCpuDevtest.register(d);
         PcbL3KnobTest.register(d);
+        PcbL3KeyboardTest.register(d);
         PcbL3SensorTest.register(d);
         PcbL3TimerTest.register(d);
         if (net.neoforged.fml.ModList.get().isLoaded("computercraft")) {

@@ -38,6 +38,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.neoforge.network.PacketDistributor;
+import ee.extras.pcb.PcbFootprint;
+import ee.extras.pcb.PcbModules;
 
 public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircuitDevice> implements IBE<PcbCircuitBlockEntity> {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
@@ -94,6 +96,21 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
         int x = (int) Math.floor(point.x * PcbTopology.SIZE);
         int z = (int) Math.floor(point.z * PcbTopology.SIZE);
         return x < 0 || z < 0 || x >= PcbTopology.SIZE || z >= PcbTopology.SIZE ? -1 : z * PcbTopology.SIZE + x;
+    }
+
+    /** Код нажатой клавиши клавиатуры L3 (1..16) по позиции клика внутри корпуса модуля, или -1. */
+    static int keyCodeAt(int cell, int anchor, int[] definitions, int definition) {
+        int size = PcbTopology.SIZE;
+        int anchorX = anchor % size;
+        int anchorZ = anchor / size;
+        int cellX = cell % size;
+        int cellZ = cell / size;
+        int lx = cellX - anchorX;
+        int lz = cellZ - anchorZ;
+        int w = PcbFootprint.baseWidth(definition);
+        int h = PcbFootprint.baseHeight(definition);
+        if (lx < 0 || lz < 0 || lx >= w || lz >= h) return -1;
+        return lz * w + lx + 1;
     }
 
     static int sliderPosition(Vec3 point, int index, int definition) {
@@ -288,8 +305,15 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
                             player.displayClientMessage(Component.literal("Положение: " + label), true);
                         }
                     } else {
-                        String message = device.interactComponent(board.componentOrdinal(index), level.getGameTime(), player.isShiftKeyDown());
-                        if (message != null) player.displayClientMessage(Component.literal(message), true);
+                        int definition = board.topology().getIntArray(PcbWiring.KEY)[index];
+                        if (PcbModules.get(definition).kind() == PcbCircuitDevice.Kind.L3_KEYBOARD) {
+                            // Клик по клавише клавиатуры L3: код клавиши вычисляется из позиции клика внутри корпуса.
+                            int keyCode = keyCodeAt(cell, index, board.topology().getIntArray(PcbWiring.KEY), definition);
+                            device.interactComponent(board.componentOrdinal(index), level.getGameTime(), false, keyCode);
+                        } else {
+                            String message = device.interactComponent(board.componentOrdinal(index), level.getGameTime(), player.isShiftKeyDown(), -1);
+                            if (message != null) player.displayClientMessage(Component.literal(message), true);
+                        }
                     }
                 }
             }

@@ -179,6 +179,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private volatile int[] l3TimerPeriod = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     private volatile int[] l3TimerLeft = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     private volatile int[] l3TimerDone = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    /** Код последней нажатой клавиши адресуемой клавиатуры L3 по индексу модуля: 0 — ninguna (отпущена), 1..16 — клавиша. */
+    private volatile int[] l3KeyboardCode = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    /** Клавиатура нажата в текущем тике: используется для сброса кода при отпускании клавиши. */
+    private volatile boolean[] l3KeyboardPressedThisTick = new boolean[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
     private volatile int ramError = 0;
 
@@ -309,6 +313,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         java.util.Arrays.fill(l3TimerPeriod, 0);
         java.util.Arrays.fill(l3TimerLeft, 0);
         java.util.Arrays.fill(l3TimerDone, 0);
+        java.util.Arrays.fill(l3KeyboardCode, 0);
+        java.util.Arrays.fill(l3KeyboardPressedThisTick, false);
         java.util.Arrays.fill(ram, 0);
         ramPowered = false;
         ramError = 0;
@@ -358,9 +364,11 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         }
     }
 
-    void interactComponent(int ordinal, long now) { interactComponent(ordinal, now, false); }
+    void interactComponent(int ordinal, long now) { interactComponent(ordinal, now, false, -1); }
 
-    String interactComponent(int ordinal, long now, boolean reset) {
+    String interactComponent(int ordinal, long now, boolean reset) { interactComponent(ordinal, now, reset, -1); return null; }
+
+    String interactComponent(int ordinal, long now, boolean reset, int keyCode) {
         if (burnt) return null;
         for (int i = 0; i < circuit.parts.size(); i++) {
             Kind kind = circuit.parts.get(i).kind;
@@ -376,6 +384,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 deviceSD.setDirty();
             } else if (kind == Kind.BUTTON || kind == Kind.L3_BUTTON) {
                 buttonExpiries[i] = now + 20;
+            } else if (kind == Kind.L3_KEYBOARD && keyCode >= 1) {
+                // Нажатие клавиши клавиатуры L3: фиксирует код нажатой клавиши до следующего тика.
+                int mi = circuit.parts.get(i).moduleIndex;
+                l3KeyboardPressedThisTick[mi] = true;
+                l3KeyboardCode[mi] = keyCode;
+                deviceSD.setDirty();
             } else if (kind == Kind.MECHANICAL_TIMER || kind == Kind.CLOCK) {
                 long[] copy = timerDue.clone();
                 copy[i] = kind == Kind.MECHANICAL_TIMER ? (reset ? 0 : now + (long) circuit.parts.get(i).threshold) : 0;
@@ -784,6 +798,16 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     }
                     deviceSD.setDirty();
                 }
+                if (part.kind == Kind.L3_KEYBOARD) {
+                    // Клавиатура — потребитель питания на шине; код сбрасывается при отпускании клавиши (next tick).
+                    watts += 0.1;
+                    maxCurrent = Math.max(maxCurrent, 0.02);
+                    if (!l3KeyboardPressedThisTick[part.moduleIndex]) {
+                        l3KeyboardCode[part.moduleIndex] = 0;
+                    }
+                    l3KeyboardPressedThisTick[part.moduleIndex] = false;
+                    deviceSD.setDirty();
+                }
                 continue;
             }
             if (part.kind == Kind.BUTTON && (pressed || (pressedComponents & (1L << i)) != 0)
@@ -1023,7 +1047,33 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             }
             return 0;
         }
+        // Адресуемая клавиатура L3: .code — код нажатой клавиши (1..16, 0 — ninguna/отпущена),
+        // .pressed — флаг нажатия в текущем тике (0/1).
+        if ("kbd".equals(module)) {
+            int key = l3KeyboardModuleIndex();
+            if (key >= 0) {
+                return switch (reg) {
+                    case "code" -> l3KeyboardCode[key];
+                    case "pressed" -> l3KeyboardPressedThisTick[key] ? 1 : 0;
+                    default -> 0;
+                };
+            }
+            return 0;
+        }
         return 0;
+    }
+
+    /** Индекс ячейки клавиатуры с именем kbd на шине. */
+    private int l3KeyboardModuleIndex() {
+        for (PcbWiring.BusBinding binding : busBindings) {
+            if (!binding.name().equals("kbd")) continue;
+            int moduleIndex = binding.moduleIndex();
+            if (moduleIndex < 0 || moduleIndex >= l3KeyboardCode.length) continue;
+            for (Part part : circuit.parts) {
+                if (part.moduleIndex == moduleIndex && part.kind == Kind.L3_KEYBOARD) return moduleIndex;
+            }
+        }
+        return -1;
     }
 
     /** Индекс ячейки таймера с именем timer на шине, а не порядковый индекс детали в схеме. */
