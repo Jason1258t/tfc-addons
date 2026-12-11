@@ -344,6 +344,9 @@ public final class PcbCpuDevice {
             if ("btn".equals(module) && "value".equals(reg)) {
                 return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
             }
+            if ("kbd".equals(module)) {
+                return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
+            }
             if ("timer".equals(module)) {
                 return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
             }

@@ -135,7 +135,7 @@ final class PcbModules {
         }
         boolean timed() { return kind == Kind.MECHANICAL_TIMER || kind == Kind.CLOCK; }
         boolean adjustable() { return kind == Kind.RHEOSTAT || kind.potentiometer() || kind == Kind.THREE_POSITION_SWITCH || kind == Kind.L3_KNOB; }
-        boolean input() { return kind == Kind.CREATE_INTERFACE || kind == Kind.OPTOCOUPLER || kind.sensor() || kind.supply() || kind == Kind.STEP_UP_TRANSFORMER || kind == Kind.VOLTAGE_REGULATOR || kind == Kind.BUTTON || kind == Kind.L3_BUTTON || kind == Kind.L3_KNOB || kind == Kind.SWITCH || adjustable() || timed(); }
+        boolean input() { return kind == Kind.CREATE_INTERFACE || kind == Kind.OPTOCOUPLER || kind.sensor() || kind.supply() || kind == Kind.STEP_UP_TRANSFORMER || kind == Kind.VOLTAGE_REGULATOR || kind == Kind.BUTTON || kind == Kind.L3_BUTTON || kind == Kind.L3_KEYBOARD || kind == Kind.L3_KNOB || kind == Kind.SWITCH || adjustable() || timed(); }
     }
 
     static final Module[] ALL = {
