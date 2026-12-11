@@ -23,6 +23,7 @@ public enum Opcode {
     // Поля объектов/модулей (knob.value, strip[s] и т.п.)
     LOAD_FIELD(2, 1),    // object, field -> push значение поля
     STORE_FIELD(2, 1),   // object, field, value -> запись в поле
+    STORE_TEXT_FIELD(2, -1), // object, stringIndex -> запись текста в поле модуля (.text)
     LOAD_INDEX(2, 1),    // array, index(on stack) -> push значение
     STORE_INDEX(2, 1),   // array, index(on stack), value -> запись по индексу
 

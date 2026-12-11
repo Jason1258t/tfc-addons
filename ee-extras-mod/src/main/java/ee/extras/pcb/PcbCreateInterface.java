@@ -18,6 +18,10 @@ final class PcbCreateInterface {
     private double analog;
     private double digital;
     private double watts;
+    /** Программное число, записанное процессором L3 (.value). 0 — не задано, используется электрическое значение. */
+    private int programmaticValue;
+    /** Программный текст, записанный процессором L3 (.text). null — не задано, используется электрическое значение. */
+    private String programmaticText;
 
     PcbCreateInterface(BlockPos pos, int index) {
         this.pos = pos;
@@ -68,8 +72,10 @@ final class PcbCreateInterface {
             watts /= positive.length;
         }
         if (!powered) high = false;
-        else if (digital >= supply * .6) high = true;
-        else if (digital <= supply * .4) high = false;
+        else if (programmaticText == null && programmaticValue == 0) {
+            if (digital >= supply * .6) high = true;
+            else if (digital <= supply * .4) high = false;
+        }
         return new PcbBridgeRectifier.Measurement(watts, maxVoltage, maxCurrent);
     }
 
@@ -78,10 +84,24 @@ final class PcbCreateInterface {
     }
 
     boolean powered() { return powered; }
-    boolean high() { return powered && high; }
-    double analog() { return analog; }
+    boolean high() { return powered && (programmaticText != null || programmaticValue != 0 || high); }
+    double analog() { return programmaticValue != 0 ? programmaticValue : analog; }
+    String text() { return programmaticText; }
 
-    void read(CompoundTag tag) {
+    void setProgrammaticValue(int value) {
+        this.programmaticValue = value;
+        if (value != 0) high = value > 0;
+    }
+
+    void setProgrammaticText(String text) {
+        this.programmaticText = text;
+        if (text != null && !text.isEmpty()) high = true;
+    }
+
+    void clearProgrammatic() {
+        programmaticValue = 0;
+        programmaticText = null;
+    }
         high = tag.getBoolean("High");
         powered = false;
     }
@@ -96,7 +116,11 @@ final class PcbCreateInterface {
     }
 
     String status() {
-        return String.format(java.util.Locale.ROOT, "Create · %.3f В · А %.3f В · Л %s · %s",
-                supply, analog, high ? "1" : "0", powered ? "работает" : "нет питания");
+        double showValue = programmaticValue != 0 ? programmaticValue : analog;
+        String showText = programmaticText != null ? programmaticText : "";
+        return String.format(java.util.Locale.ROOT, "Create · %.3f В · А %.3f В · Л %s · %s%s%s",
+                supply, showValue, high ? "1" : "0", powered ? "работает" : "нет питания",
+                showText.isEmpty() ? "" : " · текст: " + showText,
+                programmaticValue != 0 ? "" : "");
     }
 }

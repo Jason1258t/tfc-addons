@@ -436,6 +436,8 @@
   "ee_extras.pcb.create_state": "PCB Adapter · State",
   "ee_extras.pcb.create_adapter": "Adapter %s",
   "ee_extras.pcb.create_adapter_title": "Adapter number on the board",
+  "ee_extras.pcb.create_value": "Programmed value (.value)",
+  "ee_extras.pcb.create_text": "Programmed text (.text)",
   "item.ee_extras.l3_cpu": "L3 CPU",
   "item.ee_extras.l3_ram": "L3 RAM",
   "item.ee_extras.l3_keyboard": "L3 Keyboard",

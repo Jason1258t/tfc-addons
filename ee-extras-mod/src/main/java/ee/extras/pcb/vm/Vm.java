@@ -145,6 +145,9 @@ public final class Vm {
             case STORE_FIELD:
                 storeField((String) instr.operands.get(1), line);
                 break;
+            case STORE_TEXT_FIELD:
+                storeTextField((String) instr.operands.get(1), line);
+                break;
             case LOAD_INDEX:
                 loadIndex(line);
                 break;
@@ -301,6 +304,21 @@ public final class Vm {
                 throw new VmError("неизвестный модуль", line);
             }
             host.writeReg(module, fieldName, -1, wrapInt16(value));
+        } else {
+            throw new VmError("поле не модуля", line);
+        }
+    }
+
+    private void storeTextField(String fieldName, int line) throws VmError {
+        int stringIndex = pop();
+        int obj = pop();
+        if (state.isModuleMarker(obj)) {
+            String module = state.moduleNameByIndex(state.moduleIndexOf(obj));
+            if (module == null) {
+                throw new VmError("неизвестный модуль", line);
+            }
+            String text = stringPoolArg(stringIndex, line);
+            host.writeText(module, text);
         } else {
             throw new VmError("поле не модуля", line);
         }

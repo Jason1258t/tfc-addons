@@ -338,6 +338,9 @@ public final class PcbCpuDevice {
             if ("ram".equals(module)) {
                 return cpu.hostReadRam(reg, index);
             }
+            if ("create".equals(module) && "value".equals(reg)) {
+                return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
+            }
             if ("btn".equals(module) && "value".equals(reg)) {
                 return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
             }
@@ -352,6 +355,9 @@ public final class PcbCpuDevice {
             if (module == null || reg == null) return;
             if ("ram".equals(module)) {
                 cpu.hostWriteRam(reg, index, value);
+            }
+            if ("create".equals(module) && "value".equals(reg)) {
+                cpu.device.writeBusReg(cpu.moduleIndex, module, reg, index, value);
             }
             if ("timer".equals(module) && "period".equals(reg)) {
                 cpu.device.writeBusReg(cpu.moduleIndex, module, reg, index, value);
@@ -371,6 +377,14 @@ public final class PcbCpuDevice {
                     case "cursor" -> cpu.device.setDisplayCursor(display, value, index);
                     default -> { }
                 }
+            }
+        }
+
+        @Override
+        public void writeText(String module, String text) {
+            if (module == null || text == null) return;
+            if ("create".equals(module)) {
+                cpu.device.writeBusText(cpu.moduleIndex, module, text);
             }
         }
 

@@ -277,7 +277,11 @@ public final class Compiler {
             bindName(a.target.name);
             emit(Opcode.LOAD_VAR, a.value.line, a.target.name);
             compileExpr(a.value);
-            emit(Opcode.STORE_FIELD, a.value.line, a.target.field);
+            if (a.value instanceof Primary p && p.kind == Primary.Kind.STRING) {
+                emit(Opcode.STORE_TEXT_FIELD, a.value.line, a.target.field);
+            } else {
+                emit(Opcode.STORE_FIELD, a.value.line, a.target.field);
+            }
         } else {
             // имя = value
             bindName(a.target.name);

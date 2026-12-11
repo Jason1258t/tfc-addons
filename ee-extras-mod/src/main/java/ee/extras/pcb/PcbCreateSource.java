@@ -28,6 +28,8 @@ final class PcbCreateSource extends SingleLineDisplaySource {
         var device = DevicesSavedData.load(level).getDevice(context.getSourcePos(), PcbCircuitDevice.class);
         var adapter = device == null ? null : device.createInterface(context.sourceConfig().getInt("Adapter"));
         if (adapter == null || !adapter.powered()) return Component.empty();
+        var text = adapter.text();
+        if (text != null && !text.isEmpty()) return Component.literal(text);
         return Component.literal(digital ? adapter.high() ? "1" : "0"
                 : String.format(Locale.ROOT, "%.2f", adapter.analog()));
     }

@@ -24,6 +24,9 @@ public interface HostApi {
     /** Запись шинного регистра. */
     void writeReg(String module, String reg, int index, int value);
 
+    /** Запись текста в шинный регистр (create.text). */
+    void writeText(String module, String text);
+
     /** Вывод .print() на дисплей. */
     void onPrint(String text);
 

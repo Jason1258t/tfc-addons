@@ -436,6 +436,8 @@
   "ee_extras.pcb.create_state": "Адаптер платы · состояние",
   "ee_extras.pcb.create_adapter": "Адаптер %s",
   "ee_extras.pcb.create_adapter_title": "Номер адаптера на плате",
+  "ee_extras.pcb.create_value": "Программное значение (.value)",
+  "ee_extras.pcb.create_text": "Программный текст (.text)",
   "item.ee_extras.l3_cpu": "Процессор L3",
   "item.ee_extras.l3_ram": "ОЗУ L3",
   "item.ee_extras.l3_keyboard": "Клавиатура L3",

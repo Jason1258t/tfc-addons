@@ -15,10 +15,14 @@ final class PcbModules {
         int pins() {
             if (kind == Kind.L3_CPU) return 7; // Шина, питание, земля, P0..P3
             if (kind.busModule()) return 3;
-            return kind == Kind.SEVEN_SEGMENT ? 8 : kind == Kind.CONNECTOR_8 ? 9 : kind.sensor() ? 3 : PcbLogic.chip(kind) ? PcbLogic.pins(kind) : kind == Kind.CREATE_INTERFACE || kind == Kind.CLOCK || kind == Kind.STEP_UP_TRANSFORMER || kind == Kind.BRIDGE_RECTIFIER || kind == Kind.VOLTAGE_REGULATOR ? 4 : sections > 1 ? 2 * sections : kind == Kind.RELAY || kind == Kind.LATCHING_RELAY || kind == Kind.COMPARATOR || kind == Kind.OPTOCOUPLER ? 5 : kind.potentiometer() || kind == Kind.SWITCH || kind == Kind.THREE_POSITION_SWITCH || kind == Kind.TRANSISTOR || kind == Kind.MECHANICAL_TIMER ? 3 : kind.controlled() ? 4 : 2;
+            if (kind == Kind.CREATE_INTERFACE) return 5; // Шина, Аналог, Логика, Питание, Земля
+            return kind == Kind.SEVEN_SEGMENT ? 8 : kind == Kind.CONNECTOR_8 ? 9 : kind.sensor() ? 3 : PcbLogic.chip(kind) ? PcbLogic.pins(kind) : kind == Kind.CLOCK || kind == Kind.STEP_UP_TRANSFORMER || kind == Kind.BRIDGE_RECTIFIER || kind == Kind.VOLTAGE_REGULATOR ? 4 : sections > 1 ? 2 * sections : kind == Kind.RELAY || kind == Kind.LATCHING_RELAY || kind == Kind.COMPARATOR || kind == Kind.OPTOCOUPLER ? 5 : kind.potentiometer() || kind == Kind.SWITCH || kind == Kind.THREE_POSITION_SWITCH || kind == Kind.TRANSISTOR || kind == Kind.MECHANICAL_TIMER ? 3 : kind.controlled() ? 4 : 2;
         }
         /** Индекс вывода шины L3 (Ш), или -1, если модуль к шине не подключается. */
-        int busPin() { return kind.busModule() ? 0 : -1; }
+        int busPin() {
+            if (kind == Kind.CREATE_INTERFACE) return 0;
+            return kind.busModule() ? 0 : -1;
+        }
         String pinName(int pin) {
             if (kind == Kind.L3_CPU) return switch (pin) {
                 case 0 -> "Шина L3 (адрес/данные)";
@@ -32,9 +36,10 @@ final class PcbModules {
                 default -> "Земля";
             };
             if (kind == Kind.CREATE_INTERFACE) return switch (pin) {
-                case 0 -> "Аналоговый вход (В)";
-                case 1 -> "Логический вход";
-                case 2 -> "Питание + (3–6 В DC)";
+                case 0 -> "Шина L3 (адрес/данные)";
+                case 1 -> "Аналоговый вход (В)";
+                case 2 -> "Логический вход";
+                case 3 -> "Питание + (3–6 В DC)";
                 default -> "Земля";
             };
             if (kind == Kind.SEVEN_SEGMENT) return pin==7 ? "Общий катод −" : "Сегмент "+(char)('a'+pin)+" +";
@@ -74,9 +79,10 @@ final class PcbModules {
                 default -> PinType.GROUND;
             };
             if (kind == Kind.CREATE_INTERFACE) return switch (pin) {
-                case 0 -> PinType.ANALOG;
-                case 1 -> PinType.LOGIC;
-                case 2 -> PinType.POWER;
+                case 0 -> PinType.BUS;
+                case 1 -> PinType.ANALOG;
+                case 2 -> PinType.LOGIC;
+                case 3 -> PinType.POWER;
                 default -> PinType.GROUND;
             };
             if (kind == Kind.SEVEN_SEGMENT) return pin==7 ? PinType.GROUND : PinType.LOGIC;

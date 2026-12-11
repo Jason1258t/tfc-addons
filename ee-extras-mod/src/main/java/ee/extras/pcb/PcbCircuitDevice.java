@@ -187,6 +187,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private volatile int[] l3DisplayCursorCol = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
     private volatile int ramError = 0;
+    /** Программное число, записанное процессором L3 в адаптер Create (.value) по индексу детали. */
+    private volatile int[] l3CreateValue = new int[MAX_PARTS];
+    /** Программный текст, записанный процессором L3 в адаптер Create (.text) по индексу детали. */
+    private volatile String[] l3CreateText = new String[MAX_PARTS];
 
     private static String[][] emptyDisplayText() {
         String[][] text = new String[PcbTopology.CELLS * PcbTopology.MAX_LAYERS][DISPLAY_ROWS];
@@ -337,6 +341,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         java.util.Arrays.fill(ram, 0);
         ramPowered = false;
         ramError = 0;
+        java.util.Arrays.fill(l3CreateValue, 0);
+        java.util.Arrays.fill(l3CreateText, null);
         this.rating = rating;
         circuit = new Circuit(parts, terminals);
         rebuildCpus(parts);
@@ -963,6 +969,14 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         indicatorVoltage = maxIndicatorVoltage;
         BlockState updated = state.setValue(PcbCircuitBlock.LIT, lit).setValue(PcbCircuitBlock.OUTPUT, output);
         if (updated != state) level.setBlockAndUpdate(pos, updated);
+        // При потере питания платы сбрасываем программный вывод адаптеров Create (.value/.text).
+        if (!powered) {
+            for (int i = 0; i < current.parts.size(); i++) {
+                if (current.parts.get(i).kind == Kind.CREATE_INTERFACE && createInterfaces[i] != null) {
+                    createInterfaces[i].clearProgrammatic();
+                }
+            }
+        }
     }
 
     /** Исполнить тик всех процессоров L3 с бюджетом от активных клоков. Возвращает нагрузку процессоров (ватт). */
@@ -1057,6 +1071,18 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 }
             }
             return 0;
+        }
+        // Адаптер Create: .value — число, записанное процессором L3.
+        if ("create".equals(module) && "value".equals(reg)) {
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (b.name().equals("create")) {
+                    int mi = b.moduleIndex();
+                    if (mi >= 0 && mi < l3CreateValue.length && mi < circuit.parts.size()
+                            && circuit.parts.get(mi).kind == Kind.CREATE_INTERFACE) {
+                        return l3CreateValue[mi];
+                    }
+                }
+            }
         }
         return 0;
     }
@@ -1202,12 +1228,44 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             return;
         }
         if (!"timer".equals(module) || !"period".equals(reg) || value < 1 || value > L3_TIMER_MAX_PERIOD) return;
+        // Адаптер Create: .value — число, записанное процессором L3.
+        if ("create".equals(module) && "value".equals(reg)) {
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (b.name().equals("create")) {
+                    int mi = b.moduleIndex();
+                    if (mi >= 0 && mi < l3CreateValue.length && mi < circuit.parts.size()
+                            && circuit.parts.get(mi).kind == Kind.CREATE_INTERFACE) {
+                        l3CreateValue[mi] = value;
+                        if (createInterfaces[mi] != null) createInterfaces[mi].setProgrammaticValue(value);
+                        deviceSD.setDirty();
+                    }
+                }
+            }
+            return;
+        }
         int timer = l3TimerModuleIndex();
         if (timer < 0) return;
         l3TimerPeriod[timer] = value;
         l3TimerLeft[timer] = value;
         l3TimerDone[timer] = 0;
         deviceSD.setDirty();
+    }
+
+    /** Запись текста в шинный регистр модуля (create.text) через busBindings (для HostApi CPU). */
+    void writeBusText(int moduleIndex, String module, String text) {
+        if (module == null || text == null) return;
+        if (!"create".equals(module)) return;
+        for (PcbWiring.BusBinding b : busBindings) {
+            if (b.name().equals("create")) {
+                int mi = b.moduleIndex();
+                if (mi >= 0 && mi < l3CreateText.length && mi < circuit.parts.size()
+                        && circuit.parts.get(mi).kind == Kind.CREATE_INTERFACE) {
+                    l3CreateText[mi] = text;
+                    if (createInterfaces[mi] != null) createInterfaces[mi].setProgrammaticText(text);
+                    deviceSD.setDirty();
+                }
+            }
+        }
     }
 
     /** Сохранить состояние всех процессоров L3 в NBT платы. */

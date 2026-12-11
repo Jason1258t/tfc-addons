@@ -167,9 +167,10 @@ final class PcbWiring {
                 double ohms = module.timed() ? OHMS[resistance] : nominal;
             if (busPin >= 0) ohms = 1e9; // OPEN: модуль L3 без электрики, ветка не потребляет ток
                 if (kind == Kind.COMPARATOR || kind == Kind.CLOCK || kind == Kind.CREATE_INTERFACE) {
-                    a = pins[kind == Kind.COMPARATOR ? 3 : 2];
-                    b = pins[kind == Kind.COMPARATOR ? 4 : 3];
-                    inputA = pins[0]; inputB = pins[1];
+                    a = pins[kind == Kind.COMPARATOR ? 3 : kind == Kind.CREATE_INTERFACE ? 3 : 2];
+                    b = pins[kind == Kind.COMPARATOR ? 4 : kind == Kind.CREATE_INTERFACE ? 4 : 3];
+                    inputA = pins[kind == Kind.CREATE_INTERFACE ? 1 : 0];
+                    inputB = pins[kind == Kind.CREATE_INTERFACE ? 2 : 1];
                     alternate = kind == Kind.COMPARATOR ? pins[2] : -1;
                     ohms = 10000;
                 }
