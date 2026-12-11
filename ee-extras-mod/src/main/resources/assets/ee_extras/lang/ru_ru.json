@@ -451,5 +451,7 @@
   "ee_extras.pcb.module.l3_keyboard": "Клавиатура",
   "ee_extras.pcb.module.l3_display": "Дисплей",
   "ee_extras.pcb.module.l3_timer": "Таймер L3",
-  "ee_extras.pcb.module.l3_eeprom": "НЗ-память"
+  "ee_extras.pcb.module.l3_eeprom": "НЗ-память",
+  "item.ee_extras.pcb_l3_button": "Адресуемая кнопка L3",
+  "ee_extras.pcb.module.l3_button": "Адресуемая кнопка L3"
 }

@@ -21,6 +21,7 @@ public final class PcbCpuDevice {
     private final int moduleIndex;
     private final BlockPos pos;
     private final Level level;
+    private final PcbCircuitDevice device;
     private final VmState state = new VmState();
     private Vm vm;
     private final HostApiImpl host;
@@ -32,10 +33,11 @@ public final class PcbCpuDevice {
     private boolean powered;
     private boolean burnt;
 
-    public PcbCpuDevice(int moduleIndex, BlockPos pos, Level level) {
+    public PcbCpuDevice(int moduleIndex, BlockPos pos, Level level, PcbCircuitDevice device) {
         this.moduleIndex = moduleIndex;
         this.pos = pos;
         this.level = level;
+        this.device = device;
         this.host = new HostApiImpl(this);
         this.vm = new Vm(state, null, host);
     }
@@ -243,6 +245,9 @@ public final class PcbCpuDevice {
             if (module == null || reg == null) return 0;
             if ("ram".equals(module)) {
                 return cpu.hostReadRam(reg, index);
+            }
+            if ("btn".equals(module) && "value".equals(reg)) {
+                return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
             }
             return 0;
         }

@@ -1,7 +1,7 @@
 {
   "id": "ee_extras",
   "name": "EE Extras — электрика для Electro Energetics",
-  "version": "2.30.0",
+  "version": "2.30.1",
   "jar": "ee-extras-2.30.0.jar",
   "sha256": "1c5523c2e7a2d0dc28b1b76edbe6c37e4114561f89cb303c17907ea574315462",
   "order": 10,
@@ -1239,6 +1239,20 @@
             "item": "minecraft:redstone"
           }
         }
+      }
+    },
+    {
+      "id": "ee_extras:pcb_l3_button",
+      "name": "Адресуемая кнопка L3",
+      "image": "pcb_l3_button.png",
+      "recipe": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          { "item": "ee_extras:copper_foil" },
+          { "item": "ee_extras:silicon_wafer" },
+          { "item": "minecraft:redstone" },
+          { "item": "ee_extras:l3_board_blank" }
+        ]
       }
     },
     {

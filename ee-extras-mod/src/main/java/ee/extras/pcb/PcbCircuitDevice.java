@@ -158,6 +158,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     /** Адресуемое ОЗУ модулей L3: ram[0..255] 16-битных знаковых слов по контракту шины. */
     private volatile int[] ram = new int[256];
     private volatile boolean ramPowered = false;
+    /** Нажатие адресуемой кнопки L3 по индексу модуля: читается в текущем тике. */
+    private volatile boolean[] l3ButtonPressed = new boolean[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
     private volatile int ramError = 0;
 
@@ -168,9 +170,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     public enum Kind {
         TRACE, RESISTOR, RELAY, BUTTON, SWITCH, LAMP, REDSTONE_IN, REDSTONE_OUT,
-        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM;
+        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON;
 
-        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM; }
+        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON; }
 
         boolean potentiometer() { return this == POTENTIOMETER || this == ROTARY_KNOB; }
 
@@ -281,6 +283,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         switches = 0;
         pressedComponents = 0;
         java.util.Arrays.fill(buttonExpiries, 0);
+        java.util.Arrays.fill(l3ButtonPressed, false);
         java.util.Arrays.fill(ram, 0);
         ramPowered = false;
         ramError = 0;
@@ -297,7 +300,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             Part part = parts.get(i);
             if (part.kind == Kind.L3_CPU && part.moduleIndex >= 0) {
                 PcbCpuDevice existing = cpus.get(part.moduleIndex);
-                if (existing == null) existing = new PcbCpuDevice(part.moduleIndex, pos, level);
+                if (existing == null) existing = new PcbCpuDevice(part.moduleIndex, pos, level, this);
                 next.put(part.moduleIndex, existing);
             }
         }
@@ -346,7 +349,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (kind == Kind.SWITCH) {
                 switches ^= 1L << i;
                 deviceSD.setDirty();
-            } else if (kind == Kind.BUTTON) {
+            } else if (kind == Kind.BUTTON || kind == Kind.L3_BUTTON) {
                 buttonExpiries[i] = now + 20;
             } else if (kind == Kind.MECHANICAL_TIMER || kind == Kind.CLOCK) {
                 long[] copy = timerDue.clone();
@@ -714,6 +717,16 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                         deviceSD.setDirty();
                     }
                 }
+                if (part.kind == Kind.L3_BUTTON) {
+                    // Фиксация нажатия в текущем тике (buttonExpiries[i] установлен interactComponent).
+                    boolean pressed = now < buttonExpiries[i];
+                    l3ButtonPressed[part.moduleIndex] = pressed;
+                    // Кнопка — потребитель питания на шине.
+                    watts += 0.1;
+                    maxCurrent = Math.max(maxCurrent, 0.02);
+                    if (pressed) controlStates |= 1L << component;
+                    deviceSD.setDirty();
+                }
                 continue;
             }
             if (part.kind == Kind.BUTTON && (pressed || (pressedComponents & (1L << i)) != 0)
@@ -894,6 +907,19 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     return 0; // RAM читается через отдельное устройство ОЗУ (#575)
                 }
             }
+        }
+        if ("btn".equals(module) && "value".equals(reg)) {
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (b.name().equals("btn")) {
+                    int mi = b.moduleIndex();
+                    if (mi >= 0 && mi < l3ButtonPressed.length
+                            && mi < circuit.parts.size()
+                            && circuit.parts.get(mi).kind == Kind.L3_BUTTON) {
+                        return l3ButtonPressed[mi] ? 1000 : 0;
+                    }
+                }
+            }
+            return 0;
         }
         return 0;
     }

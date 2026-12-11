@@ -36,6 +36,7 @@ final class PcbPartModels {
         event.register(id("led_panel_on"));
         event.register(id("led_strip_segment_on"));
         event.register(id("button_on"));
+        event.register(id("l3_button_on"));
         event.register(id("switch_on"));
         event.register(id("button_cap"));
         event.register(id("switch_cap"));
@@ -53,6 +54,7 @@ final class PcbPartModels {
         String name = module.kind() == PcbCircuitDevice.Kind.THREE_POSITION_SWITCH
                 ? NAMES[type] + (position < 34 ? "_left" : position > 66 ? "_right" : "")
                 : (module.kind() == PcbCircuitDevice.Kind.LATCHING_RELAY || module.kind() == PcbCircuitDevice.Kind.COMPARATOR) && active ? NAMES[type] + "_on"
+                : module.kind() == PcbCircuitDevice.Kind.L3_BUTTON ? NAMES[type] + (active ? "_on" : "")
                 : cap && (type == 2 || type == 3) ? NAMES[type] + "_cap" + (active ? "_on" : "")
                 : active && (type == 2 || type == 3) ? NAMES[type] + "_on"
                 : indicatorLit && module.kind().led() && module.sections() == 1 ? NAMES[type] + "_on" : NAMES[type];
