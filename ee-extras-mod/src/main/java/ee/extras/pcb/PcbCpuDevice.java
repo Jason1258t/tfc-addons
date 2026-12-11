@@ -75,12 +75,20 @@ public final class PcbCpuDevice {
             state.arrays.clear();
             state.variables.clear();
             state.registerModule("ram");
+            registerDisplayModules();
         }
         eepromLoaded = program != null;
     }
 
     public Bytecode program() {
         return program;
+    }
+
+    /** Имена дисплеев текущей шины нужны VM, чтобы LOAD_VAR создал маркер модуля, а не числовую переменную. */
+    void registerDisplayModules() {
+        for (PcbWiring.BusBinding binding : device.busBindings()) {
+            if (binding.name().startsWith("display")) state.registerModule(binding.name());
+        }
     }
 
     /** Загрузка программы из предмета ПЗУ: читает исходный код из компонента предмета и компилирует его. */
@@ -174,6 +182,7 @@ public final class PcbCpuDevice {
                 VmNbt.load(state, bytecode, new NbtBackend(cpu));
                 vm = new Vm(state, bytecode, host);
                 state.rebuildIndexMaps();
+                registerDisplayModules();
             } catch (VmNbt.InvalidNbt ignored) {
                 // Повреждённый NBT — начинаем с чистого состояния, но с программой.
                 vm = new Vm(state, bytecode, host);
@@ -251,6 +260,7 @@ public final class PcbCpuDevice {
         state.rebuildIndexMaps();
         if (program != null) {
             state.registerModule("ram");
+            registerDisplayModules();
         }
     }
 
@@ -345,6 +355,22 @@ public final class PcbCpuDevice {
             }
             if ("timer".equals(module) && "period".equals(reg)) {
                 cpu.device.writeBusReg(cpu.moduleIndex, module, reg, index, value);
+            }
+            if (module.startsWith("display")) {
+                int display = cpu.device.findDisplayModuleIndex(module);
+                if (display < 0) return;
+                switch (reg) {
+                    case "print" -> {
+                        Bytecode program = cpu.program();
+                        if (program == null) return;
+                        String text = value >= 0 && value < program.stringPool.size()
+                                ? program.stringPool.get(value) : Integer.toString(value);
+                        cpu.device.setDisplayPrint(display, text);
+                    }
+                    case "clear" -> cpu.device.clearDisplay(display);
+                    case "cursor" -> cpu.device.setDisplayCursor(display, value, index);
+                    default -> { }
+                }
             }
         }
 

@@ -439,6 +439,18 @@ public final class Vm {
         for (int i = argCount - 1; i >= 0; i--) {
             args[i] = pop();
         }
+        if (state.stackSize > 0 && state.isModuleMarker(peek())) {
+            String moduleName = state.moduleNameByIndex(state.moduleIndexOf(peek()));
+            pop();
+            if (moduleName == null) {
+                throw new VmError("неизвестный модуль", line);
+            }
+            if (!moduleName.startsWith("display")) {
+                throw new VmError("неизвестный метод модуля " + moduleName + ": " + name, line);
+            }
+            callDisplay(moduleName, name, args, line);
+            return;
+        }
         switch (name) {
             case "wait" -> {
                 if (argCount < 1) {
@@ -469,6 +481,30 @@ public final class Vm {
                 host.onPrint(sb.toString());
             }
             default -> throw new VmError("неизвестная встроенная функция: " + name, line);
+        }
+    }
+
+    private void callDisplay(String moduleName, String name, int[] args, int line) throws VmError {
+        switch (name) {
+            case "print" -> {
+                if (args.length != 1) {
+                    throw new VmError("display.print требует один аргумент", line);
+                }
+                host.writeReg(moduleName, "print", -1, wrapInt16(args[0]));
+            }
+            case "clear" -> {
+                if (args.length != 0) {
+                    throw new VmError("display.clear не принимает аргументы", line);
+                }
+                host.writeReg(moduleName, "clear", -1, 0);
+            }
+            case "cursor" -> {
+                if (args.length != 2) {
+                    throw new VmError("display.cursor требует строку и столбец", line);
+                }
+                host.writeReg(moduleName, "cursor", wrapInt16(args[1]), wrapInt16(args[0]));
+            }
+            default -> throw new VmError("неизвестный метод дисплея: " + name, line);
         }
     }
 

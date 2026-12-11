@@ -46,6 +46,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private static final double OVERLOAD_TICKS = 40;
     private static final double INDICATOR_MIN_OHMS = 220;
     private static final int L3_TIMER_MAX_PERIOD = 12000;
+    static final int DISPLAY_ROWS = 4;
+    static final int DISPLAY_MAX_COLS = 20;
 
     static double indicatorResistance(double ohms) {
         return Math.max(INDICATOR_MIN_OHMS, ohms);
@@ -179,8 +181,30 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private volatile int[] l3TimerPeriod = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     private volatile int[] l3TimerLeft = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     private volatile int[] l3TimerDone = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    /** Буфер дисплея L3: четыре строки по 20 символов и курсор для каждого модуля топологии. */
+    private volatile String[][] l3DisplayText = emptyDisplayText();
+    private volatile int[] l3DisplayCursorRow = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    private volatile int[] l3DisplayCursorCol = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
     private volatile int ramError = 0;
+
+    private static String[][] emptyDisplayText() {
+        String[][] text = new String[PcbTopology.CELLS * PcbTopology.MAX_LAYERS][DISPLAY_ROWS];
+        for (String[] lines : text) java.util.Arrays.fill(lines, "");
+        return text;
+    }
+
+    private static String[] emptyDisplayLines() {
+        String[] lines = new String[DISPLAY_ROWS];
+        java.util.Arrays.fill(lines, "");
+        return lines;
+    }
+
+    private void resetL3Displays() {
+        l3DisplayText = emptyDisplayText();
+        java.util.Arrays.fill(l3DisplayCursorRow, 0);
+        java.util.Arrays.fill(l3DisplayCursorCol, 0);
+    }
 
     public PcbCircuitDevice(Level level, BlockPos pos, DevicesSavedData devices, SimulatedDeviceType<?> type) {
         super(level, pos, devices, type);
@@ -309,6 +333,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         java.util.Arrays.fill(l3TimerPeriod, 0);
         java.util.Arrays.fill(l3TimerLeft, 0);
         java.util.Arrays.fill(l3TimerDone, 0);
+        resetL3Displays();
         java.util.Arrays.fill(ram, 0);
         ramPowered = false;
         ramError = 0;
@@ -326,6 +351,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (part.kind == Kind.L3_CPU && part.moduleIndex >= 0) {
                 PcbCpuDevice existing = cpus.get(part.moduleIndex);
                 if (existing == null) existing = new PcbCpuDevice(part.moduleIndex, pos, level, this);
+                existing.registerDisplayModules();
                 next.put(part.moduleIndex, existing);
             }
         }
@@ -766,6 +792,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     controlStates |= 1L << component;
                     deviceSD.setDirty();
                 }
+                if (part.kind == Kind.L3_DISPLAY && powered) {
+                    // Дисплей потребляет только при питании; буфер при отключении сохраняется, но не обновляется.
+                    watts += 0.1;
+                    measuredWatts += 0.1;
+                    maxCurrent = Math.max(maxCurrent, 0.02);
+                }
                 if (part.kind == Kind.L3_TIMER) {
                     // Таймер потребляет питание на шине и отсчитывает только реальные тики работы платы.
                     watts += 0.1;
@@ -1039,8 +1071,114 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         return -1;
     }
 
+    /** Индекс модуля дисплея с указанным именем на шине или -1, если привязка не найдена. */
+    int findDisplayModuleIndex(String name) {
+        for (PcbWiring.BusBinding binding : busBindings) {
+            if (binding.name().equals(name) && isDisplayModule(binding.moduleIndex())) return binding.moduleIndex();
+        }
+        return -1;
+    }
+
+    private boolean isDisplayModule(int moduleIndex) {
+        if (moduleIndex < 0 || moduleIndex >= l3DisplayText.length) return false;
+        for (Part part : circuit.parts) {
+            if (part.moduleIndex == moduleIndex) return part.kind == Kind.L3_DISPLAY;
+        }
+        return false;
+    }
+
+    private boolean displayWritable(int moduleIndex) {
+        return powered && !burnt && isDisplayModule(moduleIndex);
+    }
+
+    /** Текст для мирового рендера: без питания дисплей погашен, но сохранённый буфер не очищается. */
+    String[] displayLines(int moduleIndex) {
+        if (!displayWritable(moduleIndex)) return emptyDisplayLines();
+        return l3DisplayText[moduleIndex].clone();
+    }
+
+    void clearDisplay(int moduleIndex) {
+        if (!displayWritable(moduleIndex)) return;
+        java.util.Arrays.fill(l3DisplayText[moduleIndex], "");
+        l3DisplayCursorRow[moduleIndex] = 0;
+        l3DisplayCursorCol[moduleIndex] = 0;
+        deviceSD.setDirty();
+    }
+
+    void setDisplayCursor(int moduleIndex, int row, int col) {
+        if (!displayWritable(moduleIndex) || row < 0 || row >= DISPLAY_ROWS || col < 0 || col >= DISPLAY_MAX_COLS) return;
+        l3DisplayCursorRow[moduleIndex] = row;
+        l3DisplayCursorCol[moduleIndex] = col;
+        deviceSD.setDirty();
+    }
+
+    /** Печать в текущей позиции с переносом строк и прокруткой; допустимые символы BMP, включая кириллицу. */
+    void setDisplayPrint(int moduleIndex, String text) {
+        if (!displayWritable(moduleIndex) || text == null || text.isEmpty()) return;
+        int row = Math.clamp(l3DisplayCursorRow[moduleIndex], 0, DISPLAY_ROWS - 1);
+        int col = Math.clamp(l3DisplayCursorCol[moduleIndex], 0, DISPLAY_MAX_COLS);
+        for (int offset = 0; offset < text.length();) {
+            int codePoint = text.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (!displayable(codePoint)) continue;
+            if (col >= DISPLAY_MAX_COLS) {
+                row++;
+                col = 0;
+            }
+            if (row >= DISPLAY_ROWS) {
+                String[] lines = l3DisplayText[moduleIndex];
+                System.arraycopy(lines, 1, lines, 0, DISPLAY_ROWS - 1);
+                lines[DISPLAY_ROWS - 1] = "";
+                row = DISPLAY_ROWS - 1;
+            }
+            StringBuilder line = new StringBuilder(l3DisplayText[moduleIndex][row]);
+            while (line.length() < col) line.append(' ');
+            if (col < line.length()) line.setCharAt(col, (char) codePoint);
+            else line.append((char) codePoint);
+            if (line.length() > DISPLAY_MAX_COLS) line.setLength(DISPLAY_MAX_COLS);
+            l3DisplayText[moduleIndex][row] = line.toString().stripTrailing();
+            col++;
+        }
+        l3DisplayCursorRow[moduleIndex] = row;
+        l3DisplayCursorCol[moduleIndex] = col;
+        deviceSD.setDirty();
+    }
+
+    private static boolean displayable(int codePoint) {
+        return codePoint >= 0x20 && codePoint <= 0xFFFF && Character.isDefined(codePoint)
+                && !Character.isISOControl(codePoint) && !Character.isSurrogate((char) codePoint);
+    }
+
+    private static String sanitizeDisplayLine(String text) {
+        StringBuilder line = new StringBuilder(DISPLAY_MAX_COLS);
+        for (int offset = 0; offset < text.length() && line.length() < DISPLAY_MAX_COLS;) {
+            int codePoint = text.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (displayable(codePoint)) line.append((char) codePoint);
+        }
+        return line.toString().stripTrailing();
+    }
+
     /** Запись в шинный регистр модуля через busBindings (для HostApi CPU). */
     void writeBusReg(int moduleIndex, String module, String reg, int index, int value) {
+        if (module == null || reg == null) return;
+        int display = findDisplayModuleIndex(module);
+        if (display >= 0) {
+            switch (reg) {
+                case "print" -> {
+                    PcbCpuDevice cpu = cpus.get(moduleIndex);
+                    Bytecode program = cpu == null ? null : cpu.program();
+                    if (program == null) return;
+                    String text = value >= 0 && value < program.stringPool.size()
+                            ? program.stringPool.get(value) : Integer.toString(value);
+                    setDisplayPrint(display, text);
+                }
+                case "clear" -> clearDisplay(display);
+                case "cursor" -> setDisplayCursor(display, value, index);
+                default -> { }
+            }
+            return;
+        }
         if (!"timer".equals(module) || !"period".equals(reg) || value < 1 || value > L3_TIMER_MAX_PERIOD) return;
         int timer = l3TimerModuleIndex();
         if (timer < 0) return;
@@ -1295,6 +1433,24 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (i < savedTimerLeft.length) l3TimerLeft[i] = Math.clamp(savedTimerLeft[i], 0, L3_TIMER_MAX_PERIOD);
             if (i < savedTimerDone.length) l3TimerDone[i] = savedTimerDone[i] == 0 ? 0 : 1;
         }
+        resetL3Displays();
+        CompoundTag savedDisplays = tag.getCompound("L3Displays");
+        for (String key : savedDisplays.getAllKeys()) {
+            final int moduleIndex;
+            try {
+                moduleIndex = Integer.parseInt(key);
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            if (moduleIndex < 0 || moduleIndex >= l3DisplayText.length) continue;
+            CompoundTag savedDisplay = savedDisplays.getCompound(key);
+            ListTag lines = savedDisplay.getList("Lines", Tag.TAG_STRING);
+            for (int row = 0; row < Math.min(DISPLAY_ROWS, lines.size()); row++) {
+                l3DisplayText[moduleIndex][row] = sanitizeDisplayLine(lines.getString(row));
+            }
+            l3DisplayCursorRow[moduleIndex] = Math.clamp(savedDisplay.getInt("CursorRow"), 0, DISPLAY_ROWS - 1);
+            l3DisplayCursorCol[moduleIndex] = Math.clamp(savedDisplay.getInt("CursorCol"), 0, DISPLAY_MAX_COLS);
+        }
         var savedRam = tag.getIntArray("Ram");
         for (int i = 0; i < Math.min(savedRam.length, ram.length); i++) ram[i] = toInt16(savedRam[i]);
         ramPowered = tag.getBoolean("RamPowered");
@@ -1394,6 +1550,19 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         tag.putIntArray("L3TimerPeriod", l3TimerPeriod);
         tag.putIntArray("L3TimerLeft", l3TimerLeft);
         tag.putIntArray("L3TimerDone", l3TimerDone);
+        CompoundTag displays = new CompoundTag();
+        for (Part part : circuit.parts) {
+            int moduleIndex = part.moduleIndex;
+            if (part.kind != Kind.L3_DISPLAY || moduleIndex < 0 || moduleIndex >= l3DisplayText.length) continue;
+            CompoundTag display = new CompoundTag();
+            ListTag lines = new ListTag();
+            for (String line : l3DisplayText[moduleIndex]) lines.add(net.minecraft.nbt.StringTag.valueOf(line));
+            display.put("Lines", lines);
+            display.putInt("CursorRow", l3DisplayCursorRow[moduleIndex]);
+            display.putInt("CursorCol", l3DisplayCursorCol[moduleIndex]);
+            displays.put(Integer.toString(moduleIndex), display);
+        }
+        tag.put("L3Displays", displays);
         var ramTag = new int[ram.length];
         for (int i = 0; i < ram.length; i++) ramTag[i] = ram[i];
         tag.putIntArray("Ram", ramTag);
