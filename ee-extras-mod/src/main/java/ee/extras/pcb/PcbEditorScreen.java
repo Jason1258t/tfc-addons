@@ -39,6 +39,14 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     private boolean selectingRegion, hasClipboard;
     private int regionMode;
     private int templateFirst = -1, templateLast = -1;
+    private boolean libraryOpen;
+    private int libraryScroll;
+    private int librarySelected = -1;
+    private net.minecraft.client.gui.components.EditBox libraryName;
+    private String libraryNameValue = "";
+    private boolean libraryNameDirty;
+    private java.util.List<String> libraryNames = java.util.List.of();
+    private String libraryError = "";
 
     private void regionPacket(int action, int target) {
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.Region(menu.containerId, action, regionFirst, regionLast, target));
@@ -49,6 +57,88 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         hasClipboard = true;
         templateFirst = regionFirst;
         templateLast = regionLast;
+    }
+
+    /** Запросить у сервера список имён записей библиотеки. */
+    private void requestLibraryList() {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.LibraryList(menu.containerId));
+    }
+
+    /** Сохранить текущий region в библиотеке под введённым именем. */
+    private void saveLibrarySelection() {
+        String name = libraryName.getValue().trim();
+        if (name.isEmpty()) { libraryError = "Введите имя записи"; return; }
+        if (regionFirst < 0 || regionLast < 0) { libraryError = "Выделите участок платы"; return; }
+        libraryError = "";
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.LibrarySave(menu.containerId, name, regionFirst, regionLast));
+        libraryNameDirty = false;
+    }
+
+    /** Вставить выбранную запись библиотеки в целевую ячейку. */
+    private void loadSelectedLibrary() {
+        if (librarySelected < 0 || librarySelected >= libraryNames.size()) return;
+        libraryError = "";
+        int target = lastHoverCell >= 0 ? lastHoverCell : canvasCenterCell();
+        target = Math.clamp(target, 0, PcbTopology.CELLS - 1);
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.LibraryLoad(menu.containerId, libraryNames.get(librarySelected), target));
+    }
+
+    /** Удалить выбранную запись библиотеки. */
+    private void deleteSelectedLibrary() {
+        if (librarySelected < 0 || librarySelected >= libraryNames.size()) return;
+        libraryError = "";
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.LibraryDelete(menu.containerId, libraryNames.get(librarySelected)));
+        librarySelected = -1;
+        libraryScroll = 0;
+    }
+
+    /** Ячейка в центре холста (цель вставки по умолчанию). */
+    private int canvasCenterCell() {
+        int cx = Math.clamp((canvasCenterX() - leftPos - GRID_X) / CELL, 0, PcbTopology.SIZE - 1);
+        int cy = Math.clamp((canvasCenterY() - topPos - GRID_Y) / CELL, 0, PcbTopology.SIZE - 1);
+        return cy * PcbTopology.SIZE + cx;
+    }
+
+    private int libraryVisibleRows() { return Math.max(1, (height - 130) / LIBRARY_LIST_ROW); }
+
+    /** Клики по панели библиотеки. Возвращает true, если клик обработан панелью. */
+    private boolean mouseClickedLibrary(double mouseX, double mouseY, int button) {
+        int panelX = width - LIBRARY_WIDTH - 8;
+        int panelY = 54;
+        int panelRight = width - 8;
+        int panelBottom = height - 8;
+        if (mouseX < panelX || mouseX >= panelRight || mouseY < panelY || mouseY >= panelBottom) return false;
+        int lx = (int) (mouseX - panelX);
+        int ly = (int) (mouseY - panelY);
+        if (button == 0 && lx >= LIBRARY_WIDTH - 46 && lx < LIBRARY_WIDTH - 8 && ly >= 4 && ly < 4 + LIBRARY_BUTTON_H) {
+            libraryOpen = false; librarySelected = -1; libraryError = ""; return true;
+        }
+        if (libraryName.isMouseOver(mouseX, mouseY)) {
+            libraryName.mouseClicked(mouseX, mouseY, button);
+            setFocused(libraryName); return true;
+        }
+        if (button != 0) return true;
+        int listY = 30;
+        int row = (ly - listY) / LIBRARY_LIST_ROW + libraryScroll;
+        if (ly >= listY && ly < listY + libraryVisibleRows() * LIBRARY_LIST_ROW && row < libraryNames.size()) {
+            librarySelected = row;
+            libraryName.setValue(libraryNames.get(row));
+            libraryNameDirty = false;
+            return true;
+        }
+        int btnY = listY + libraryVisibleRows() * LIBRARY_LIST_ROW + 10;
+        int btnX = 8;
+        int btnW = (LIBRARY_WIDTH - 24) / 2;
+        if (ly >= btnY && ly < btnY + LIBRARY_BUTTON_H) {
+            if (lx >= btnX && lx < btnX + btnW) { saveLibrarySelection(); return true; }
+            if (lx >= btnX + btnW + 8 && lx < btnX + 2 * btnW + 8) { loadSelectedLibrary(); return true; }
+        }
+        btnY += LIBRARY_BUTTON_H + 6;
+        if (ly >= btnY && ly < btnY + LIBRARY_BUTTON_H) {
+            if (lx >= btnX && lx < btnX + btnW) { deleteSelectedLibrary(); return true; }
+            if (lx >= btnX + btnW + 8 && lx < btnX + 2 * btnW + 8) { libraryOpen = false; librarySelected = -1; libraryError = ""; return true; }
+        }
+        return true;
     }
 
     private boolean insideRegion(int cell) {
@@ -109,6 +199,15 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     private static final int[] BUTTON_Y = {73, 86, 99, 112, 125, 138};
     private static final int[] BUTTON_ID = {PcbEditorMenu.LAYER, PcbEditorMenu.LEVEL,
             PcbEditorMenu.CHECK, PcbEditorMenu.SAVE, PcbEditorMenu.LOAD, PcbEditorMenu.CLEAR};
+    private static final int LIBRARY_WIDTH = 170;
+    private static final int LIBRARY_LIST_ROW = 16;
+    private static final int LIBRARY_BUTTON_H = 14;
+    private static final int LIBRARY_BUTTON_Y = 154;
+    private static final String LIBRARY_TITLE = "Библиотека участков";
+    private static final String LIBRARY_BTN_SAVE = "Сохранить выделение";
+    private static final String LIBRARY_BTN_LOAD = "Вставить";
+    private static final String LIBRARY_BTN_DELETE = "Удалить";
+    private static final String LIBRARY_BTN_CLOSE = "Закрыть";
 
     public PcbEditorScreen(PcbEditorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -155,6 +254,11 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         nameInput.setResponder(value -> { if (!refreshingNumbers) nameDirty = true; });
         nameInput.setVisible(false);
         addRenderableWidget(nameInput);
+        libraryName = new net.minecraft.client.gui.components.EditBox(font, 0, 0, 120, 18, Component.literal("Имя записи"));
+        libraryName.setMaxLength(40);
+        libraryName.setHint(Component.literal("Имя записи…"));
+        libraryName.setResponder(value -> { libraryNameValue = value; libraryNameDirty = true; });
+        libraryName.setVisible(false);
         numbersAnchor = -2;
         nameAnchor = -2;
         numbersDirty = false;
@@ -285,6 +389,31 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
+        if (libraryOpen) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                libraryOpen = false; librarySelected = -1; libraryError = ""; setFocused(null); return true;
+            }
+            if (libraryName.isFocused()) {
+                if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+                    saveLibrarySelection(); return true;
+                }
+                if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                    libraryName.setFocused(false); setFocused(null); librarySelected = -1; return true;
+                }
+                libraryName.keyPressed(key, scan, modifiers); return true;
+            }
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) {
+                librarySelected = Math.max(0, librarySelected - 1);
+                if (librarySelected < libraryScroll) libraryScroll = librarySelected;
+                return true;
+            }
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN) {
+                librarySelected = Math.min(libraryNames.size() - 1, librarySelected + 1);
+                if (librarySelected >= libraryScroll + libraryVisibleRows()) libraryScroll = librarySelected - libraryVisibleRows() + 1;
+                return true;
+            }
+            return true;
+        }
         if (projectName.isFocused()) {
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
                 PacketDistributor.sendToServer(new PcbEditorPackets.Rename(
@@ -451,6 +580,13 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         }
         double localX = mouseX - leftPos;
         double localY = mouseY - topPos;
+        if (libraryOpen && mouseClickedLibrary(mouseX, mouseY, button)) return true;
+        if (button == 0 && localY >= LIBRARY_BUTTON_Y && localY < LIBRARY_BUTTON_Y + LIBRARY_BUTTON_H
+                && localX >= TOOL_X && localX < TOOL_X + 126) {
+            libraryOpen = !libraryOpen;
+            if (libraryOpen) { librarySelected = -1; libraryError = ""; requestLibraryList(); }
+            return true;
+        }
         if (button == 0 && localY >= 14 && localY < 25 && localX >= TOOL_X - 106 && localX < TOOL_X - 4) {
             click(localX < TOOL_X - 55 ? PcbEditorMenu.UNDO : PcbEditorMenu.REDO);
             return true;
@@ -534,7 +670,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-        if (bomOpen || diagnosticsOpen) return true;
+        if (libraryOpen || bomOpen || diagnosticsOpen) return true;
         if (catalogOpen) return super.mouseDragged(mouseX, mouseY, button, dx, dy);
         if (selectingRegion && button == 0) {
             int x = Math.clamp((int) Math.floor((mouseX - leftPos - GRID_X) / CELL), 0, 15);
@@ -558,6 +694,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         lastPaint = -1;
+        if (libraryOpen) return true;
         if (selectingRegion && button == 0) { selectingRegion = false; return true; }
         panning = false;
         return super.mouseReleased(mouseX, mouseY, button);
@@ -575,6 +712,17 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (libraryOpen) {
+            int panelX = width - LIBRARY_WIDTH - 8;
+            int panelY = 54;
+            int panelRight = width - 8;
+            int panelBottom = height - 8;
+            if (mouseX >= panelX && mouseX < panelRight && mouseY >= panelY && mouseY < panelBottom) {
+                libraryScroll = Math.clamp(libraryScroll + (vertical < 0 ? 1 : -1),
+                        0, Math.max(0, libraryNames.size() - libraryVisibleRows()));
+                return true;
+            }
+        }
         if (diagnosticsOpen) { diagnosticScroll = Math.clamp(diagnosticScroll + (vertical < 0 ? 1 : -1), 0, Math.max(0, diagnostics.size() - diagnosticRows())); return true; }
         if (bomOpen) { bomScroll = Math.clamp(bomScroll + (vertical < 0 ? 1 : -1), 0, Math.max(0, bill().size() - Math.max(1, (height - 64) / 24))); return true; }
         if (catalogOpen) {
@@ -620,6 +768,17 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             palettePage = menu.part() / 16;
         }
         super.render(graphics, mouseX, mouseY, partialTick);
+        var names = menu.clientLibraryNames();
+        if (!names.equals(libraryNames)) {
+            libraryNames = names;
+            if (librarySelected >= libraryNames.size()) librarySelected = -1;
+        }
+        libraryName.setVisible(libraryOpen);
+        if (libraryOpen) {
+            renderLibrary(graphics, mouseX, mouseY);
+            renderTooltip(graphics, mouseX, mouseY);
+            return;
+        }
         if (diagnosticsOpen) { renderDiagnostics(graphics, mouseX, mouseY); return; }
         if (bomOpen) { renderBill(graphics); return; }
         if (catalogOpen) { renderCatalog(graphics, mouseX, mouseY, partialTick); return; }
@@ -1101,6 +1260,63 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     private void refreshProjectName() {
         previousProjectName = menu.topology().getString("ProjectName");
         if (!projectName.getValue().equals(previousProjectName)) projectName.setValue(previousProjectName);
+    }
+
+    /** Панель библиотеки сохранённых участков (правая часть экрана). */
+    private void renderLibrary(GuiGraphics graphics, int mouseX, int mouseY) {
+        int panelX = width - LIBRARY_WIDTH - 8;
+        int panelY = 54;
+        int panelRight = width - 8;
+        int panelBottom = height - 8;
+        graphics.fill(panelX, panelY, panelRight, panelBottom, 0xFF1A292F);
+        graphics.renderOutline(panelX, panelY, LIBRARY_WIDTH, panelBottom - panelY, 0xFF4E636B);
+        graphics.drawString(font, LIBRARY_TITLE, panelX + 8, panelY + 6, 0xFFE7ECE8, false);
+        graphics.fill(panelX + LIBRARY_WIDTH - 46, panelY + 4, panelX + LIBRARY_WIDTH - 8, panelY + 4 + LIBRARY_BUTTON_H, 0xFF3E4A50);
+        graphics.drawCenteredString(font, LIBRARY_BTN_CLOSE, panelX + LIBRARY_WIDTH - 27, panelY + 6, 0xFFD3DDD7, false);
+
+        // Поле имени
+        libraryName.setX(panelX + 8);
+        libraryName.setY(panelY + 30);
+        libraryName.setWidth(LIBRARY_WIDTH - 16);
+        libraryName.setVisible(true);
+        libraryName.render(graphics, mouseX, mouseY, 1.0f);
+
+        // Список имён
+        int listY = panelY + 56;
+        int rowTop = listY;
+        int visible = libraryVisibleRows();
+        for (int i = 0; i < visible && i + libraryScroll < libraryNames.size(); i++) {
+            int row = i + libraryScroll;
+            int y = rowTop + i * LIBRARY_LIST_ROW;
+            boolean selected = row == librarySelected;
+            graphics.fill(panelX + 8, y, panelX + LIBRARY_WIDTH - 8, y + LIBRARY_LIST_ROW - 2,
+                    selected ? 0xFF3E7863 : 0xFF26383D);
+            graphics.drawString(font, libraryNames.get(row), panelX + 10, y + 3,
+                    selected ? 0xFFFFFF : 0xFFE0E8E1, false);
+        }
+        if (libraryNames.isEmpty()) {
+            graphics.drawString(font, "Записей нет", panelX + 10, rowTop + 3, 0xFFAFBFB4, false);
+        }
+
+        // Сообщение об ошибке
+        if (!libraryError.isEmpty()) {
+            graphics.drawString(font, libraryError, panelX + 8, panelBottom - 42, 0xFFE57C72, false);
+        }
+
+        // Кнопки снизу
+        int btnY = panelBottom - 30;
+        int btnX = panelX + 8;
+        int btnW = (LIBRARY_WIDTH - 24) / 2;
+        boolean canSave = !libraryName.getValue().trim().isEmpty() && regionFirst >= 0 && regionLast >= 0;
+        graphics.fill(btnX, btnY, btnX + btnW, btnY + LIBRARY_BUTTON_H, canSave ? 0xFF66706C : 0xFF505A60);
+        graphics.drawCenteredString(font, LIBRARY_BTN_SAVE, btnX + btnW / 2, btnY + 2, 0xFFFFFFFF, false);
+        graphics.fill(btnX + btnW + 8, btnY, btnX + 2 * btnW + 8, btnY + LIBRARY_BUTTON_H, 0xFF66706C);
+        graphics.drawCenteredString(font, LIBRARY_BTN_LOAD, btnX + btnW + 4 + btnW / 2, btnY + 2, 0xFFFFFFFF, false);
+        btnY += LIBRARY_BUTTON_H + 6;
+        graphics.fill(btnX, btnY, btnX + btnW, btnY + LIBRARY_BUTTON_H, 0xFF66706C);
+        graphics.drawCenteredString(font, LIBRARY_BTN_DELETE, btnX + btnW / 2, btnY + 2, 0xFFFFFFFF, false);
+        graphics.fill(btnX + btnW + 8, btnY, btnX + 2 * btnW + 8, btnY + LIBRARY_BUTTON_H, 0xFF3E4A50);
+        graphics.drawCenteredString(font, LIBRARY_BTN_CLOSE, btnX + btnW + 4 + btnW / 2, btnY + 2, 0xFFFFFFFF, false);
     }
 
     @Override

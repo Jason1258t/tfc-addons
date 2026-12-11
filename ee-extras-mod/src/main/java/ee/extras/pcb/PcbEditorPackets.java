@@ -1,5 +1,6 @@
 package ee.extras.pcb;
 
+import java.util.List;
 import ee.extras.EeExtras;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.nbt.CompoundTag;
@@ -54,6 +55,50 @@ public final class PcbEditorPackets {
         @Override public Type<Topology> type() { return TYPE; }
     }
 
+    /** Сохранить выделение участка в библиотеке под именем. */
+    public record LibrarySave(int container, String name, int first, int last) implements CustomPacketPayload {
+        private static final Type<LibrarySave> TYPE = new Type<>(EeExtras.rl("pcb_library_save"));
+        private static final StreamCodec<ByteBuf, LibrarySave> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, LibrarySave::container, ByteBufCodecs.stringUtf8(40), LibrarySave::name,
+                ByteBufCodecs.VAR_INT, LibrarySave::first, ByteBufCodecs.VAR_INT, LibrarySave::last, LibrarySave::new);
+        @Override public Type<LibrarySave> type() { return TYPE; }
+    }
+
+    /** Вставить блок из библиотеки в целевую ячейку. */
+    public record LibraryLoad(int container, String name, int target) implements CustomPacketPayload {
+        private static final Type<LibraryLoad> TYPE = new Type<>(EeExtras.rl("pcb_library_load"));
+        private static final StreamCodec<ByteBuf, LibraryLoad> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, LibraryLoad::container, ByteBufCodecs.stringUtf8(40), LibraryLoad::name,
+                ByteBufCodecs.VAR_INT, LibraryLoad::target, LibraryLoad::new);
+        @Override public Type<LibraryLoad> type() { return TYPE; }
+    }
+
+    /** Запрос списка имён записей библиотеки от клиента. */
+    public record LibraryList(int container) implements CustomPacketPayload {
+        private static final Type<LibraryList> TYPE = new Type<>(EeExtras.rl("pcb_library_list"));
+        private static final StreamCodec<ByteBuf, LibraryList> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, LibraryList::container, LibraryList::new);
+        @Override public Type<LibraryList> type() { return TYPE; }
+    }
+
+    /** Удалить запись библиотеки по имени. */
+    public record LibraryDelete(int container, String name) implements CustomPacketPayload {
+        private static final Type<LibraryDelete> TYPE = new Type<>(EeExtras.rl("pcb_library_delete"));
+        private static final StreamCodec<ByteBuf, LibraryDelete> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, LibraryDelete::container, ByteBufCodecs.stringUtf8(40), LibraryDelete::name,
+                LibraryDelete::new);
+        @Override public Type<LibraryDelete> type() { return TYPE; }
+    }
+
+    /** Ответ клиенту: список имён записей библиотеки. */
+    public record LibraryNames(int container, List<String> names) implements CustomPacketPayload {
+        private static final Type<LibraryNames> TYPE = new Type<>(EeExtras.rl("pcb_library_names"));
+        private static final StreamCodec<ByteBuf, LibraryNames> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, LibraryNames::container,
+                ByteBufCodecs.list(ByteBufCodecs.stringUtf8(40)), LibraryNames::names, LibraryNames::new);
+        @Override public Type<LibraryNames> type() { return TYPE; }
+    }
+
     public static void register(IEventBus bus) { bus.addListener(PcbEditorPackets::registerPayload); }
 
     private static void registerPayload(RegisterPayloadHandlersEvent event) {
@@ -77,6 +122,29 @@ public final class PcbEditorPackets {
             var player = context.player();
             if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container() && menu.stillValid(player))
                 menu.applyParameters(packet);
+        });
+        event.registrar("1").playToServer(LibrarySave.TYPE, LibrarySave.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container() && menu.stillValid(player))
+                menu.saveLibrary(packet);
+        });
+        event.registrar("1").playToServer(LibraryLoad.TYPE, LibraryLoad.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container() && menu.stillValid(player))
+                menu.loadLibrary(packet);
+        });
+        event.registrar("1").playToServer(LibraryList.TYPE, LibraryList.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container() && menu.stillValid(player))
+                menu.listLibrary();
+        });
+        event.registrar("1").playToServer(LibraryDelete.TYPE, LibraryDelete.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container() && menu.stillValid(player))
+                menu.deleteLibrary(packet);
+        });
+        event.registrar("1").playToClient(LibraryNames.TYPE, LibraryNames.CODEC, (packet, context) -> {
+            if (context.player().containerMenu instanceof PcbEditorMenu menu) menu.receiveLibraryNames(packet);
         });
     }
 }

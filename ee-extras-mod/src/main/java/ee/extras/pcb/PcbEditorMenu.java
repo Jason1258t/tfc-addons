@@ -1,5 +1,6 @@
 package ee.extras.pcb;
 
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,6 +38,7 @@ public class PcbEditorMenu extends AbstractContainerMenu {
     private net.minecraft.nbt.CompoundTag observedTopology;
     private net.minecraft.nbt.CompoundTag clipboard;
     private int clipboardFirst, clipboardLast;
+    private List<String> clientLibraryNames = List.of();
 
     public static final int SELECT_TOOL = 1020;
     static final int SELECT_PART = 1040;
@@ -321,6 +323,79 @@ public class PcbEditorMenu extends AbstractContainerMenu {
         status.set(0);
         finishEdit(before);
         return true;
+    }
+
+    /** Сохранить выделение [first..last] в библиотеке под именем. */
+    boolean saveLibrary(PcbEditorPackets.LibrarySave packet) {
+        if (editor == null || packet.container() != containerId || !stillValid(player)) return false;
+        if (!PcbRegion.selection(editor.topology(), packet.first(), packet.last())) {
+            status.set(statusCode(PcbRegion.ERROR));
+            return false;
+        }
+        boolean saved = editor.saveLibraryEntry(packet.name(), editor.topology().copy(), packet.first(), packet.last());
+        if (!saved) { status.set(statusCode(PcbRegion.ERROR)); return false; }
+        status.set(0);
+        return true;
+    }
+
+    /** Вставить блок из библиотеки в цель target. Одна операция отмены; тратит предметы за новые модули. */
+    boolean loadLibrary(PcbEditorPackets.LibraryLoad packet) {
+        if (editor == null || packet.container() != containerId || !stillValid(player)) return false;
+        if (editor.topology().getInt("Version") != PcbTopology.VERSION) {
+            status.set(statusCode(PcbTopology.UNSUPPORTED));
+            return false;
+        }
+        var entry = editor.getLibraryEntry(packet.name());
+        if (entry == null) { status.set(statusCode(PcbRegion.ERROR)); return false; }
+        var before = beginEdit();
+        var result = PcbRegion.apply(editor.topology(), entry.topology(), entry.first(), entry.last(), packet.target(), false);
+        if (result == null) { status.set(statusCode(PcbRegion.ERROR)); return false; }
+        var compiled = PcbWiring.compileAll(result);
+        if (compiled.error() != null) { status.set(statusCode(compiled.error())); return false; }
+        List<PcbCircuitDevice.Part> newParts = compiled.parts().stream()
+                .filter(part -> isNewModule(part.moduleIndex(), before, result))
+                .toList();
+        if (!PcbAssembly.consume(player, newParts)) { status.set(statusCode(PcbAssembly.MISSING)); return false; }
+        editor.replaceTopology(result);
+        selected.set(-1);
+        moving.set(-1);
+        status.set(0);
+        finishEdit(before);
+        return true;
+    }
+
+    /** Отправить клиенту список имён записей библиотеки. */
+    void listLibrary() {
+        if (editor == null || !(player instanceof ServerPlayer serverPlayer)) return;
+        var names = editor.listLibraryNames();
+        PacketDistributor.sendToPlayer(serverPlayer, new PcbEditorPackets.LibraryNames(containerId, names));
+    }
+
+    /** Удалить запись библиотеки по имени. */
+    boolean deleteLibrary(PcbEditorPackets.LibraryDelete packet) {
+        if (editor == null || packet.container() != containerId || !stillValid(player)) return false;
+        boolean deleted = editor.deleteLibraryEntry(packet.name());
+        if (!deleted) { status.set(statusCode(PcbRegion.ERROR)); return false; }
+        status.set(0);
+        return true;
+    }
+
+    /** Получить последние имён библиотеки, полученные от сервера (клиентская сторона). */
+    List<String> clientLibraryNames() {
+        return clientLibraryNames;
+    }
+
+    void receiveLibraryNames(PcbEditorPackets.LibraryNames packet) {
+        if (player.level().isClientSide && containerId == packet.container())
+            clientLibraryNames = List.of(packet.names());
+    }
+
+    private boolean isNewModule(int moduleIndex, CompoundTag before, CompoundTag after) {
+        if (moduleIndex < 0) return false;
+        int[] beforeDefs = before.getIntArray(PcbWiring.KEY);
+        int[] afterDefs = after.getIntArray(PcbWiring.KEY);
+        if (moduleIndex >= beforeDefs.length || moduleIndex >= afterDefs.length) return false;
+        return beforeDefs[moduleIndex] == 0 && afterDefs[moduleIndex] != 0 && PcbWiring.valid(afterDefs[moduleIndex]);
     }
 
     private net.minecraft.nbt.CompoundTag beginEdit() {
