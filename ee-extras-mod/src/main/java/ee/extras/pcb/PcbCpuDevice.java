@@ -257,13 +257,13 @@ public final class PcbCpuDevice {
     /** Чтение ячейки ОЗУ через шину L3 (вызывается из HostApiImpl). */
     int hostReadRam(String reg, int index) {
         if (device == null) return 0;
-        return device.ramRead(-1, index); // модуль по адресу -1 — не используется напрямую; читаем по индексу
+        return device.ramReadDirect(index);
     }
 
     /** Запись в ячейку ОЗУ через шину L3 (вызывается из HostApiImpl). */
     void hostWriteRam(String reg, int index, int value) {
         if (device == null) return;
-        device.ramWrite(-1, index, value);
+        device.ramWriteDirect(index, value);
     }
 
     /* ---------- HostApiImpl ---------- */
