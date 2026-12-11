@@ -483,5 +483,20 @@
   "ee_extras.pcb.program.cpu.error": "ОШИБКА",
   "ee_extras.pcb.program.error.compile": "Ошибка компиляции:",
   "ee_extras.pcb.program.cpu.state": "CPU: %s · pc=%s · бюджет=%s",
-  "ee_extras.pcb.program.ram": "ОЗУ: 256 слов · P0..P3 — выводы процессора"
+  "ee_extras.pcb.program.ram": "ОЗУ: 256 слов · P0..P3 — выводы процессора",
+  "ee_extras.pcb.probe.title": "Проба",
+  "ee_extras.pcb.probe.mode": "Режим изолированного измерения (схема не собирается, плата не меняется)",
+  "ee_extras.pcb.probe.start": "Пуск",
+  "ee_extras.pcb.probe.stop": "Стоп",
+  "ee_extras.pcb.probe.reset": "Сброс",
+  "ee_extras.pcb.probe.measure": "Измерить",
+  "ee_extras.pcb.probe.voltage": "Напряжение",
+  "ee_extras.pcb.probe.current": "Ток",
+  "ee_extras.pcb.probe.power": "Мощность",
+  "ee_extras.pcb.probe.budget": "Бюджет тиков",
+  "ee_extras.pcb.probe.glow_on": "Светится",
+  "ee_extras.pcb.probe.glow_off": "Не горит",
+  "ee_extras.pcb.probe.error": "Ошибка сессии",
+  "ee_extras.pcb.probe.timedout": "Тайм-аут сессии",
+  "ee_extras.pcb.probe.limited": "Лимит напряжения/мощности превышен"
 }

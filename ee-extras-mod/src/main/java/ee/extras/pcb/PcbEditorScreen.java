@@ -1,6 +1,8 @@
 package ee.extras.pcb;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -47,6 +49,16 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
     private boolean libraryNameDirty;
     private java.util.List<String> libraryNames = java.util.List.of();
     private String libraryError = "";
+
+    // Режим Пробы: изолированный запуск схемы без изготовления платы.
+    private boolean simMode;
+    private net.minecraft.client.gui.components.EditBox simProbeInput;
+    private String simProbeValue = "";
+    private boolean simProbeDirty;
+    private int simProbeAnchor = -2;
+    private long simProbeInstance = -2;
+    private String simHint = "";
+    private final Map<String, Boolean> simPressed = new HashMap<>();
 
     private void regionPacket(int action, int target) {
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.Region(menu.containerId, action, regionFirst, regionLast, target));
@@ -259,6 +271,11 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         libraryName.setHint(Component.literal("Имя записи…"));
         libraryName.setResponder(value -> { libraryNameValue = value; libraryNameDirty = true; });
         libraryName.setVisible(false);
+        simProbeInput = new net.minecraft.client.gui.components.EditBox(font, 0, 0, 150, 18, Component.literal("Пробник"));
+        simProbeInput.setMaxLength(64);
+        simProbeInput.setHint(Component.literal("V(узел) · U(элемент) · I(элемент) · E"));
+        simProbeInput.setResponder(value -> { simProbeValue = value; simProbeDirty = true; });
+        simProbeInput.setVisible(false);
         numbersAnchor = -2;
         nameAnchor = -2;
         numbersDirty = false;
@@ -340,6 +357,27 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         diagnostics = java.util.List.of();
         releaseNumbers();
         return true;
+    }
+
+    private void sendSimStart() {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.SimStart(menu.containerId));
+    }
+
+    private void sendSimTick(int ticks) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.SimTick(menu.containerId, ticks));
+    }
+
+    private void sendSimControl(String input, boolean press, boolean slider, double value) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new PcbEditorPackets.SimControl(menu.containerId, input, press, slider, value));
+    }
+
+    private void sendSimProbe() {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.SimProbe(menu.containerId, simProbeInput.getValue().trim()));
+    }
+
+    private void sendSimCleanup() {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new PcbEditorPackets.SimCleanup(menu.containerId));
     }
 
     private void openCatalog(boolean open) {
@@ -445,6 +483,18 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                 target.setFocused(true); setFocused(target); return true;
             }
             (nameInput.isFocused() ? nameInput : nominalInput.isFocused() ? nominalInput : thresholdInput).keyPressed(key, scan, modifiers);
+            return true;
+        }
+        if (simProbeInput.isFocused()) {
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { sendSimProbe(); return true; }
+            if (key == GLFW.GLFW_KEY_ESCAPE) { simProbeInput.setFocused(false); setFocused(null); return true; }
+            simProbeInput.keyPressed(key, scan, modifiers); return true;
+        }
+        if (key == GLFW.GLFW_KEY_P && !simProbeInput.isFocused() && !libraryName.isFocused() && !nameInput.isFocused()
+                && !nominalInput.isFocused() && !thresholdInput.isFocused() && !projectName.isFocused()) {
+            simMode = !simMode;
+            simHint = "";
+            setFocused(null);
             return true;
         }
         if (diagnosticsOpen) {
@@ -606,6 +656,18 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             if (candidate >= 0) { if (button == 0) choosePart(candidate); return true; }
         }
         if (localX >= 184 && localX < TOOL_X - 8 && localY >= height - 74 && localY < height - 48) { bomOpen = true; return true; }
+        if (simMode && localY >= height - 60 && localY < height - 8 && localX >= TOOL_X && localX < width - 16) {
+            int x0 = TOOL_X, yy = height - 40;
+            if (localY >= yy && localY < yy + 12) {
+                if (localX >= x0 + 6 && localX < x0 + 38) sendSimTick(20);
+                else if (localX >= x0 + 46 && localX < x0 + 78) simHint = "Сессия остановлена (шаговая)";
+                else if (localX >= x0 + 86 && localX < x0 + 120) { sendSimCleanup(); simMode = false; simPressed.clear(); }
+                else if (localX >= x0 + 128 && localX < x0 + 166) sendSimProbe();
+            } else if (localX >= x0 + 174 && localX < width - 24) {
+                simProbeInput.setFocused(true); setFocused(simProbeInput);
+            }
+            return true;
+        }
         int tool = toolAt(localX, localY);
         if (tool >= 0) {
             click(PcbEditorMenu.SELECT_TOOL + tool);
@@ -636,10 +698,38 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             if (action == PcbEditorMenu.ROTATE || action == PcbEditorMenu.CONTACT || menu.getSlot(0).getItem().getItem() instanceof PcbSupplyItem) click(action);
             return true;
         }
-        if (!insideCanvas(localX, localY)) return super.mouseClicked(mouseX, mouseY, button);
-        if (button == 2) { panning = true; return true; }
         int x = (int) Math.floor((localX - GRID_X) / CELL);
         int y = (int) Math.floor((localY - GRID_Y) / CELL);
+        if (simMode && button == 0 && x >= 0 && y >= 0 && x < PcbTopology.SIZE && y < PcbTopology.SIZE) {
+            int cell = y * PcbTopology.SIZE + x;
+            int[] defs = menu.topology().getIntArray(PcbWiring.KEY);
+            int index = menu.layer() * PcbTopology.CELLS + cell;
+            int def = defs[index];
+            if (PcbFootprint.valid(def)) {
+                var kind = PcbModules.get(def).kind();
+                int owner = PcbFootprint.owner(menu.topology(), menu.layer(), cell);
+                String input;
+                if (kind == PcbCircuitDevice.Kind.BUTTON || kind == PcbCircuitDevice.Kind.SWITCH
+                        || kind == PcbCircuitDevice.Kind.THREE_POSITION_SWITCH) input = "btn" + owner;
+                else if (kind == PcbCircuitDevice.Kind.RHEOSTAT || kind.potentiometer() || kind == PcbCircuitDevice.Kind.L3_KNOB)
+                    input = "knob" + owner;
+                else input = null;
+                if (input != null) {
+                    if (kind == PcbCircuitDevice.Kind.RHEOSTAT || kind.potentiometer() || kind == PcbCircuitDevice.Kind.L3_KNOB) {
+                        sendSimControl(input, false, true, 500);
+                        simHint = "Ползунок «" + input + "» поставлен на середину";
+                    } else {
+                        boolean pressed = simPressed.getOrDefault(input, false);
+                        simPressed.put(input, !pressed);
+                        sendSimControl(input, !pressed, false, 0);
+                        simHint = "Кнопка «" + input + "»: " + (!pressed ? "замкнута" : "разомкнута");
+                    }
+                    return true;
+                }
+            }
+        }
+        if (!insideCanvas(localX, localY)) return super.mouseClicked(mouseX, mouseY, button);
+        if (button == 2) { panning = true; return true; }
         if (x >= 0 && y >= 0 && x < PcbTopology.SIZE && y < PcbTopology.SIZE) {
             int cell = y * 16 + x;
             if (button == 0 && regionMode != 0) {
@@ -1403,6 +1493,59 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         String status = menu.status() == 0 ? "Проект не проверен" : menu.statusText();
         if (font.width(status) > 124) status = font.plainSubstrByWidth(status, 116) + "…";
         graphics.drawString(font, status, TOOL_X + 2, height - 20, color, false);
+        if (simMode) renderSimPanel(graphics, mouseX, mouseY);
     }
+
+    /** Панель Пробы: запуск/сброс, пробник, измерение и диагностика. */
+    private void renderSimPanel(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x0 = TOOL_X, y0 = height - 60, x1 = width - 16, y1 = height - 8;
+        graphics.fill(x0, y0, x1, y1, 0xFF1A292F);
+        graphics.renderOutline(x0, y0, x1 - x0, y1 - y0, 0xFF4E636B);
+        graphics.drawString(font, "Проба · P: вкл/выкл · T: тики · R: сброс", x0 + 6, y0 + 5, 0xFFE7ECE8, false);
+        int yy = y0 + 20;
+        // кнопки
+        graphics.fill(x0 + 6, yy, x0 + 38, yy + 12, 0xFF3E7863);
+        graphics.drawCenteredString(font, "Пуск", x0 + 22, yy + 3, 0xFFFFFFFF, false);
+        graphics.fill(x0 + 46, yy, x0 + 78, yy + 12, 0xFF66706C);
+        graphics.drawCenteredString(font, "Стоп", x0 + 62, yy + 3, 0xFFFFFFFF, false);
+        graphics.fill(x0 + 86, yy, x0 + 120, yy + 12, 0xFF66706C);
+        graphics.drawCenteredString(font, "Сброс", x0 + 103, yy + 3, 0xFFFFFFFF, false);
+        graphics.fill(x0 + 128, yy, x0 + 166, yy + 12, 0xFF66706C);
+        graphics.drawCenteredString(font, "Измерить", x0 + 147, yy + 3, 0xFFFFFFFF, false);
+        // поле пробника
+        simProbeInput.setX(x0 + 174);
+        simProbeInput.setY(yy - 1);
+        simProbeInput.setWidth(x1 - 24 - (x0 + 174));
+        simProbeInput.setVisible(true);
+        simProbeInput.render(graphics, mouseX, mouseY, 1.0f);
+        // результат
+        PcbEditorPackets.SimState st = menu.simState();
+        int ry = yy + 16;
+        if (st != null && st.running()) {
+            graphics.drawString(font, "Сессия идёт · бюджет " + st.budget(), x0 + 6, ry, 0xFFAFC4B9, false);
+            ry += 10;
+        }
+        if (st != null && st.label() != null && !st.label().isEmpty()) {
+            graphics.drawString(font, st.label() + " = " + fmt(st.voltage()) + " " + st.unit(), x0 + 6, ry, 0xFFE0E8E1, false);
+            graphics.drawString(font, "I=" + fmt(st.current()) + " А  P=" + fmt(st.power()) + " Вт", x0 + 6, ry + 10, 0xFFAFC4B9, false);
+            boolean glow = st.voltage() > 1.0;
+            graphics.drawString(font, glow ? "Светодиод/лампа: светится" : "Светодиод/лампа: не горит", x0 + 6, ry + 20,
+                    glow ? 0xFF8DD5A4 : 0xFFB6C0BA, false);
+            ry += 34;
+        }
+        if (st != null && st.timedOut())
+            graphics.drawString(font, "Тайм-аут сессии (макс. тиков)", x0 + 6, ry, 0xFFE57C72, false);
+        if (st != null && st.limited())
+            graphics.drawString(font, "Лимит напряжения/мощности превышен", x0 + 6, ry, 0xFFE57C72, false);
+        if (st != null && st.error() != null && !st.error().isEmpty())
+            graphics.drawString(font, "Ошибка: " + st.error(), x0 + 6, ry, 0xFFE57C72, false);
+        if (!simHint.isEmpty()) graphics.drawString(font, simHint, x0 + 6, y1 - 10, 0xFFAFC4B9, false);
+        graphics.drawString(font, "Пробник: V(узел) · U(элемент) · I(элемент) · E · Enter", x0 + 6, y1 - 22, 0xFF9FB5AD, false);
+    }
+
+    private static String fmt(double v) {
+        return java.text.DecimalFormat.getInstance().format(v);
+    }
+
 
 }

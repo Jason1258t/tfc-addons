@@ -99,6 +99,67 @@ public final class PcbEditorPackets {
         @Override public Type<LibraryNames> type() { return TYPE; }
     }
 
+    /** Запуск изолированной сессии Пробы по текущей топологии платы. */
+    public record SimStart(int container) implements CustomPacketPayload {
+        private static final Type<SimStart> TYPE = new Type<>(EeExtras.rl("pcb_sim_start"));
+        private static final StreamCodec<ByteBuf, SimStart> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SimStart::container, SimStart::new);
+        @Override public Type<SimStart> type() { return TYPE; }
+    }
+
+    /** Управление вводом Пробы: нажатие/отпускание кнопки или положение ползунка (0..1000). */
+    public record SimControl(int container, String input, boolean press, boolean slider, double value)
+            implements CustomPacketPayload {
+        private static final Type<SimControl> TYPE = new Type<>(EeExtras.rl("pcb_sim_control"));
+        private static final StreamCodec<ByteBuf, SimControl> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SimControl::container,
+                ByteBufCodecs.stringUtf8(64), SimControl::input,
+                ByteBufCodecs.BOOL, SimControl::press,
+                ByteBufCodecs.BOOL, SimControl::slider,
+                ByteBufCodecs.DOUBLE, SimControl::value, SimControl::new);
+        @Override public Type<SimControl> type() { return TYPE; }
+    }
+
+    /** Пройти тики симуляции. */
+    public record SimTick(int container, int ticks) implements CustomPacketPayload {
+        private static final Type<SimTick> TYPE = new Type<>(EeExtras.rl("pcb_sim_tick"));
+        private static final StreamCodec<ByteBuf, SimTick> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SimTick::container, ByteBufCodecs.VAR_INT, SimTick::ticks, SimTick::new);
+        @Override public Type<SimTick> type() { return TYPE; }
+    }
+
+    /** Измерение пробником: V(узел), V(узел,узел), U(элемент), I(элемент), E. */
+    public record SimProbe(int container, String spec) implements CustomPacketPayload {
+        private static final Type<SimProbe> TYPE = new Type<>(EeExtras.rl("pcb_sim_probe"));
+        private static final StreamCodec<ByteBuf, SimProbe> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SimProbe::container, ByteBufCodecs.stringUtf8(128), SimProbe::spec,
+                SimProbe::new);
+        @Override public Type<SimProbe> type() { return TYPE; }
+    }
+
+    /** Очистка сессии Пробы (закрытие экрана, сброс). */
+    public record SimCleanup(int container) implements CustomPacketPayload {
+        private static final Type<SimCleanup> TYPE = new Type<>(EeExtras.rl("pcb_sim_cleanup"));
+        private static final StreamCodec<ByteBuf, SimCleanup> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SimCleanup::container, SimCleanup::new);
+        @Override public Type<SimCleanup> type() { return TYPE; }
+    }
+
+    /** Состояние сессии Пробы для клиента. */
+    public record SimState(int container, boolean running, String label, String unit, double voltage,
+            double current, double power, long budget, boolean timedOut, boolean limited, String error)
+            implements CustomPacketPayload {
+        private static final Type<SimState> TYPE = new Type<>(EeExtras.rl("pcb_sim_state"));
+        private static final StreamCodec<ByteBuf, SimState> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, SimState::container, ByteBufCodecs.BOOL, SimState::running,
+                ByteBufCodecs.stringUtf8(64), SimState::label, ByteBufCodecs.stringUtf8(32), SimState::unit,
+                ByteBufCodecs.DOUBLE, SimState::voltage, ByteBufCodecs.DOUBLE, SimState::current,
+                ByteBufCodecs.DOUBLE, SimState::power, ByteBufCodecs.VAR_LONG, SimState::budget,
+                ByteBufCodecs.BOOL, SimState::timedOut, ByteBufCodecs.BOOL, SimState::limited,
+                ByteBufCodecs.stringUtf8(128), SimState::error, SimState::new);
+        @Override public Type<SimState> type() { return TYPE; }
+    }
+
     public static void register(IEventBus bus) { bus.addListener(PcbEditorPackets::registerPayload); }
 
     private static void registerPayload(RegisterPayloadHandlersEvent event) {
@@ -145,6 +206,35 @@ public final class PcbEditorPackets {
         });
         event.registrar("1").playToClient(LibraryNames.TYPE, LibraryNames.CODEC, (packet, context) -> {
             if (context.player().containerMenu instanceof PcbEditorMenu menu) menu.receiveLibraryNames(packet);
+        });
+        event.registrar("1").playToServer(SimStart.TYPE, SimStart.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container()
+                    && menu.stillValid(player)) menu.simStart();
+        });
+        event.registrar("1").playToServer(SimControl.TYPE, SimControl.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container()
+                    && menu.stillValid(player))
+                menu.simControl(packet.input(), packet.press(), packet.slider(), packet.value());
+        });
+        event.registrar("1").playToServer(SimTick.TYPE, SimTick.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container()
+                    && menu.stillValid(player)) menu.simTick(packet.ticks());
+        });
+        event.registrar("1").playToServer(SimProbe.TYPE, SimProbe.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container()
+                    && menu.stillValid(player)) menu.simProbe(packet.spec());
+        });
+        event.registrar("1").playToServer(SimCleanup.TYPE, SimCleanup.CODEC, (packet, context) -> {
+            var player = context.player();
+            if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container()
+                    && menu.stillValid(player)) menu.simCleanup();
+        });
+        event.registrar("1").playToClient(SimState.TYPE, SimState.CODEC, (packet, context) -> {
+            if (context.player().containerMenu instanceof PcbEditorMenu menu) menu.receiveSimState(packet);
         });
     }
 }
