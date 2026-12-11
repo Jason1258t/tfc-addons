@@ -40,7 +40,8 @@ public final class PcbL3KeyboardTest {
                         .executes(c -> expect(c.getSource(), IntegerArgumentType.getInteger(c, "code")))))
                 .then(Commands.literal("pressed").executes(c -> pressed(c.getSource())))
                 .then(Commands.literal("clear").executes(c -> clear(c.getSource())))
-                .then(Commands.literal("contract").executes(c -> contract(c.getSource())));
+                .then(Commands.literal("contract").executes(c -> contract(c.getSource())))
+                );
     }
 
     private static PcbCircuitDevice device(ServerLevel level) {
