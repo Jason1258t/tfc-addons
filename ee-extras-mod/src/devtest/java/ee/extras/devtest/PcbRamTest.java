@@ -1,6 +1,10 @@
 package ee.extras.devtest;
 
-import ee.extras.pcb.*;
+import ee.extras.pcb.PcbCircuitBlock;
+import ee.extras.pcb.PcbCircuitBlockEntity;
+import ee.extras.pcb.PcbCircuitDevice;
+import ee.extras.pcb.PcbItems;
+import ee.extras.pcb.PcbTopology;
 import com.george_vi.electroenergetics.CEEBlocks;
 import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
 import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
@@ -18,11 +22,17 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 final class PcbRamTest {
     private static final BlockPos BOARD = new BlockPos(30, -60, 30);
     private static final BlockPos SUPPLY = BOARD.east(4);
+    /** Package-private классы PcbWiring и PcbModuleBusNames недоступны импортом — только через рефлексию. */
+    private static final Class<?> WIRING = internal("PcbWiring");
+    private static final Class<?> BUS_NAMES = internal("PcbModuleBusNames");
     private static PcbCircuitDevice device(ServerLevel l) {
         return DevicesSavedData.load(l).getDevice(BOARD, PcbCircuitDevice.class);
     }
     private static void check(boolean ok, String msg) {
         if (!ok) throw new IllegalStateException("ОЗУ L3: " + msg);
+    }
+    private static Class<?> internal(String name) {
+        try { return Class.forName("ee.extras.pcb." + name); } catch (ClassNotFoundException e) { throw new IllegalStateException(e); }
     }
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -41,31 +51,32 @@ final class PcbRamTest {
         var tag = PcbTopology.create(3);
         int anchor = 5 * 16 + 5;
         PcbTopology.set(tag, 0, anchor, PcbTopology.COMPONENT);
-        int def = PcbWiring.component(44, 0, 5, 0, false); // L3_RAM, rotation 0
+        int def = (int) PcbModulesTest.call(WIRING, null, "component", 44, 0, 5, 0, false); // L3_RAM, rotation 0
         PcbModulesTest.call(PcbTopology.class, null, "setPart", tag, 0, anchor, def);
         // Клетка шины под выводом Ш (pin 0) RAM модуля
-        int busPin = PcbWiring.pinCell(anchor, def, 0);
+        int busPin = (int) PcbModulesTest.call(WIRING, null, "pinCell", anchor, def, 0);
         PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
         // Выводы Питание и Земля — терминалы на краю платы
         PcbTopology.set(tag, 0, anchor + 1, PcbTopology.TERMINAL);
         PcbTopology.set(tag, 0, anchor + 16, PcbTopology.TERMINAL);
 
         // Имя модуля по умолчанию ram1, адрес 0
-        PcbModuleBusNames.ensure(tag, anchor);
-        check(PcbModuleBusNames.get(tag, anchor).equals("ram1"), "имя модуля по умолчанию ram1");
+        PcbModulesTest.call(BUS_NAMES, null, "ensure", tag, anchor);
+        String name = (String) PcbModulesTest.call(BUS_NAMES, null, "get", tag, anchor);
+        check(name.equals("ram1"), "имя модуля по умолчанию ram1, получено " + name);
 
         var stack = PcbItems.L3_BOARD.toStack();
         PcbTopology.attach(stack, tag);
         PcbModulesTest.call(PcbCircuitBlockEntity.class, level.getBlockEntity(BOARD), "setBoard", stack);
 
-        var parts = PcbModulesTest.call(PcbWiring.class, null, "compile", tag);
+        @SuppressWarnings("unchecked")
+        var parts = (java.util.List<PcbCircuitDevice.Part>) PcbModulesTest.call(WIRING, null, "compile", tag);
         check(parts != null && parts.size() == 1, "компиляция платы с одним модулем RAM");
         var part = parts.get(0);
         check(part.kind() == PcbCircuitDevice.Kind.L3_RAM, "тип модуля L3_RAM");
 
         PcbModulesTest.call(PcbCircuitDevice.class, device(level), "setCircuit",
-                java.util.List.copyOf(parts), PcbCircuitDevice.Rating.L3, 3, java.util.List.copyOf(
-                        new java.util.ArrayList<>(java.util.List.of())));
+                java.util.List.copyOf(parts), PcbCircuitDevice.Rating.L3, 3, java.util.List.of());
 
         // Питание платы
         DevTest.wire(level, SUPPLY, 1, BOARD, 1);
