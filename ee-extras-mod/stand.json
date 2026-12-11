@@ -1,11 +1,7 @@
 {
   "scenes": {
     "insulator-anchors": {
-      "shots": [
-        "free-suspension",
-        "first-string-selected",
-        "anchored-span"
-      ],
+      "shots": ["free-suspension", "first-string-selected", "anchored-span"],
       "profiles": [
         {
           "id": "300V",
@@ -18,22 +14,13 @@
       ]
     },
     "wall-disconnect": {
-      "shots": [
-        "disconnect-closed",
-        "disconnect-open"
-      ]
+      "shots": ["disconnect-closed", "disconnect-open"]
     },
     "integrated-drives": {
-      "shots": [
-        "belt-before",
-        "belt-drive",
-        "auger-drive"
-      ]
+      "shots": ["belt-before", "belt-drive", "auger-drive"]
     },
     "electric-press": {
-      "shots": [
-        "electric-press"
-      ]
+      "shots": ["electric-press"]
     },
     "electric-machines": {
       "shots": [
@@ -45,24 +32,13 @@
       ]
     },
     "insulator-chain": {
-      "shots": [
-        "two-anchored-spans",
-        "support-jumper"
-      ]
+      "shots": ["two-anchored-spans", "support-jumper"]
     },
     "panel-inlets": {
-      "shots": [
-        "inlets-south",
-        "inlets-west",
-        "inlets-north",
-        "inlets-east"
-      ]
+      "shots": ["inlets-south", "inlets-west", "inlets-north", "inlets-east"]
     },
     "signal-wires": {
-      "shots": [
-        "all-facings",
-        "back-facings"
-      ]
+      "shots": ["all-facings", "back-facings"]
     },
     "pcb-create": {
       "shots": [
@@ -126,9 +102,7 @@
             "rectest report"
           ],
           "failFast": true,
-          "failOn": [
-            "Test failed"
-          ],
+          "failOn": ["Test failed"],
           "expect": [
             "Test passed[\\s\\S]*Test passed[\\s\\S]*Test passed",
             "трёхфазный: на выходе [1-9][.,][0-9]+ В[^\\n]*; батарея 10[.,]0 В, частота 1[.,]0[^\\n]*однофазный:[^\\n]*; батарея 10[.,]0 В, частота 1[.,]0"
@@ -159,37 +133,25 @@
             "eepersist check"
           ],
           "failFast": true,
-          "expect": [
-            "Настройки сохранены"
-          ],
+          "expect": ["Настройки сохранены"],
           "save": true
         },
         {
           "name": "restart-1",
           "kind": "server",
           "world": "configure",
-          "cmd": [
-            "sleep 3",
-            "eepersist check"
-          ],
+          "cmd": ["sleep 3", "eepersist check"],
           "failFast": true,
-          "expect": [
-            "Настройки сохранены"
-          ],
+          "expect": ["Настройки сохранены"],
           "save": true
         },
         {
           "name": "restart-2",
           "kind": "server",
           "world": "restart-1",
-          "cmd": [
-            "sleep 3",
-            "eepersist check"
-          ],
+          "cmd": ["sleep 3", "eepersist check"],
           "failFast": true,
-          "expect": [
-            "Настройки сохранены"
-          ]
+          "expect": ["Настройки сохранены"]
         }
       ]
     },
@@ -201,33 +163,20 @@
           "kind": "server",
           "levelType": "tfc:overworld",
           "timeout": 1200,
-          "cmd": [
-            "pcbmount"
-          ],
+          "cmd": ["pcbmount"],
           "failFast": true,
-          "expect": [
-            "PCB MOUNT PASS"
-          ],
-          "failOn": [
-            "PCB MOUNT FAIL"
-          ],
+          "expect": ["PCB MOUNT PASS"],
+          "failOn": ["PCB MOUNT FAIL"],
           "save": true
         },
         {
           "name": "restart",
           "kind": "server",
           "world": "mount",
-          "cmd": [
-            "sleep 10",
-            "pcbcheck"
-          ],
+          "cmd": ["sleep 10", "pcbcheck"],
           "failFast": true,
-          "expect": [
-            "PCB MOUNT PASS"
-          ],
-          "failOn": [
-            "PCB MOUNT FAIL"
-          ],
+          "expect": ["PCB MOUNT PASS"],
+          "failOn": ["PCB MOUNT FAIL"],
           "save": true
         },
         {
@@ -266,16 +215,8 @@
             "rectest anchors chainreleased"
           ],
           "failFast": true,
-          "expect": [
-            "ВЫБОР ГИРЛЯНД ОК",
-            "ПРОЛЁТ ОК",
-            "ПИТАНИЕ ОК",
-            "ЦЕПОЧКА ОК",
-            "НЕЗАВИСИМОЕ СНЯТИЕ ОК"
-          ],
-          "failOn": [
-            "ОШИБКА"
-          ]
+          "expect": ["ВЫБОР ГИРЛЯНД ОК", "ПРОЛЁТ ОК", "ПИТАНИЕ ОК", "ЦЕПОЧКА ОК", "НЕЗАВИСИМОЕ СНЯТИЕ ОК"],
+          "failOn": ["ОШИБКА"]
         }
       ]
     },
@@ -311,10 +252,7 @@
           "name": "restart",
           "kind": "server",
           "world": "build",
-          "cmd": [
-            "sleep 15",
-            "pcbinput matrix-check"
-          ],
+          "cmd": ["sleep 15", "pcbinput matrix-check"],
           "failFast": true,
           "expect": [
             "Матрица входов 0: 2\\.[45]",
@@ -343,11 +281,7 @@
           "name": "build",
           "kind": "server",
           "levelType": "minecraft:flat",
-          "cmd": [
-            "forceload add 0 0 95 159",
-            "sleep 3",
-            "pcbextra prepare-restart"
-          ],
+          "cmd": ["forceload add 0 0 95 159", "sleep 3", "pcbextra prepare-restart"],
           "failFast": true,
           "expect": [
             "Имя проекта: сервер/чужое меню/устаревший запрос/лимит/отмена/повтор/предмет/NBT/загрузка — успешно",
@@ -359,14 +293,9 @@
           "name": "restart",
           "kind": "server",
           "world": "build",
-          "cmd": [
-            "sleep 5",
-            "pcbextra check-saved-name"
-          ],
+          "cmd": ["sleep 5", "pcbextra check-saved-name"],
           "failFast": true,
-          "expect": [
-            "Имя редактора и установленной платы сохранено"
-          ]
+          "expect": ["Имя редактора и установленной платы сохранено"]
         }
       ]
     },
@@ -448,17 +377,9 @@
           "name": "restart",
           "kind": "server",
           "world": "build",
-          "cmd": [
-            "sleep 5",
-            "pcbcreate check 2.5",
-            "pcbcreate displays",
-            "pcbcreate state true"
-          ],
+          "cmd": ["sleep 5", "pcbcreate check 2.5", "pcbcreate displays", "pcbcreate state true"],
           "failFast": true,
-          "expect": [
-            "Два физических приёмника Create",
-            "Лампа Create Deco: true"
-          ]
+          "expect": ["Два физических приёмника Create", "Лампа Create Deco: true"]
         },
         {
           "name": "client",
@@ -539,12 +460,8 @@
             "save-all flush"
           ],
           "failFast": true,
-          "failOn": [
-            "PCB_LIFECYCLE_FAIL"
-          ],
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "failOn": ["PCB_LIFECYCLE_FAIL"],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -566,12 +483,8 @@
             "pcblatch expect false 0"
           ],
           "failFast": true,
-          "failOn": [
-            "PCB_LIFECYCLE_FAIL"
-          ],
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "failOn": ["PCB_LIFECYCLE_FAIL"],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -630,12 +543,8 @@
             "save-all flush"
           ],
           "failFast": true,
-          "failOn": [
-            "PCB_LIFECYCLE_FAIL"
-          ],
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "failOn": ["PCB_LIFECYCLE_FAIL"],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -663,12 +572,8 @@
             "pcbtimers expect 24"
           ],
           "failFast": true,
-          "failOn": [
-            "PCB_LIFECYCLE_FAIL"
-          ],
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "failOn": ["PCB_LIFECYCLE_FAIL"],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -717,9 +622,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -743,9 +646,7 @@
             "pcbseq expect 0"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -792,9 +693,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -818,9 +717,7 @@
             "pcbseq expect 2"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -869,9 +766,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -895,9 +790,7 @@
             "pcbseq expect 15"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -944,9 +837,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -968,9 +859,7 @@
             "pcbseq expect 8"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1017,9 +906,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1041,9 +928,7 @@
             "pcbseq expect 0"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1087,9 +972,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1113,9 +996,7 @@
             "pcblogic expect 4.54545 0.0252273"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1159,9 +1040,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1187,9 +1066,7 @@
             "pcbtimers report"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1226,10 +1103,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK",
-            "баланс/токи/плата — OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK", "баланс/токи/плата — OK"],
           "save": true
         },
         {
@@ -1249,10 +1123,7 @@
             "pcbstepup expect 196.6953"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK",
-            "баланс/токи/плата — OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK", "баланс/токи/плата — OK"],
           "save": true
         }
       ]
@@ -1294,9 +1165,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1314,9 +1183,7 @@
             "pcbbridge demo-hold"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1365,9 +1232,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1388,9 +1253,7 @@
             "pcbregulator stable"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1437,9 +1300,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1459,9 +1320,7 @@
             "pcbsensor unlit"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1512,9 +1371,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1534,9 +1391,7 @@
             "pcbsensor lit"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1577,9 +1432,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1602,9 +1455,7 @@
             "pcbrotation check -128"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1645,9 +1496,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1664,9 +1513,7 @@
             "pcbsensor lit"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1706,9 +1553,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1724,9 +1569,7 @@
             "pcbonboard report"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1763,9 +1606,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1782,9 +1623,7 @@
             "pcblights expect 31"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1826,9 +1665,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1847,9 +1684,7 @@
             "pcbknobs expect 6"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1891,9 +1726,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -1912,9 +1745,7 @@
             "pcbknobs expect 13.7143"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -1989,9 +1820,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -2026,9 +1855,7 @@
             "pcbconnector sample-check"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -2123,9 +1950,7 @@
             "save-all flush"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "levelType": "minecraft:flat"
         },
@@ -2159,9 +1984,7 @@
             "pcbseq expect 14"
           ],
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "save": true,
           "world": "save"
         }
@@ -2197,9 +2020,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "Заявки чанка"
-          ]
+          "expect": ["Заявки чанка"]
         }
       ]
     },
@@ -2231,9 +2052,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "Заявки чанка"
-          ]
+          "expect": ["Заявки чанка"]
         }
       ]
     },
@@ -2266,9 +2085,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "Заявки чанка"
-          ]
+          "expect": ["Заявки чанка"]
         }
       ]
     },
@@ -2317,9 +2134,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2375,9 +2190,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2433,9 +2246,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2491,9 +2302,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2549,9 +2358,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2593,9 +2400,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2640,10 +2445,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK",
-            "CLOCK_SHORT_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK", "CLOCK_SHORT_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2679,9 +2481,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LAMPS_OK"
-          ],
+          "expect": ["PCB_LAMPS_OK"],
           "levelType": "minecraft:flat"
         },
         {
@@ -2703,9 +2503,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LAMPS_OK"
-          ]
+          "expect": ["PCB_LAMPS_OK"]
         }
       ]
     },
@@ -2730,9 +2528,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2757,9 +2553,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2781,9 +2575,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2805,9 +2597,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2829,9 +2619,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2853,9 +2641,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -2903,9 +2689,7 @@
           ],
           "save": true,
           "failFast": true,
-          "expect": [
-            "PCB_STRIP_MEASURE_OK"
-          ],
+          "expect": ["PCB_STRIP_MEASURE_OK"],
           "levelType": "minecraft:flat"
         },
         {
@@ -2926,9 +2710,7 @@
           ],
           "save": true,
           "failFast": true,
-          "expect": [
-            "PCB_STRIP_MEASURE_OK"
-          ]
+          "expect": ["PCB_STRIP_MEASURE_OK"]
         },
         {
           "name": "overvoltage",
@@ -2945,9 +2727,7 @@
           ],
           "save": true,
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ]
+          "expect": ["PCB_LIFECYCLE_OK"]
         }
       ]
     },
@@ -2977,9 +2757,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -3010,9 +2788,7 @@
           ],
           "failFast": true,
           "save": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         }
       ]
@@ -3110,9 +2886,7 @@
           ],
           "save": true,
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ],
+          "expect": ["PCB_LIFECYCLE_OK"],
           "levelType": "minecraft:flat"
         },
         {
@@ -3176,9 +2950,7 @@
           ],
           "save": true,
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ]
+          "expect": ["PCB_LIFECYCLE_OK"]
         },
         {
           "name": "overvoltage",
@@ -3221,9 +2993,45 @@
           ],
           "save": true,
           "failFast": true,
-          "expect": [
-            "PCB_LIFECYCLE_OK"
-          ]
+          "expect": ["PCB_LIFECYCLE_OK"]
+        }
+      ]
+    },
+    "pcb-l3-knob-l3": {
+      "note": "#582: адресуемый ползунок L3 — позиция 0/500/1000, read-only .value, потеря питания/save/unload/cold",
+      "steps": [
+        {
+          "name": "save",
+          "kind": "server",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 23 -60 27 -60",
+            "sleep 5",
+            "pcbl3knob build",
+            "pcbl3knob expect 50",
+            "pcbl3knob set 0",
+            "pcbl3knob expect 0",
+            "pcbl3knob set 500",
+            "pcbl3knob expect 500",
+            "pcbl3knob set 1000",
+            "pcbl3knob expect 1000",
+            "pcbl3knob write",
+            "pcbl3knob expect 1000",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": ["PCB_LIFECYCLE_OK"],
+          "save": true,
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "save",
+          "cmd": ["sleep 15", "pcbl3knob expect 1000", "pcbl3knob set 250", "pcbl3knob expect 250"],
+          "failFast": true,
+          "expect": ["PCB_LIFECYCLE_OK"]
         }
       ]
     }

@@ -70,6 +70,7 @@ case DECODER -> PcbItems.DECODER.get();
             case L3_TIMER -> PcbItems.L3_TIMER_ITEM.get();
             case L3_EEPROM -> PcbItems.L3_EEPROM_ITEM.get();
             case L3_BUTTON -> PcbItems.L3_BUTTON_ITEM.get();
+            case L3_KNOB -> PcbItems.L3_KNOB_ITEM.get();
         };
     }
 

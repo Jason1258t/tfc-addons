@@ -443,6 +443,7 @@
   "item.ee_extras.l3_timer": "L3 Timer",
   "item.ee_extras.l3_eeprom": "L3 EEPROM",
   "item.ee_extras.pcb_l3_button": "Addressable L3 Button",
+  "item.ee_extras.pcb_l3_knob": "Addressable L3 Knob",
   "ee_extras.pcb.tool.9": "L3 bus",
   "ee_extras.pcb.bus.duplicate": "L3 bus: duplicate module name",
   "ee_extras.pcb.bus.unnamed": "L3 bus: module name is not set",
@@ -453,5 +454,6 @@
   "ee_extras.pcb.module.l3_display": "L3 Display",
   "ee_extras.pcb.module.l3_timer": "L3 Timer",
   "ee_extras.pcb.module.l3_eeprom": "L3 EEPROM",
-  "ee_extras.pcb.module.l3_button": "Addressable L3 Button"
+  "ee_extras.pcb.module.l3_button": "Addressable L3 Button",
+  "ee_extras.pcb.module.l3_knob": "Addressable L3 Knob"
 }

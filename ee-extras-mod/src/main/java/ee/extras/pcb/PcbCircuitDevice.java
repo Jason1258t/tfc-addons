@@ -170,9 +170,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     public enum Kind {
         TRACE, RESISTOR, RELAY, BUTTON, SWITCH, LAMP, REDSTONE_IN, REDSTONE_OUT,
-        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON;
+        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB;
 
-        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON; }
+        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB; }
 
         boolean potentiometer() { return this == POTENTIOMETER || this == ROTARY_KNOB; }
 
@@ -373,7 +373,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         for (int i = 0; i < circuit.parts.size(); i++) {
             Kind kind = circuit.parts.get(i).kind;
             if (kind == Kind.TRACE || ordinal-- != 0) continue;
-            if (kind != Kind.RHEOSTAT && !kind.potentiometer() && kind != Kind.THREE_POSITION_SWITCH) return false;
+            if (kind != Kind.RHEOSTAT && !kind.potentiometer() && kind != Kind.THREE_POSITION_SWITCH && kind != Kind.L3_KNOB) return false;
             int[] copy = positions.clone();
             copy[i] = kind == Kind.THREE_POSITION_SWITCH ? selectorPosition(value) : value;
             positions = copy;
@@ -727,6 +727,13 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     if (pressed) controlStates |= 1L << component;
                     deviceSD.setDirty();
                 }
+                if (part.kind == Kind.L3_KNOB) {
+                    // Ползунок — потребитель питания на шине; положение читается через HostApi readReg ("knob.value").
+                    watts += 0.1;
+                    maxCurrent = Math.max(maxCurrent, 0.02);
+                    controlStates |= 1L << component;
+                    deviceSD.setDirty();
+                }
                 continue;
             }
             if (part.kind == Kind.BUTTON && (pressed || (pressedComponents & (1L << i)) != 0)
@@ -916,6 +923,18 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                             && mi < circuit.parts.size()
                             && circuit.parts.get(mi).kind == Kind.L3_BUTTON) {
                         return l3ButtonPressed[mi] ? 1000 : 0;
+                    }
+                }
+            }
+            return 0;
+        }
+        if ("knob".equals(module) && "value".equals(reg)) {
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (b.name().equals("knob")) {
+                    int mi = b.moduleIndex();
+                    if (mi >= 0 && mi < positions.length && mi < circuit.parts.size()
+                            && circuit.parts.get(mi).kind == Kind.L3_KNOB) {
+                        return positions[mi]; // 0..1000, read-only
                     }
                 }
             }

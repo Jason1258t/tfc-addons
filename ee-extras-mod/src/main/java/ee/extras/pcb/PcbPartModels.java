@@ -89,7 +89,7 @@ final class PcbPartModels {
                 poses.popPose();
             }
         }
-        if (module.kind() == PcbCircuitDevice.Kind.RHEOSTAT || module.kind() == PcbCircuitDevice.Kind.POTENTIOMETER) {
+        if (module.kind() == PcbCircuitDevice.Kind.RHEOSTAT || module.kind() == PcbCircuitDevice.Kind.POTENTIOMETER || module.kind() == PcbCircuitDevice.Kind.L3_KNOB) {
             poses.translate(0, 0, (position - 50) / 100f * 0.7f / 16);
             var handle = minecraft.getModelManager().getModel(id("slider_handle"));
             minecraft.getBlockRenderer().getModelRenderer().renderModel(poses.last(), vertices, null, handle,

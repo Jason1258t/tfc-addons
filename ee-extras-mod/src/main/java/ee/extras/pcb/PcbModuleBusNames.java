@@ -47,6 +47,7 @@ final class PcbModuleBusNames {
             case L3_TIMER -> "timer";
             case L3_EEPROM -> "eeprom";
             case L3_BUTTON -> "btn";
+            case L3_KNOB -> "knob";
             default -> "mod";
         };
     }

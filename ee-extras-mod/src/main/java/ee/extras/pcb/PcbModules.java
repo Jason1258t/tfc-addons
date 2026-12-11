@@ -97,7 +97,7 @@ final class PcbModules {
         String section() {
             return switch (kind) {
                 case L3_CPU, L3_RAM, L3_EEPROM -> "Вычисления";
-                case L3_KEYBOARD, L3_TIMER, L3_BUTTON -> "Управление";
+                case L3_KEYBOARD, L3_TIMER, L3_BUTTON, L3_KNOB -> "Управление";
                 case L3_DISPLAY -> "Индикация";
                 case BUTTON, SWITCH, THREE_POSITION_SWITCH, REDSTONE_IN, POTENTIOMETER, ROTARY_KNOB -> "Управление";
                 case CREATE_INTERFACE, SEVEN_SEGMENT, BUZZER, LAMP, LED, LED_PANEL, LED_STRIP, REDSTONE_OUT, VOLTMETER, AMMETER -> "Индикация";
@@ -127,8 +127,8 @@ final class PcbModules {
             return switch (kind) { case ONBOARD_TRANSFORMER, RELAY, LATCHING_RELAY, LAMP, LED, LED_PANEL, LED_STRIP, FUSE, VOLTMETER, AMMETER, TRANSISTOR, REDSTONE_OUT -> true; default -> false; };
         }
         boolean timed() { return kind == Kind.MECHANICAL_TIMER || kind == Kind.CLOCK; }
-        boolean adjustable() { return kind == Kind.RHEOSTAT || kind.potentiometer() || kind == Kind.THREE_POSITION_SWITCH; }
-        boolean input() { return kind == Kind.CREATE_INTERFACE || kind == Kind.OPTOCOUPLER || kind.sensor() || kind.supply() || kind == Kind.STEP_UP_TRANSFORMER || kind == Kind.VOLTAGE_REGULATOR || kind == Kind.BUTTON || kind == Kind.L3_BUTTON || kind == Kind.SWITCH || adjustable() || timed(); }
+        boolean adjustable() { return kind == Kind.RHEOSTAT || kind.potentiometer() || kind == Kind.THREE_POSITION_SWITCH || kind == Kind.L3_KNOB; }
+        boolean input() { return kind == Kind.CREATE_INTERFACE || kind == Kind.OPTOCOUPLER || kind.sensor() || kind.supply() || kind == Kind.STEP_UP_TRANSFORMER || kind == Kind.VOLTAGE_REGULATOR || kind == Kind.BUTTON || kind == Kind.L3_BUTTON || kind == Kind.L3_KNOB || kind == Kind.SWITCH || adjustable() || timed(); }
     }
 
     static final Module[] ALL = {
@@ -179,7 +179,8 @@ final class PcbModules {
             new Module(Kind.L3_DISPLAY, "Дисплей", "led_panel", 4, 3, 3),
             new Module(Kind.L3_TIMER, "Таймер L3", "clock", 2, 3, 3),
             new Module(Kind.L3_EEPROM, "НЗ-память", "flip_flop", 3, 2, 3),
-            new Module(Kind.L3_BUTTON, "Адресуемая кнопка L3", "l3_button", 2, 2, 3)
+            new Module(Kind.L3_BUTTON, "Адресуемая кнопка L3", "l3_button", 2, 2, 3),
+            new Module(Kind.L3_KNOB, "Адресуемый ползунок L3", "l3_knob", 2, 4, 3)
     };
 
     private PcbModules() {}
