@@ -10,6 +10,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
@@ -36,6 +37,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircuitDevice> implements IBE<PcbCircuitBlockEntity> {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
@@ -264,7 +266,15 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
         if (state.getValue(CUSTOM) && level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) {
             int cell = hitCell(hit.getLocation().subtract(Vec3.atLowerCornerOf(pos)), state.getValue(FACING));
             int index = board.controlAt(cell);
-            if (index < 0) return InteractionResult.PASS;
+            if (index < 0) {
+                // Клик не по компоненту — открыть экран программы L3.
+                if (level instanceof ServerLevel server) {
+                    var serverPlayer = (ServerPlayer) player;
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
+                            new PcbProgramPackets.OpenProgramScreen(pos.getX(), pos.getY(), pos.getZ()));
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
             if (level instanceof ServerLevel server) {
                 var device = DevicesSavedData.load(server).getDevice(pos, PcbCircuitDevice.class);
                 if (device != null) {

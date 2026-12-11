@@ -13,13 +13,25 @@ import com.george_vi.electroenergetics.simulation.SimulationResults;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import ee.extras.pcb.lang.Token;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import ee.extras.pcb.lang.Bytecode;
+import ee.extras.pcb.lang.Compiler;
+import ee.extras.pcb.lang.CompilerError;
+import ee.extras.pcb.lang.LangError;
+import ee.extras.pcb.lang.Lexer;
+import ee.extras.pcb.lang.ModuleContract;
+import ee.extras.pcb.lang.Parser;
+import ee.extras.pcb.lang.Program;
 
 /** Схема платы в общей матрице EE. Внешние узлы нумеруются в порядке контактов на плате. */
 public final class PcbCircuitDevice extends SimpleElectricalDevice {
@@ -954,10 +966,129 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         }
     }
 
-    /** Загрузить состояние всех процессоров L3 из NBT платы. */
+    /** Загрузить состояние всех процессоров L3 из NBT платы.
+     * Если у CPU нет программы, но в предмете ПЗУ есть исходный код — компилирует и загружает его. */
     void loadAllCpuNbt(CompoundTag tag) {
+        var board = level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
+        ItemStack eeprom = board != null ? board.eeprom() : ItemStack.EMPTY;
         for (PcbCpuDevice cpu : cpus.values()) {
+            if (cpu.program() == null) {
+                cpu.loadEepromProgram(eeprom, tag);
+            }
             cpu.loadNbt(tag, cpu.program());
+        }
+    }
+
+    /* ---------- Управление CPU (из пакетов редактора программы) ---------- */
+
+    /** Запустить процессор с заданным индексом модуля. */
+    void startCpu(int moduleIndex) {
+        PcbCpuDevice cpu = cpus.get(moduleIndex);
+        if (cpu != null) cpu.start();
+    }
+
+    /** Остановить процессор с заданным индексом модуля. */
+    void stopCpu(int moduleIndex) {
+        PcbCpuDevice cpu = cpus.get(moduleIndex);
+        if (cpu != null) cpu.stop();
+    }
+
+    /** Сбросить процессор с заданным индексом модуля. */
+    void resetCpu(int moduleIndex) {
+        PcbCpuDevice cpu = cpus.get(moduleIndex);
+        if (cpu != null) cpu.reset();
+    }
+
+    /** Найти индекс модуля L3_CPU на плате (первый попавшийся) или -1. */
+    int findCpuModuleIndex() {
+        for (int i = 0; i < circuit.parts.size(); i++) {
+            if (circuit.parts.get(i).kind == Kind.L3_CPU) return i;
+        }
+        return -1;
+    }
+
+    /* ---------- Компиляция и запись ПЗУ ---------- */
+
+    /** Скомпилировать исходный код в байткод. Бросает CompilerError с номером строки. */
+    Bytecode compileSource(String source) throws CompilerError {
+        try {
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.tokenize();
+            Parser parser = new Parser(tokens);
+            Program program = parser.parse();
+            return Compiler.compile(program, PcbCpuDevice.RAM_CONTRACT);
+        } catch (LangError e) {
+            throw new CompilerError(e.getMessage(), e.line);
+        }
+    }
+
+    /** Записать исходный код в предмет ПЗУ на плате и загрузить в CPU.
+     * Сервер компилирует сам — клиент не передаёт байткод. */
+    boolean writeEepromProgram(String source) {
+        try {
+            Bytecode compiled = compileSource(source);
+            var board = level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
+            if (board == null) return false;
+            ItemStack eeprom = board.eeprom();
+            if (eeprom.isEmpty() || eeprom.getItem() != PcbItems.L3_EEPROM_ITEM.get()) return false;
+            // Сохраняем исходный код в компоненте предмета ПЗУ.
+            ItemStack updatedEeprom = eeprom.copy();
+            updatedEeprom.set(PcbItems.EEPROM_SOURCE.get(), source);
+            eeprom = updatedEeprom;
+            board.setEeprom(eeprom);
+            // Загружаем программу во все CPU на плате.
+            for (PcbCpuDevice cpu : cpus.values()) {
+                cpu.setProgram(compiled);
+                cpu.start();
+            }
+            board.setProgramSource(source);
+            return true;
+        } catch (CompilerError e) {
+            return false; // ошибка компиляции — сообщение отправляется отдельно через CompileResult
+        }
+    }
+
+    /** Прямое чтение слова из ОЗУ по индексу 0..255 (для HostApi CPU). */
+    int ramReadDirect(int wordAddress) {
+        if (wordAddress < 0 || wordAddress > 255) return 0;
+        return ram[wordAddress];
+    }
+
+    /** Прямая запись слова в ОЗУ по индексу 0..255 (для HostApi CPU). */
+    void ramWriteDirect(int wordAddress, int value) {
+        if (wordAddress < 0 || wordAddress > 255) return;
+        ram[wordAddress] = toInt16(value);
+        deviceSD.setDirty();
+    }
+
+    /* ---------- Обработчики пакетов (вызываются из PcbProgramPackets) ---------- */
+
+    void handleProgramCode(Player player, BlockPos pos, String source) {
+        try {
+            Bytecode compiled = compileSource(source);
+            // Отправляем результат компиляции клиенту (OK без ошибок).
+            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, true, null, -1);
+        } catch (CompilerError e) {
+            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, false, e.getMessage(), e.line);
+        }
+    }
+
+    void handleWriteEeprom(Player player, BlockPos pos, String source) {
+        boolean ok = writeEepromProgram(source);
+        if (!ok) {
+            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, false, "ПЗУ не найдено или процессор отсутствует на плате", -1);
+        } else {
+            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, true, null, -1);
+        }
+    }
+
+    void handleCpuControl(Player player, BlockPos pos, int action) {
+        int cpuIndex = findCpuModuleIndex();
+        if (cpuIndex < 0) return;
+        switch (action) {
+            case PcbProgramPackets.CPU_START -> startCpu(cpuIndex);
+            case PcbProgramPackets.CPU_STOP -> stopCpu(cpuIndex);
+            case PcbProgramPackets.CPU_RESET -> resetCpu(cpuIndex);
         }
     }
 

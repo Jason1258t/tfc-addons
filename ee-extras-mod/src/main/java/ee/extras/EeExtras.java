@@ -51,6 +51,7 @@ import ee.extras.lines.LineWire;
 import ee.extras.lines.LinesClient;
 import ee.extras.lines.Tension;
 import ee.extras.pcb.PcbItems;
+import ee.extras.pcb.PcbProgramPackets;
 import ee.extras.solar.SolarPanelBlock;
 import ee.extras.solar.SolarPanelBlockEntity;
 import ee.extras.converter.BidiConverterBlock;
@@ -343,6 +344,7 @@ public class EeExtras {
         Tension.register(modBus);
         PcbItems.register(modBus);
         ee.extras.pcb.PcbEditorPackets.register(modBus);
+        ee.extras.pcb.PcbProgramPackets.register(modBus);
         ee.extras.wire.SurfaceWires.register(modBus, container);
         ee.extras.wire.WireComponents.register(modBus);
         ee.extras.panel.PanelModules.register(modBus);

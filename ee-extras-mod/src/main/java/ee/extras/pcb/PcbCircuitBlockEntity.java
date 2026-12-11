@@ -4,8 +4,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -17,6 +21,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class PcbCircuitBlockEntity extends BlockEntity {
     private ItemStack board = ItemStack.EMPTY;
     private ItemStack eeprom = ItemStack.EMPTY;
+    /** Исходный код программы L3 (хранится на плате, а не в предмете ПЗУ — предмет носит копию). */
+    private String programSource = "";
     private VoxelShape shape;
     private Direction shapeFace;
     private long litIndicators;
@@ -60,6 +66,25 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
 
     public PcbCircuitBlockEntity(BlockPos pos, BlockState state) {
         super(PcbItems.CIRCUIT_BE.get(), pos, state);
+    }
+
+    /** Установить исходный код программы L3 на плате. */
+    void setProgramSource(String source) {
+        this.programSource = source == null ? "" : source;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    /** Исходный код программы L3 на плате. */
+    String programSource() {
+        return programSource;
+    }
+
+    /** Предмет ПЗУ, установленный на плате (может быть пустым). */
+    ItemStack eeprom() {
+        return eeprom;
     }
 
     void setBoard(ItemStack stack) {
@@ -193,6 +218,7 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
         caps = java.util.BitSet.valueOf(tag.getLongArray("Caps"));
         board = ItemStack.parseOptional(registries, tag.getCompound("Board"));
         eeprom = ItemStack.parseOptional(registries, tag.getCompound("Eeprom"));
+        programSource = tag.getString("ProgramSource");
         if (level != null && !level.isClientSide) {
             var device = DevicesSavedData.load((ServerLevel) level).getDevice(worldPosition, PcbCircuitDevice.class);
             if (device != null) device.loadAllCpuNbt(tag);
@@ -204,6 +230,7 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         if (!board.isEmpty()) tag.put("Board", board.save(registries));
         if (!eeprom.isEmpty()) tag.put("Eeprom", eeprom.save(registries));
+        if (!programSource.isEmpty()) tag.putString("ProgramSource", programSource);
         if (!caps.isEmpty()) tag.putLongArray("Caps", caps.toLongArray());
         if (level != null && !level.isClientSide) {
             var device = DevicesSavedData.load((ServerLevel) level).getDevice(worldPosition, PcbCircuitDevice.class);

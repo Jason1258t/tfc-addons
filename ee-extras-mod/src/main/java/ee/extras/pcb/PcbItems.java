@@ -4,7 +4,9 @@ import com.george_vi.electroenergetics.devices.device.SimulatedDeviceType;
 import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.api.registry.CreateRegistries;
 import ee.extras.EeExtras;
+import ee.extras.pcb.PcbCircuitBlock;
 import java.util.List;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -45,6 +47,13 @@ public final class PcbItems {
                     .networkSynchronized(ByteBufCodecs.COMPOUND_TAG)
                     .build());
 
+    /** Исходный код программы в предмете ПЗУ L3 (хранится в компоненте предмета). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> EEPROM_SOURCE =
+            DATA_COMPONENTS.register("eeprom_source", () -> DataComponentType.<String>builder()
+                    .persistent(Codec.STRING)
+                    .networkSynchronized(ByteBufCodecs.stringUtf8(65536))
+                    .build());
+
     public static final DeferredItem<PcbDesignItem> L1_MASK = EeExtras.ITEMS.register("l1_mask",
             () -> new PcbDesignItem(new Item.Properties().stacksTo(16), 1));
     public static final DeferredItem<Item> L1_BOARD_BLANK = item("l1_board_blank", 16);
@@ -62,6 +71,11 @@ public final class PcbItems {
     public static final DeferredHolder<MenuType<?>, MenuType<PcbEditorMenu>> EDITOR_MENU = MENUS.register(
             "pcb_design_table", () -> IMenuTypeExtension.create((id, inventory, data) ->
                     new PcbEditorMenu(id, inventory, data.readBlockPos())));
+
+    /** Меню редактора программы L3 (без инвентаря — только идентификация платы и проверка прав). */
+    public static final DeferredHolder<MenuType<?>, MenuType<PcbProgramMenu>> PROGRAM_MENU = MENUS.register(
+            "pcb_program", () -> IMenuTypeExtension.create((id, inventory, data) ->
+                    new PcbProgramMenu(id, inventory, data.readBlockPos())));
 
     public static final DeferredHolder<com.george_vi.electroenergetics.devices.device.SimulatedDeviceType<?>,
             com.george_vi.electroenergetics.devices.device.SimulatedDeviceType<PcbMachineDevice>> PCB_MACHINE_DEVICE =

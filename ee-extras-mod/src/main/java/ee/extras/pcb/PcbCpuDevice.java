@@ -2,6 +2,12 @@ package ee.extras.pcb;
 
 import ee.extras.pcb.PcbCircuitDevice.Kind;
 import ee.extras.pcb.lang.Bytecode;
+import ee.extras.pcb.lang.Compiler;
+import ee.extras.pcb.lang.CompilerError;
+import ee.extras.pcb.lang.ModuleContract;
+import ee.extras.pcb.lang.Program;
+import ee.extras.pcb.lang.Lexer;
+import ee.extras.pcb.lang.Parser;
 import ee.extras.pcb.vm.HostApi;
 import ee.extras.pcb.vm.Vm;
 import ee.extras.pcb.vm.VmState;
@@ -13,8 +19,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import ee.extras.pcb.lang.Token;
 
 /** Устройство процессора L3: VM + HostApi над реальными узлами платы. Ассоциировано с частью L3_CPU. */
 public final class PcbCpuDevice {
@@ -32,6 +40,15 @@ public final class PcbCpuDevice {
     private final int[] pinValues = new int[4];
     private boolean powered;
     private boolean burnt;
+
+    /** Минимальный контракт шины: модуль ram с read/write на индекс 0..255. */
+    static final ModuleContract RAM_CONTRACT;
+    static {
+        ModuleContract.ModuleDef ram = new ModuleContract.ModuleDef("ram");
+        ram.addRegister("[]", ModuleContract.Access.READ_WRITE, true);
+        RAM_CONTRACT = new ModuleContract();
+        RAM_CONTRACT.addModule(ram);
+    }
 
     public PcbCpuDevice(int moduleIndex, BlockPos pos, Level level, PcbCircuitDevice device) {
         this.moduleIndex = moduleIndex;
@@ -66,16 +83,39 @@ public final class PcbCpuDevice {
         return program;
     }
 
-    /** Загрузка программы из предмета ПЗУ (заглушка — фактическая вставка предмета через GUI отдельной задачей). */
+    /** Загрузка программы из предмета ПЗУ: читает исходный код из компонента предмета и компилирует его. */
     public void loadEepromProgram(ItemStack stack, CompoundTag tag) {
         if (stack == null || stack.isEmpty()) {
             program = null;
             eepromLoaded = false;
+            vm = new Vm(state, null, host);
             return;
         }
-        // В Minecraft 1.21.1 ItemStack#getTag доступен через компоненты; фактическое чтение байткода
-        // из предмета ПЗУ требует интерфейса вставки предмета в слот процессора — отдельная задача.
-        eepromLoaded = true;
+        String source = stack.get(PcbItems.EEPROM_SOURCE.get());
+        if (source == null || source.isEmpty()) {
+            program = null;
+            eepromLoaded = false;
+            vm = new Vm(state, null, host);
+            return;
+        }
+        try {
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.tokenize();
+            Parser parser = new Parser(tokens);
+            Program parsed = parser.parse();
+            Bytecode compiled = Compiler.compile(parsed, RAM_CONTRACT);
+            setProgram(compiled);
+            eepromLoaded = true;
+        } catch (CompilerError e) {
+            // Ошибка компиляции программы в ПЗУ — программа не загружена.
+            program = null;
+            eepromLoaded = false;
+            vm = new Vm(state, null, host);
+        } catch (Exception e) {
+            program = null;
+            eepromLoaded = false;
+            vm = new Vm(state, null, host);
+        }
     }
 
     public boolean eepromLoaded() {
@@ -124,15 +164,24 @@ public final class PcbCpuDevice {
     public void loadNbt(CompoundTag tag, Bytecode bytecode) {
         CompoundTag cpu = tag.getCompound("Cpu" + moduleIndex);
         if (cpu == null || cpu.isEmpty()) return;
-        try {
-            VmNbt.load(state, bytecode, new NbtBackend(cpu));
-        } catch (VmNbt.InvalidNbt ignored) {
-            // Повреждённый NBT — начинаем с чистого состояния.
-        }
         eepromLoaded = cpu.getBoolean("EepromLoaded");
         lastBudget = cpu.getInt("LastBudget");
-        vm = new Vm(state, program, host);
-        state.rebuildIndexMaps();
+        // КРИТИЧНЫЙ БАГ #12: если program == null, VM всё равно должна быть создана,
+        // иначе после перезагрузки мира процессор не оживёт, даже если программа позже
+        // установится через setProgram. Состояние VM восстанавливается только если есть байткод.
+        if (bytecode != null) {
+            try {
+                VmNbt.load(state, bytecode, new NbtBackend(cpu));
+                vm = new Vm(state, bytecode, host);
+                state.rebuildIndexMaps();
+            } catch (VmNbt.InvalidNbt ignored) {
+                // Повреждённый NBT — начинаем с чистого состояния, но с программой.
+                vm = new Vm(state, bytecode, host);
+            }
+        } else {
+            // Программы нет — VM в состоянии "без программы", pc=0, стек пуст.
+            vm = new Vm(state, null, host);
+        }
     }
 
     /** Исполнить один тик VM с заданным бюджетом операций. Возвращает израсходовано операций. */
@@ -175,13 +224,46 @@ public final class PcbCpuDevice {
         return vm != null ? vm.pc() : 0;
     }
 
+    /** Запустить CPU (разрешить исполнение тиков). */
+    public void start() {
+        powered = true;
+        if (vm == null) vm = new Vm(state, program, host);
+    }
+
+    /** Остановить CPU (запретить исполнение тиков до следующего start). */
+    public void stop() {
+        powered = false;
+    }
+
+    /** Сбросить CPU: pc=0, стек/переменные/ошибки очищены, программа остаётся. */
+    public void reset() {
+        if (vm != null) vm.unload();
+        state.variables.clear();
+        state.arrays.clear();
+        state.modules.clear();
+        state.returnSize = 0;
+        state.stackSize = 0;
+        state.pc = 0;
+        state.waitTicks = 0;
+        state.halted = false;
+        state.error = null;
+        state.errorLine = -1;
+        state.rebuildIndexMaps();
+        if (program != null) {
+            state.registerModule("ram");
+        }
+    }
+
     /** Чтение ячейки ОЗУ через шину L3 (вызывается из HostApiImpl). */
     int hostReadRam(String reg, int index) {
-        return 0;
+        if (device == null) return 0;
+        return device.ramRead(-1, index); // модуль по адресу -1 — не используется напрямую; читаем по индексу
     }
 
     /** Запись в ячейку ОЗУ через шину L3 (вызывается из HostApiImpl). */
     void hostWriteRam(String reg, int index, int value) {
+        if (device == null) return;
+        device.ramWrite(-1, index, value);
     }
 
     /* ---------- HostApiImpl ---------- */
