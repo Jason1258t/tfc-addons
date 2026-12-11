@@ -4,6 +4,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -28,7 +31,25 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
     private long litIndicators;
     private long controlStates;
     private int[] controlPositions = new int[0];
+    private String[] displayLines = emptyDisplayLines();
+    private int[] displayCursor = new int[2];
     private java.util.BitSet caps = new java.util.BitSet(PcbTopology.CELLS);
+
+    private static String[] emptyDisplayLines() {
+        String[] lines = new String[PcbCircuitDevice.DISPLAY_ROWS];
+        java.util.Arrays.fill(lines, "");
+        return lines;
+    }
+
+    private static String[] normalizedDisplayLines(String[] lines) {
+        String[] normalized = emptyDisplayLines();
+        if (lines != null) {
+            for (int row = 0; row < Math.min(normalized.length, lines.length); row++) {
+                normalized[row] = lines[row] == null ? "" : lines[row];
+            }
+        }
+        return normalized;
+    }
 
     CompoundTag topology() {
         return board.get(PcbItems.PCB_TOPOLOGY.get());
@@ -115,6 +136,17 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
         tag.putLong("LitIndicators", litIndicators);
         tag.putLong("ControlStates", controlStates);
         tag.putIntArray("ControlPositions", controlPositions);
+        if (level instanceof ServerLevel serverLevel) {
+            var device = DevicesSavedData.load(serverLevel).getDevice(worldPosition, PcbCircuitDevice.class);
+            if (device != null) {
+                displayLines = device.displayLines();
+                displayCursor = device.displayCursor();
+            }
+        }
+        ListTag display = new ListTag();
+        for (String line : displayLines) display.add(StringTag.valueOf(line));
+        tag.put("L3Display", display);
+        tag.putIntArray("L3DisplayCursor", displayCursor);
         return tag;
     }
 
@@ -194,6 +226,24 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
+    /** Клиентская копия видимого буфера дисплея; пустые строки означают погашенный экран. */
+    String[] getDisplayLines() {
+        return displayLines.clone();
+    }
+
+    int[] getDisplayCursor() {
+        return displayCursor.clone();
+    }
+
+    void setDisplayState(String[] lines, int[] cursor) {
+        String[] nextLines = normalizedDisplayLines(lines);
+        int[] nextCursor = cursor != null && cursor.length >= 2 ? new int[]{cursor[0], cursor[1]} : new int[2];
+        if (java.util.Arrays.equals(displayLines, nextLines) && java.util.Arrays.equals(displayCursor, nextCursor)) return;
+        displayLines = nextLines;
+        displayCursor = nextCursor;
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
     boolean controlActive(int ordinal) {
         return (controlStates & (1L << ordinal)) != 0;
     }
@@ -215,6 +265,16 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
         litIndicators = tag.getLong("LitIndicators");
         controlStates = tag.getLong("ControlStates");
         controlPositions = tag.getIntArray("ControlPositions");
+        displayLines = emptyDisplayLines();
+        ListTag display = tag.getList("L3Display", Tag.TAG_STRING);
+        for (int row = 0; row < Math.min(displayLines.length, display.size()); row++) {
+            displayLines[row] = display.getString(row);
+        }
+        int[] savedCursor = tag.getIntArray("L3DisplayCursor");
+        displayCursor = savedCursor.length >= 2
+                ? new int[]{Math.clamp(savedCursor[0], 0, PcbCircuitDevice.DISPLAY_ROWS - 1),
+                        Math.clamp(savedCursor[1], 0, PcbCircuitDevice.DISPLAY_MAX_COLS)}
+                : new int[2];
         caps = java.util.BitSet.valueOf(tag.getLongArray("Caps"));
         board = ItemStack.parseOptional(registries, tag.getCompound("Board"));
         eeprom = ItemStack.parseOptional(registries, tag.getCompound("Eeprom"));

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ee_extras:copper_foil"
+    },
+    {
+      "item": "ee_extras:silicon_wafer"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "ee_extras:rgb_phosphor"
+    },
+    {
+      "item": "ee_extras:shadow_mask"
+    },
+    {
+      "item": "ee_extras:l3_board_blank"
+    }
+  ],
+  "result": {
+    "id": "ee_extras:l3_display",
+    "count": 1
+  }
+}

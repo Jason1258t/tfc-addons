@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -15,6 +17,9 @@ import net.minecraft.resources.ResourceLocation;
 
 final class PcbBoardRenderer implements BlockEntityRenderer<PcbCircuitBlockEntity> {
     private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("block/white_concrete");
+    private static final float DISPLAY_TEXT_SCALE = 1f / 512;
+    private static final float DISPLAY_MARGIN = 1f / 128;
+    private static final int DISPLAY_TEXT_COLOR = 0x8CFFA0;
 
     @Override
     public void render(PcbCircuitBlockEntity board, float tick, PoseStack poses, MultiBufferSource buffers,
@@ -98,6 +103,9 @@ final class PcbBoardRenderer implements BlockEntityRenderer<PcbCircuitBlockEntit
                     long sections = !burnt && (module.kind().led() || module.kind() == PcbCircuitDevice.Kind.LAMP)
                             ? board.indicatorSections(ordinal, module.sections()) : 0;
                     PcbPartModels.render(definitions[index], x, z, burnt, sections, board.hasCap(cell), board.controlActive(ordinal), board.controlPosition(ordinal), poses, PcbWiring.mirrored(definitions[index]) ? buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)) : vertices, light, overlay);
+                    if (!burnt && module.kind() == PcbCircuitDevice.Kind.L3_DISPLAY) {
+                        renderDisplay(definitions[index], x, z, board.getDisplayLines(), poses, buffers);
+                    }
                     PcbPartModels.glow(definitions[index], x, z, sections, poses, buffers, board.getBlockState(), overlay);
                     break;
                 }
@@ -114,6 +122,41 @@ final class PcbBoardRenderer implements BlockEntityRenderer<PcbCircuitBlockEntit
                 painter.side(Direction.NORTH, px0, pz0, px1, pz0, 1f / 16, 2f / 16, pad);
                 painter.side(Direction.SOUTH, px1, pz1, px0, pz1, 1f / 16, 2f / 16, pad);
             }
+        }
+        poses.popPose();
+    }
+
+    /** Четыре Unicode-строки на верхней грани дисплея; общая ориентация платы уже применена к PoseStack. */
+    private static void renderDisplay(int definition, int x, int z, String[] lines, PoseStack poses,
+                                      MultiBufferSource buffers) {
+        Font font = Minecraft.getInstance().font;
+        int maxWidth = 1;
+        boolean hasText = false;
+        for (String line : lines) {
+            if (line == null || line.isEmpty()) continue;
+            hasText = true;
+            maxWidth = Math.max(maxWidth, font.width(line));
+        }
+        if (!hasText) return;
+
+        float width = PcbFootprint.baseWidth(definition) / 16f;
+        float scale = Math.min(DISPLAY_TEXT_SCALE, (width - 2 * DISPLAY_MARGIN) / maxWidth);
+        float lineHeight = font.lineHeight + 1;
+        float contentHeight = ((PcbCircuitDevice.DISPLAY_ROWS - 1) * lineHeight + 8) * scale;
+
+        poses.pushPose();
+        poses.translate((x + PcbFootprint.width(definition) / 2f) / 16, 1.08f / 16,
+                (z + PcbFootprint.height(definition) / 2f) / 16);
+        poses.mulPose(Axis.YP.rotationDegrees(-90 * PcbWiring.rotation(definition)));
+        poses.translate(-width / 2 + DISPLAY_MARGIN, 0, -contentHeight / 2 + 8 * scale);
+        // Зеркалить сам корпус можно, но текст на его экране всегда остаётся читаемым слева направо.
+        poses.mulPose(Axis.XP.rotationDegrees(-90));
+        poses.scale(scale, -scale, scale);
+        for (int row = 0; row < Math.min(PcbCircuitDevice.DISPLAY_ROWS, lines.length); row++) {
+            String line = lines[row];
+            if (line == null || line.isEmpty()) continue;
+            font.drawInBatch(line, 0, row * lineHeight, DISPLAY_TEXT_COLOR, false, poses.last().pose(), buffers,
+                    Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
         }
         poses.popPose();
     }

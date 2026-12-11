@@ -947,7 +947,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         // L3 CPU: исполнение с клоком/питанием, публикация выходов P0..P3 (задержка 1 тик).
         int cpuWatts = tickCpus(results, current);
         watts += cpuWatts;
-        if (level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) board.setVisualStates(litIndicators, controlStates, controlPositions);
+        if (level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) {
+            board.setVisualStates(litIndicators, controlStates, controlPositions);
+            board.setDisplayState(displayLines(), displayCursor());
+        }
         if (nextWinding != windingHigh) { windingHigh = nextWinding; deviceSD.setDirty(); }
         if (!java.util.Arrays.equals(timerDue, nextTimers)) deviceSD.setDirty();
         timerDue = nextTimers;
@@ -1095,6 +1098,25 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     String[] displayLines(int moduleIndex) {
         if (!displayWritable(moduleIndex)) return emptyDisplayLines();
         return l3DisplayText[moduleIndex].clone();
+    }
+
+    /** Строки первого дисплея платы для синхронизации с клиентом. */
+    String[] displayLines() {
+        return displayLines(firstDisplayModule());
+    }
+
+    /** Позиция курсора первого дисплея: строка и колонка; у погашенного дисплея — начало буфера. */
+    int[] displayCursor() {
+        int moduleIndex = firstDisplayModule();
+        if (!displayWritable(moduleIndex)) return new int[]{0, 0};
+        return new int[]{l3DisplayCursorRow[moduleIndex], l3DisplayCursorCol[moduleIndex]};
+    }
+
+    private int firstDisplayModule() {
+        for (Part part : circuit.parts) {
+            if (part.kind == Kind.L3_DISPLAY) return part.moduleIndex;
+        }
+        return -1;
     }
 
     void clearDisplay(int moduleIndex) {
