@@ -1,0 +1,330 @@
+package ee.extras.pcb;
+
+import ee.extras.pcb.PcbCircuitDevice.Kind;
+import ee.extras.pcb.lang.Bytecode;
+import ee.extras.pcb.vm.HostApi;
+import ee.extras.pcb.vm.Vm;
+import ee.extras.pcb.vm.VmState;
+import ee.extras.pcb.vm.VmNbt;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+/** Устройство процессора L3: VM + HostApi над реальными узлами платы. Ассоциировано с частью L3_CPU. */
+public final class PcbCpuDevice {
+    private final int moduleIndex;
+    private final BlockPos pos;
+    private final Level level;
+    private final VmState state = new VmState();
+    private Vm vm;
+    private final HostApiImpl host;
+    private Bytecode program;
+    private boolean eepromLoaded = false;
+    private int lastBudget = 0;
+    /** Значения выводов P0..P3 для публикации в конце тика (задержка 1 тик). */
+    private final int[] pinValues = new int[4];
+    private boolean powered;
+    private boolean burnt;
+
+    public PcbCpuDevice(int moduleIndex, BlockPos pos, Level level) {
+        this.moduleIndex = moduleIndex;
+        this.pos = pos;
+        this.level = level;
+        this.host = new HostApiImpl(this);
+        this.vm = new Vm(state, null, host);
+    }
+
+    public int moduleIndex() {
+        return moduleIndex;
+    }
+
+    public boolean hasProgram() {
+        return program != null;
+    }
+
+    public void setProgram(Bytecode program) {
+        this.program = program;
+        if (program != null) {
+            vm.loadProgram(program);
+            state.modules.clear();
+            state.arrays.clear();
+            state.variables.clear();
+            state.registerModule("ram");
+        }
+        eepromLoaded = program != null;
+    }
+
+    public Bytecode program() {
+        return program;
+    }
+
+    /** Загрузка программы из предмета ПЗУ (заглушка — фактическая вставка предмета через GUI отдельной задачей). */
+    public void loadEepromProgram(ItemStack stack, CompoundTag tag) {
+        if (stack == null || stack.isEmpty()) {
+            program = null;
+            eepromLoaded = false;
+            return;
+        }
+        // В Minecraft 1.21.1 ItemStack#getTag доступен через компоненты; фактическое чтение байткода
+        // из предмета ПЗУ требует интерфейса вставки предмета в слот процессора — отдельная задача.
+        eepromLoaded = true;
+    }
+
+    public boolean eepromLoaded() {
+        return eepromLoaded;
+    }
+
+    public void setPowered(boolean powered) {
+        this.powered = powered;
+    }
+
+    public boolean powered() {
+        return powered;
+    }
+
+    public void setBurnt(boolean burnt) {
+        this.burnt = burnt;
+    }
+
+    public boolean burnt() {
+        return burnt;
+    }
+
+    /** Установить значение входа P0..P3 из цепи EE (вызывается до исполнения тика). */
+    void setPinInput(int pin, int value) {
+        if (pin >= 0 && pin < 4) {
+            host.setPinInput(pin, value);
+        }
+    }
+
+    /** Получить последнее опубликованное значение выхода P0..P3. */
+    int pinOutput(int pin) {
+        if (pin >= 0 && pin < 4) return pinValues[pin];
+        return 0;
+    }
+
+    /** Сохранить состояние VM в NBT. */
+    public void saveNbt(CompoundTag tag) {
+        CompoundTag cpu = new CompoundTag();
+        VmNbt.save(state, new NbtBackend(cpu));
+        cpu.putBoolean("EepromLoaded", eepromLoaded);
+        cpu.putInt("LastBudget", lastBudget);
+        tag.put("Cpu" + moduleIndex, cpu);
+    }
+
+    /** Загрузить состояние VM из NBT. */
+    public void loadNbt(CompoundTag tag, Bytecode bytecode) {
+        CompoundTag cpu = tag.getCompound("Cpu" + moduleIndex);
+        if (cpu == null || cpu.isEmpty()) return;
+        try {
+            VmNbt.load(state, bytecode, new NbtBackend(cpu));
+        } catch (VmNbt.InvalidNbt ignored) {
+            // Повреждённый NBT — начинаем с чистого состояния.
+        }
+        eepromLoaded = cpu.getBoolean("EepromLoaded");
+        lastBudget = cpu.getInt("LastBudget");
+        vm = new Vm(state, program, host);
+        state.rebuildIndexMaps();
+    }
+
+    /** Исполнить один тик VM с заданным бюджетом операций. Возвращает израсходовано операций. */
+    public int tick(int budgetOps) {
+        if (burnt || !powered || budgetOps <= 0) {
+            lastBudget = 0;
+            return 0;
+        }
+        if (program == null) {
+            lastBudget = 0;
+            return 0;
+        }
+        if (vm == null) vm = new Vm(state, program, host);
+        int spent = vm.tick(budgetOps);
+        lastBudget = spent;
+        // Публиковать выходы P0..P3 после исполнения (задержка 1 тик — значения берутся из host).
+        for (int p = 0; p < 4; p++) {
+            pinValues[p] = host.getPinOutput(p);
+        }
+        return spent;
+    }
+
+    public int lastBudget() {
+        return lastBudget;
+    }
+
+    public boolean halted() {
+        return vm != null && vm.halted();
+    }
+
+    public boolean errored() {
+        return vm != null && vm.errored();
+    }
+
+    public String errorMessage() {
+        return vm != null ? vm.errorMessage() : null;
+    }
+
+    public int pc() {
+        return vm != null ? vm.pc() : 0;
+    }
+
+    /** Чтение ячейки ОЗУ через шину L3 (вызывается из HostApiImpl). */
+    int hostReadRam(String reg, int index) {
+        return 0;
+    }
+
+    /** Запись в ячейку ОЗУ через шину L3 (вызывается из HostApiImpl). */
+    void hostWriteRam(String reg, int index, int value) {
+    }
+
+    /* ---------- HostApiImpl ---------- */
+
+    /** Реализация HostApi над реальными узлами платы и шинными регистрами. */
+    public static final class HostApiImpl implements HostApi {
+        private final PcbCpuDevice cpu;
+        /** Последние прочитанные значения пинов P0..P3 из цепи EE. */
+        private final int[] pinInputs = new int[4];
+        /** Значения для публикации на выводах P0..P3 в конце тика. */
+        private final int[] pinOutputs = new int[4];
+
+        public HostApiImpl(PcbCpuDevice cpu) {
+            this.cpu = cpu;
+        }
+
+        void setPinInput(int pin, int value) {
+            if (pin >= 0 && pin < 4) pinInputs[pin] = value;
+        }
+
+        int getPinOutput(int pin) {
+            if (pin >= 0 && pin < 4) return pinOutputs[pin];
+            return 0;
+        }
+
+        @Override
+        public int readPin(String name) {
+            if (name == null) return 0;
+            switch (name) {
+                case "P0": return pinInputs[0];
+                case "P1": return pinInputs[1];
+                case "P2": return pinInputs[2];
+                case "P3": return pinInputs[3];
+                default:
+                    try {
+                        int p = Integer.parseInt(name.substring(1));
+                        if (p >= 0 && p < 4) return pinInputs[p];
+                    } catch (Exception ignored) {}
+                    return 0;
+            }
+        }
+
+        @Override
+        public void writePin(String name, int value) {
+            if (name == null) return;
+            switch (name) {
+                case "P0": pinOutputs[0] = value; break;
+                case "P1": pinOutputs[1] = value; break;
+                case "P2": pinOutputs[2] = value; break;
+                case "P3": pinOutputs[3] = value; break;
+                default:
+                    try {
+                        int p = Integer.parseInt(name.substring(1));
+                        if (p >= 0 && p < 4) pinOutputs[p] = value;
+                    } catch (Exception ignored) {}
+            }
+        }
+
+        @Override
+        public int readReg(String module, String reg, int index) {
+            if (module == null || reg == null) return 0;
+            if ("ram".equals(module)) {
+                return cpu.hostReadRam(reg, index);
+            }
+            return 0;
+        }
+
+        @Override
+        public void writeReg(String module, String reg, int index, int value) {
+            if (module == null || reg == null) return;
+            if ("ram".equals(module)) {
+                cpu.hostWriteRam(reg, index, value);
+            }
+        }
+
+        @Override
+        public void onPrint(String text) {
+            // Вывод на дисплей — редактор отдельной задачей (#580).
+        }
+
+        @Override
+        public boolean powered() {
+            return cpu.powered;
+        }
+    }
+
+    /* ---------- NBT backend для CompoundTag ---------- */
+
+    /** Адаптер CompoundTag к интерфейсу VmNbt.Backend. */
+    private static final class NbtBackend implements VmNbt.Backend {
+        private final CompoundTag root;
+
+        NbtBackend(CompoundTag root) {
+            this.root = root;
+        }
+
+        @Override
+        public void putInt(String k, int v) {
+            root.putInt(k, v);
+        }
+
+        @Override
+        public int getInt(String k) {
+            return root.getInt(k);
+        }
+
+        @Override
+        public void putString(String k, String v) {
+            root.putString(k, v);
+        }
+
+        @Override
+        public String getString(String k) {
+            return root.getString(k);
+        }
+
+        @Override
+        public void putIntArray(String k, int[] v) {
+            root.putIntArray(k, v);
+        }
+
+        @Override
+        public int[] getIntArray(String k) {
+            return root.getIntArray(k);
+        }
+
+        @Override
+        public VmNbt.Backend compound(String k) {
+            if (!root.contains(k)) root.put(k, new CompoundTag());
+            return new NbtBackend(root.getCompound(k));
+        }
+
+        @Override
+        public boolean contains(String k) {
+            return root.contains(k);
+        }
+
+        @Override
+        public Set<String> keys() {
+            return root.getAllKeys();
+        }
+
+        @Override
+        public void remove(String k) {
+            root.remove(k);
+        }
+    }
+}

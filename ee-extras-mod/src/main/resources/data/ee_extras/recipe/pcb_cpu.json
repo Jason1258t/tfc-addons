@@ -1,0 +1,15 @@
+{
+  "type": "create:mechanical_crafting",
+  "pattern": ["ADA", "DIC", "ADA"],
+  "key": {
+    "A": { "item": "ee_extras:advanced_ic" },
+    "D": { "item": "ee_extras:pcb_decoder" },
+    "I": { "item": "ee_extras:silicon_wafer" },
+    "C": { "item": "ee_extras:pcb_clock" }
+  },
+  "result": {
+    "id": "ee_extras:l3_cpu",
+    "count": 1
+  },
+  "accept_mirrored": true
+}

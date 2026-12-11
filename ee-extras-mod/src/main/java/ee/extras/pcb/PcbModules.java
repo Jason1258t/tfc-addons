@@ -12,10 +12,20 @@ final class PcbModules {
     }
     record Module(Kind kind, String name, String model, int width, int height, int level, int sections) {
         Module(Kind kind, String name, String model, int width, int height, int level) { this(kind, name, model, width, height, level, 1); }
-        int pins() { return kind.busModule() ? 3 : kind == Kind.SEVEN_SEGMENT ? 8 : kind == Kind.CONNECTOR_8 ? 9 : kind.sensor() ? 3 : PcbLogic.chip(kind) ? PcbLogic.pins(kind) : kind == Kind.CREATE_INTERFACE || kind == Kind.CLOCK || kind == Kind.STEP_UP_TRANSFORMER || kind == Kind.BRIDGE_RECTIFIER || kind == Kind.VOLTAGE_REGULATOR ? 4 : sections > 1 ? 2 * sections : kind == Kind.RELAY || kind == Kind.LATCHING_RELAY || kind == Kind.COMPARATOR || kind == Kind.OPTOCOUPLER ? 5 : kind.potentiometer() || kind == Kind.SWITCH || kind == Kind.THREE_POSITION_SWITCH || kind == Kind.TRANSISTOR || kind == Kind.MECHANICAL_TIMER ? 3 : kind.controlled() ? 4 : 2; }
+        int pins() {
+            if (kind == Kind.L3_CPU) return 7; // Шина, питание, земля, P0..P3
+            if (kind.busModule()) return 3;
+            return kind == Kind.SEVEN_SEGMENT ? 8 : kind == Kind.CONNECTOR_8 ? 9 : kind.sensor() ? 3 : PcbLogic.chip(kind) ? PcbLogic.pins(kind) : kind == Kind.CREATE_INTERFACE || kind == Kind.CLOCK || kind == Kind.STEP_UP_TRANSFORMER || kind == Kind.BRIDGE_RECTIFIER || kind == Kind.VOLTAGE_REGULATOR ? 4 : sections > 1 ? 2 * sections : kind == Kind.RELAY || kind == Kind.LATCHING_RELAY || kind == Kind.COMPARATOR || kind == Kind.OPTOCOUPLER ? 5 : kind.potentiometer() || kind == Kind.SWITCH || kind == Kind.THREE_POSITION_SWITCH || kind == Kind.TRANSISTOR || kind == Kind.MECHANICAL_TIMER ? 3 : kind.controlled() ? 4 : 2;
+        }
         /** Индекс вывода шины L3 (Ш), или -1, если модуль к шине не подключается. */
         int busPin() { return kind.busModule() ? 0 : -1; }
         String pinName(int pin) {
+            if (kind == Kind.L3_CPU) return switch (pin) {
+                case 0 -> "Шина L3 (адрес/данные)";
+                case 1 -> "Питание + (3–6 В)";
+                case 2 -> "Земля";
+                default -> "Вывод P" + (pin - 3) + " (0–6 В)";
+            };
             if (kind.busModule()) return switch (pin) {
                 case 0 -> "Шина L3 (адрес/данные)";
                 case 1 -> "Питание +";
@@ -52,6 +62,12 @@ final class PcbModules {
             return pin == 0 ? "A" : "B";
         }
         PinType pinType(int pin) {
+            if (kind == Kind.L3_CPU) return switch (pin) {
+                case 0 -> PinType.BUS;
+                case 1 -> PinType.POWER;
+                case 2 -> PinType.GROUND;
+                default -> PinType.LOGIC;
+            };
             if (kind.busModule()) return switch (pin) {
                 case 0 -> PinType.BUS;
                 case 1 -> PinType.POWER;

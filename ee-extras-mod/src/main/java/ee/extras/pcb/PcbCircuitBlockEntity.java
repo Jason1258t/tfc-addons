@@ -6,6 +6,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -14,6 +16,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class PcbCircuitBlockEntity extends BlockEntity {
     private ItemStack board = ItemStack.EMPTY;
+    private ItemStack eeprom = ItemStack.EMPTY;
     private VoxelShape shape;
     private Direction shapeFace;
     private long litIndicators;
@@ -62,6 +65,14 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
     void setBoard(ItemStack stack) {
         board = stack.copyWithCount(1);
         shape = null;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    void setEeprom(ItemStack stack) {
+        eeprom = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         setChanged();
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -181,12 +192,22 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
         controlPositions = tag.getIntArray("ControlPositions");
         caps = java.util.BitSet.valueOf(tag.getLongArray("Caps"));
         board = ItemStack.parseOptional(registries, tag.getCompound("Board"));
+        eeprom = ItemStack.parseOptional(registries, tag.getCompound("Eeprom"));
+        if (level != null && !level.isClientSide) {
+            var device = DevicesSavedData.load((ServerLevel) level).getDevice(worldPosition, PcbCircuitDevice.class);
+            if (device != null) device.loadAllCpuNbt(tag);
+        }
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (!board.isEmpty()) tag.put("Board", board.save(registries));
+        if (!eeprom.isEmpty()) tag.put("Eeprom", eeprom.save(registries));
         if (!caps.isEmpty()) tag.putLongArray("Caps", caps.toLongArray());
+        if (level != null && !level.isClientSide) {
+            var device = DevicesSavedData.load((ServerLevel) level).getDevice(worldPosition, PcbCircuitDevice.class);
+            if (device != null) device.saveAllCpuNbt(tag);
+        }
     }
 }

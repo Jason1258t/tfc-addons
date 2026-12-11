@@ -12,6 +12,7 @@ import com.george_vi.electroenergetics.simulation.CircuitBuilder;
 import com.george_vi.electroenergetics.simulation.SimulationResults;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -128,6 +129,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     private volatile int[] logicWords = new int[MAX_PARTS], logicInputs = new int[MAX_PARTS];
     private volatile java.util.List<PcbWiring.BusBinding> busBindings = java.util.List.of();
+    private volatile java.util.Map<Integer, PcbCpuDevice> cpus = new java.util.HashMap<>();
     private volatile long logicHigh, logicPowered;
     private static final double LOGIC_DRIVER_OHMS = 100;
     private volatile long windingHigh;
@@ -284,7 +286,22 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         ramError = 0;
         this.rating = rating;
         circuit = new Circuit(parts, terminals);
+        rebuildCpus(parts);
         deviceSD.setDirty();
+    }
+
+    /** (Пере)создать устройства процессора для всех частей L3_CPU на плате. */
+    private void rebuildCpus(List<Part> parts) {
+        var next = new java.util.HashMap<Integer, PcbCpuDevice>();
+        for (int i = 0; i < parts.size(); i++) {
+            Part part = parts.get(i);
+            if (part.kind == Kind.L3_CPU && part.moduleIndex >= 0) {
+                PcbCpuDevice existing = cpus.get(part.moduleIndex);
+                if (existing == null) existing = new PcbCpuDevice(part.moduleIndex, pos, level);
+                next.put(part.moduleIndex, existing);
+            }
+        }
+        cpus = next;
     }
 
     private void resetStepUps(List<Part> parts) {
@@ -825,6 +842,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 default -> { }
             }
         }
+        // L3 CPU: исполнение с клоком/питанием, публикация выходов P0..P3 (задержка 1 тик).
+        int cpuWatts = tickCpus(results, current);
+        watts += cpuWatts;
         if (level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) board.setVisualStates(litIndicators, controlStates, controlPositions);
         if (nextWinding != windingHigh) { windingHigh = nextWinding; deviceSD.setDirty(); }
         if (!java.util.Arrays.equals(timerDue, nextTimers)) deviceSD.setDirty();
@@ -838,6 +858,62 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         indicatorVoltage = maxIndicatorVoltage;
         BlockState updated = state.setValue(PcbCircuitBlock.LIT, lit).setValue(PcbCircuitBlock.OUTPUT, output);
         if (updated != state) level.setBlockAndUpdate(pos, updated);
+    }
+
+    /** Исполнить тик всех процессоров L3 с бюджетом от активных клоков. Возвращает нагрузку процессоров (ватт). */
+    private int tickCpus(SimulationResults results, Circuit current) {
+        int cpuWatts = 0;
+        if (cpus.isEmpty()) return 0;
+        // Общий бюджет от всех активных клоков на плате (doc:59 §6.1: 10/50/200 оп/тик).
+        int totalBudget = 0;
+        for (int i = 0; i < current.parts.size(); i++) {
+            Part part = current.parts.get(i);
+            if (part.kind != Kind.CLOCK) continue;
+            long bit = 1L << i;
+            double supply = signedVoltage(results, part.a, part.b);
+            boolean hasPower = supply >= 3 && voltage(results, part.a, part.b) <= 6;
+            boolean enabled = hasPower && (pausedClocks & bit) == 0 && signedVoltage(results, part.coilA, part.b) >= supply * 0.6;
+            if (!enabled) continue;
+            int ticks = (int) part.threshold;
+            totalBudget += ticks <= 20 ? 200 : ticks <= 100 ? 50 : 10;
+        }
+        for (PcbCpuDevice cpu : cpus.values()) {
+            cpu.setPowered(powered); // питание платы
+            int spent = cpu.tick(totalBudget);
+            cpuWatts += Math.max(1, spent); // минимум 1 Вт при исполнении
+        }
+        return cpuWatts;
+    }
+
+    /** Чтение шинного регистра модуля через busBindings (для HostApi CPU). */
+    int readBusReg(int moduleIndex, String module, String reg, int index) {
+        if ("ram".equals(module)) {
+            // Адрес модуля на шине — ищем привязку по индексу модуля.
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (b.moduleIndex() == moduleIndex && b.name().equals("ram")) {
+                    return 0; // RAM читается через отдельное устройство ОЗУ (#575)
+                }
+            }
+        }
+        return 0;
+    }
+
+    /** Запись в шинный регистр модуля через busBindings (для HostApi CPU). */
+    void writeBusReg(int moduleIndex, String module, String reg, int index, int value) {
+    }
+
+    /** Сохранить состояние всех процессоров L3 в NBT платы. */
+    void saveAllCpuNbt(CompoundTag tag) {
+        for (PcbCpuDevice cpu : cpus.values()) {
+            cpu.saveNbt(tag);
+        }
+    }
+
+    /** Загрузить состояние всех процессоров L3 из NBT платы. */
+    void loadAllCpuNbt(CompoundTag tag) {
+        for (PcbCpuDevice cpu : cpus.values()) {
+            cpu.loadNbt(tag, cpu.program());
+        }
     }
 
     private double signedVoltage(SimulationResults results, int a, int b) {

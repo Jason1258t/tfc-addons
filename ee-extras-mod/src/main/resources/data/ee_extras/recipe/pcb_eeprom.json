@@ -1,0 +1,14 @@
+{
+  "type": "create:mechanical_crafting",
+  "pattern": ["ASA", "SIS", "ASA"],
+  "key": {
+    "A": { "item": "ee_extras:advanced_ic" },
+    "S": { "item": "ee_extras:silicon_wafer" },
+    "I": { "item": "ee_extras:pcb_flip_flop" }
+  },
+  "result": {
+    "id": "ee_extras:l3_eeprom",
+    "count": 1
+  },
+  "accept_mirrored": true
+}
