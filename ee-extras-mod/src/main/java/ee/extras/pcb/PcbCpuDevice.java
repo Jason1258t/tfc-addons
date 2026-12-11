@@ -331,6 +331,9 @@ public final class PcbCpuDevice {
             if ("btn".equals(module) && "value".equals(reg)) {
                 return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
             }
+            if ("timer".equals(module)) {
+                return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
+            }
             return 0;
         }
 
@@ -339,6 +342,9 @@ public final class PcbCpuDevice {
             if (module == null || reg == null) return;
             if ("ram".equals(module)) {
                 cpu.hostWriteRam(reg, index, value);
+            }
+            if ("timer".equals(module) && "period".equals(reg)) {
+                cpu.device.writeBusReg(cpu.moduleIndex, module, reg, index, value);
             }
         }
 

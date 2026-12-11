@@ -1242,6 +1242,20 @@
       }
     },
     {
+      "id": "ee_extras:l3_timer",
+      "name": "Таймер L3",
+      "image": "pcb_l3_timer.png",
+      "recipe": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          { "item": "ee_extras:copper_foil" },
+          { "item": "ee_extras:silicon_wafer" },
+          { "item": "minecraft:redstone" },
+          { "item": "ee_extras:l3_board_blank" }
+        ]
+      }
+    },
+    {
       "id": "ee_extras:pcb_l3_button",
       "name": "Адресуемая кнопка L3",
       "image": "pcb_l3_button.png",

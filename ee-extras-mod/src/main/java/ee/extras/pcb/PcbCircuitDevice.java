@@ -45,6 +45,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private static final double DIODE_SENSE = 0.01;
     private static final double OVERLOAD_TICKS = 40;
     private static final double INDICATOR_MIN_OHMS = 220;
+    private static final int L3_TIMER_MAX_PERIOD = 12000;
 
     static double indicatorResistance(double ohms) {
         return Math.max(INDICATOR_MIN_OHMS, ohms);
@@ -174,6 +175,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private volatile boolean[] l3ButtonPressed = new boolean[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Последнее измеренное значение адресуемого датчика L3 по индексу модуля: 0..1000, только чтение. */
     private volatile int[] l3SensorValue = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    /** Программируемый таймер L3: период и остаток в тиках, флаг завершения 0/1 по индексу модуля. */
+    private volatile int[] l3TimerPeriod = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    private volatile int[] l3TimerLeft = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
+    private volatile int[] l3TimerDone = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
     private volatile int ramError = 0;
 
@@ -301,6 +306,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         java.util.Arrays.fill(buttonExpiries, 0);
         java.util.Arrays.fill(l3ButtonPressed, false);
         java.util.Arrays.fill(l3SensorValue, 0);
+        java.util.Arrays.fill(l3TimerPeriod, 0);
+        java.util.Arrays.fill(l3TimerLeft, 0);
+        java.util.Arrays.fill(l3TimerDone, 0);
         java.util.Arrays.fill(ram, 0);
         ramPowered = false;
         ramError = 0;
@@ -758,6 +766,24 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     controlStates |= 1L << component;
                     deviceSD.setDirty();
                 }
+                if (part.kind == Kind.L3_TIMER) {
+                    // Таймер потребляет питание на шине и отсчитывает только реальные тики работы платы.
+                    watts += 0.1;
+                    maxCurrent = Math.max(maxCurrent, 0.02);
+                    int moduleIndex = part.moduleIndex;
+                    if (moduleIndex >= 0 && moduleIndex < l3TimerLeft.length) {
+                        if (powered) {
+                            if (l3TimerLeft[moduleIndex] > 0) {
+                                l3TimerLeft[moduleIndex]--;
+                                if (l3TimerLeft[moduleIndex] == 0) l3TimerDone[moduleIndex] = 1;
+                            }
+                        } else {
+                            // Безопасное состояние при потере питания; остаток сохраняется, очередь событий не накапливается.
+                            l3TimerDone[moduleIndex] = 0;
+                        }
+                    }
+                    deviceSD.setDirty();
+                }
                 continue;
             }
             if (part.kind == Kind.BUTTON && (pressed || (pressedComponents & (1L << i)) != 0)
@@ -964,6 +990,18 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             }
             return 0;
         }
+        if ("timer".equals(module)) {
+            int timer = l3TimerModuleIndex();
+            if (timer >= 0) {
+                return switch (reg) {
+                    case "period" -> l3TimerPeriod[timer];
+                    case "left" -> l3TimerLeft[timer];
+                    case "done" -> l3TimerDone[timer];
+                    default -> 0;
+                };
+            }
+            return 0;
+        }
         // Адресуемые датчики L3: .value — только чтение, 0..1000, реальное измерение.
         if (("temperature".equals(module) || "light".equals(module) || "rotation".equals(module)) && "value".equals(reg)) {
             Kind kind = switch (module) {
@@ -988,8 +1026,28 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         return 0;
     }
 
+    /** Индекс ячейки таймера с именем timer на шине, а не порядковый индекс детали в схеме. */
+    private int l3TimerModuleIndex() {
+        for (PcbWiring.BusBinding binding : busBindings) {
+            if (!binding.name().equals("timer")) continue;
+            int moduleIndex = binding.moduleIndex();
+            if (moduleIndex < 0 || moduleIndex >= l3TimerPeriod.length) continue;
+            for (Part part : circuit.parts) {
+                if (part.moduleIndex == moduleIndex && part.kind == Kind.L3_TIMER) return moduleIndex;
+            }
+        }
+        return -1;
+    }
+
     /** Запись в шинный регистр модуля через busBindings (для HostApi CPU). */
     void writeBusReg(int moduleIndex, String module, String reg, int index, int value) {
+        if (!"timer".equals(module) || !"period".equals(reg) || value < 1 || value > L3_TIMER_MAX_PERIOD) return;
+        int timer = l3TimerModuleIndex();
+        if (timer < 0) return;
+        l3TimerPeriod[timer] = value;
+        l3TimerLeft[timer] = value;
+        l3TimerDone[timer] = 0;
+        deviceSD.setDirty();
     }
 
     /** Сохранить состояние всех процессоров L3 в NBT платы. */
@@ -1226,6 +1284,17 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         int[] savedWords=tag.getIntArray("LogicWords"), savedInputs=tag.getIntArray("LogicInputs");
         for (int i=0;i<Math.min(savedWords.length,MAX_PARTS);i++) logicWords[i]=savedWords[i]&15;
         for (int i=0;i<Math.min(savedInputs.length,MAX_PARTS);i++) logicInputs[i]=savedInputs[i]&31;
+        int[] savedTimerPeriod = tag.getIntArray("L3TimerPeriod");
+        int[] savedTimerLeft = tag.getIntArray("L3TimerLeft");
+        int[] savedTimerDone = tag.getIntArray("L3TimerDone");
+        java.util.Arrays.fill(l3TimerPeriod, 0);
+        java.util.Arrays.fill(l3TimerLeft, 0);
+        java.util.Arrays.fill(l3TimerDone, 0);
+        for (int i = 0; i < l3TimerPeriod.length; i++) {
+            if (i < savedTimerPeriod.length) l3TimerPeriod[i] = Math.clamp(savedTimerPeriod[i], 0, L3_TIMER_MAX_PERIOD);
+            if (i < savedTimerLeft.length) l3TimerLeft[i] = Math.clamp(savedTimerLeft[i], 0, L3_TIMER_MAX_PERIOD);
+            if (i < savedTimerDone.length) l3TimerDone[i] = savedTimerDone[i] == 0 ? 0 : 1;
+        }
         var savedRam = tag.getIntArray("Ram");
         for (int i = 0; i < Math.min(savedRam.length, ram.length); i++) ram[i] = toInt16(savedRam[i]);
         ramPowered = tag.getBoolean("RamPowered");
@@ -1322,6 +1391,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         tag.putLongArray("TimerDue", timerDue);
         tag.putLong("WindingHigh", windingHigh);
         tag.putIntArray("LogicWords",logicWords); tag.putIntArray("LogicInputs",logicInputs);
+        tag.putIntArray("L3TimerPeriod", l3TimerPeriod);
+        tag.putIntArray("L3TimerLeft", l3TimerLeft);
+        tag.putIntArray("L3TimerDone", l3TimerDone);
         var ramTag = new int[ram.length];
         for (int i = 0; i < ram.length; i++) ramTag[i] = ram[i];
         tag.putIntArray("Ram", ramTag);
