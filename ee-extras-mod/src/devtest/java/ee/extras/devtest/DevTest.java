@@ -100,6 +100,7 @@ public class DevTest {
         MachineControlsTest.register(d);
         MeteringPumpTest.register(d);
         PcbCpuDevtest.register(d);
+        PcbDefDevtest.register(d);
         PcbL3KnobTest.register(d);
         PcbL3KeyboardTest.register(d);
         PcbL3SensorTest.register(d);

@@ -74,6 +74,7 @@ public final class PcbCpuDevice {
             state.modules.clear();
             state.arrays.clear();
             state.variables.clear();
+            state.callStack.clear();
             state.registerModule("ram");
             registerDisplayModules();
         }
@@ -250,6 +251,7 @@ public final class PcbCpuDevice {
         state.variables.clear();
         state.arrays.clear();
         state.modules.clear();
+        state.callStack.clear();
         state.returnSize = 0;
         state.stackSize = 0;
         state.pc = 0;

@@ -34,6 +34,13 @@ public final class Compiler {
     /** Адрес возврата gosub для стека возвратов (очередь вложенных вызовов). */
     private final Deque<Integer> returnAddrs = new LinkedList<>();
 
+    /** Текущая компилируемая функция def (null — верхний уровень программы). */
+    private Def currentFunc = null;
+    /** Имя функции -> адрес начала её тела в байткоде. */
+    private final Map<String, Integer> funcAddrs = new HashMap<>();
+    /** Имя функции -> индексы инструкций CALL_FUNC, требующих пропатчивания адреса тела. */
+    private final Map<String, List<Integer>> callFuncPatches = new HashMap<>();
+
     /** Текущая максимальная глубина стека выражений. */
     private int curStackDepth = 0;
     /** Пиковая глубина стека. */
@@ -64,7 +71,8 @@ public final class Compiler {
     }
 
     private void compile() throws CompilerError {
-        // Первый проход: расставить адреса меток.
+        // Первый проход: расставить адреса меток (только верхний уровень;
+        // меток внутри тел функций def не бывает).
         int pc = 0;
         for (Stmt stmt : program.statements) {
             if (stmt instanceof Label lbl) {
@@ -73,11 +81,18 @@ public final class Compiler {
                 }
                 labelAddrs.put(lbl.name, pc);
             }
-            pc += estimateSize(stmt);
+            if (!(stmt instanceof Def)) {
+                pc += estimateSize(stmt);
+            }
         }
-        // Второй проход: сгенерировать байткод.
+        // Второй проход: сгенерировать основной код (без тел функций def).
         for (Stmt stmt : program.statements) {
+            if (stmt instanceof Def) continue;
             compileStmt(stmt);
+        }
+        // Третий проход: сгенерировать тела функций def (после основного кода).
+        for (Stmt stmt : program.statements) {
+            if (stmt instanceof Def d) compileFuncBody(d);
         }
         // Проверить, что все упомянутые метки определены.
         for (String name : referencedLabels) {
@@ -85,6 +100,8 @@ public final class Compiler {
                 throw new CompilerError("Неизвестная метка: " + name, -1);
             }
         }
+        // Пропатчить CALL_FUNC — адреса тел функций уже известны.
+        patchCallFuncs();
         // Заплаты break/continue — конец цикла уже известен после генерации.
         patchLoops();
         out.maxStackDepth = maxStackDepth;
@@ -94,6 +111,45 @@ public final class Compiler {
                             + LangLimits.MAX_PROGRAM_INSTRUCTIONS + " инструкций байткода)",
                     program.line);
         }
+    }
+
+    /** Пропатчить адреса тел функций во всех инструкциях вызова CALL_FUNC. */
+    private void patchCallFuncs() throws CompilerError {
+        for (Map.Entry<String, List<Integer>> e : callFuncPatches.entrySet()) {
+            String name = e.getKey();
+            Integer addr = funcAddrs.get(name);
+            if (addr == null) {
+                throw new CompilerError("Неизвестная функция: " + name, -1);
+            }
+            for (int idx : e.getValue()) {
+                Instruction instr = out.get(idx);
+                int argCount = (Integer) instr.operands.get(1);
+                int retAddr = (Integer) instr.operands.get(2);
+                List<Object> newOperands = new ArrayList<>();
+                newOperands.add(name);
+                newOperands.add(argCount);
+                newOperands.add(retAddr);
+                newOperands.add(addr);
+                // Имена параметров шли с индекса 3 в исходной инструкции.
+                for (int i = 3; i < instr.operands.size(); i++) {
+                    newOperands.add(instr.operands.get(i));
+                }
+                patch(idx, Opcode.CALL_FUNC, newOperands.toArray());
+            }
+        }
+    }
+
+    /** Скомпилировать тело функции def и зарезервировать его адрес в байткоде. */
+    private void compileFuncBody(Def d) throws CompilerError {
+        Def saved = currentFunc;
+        currentFunc = d;
+        funcAddrs.put(d.name, out.instructions.size());
+        for (Stmt s : d.body) compileStmt(s);
+        // Неявный возврат 0, если функция не вернула значение явно.
+        int lastLine = d.body.isEmpty() ? d.line : d.body.get(d.body.size() - 1).line;
+        emit(Opcode.CONST_INT, lastLine, 0);
+        emit(Opcode.RETURN_FUNC, lastLine);
+        currentFunc = saved;
     }
 
     /* ---------- отладка ---------- */
@@ -140,6 +196,10 @@ public final class Compiler {
         if (stmt instanceof Label lbl) {
             return;
         }
+        if (stmt instanceof Def d) {
+            // Тело функции компилируется отдельно (compileFuncBody), здесь не генерируем код.
+            return;
+        }
         if (stmt instanceof Goto g) {
             referencedLabels.add(g.label);
             emit(Opcode.JMP, g.line, resolveLabel(g.label));
@@ -156,11 +216,17 @@ public final class Compiler {
             if (r.value != null) {
                 compileExpr(r.value);
             }
-            if (returnAddrs.isEmpty()) {
-                throw new CompilerError("return без вызова gosub", stmt.line);
+            if (currentFunc != null) {
+                // return из функции def — возврат из кадра вызова со значением на стеке.
+                emit(Opcode.RETURN_FUNC, r.line);
+            } else {
+                // return из gosub — без значения, через стек возвратов.
+                if (returnAddrs.isEmpty()) {
+                    throw new CompilerError("return без вызова gosub", stmt.line);
+                }
+                emit(Opcode.RETURN, r.line);
+                returnAddrs.pop();
             }
-            emit(Opcode.RETURN, r.line);
-            returnAddrs.pop();
             return;
         }
         if (stmt instanceof If iff) {
@@ -400,6 +466,23 @@ public final class Compiler {
     private void compileCall(Call c) throws CompilerError {
         if (c.callee instanceof Primary p && p.kind == Primary.Kind.NAME) {
             String name = p.name;
+            if (program.functions.containsKey(name)) {
+                // Вызов пользовательской функции def: аргументы на стеке, CALL_FUNC создаёт кадр.
+                bindName(name);
+                for (Expr a : c.args) {
+                    compileExpr(a);
+                }
+                int retAddr = out.instructions.size() + 1;
+                List<Object> operands = new ArrayList<>();
+                operands.add(name);
+                operands.add(c.args.size());
+                operands.add(retAddr);
+                Def def = program.functions.get(name);
+                for (String pname : def.params) operands.add(pname);
+                int idx = emitPlaceholder(Opcode.CALL_FUNC, c.line, operands.toArray());
+                callFuncPatches.computeIfAbsent(name, k -> new ArrayList<>()).add(idx);
+                return;
+            }
             bindName(name);
             for (Expr a : c.args) {
                 compileExpr(a);

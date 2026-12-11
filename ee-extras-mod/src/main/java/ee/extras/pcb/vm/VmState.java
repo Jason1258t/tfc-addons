@@ -35,10 +35,22 @@ public class VmState {
     public final Map<Integer, String> moduleNameByIndex = new LinkedHashMap<>();
     public int[] returnStack = new int[8];
     public int returnSize = 0;
+    /** Стек кадров вызовов функций def: локальные переменные + адрес возврата. */
+    public final java.util.ArrayList<CallFrame> callStack = new java.util.ArrayList<>();
+    /** Текущий кадр вызова (вершина стека) или null, если на верхнем уровне. */
+    public CallFrame currentCallFrame() {
+        return callStack.isEmpty() ? null : callStack.get(callStack.size() - 1);
+    }
     public int waitTicks = 0;
     public boolean halted = false;
     public String error = null;
     public int errorLine = -1;
+
+    /** Кадр вызова функции: локальные переменные + адрес возврата в вызывающем коде. */
+    public static final class CallFrame {
+        public final Map<String, Integer> locals = new LinkedHashMap<>();
+        public int retAddr;
+    }
 
     /** Регистрирует именованный массив, возвращает стабильный индекс массива.
      * Безопасен, если массив уже есть в карте (прямой put) — присвоит индекс, если ещё нет. */

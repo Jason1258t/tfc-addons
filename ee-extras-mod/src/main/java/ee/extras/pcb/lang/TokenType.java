@@ -5,7 +5,7 @@ public enum TokenType {
     // Ключевые слова
     IF, ELIF, ELSE, WHILE, FOR, IN, RANGE,
     BREAK, CONTINUE, PASS,
-    LABEL, GOTO, GOSUB, RETURN,
+    LABEL, GOTO, GOSUB, RETURN, DEF,
     TRUE, FALSE,
     NOT, AND, OR,
     WAIT, PIN, HALT,

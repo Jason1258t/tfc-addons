@@ -16,6 +16,17 @@ public final class LangLimits {
     /** Глубина стека возвратов gosub/return. */
     public static final int RETURN_STACK = 8;
 
+    /** Максимальная глубина стека вызовов функций def (кадров вызовов). */
+    public static final int MAX_CALL_DEPTH = 8;
+
+    /** Максимальное число параметров + локальных переменных в одной функции. */
+    public static final int MAX_LOCALS_PER_FUNC = 32;
+
+    /** Стоимость вызова функции def (операций VM). */
+    public static final int COST_CALL_FUNC = 4;
+    /** Стоимость возврата из функции def. */
+    public static final int COST_RETURN_FUNC = 2;
+
     /** Максимальная длина одной строки в символах. */
     public static final int MAX_LINE_LENGTH = 512;
 

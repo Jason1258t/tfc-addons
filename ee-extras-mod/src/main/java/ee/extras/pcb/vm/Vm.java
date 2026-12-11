@@ -4,6 +4,7 @@ import java.util.Map;
 
 import ee.extras.pcb.lang.Bytecode;
 import ee.extras.pcb.lang.Instruction;
+import ee.extras.pcb.lang.LangLimits;
 import ee.extras.pcb.lang.Opcode;
 
 /**
@@ -220,6 +221,12 @@ public final class Vm {
             case RETURN:
                 jumped = ret(line);
                 break;
+            case CALL_FUNC:
+                jumped = callFunc(instr, line);
+                break;
+            case RETURN_FUNC:
+                jumped = retFunc(line);
+                break;
             case BREAK, CONTINUE:
                 jumped = jmp(operandInt(instr, 0), line);
                 break;
@@ -263,8 +270,13 @@ public final class Vm {
     /* ---------- переменные / массивы / модули ---------- */
 
     private void loadVar(String name, int line) throws VmError {
+        VmState.CallFrame frame = state.currentCallFrame();
+        if (frame != null && frame.locals.containsKey(name)) {
+            push(frame.locals.get(name));
+            return;
+        }
         if (state.arrays.containsKey(name)) {
-            state.registerArray(name); // гарантирует стабильный индекс даже при прямом put в карту
+            state.registerArray(name);
             push(state.ARRAY_MARKER_BIT | state.arrayIndexByName.get(name));
         } else if (state.modules.containsKey(name)) {
             state.registerModule(name);
@@ -279,7 +291,12 @@ public final class Vm {
         if (state.arrays.containsKey(name) || state.modules.containsKey(name)) {
             throw new VmError("нельзя присвоить массив/модуль: " + name, line);
         }
-        state.variables.put(name, wrapInt16(value));
+        VmState.CallFrame frame = state.currentCallFrame();
+        if (frame != null) {
+            frame.locals.put(name, wrapInt16(value));
+        } else {
+            state.variables.put(name, wrapInt16(value));
+        }
     }
 
     private void loadField(String fieldName, int line) throws VmError {
@@ -447,6 +464,43 @@ public final class Vm {
             throw new VmError("return без вызова", line);
         }
         state.pc = state.returnStack[--state.returnSize];
+        return true;
+    }
+
+    /** Вызов функции def: создать кадр с параметрами и локальными переменными, перейти к телу. */
+    private boolean callFunc(Instruction instr, int line) throws VmError {
+        if (state.callStack.size() >= LangLimits.MAX_CALL_DEPTH) {
+            throw new VmError("переполнен стек вызовов функций", line);
+        }
+        int argCount = operandInt(instr, 1);
+        int retAddr = operandInt(instr, 2);
+        int addr = operandInt(instr, 3);
+        // Аргументы уже на стеке вычислений — снимаем их и кладём в локальные кадра под именами параметров.
+        int[] args = new int[argCount];
+        for (int i = argCount - 1; i >= 0; i--) {
+            args[i] = pop();
+        }
+        VmState.CallFrame frame = new VmState.CallFrame();
+        for (int i = 4; i < instr.operands.size(); i++) {
+            String pname = (String) instr.operands.get(i);
+            int pi = i - 4;
+            frame.locals.put(pname, pi < argCount ? args[pi] : 0);
+        }
+        frame.retAddr = retAddr;
+        state.callStack.add(frame);
+        state.pc = addr;
+        return true;
+    }
+
+    /** Возврат из функции def: удалить кадр, перейти к адресу возврата, результат остаётся на стеке. */
+    private boolean retFunc(int line) throws VmError {
+        if (state.callStack.isEmpty()) {
+            throw new VmError("return без вызова функции", line);
+        }
+        int result = pop();
+        VmState.CallFrame frame = state.callStack.remove(state.callStack.size() - 1);
+        state.pc = frame.retAddr;
+        push(result);
         return true;
     }
 

@@ -315,6 +315,7 @@ public final class Lexer {
             case "goto" -> TokenType.GOTO;
             case "gosub" -> TokenType.GOSUB;
             case "return" -> TokenType.RETURN;
+            case "def" -> TokenType.DEF;
             case "True" -> TokenType.TRUE;
             case "False" -> TokenType.FALSE;
             case "not" -> TokenType.NOT;

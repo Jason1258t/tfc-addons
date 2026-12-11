@@ -11,6 +11,7 @@ import java.util.Set;
  */
 public final class Parser {
     private final List<Token> tokens;
+    private Program program; // заполняется в parse()
     private int pos = 0;
     private int blockDepth = 0;
     private boolean inLabelContext = true; // верхний уровень — можно label
@@ -21,7 +22,8 @@ public final class Parser {
     }
 
     public Program parse() throws LangError {
-        Program program = new Program(current().line);
+        this.program = new Program(current().line);
+        Program program = this.program;
         while (!check(TokenType.EOF)) {
             if (check(TokenType.NEWLINE)) {
                 advance();
@@ -43,6 +45,104 @@ public final class Parser {
         }
         for (Stmt stmt : program.statements) {
             validateStmt(stmt);
+        }
+        checkNoRecursion(program);
+    }
+
+    /** Проверка графа вызовов функций: прямая и косвенная рекурсия отвергаются. */
+    private void checkNoRecursion(Program program) throws LangError {
+        java.util.Map<String, java.util.Set<String>> calls = new java.util.HashMap<>();
+        for (Def d : program.functions.values()) {
+            calls.put(d.name, collectCalls(d.body));
+        }
+        java.util.Map<String, Integer> state = new java.util.HashMap<>(); // 0=未,1=в стеке,2=готово
+        for (Def d : program.functions.values()) {
+            if (state.getOrDefault(d.name, 0) == 0) {
+                visit(d.name, calls, state, new java.util.ArrayList<>(), program);
+            }
+        }
+    }
+
+    private void visit(String name,
+                       java.util.Map<String, java.util.Set<String>> calls,
+                       java.util.Map<String, Integer> state,
+                       java.util.List<String> path,
+                       Program program) throws LangError {
+        state.put(name, 1); // в стеке
+        path.add(name);
+        for (String callee : calls.getOrDefault(name, java.util.Set.of())) {
+            int st = state.getOrDefault(callee, 0);
+            if (st == 1) {
+                java.util.List<String> cycle = new java.util.ArrayList<>(path);
+                cycle.add(callee);
+                throw new LangError(
+                        "Рекурсивный вызов функций: " + String.join(" -> ", cycle), program.line);
+            }
+            if (st == 0) {
+                visit(callee, calls, state, path, program);
+            }
+        }
+        path.remove(path.size() - 1);
+        state.put(name, 2); // готово
+    }
+
+    /** Собрать имена функций, вызываемые из списка операторов (тела функции или блока). */
+    private java.util.Set<String> collectCalls(List<Stmt> stmts) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Stmt s : stmts) {
+            collectCallsStmt(s, out);
+        }
+        return out;
+    }
+
+    private void collectCallsStmt(Stmt s, java.util.Set<String> out) {
+        if (s instanceof If iff) {
+            collectCallsExpr(iff.condition, out);
+            for (Stmt st : iff.thenBranch) collectCallsStmt(st, out);
+            for (ElifBranch eb : iff.elifBranches) {
+                collectCallsExpr(eb.condition, out);
+                for (Stmt st : eb.body) collectCallsStmt(st, out);
+            }
+            for (Stmt st : iff.elseBranch) collectCallsStmt(st, out);
+        } else if (s instanceof While w) {
+            collectCallsExpr(w.condition, out);
+            for (Stmt st : w.body) collectCallsStmt(st, out);
+        } else if (s instanceof For f) {
+            for (Expr a : f.rangeArgs) collectCallsExpr(a, out);
+            for (Stmt st : f.body) collectCallsStmt(st, out);
+        } else if (s instanceof Assign a) {
+            collectCallsExpr(a.value, out);
+        } else if (s instanceof ExprStmt es) {
+            collectCallsExpr(es.expr, out);
+        } else if (s instanceof Return r) {
+            if (r.value != null) collectCallsExpr(r.value, out);
+        } else if (s instanceof Def d) {
+            // Вложенные def не допускаются (только верхний уровень), но на всякий случай.
+            for (Stmt st : d.body) collectCallsStmt(st, out);
+        }
+    }
+
+    private void collectCallsExpr(Expr e, java.util.Set<String> out) {
+        if (e == null) return;
+        if (e instanceof Call c) {
+            if (c.callee instanceof Primary p && p.kind == Primary.Kind.NAME) {
+                String fname = p.name;
+                // Только вызовы определённых пользователем функций, не встроенных.
+                if (program.functions.containsKey(fname)) {
+                    out.add(fname);
+                }
+            }
+            for (Expr a : c.args) collectCallsExpr(a, out);
+        } else if (e instanceof Binary b) {
+            collectCallsExpr(b.left, out);
+            collectCallsExpr(b.right, out);
+        } else if (e instanceof Unary u) {
+            collectCallsExpr(u.operand, out);
+        } else if (e instanceof Index ix) {
+            collectCallsExpr(ix.array, out);
+            collectCallsExpr(ix.index, out);
+        } else if (e instanceof Field fld) {
+            collectCallsExpr(fld.object, out);
         }
     }
 
@@ -79,6 +179,9 @@ public final class Parser {
             s += estimateExpr(r.value);
         } else if (stmt instanceof Gosub || stmt instanceof Goto) {
             s += 1;
+        } else if (stmt instanceof Def d) {
+            s += d.params.size(); // параметры передаются в кадре вызова
+            for (Stmt st : d.body) s += estimateStmt(st);
         }
         return s;
     }
@@ -119,6 +222,8 @@ public final class Parser {
             for (Stmt s : w.body) validateStmt(s);
         } else if (stmt instanceof For f) {
             for (Stmt s : f.body) validateStmt(s);
+        } else if (stmt instanceof Def d) {
+            for (Stmt s : d.body) validateStmt(s);
         }
     }
 
@@ -134,6 +239,7 @@ public final class Parser {
         if (check(TokenType.IF)) return ifStmt();
         if (check(TokenType.WHILE)) return whileStmt();
         if (check(TokenType.FOR)) return forStmt();
+        if (check(TokenType.DEF)) return defStmt();
         return simpleStmt();
     }
 
@@ -195,11 +301,11 @@ public final class Parser {
             return new Return(value, currentLine());
         }
 
-        // Запрет import / exec / def / и других недопустимых конструкций
+        // Запрет import / exec / и других недопустимых конструкций (def — через defStmt).
         Token t = current();
         if (t.type == TokenType.NAME) {
             String word = t.text;
-            if (word.equals("import") || word.equals("exec") || word.equals("def")) {
+            if (word.equals("import") || word.equals("exec")) {
                 throw new LangError("Недопустимая конструкция: " + word, t.line);
             }
         }
@@ -329,6 +435,50 @@ public final class Parser {
         consume(TokenType.COLON);
         f.body.addAll(block());
         return f;
+    }
+
+    /** def NAME ( param { , param } ) : блок — только на верхнем уровне.
+     * Тело функции — блок с отступом; параметры — локальные переменные кадра. */
+    private Stmt defStmt() throws LangError {
+        if (!inLabelContext) {
+            throw new LangError("Функция только на верхнем уровне программы", currentLine());
+        }
+        consume(TokenType.DEF);
+        Token name = consume(TokenType.NAME);
+        if (program.functions.containsKey(name.text)) {
+            throw new LangError("Повторяющееся определение функции: " + name.text, name.line);
+        }
+        consume(TokenType.LPAREN);
+        List<String> params = new ArrayList<>();
+        if (!check(TokenType.RPAREN)) {
+            Token p = consume(TokenType.NAME);
+            params.add(p.text);
+            while (check(TokenType.COMMA)) {
+                advance();
+                p = consume(TokenType.NAME);
+                params.add(p.text);
+            }
+        }
+        consume(TokenType.RPAREN);
+        if (params.size() > LangLimits.MAX_LOCALS_PER_FUNC) {
+            throw new LangError(
+                    "Слишком много параметров (" + params.size() + " > "
+                            + LangLimits.MAX_LOCALS_PER_FUNC + ")", name.line);
+        }
+        // Нет дубликатов параметров.
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String p : params) {
+            if (!seen.add(p)) {
+                throw new LangError("Повторяющийся параметр: " + p, name.line);
+            }
+        }
+        consume(TokenType.COLON);
+        List<Stmt> body = block();
+        Def def = new Def(name.text, name.line);
+        def.params.addAll(params);
+        def.body.addAll(body);
+        program.functions.put(name.text, def);
+        return def;
     }
 
     /** block = NEWLINE INDENT stmt { stmt } DEDENT */

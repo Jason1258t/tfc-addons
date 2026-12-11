@@ -1,6 +1,7 @@
 package ee.extras.pcb.vm;
 
 import ee.extras.pcb.lang.Bytecode;
+import ee.extras.pcb.lang.LangLimits;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -51,6 +52,10 @@ public final class VmNbt {
     private static final String MODULES = "modules";
     private static final String RETURN_STACK = "returnStack";
     private static final String RETURN_SIZE = "returnSize";
+    private static final String CALL_STACK = "callStack";
+    private static final String CALL_STACK_SIZE = "callStackSize";
+    private static final String RET_ADDR = "retAddr";
+    private static final String LOCALS = "locals";
     private static final String WAIT_TICKS = "waitTicks";
     private static final String HALTED = "halted";
     private static final String ERROR = "error";
@@ -82,6 +87,18 @@ public final class VmNbt {
             int[] copy = new int[s.returnSize];
             System.arraycopy(s.returnStack, 0, copy, 0, s.returnSize);
             out.putIntArray(RETURN_STACK, copy);
+        }
+        out.putInt(CALL_STACK_SIZE, s.callStack.size());
+        Backend calls = out.compound(CALL_STACK);
+        int ci = 0;
+        for (VmState.CallFrame frame : s.callStack) {
+            Backend f = calls.compound(Integer.toString(ci));
+            f.putInt(RET_ADDR, frame.retAddr);
+            Backend locs = f.compound(LOCALS);
+            for (Map.Entry<String, Integer> e : frame.locals.entrySet()) {
+                locs.putInt(e.getKey(), e.getValue());
+            }
+            ci++;
         }
         out.putInt(WAIT_TICKS, s.waitTicks);
         out.putInt(HALTED, s.halted ? 1 : 0);
@@ -158,6 +175,30 @@ public final class VmNbt {
                 throw new InvalidNbt("массив returnStack короче returnSize");
             }
             System.arraycopy(rs, 0, s.returnStack, 0, returnSize);
+        }
+
+        if (!in.contains(CALL_STACK_SIZE)) {
+            throw new InvalidNbt("отсутствует поле callStackSize");
+        }
+        int callSize = in.getInt(CALL_STACK_SIZE);
+        if (callSize < 0 || callSize > LangLimits.MAX_CALL_DEPTH) {
+            throw new InvalidNbt("неверный callStackSize: " + callSize + " (макс. " + LangLimits.MAX_CALL_DEPTH + ")");
+        }
+        s.callStack.clear();
+        if (in.contains(CALL_STACK)) {
+            Backend calls = in.compound(CALL_STACK);
+            for (int i = 0; i < callSize; i++) {
+                Backend f = calls.compound(Integer.toString(i));
+                VmState.CallFrame frame = new VmState.CallFrame();
+                frame.retAddr = f.getInt(RET_ADDR);
+                Backend locs = f.compound(LOCALS);
+                for (String key : locs.keys()) {
+                    int v = locs.getInt(key);
+                    checkInt16(v, "локальная переменная " + key);
+                    frame.locals.put(key, v);
+                }
+                s.callStack.add(frame);
+            }
         }
 
         if (!in.contains(WAIT_TICKS)) {
