@@ -190,7 +190,8 @@ final class PcbModules {
             new Module(Kind.L3_KNOB, "Адресуемый ползунок L3", "l3_knob", 2, 4, 3),
             new Module(Kind.L3_TEMPERATURE_SENSOR, "Адресуемый термодатчик L3", "l3_temperature_sensor", 2, 2, 3),
             new Module(Kind.L3_LIGHT_SENSOR, "Адресуемый датчик освещения L3", "l3_light_sensor", 2, 2, 3),
-            new Module(Kind.L3_ROTATION_SENSOR, "Адресуемый датчик вращения L3", "l3_rotation_sensor", 2, 2, 3)
+            new Module(Kind.L3_ROTATION_SENSOR, "Адресуемый датчик вращения L3", "l3_rotation_sensor", 2, 2, 3),
+            new Module(Kind.L3_CC_PORT, "Порт CC: Tweaked", "cc_port", 3, 2, 3)
     };
 
     private PcbModules() {}

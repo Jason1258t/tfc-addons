@@ -21,6 +21,10 @@ sourceSets {
             java.exclude '**/mixin/UpgradeManagerMixin.java'
             java.exclude '**/mixin/ServerComputerPowerMixin.java'
             java.exclude '**/mixin/PocketComputerPowerMixin.java'
+            // Порт CC: Tweaked — требует классов из cc-tweaked.jar
+            java.exclude '**/computer/PcbCcPortBlock.java'
+            java.exclude '**/computer/PcbCcPortBlockEntity.java'
+            java.exclude '**/computer/PcbCcPortRegistration.java'
         }
         // Thermometer требует официальный TFC (net.dries007.tfc), а в сборке используется TFC-Real-World
         // который не содержит нужных классов. Исключаем термометр всегда для локальной сборки.

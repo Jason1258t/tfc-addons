@@ -51,6 +51,7 @@ final class PcbModuleBusNames {
             case L3_TEMPERATURE_SENSOR -> "temperature";
             case L3_LIGHT_SENSOR -> "light";
             case L3_ROTATION_SENSOR -> "rotation";
+            case L3_CC_PORT -> "cc";
             default -> "mod";
         };
     }

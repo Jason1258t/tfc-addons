@@ -221,9 +221,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     public enum Kind {
         TRACE, RESISTOR, RELAY, BUTTON, SWITCH, LAMP, REDSTONE_IN, REDSTONE_OUT,
-        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB, L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR;
+        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB, L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR, L3_CC_PORT;
 
-        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB || this == L3_TEMPERATURE_SENSOR || this == L3_LIGHT_SENSOR || this == L3_ROTATION_SENSOR; }
+        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB || this == L3_TEMPERATURE_SENSOR || this == L3_LIGHT_SENSOR || this == L3_ROTATION_SENSOR || this == L3_CC_PORT; }
 
         boolean potentiometer() { return this == POTENTIOMETER || this == ROTARY_KNOB; }
 
@@ -1028,8 +1028,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         return cpuWatts;
     }
 
-    /** Чтение шинного регистра модуля через busBindings (для HostApi CPU). */
-    int readBusReg(int moduleIndex, String module, String reg, int index) {
+    /** Чтение шинного регистра модуля через busBindings (для HostApi CPU и периферии CC). */
+    public int readBusReg(int moduleIndex, String module, String reg, int index) {
         if ("ram".equals(module)) {
             // Адрес модуля на шине — ищем привязку по индексу модуля.
             for (PcbWiring.BusBinding b : busBindings) {
@@ -1119,6 +1119,85 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                         && circuit.parts.get(mi).kind == Kind.CREATE_INTERFACE) {
                     return l3CreateValue[mi];
                 }
+            }
+            return 0;
+        }
+        return 0;
+    }
+
+    /** Чтение шинного регистра модуля по имени (без moduleIndex) — для периферии порта CC.
+     * Порт — отдельный блок в мире, не часть circuit.parts платы, у него нет moduleIndex,
+     * поэтому ищет первую привязку busBindings только по имени модуля. */
+    public int readBusRegByName(String module, String reg, int index) {
+        if ("ram".equals(module)) {
+            // ОЗУ — прямой доступ к массиву платы (readBusReg возвращает 0 для ram, см. #575).
+            return ramReadDirect(index);
+        }
+        // Найти привязку по имени модуля (без проверки moduleIndex).
+        PcbWiring.BusBinding binding = null;
+        for (PcbWiring.BusBinding b : busBindings) {
+            if (b.name().equals(module)) { binding = b; break; }
+        }
+        if (binding == null) return 0;
+        int mi = binding.moduleIndex();
+        if ("btn".equals(module) && "value".equals(reg)) {
+            if (mi >= 0 && mi < l3ButtonPressed.length && mi < circuit.parts.size()
+                    && circuit.parts.get(mi).kind == Kind.L3_BUTTON) {
+                return l3ButtonPressed[mi] ? 1000 : 0;
+            }
+            return 0;
+        }
+        if ("knob".equals(module) && "value".equals(reg)) {
+            if (mi >= 0 && mi < positions.length && mi < circuit.parts.size()
+                    && circuit.parts.get(mi).kind == Kind.L3_KNOB) {
+                return positions[mi]; // 0..1000, read-only
+            }
+            return 0;
+        }
+        if ("timer".equals(module)) {
+            int timer = l3TimerModuleIndex();
+            if (timer >= 0) {
+                return switch (reg) {
+                    case "period" -> l3TimerPeriod[timer];
+                    case "left" -> l3TimerLeft[timer];
+                    case "done" -> l3TimerDone[timer];
+                    default -> 0;
+                };
+            }
+            return 0;
+        }
+        // Адресуемые датчики L3: .value — только чтение, 0..1000, реальное измерение.
+        if (("temperature".equals(module) || "light".equals(module) || "rotation".equals(module)) && "value".equals(reg)) {
+            Kind kind = switch (module) {
+                case "temperature" -> Kind.L3_TEMPERATURE_SENSOR;
+                case "light" -> Kind.L3_LIGHT_SENSOR;
+                case "rotation" -> Kind.L3_ROTATION_SENSOR;
+                default -> null;
+            };
+            if (kind != null && mi >= 0 && mi < l3SensorValue.length && mi < circuit.parts.size()
+                    && circuit.parts.get(mi).kind == kind) {
+                return l3SensorValue[mi];
+            }
+            return 0;
+        }
+        // Адресуемая клавиатура L3: .code — код нажатой клавиши (1..16, 0 — ninguna/отпущена),
+        // .pressed — флаг нажатия в текущем тике (0/1).
+        if ("kbd".equals(module)) {
+            int key = l3KeyboardModuleIndex();
+            if (key >= 0) {
+                return switch (reg) {
+                    case "code" -> l3KeyboardCode[key];
+                    case "pressed" -> l3KeyboardPressedThisTick[key] ? 1 : 0;
+                    default -> 0;
+                };
+            }
+            return 0;
+        }
+        // Адаптер Create: .value — программное число, записанное процессором L3.
+        if ("create".equals(module) && "value".equals(reg)) {
+            if (mi >= 0 && mi < l3CreateValue.length && mi < circuit.parts.size()
+                    && circuit.parts.get(mi).kind == Kind.CREATE_INTERFACE) {
+                return l3CreateValue[mi];
             }
             return 0;
         }
@@ -1465,8 +1544,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         return codePoint >= 0x20 && codePoint <= 0x7E || codePoint >= 0xA0 && codePoint <= 0xFFFF;
     }
 
-    /** Запись в шинный регистр модуля через busBindings (для HostApi CPU). */
-    void writeBusReg(String module, String reg, int index, int value) {
+    /** Запись в шинный регистр модуля через busBindings (для HostApi CPU и периферии CC). */
+    public void writeBusReg(String module, String reg, int index, int value) {
         if ("create".equals(module) && "value".equals(reg)) {
             for (PcbWiring.BusBinding b : busBindings) {
                 if (!b.name().equals(module)) continue;
@@ -1481,6 +1560,42 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 adapter.setProgrammaticValue(value);
                 return;
             }
+        }
+        if ("timer".equals(module) && "period".equals(reg)) {
+            for (int i = 0; i < circuit.parts.size(); i++) {
+                if (circuit.parts.get(i).kind == Kind.L3_TIMER) {
+                    if (i >= 0 && i < l3TimerPeriod.length) l3TimerPeriod[i] = value;
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Запись в шинный регистр модуля по имени (без moduleIndex) — для периферии порта CC.
+     * Порт — отдельный блок в мире, не часть circuit.parts платы, у него нет moduleIndex,
+     * поэтому ищет первую привязку busBindings только по имени модуля. */
+    public void writeBusRegByName(String module, String reg, int index, int value) {
+        if ("ram".equals(module) && "[]".equals(reg)) {
+            ramWriteDirect(index, value);
+            return;
+        }
+        // Найти привязку по имени модуля (без проверки moduleIndex).
+        PcbWiring.BusBinding binding = null;
+        for (PcbWiring.BusBinding b : busBindings) {
+            if (b.name().equals(module)) { binding = b; break; }
+        }
+        if (binding == null) return;
+        int mi = binding.moduleIndex();
+        if ("create".equals(module) && "value".equals(reg)) {
+            if (mi < 0 || mi >= circuit.parts.size()) return;
+            if (circuit.parts.get(mi).kind != Kind.CREATE_INTERFACE) return;
+            var adapter = createInterfaces[mi];
+            if (adapter == null) {
+                adapter = new PcbCreateInterface(pos, mi);
+                createInterfaces[mi] = adapter;
+            }
+            adapter.setProgrammaticValue(value);
+            return;
         }
         if ("timer".equals(module) && "period".equals(reg)) {
             for (int i = 0; i < circuit.parts.size(); i++) {
@@ -1588,14 +1703,14 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         }
     }
 
-    /** Прямое чтение слова из ОЗУ по индексу 0..255 (для HostApi CPU). */
-    int ramReadDirect(int wordAddress) {
+    /** Прямое чтение слова из ОЗУ по индексу 0..255 (для HostApi CPU и периферии CC). */
+    public int ramReadDirect(int wordAddress) {
         if (wordAddress < 0 || wordAddress > 255) return 0;
         return ram[wordAddress];
     }
 
-    /** Прямая запись слова в ОЗУ по индексу 0..255 (для HostApi CPU). */
-    void ramWriteDirect(int wordAddress, int value) {
+    /** Прямая запись слова в ОЗУ по индексу 0..255 (для HostApi CPU и периферии CC). */
+    public void ramWriteDirect(int wordAddress, int value) {
         if (wordAddress < 0 || wordAddress > 255) return;
         ram[wordAddress] = toInt16(value);
         deviceSD.setDirty();

@@ -351,6 +351,16 @@ public class EeExtras {
         ee.extras.wire.WireComponents.register(modBus);
         ee.extras.panel.PanelModules.register(modBus);
         ee.extras.machine.MachineDrive.registerControls();
+        // Регистрация порта CC: Tweaked — только если ComputerCraft доступен (класс загружается через рефлексию,
+        // чтобы сборка не падала без jar CC в libs).
+        if (ModList.get().isLoaded("computercraft")) {
+            try {
+                Class.forName("ee.extras.computer.PcbCcPortRegistration")
+                        .getMethod("init", IEventBus.class).invoke(null, modBus);
+            } catch (Exception ignored) {
+                // CC регистрация не удалась
+            }
+        }
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         DEVICES.register("belt_motor", () -> BeltMotorDevice.TYPE);
@@ -363,6 +373,20 @@ public class EeExtras {
         modBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> BlockStressValues.IMPACTS.register(
                 KINETIC_GENERATOR.get(), () -> KineticGeneratorBlockEntity.STRESS_PER_RPM)));
         modBus.addListener(EeExtras::capabilities);
+        if (ModList.get().isLoaded("computercraft")) {
+            try {
+                Class<?> reg = Class.forName("ee.extras.computer.PcbCcPortRegistration");
+                modBus.addListener((RegisterCapabilitiesEvent e) -> {
+                    try {
+                        reg.getMethod("registerCapabilities", RegisterCapabilitiesEvent.class).invoke(null, e);
+                    } catch (Exception ignored) {
+                        // CC возможности не зарегистрированы
+                    }
+                });
+            } catch (Exception ignored) {
+                // CC возможности не зарегистрированы
+            }
+        }
         ee.extras.cable.CableCapSync.register(modBus, NeoForge.EVENT_BUS);
         CableEvents.register(NeoForge.EVENT_BUS);
         ee.extras.interaction.WireCancel.register(modBus);
@@ -425,6 +449,14 @@ public class EeExtras {
         }
         event.accept(COMPUTER_INLET_ITEM.get());
         event.accept(POCKET_CHARGER_ITEM.get());
+        if (ModList.get().isLoaded("computercraft")) {
+            try {
+                Class<?> reg = Class.forName("ee.extras.computer.PcbCcPortRegistration");
+                reg.getMethod("addToTab", BuildCreativeModeTabContentsEvent.class).invoke(null, event);
+            } catch (Exception ignored) {
+                // CC предмет не добавлен во вкладку
+            }
+        }
         event.accept(Tension.CLAMP_ITEM.get());
         event.accept(SOLAR_PANEL_ITEM.get());
         event.accept(ee.extras.wire.SurfaceWires.DUPLEX_ITEM.get());

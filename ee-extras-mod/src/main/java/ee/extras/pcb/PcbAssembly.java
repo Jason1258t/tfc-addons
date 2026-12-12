@@ -74,6 +74,7 @@ case DECODER -> PcbItems.DECODER.get();
             case L3_TEMPERATURE_SENSOR -> PcbItems.L3_TEMPERATURE_SENSOR_ITEM.get();
             case L3_LIGHT_SENSOR -> PcbItems.L3_LIGHT_SENSOR_ITEM.get();
             case L3_ROTATION_SENSOR -> PcbItems.L3_ROTATION_SENSOR_ITEM.get();
+            case L3_CC_PORT -> Items.AIR;
         };
     }
 

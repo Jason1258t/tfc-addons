@@ -1,0 +1,20 @@
+{
+  "multipart": [
+    {
+      "when": { "facing": "north" },
+      "apply": { "model": "ee_extras:block/pcb_cc_port/block" }
+    },
+    {
+      "when": { "facing": "south" },
+      "apply": { "model": "ee_extras:block/pcb_cc_port/block", "y": 180 }
+    },
+    {
+      "when": { "facing": "west" },
+      "apply": { "model": "ee_extras:block/pcb_cc_port/block", "y": 270 }
+    },
+    {
+      "when": { "facing": "east" },
+      "apply": { "model": "ee_extras:block/pcb_cc_port/block", "y": 90 }
+    }
+  ]
+}

@@ -109,6 +109,7 @@ public class DevTest {
         PcbL3DisplayTest.register(d);
         if (net.neoforged.fml.ModList.get().isLoaded("computercraft")) {
             try { Class.forName("ee.extras.devtest.ComputerCraftTest").getMethod("register", CommandDispatcher.class).invoke(null, d); } catch (ReflectiveOperationException ignored) {}
+            try { Class.forName("ee.extras.devtest.PcbCcPortTest").getMethod("register", CommandDispatcher.class).invoke(null, d); } catch (ReflectiveOperationException ignored) {}
         }
         if (net.neoforged.fml.ModList.get().isLoaded("destroy")) registerPetTest(d);
         if (net.neoforged.fml.ModList.get().isLoaded("tfc")) {

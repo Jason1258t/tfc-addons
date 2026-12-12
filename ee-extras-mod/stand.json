@@ -3112,5 +3112,25 @@
         }
       ]
     }
+  },
+  "pcb-cc-port": {
+    "note": "порт платы CC: Tweaked: подключение к плате, peripheral.find, чтение/запись шинных регистров",
+    "steps": [
+      {
+        "name": "build",
+        "kind": "server",
+        "cmd": [
+          "forceload add 3 3 8 8",
+          "pcbmount",
+          "sleep 3",
+          "pcbccport",
+          "sleep 3"
+        ],
+        "failFast": true,
+        "expect": ["CC PORT PASS"],
+        "save": true,
+        "levelType": "minecraft:flat"
+      }
+    ]
   }
 }

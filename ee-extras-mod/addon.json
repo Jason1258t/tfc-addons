@@ -1162,6 +1162,20 @@
       }
     },
     {
+      "id": "ee_extras:pcb_cc_port",
+      "name": "Порт платы CC: Tweaked",
+      "image": "pcb_cc_port.png",
+      "recipe": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          { "item": "electroenergetics:duplex_wire_termination" },
+          { "item": "ee_extras:power_supply" },
+          { "item": "ee_extras:connector" },
+          { "item": "minecraft:iron_ingot" }
+        ]
+      }
+    },
+    {
       "id": "ee_extras:pocket_charger",
       "name": "Зарядная станция карманных компьютеров",
       "image": "pocket_charger.png",
