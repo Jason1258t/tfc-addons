@@ -61,6 +61,14 @@ public final class PcbCpuL3Test {
         };
     }
 
+    /** Установить выводы питания и земли модуля как клеммы (TERMINAL) по реальным клеткам pinCell. */
+    private static void setPowerGround(CompoundTag tag, int anchor, int def, int powerPin, int groundPin) {
+        int powerCell = (int) callWiring("pinCell", anchor, def, powerPin);
+        int groundCell = (int) callWiring("pinCell", anchor, def, groundPin);
+        if (powerCell >= 0) PcbTopology.set(tag, 0, powerCell, PcbTopology.TERMINAL);
+        if (groundCell >= 0) PcbTopology.set(tag, 0, groundCell, PcbTopology.TERMINAL);
+    }
+
     /** Определение компонента (rotation 0, сопротивление 5, порог 0). */
     private static int componentFor(Kind kind) {
         return (int) callWiring("component", typeFor(kind), 0, 5, 0, false);
@@ -93,24 +101,21 @@ public final class PcbCpuL3Test {
             int cpuDef = componentFor(Kind.L3_CPU);
             PcbTopology.set(tag, 0, anchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, anchor, cpuDef);
-            int busPin = (int) callWiring("pinCell", anchor, cpuDef, 0);
-            PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
-            PcbTopology.set(tag, 0, anchor + 1, PcbTopology.TERMINAL);
-            PcbTopology.set(tag, 0, anchor + 16, PcbTopology.TERMINAL);
+            int cpuBus = (int) callWiring("pinCell", anchor, cpuDef, 0);
+            PcbTopology.set(tag, 0, cpuBus, PcbTopology.BUS);
+            setPowerGround(tag, anchor, cpuDef, 1, 2);
             callBusNames("ensure", tag, anchor);
             String name = (String) callBusNames("get", tag, anchor);
             check(!name.isEmpty(), "имя модуля шины CPU пустое");
 
-            // Клок (4 пина).
+            // Клок (4 пина: разрешение, выход, питание+, земля).
             int clkDef = componentFor(Kind.CLOCK);
             int clkAnchor = anchor + 32;
             PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
             int clkBus = (int) callWiring("pinCell", clkAnchor, clkDef, 0);
             PcbTopology.set(tag, 0, clkBus, PcbTopology.BUS);
-            PcbTopology.set(tag, 0, clkAnchor + 1, PcbTopology.TERMINAL);
-            PcbTopology.set(tag, 0, clkAnchor + 16, PcbTopology.TERMINAL);
-            callBusNames("ensure", tag, clkAnchor);
+            setPowerGround(tag, clkAnchor, clkDef, 2, 3);
             // Клок не является busModule (нет вывода шины), у него нет шинного имени — наличие клока
             // проверяется ниже через собранные части платы.
 
@@ -121,8 +126,7 @@ public final class PcbCpuL3Test {
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
             int ramBus = (int) callWiring("pinCell", ramAnchor, ramDef, 0);
             PcbTopology.set(tag, 0, ramBus, PcbTopology.BUS);
-            PcbTopology.set(tag, 0, ramAnchor + 1, PcbTopology.TERMINAL);
-            PcbTopology.set(tag, 0, ramAnchor + 16, PcbTopology.TERMINAL);
+            setPowerGround(tag, ramAnchor, ramDef, 1, 2);
             callBusNames("ensure", tag, ramAnchor);
             String ramName = (String) callBusNames("get", tag, ramAnchor);
             check(!ramName.isEmpty(), "имя модуля шины ОЗУ пустое");
@@ -134,8 +138,7 @@ public final class PcbCpuL3Test {
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
             int eepromBus = (int) callWiring("pinCell", eepromAnchor, eepromDef, 0);
             PcbTopology.set(tag, 0, eepromBus, PcbTopology.BUS);
-            PcbTopology.set(tag, 0, eepromAnchor + 1, PcbTopology.TERMINAL);
-            PcbTopology.set(tag, 0, eepromAnchor + 16, PcbTopology.TERMINAL);
+            setPowerGround(tag, eepromAnchor, eepromDef, 1, 2);
             callBusNames("ensure", tag, eepromAnchor);
             String eepromName = (String) callBusNames("get", tag, eepromAnchor);
             check(!eepromName.isEmpty(), "имя модуля шины ПЗУ пустое");
