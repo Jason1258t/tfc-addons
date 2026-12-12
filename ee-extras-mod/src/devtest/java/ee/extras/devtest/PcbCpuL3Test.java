@@ -44,19 +44,24 @@ public final class PcbCpuL3Test {
         if (!ok) throw new IllegalStateException("CPU L3: " + msg);
     }
 
-    /** Тип модуля (индекс в PcbModules.ALL / KINDS) по Kind через рефлексию. */
+    /** Тип модуля (индекс в PcbModules.ALL / KINDS) по Kind через перебор definición и PcbModules.get(int). */
     private static int typeFor(Kind kind) {
         try {
             Class<?> pm = Class.forName("ee.extras.pcb.PcbModules");
-            Field all = pm.getDeclaredField("ALL");
-            all.setAccessible(true);
-            Object[] mods = (Object[]) all.get(null);
+            Method get = pm.getDeclaredMethod("get", int.class);
+            get.setAccessible(true);
             Method kindM = null;
-            for (int i = 0; i < mods.length; i++) {
-                Object m = mods[i];
+            for (int definition = 1; definition < 300; definition++) {
+                Object m;
+                try {
+                    m = get.invoke(null, definition);
+                } catch (Exception ex) {
+                    continue; // невалидная definición
+                }
+                if (m == null) continue;
                 if (kindM == null) kindM = m.getClass().getMethod("kind");
                 Object k = kindM.invoke(m);
-                if (kind.equals(k)) return i;
+                if (kind.equals(k)) return definition - 1; // тип = definición − 1
             }
         } catch (Exception e) {
             throw new IllegalStateException("тип модуля не найден: " + kind, e);
