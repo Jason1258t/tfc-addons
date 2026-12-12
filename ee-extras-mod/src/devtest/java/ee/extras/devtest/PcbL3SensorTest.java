@@ -135,9 +135,9 @@ public final class PcbL3SensorTest {
         var level = source.getLevel();
         var dev = device(level);
         try {
-            var write = PcbCircuitDevice.class.getDeclaredMethod("writeBusReg", int.class, String.class, String.class, int.class, int.class);
+            var write = PcbCircuitDevice.class.getDeclaredMethod("writeBusReg", String.class, String.class, int.class, int.class);
             write.setAccessible(true);
-            write.invoke(dev, 85, "light", "value", -1, 999);
+            write.invoke(dev, "light", "value", -1, 999);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         try {
             var read = PcbCircuitDevice.class.getDeclaredMethod("readBusReg", int.class, String.class, String.class, int.class);

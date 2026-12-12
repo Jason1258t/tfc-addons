@@ -251,10 +251,10 @@ public final class PcbL3TimerTest {
     private static void writeBus(ServerLevel level, String reg, int value) {
         checkRegister(reg);
         try {
-            var method = PcbCircuitDevice.class.getDeclaredMethod("writeBusReg", int.class, String.class, String.class,
+            var method = PcbCircuitDevice.class.getDeclaredMethod("writeBusReg", String.class, String.class,
                     int.class, int.class);
             method.setAccessible(true);
-            method.invoke(device(level), MODULE, "timer", reg, -1, value);
+            method.invoke(device(level), "timer", reg, -1, value);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

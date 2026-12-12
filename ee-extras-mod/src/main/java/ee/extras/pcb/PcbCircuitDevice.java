@@ -1110,6 +1110,18 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             }
             return 0;
         }
+        // Адаптер Create: .value — программное число, записанное процессором L3.
+        if ("create".equals(module) && "value".equals(reg)) {
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (!b.name().equals(module)) continue;
+                int mi = b.moduleIndex();
+                if (mi >= 0 && mi < l3CreateValue.length && mi < circuit.parts.size()
+                        && circuit.parts.get(mi).kind == Kind.CREATE_INTERFACE) {
+                    return l3CreateValue[mi];
+                }
+            }
+            return 0;
+        }
         return 0;
     }
 
@@ -1454,14 +1466,49 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     }
 
     /** Запись в шинный регистр модуля через busBindings (для HostApi CPU). */
-    void writeBusReg(int moduleIndex, String module, String reg, int index, int value) {
-        // Восстановление полной логики записи в шину требует актуальной модели busBindings;
-        // пока оставлено как заглушка, чтобы не ломать компиляцию. TODO(#732): восстановить логику из ветки #588.
+    void writeBusReg(String module, String reg, int index, int value) {
+        if ("create".equals(module) && "value".equals(reg)) {
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (!b.name().equals(module)) continue;
+                int mi = b.moduleIndex();
+                if (mi < 0 || mi >= circuit.parts.size()) continue;
+                if (circuit.parts.get(mi).kind != Kind.CREATE_INTERFACE) continue;
+                var adapter = createInterfaces[mi];
+                if (adapter == null) {
+                    adapter = new PcbCreateInterface(pos, mi);
+                    createInterfaces[mi] = adapter;
+                }
+                adapter.setProgrammaticValue(value);
+                return;
+            }
+        }
+        if ("timer".equals(module) && "period".equals(reg)) {
+            for (int i = 0; i < circuit.parts.size(); i++) {
+                if (circuit.parts.get(i).kind == Kind.L3_TIMER) {
+                    if (i >= 0 && i < l3TimerPeriod.length) l3TimerPeriod[i] = value;
+                    return;
+                }
+            }
+        }
     }
 
     /** Запись текстового значения в шинный регистр модуля (для HostApi CPU create.text). */
-    void writeBusText(int moduleIndex, String module, String text) {
-        // TODO(#732): восстановить логику записи create.text в шину из ветки #588/#599.
+    void writeBusText(String module, String text) {
+        if ("create".equals(module) && text != null && !text.isEmpty()) {
+            for (PcbWiring.BusBinding b : busBindings) {
+                if (!b.name().equals(module)) continue;
+                int mi = b.moduleIndex();
+                if (mi < 0 || mi >= circuit.parts.size()) continue;
+                if (circuit.parts.get(mi).kind != Kind.CREATE_INTERFACE) continue;
+                var adapter = createInterfaces[mi];
+                if (adapter == null) {
+                    adapter = new PcbCreateInterface(pos, mi);
+                    createInterfaces[mi] = adapter;
+                }
+                adapter.setProgrammaticText(text);
+                return;
+            }
+        }
     }
 
     /** Сохранить состояние всех процессоров L3 в NBT платы. */

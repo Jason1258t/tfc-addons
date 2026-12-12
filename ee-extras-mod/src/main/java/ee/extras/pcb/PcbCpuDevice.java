@@ -362,10 +362,10 @@ public final class PcbCpuDevice {
                 cpu.hostWriteRam(reg, index, value);
             }
             if ("create".equals(module) && "value".equals(reg)) {
-                cpu.device.writeBusReg(cpu.moduleIndex, module, reg, index, value);
+                cpu.device.writeBusReg(module, reg, index, value);
             }
             if ("timer".equals(module) && "period".equals(reg)) {
-                cpu.device.writeBusReg(cpu.moduleIndex, module, reg, index, value);
+                cpu.device.writeBusReg(module, reg, index, value);
             }
             if (module.startsWith("display")) {
                 int display = cpu.device.findDisplayModuleIndex(module);
@@ -389,7 +389,7 @@ public final class PcbCpuDevice {
         public void writeText(String module, String text) {
             if (module == null || text == null) return;
             if ("create".equals(module)) {
-                cpu.device.writeBusText(cpu.moduleIndex, module, text);
+                cpu.device.writeBusText(module, text);
             }
         }
 
