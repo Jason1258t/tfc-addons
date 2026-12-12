@@ -145,7 +145,13 @@ public final class PcbCpuL3Test {
             PcbTopology.attach(stack, tag);
             callBlockEntity(level, "setBoard", stack);
 
-            List<?> parts = (List<?>) callWiring("compile", tag);
+            Object compiled = callWiring("compileAll", tag);
+            Method compiledParts = compiled.getClass().getMethod("parts");
+            Method compiledError = compiled.getClass().getMethod("error");
+            @SuppressWarnings("unchecked")
+            List<?> parts = (List<?>) compiledParts.invoke(compiled);
+            String error = (String) compiledError.invoke(compiled);
+            check(error == null, "ошибка компиляции платы: " + error);
             check(parts != null && parts.size() >= 4, "компиляция платы с CPU/клок/ОЗУ/ПЗУ, частей " + (parts == null ? -1 : parts.size()));
             boolean hasCpu = parts.stream().anyMatch(p -> partKind(p) == Kind.L3_CPU);
             boolean hasClk = parts.stream().anyMatch(p -> partKind(p) == Kind.CLOCK);
