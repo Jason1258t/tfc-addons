@@ -61,6 +61,25 @@ public final class PcbCpuL3Test {
         };
     }
 
+    /** Установить все выводы модуля: pin 0 → BUS (шина L3), остальные → TERMINAL (клемма питания/земли). */
+    private static void setModulePins(CompoundTag tag, int anchor, int def) {
+        try {
+            Class<?> pm = Class.forName("ee.extras.pcb.PcbModules");
+            java.lang.reflect.Method getM = pm.getDeclaredMethod("get", int.class);
+            getM.setAccessible(true);
+            Object mod = getM.invoke(null, def);
+            java.lang.reflect.Method pinsM = mod.getClass().getMethod("pins");
+            int pinCount = (int) pinsM.invoke(mod);
+            for (int pin = 0; pin < pinCount; pin++) {
+                int cell = (int) callWiring("pinCell", anchor, def, pin);
+                if (cell < 0) continue;
+                PcbTopology.set(tag, 0, cell, pin == 0 ? PcbTopology.BUS : PcbTopology.TERMINAL);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("не удалось установить выводы модуля définition=" + def, e);
+        }
+    }
+
     /** Установить выводы питания и земли модуля как клеммы (TERMINAL) по реальным клеткам pinCell. */
     private static void setPowerGround(CompoundTag tag, int anchor, int def, int powerPin, int groundPin) {
         int powerCell = (int) callWiring("pinCell", anchor, def, powerPin);
@@ -106,9 +125,7 @@ public final class PcbCpuL3Test {
             int cpuDef = componentFor(Kind.L3_CPU);
             PcbTopology.set(tag, 0, cpuAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, cpuAnchor, cpuDef);
-            int cpuBus = (int) callWiring("pinCell", cpuAnchor, cpuDef, 0);
-            PcbTopology.set(tag, 0, cpuBus, PcbTopology.BUS);
-            setPowerGround(tag, cpuAnchor, cpuDef, 1, 2);
+            setModulePins(tag, cpuAnchor, cpuDef);
             callBusNames("ensure", tag, cpuAnchor);
             String name = (String) callBusNames("get", tag, cpuAnchor);
             check(!name.isEmpty(), "имя модуля шины CPU пустое");
@@ -118,18 +135,14 @@ public final class PcbCpuL3Test {
             int clkAnchor = 12 * 16 + 10;
             PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
-            int clkBus = (int) callWiring("pinCell", clkAnchor, clkDef, 0);
-            PcbTopology.set(tag, 0, clkBus, PcbTopology.BUS);
-            setPowerGround(tag, clkAnchor, clkDef, 2, 3);
+            setModulePins(tag, clkAnchor, clkDef);
 
             // ОЗУ L3_RAM — тело 3×2 при (2,10).
             int ramDef = componentFor(Kind.L3_RAM);
             int ramAnchor = 2 * 16 + 10;
             PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
-            int ramBus = (int) callWiring("pinCell", ramAnchor, ramDef, 0);
-            PcbTopology.set(tag, 0, ramBus, PcbTopology.BUS);
-            setPowerGround(tag, ramAnchor, ramDef, 1, 2);
+            setModulePins(tag, ramAnchor, ramDef);
             callBusNames("ensure", tag, ramAnchor);
             String ramName = (String) callBusNames("get", tag, ramAnchor);
             check(!ramName.isEmpty(), "имя модуля шины ОЗУ пустое");
@@ -139,14 +152,10 @@ public final class PcbCpuL3Test {
             int eepromAnchor = 2 * 16 + 2;
             PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
-            int eepromBus = (int) callWiring("pinCell", eepromAnchor, eepromDef, 0);
-            PcbTopology.set(tag, 0, eepromBus, PcbTopology.BUS);
-            setPowerGround(tag, eepromAnchor, eepromDef, 1, 2);
+            setModulePins(tag, eepromAnchor, eepromDef);
             callBusNames("ensure", tag, eepromAnchor);
             String eepromName = (String) callBusNames("get", tag, eepromAnchor);
             check(!eepromName.isEmpty(), "имя модуля шины ПЗУ пустое");
-
-            stage(source, "собираю предмет платы и компилирую схему");
             ItemStack stack = PcbItems.L3_BOARD.toStack();
             PcbTopology.attach(stack, tag);
             callBlockEntity(level, "setBoard", stack);
