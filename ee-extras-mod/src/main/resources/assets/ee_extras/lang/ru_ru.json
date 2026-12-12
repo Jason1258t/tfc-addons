@@ -464,6 +464,8 @@
   "ee_extras.pcb.module.l3_light_sensor": "Адресуемый датчик освещения L3",
   "item.ee_extras.pcb_l3_rotation_sensor": "Адресуемый датчик вращения L3",
   "ee_extras.pcb.module.l3_rotation_sensor": "Адресуемый датчик вращения L3",
+  "item.ee_extras.pcb_l3_strip": "Адресуемая полоса L3",
+  "ee_extras.pcb.module.l3_strip": "Адресуемая полоса L3",
   "item.ee_extras.pcb_cc_port": "Порт CC: Tweaked",
   "block.ee_extras.pcb_cc_port": "Порт платы CC: Tweaked",
   "ee_extras.pcb.module.l3_cc_port": "Порт CC: Tweaked",

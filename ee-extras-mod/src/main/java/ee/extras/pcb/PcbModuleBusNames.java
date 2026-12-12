@@ -52,6 +52,7 @@ final class PcbModuleBusNames {
             case L3_LIGHT_SENSOR -> "light";
             case L3_ROTATION_SENSOR -> "rotation";
             case L3_CC_PORT -> "cc";
+            case L3_STRIP -> "strip";
             default -> "mod";
         };
     }

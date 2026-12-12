@@ -107,6 +107,7 @@ public class DevTest {
         PcbL3SensorTest.register(d);
         PcbL3TimerTest.register(d);
         PcbL3DisplayTest.register(d);
+        PcbL3StripTest.register(d);
         if (net.neoforged.fml.ModList.get().isLoaded("computercraft")) {
             try { Class.forName("ee.extras.devtest.ComputerCraftTest").getMethod("register", CommandDispatcher.class).invoke(null, d); } catch (ReflectiveOperationException ignored) {}
             try { Class.forName("ee.extras.devtest.PcbCcPortTest").getMethod("register", CommandDispatcher.class).invoke(null, d); } catch (ReflectiveOperationException ignored) {}
