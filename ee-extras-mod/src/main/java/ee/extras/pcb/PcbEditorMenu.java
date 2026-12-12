@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.HashMap;
 import java.util.Map;
 
+import ee.extras.pcb.PcbCircuitDevice.Part;
 import ee.extras.pcb.sim.PcbSimSession;
 
 /** Кнопки сетки приходят на сервер как clickMenuButton; физический предмет — только в слоте 0. */
@@ -401,7 +402,7 @@ public class PcbEditorMenu extends AbstractContainerMenu {
 
     void receiveLibraryNames(PcbEditorPackets.LibraryNames packet) {
         if (player.level().isClientSide && containerId == packet.container())
-            clientLibraryNames = List.of(packet.names());
+            clientLibraryNames = packet.names();
     }
 
     private boolean isNewModule(int moduleIndex, CompoundTag before, CompoundTag after) {
@@ -624,7 +625,7 @@ public class PcbEditorMenu extends AbstractContainerMenu {
         Map<Integer, String> nodeName = new HashMap<>();
         for (int i = 0; i < 4; i++) nodeName.put(i, "t" + i);
         java.util.function.IntFunction<String> name = idx -> nodeName.computeIfAbsent(idx, k -> "n" + k);
-        for (PcbWiring.Part p : compiled.parts()) {
+        for (Part p : compiled.parts()) {
             String na = name.apply(p.a());
             String nb = name.apply(p.b());
             String base = "m" + p.moduleIndex();

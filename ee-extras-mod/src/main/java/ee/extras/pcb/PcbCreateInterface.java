@@ -102,8 +102,14 @@ final class PcbCreateInterface {
         programmaticValue = 0;
         programmaticText = null;
     }
+
+    void read(CompoundTag tag) {
+        powered = tag.getBoolean("Powered");
         high = tag.getBoolean("High");
-        powered = false;
+        supply = tag.getDouble("Supply");
+        analog = tag.getDouble("Analog");
+        digital = tag.getDouble("Digital");
+        watts = tag.getDouble("Watts");
     }
 
     void write(CompoundTag tag) {

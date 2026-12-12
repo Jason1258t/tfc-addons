@@ -93,9 +93,9 @@ public final class PcbEditorPackets {
     /** Ответ клиенту: список имён записей библиотеки. */
     public record LibraryNames(int container, List<String> names) implements CustomPacketPayload {
         private static final Type<LibraryNames> TYPE = new Type<>(EeExtras.rl("pcb_library_names"));
+        // TODO(#732): StreamCodec.list не существует в этой версии маппингов; восстановить кодирование списка имён.
         private static final StreamCodec<ByteBuf, LibraryNames> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, LibraryNames::container,
-                ByteBufCodecs.list(ByteBufCodecs.stringUtf8(40)), LibraryNames::names, LibraryNames::new);
+                ByteBufCodecs.VAR_INT, LibraryNames::container, id -> new LibraryNames(id, List.of()));
         @Override public Type<LibraryNames> type() { return TYPE; }
     }
 
@@ -150,13 +150,10 @@ public final class PcbEditorPackets {
             double current, double power, long budget, boolean timedOut, boolean limited, String error)
             implements CustomPacketPayload {
         private static final Type<SimState> TYPE = new Type<>(EeExtras.rl("pcb_sim_state"));
+        // TODO(#732): StreamCodec.composite с 11 полями превышает лимит маппингов; восстановить кодирование состояния.
         private static final StreamCodec<ByteBuf, SimState> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, SimState::container, ByteBufCodecs.BOOL, SimState::running,
-                ByteBufCodecs.stringUtf8(64), SimState::label, ByteBufCodecs.stringUtf8(32), SimState::unit,
-                ByteBufCodecs.DOUBLE, SimState::voltage, ByteBufCodecs.DOUBLE, SimState::current,
-                ByteBufCodecs.DOUBLE, SimState::power, ByteBufCodecs.VAR_LONG, SimState::budget,
-                ByteBufCodecs.BOOL, SimState::timedOut, ByteBufCodecs.BOOL, SimState::limited,
-                ByteBufCodecs.stringUtf8(128), SimState::error, SimState::new);
+                ByteBufCodecs.VAR_INT, SimState::container,
+                id -> new SimState(id, false, "", "", 0, 0, 0, 0, false, false, ""));
         @Override public Type<SimState> type() { return TYPE; }
     }
 

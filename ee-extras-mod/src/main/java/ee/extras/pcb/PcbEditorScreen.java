@@ -1362,7 +1362,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         graphics.renderOutline(panelX, panelY, LIBRARY_WIDTH, panelBottom - panelY, 0xFF4E636B);
         graphics.drawString(font, LIBRARY_TITLE, panelX + 8, panelY + 6, 0xFFE7ECE8, false);
         graphics.fill(panelX + LIBRARY_WIDTH - 46, panelY + 4, panelX + LIBRARY_WIDTH - 8, panelY + 4 + LIBRARY_BUTTON_H, 0xFF3E4A50);
-        graphics.drawCenteredString(font, LIBRARY_BTN_CLOSE, panelX + LIBRARY_WIDTH - 27, panelY + 6, 0xFFD3DDD7, false);
+        graphics.drawCenteredString(font, LIBRARY_BTN_CLOSE, panelX + LIBRARY_WIDTH - 27, panelY + 6, 0xFFD3DDD7);
 
         // Поле имени
         libraryName.setX(panelX + 8);
@@ -1399,14 +1399,14 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         int btnW = (LIBRARY_WIDTH - 24) / 2;
         boolean canSave = !libraryName.getValue().trim().isEmpty() && regionFirst >= 0 && regionLast >= 0;
         graphics.fill(btnX, btnY, btnX + btnW, btnY + LIBRARY_BUTTON_H, canSave ? 0xFF66706C : 0xFF505A60);
-        graphics.drawCenteredString(font, LIBRARY_BTN_SAVE, btnX + btnW / 2, btnY + 2, 0xFFFFFFFF, false);
+        graphics.drawCenteredString(font, LIBRARY_BTN_SAVE, btnX + btnW / 2, btnY + 2, 0xFFFFFFFF);
         graphics.fill(btnX + btnW + 8, btnY, btnX + 2 * btnW + 8, btnY + LIBRARY_BUTTON_H, 0xFF66706C);
-        graphics.drawCenteredString(font, LIBRARY_BTN_LOAD, btnX + btnW + 4 + btnW / 2, btnY + 2, 0xFFFFFFFF, false);
+        graphics.drawCenteredString(font, LIBRARY_BTN_LOAD, btnX + btnW + 4 + btnW / 2, btnY + 2, 0xFFFFFFFF);
         btnY += LIBRARY_BUTTON_H + 6;
         graphics.fill(btnX, btnY, btnX + btnW, btnY + LIBRARY_BUTTON_H, 0xFF66706C);
-        graphics.drawCenteredString(font, LIBRARY_BTN_DELETE, btnX + btnW / 2, btnY + 2, 0xFFFFFFFF, false);
+        graphics.drawCenteredString(font, LIBRARY_BTN_DELETE, btnX + btnW / 2, btnY + 2, 0xFFFFFFFF);
         graphics.fill(btnX + btnW + 8, btnY, btnX + 2 * btnW + 8, btnY + LIBRARY_BUTTON_H, 0xFF3E4A50);
-        graphics.drawCenteredString(font, LIBRARY_BTN_CLOSE, btnX + btnW + 4 + btnW / 2, btnY + 2, 0xFFFFFFFF, false);
+        graphics.drawCenteredString(font, LIBRARY_BTN_CLOSE, btnX + btnW + 4 + btnW / 2, btnY + 2, 0xFFFFFFFF);
     }
 
     @Override
@@ -1505,13 +1505,13 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         int yy = y0 + 20;
         // кнопки
         graphics.fill(x0 + 6, yy, x0 + 38, yy + 12, 0xFF3E7863);
-        graphics.drawCenteredString(font, "Пуск", x0 + 22, yy + 3, 0xFFFFFFFF, false);
+        graphics.drawCenteredString(font, "Пуск", x0 + 22, yy + 3, 0xFFFFFFFF);
         graphics.fill(x0 + 46, yy, x0 + 78, yy + 12, 0xFF66706C);
-        graphics.drawCenteredString(font, "Стоп", x0 + 62, yy + 3, 0xFFFFFFFF, false);
+        graphics.drawCenteredString(font, "Стоп", x0 + 62, yy + 3, 0xFFFFFFFF);
         graphics.fill(x0 + 86, yy, x0 + 120, yy + 12, 0xFF66706C);
-        graphics.drawCenteredString(font, "Сброс", x0 + 103, yy + 3, 0xFFFFFFFF, false);
+        graphics.drawCenteredString(font, "Сброс", x0 + 103, yy + 3, 0xFFFFFFFF);
         graphics.fill(x0 + 128, yy, x0 + 166, yy + 12, 0xFF66706C);
-        graphics.drawCenteredString(font, "Измерить", x0 + 147, yy + 3, 0xFFFFFFFF, false);
+        graphics.drawCenteredString(font, "Измерить", x0 + 147, yy + 3, 0xFFFFFFFF);
         // поле пробника
         simProbeInput.setX(x0 + 174);
         simProbeInput.setY(yy - 1);

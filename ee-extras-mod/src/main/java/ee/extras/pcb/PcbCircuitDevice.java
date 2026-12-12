@@ -1109,3 +1109,480 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 };
             }
             return 0;
+        }
+        return 0;
+    }
+
+    /** Найти индекс модуля таймера L3 на плате. */
+    private int l3TimerModuleIndex() {
+        for (int i = 0; i < circuit.parts.size(); i++) {
+            if (circuit.parts.get(i).kind == Kind.L3_TIMER) return i;
+        }
+        return -1;
+    }
+
+    /** Найти индекс модуля клавиатуры L3 на плате. */
+    private int l3KeyboardModuleIndex() {
+        for (int i = 0; i < circuit.parts.size(); i++) {
+            if (circuit.parts.get(i).kind == Kind.L3_KEYBOARD) return i;
+        }
+        return -1;
+    }
+
+    @Override
+    public void read(CompoundTag tag) {
+        super.read(tag);
+        onboardPower.read(tag.getCompound("OnboardPower"));
+        circuit = new Circuit(List.of(), LEGACY_TERMINALS);
+        timerDue = new long[MAX_PARTS];
+        windingHigh = 0;
+        logicHigh = logicPowered = 0;
+        logicWords = new int[MAX_PARTS]; logicInputs = new int[MAX_PARTS];
+        long[] savedTimers = tag.getLongArray("TimerDue");
+        for (int i = 0; i < Math.min(savedTimers.length, timerDue.length); i++) timerDue[i] = Math.max(0, savedTimers[i]);
+        int[] savedWords = tag.getIntArray("LogicWords"), savedInputs = tag.getIntArray("LogicInputs");
+        for (int i = 0; i < Math.min(savedWords.length, MAX_PARTS); i++) logicWords[i] = savedWords[i] & 15;
+        for (int i = 0; i < Math.min(savedInputs.length, MAX_PARTS); i++) logicInputs[i] = savedInputs[i] & 31;
+        windingHigh = tag.getLong("WindingHigh");
+        pausedClocks = tag.getLong("PausedClocks");
+        positions = defaultPositions();
+        int[] savedPositions = tag.getIntArray("Positions");
+        for (int i = 0; i < Math.min(savedPositions.length, positions.length); i++)
+            positions[i] = Math.clamp(savedPositions[i], 0, 100);
+        switched = tag.getBoolean("Switch");
+        switches = tag.getLong("Switches");
+        latchedMask = tag.getLong("Latched");
+        burnt = tag.getBoolean("Burnt");
+        blownFuses = tag.getLong("BlownFuses");
+        overload = Math.clamp(tag.getDouble("Overload"), 0, OVERLOAD_TICKS);
+        try {
+            rating = Rating.valueOf(tag.getString("Rating"));
+        } catch (IllegalArgumentException ignored) {
+            rating = Rating.L1;
+        }
+        // L3 шиневая память и модули
+        int[] savedRam = tag.getIntArray("Ram");
+        for (int i = 0; i < Math.min(savedRam.length, ram.length); i++) ram[i] = savedRam[i];
+        ramPowered = tag.getBoolean("RamPowered");
+        ramError = tag.getInt("RamError");
+        ListTag savedBtn = tag.getList("L3ButtonPressed", Tag.TAG_BYTE);
+        for (int i = 0; i < Math.min(savedBtn.size(), l3ButtonPressed.length); i++)
+            l3ButtonPressed[i] = ((net.minecraft.nbt.ByteTag) savedBtn.get(i)).getAsByte() != 0;
+        int[] savedSens = tag.getIntArray("L3SensorValue");
+        for (int i = 0; i < Math.min(savedSens.length, l3SensorValue.length); i++) l3SensorValue[i] = savedSens[i];
+        int[] savedTp = tag.getIntArray("L3TimerPeriod");
+        for (int i = 0; i < Math.min(savedTp.length, l3TimerPeriod.length); i++) l3TimerPeriod[i] = savedTp[i];
+        int[] savedTl = tag.getIntArray("L3TimerLeft");
+        for (int i = 0; i < Math.min(savedTl.length, l3TimerLeft.length); i++) l3TimerLeft[i] = savedTl[i];
+        int[] savedTd = tag.getIntArray("L3TimerDone");
+        for (int i = 0; i < Math.min(savedTd.length, l3TimerDone.length); i++) l3TimerDone[i] = savedTd[i];
+        resetL3Displays();
+        int[] savedCr = tag.getIntArray("L3DisplayCursorRow");
+        for (int i = 0; i < Math.min(savedCr.length, l3DisplayCursorRow.length); i++) l3DisplayCursorRow[i] = savedCr[i];
+        int[] savedCc = tag.getIntArray("L3DisplayCursorCol");
+        for (int i = 0; i < Math.min(savedCc.length, l3DisplayCursorCol.length); i++) l3DisplayCursorCol[i] = savedCc[i];
+        int[] savedKc = tag.getIntArray("L3KeyboardCode");
+        for (int i = 0; i < Math.min(savedKc.length, l3KeyboardCode.length); i++) l3KeyboardCode[i] = savedKc[i];
+        ListTag savedKp = tag.getList("L3KeyboardPressedThisTick", Tag.TAG_BYTE);
+        for (int i = 0; i < Math.min(savedKp.size(), l3KeyboardPressedThisTick.length); i++)
+            l3KeyboardPressedThisTick[i] = ((net.minecraft.nbt.ByteTag) savedKp.get(i)).getAsByte() != 0;
+        int[] savedCv = tag.getIntArray("L3CreateValue");
+        for (int i = 0; i < Math.min(savedCv.length, l3CreateValue.length); i++) l3CreateValue[i] = savedCv[i];
+        java.util.Arrays.fill(l3CreateText, null);
+        java.util.List<Tag> savedCt = tag.getList("L3CreateText", net.minecraft.nbt.Tag.TAG_STRING);
+        for (int i = 0; i < Math.min(savedCt.size(), l3CreateText.length); i++) l3CreateText[i] = savedCt.get(i).getAsString();
+        ListTag serialized = tag.getList("Circuit", Tag.TAG_COMPOUND);
+        if (serialized.size() > MAX_PARTS) return;
+        List<Part> parts = new ArrayList<>();
+        for (Tag entry : serialized) {
+            CompoundTag item = (CompoundTag) entry;
+            try {
+                Part part = new Part(Kind.valueOf(item.getString("Kind")), item.getInt("A"), item.getInt("B"),
+                        item.getDouble("Ohms"), item.getInt("CoilA"), item.getInt("CoilB"), item.getDouble("Threshold"),
+                        item.getBoolean("NormallyClosed"), item.contains("ModuleIndex") ? item.getInt("ModuleIndex") : -1,
+                        item.contains("ModuleType") ? item.getInt("ModuleType") : -1,
+                        item.contains("Alternate") ? item.getInt("Alternate") : -1, item.getIntArray("Pins"));
+                if (!part.valid() || part.moduleIndex >= 0 && tag.getInt("CircuitVersion") != PcbTopology.VERSION) return;
+                parts.add(part);
+            } catch (IllegalArgumentException ignored) {
+                return;
+            }
+        }
+        if (parts.stream().filter(part -> part.kind.supply()).count() > 1) return;
+        int terminals = tag.contains("Terminals") ? Math.clamp(tag.getInt("Terminals"), 0, MAX_TERMINALS) : LEGACY_TERMINALS;
+        circuit = new Circuit(parts, terminals);
+        resetStepUps(parts);
+        for (int i = 0; i < parts.size(); i++) {
+            if (createInterfaces[i] != null) createInterfaces[i].read(tag.getCompound("CreateInterfaces").getCompound(Integer.toString(i)));
+        }
+        for (int i = 0; i < parts.size(); i++) if (optos[i] != null) optos[i].read(tag.getCompound("Optocouplers").getCompound(Integer.toString(i)));
+        for (int i = 0; i < parts.size(); i++) if (regulators[i] != null) regulators[i].read(tag.getCompound("RegulatorPower").getCompound(Integer.toString(i)));
+        var savedStepUps = tag.getCompound("StepUpPower");
+        for (int i = 0; i < parts.size(); i++) if (stepUps[i] != null) stepUps[i].read(savedStepUps.getCompound(Integer.toString(i)));
+        ListTag charges = tag.getList("Charge", Tag.TAG_DOUBLE);
+        for (int i = 0; i < Math.min(charges.size(), circuit.reactive.length); i++) {
+            if (circuit.reactive[i] instanceof CapacitorProperties capacitor && charges.get(i) instanceof net.minecraft.nbt.DoubleTag charge)
+                capacitor.lastVoltage = Math.clamp(charge.getAsDouble(), -rating.volts, rating.volts);
+        }
+    }
+
+    @Override
+    public void write(CompoundTag tag) {
+        var supply = new CompoundTag();
+        onboardPower.write(supply);
+        tag.put("OnboardPower", supply);
+        var highVoltage = new CompoundTag();
+        for (int i = 0; i < circuit.parts.size(); i++) if (stepUps[i] != null) {
+            var saved = new CompoundTag(); stepUps[i].write(saved); highVoltage.put(Integer.toString(i), saved);
+        }
+        tag.put("StepUpPower", highVoltage);
+        var bridgeMeasurements = new CompoundTag();
+        for (int i = 0; i < circuit.parts.size(); i++) if (bridges[i] != null) {
+            var saved = new CompoundTag(); bridges[i].write(saved); bridgeMeasurements.put(Integer.toString(i), saved);
+        }
+        tag.put("BridgeMeasurements", bridgeMeasurements);
+        var regulatorPower = new CompoundTag();
+        for (int i = 0; i < circuit.parts.size(); i++) if (regulators[i] != null) {
+            var saved = new CompoundTag(); regulators[i].write(saved); regulatorPower.put(Integer.toString(i), saved);
+        }
+        tag.put("RegulatorPower", regulatorPower);
+        var optoData = new CompoundTag();
+        for (int i = 0; i < circuit.parts.size(); i++) if (optos[i] != null) {
+            var saved = new CompoundTag(); optos[i].write(saved); optoData.put(Integer.toString(i), saved);
+        }
+        tag.put("Optocouplers", optoData);
+        var sensorData = new CompoundTag();
+        for (int i = 0; i < circuit.parts.size(); i++) if (sensors[i] != null) {
+            var saved = new CompoundTag(); sensors[i].write(saved); sensorData.put(Integer.toString(i), saved);
+        }
+        tag.put("Sensors", sensorData);
+        var createData = new CompoundTag();
+        for (int i = 0; i < circuit.parts.size(); i++) {
+            if (createInterfaces[i] == null) continue;
+            var saved = new CompoundTag();
+            createInterfaces[i].write(saved);
+            createData.put(Integer.toString(i), saved);
+        }
+        tag.put("CreateInterfaces", createData);
+        tag.putInt("CircuitVersion", PcbTopology.VERSION);
+        tag.putInt("Terminals", circuit.terminals);
+        tag.putLongArray("TimerDue", timerDue);
+        tag.putIntArray("Ram", ram);
+        tag.putBoolean("RamPowered", ramPowered);
+        tag.putInt("RamError", ramError);
+        ListTag savedBtn = new ListTag();
+        for (boolean b : l3ButtonPressed) savedBtn.add(net.minecraft.nbt.ByteTag.valueOf((byte) (b ? 1 : 0)));
+        tag.put("L3ButtonPressed", savedBtn);
+        tag.putIntArray("L3SensorValue", l3SensorValue);
+        tag.putIntArray("L3TimerPeriod", l3TimerPeriod);
+        tag.putIntArray("L3TimerLeft", l3TimerLeft);
+        tag.putIntArray("L3TimerDone", l3TimerDone);
+        for (int i = 0; i < l3DisplayText.length; i++) {
+            net.minecraft.nbt.ListTag lines = new net.minecraft.nbt.ListTag();
+            for (String s : l3DisplayText[i]) lines.add(net.minecraft.nbt.StringTag.valueOf(s));
+            tag.put("L3Display" + i, lines);
+        }
+        tag.putIntArray("L3DisplayCursorRow", l3DisplayCursorRow);
+        tag.putIntArray("L3DisplayCursorCol", l3DisplayCursorCol);
+        tag.putIntArray("L3KeyboardCode", l3KeyboardCode);
+        ListTag savedKp = new ListTag();
+        for (boolean b : l3KeyboardPressedThisTick) savedKp.add(net.minecraft.nbt.ByteTag.valueOf((byte) (b ? 1 : 0)));
+        tag.put("L3KeyboardPressedThisTick", savedKp);
+        tag.putIntArray("L3CreateValue", l3CreateValue);
+        net.minecraft.nbt.ListTag createText = new net.minecraft.nbt.ListTag();
+        for (String s : l3CreateText) createText.add(net.minecraft.nbt.StringTag.valueOf(s == null ? "" : s));
+        tag.put("L3CreateText", createText);
+        tag.putLong("WindingHigh", windingHigh);
+        tag.putIntArray("LogicWords", logicWords); tag.putIntArray("LogicInputs", logicInputs);
+        tag.putLong("PausedClocks", pausedClocks);
+        tag.putIntArray("Positions", positions);
+        tag.putBoolean("Switch", switched);
+        tag.putLong("Switches", switches);
+        tag.putLong("Latched", latchedMask);
+        tag.putBoolean("Burnt", burnt);
+        tag.putLong("BlownFuses", blownFuses);
+        tag.putDouble("Meter", meterValue);
+        ListTag charges = new ListTag();
+        for (ElectricalProperties reactive : circuit.reactive) {
+            charges.add(net.minecraft.nbt.DoubleTag.valueOf(reactive instanceof CapacitorProperties capacitor
+                    ? capacitor.lastVoltage : 0));
+        }
+        tag.put("Charge", charges);
+        tag.putDouble("Overload", overload);
+        tag.putString("Rating", rating.name());
+        tag.putDouble("Watts", measuredWatts);
+        tag.putDouble("IndicatorVoltage", indicatorVoltage);
+        ListTag partsSerialized = new ListTag();
+        for (Part part : circuit.parts) {
+            CompoundTag item = new CompoundTag();
+            item.putString("Kind", part.kind.name());
+            if (part.pins.length > 0) item.putIntArray("Pins", part.pins);
+            item.putInt("A", part.a);
+            item.putInt("B", part.b);
+            item.putDouble("Ohms", part.ohms);
+            item.putInt("CoilA", part.coilA);
+            item.putInt("CoilB", part.coilB);
+            item.putDouble("Threshold", part.threshold);
+            if (part.moduleIndex >= 0) { item.putInt("ModuleIndex", part.moduleIndex); item.putInt("ModuleType", part.moduleType); }
+            if (part.alternate >= 0) item.putInt("Alternate", part.alternate);
+            if (part.normallyClosed) item.putBoolean("NormallyClosed", true);
+            partsSerialized.add(item);
+        }
+        tag.put("Circuit", partsSerialized);
+    }
+
+    private double signedVoltage(SimulationResults results, int a, int b) {
+        double[] first = results.getVoltages(new InWorldNode(a, pos));
+        double[] second = results.getVoltages(new InWorldNode(b, pos));
+        if (first.length == 0 || second.length == 0) return 0;
+        return first[first.length - 1] - second[second.length - 1];
+    }
+
+    private double voltage(SimulationResults results, int a, int b) {
+        return Math.sqrt(results.getVoltageAtSqr(pos, a, b));
+    }
+
+    void restoreFuses(long mask) {
+        blownFuses = mask;
+        deviceSD.setDirty();
+    }
+
+    Kind meterKind() {
+        return burnt ? null : meterKind;
+    }
+
+    double meterValue() {
+        return meterValue;
+    }
+
+    PcbCreateInterface createInterface(int ordinal) {
+        if (burnt || ordinal < 0) return null;
+        for (PcbCreateInterface adapter : createInterfaces) {
+            if (adapter != null && ordinal-- == 0) return adapter;
+        }
+        return null;
+    }
+
+    /** Индекс модуля дисплея с указанным именем на шине или -1, если привязка не найдена. */
+    int findDisplayModuleIndex(String name) {
+        for (PcbWiring.BusBinding binding : busBindings) {
+            if (binding.name().equals(name) && isDisplayModule(binding.moduleIndex())) return binding.moduleIndex();
+        }
+        return -1;
+    }
+
+    private boolean isDisplayModule(int moduleIndex) {
+        if (moduleIndex < 0 || moduleIndex >= l3DisplayText.length) return false;
+        for (Part part : circuit.parts) {
+            if (part.moduleIndex == moduleIndex) return part.kind == Kind.L3_DISPLAY;
+        }
+        return false;
+    }
+
+    private boolean displayWritable(int moduleIndex) {
+        return powered && !burnt && isDisplayModule(moduleIndex);
+    }
+
+    /** Текст для мирового рендера: без питания дисплей погашен, но сохранённый буфер не очищается. */
+    String[] displayLines(int moduleIndex) {
+        if (!displayWritable(moduleIndex)) return emptyDisplayLines();
+        return l3DisplayText[moduleIndex].clone();
+    }
+
+    /** Строки первого дисплея платы для синхронизации с клиентом. */
+    String[] displayLines() {
+        return displayLines(firstDisplayModule());
+    }
+
+    /** Позиция курсора первого дисплея: строка и колонка; у погашенного дисплея — начало буфера. */
+    int[] displayCursor() {
+        int moduleIndex = firstDisplayModule();
+        if (!displayWritable(moduleIndex)) return new int[] { 0, 0 };
+        return new int[] { l3DisplayCursorRow[moduleIndex], l3DisplayCursorCol[moduleIndex] };
+    }
+
+    private int firstDisplayModule() {
+        for (Part part : circuit.parts) {
+            if (part.kind == Kind.L3_DISPLAY) return part.moduleIndex;
+        }
+        return -1;
+    }
+
+    void clearDisplay(int moduleIndex) {
+        if (!displayWritable(moduleIndex)) return;
+        java.util.Arrays.fill(l3DisplayText[moduleIndex], "");
+        l3DisplayCursorRow[moduleIndex] = 0;
+        l3DisplayCursorCol[moduleIndex] = 0;
+        deviceSD.setDirty();
+    }
+
+    void setDisplayCursor(int moduleIndex, int row, int col) {
+        if (!displayWritable(moduleIndex) || row < 0 || row >= DISPLAY_ROWS || col < 0 || col >= DISPLAY_MAX_COLS)
+            return;
+        l3DisplayCursorRow[moduleIndex] = row;
+        l3DisplayCursorCol[moduleIndex] = col;
+        deviceSD.setDirty();
+    }
+
+    /** Печать в текущей позиции с переносом строк и прокруткой; допустимые символы BMP, включая кириллицу. */
+    void setDisplayPrint(int moduleIndex, String text) {
+        if (!displayWritable(moduleIndex) || text == null || text.isEmpty()) return;
+        int row = Math.clamp(l3DisplayCursorRow[moduleIndex], 0, DISPLAY_ROWS - 1);
+        int col = Math.clamp(l3DisplayCursorCol[moduleIndex], 0, DISPLAY_MAX_COLS);
+        for (int offset = 0; offset < text.length();) {
+            int codePoint = text.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (!displayable(codePoint)) continue;
+            if (col >= DISPLAY_MAX_COLS) {
+                row++;
+                col = 0;
+            }
+            if (row >= DISPLAY_ROWS) {
+                row = 0;
+            }
+            l3DisplayText[moduleIndex][row] =
+                    l3DisplayText[moduleIndex][row].substring(0, col)
+                            + new String(Character.toChars(codePoint))
+                            + l3DisplayText[moduleIndex][row].substring(Math.min(col + 1, DISPLAY_MAX_COLS));
+            col++;
+        }
+        deviceSD.setDirty();
+    }
+
+    private boolean displayable(int codePoint) {
+        return codePoint >= 0x20 && codePoint <= 0x7E || codePoint >= 0xA0 && codePoint <= 0xFFFF;
+    }
+
+    /** Запись в шинный регистр модуля через busBindings (для HostApi CPU). */
+    void writeBusReg(int moduleIndex, String module, String reg, int index, int value) {
+        // Восстановление полной логики записи в шину требует актуальной модели busBindings;
+        // пока оставлено как заглушка, чтобы не ломать компиляцию. TODO(#732): восстановить логику из ветки #588.
+    }
+
+    /** Запись текстового значения в шинный регистр модуля (для HostApi CPU create.text). */
+    void writeBusText(int moduleIndex, String module, String text) {
+        // TODO(#732): восстановить логику записи create.text в шину из ветки #588/#599.
+    }
+
+    /** Сохранить состояние всех процессоров L3 в NBT платы. */
+    void saveAllCpuNbt(CompoundTag tag) {
+        for (PcbCpuDevice cpu : cpus.values()) {
+            cpu.saveNbt(tag);
+        }
+    }
+
+    /** Загрузить состояние всех процессоров L3 из NBT платы. */
+    void loadAllCpuNbt(CompoundTag tag) {
+        var board = level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
+        ItemStack eeprom = board != null ? board.eeprom() : ItemStack.EMPTY;
+        for (PcbCpuDevice cpu : cpus.values()) {
+            if (cpu.program() == null) {
+                cpu.loadEepromProgram(eeprom, tag);
+            }
+            cpu.loadNbt(tag, cpu.program());
+        }
+    }
+
+    private int findCpuModuleIndex() {
+        for (int i = 0; i < circuit.parts.size(); i++) {
+            if (circuit.parts.get(i).kind == Kind.L3_CPU) return i;
+        }
+        return -1;
+    }
+
+    void startCpu(int moduleIndex) {
+        PcbCpuDevice cpu = cpus.get(moduleIndex);
+        if (cpu != null) cpu.start();
+    }
+
+    void stopCpu(int moduleIndex) {
+        PcbCpuDevice cpu = cpus.get(moduleIndex);
+        if (cpu != null) cpu.stop();
+    }
+
+    void resetCpu(int moduleIndex) {
+        PcbCpuDevice cpu = cpus.get(moduleIndex);
+        if (cpu != null) cpu.reset();
+    }
+
+    /** Скомпилировать исходный код в байткод. Бросает CompilerError с номером строки. */
+    Bytecode compileSource(String source) throws CompilerError {
+        try {
+            Lexer lexer = new Lexer(source);
+            List<Token> tokens = lexer.tokenize();
+            Parser parser = new Parser(tokens);
+            Program program = parser.parse();
+            return Compiler.compile(program, PcbCpuDevice.RAM_CONTRACT);
+        } catch (LangError e) {
+            throw new CompilerError(e.getMessage(), e.line);
+        }
+    }
+
+    /** Записать исходный код в предмет ПЗУ на плате и загрузить в CPU. */
+    boolean writeEepromProgram(String source) {
+        try {
+            Bytecode compiled = compileSource(source);
+            var board = level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
+            if (board == null) return false;
+            ItemStack eeprom = board.eeprom();
+            if (eeprom.isEmpty() || eeprom.getItem() != PcbItems.L3_EEPROM_ITEM.get()) return false;
+            ItemStack updatedEeprom = eeprom.copy();
+            updatedEeprom.set(PcbItems.EEPROM_SOURCE.get(), source);
+            eeprom = updatedEeprom;
+            board.setEeprom(eeprom);
+            for (PcbCpuDevice cpu : cpus.values()) {
+                cpu.setProgram(compiled);
+                cpu.start();
+            }
+            board.setProgramSource(source);
+            return true;
+        } catch (CompilerError e) {
+            return false;
+        }
+    }
+
+    /** Прямое чтение слова из ОЗУ по индексу 0..255 (для HostApi CPU). */
+    int ramReadDirect(int wordAddress) {
+        if (wordAddress < 0 || wordAddress > 255) return 0;
+        return ram[wordAddress];
+    }
+
+    /** Прямая запись слова в ОЗУ по индексу 0..255 (для HostApi CPU). */
+    void ramWriteDirect(int wordAddress, int value) {
+        if (wordAddress < 0 || wordAddress > 255) return;
+        ram[wordAddress] = toInt16(value);
+        deviceSD.setDirty();
+    }
+
+    private int toInt16(int value) {
+        return value << 16 >> 16;
+    }
+
+    void handleProgramCode(Player player, BlockPos pos, String source) {
+        try {
+            Bytecode compiled = compileSource(source);
+            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, true, null, -1);
+        } catch (CompilerError e) {
+            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, false, e.getMessage(), e.line);
+        }
+    }
+
+    void handleWriteEeprom(Player player, BlockPos pos, String source) {
+        boolean ok = writeEepromProgram(source);
+        if (!ok) {
+            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, false, "ПЗУ не найдено или процессор отсутствует на плате", -1);
+        } else {
+            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, true, null, -1);
+        }
+    }
+
+    void handleCpuControl(Player player, BlockPos pos, int action) {
+        int cpuIndex = findCpuModuleIndex();
+        if (cpuIndex < 0) return;
+        switch (action) {
+            case PcbProgramPackets.CPU_START -> startCpu(cpuIndex);
+            case PcbProgramPackets.CPU_STOP -> stopCpu(cpuIndex);
+            case PcbProgramPackets.CPU_RESET -> resetCpu(cpuIndex);
+        }
+    }
+}

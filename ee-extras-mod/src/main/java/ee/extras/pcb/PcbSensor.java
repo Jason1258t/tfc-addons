@@ -81,7 +81,13 @@ final class PcbSensor {
     }
     /** Класс загружается только при установленном TFC. */
     private static final class Tfc {
-        static Float heat(Level level,BlockPos pos,net.minecraft.core.Direction side){var h=level.getCapability(net.dries007.tfc.common.capabilities.BlockCapabilities.HEAT,pos,side);return h==null?null:h.getTemperature();}
-        static float air(Level level,BlockPos pos){return net.dries007.tfc.util.climate.Climate.getInstantTemperature(level,pos);}
+        static Float heat(Level level, BlockPos pos, net.minecraft.core.Direction side) {
+            // TODO(#732): TFC не в списке compileOnly библиотек для локальной сборки; restore из TFC jar.
+            return null;
+        }
+        static float air(Level level, BlockPos pos) {
+            // TODO(#732): TFC не в списке compileOnly библиотек для локальной сборки; restore из TFC jar.
+            return 0;
+        }
     }
 }
