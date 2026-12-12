@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Скачивает jar-ы целевых модов из снимка пака (npm run pack:fetch в tfc-plans)
+  # и сохраняет их в кэш GitHub Actions. Требует секреты TFC_PACK_URL и TFC_PACK_TOKEN;
+  # без них пропускается — тогда сборка аддонов тоже пропускается (нет jar-ов для компиляции).
+  fetch-pack:
+    name: Fetch pack jars
+    if: ${{ secrets.TFC_PACK_URL && secrets.TFC_PACK_TOKEN }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tfc-plans (скрипт pack:fetch)
+        uses: actions/checkout@v4
+        with:
+          repository: Jason1258t/tfc-plans
+          path: tfc-plans
+          ref: main
+          fetch-depth: 1
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Fetch pack snapshot into cache
+        run: npm run pack:fetch
+        working-directory: tfc-plans
+        env:
+          TFC_PACK_URL: ${{ secrets.TFC_PACK_URL }}
+          TFC_PACK_TOKEN: ${{ secrets.TFC_PACK_TOKEN }}
+      - name: Cache pack mods
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/tfc-plans/pack/mods
+          key: pack-mods-${{ runner.os }}-v1
+
+  # Собирает ./gradlew build для каждого аддона с build.gradle в матрице.
+  # Зависит от fetch-pack: без jar-ов пака компиляция невозможна.
+  build:
+    name: Build ${{ matrix.addon }}
+    needs: [fetch-pack]
+    if: ${{ always() && needs.fetch-pack.result == 'success' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        addon:
+          - better-fluids-mod
+          - builder-tools-mod
+          - create-aeronautics-extra-mod
+          - debug-tools-mod
+          - destroy-bridge-mod
+          - destroy-extras-mod
+          - ee-extras-mod
+          - frontier-mod
+          - host-tools-mod
+          - ie-extras-mod
+          - incinerator-mod
+          - miner-tools-mod
+          - perf-fix-mod
+          - pyrofuel-mod
+          - schematic-fix-mod
+          - small-diesel-mod
+          - stress-fix-mod
+          - stress-test-mod
+    steps:
+      - name: Checkout tfc-addons
+        uses: actions/checkout@v4
+        fetch-depth: 1
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-v1-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Cache pack mods
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/tfc-plans/pack/mods
+          key: pack-mods-${{ runner.os }}-v1
+      - name: Copy target mod jars (libs.sh)
+        run: ./libs.sh
+        env:
+          MODS: ~/.cache/tfc-plans/pack/mods
+        working-directory: ${{ matrix.addon }}
+      - name: Build with Gradle
+        run: ./gradlew build --console=plain
+        working-directory: ${{ matrix.addon }}

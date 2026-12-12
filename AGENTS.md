@@ -27,3 +27,11 @@ workflow and skills (`addon-dev`, `addon-release`) — in that repo: `AGENTS.md`
   `addon.json`.
 - Nothing can be checked in game: report what the dev server verified. Don't append a routine «в игре не проверялось»
   note unless the in-game status is actually load-bearing for the answer.
+
+- **CI (GitHub Actions, `.github/workflows/ci.yml`):** на `push`/`pull_request` в `main` собирает `./gradlew build` для
+  каждого аддона (матрица по папкам с `build.gradle`) с кэшем Gradle (`~/.gradle/caches`, `gradle/wrapper`), чтобы время
+  job было разумным. Сборка требует jar-ов целевых модов пака: отдельный job `fetch-pack` запускает `npm run pack:fetch`
+  (скрипт из `tfc-plans`) и требует секреты `TFC_PACK_URL` / `TFC_PACK_TOKEN`; без них сборка аддонов пропускается, а не
+  падает на отсутствии jar-ов. Перед сборкой `./libs.sh` копирует нужные jar-ы из кэша модов в `libs/` аддона
+  (`MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain` локально). Ошибка компиляции в любом
+  аддоне валит job.
