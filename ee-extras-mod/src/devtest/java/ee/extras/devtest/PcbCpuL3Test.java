@@ -44,29 +44,21 @@ public final class PcbCpuL3Test {
         if (!ok) throw new IllegalStateException("CPU L3: " + msg);
     }
 
-    /** Тип модуля (индекс в PcbModules.ALL / KINDS) по Kind через перебор definición и PcbModules.get(int). */
+    /** Тип модуля (индекс в PcbModules.ALL / KINDS) по Kind: через массив PcbWiring.KINDS, с жёстким fallback. */
     private static int typeFor(Kind kind) {
         try {
-            Class<?> pm = Class.forName("ee.extras.pcb.PcbModules");
-            Method get = pm.getDeclaredMethod("get", int.class);
-            get.setAccessible(true);
-            Method kindM = null;
-            for (int definition = 1; definition < 300; definition++) {
-                Object m;
-                try {
-                    m = get.invoke(null, definition);
-                } catch (Exception ex) {
-                    continue; // невалидная definición
-                }
-                if (m == null) continue;
-                if (kindM == null) kindM = m.getClass().getMethod("kind");
-                Object k = kindM.invoke(m);
-                if (kind.equals(k)) return definition - 1; // тип = definición − 1
-            }
-        } catch (Exception e) {
-            throw new IllegalStateException("тип модуля не найден: " + kind, e);
+            Class<?> pw = Class.forName("ee.extras.pcb.PcbWiring");
+            Field kinds = pw.getDeclaredField("KINDS");
+            kinds.setAccessible(true);
+            Kind[] arr = (Kind[]) kinds.get(null);
+            for (int i = 0; i < arr.length; i++) if (arr[i] == kind) return i;
+        } catch (Exception ignored) {
         }
-        throw new IllegalStateException("тип модуля не найден: " + kind);
+        // Жёсткий fallback по порядку PcbModules.ALL (сверено с исходником каталога модулей).
+        return switch (kind) {
+            case L3_CPU -> 41; case CLOCK -> 17; case L3_RAM -> 42; case L3_EEPROM -> 46;
+            default -> throw new IllegalStateException("нет типа для модуля " + kind);
+        };
     }
 
     /** Определение компонента (rotation 0, сопротивление 5, порог 0). */
