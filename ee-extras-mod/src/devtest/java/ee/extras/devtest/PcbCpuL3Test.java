@@ -61,6 +61,25 @@ public final class PcbCpuL3Test {
         };
     }
 
+    /** Заполнить тело модуля клетками COMPONENT (требуется validate платы). */
+    private static void fillBody(CompoundTag tag, int anchor, int def) {
+        try {
+            Class<?> pm = Class.forName("ee.extras.pcb.PcbModules");
+            java.lang.reflect.Method getM = pm.getDeclaredMethod("get", int.class);
+            getM.setAccessible(true);
+            Object mod = getM.invoke(null, def);
+            java.lang.reflect.Method wM = mod.getClass().getDeclaredMethod("width");
+            java.lang.reflect.Method hM = mod.getClass().getDeclaredMethod("height");
+            wM.setAccessible(true); hM.setAccessible(true);
+            int w=(int)wM.invoke(mod), h=(int)hM.invoke(mod);
+            int ax=anchor%16, ay=anchor/16;
+            for (int y=0;y<h;y++) for (int x=0;x<w;x++)
+                PcbTopology.set(tag, 0, anchor + y*16 + x, PcbTopology.COMPONENT);
+        } catch (Exception e) {
+            throw new IllegalStateException("не удалось заполнить тело модуля définition=" + def, e);
+        }
+    }
+
     /** Установить все выводы модуля: pin 0 → BUS (шина L3), остальные → TERMINAL (клемма питания/земли). */
     private static void setModulePins(CompoundTag tag, int anchor, Kind kind) {
         try {
@@ -130,7 +149,7 @@ public final class PcbCpuL3Test {
             // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3) — тело 4×4 при (5,5).
             int cpuAnchor = 5 * 16 + 5;
             int cpuDef = componentFor(Kind.L3_CPU);
-            PcbTopology.set(tag, 0, cpuAnchor, PcbTopology.COMPONENT);
+            fillBody(tag, cpuAnchor, cpuDef);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, cpuAnchor, cpuDef);
             setModulePins(tag, cpuAnchor, Kind.L3_CPU);
             callBusNames("ensure", tag, cpuAnchor);
@@ -140,14 +159,14 @@ public final class PcbCpuL3Test {
             // Клок (4 пина: разрешение, выход, питание+, земля) — тело 2×2 при (12,10).
             int clkDef = componentFor(Kind.CLOCK);
             int clkAnchor = 12 * 16 + 10;
-            PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
+            fillBody(tag, clkAnchor, clkDef);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
             setModulePins(tag, clkAnchor, Kind.CLOCK);
 
             // ОЗУ L3_RAM — тело 3×2 при (2,10).
             int ramDef = componentFor(Kind.L3_RAM);
             int ramAnchor = 2 * 16 + 10;
-            PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
+            fillBody(tag, ramAnchor, ramDef);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
             setModulePins(tag, ramAnchor, Kind.L3_RAM);
             callBusNames("ensure", tag, ramAnchor);
@@ -157,7 +176,7 @@ public final class PcbCpuL3Test {
             // Физическое ПЗУ L3_EEPROM — тело 3×2 при (2,2).
             int eepromDef = componentFor(Kind.L3_EEPROM);
             int eepromAnchor = 2 * 16 + 2;
-            PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
+            fillBody(tag, eepromAnchor, eepromDef);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
             setModulePins(tag, eepromAnchor, Kind.L3_EEPROM);
             callBusNames("ensure", tag, eepromAnchor);
