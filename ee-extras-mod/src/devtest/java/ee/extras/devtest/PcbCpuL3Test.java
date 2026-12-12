@@ -137,7 +137,7 @@ public final class PcbCpuL3Test {
 
         ItemStack stack = PcbItems.L3_BOARD.toStack();
         PcbTopology.attach(stack, tag);
-        callBlockEntity("setBoard", stack);
+        callBlockEntity(level, "setBoard", stack);
 
         List<?> parts = (List<?>) callWiring("compile", tag);
         check(parts != null && parts.size() >= 4, "компиляция платы с CPU/клок/ОЗУ/ПЗУ, частей " + (parts == null ? -1 : parts.size()));
@@ -267,12 +267,14 @@ public final class PcbCpuL3Test {
         return callClass("ee.extras.pcb.PcbModuleBusNames", method, args);
     }
 
-    private static Object callBlockEntity(String method, Object... args) {
+    private static Object callBlockEntity(ServerLevel level, String method, Object... args) {
         try {
-            var be = net.minecraft.server.level.ServerLevel.class.cast(null);
-            throw new IllegalStateException("используйте устройство");
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
+            var be = level.getBlockEntity(BOARD);
+            Method m = be.getClass().getDeclaredMethod(method, types(args));
+            m.setAccessible(true);
+            return m.invoke(be, toArgs(args));
+        } catch (Exception e) {
+            throw new IllegalStateException("BlockEntity." + method + ": " + unwrap(e));
         }
     }
 
@@ -333,13 +335,17 @@ public final class PcbCpuL3Test {
         }
     }
 
-    private static Object[] toArgs(Object... args) {
-        Object[] res = new Object[args.length];
+    private static Class<?>[] types(Object... args) {
+        Class<?>[] res = new Class<?>[args.length];
         for (int i = 0; i < args.length; i++) {
             Object a = args[i];
-            res[i] = (a instanceof Integer) ? a : a;
+            res[i] = (a == null) ? Object.class : a.getClass();
         }
         return res;
+    }
+
+    private static Object[] toArgs(Object... args) {
+        return args;
     }
 
     private static Method findMethod(Class<?> clazz, String name, int arity) {
