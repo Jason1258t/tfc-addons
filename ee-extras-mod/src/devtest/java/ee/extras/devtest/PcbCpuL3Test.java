@@ -111,8 +111,8 @@ public final class PcbCpuL3Test {
             PcbTopology.set(tag, 0, clkAnchor + 1, PcbTopology.TERMINAL);
             PcbTopology.set(tag, 0, clkAnchor + 16, PcbTopology.TERMINAL);
             callBusNames("ensure", tag, clkAnchor);
-            String clkName = (String) callBusNames("get", tag, clkAnchor);
-            check(!clkName.isEmpty(), "имя модуля шины клока пустое");
+            // Клок не является busModule (нет вывода шины), у него нет шинного имени — наличие клока
+            // проверяется ниже через собранные части платы.
 
             // ОЗУ L3_RAM.
             int ramDef = componentFor(Kind.L3_RAM);
@@ -209,32 +209,38 @@ public final class PcbCpuL3Test {
     }
 
     private static int report(ServerLevel level, CommandSourceStack source) {
-        PcbCircuitDevice dev = device(level);
-        double watts = readDouble(dev, "measuredWatts");
-        boolean burnt = readBoolean(dev, "burnt");
-        boolean powered = readBoolean(dev, "powered");
-        Object cpu = getCpu(dev);
-        int pc = (int) callCpu(cpu, "pc");
-        boolean halted = (boolean) callCpu(cpu, "halted");
-        boolean eepromLoaded = (boolean) callCpu(cpu, "eepromLoaded");
-        boolean cpuPowered = (boolean) callCpu(cpu, "powered");
-        int lastBudget = (int) callCpu(cpu, "lastBudget");
-        int p0 = (int) callCpu(cpu, "pinOutput", 0);
-        int p1 = (int) callCpu(cpu, "pinOutput", 1);
-        int p2 = (int) callCpu(cpu, "pinOutput", 2);
-        int p3 = (int) callCpu(cpu, "pinOutput", 3);
-        int ram0 = (int) callDevice(dev, "ramReadDirect", 0);
-        int ram1 = (int) callDevice(dev, "ramReadDirect", 1);
-        StringBuilder sb = new StringBuilder();
-        sb.append("CPU L3: powered=").append(powered).append(" cpuPowered=").append(cpuPowered)
-                .append(" burnt=").append(burnt).append(" eepromLoaded=").append(eepromLoaded)
-                .append(" pc=").append(pc).append(" halted=").append(halted)
-                .append(" budget=").append(lastBudget).append(" watts=").append(String.format(java.util.Locale.ROOT, "%.2f", watts))
-                .append(" pins=").append(p0).append(",").append(p1).append(",").append(p2).append(",").append(p3)
-                .append(" ram0=").append(ram0).append(" ram1=").append(ram1);
-        source.sendSuccess(() -> Component.literal(sb.toString()), false);
-        System.out.println(sb);
-        return 1;
+        try {
+            PcbCircuitDevice dev = device(level);
+            double watts = readDouble(dev, "measuredWatts");
+            boolean burnt = readBoolean(dev, "burnt");
+            boolean powered = readBoolean(dev, "powered");
+            Object cpu = getCpu(dev);
+            int pc = (int) callCpu(cpu, "pc");
+            boolean halted = (boolean) callCpu(cpu, "halted");
+            boolean eepromLoaded = (boolean) callCpu(cpu, "eepromLoaded");
+            boolean cpuPowered = (boolean) callCpu(cpu, "powered");
+            int lastBudget = (int) callCpu(cpu, "lastBudget");
+            int p0 = (int) callCpu(cpu, "pinOutput", 0);
+            int p1 = (int) callCpu(cpu, "pinOutput", 1);
+            int p2 = (int) callCpu(cpu, "pinOutput", 2);
+            int p3 = (int) callCpu(cpu, "pinOutput", 3);
+            int ram0 = (int) callDevice(dev, "ramReadDirect", 0);
+            int ram1 = (int) callDevice(dev, "ramReadDirect", 1);
+            StringBuilder sb = new StringBuilder();
+            sb.append("CPU L3: powered=").append(powered).append(" cpuPowered=").append(cpuPowered)
+                    .append(" burnt=").append(burnt).append(" eepromLoaded=").append(eepromLoaded)
+                    .append(" pc=").append(pc).append(" halted=").append(halted)
+                    .append(" budget=").append(lastBudget).append(" watts=").append(String.format(java.util.Locale.ROOT, "%.2f", watts))
+                    .append(" pins=").append(p0).append(",").append(p1).append(",").append(p2).append(",").append(p3)
+                    .append(" ram0=").append(ram0).append(" ram1=").append(ram1);
+            source.sendSuccess(() -> Component.literal(sb.toString()), false);
+            System.out.println(sb);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(Component.literal("CPU L3 report ошибка: " + unwrap(e)));
+            System.out.println("CPU L3 report ошибка: " + unwrap(e));
+            return 0;
+        }
     }
 
     private static int saveNbt(ServerLevel level) {
