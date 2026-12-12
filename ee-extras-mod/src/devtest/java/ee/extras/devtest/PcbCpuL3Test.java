@@ -62,23 +62,30 @@ public final class PcbCpuL3Test {
     }
 
     /** Установить все выводы модуля: pin 0 → BUS (шина L3), остальные → TERMINAL (клемма питания/земли). */
-    private static void setModulePins(CompoundTag tag, int anchor, int def) {
+    private static void setModulePins(CompoundTag tag, int anchor, Kind kind) {
         try {
-            Class<?> pm = Class.forName("ee.extras.pcb.PcbModules");
-            java.lang.reflect.Method getM = pm.getDeclaredMethod("get", int.class);
-            getM.setAccessible(true);
-            Object mod = getM.invoke(null, def);
-            java.lang.reflect.Method pinsM = mod.getClass().getMethod("pins");
-            int pinCount = (int) pinsM.invoke(mod);
+            int pinCount = pinCountFor(kind);
+            int def = componentFor(kind);
             for (int pin = 0; pin < pinCount; pin++) {
                 int cell = (int) callWiring("pinCell", anchor, def, pin);
                 if (cell < 0) continue;
                 PcbTopology.set(tag, 0, cell, pin == 0 ? PcbTopology.BUS : PcbTopology.TERMINAL);
             }
         } catch (Exception e) {
-            throw new IllegalStateException("не удалось установить выводы модуля définition=" + def, e);
+            throw new IllegalStateException("не удалось установить выводы модуля " + kind, e);
         }
     }
+
+    private static int pinCountFor(Kind kind) {
+        return switch (kind) {
+            case L3_CPU -> 7;   // шина, питание, земля, P0..P3
+            case CLOCK -> 4;    // разрешение, выход, питание+, земля
+            case L3_RAM -> 3;   // шина, питание, земля
+            case L3_EEPROM -> 3; // шина, питание, земля
+            default -> throw new IllegalStateException("нет числа выводов для " + kind);
+        };
+    }
+
 
     /** Установить выводы питания и земли модуля как клеммы (TERMINAL) по реальным клеткам pinCell. */
     private static void setPowerGround(CompoundTag tag, int anchor, int def, int powerPin, int groundPin) {
@@ -125,7 +132,7 @@ public final class PcbCpuL3Test {
             int cpuDef = componentFor(Kind.L3_CPU);
             PcbTopology.set(tag, 0, cpuAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, cpuAnchor, cpuDef);
-            setModulePins(tag, cpuAnchor, cpuDef);
+            setModulePins(tag, cpuAnchor, Kind.L3_CPU);
             callBusNames("ensure", tag, cpuAnchor);
             String name = (String) callBusNames("get", tag, cpuAnchor);
             check(!name.isEmpty(), "имя модуля шины CPU пустое");
@@ -135,14 +142,14 @@ public final class PcbCpuL3Test {
             int clkAnchor = 12 * 16 + 10;
             PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
-            setModulePins(tag, clkAnchor, clkDef);
+            setModulePins(tag, clkAnchor, Kind.CLOCK);
 
             // ОЗУ L3_RAM — тело 3×2 при (2,10).
             int ramDef = componentFor(Kind.L3_RAM);
             int ramAnchor = 2 * 16 + 10;
             PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
-            setModulePins(tag, ramAnchor, ramDef);
+            setModulePins(tag, ramAnchor, Kind.L3_RAM);
             callBusNames("ensure", tag, ramAnchor);
             String ramName = (String) callBusNames("get", tag, ramAnchor);
             check(!ramName.isEmpty(), "имя модуля шины ОЗУ пустое");
@@ -152,7 +159,7 @@ public final class PcbCpuL3Test {
             int eepromAnchor = 2 * 16 + 2;
             PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
-            setModulePins(tag, eepromAnchor, eepromDef);
+            setModulePins(tag, eepromAnchor, Kind.L3_EEPROM);
             callBusNames("ensure", tag, eepromAnchor);
             String eepromName = (String) callBusNames("get", tag, eepromAnchor);
             check(!eepromName.isEmpty(), "имя модуля шины ПЗУ пустое");
