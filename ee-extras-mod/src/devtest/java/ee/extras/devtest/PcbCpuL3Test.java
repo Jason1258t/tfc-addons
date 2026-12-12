@@ -92,36 +92,39 @@ public final class PcbCpuL3Test {
             DevTest.place(level, BOARD, Blocks.AIR.defaultBlockState());
             DevTest.place(level, SUPPLY, Blocks.AIR.defaultBlockState());
             DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+            // Красный камень вокруг платы — вход питания платы (board.powered определяется по сигналу сбоку).
+            DevTest.place(level, BOARD.north(1), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            DevTest.place(level, BOARD.south(1), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            DevTest.place(level, BOARD.west(1), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            DevTest.place(level, BOARD.east(1), Blocks.REDSTONE_BLOCK.defaultBlockState());
             DevTest.place(level, SUPPLY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
 
             CompoundTag tag = PcbTopology.create(3);
-            int anchor = 5 * 16 + 5;
             stage(source, "расставляю модули на топологии");
-            // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3).
+            // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3) — тело 4×4 при (5,5).
+            int cpuAnchor = 5 * 16 + 5;
             int cpuDef = componentFor(Kind.L3_CPU);
-            PcbTopology.set(tag, 0, anchor, PcbTopology.COMPONENT);
-            callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, anchor, cpuDef);
-            int cpuBus = (int) callWiring("pinCell", anchor, cpuDef, 0);
+            PcbTopology.set(tag, 0, cpuAnchor, PcbTopology.COMPONENT);
+            callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, cpuAnchor, cpuDef);
+            int cpuBus = (int) callWiring("pinCell", cpuAnchor, cpuDef, 0);
             PcbTopology.set(tag, 0, cpuBus, PcbTopology.BUS);
-            setPowerGround(tag, anchor, cpuDef, 1, 2);
-            callBusNames("ensure", tag, anchor);
-            String name = (String) callBusNames("get", tag, anchor);
+            setPowerGround(tag, cpuAnchor, cpuDef, 1, 2);
+            callBusNames("ensure", tag, cpuAnchor);
+            String name = (String) callBusNames("get", tag, cpuAnchor);
             check(!name.isEmpty(), "имя модуля шины CPU пустое");
 
-            // Клок (4 пина: разрешение, выход, питание+, земля).
+            // Клок (4 пина: разрешение, выход, питание+, земля) — тело 2×2 при (12,10).
             int clkDef = componentFor(Kind.CLOCK);
-            int clkAnchor = anchor + 32;
+            int clkAnchor = 12 * 16 + 10;
             PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
             int clkBus = (int) callWiring("pinCell", clkAnchor, clkDef, 0);
             PcbTopology.set(tag, 0, clkBus, PcbTopology.BUS);
             setPowerGround(tag, clkAnchor, clkDef, 2, 3);
-            // Клок не является busModule (нет вывода шины), у него нет шинного имени — наличие клока
-            // проверяется ниже через собранные части платы.
 
-            // ОЗУ L3_RAM.
+            // ОЗУ L3_RAM — тело 3×2 при (2,10).
             int ramDef = componentFor(Kind.L3_RAM);
-            int ramAnchor = anchor + 64;
+            int ramAnchor = 2 * 16 + 10;
             PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
             int ramBus = (int) callWiring("pinCell", ramAnchor, ramDef, 0);
@@ -131,9 +134,9 @@ public final class PcbCpuL3Test {
             String ramName = (String) callBusNames("get", tag, ramAnchor);
             check(!ramName.isEmpty(), "имя модуля шины ОЗУ пустое");
 
-            // Физическое ПЗУ L3_EEPROM.
+            // Физическое ПЗУ L3_EEPROM — тело 3×2 при (2,2).
             int eepromDef = componentFor(Kind.L3_EEPROM);
-            int eepromAnchor = anchor + 96;
+            int eepromAnchor = 2 * 16 + 2;
             PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
             int eepromBus = (int) callWiring("pinCell", eepromAnchor, eepromDef, 0);
