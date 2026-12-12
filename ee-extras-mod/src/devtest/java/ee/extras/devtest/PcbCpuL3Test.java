@@ -76,99 +76,116 @@ public final class PcbCpuL3Test {
         return 1;
     }
 
+    private static void stage(CommandSourceStack source, String msg) {
+        source.sendSuccess(() -> Component.literal("CPU L3 build: " + msg), false);
+        System.out.println("CPU L3 build: " + msg);
+    }
+
     private static int build(ServerLevel level, CommandSourceStack source) {
-        DevTest.place(level, BOARD, Blocks.AIR.defaultBlockState());
-        DevTest.place(level, SUPPLY, Blocks.AIR.defaultBlockState());
-        DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
-        DevTest.place(level, SUPPLY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+        try {
+            stage(source, "ставлю блоки платы и батареи");
+            DevTest.place(level, BOARD, Blocks.AIR.defaultBlockState());
+            DevTest.place(level, SUPPLY, Blocks.AIR.defaultBlockState());
+            DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+            DevTest.place(level, SUPPLY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
 
-        CompoundTag tag = PcbTopology.create(3);
-        int anchor = 5 * 16 + 5;
-        // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3).
-        int cpuDef = componentFor(Kind.L3_CPU);
-        PcbTopology.set(tag, 0, anchor, PcbTopology.COMPONENT);
-        callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, anchor, cpuDef);
-        int busPin = (int) callWiring("pinCell", anchor, cpuDef, 0);
-        PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
-        PcbTopology.set(tag, 0, anchor + 1, PcbTopology.TERMINAL);
-        PcbTopology.set(tag, 0, anchor + 16, PcbTopology.TERMINAL);
-        callBusNames("ensure", tag, anchor);
-        String name = (String) callBusNames("get", tag, anchor);
-        check("cpu0".equals(name), "имя модуля шины cpu0, получено " + name);
+            CompoundTag tag = PcbTopology.create(3);
+            int anchor = 5 * 16 + 5;
+            stage(source, "расставляю модули на топологии");
+            // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3).
+            int cpuDef = componentFor(Kind.L3_CPU);
+            PcbTopology.set(tag, 0, anchor, PcbTopology.COMPONENT);
+            callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, anchor, cpuDef);
+            int busPin = (int) callWiring("pinCell", anchor, cpuDef, 0);
+            PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
+            PcbTopology.set(tag, 0, anchor + 1, PcbTopology.TERMINAL);
+            PcbTopology.set(tag, 0, anchor + 16, PcbTopology.TERMINAL);
+            callBusNames("ensure", tag, anchor);
+            String name = (String) callBusNames("get", tag, anchor);
+            check("cpu0".equals(name), "имя модуля шины cpu0, получено " + name);
 
-        // Клок (4 пина).
-        int clkDef = componentFor(Kind.CLOCK);
-        int clkAnchor = anchor + 32;
-        PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
-        callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
-        int clkBus = (int) callWiring("pinCell", clkAnchor, clkDef, 0);
-        PcbTopology.set(tag, 0, clkBus, PcbTopology.BUS);
-        PcbTopology.set(tag, 0, clkAnchor + 1, PcbTopology.TERMINAL);
-        PcbTopology.set(tag, 0, clkAnchor + 16, PcbTopology.TERMINAL);
-        callBusNames("ensure", tag, clkAnchor);
-        String clkName = (String) callBusNames("get", tag, clkAnchor);
-        check("clk0".equals(clkName), "имя клока clk0, получено " + clkName);
+            // Клок (4 пина).
+            int clkDef = componentFor(Kind.CLOCK);
+            int clkAnchor = anchor + 32;
+            PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
+            callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
+            int clkBus = (int) callWiring("pinCell", clkAnchor, clkDef, 0);
+            PcbTopology.set(tag, 0, clkBus, PcbTopology.BUS);
+            PcbTopology.set(tag, 0, clkAnchor + 1, PcbTopology.TERMINAL);
+            PcbTopology.set(tag, 0, clkAnchor + 16, PcbTopology.TERMINAL);
+            callBusNames("ensure", tag, clkAnchor);
+            String clkName = (String) callBusNames("get", tag, clkAnchor);
+            check("clk0".equals(clkName), "имя клока clk0, получено " + clkName);
 
-        // ОЗУ L3_RAM.
-        int ramDef = componentFor(Kind.L3_RAM);
-        int ramAnchor = anchor + 64;
-        PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
-        callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
-        int ramBus = (int) callWiring("pinCell", ramAnchor, ramDef, 0);
-        PcbTopology.set(tag, 0, ramBus, PcbTopology.BUS);
-        PcbTopology.set(tag, 0, ramAnchor + 1, PcbTopology.TERMINAL);
-        PcbTopology.set(tag, 0, ramAnchor + 16, PcbTopology.TERMINAL);
-        callBusNames("ensure", tag, ramAnchor);
-        String ramName = (String) callBusNames("get", tag, ramAnchor);
-        check("ram0".equals(ramName), "имя ОЗУ ram0, получено " + ramName);
+            // ОЗУ L3_RAM.
+            int ramDef = componentFor(Kind.L3_RAM);
+            int ramAnchor = anchor + 64;
+            PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
+            callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
+            int ramBus = (int) callWiring("pinCell", ramAnchor, ramDef, 0);
+            PcbTopology.set(tag, 0, ramBus, PcbTopology.BUS);
+            PcbTopology.set(tag, 0, ramAnchor + 1, PcbTopology.TERMINAL);
+            PcbTopology.set(tag, 0, ramAnchor + 16, PcbTopology.TERMINAL);
+            callBusNames("ensure", tag, ramAnchor);
+            String ramName = (String) callBusNames("get", tag, ramAnchor);
+            check("ram0".equals(ramName), "имя ОЗУ ram0, получено " + ramName);
 
-        // Физическое ПЗУ L3_EEPROM.
-        int eepromDef = componentFor(Kind.L3_EEPROM);
-        int eepromAnchor = anchor + 96;
-        PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
-        callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
-        int eepromBus = (int) callWiring("pinCell", eepromAnchor, eepromDef, 0);
-        PcbTopology.set(tag, 0, eepromBus, PcbTopology.BUS);
-        PcbTopology.set(tag, 0, eepromAnchor + 1, PcbTopology.TERMINAL);
-        PcbTopology.set(tag, 0, eepromAnchor + 16, PcbTopology.TERMINAL);
-        callBusNames("ensure", tag, eepromAnchor);
-        String eepromName = (String) callBusNames("get", tag, eepromAnchor);
-        check("eeprom0".equals(eepromName), "имя ПЗУ eeprom0, получено " + eepromName);
+            // Физическое ПЗУ L3_EEPROM.
+            int eepromDef = componentFor(Kind.L3_EEPROM);
+            int eepromAnchor = anchor + 96;
+            PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
+            callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
+            int eepromBus = (int) callWiring("pinCell", eepromAnchor, eepromDef, 0);
+            PcbTopology.set(tag, 0, eepromBus, PcbTopology.BUS);
+            PcbTopology.set(tag, 0, eepromAnchor + 1, PcbTopology.TERMINAL);
+            PcbTopology.set(tag, 0, eepromAnchor + 16, PcbTopology.TERMINAL);
+            callBusNames("ensure", tag, eepromAnchor);
+            String eepromName = (String) callBusNames("get", tag, eepromAnchor);
+            check("eeprom0".equals(eepromName), "имя ПЗУ eeprom0, получено " + eepromName);
 
-        ItemStack stack = PcbItems.L3_BOARD.toStack();
-        PcbTopology.attach(stack, tag);
-        callBlockEntity(level, "setBoard", stack);
+            stage(source, "собираю предмет платы и компилирую схему");
+            ItemStack stack = PcbItems.L3_BOARD.toStack();
+            PcbTopology.attach(stack, tag);
+            callBlockEntity(level, "setBoard", stack);
 
-        List<?> parts = (List<?>) callWiring("compile", tag);
-        check(parts != null && parts.size() >= 4, "компиляция платы с CPU/клок/ОЗУ/ПЗУ, частей " + (parts == null ? -1 : parts.size()));
-        boolean hasCpu = parts.stream().anyMatch(p -> partKind(p) == Kind.L3_CPU);
-        boolean hasClk = parts.stream().anyMatch(p -> partKind(p) == Kind.CLOCK);
-        check(hasCpu, "плата содержит процессор L3_CPU");
-        check(hasClk, "плата содержит клок CLOCK");
+            List<?> parts = (List<?>) callWiring("compile", tag);
+            check(parts != null && parts.size() >= 4, "компиляция платы с CPU/клок/ОЗУ/ПЗУ, частей " + (parts == null ? -1 : parts.size()));
+            boolean hasCpu = parts.stream().anyMatch(p -> partKind(p) == Kind.L3_CPU);
+            boolean hasClk = parts.stream().anyMatch(p -> partKind(p) == Kind.CLOCK);
+            check(hasCpu, "плата содержит процессор L3_CPU");
+            check(hasClk, "плата содержит клок CLOCK");
 
-        PcbCircuitDevice dev = device(level);
-        callDevice(dev, "setCircuit", java.util.List.copyOf(parts), PcbCircuitDevice.Rating.L3, 3, java.util.List.of());
+            PcbCircuitDevice dev = device(level);
+            stage(source, "устанавливаю схему на плату");
+            callDevice(dev, "setCircuit", java.util.List.copyOf(parts), PcbCircuitDevice.Rating.L3, 3, java.util.List.of());
 
-        DevTest.wire(level, SUPPLY, 1, BOARD, 1);
-        DevTest.wire(level, SUPPLY, 0, BOARD, 2);
-        CreativeBatteryDevice battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
-        battery.voltage = 5;
-        battery.acFrequency = 0;
-        Object be = level.getBlockEntity(SUPPLY);
-        Object scroll = callObject(be, "getBehaviour", com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour.TYPE);
-        callObject(scroll, "setValue", 5000);
+            stage(source, "подаю питание");
+            DevTest.wire(level, SUPPLY, 1, BOARD, 1);
+            DevTest.wire(level, SUPPLY, 0, BOARD, 2);
+            CreativeBatteryDevice battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
+            battery.voltage = 5;
+            battery.acFrequency = 0;
+            Object beSupply = level.getBlockEntity(SUPPLY);
+            Object scroll = callObject(beSupply, "getBehaviour", com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour.TYPE);
+            callObject(scroll, "setValue", 5000);
 
-        callDevice(dev, "setRamPowered", true);
+            callDevice(dev, "setRamPowered", true);
 
-        // Программа в физическое ПЗУ: x = 42; pin("P0", x); halt
-        String programSource = "x = 42\npin(\"P0\", x)\nhalt";
-        boolean wrote = (boolean) callDevice(dev, "writeEepromProgram", programSource);
-        check(wrote, "программа записана в физическое ПЗУ");
-        callDevice(dev, "startCpu", 0);
+            stage(source, "записываю программу в физическое ПЗУ и запускаю процессор");
+            // Программа в физическое ПЗУ: x = 42; pin("P0", x); halt
+            String programSource = "x = 42\npin(\"P0\", x)\nhalt";
+            boolean wrote = (boolean) callDevice(dev, "writeEepromProgram", programSource);
+            check(wrote, "программа записана в физическое ПЗУ");
+            callDevice(dev, "startCpu", 0);
 
-        source.sendSuccess(() -> Component.literal(
-                "CPU L3 плата собрана: процессор, клок, ОЗУ, физическое ПЗУ; питание и клок включены; программа в ПЗУ"), false);
-        return 1;
+            source.sendSuccess(() -> Component.literal(
+                    "CPU L3 плата собрана: процессор, клок, ОЗУ, физическое ПЗУ; питание и клок включены; программа в ПЗУ"), false);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(Component.literal("CPU L3 build ошибка: " + unwrap(e)));
+            System.out.println("CPU L3 build ошибка: " + unwrap(e));
+            return 0;
+        }
     }
 
     private static int toggleClock(ServerLevel level) {
