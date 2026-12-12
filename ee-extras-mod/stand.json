@@ -3064,6 +3064,53 @@
           "expect": ["Запись в .value отклонена"]
         }
       ]
+    },
+    "cpu-clock-eeprom": {
+      "note": "процессор L3: клок/питание → выполнение программы из физического ПЗУ → пины/ОЗУ → потеря/возврат питания и холод",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "timeout": 1200,
+          "cmd": ["/pcpul3 build"],
+          "failFast": true,
+          "expect": ["CPU L3 плата собрана"],
+          "save": true
+        },
+        {
+          "name": "tick",
+          "kind": "server",
+          "world": "build",
+          "cmd": ["sleep 20"],
+          "failFast": true,
+          "save": true
+        },
+        {
+          "name": "report",
+          "kind": "server",
+          "world": "tick",
+          "cmd": ["/pcpul3 report"],
+          "failFast": true,
+          "expect": ["cpuPowered=true", "eepromLoaded=true", "halted=true", "pins=42,0,0,0"],
+          "save": true
+        },
+        {
+          "name": "cold",
+          "kind": "server",
+          "world": "report",
+          "cmd": ["/pcpul3 cold"],
+          "failFast": true,
+          "expect": ["CPU L3 cold: потеря питания стирает ОЗУ, cold с питанием сохраняет — пройдено"],
+          "save": true
+        },
+        {
+          "name": "client",
+          "kind": "client",
+          "world": "cold",
+          "shots": 2
+        }
+      ]
     }
   }
 }

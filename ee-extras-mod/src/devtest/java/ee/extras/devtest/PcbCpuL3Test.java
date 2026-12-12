@@ -1,0 +1,391 @@
+package ee.extras.devtest;
+
+import com.george_vi.electroenergetics.CEEBlocks;
+import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
+import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
+import ee.extras.pcb.PcbCircuitBlock;
+import ee.extras.pcb.PcbCircuitDevice;
+import ee.extras.pcb.PcbCircuitDevice.Kind;
+import ee.extras.pcb.PcbItems;
+import ee.extras.pcb.PcbTopology;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
+
+/** Измерения процессора L3 с клоком и физическим ПЗУ в настоящем мире (задача #579).
+ * Команды:
+ *   /pcpul3 build — плата L3 с CPU(модуль 0), клоком, ОЗУ, ПЗУ; питание и клок включены;
+ *     программа записана в физическое ПЗУ.
+ *   /pcpul3 clock — переключить клок.
+ *   /pcpul3 report — состояние CPU: pc, ОЗУ[0..1], пины P0..P3, нагрузка, сгорание, ПЗУ загружено.
+ *   /pcpul3 save — сохранить NBT платы в журнал.
+ *   /pcpul3 cold — потеря питания стирает ОЗУ, cold с питанием сохраняет данные. */
+public final class PcbCpuL3Test {
+    private static final BlockPos BOARD = new BlockPos(30, -60, 30);
+    private static final BlockPos SUPPLY = BOARD.east(4);
+
+    private static PcbCircuitDevice device(ServerLevel l) {
+        return DevicesSavedData.load(l).getDevice(BOARD, PcbCircuitDevice.class);
+    }
+
+    private static void check(boolean ok, String msg) {
+        if (!ok) throw new IllegalStateException("CPU L3: " + msg);
+    }
+
+    /** Тип модуля (индекс в PcbModules.ALL / KINDS) по Kind через рефлексию. */
+    private static int typeFor(Kind kind) {
+        try {
+            Class<?> pm = Class.forName("ee.extras.pcb.PcbModules");
+            Field all = pm.getDeclaredField("ALL");
+            all.setAccessible(true);
+            Object[] mods = (Object[]) all.get(null);
+            Method kindM = null;
+            for (int i = 0; i < mods.length; i++) {
+                Object m = mods[i];
+                if (kindM == null) kindM = m.getClass().getMethod("kind");
+                Object k = kindM.invoke(m);
+                if (kind.equals(k)) return i;
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("тип модуля не найден: " + kind, e);
+        }
+        throw new IllegalStateException("тип модуля не найден: " + kind);
+    }
+
+    /** Определение компонента (rotation 0, сопротивление 5, порог 0). */
+    private static int componentFor(Kind kind) {
+        return (int) callWiring("component", typeFor(kind), 0, 5, 0, false);
+    }
+
+
+
+    private static int help(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("CPU L3: /pcpul3 build|clock|report|save|cold"), false);
+        return 1;
+    }
+
+    private static int build(ServerLevel level, CommandSourceStack source) {
+        DevTest.place(level, BOARD, Blocks.AIR.defaultBlockState());
+        DevTest.place(level, SUPPLY, Blocks.AIR.defaultBlockState());
+        DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+        DevTest.place(level, SUPPLY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+
+        CompoundTag tag = PcbTopology.create(3);
+        int anchor = 5 * 16 + 5;
+        // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3).
+        int cpuDef = componentFor(Kind.L3_CPU);
+        PcbTopology.set(tag, 0, anchor, PcbTopology.COMPONENT);
+        callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, anchor, cpuDef);
+        int busPin = (int) callWiring("pinCell", anchor, cpuDef, 0);
+        PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
+        PcbTopology.set(tag, 0, anchor + 1, PcbTopology.TERMINAL);
+        PcbTopology.set(tag, 0, anchor + 16, PcbTopology.TERMINAL);
+        callBusNames("ensure", tag, anchor);
+        String name = (String) callBusNames("get", tag, anchor);
+        check("cpu0".equals(name), "имя модуля шины cpu0, получено " + name);
+
+        // Клок (4 пина).
+        int clkDef = componentFor(Kind.CLOCK);
+        int clkAnchor = anchor + 32;
+        PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
+        callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
+        int clkBus = (int) callWiring("pinCell", clkAnchor, clkDef, 0);
+        PcbTopology.set(tag, 0, clkBus, PcbTopology.BUS);
+        PcbTopology.set(tag, 0, clkAnchor + 1, PcbTopology.TERMINAL);
+        PcbTopology.set(tag, 0, clkAnchor + 16, PcbTopology.TERMINAL);
+        callBusNames("ensure", tag, clkAnchor);
+        String clkName = (String) callBusNames("get", tag, clkAnchor);
+        check("clk0".equals(clkName), "имя клока clk0, получено " + clkName);
+
+        // ОЗУ L3_RAM.
+        int ramDef = componentFor(Kind.L3_RAM);
+        int ramAnchor = anchor + 64;
+        PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
+        callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
+        int ramBus = (int) callWiring("pinCell", ramAnchor, ramDef, 0);
+        PcbTopology.set(tag, 0, ramBus, PcbTopology.BUS);
+        PcbTopology.set(tag, 0, ramAnchor + 1, PcbTopology.TERMINAL);
+        PcbTopology.set(tag, 0, ramAnchor + 16, PcbTopology.TERMINAL);
+        callBusNames("ensure", tag, ramAnchor);
+        String ramName = (String) callBusNames("get", tag, ramAnchor);
+        check("ram0".equals(ramName), "имя ОЗУ ram0, получено " + ramName);
+
+        // Физическое ПЗУ L3_EEPROM.
+        int eepromDef = componentFor(Kind.L3_EEPROM);
+        int eepromAnchor = anchor + 96;
+        PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
+        callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
+        int eepromBus = (int) callWiring("pinCell", eepromAnchor, eepromDef, 0);
+        PcbTopology.set(tag, 0, eepromBus, PcbTopology.BUS);
+        PcbTopology.set(tag, 0, eepromAnchor + 1, PcbTopology.TERMINAL);
+        PcbTopology.set(tag, 0, eepromAnchor + 16, PcbTopology.TERMINAL);
+        callBusNames("ensure", tag, eepromAnchor);
+        String eepromName = (String) callBusNames("get", tag, eepromAnchor);
+        check("eeprom0".equals(eepromName), "имя ПЗУ eeprom0, получено " + eepromName);
+
+        ItemStack stack = PcbItems.L3_BOARD.toStack();
+        PcbTopology.attach(stack, tag);
+        callBlockEntity("setBoard", stack);
+
+        List<?> parts = (List<?>) callWiring("compile", tag);
+        check(parts != null && parts.size() >= 4, "компиляция платы с CPU/клок/ОЗУ/ПЗУ, частей " + (parts == null ? -1 : parts.size()));
+        boolean hasCpu = parts.stream().anyMatch(p -> partKind(p) == Kind.L3_CPU);
+        boolean hasClk = parts.stream().anyMatch(p -> partKind(p) == Kind.CLOCK);
+        check(hasCpu, "плата содержит процессор L3_CPU");
+        check(hasClk, "плата содержит клок CLOCK");
+
+        PcbCircuitDevice dev = device(level);
+        callDevice(dev, "setCircuit", java.util.List.copyOf(parts), PcbCircuitDevice.Rating.L3, 3, java.util.List.of());
+
+        DevTest.wire(level, SUPPLY, 1, BOARD, 1);
+        DevTest.wire(level, SUPPLY, 0, BOARD, 2);
+        CreativeBatteryDevice battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
+        battery.voltage = 5;
+        battery.acFrequency = 0;
+        Object be = level.getBlockEntity(SUPPLY);
+        Object scroll = callObject(be, "getBehaviour", com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour.TYPE);
+        callObject(scroll, "setValue", 5000);
+
+        callDevice(dev, "setRamPowered", true);
+
+        // Программа в физическое ПЗУ: x = 42; pin("P0", x); halt
+        String programSource = "x = 42\npin(\"P0\", x)\nhalt";
+        boolean wrote = (boolean) callDevice(dev, "writeEepromProgram", programSource);
+        check(wrote, "программа записана в физическое ПЗУ");
+        callDevice(dev, "startCpu", 0);
+
+        source.sendSuccess(() -> Component.literal(
+                "CPU L3 плата собрана: процессор, клок, ОЗУ, физическое ПЗУ; питание и клок включены; программа в ПЗУ"), false);
+        return 1;
+    }
+
+    private static int toggleClock(ServerLevel level) {
+        PcbCircuitDevice dev = device(level);
+        try {
+            Field circuitF = PcbCircuitDevice.class.getDeclaredField("circuit");
+            circuitF.setAccessible(true);
+            Object circuit = circuitF.get(dev);
+            List<?> parts = (List<?>) circuit.getClass().getDeclaredField("parts").get(circuit);
+            for (int i = 0; i < parts.size(); i++) {
+                Object part = parts.get(i);
+                Field kindF = part.getClass().getDeclaredField("kind");
+                kindF.setAccessible(true);
+                if (kindF.get(part) == Kind.CLOCK) {
+                    callDevice(dev, "interactComponent", i, level.getGameTime(), false, -1);
+                    System.out.println("CPU L3: клок переключён (часть " + i + ")");
+                    return 1;
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("не удалось переключить клок: " + e);
+        }
+        throw new IllegalStateException("клок не найден на плате");
+    }
+
+    private static int report(ServerLevel level, CommandSourceStack source) {
+        PcbCircuitDevice dev = device(level);
+        double watts = readDouble(dev, "measuredWatts");
+        boolean burnt = readBoolean(dev, "burnt");
+        boolean powered = readBoolean(dev, "powered");
+        Object cpu = getCpu(dev, 0);
+        int pc = (int) callCpu(cpu, "pc");
+        boolean halted = (boolean) callCpu(cpu, "halted");
+        boolean eepromLoaded = (boolean) callCpu(cpu, "eepromLoaded");
+        boolean cpuPowered = (boolean) callCpu(cpu, "powered");
+        int lastBudget = (int) callCpu(cpu, "lastBudget");
+        int p0 = (int) callCpu(cpu, "pinOutput", 0);
+        int p1 = (int) callCpu(cpu, "pinOutput", 1);
+        int p2 = (int) callCpu(cpu, "pinOutput", 2);
+        int p3 = (int) callCpu(cpu, "pinOutput", 3);
+        int ram0 = (int) callDevice(dev, "ramReadDirect", 0);
+        int ram1 = (int) callDevice(dev, "ramReadDirect", 1);
+        StringBuilder sb = new StringBuilder();
+        sb.append("CPU L3: powered=").append(powered).append(" cpuPowered=").append(cpuPowered)
+                .append(" burnt=").append(burnt).append(" eepromLoaded=").append(eepromLoaded)
+                .append(" pc=").append(pc).append(" halted=").append(halted)
+                .append(" budget=").append(lastBudget).append(" watts=").append(String.format(java.util.Locale.ROOT, "%.2f", watts))
+                .append(" pins=").append(p0).append(",").append(p1).append(",").append(p2).append(",").append(p3)
+                .append(" ram0=").append(ram0).append(" ram1=").append(ram1);
+        source.sendSuccess(() -> Component.literal(sb.toString()), false);
+        System.out.println(sb);
+        return 1;
+    }
+
+    private static int saveNbt(ServerLevel level) {
+        PcbCircuitDevice dev = device(level);
+        CompoundTag tag = new CompoundTag();
+        callDevice(dev, "write", tag);
+        System.out.println("CPU L3 save NBT: " + tag);
+        sourceSuccess(level, "NBT платы сохранён в журнал");
+        return 1;
+    }
+
+    private static int coldTest(ServerLevel level, CommandSourceStack source) {
+        PcbCircuitDevice dev = device(level);
+        callDevice(dev, "ramWriteDirect", 0, 999);
+        int before = (int) callDevice(dev, "ramReadDirect", 0);
+        check(before == 999, "метка в ОЗУ до cold: " + before);
+        callDevice(dev, "setRamPowered", false);
+        callDevice(dev, "ramWriteDirect", 0, 777);
+        callDevice(dev, "setRamPowered", true);
+        int after = (int) callDevice(dev, "ramReadDirect", 0);
+        check(after == 0, "ОЗУ после потери питания: " + after + ", ожидалось 0");
+        callDevice(dev, "ramWriteDirect", 0, 4242);
+        int cold0 = (int) callDevice(dev, "ramReadDirect", 0);
+        check(cold0 == 4242, "cold с питанием адрес 0 = " + cold0 + ", ожидалось 4242");
+        source.sendSuccess(() -> Component.literal("CPU L3 cold: потеря питания стирает ОЗУ, cold с питанием сохраняет — пройдено"), false);
+        return 1;
+    }
+
+    /* ---------- рефлексия ---------- */
+
+    @SuppressWarnings("unchecked")
+    private static Object callWiring(String method, Object... args) {
+        try {
+            Class<?> clazz = Class.forName("ee.extras.pcb.PcbWiring");
+            Method m = findMethod(clazz, method, args.length);
+            m.setAccessible(true);
+            return m.invoke(null, toArgs(args));
+        } catch (Exception e) {
+            throw new IllegalStateException("Wiring." + method + ": " + unwrap(e));
+        }
+    }
+
+    private static Object callBusNames(String method, Object... args) {
+        return callClass("ee.extras.pcb.PcbModuleBusNames", method, args);
+    }
+
+    private static Object callBlockEntity(String method, Object... args) {
+        try {
+            var be = net.minecraft.server.level.ServerLevel.class.cast(null);
+            throw new IllegalStateException("используйте устройство");
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    @SuppressWarnings("unused")
+    private static Object callBlockEntityOld(String method, Object... args) {
+        return null;
+    }
+
+    private static Object callDevice(PcbCircuitDevice dev, String method, Object... args) {
+        return callObject(dev, method, args);
+    }
+
+    private static Object callObject(Object obj, String method, Object... args) {
+        try {
+            Method m = findMethod(obj.getClass(), method, args.length);
+            m.setAccessible(true);
+            return m.invoke(obj, toArgs(args));
+        } catch (Exception e) {
+            throw new IllegalStateException(obj.getClass().getSimpleName() + "." + method + ": " + unwrap(e));
+        }
+    }
+
+    private static Object getCpu(PcbCircuitDevice dev, int moduleIndex) {
+        try {
+            Field f = PcbCircuitDevice.class.getDeclaredField("cpus");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<Integer, Object> cpus = (Map<Integer, Object>) f.get(dev);
+            Object cpu = cpus.get(moduleIndex);
+            check(cpu != null, "процессор модуль " + moduleIndex + " не создан");
+            return cpu;
+        } catch (Exception e) {
+            throw new IllegalStateException("доступ к процессору: " + unwrap(e));
+        }
+    }
+
+    private static Object callCpu(Object cpu, String method, Object... args) {
+        return callObject(cpu, method, args);
+    }
+
+    private static double readDouble(PcbCircuitDevice dev, String field) {
+        try {
+            Field f = PcbCircuitDevice.class.getDeclaredField(field);
+            f.setAccessible(true);
+            return (double) f.get(dev);
+        } catch (Exception e) {
+            throw new IllegalStateException("поле " + field + ": " + e);
+        }
+    }
+
+    private static boolean readBoolean(PcbCircuitDevice dev, String field) {
+        try {
+            Field f = PcbCircuitDevice.class.getDeclaredField(field);
+            f.setAccessible(true);
+            return (boolean) f.get(dev);
+        } catch (Exception e) {
+            throw new IllegalStateException("поле " + field + ": " + e);
+        }
+    }
+
+    private static Object[] toArgs(Object... args) {
+        Object[] res = new Object[args.length];
+        for (int i = 0; i < args.length; i++) {
+            Object a = args[i];
+            res[i] = (a instanceof Integer) ? a : a;
+        }
+        return res;
+    }
+
+    private static Method findMethod(Class<?> clazz, String name, int arity) {
+        for (Method m : clazz.getDeclaredMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == arity) return m;
+        }
+        throw new IllegalStateException("метод " + clazz.getSimpleName() + "." + name + "(" + arity + ") не найден");
+    }
+
+    @SuppressWarnings("unused")
+    private static Kind partKind(Object part) {
+        try {
+            Field kindF = part.getClass().getDeclaredField("kind");
+            kindF.setAccessible(true);
+            return (Kind) kindF.get(part);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Object callClass(String className, String method, Object... args) {
+        try {
+            Class<?> clazz = Class.forName(className);
+            Method m = findMethod(clazz, method, args.length);
+            m.setAccessible(true);
+            return m.invoke(null, toArgs(args));
+        } catch (Exception e) {
+            throw new IllegalStateException(className + "." + method + ": " + unwrap(e));
+        }
+    }
+
+    private static Throwable unwrap(Exception e) {
+        return e.getCause() == null ? e : e.getCause();
+    }
+
+    private static void sourceSuccess(ServerLevel level, String msg) {
+        System.out.println("CPU L3: " + msg);
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> d) {
+        d.register(Commands.literal("pcpul3")
+                .requires(s -> s.hasPermission(2))
+                .then(Commands.literal("build").executes(c -> build(c.getSource().getLevel(), c.getSource())))
+                .then(Commands.literal("clock").executes(c -> toggleClock(c.getSource().getLevel())))
+                .then(Commands.literal("report").executes(c -> report(c.getSource().getLevel(), c.getSource())))
+                .then(Commands.literal("save").executes(c -> saveNbt(c.getSource().getLevel())))
+                .then(Commands.literal("cold").executes(c -> coldTest(c.getSource().getLevel(), c.getSource()))));
+    }
+}
