@@ -167,6 +167,11 @@ public final class PcbDefDevtest {
         }
 
         @Override
+        public void writeText(String module, String text) {
+            // devtest без мира: текст вывода некуда девать
+        }
+
+        @Override
         public void onPrint(String text) {
         }
 
