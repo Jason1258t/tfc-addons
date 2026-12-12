@@ -44,6 +44,23 @@ Create Aeronautics и Sable не обязательны — блок работ�
   сборке корабля Sable переносит блок-сущность, а EE своим миксином `SubLevelAssemblyHelperMixin` — контакты, провода
   и устройства (`DevicesSavedData.moveSubLevelDevices`). Отдельной поддержки «контрапшенов» блоку не нужно.
 
+## Контракт бортового интерфейса (§3.3 контракта #589)
+
+Минимальный стабильный контракт чтения/записи регистров бортового компьютера (`OnboardComputerBlockEntity`, аддон
+`create_aeronautics_extra`, jar `create-aeronautics-extra-1.1.0.jar`, проверено через MCP байткод jar):
+
+- **Открытые регистры (только чтение):** `charge()` (заряд ячейки, Кл), `voltage()` (напряжение на клеммах, В),
+  `output()` (отдача в сеть, Вт; минус — заряд от сети), `generation()` (выработка, Вт), `rpm()` (обороты вала, об/мин),
+  `modules()` (числа генераторных и аккумуляторных модулей).
+- **Запись:** `updateFromDevice(double charge, double voltage, double output, double generation)` теперь публичен —
+  внешний блок может передать последние показания с тика устройства EE (`OnboardDevice`).
+- **Логика не менялась, новой механики нет.** Канал к бортовому компьютеру мода AERONAUTICS
+  (`create_flight_control`, класс `FlightControlComputerBlockEntity`, jar `create_flight_control-neoforge-0.5.1.jar`)
+  НЕ ПОДТВЕРЖДЁН: в этом моде нет класса `aero.extra.OnboardComputerBlockEntity` и пакета `aero.circuit`,
+  регистров `charge`/`voltage`/`output`/`generation` там нет. Интерфейс не объявляется работающим с бортовой
+  электроникой Aeronautics без подтверждённого канала. L3 бортового интерфейса может читать регистры этого аддона, но
+  не борткомпьютер Aeronautics.
+
 ## Проверено
 
 - **Кодом:** клеммы модели = точки проводов EE во всех 12 положениях (`./check-nodes.sh`, 24/24; нарочно сдвинутая

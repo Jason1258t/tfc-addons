@@ -67,7 +67,19 @@ public class OnboardComputerBlockEntity extends KineticBlockEntity {
         return charge;
     }
 
-    void updateFromDevice(double charge, double voltage, double output, double generation) {
+    public double voltage() {
+        return voltage;
+    }
+
+    public double output() {
+        return output;
+    }
+
+    public double generation() {
+        return generation;
+    }
+
+    public void updateFromDevice(double charge, double voltage, double output, double generation) {
         this.charge = charge;
         this.voltage = voltage;
         this.output = output;
