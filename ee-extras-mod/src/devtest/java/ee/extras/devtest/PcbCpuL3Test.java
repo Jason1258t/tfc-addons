@@ -444,7 +444,12 @@ public final class PcbCpuL3Test {
     }
 
     private static Method findMethod(Class<?> clazz, String name, int arity) {
-        for (Method m : clazz.getDeclaredMethods()) {
+        for (Class<?> c = clazz; c != null; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (m.getName().equals(name) && m.getParameterCount() == arity) return m;
+            }
+        }
+        for (Method m : clazz.getMethods()) {
             if (m.getName().equals(name) && m.getParameterCount() == arity) return m;
         }
         throw new IllegalStateException("метод " + clazz.getSimpleName() + "." + name + "(" + arity + ") не найден");
