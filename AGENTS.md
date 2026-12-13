@@ -5,7 +5,7 @@ Addons for the TerraFirmaCraft RealWorld pack of «TFC Studio» (Minecraft 1.21.
 
 **Where this repo lives.** It is checked out as the `tools/` git submodule of the site repo
 [tfc-plans](https://github.com/Jason1258t/tfc-plans) and is normally worked on from there. It can also be checked out
-separately: release scripts use the installed `tfc render` command through `render-icons.sh`. MCP `tfc-pack` reads
+separately: release scripts use the `tfc render` command through `render-icons.sh`. MCP `tfc-pack` reads
 `tools/`, the site build reads `tools/*/addon.json`. Agent rules,
 workflow and skills (`addon-dev`, `addon-release`) — in that repo: `AGENTS.md`, `docs/addons.md`,
 `docs/state/addons.md`, `.claude/skills/`.
@@ -22,11 +22,12 @@ workflow and skills (`addon-dev`, `addon-release`) — in that repo: `AGENTS.md`
 - Every key must exist in `ru_ru` (players see Russian).
 - Site card — `addon.json`, site page — guide `addon-<mod>` (MCP `guide_get`/`guide_put`); release steps — skill
   `addon-release`, final check — MCP `addon_check`.
-- Icons for the site use `tfc render <addon folder> <ids…> --out <folder>`. Set `TFC_SCRIPTS_DIR` to the absolute
-  path of the installed `tfc-scripts` checkout (the `scripts/` submodule of tfc-plans, with dependencies installed by
-  `npm ci` in the composition root). `render-icons.sh` uses `tfc` from PATH, or `node "$TFC_CLI"` when `TFC_CLI`
-  points to the absolute path of `cli/tfc.mjs` in a source installation. The addon checkout has no required parent
-  directory; release scripts pass absolute resource and output paths.
+- Icons for the site use `tfc render <addon folder> <ids…> --out <folder>`. `render-icons.sh` uses an explicit
+  `TFC_CLI` (absolute path to `cli/tfc.mjs`) first, then detects its Git superproject and runs that composition's
+  source CLI through Node without extra settings. For a separate addon checkout it falls back to `tfc` from PATH;
+  set `TFC_SCRIPTS_DIR` to the absolute path of the installed `tfc-scripts` checkout (the `scripts/` submodule of
+  tfc-plans, with dependencies installed by `npm ci` in the composition root). The addon checkout has no required
+  parent directory; release scripts pass absolute resource and output paths.
 - Jars are not in git (`*/*.jar`): every version is on the pack server, the current one is found by `sha256` from
   `addon.json`.
 - Nothing can be checked in game: report what the dev server verified. Don't append a routine «в игре не проверялось»

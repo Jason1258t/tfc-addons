@@ -7,6 +7,14 @@ if [ "$#" -lt 2 ]; then
   exit 2
 fi
 
+if [ -z "${TFC_CLI:-}" ]; then
+  HELPER_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  SUPERPROJECT=$(git -C "$HELPER_DIR" rev-parse --show-superproject-working-tree 2>/dev/null || true)
+  if [ -n "$SUPERPROJECT" ] && [ -f "$SUPERPROJECT/cli/tfc.mjs" ]; then
+    TFC_CLI="$SUPERPROJECT/cli/tfc.mjs"
+  fi
+fi
+
 if [ -n "${TFC_CLI:-}" ]; then
   [ -f "$TFC_CLI" ] || { echo "TFC_CLI: не найден файл $TFC_CLI" >&2; exit 1; }
   command -v node >/dev/null || { echo "Для TFC_CLI нужен Node.js в PATH" >&2; exit 1; }
