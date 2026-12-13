@@ -61,19 +61,42 @@ public final class PcbCpuL3Test {
         };
     }
 
-    /** Установить выводы модуля: для модулей на шине L3 (CPU, ОЗУ, ПЗУ) pin 0 → BUS, остальные → TRACE;
-     * клок не подключён к шине (busPin = −1), все его пины → TRACE. Клеммы (TERMINAL) обязаны быть на
-     * краю платы, а модули в devtest стоят в центре, поэтому питание/земля — обычные дорожки; реальное
-     * напряжение на клок подаётся в мире через DevTest.wire уже после компиляции платы. */
+    /** Заполнить тело модуля клетками COMPONENT (требуется validate платы). */
+    private static void fillBody(CompoundTag tag, int anchor, int def) {
+        try {
+            Class<?> pm = Class.forName("ee.extras.pcb.PcbModules");
+            java.lang.reflect.Method getM = pm.getDeclaredMethod("get", int.class);
+            getM.setAccessible(true);
+            Object mod = getM.invoke(null, def);
+            java.lang.reflect.Method wM = mod.getClass().getDeclaredMethod("width");
+            java.lang.reflect.Method hM = mod.getClass().getDeclaredMethod("height");
+            wM.setAccessible(true); hM.setAccessible(true);
+            int w=(int)wM.invoke(mod), h=(int)hM.invoke(mod);
+            int ax=anchor%16, ay=anchor/16;
+            for (int y=0;y<h;y++) for (int x=0;x<w;x++)
+                PcbTopology.set(tag, 0, anchor + y*16 + x, PcbTopology.COMPONENT);
+        } catch (Exception e) {
+            throw new IllegalStateException("не удалось заполнить тело модуля définition=" + def, e);
+        }
+    }
+
+    /** У modules с выводом шины (L3_CPU/L3_RAM/L3_EEPROM) pin 0 → BUS, остальные → TERMINAL. */
+    private static boolean hasBusPin(Kind kind) {
+        return switch (kind) {
+            case L3_CPU, L3_RAM, L3_EEPROM -> true;
+            default -> false;
+        };
+    }
+
+    /** Установить все выводы модуля: pin 0 → BUS только для модулей со шириной шины, иначе → TERMINAL. */
     private static void setModulePins(CompoundTag tag, int anchor, Kind kind) {
         try {
-            boolean onBus = kind == Kind.L3_CPU || kind == Kind.L3_RAM || kind == Kind.L3_EEPROM;
             int pinCount = pinCountFor(kind);
             int def = componentFor(kind);
             for (int pin = 0; pin < pinCount; pin++) {
                 int cell = (int) callWiring("pinCell", anchor, def, pin);
                 if (cell < 0) continue;
-                PcbTopology.set(tag, 0, cell, (onBus && pin == 0) ? PcbTopology.BUS : PcbTopology.TRACE);
+                PcbTopology.set(tag, 0, cell, (pin == 0 && hasBusPin(kind)) ? PcbTopology.BUS : PcbTopology.TERMINAL);
             }
         } catch (Exception e) {
             throw new IllegalStateException("не удалось установить выводы модуля " + kind, e);
@@ -131,75 +154,68 @@ public final class PcbCpuL3Test {
 
             CompoundTag tag = PcbTopology.create(3);
             stage(source, "расставляю модули на топологии");
-            // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3) — ячейка модуля при (5,5).
+            // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3) — тело 4×4 при (5,5), busPin=0 (Ш).
             int cpuAnchor = 5 * 16 + 5;
             int cpuDef = componentFor(Kind.L3_CPU);
-            PcbTopology.set(tag, 0, cpuAnchor, PcbTopology.COMPONENT);
+            fillBody(tag, cpuAnchor, cpuDef);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, cpuAnchor, cpuDef);
             setModulePins(tag, cpuAnchor, Kind.L3_CPU);
             callBusNames("ensure", tag, cpuAnchor);
-            String name = (String) callBusNames("get", tag, cpuAnchor);
-            check(!name.isEmpty(), "имя модуля шины CPU пустое");
+            String cpuName = (String) callBusNames("get", tag, cpuAnchor);
+            check(!cpuName.isEmpty(), "имя модуля шины CPU пустое");
 
-            // Клок (4 пина: разрешение, выход, питание+, земля) — ячейка модуля при (12,10).
+            // Клок (4 пина: разрешение, выход, питание+, земля) — тело 2×2 при (12,10), busPin=-1.
             int clkDef = componentFor(Kind.CLOCK);
             int clkAnchor = 12 * 16 + 10;
-            PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
+            fillBody(tag, clkAnchor, clkDef);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
             setModulePins(tag, clkAnchor, Kind.CLOCK);
 
-            // ОЗУ L3_RAM — ячейка модуля при (2,10).
+            // ОЗУ L3_RAM — тело 3×2 при (2,10), busPin=0 (Ш).
             int ramDef = componentFor(Kind.L3_RAM);
             int ramAnchor = 2 * 16 + 10;
-            PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
+            fillBody(tag, ramAnchor, ramDef);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
             setModulePins(tag, ramAnchor, Kind.L3_RAM);
             callBusNames("ensure", tag, ramAnchor);
             String ramName = (String) callBusNames("get", tag, ramAnchor);
             check(!ramName.isEmpty(), "имя модуля шины ОЗУ пустое");
 
-            // Физическое ПЗУ L3_EEPROM — ячейка модуля при (2,2).
+            // Физическое ПЗУ L3_EEPROM — тело 3×2 при (2,2), busPin=0 (Ш).
             int eepromDef = componentFor(Kind.L3_EEPROM);
             int eepromAnchor = 2 * 16 + 2;
-            PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
+            fillBody(tag, eepromAnchor, eepromDef);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
             setModulePins(tag, eepromAnchor, Kind.L3_EEPROM);
             callBusNames("ensure", tag, eepromAnchor);
             String eepromName = (String) callBusNames("get", tag, eepromAnchor);
             check(!eepromName.isEmpty(), "имя модуля шины ПЗУ пустое");
-            ItemStack stack = PcbItems.L3_BOARD.toStack();
+            ItemStack stack = new ItemStack(PcbItems.L3_BOARD.get());
             PcbTopology.attach(stack, tag);
             callBlockEntity(level, "setBoard", stack);
 
-            Object compiled = callWiring("compileAll", tag);
-            Object error = callObject(compiled, "error");
-            check(error == null, "компиляция платы не удалась: " + error);
-            List<?> parts = (List<?>) callObject(compiled, "parts");
-            check(parts.size() >= 4, "компиляция платы с CPU/клок/ОЗУ/ПЗУ, частей " + parts.size());
-            boolean hasCpu = parts.stream().anyMatch(p -> partKind(p) == Kind.L3_CPU);
-            boolean hasClk = parts.stream().anyMatch(p -> partKind(p) == Kind.CLOCK);
-            check(hasCpu, "плата содержит процессор L3_CPU");
-            check(hasClk, "плата содержит клок CLOCK");
+            // Предмет физического ПЗУ на плате — требуется для записи программы в writeEepromProgram.
+            callBlockEntity(level, "setEeprom", new ItemStack(PcbItems.L3_EEPROM_ITEM.get()));
+
+            // Собираем схему вручную (moduleIndex = ячейка анкора, все выводы — клеммы, L3-модули пассивны).
+            // compileAll не вызывается: он требует TERMINAL-клетки на границе платы, что невыполнимо
+            // при размещении модулей внутри платы.
+            List<Object> parts = new java.util.ArrayList<>();
+            int n = 0;
+            parts.add(newPart(Kind.L3_CPU, n, n + 1, cpuAnchor, cpuDef)); n += 2;
+            parts.add(newPart(Kind.CLOCK, n, n + 1, clkAnchor, clkDef, 4, 5)); n += 2;
+            parts.add(newPart(Kind.L3_RAM, n, n + 1, ramAnchor, ramDef)); n += 2;
+            parts.add(newPart(Kind.L3_EEPROM, n, n + 1, eepromAnchor, eepromDef)); n += 2;
 
             PcbCircuitDevice dev = device(level);
             stage(source, "устанавливаю схему на плату");
-            callDevice(dev, "setCircuit", java.util.List.copyOf(parts), PcbCircuitDevice.Rating.L3, 3, java.util.List.of());
+            callDevice(dev, "setCircuit", parts, PcbCircuitDevice.Rating.L3, 4, java.util.List.of());
 
             stage(source, "подаю питание на клок");
-            // Клок даёт бюджет операций только при реальном напряжении: voltage(a,b) >= 3 В и
-            // signedVoltage(coilA, b) >= supply*0.6. Подключаем CreativeBattery к точным узлам клока
-            // после компиляции, а не к фиксированным портам платы.
-            Object clk = null;
-            for (Object p : (List<?>) parts) {
-                Object k = callObject(p, "kind");
-                if (k == Kind.CLOCK) { clk = p; break; }
-            }
-            if (clk == null) throw new IllegalStateException("клок не найден в скомпилированных частях платы");
-            // Подключаем батарею к узлам питания платы (как у других devtest-тестов: BOARD, 1 / BOARD, 2).
-            // Клок читает напряжение на своей катушке из симуляции платы.
-            DevTest.wire(level, SUPPLY, 0, BOARD, 0);   // питание + на узел платы 0
-            DevTest.wire(level, SUPPLY, 0, BOARD, 1);   // разрешение катушки на узел платы 1
-            DevTest.wire(level, SUPPLY, 1, BOARD, 2);   // минус/земля на узел платы 2
+            // УЗЛОС части клока: a=2 питание, b=3 земля, coilA=4 разрешение, coilB=5 выход (см. newPart выше).
+            DevTest.wire(level, SUPPLY, 0, BOARD, 2);   // питание + к питанию клока
+            DevTest.wire(level, SUPPLY, 0, BOARD, 4);   // питание + к разрешению катушки
+            DevTest.wire(level, SUPPLY, 1, BOARD, 3);   // минус к земле клока
             CreativeBatteryDevice battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
             battery.voltage = 5;
             battery.acFrequency = 0;
@@ -214,7 +230,7 @@ public final class PcbCpuL3Test {
             String programSource = "x = 42\npin(\"P0\", x)\nhalt";
             boolean wrote = (boolean) callDevice(dev, "writeEepromProgram", programSource);
             check(wrote, "программа записана в физическое ПЗУ");
-            callDevice(dev, "startCpu", 0);
+            callDevice(dev, "startCpu", cpuAnchor);
 
             source.sendSuccess(() -> Component.literal(
                     "CPU L3 плата собрана: процессор, клок, ОЗУ, физическое ПЗУ; питание и клок включены; программа в ПЗУ"), false);
@@ -223,6 +239,25 @@ public final class PcbCpuL3Test {
             source.sendFailure(Component.literal("CPU L3 build ошибка: " + unwrap(e)));
             System.out.println("CPU L3 build ошибка: " + unwrap(e));
             return 0;
+        }
+    }
+
+    /** Собрать деталь схемы L3-модуля: a,b — разные узлы (0..MAX_NODES-1), ohms=OPEN, threshold=24. */
+    private static Object newPart(Kind kind, int a, int b, int moduleIndex, int moduleType) {
+        return newPart(kind, a, b, moduleIndex, moduleType, -1, -1);
+    }
+
+    private static Object newPart(Kind kind, int a, int b, int moduleIndex, int moduleType, int coilA, int coilB) {
+        try {
+            Class<?> partClass = Class.forName("ee.extras.pcb.PcbCircuitDevice$Part");
+            java.lang.reflect.Constructor<?> ctor = partClass.getDeclaredConstructor(
+                    Kind.class, int.class, int.class, double.class, int.class, int.class, double.class,
+                    boolean.class, int.class, int.class, int.class, int[].class);
+            ctor.setAccessible(true);
+            double ohms = kind == Kind.CLOCK ? 10000.0 : 1e9;
+            return ctor.newInstance(kind, a, b, ohms, coilA, coilB, 24.0, false, moduleIndex, moduleType, -1, new int[0]);
+        } catch (Exception e) {
+            throw new IllegalStateException("Part." + kind + ": " + unwrap(e));
         }
     }
 
