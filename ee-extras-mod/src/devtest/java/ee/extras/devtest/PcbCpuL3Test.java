@@ -228,6 +228,9 @@ public final class PcbCpuL3Test {
             stage(source, "записываю программу в физическое ПЗУ и запускаю процессор");
             // Программа в физическое ПЗУ: x = 42; pin("P0", x); halt
             String programSource = "x = 42\npin(\"P0\", x)\nhalt";
+            // Сначала компилируем явно, чтобы при ошибке вывести сообщение компилятора.
+            Object compiled = callDevice(dev, "compileSource", programSource);
+            check(compiled != null, "компиляция программы: ошибка компилятора (см. журнал)");
             boolean wrote = (boolean) callDevice(dev, "writeEepromProgram", programSource);
             check(wrote, "программа записана в физическое ПЗУ");
             callDevice(dev, "startCpu", cpuAnchor);
