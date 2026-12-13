@@ -33,6 +33,7 @@ final class PcbLifecycleTest {
                                                     load.putInt("A", com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "a"));
                                                     load.putInt("B", com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "b"));
                                                     load.putDouble("Ohms", com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "ohms"));
+                                                    load.putDouble("Threshold", 1);
                                                     var parts = tag.getList("Circuit", net.minecraft.nbt.Tag.TAG_COMPOUND);
                                                     int count = parts.size();
                                                     parts.add(load);
