@@ -12,5 +12,5 @@ VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 rm -f small-diesel-*.jar
 cp "build/libs/small-diesel-$VERSION.jar" .
 # Иконки для сайта (icons/) — общим генератором MCP (как у EE Extras)
-(cd ../.. && node scripts/mcp/render.mjs tools/small-diesel-mod small_diesel:small_diesel_engine small_diesel:small_diesel_generator --out tools/small-diesel-mod/icons --size 192)
+bash "$PWD/../render-icons.sh" "$PWD" small_diesel:small_diesel_engine small_diesel:small_diesel_generator --out "$PWD/icons" --size 192
 echo "готово: small-diesel-$VERSION.jar → tools/small-diesel-mod; обновите addon.json и проверьте MCP addon_check"

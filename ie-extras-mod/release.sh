@@ -11,5 +11,5 @@ VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 rm -f ie-extras-*.jar
 cp "build/libs/ie-extras-$VERSION.jar" .
 # Иконки для сайта (icons/) — общим генератором MCP
-(cd ../.. && node scripts/mcp/render.mjs tools/ie-extras-mod ie_extras:analog_heater --out tools/ie-extras-mod/icons --size 192)
+bash "$PWD/../render-icons.sh" "$PWD" ie_extras:analog_heater --out "$PWD/icons" --size 192
 echo "готово: ie-extras-$VERSION.jar → tools/ie-extras-mod; обновите addon.json и проверьте MCP addon_check"

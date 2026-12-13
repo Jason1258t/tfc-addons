@@ -9,5 +9,5 @@ VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 rm -f incinerator-*.jar
 cp "build/libs/incinerator-$VERSION.jar" .
 # Иконки для сайта (icons/) — общим генератором MCP
-(cd ../.. && node scripts/mcp/render.mjs tools/incinerator-mod incinerator:incinerator --out tools/incinerator-mod/icons --size 192)
+bash "$PWD/../render-icons.sh" "$PWD" incinerator:incinerator --out "$PWD/icons" --size 192
 echo "готово: incinerator-$VERSION.jar → tools/incinerator-mod; обновите addon.json и проверьте MCP addon_check"

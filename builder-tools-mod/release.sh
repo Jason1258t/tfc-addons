@@ -7,4 +7,4 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 ./gradlew build -q --console=plain
 VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 cp "build/libs/builder-tools-$VERSION.jar" .
-(cd ../.. && node scripts/mcp/render.mjs tools/builder-tools-mod builder_tools:builder_belt --out tools/builder-tools-mod/icons --size 192)
+bash "$PWD/../render-icons.sh" "$PWD" builder_tools:builder_belt --out "$PWD/icons" --size 192
