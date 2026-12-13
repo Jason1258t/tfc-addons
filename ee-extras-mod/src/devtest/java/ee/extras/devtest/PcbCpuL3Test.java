@@ -202,10 +202,10 @@ public final class PcbCpuL3Test {
             // при размещении модулей внутри платы.
             List<Object> parts = new java.util.ArrayList<>();
             int n = 0;
-            parts.add(newPart(Kind.L3_CPU, n, n + 1, cpuAnchor, cpuDef)); n += 2;
-            parts.add(newPart(Kind.CLOCK, n, n + 1, clkAnchor, clkDef, 4, 5)); n += 2;
-            parts.add(newPart(Kind.L3_RAM, n, n + 1, ramAnchor, ramDef)); n += 2;
-            parts.add(newPart(Kind.L3_EEPROM, n, n + 1, eepromAnchor, eepromDef)); n += 2;
+            parts.add(newPart(Kind.L3_CPU, n, n + 1, cpuAnchor, typeFor(Kind.L3_CPU))); n += 2;
+            parts.add(newPart(Kind.CLOCK, n, n + 1, clkAnchor, typeFor(Kind.CLOCK), 4, 5)); n += 2;
+            parts.add(newPart(Kind.L3_RAM, n, n + 1, ramAnchor, typeFor(Kind.L3_RAM))); n += 2;
+            parts.add(newPart(Kind.L3_EEPROM, n, n + 1, eepromAnchor, typeFor(Kind.L3_EEPROM))); n += 2;
 
             PcbCircuitDevice dev = device(level);
             stage(source, "устанавливаю схему на плату");
