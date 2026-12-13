@@ -186,8 +186,10 @@ public final class PcbCpuL3Test {
             PcbTopology.attach(stack, tag);
             callBlockEntity(level, "setBoard", stack);
 
-            List<?> parts = (List<?>) callWiring("compile", tag);
-            check(parts != null, "компиляция платы не удалась (схема не валидна)");
+            Object compiled = callWiring("compileAll", tag);
+            Object error = callObject(compiled, "error");
+            check(error == null, "компиляция платы не удалась: " + error);
+            List<?> parts = (List<?>) callObject(compiled, "parts");
             check(parts.size() >= 4, "компиляция платы с CPU/клок/ОЗУ/ПЗУ, частей " + parts.size());
             boolean hasCpu = parts.stream().anyMatch(p -> partKind(p) == Kind.L3_CPU);
             boolean hasClk = parts.stream().anyMatch(p -> partKind(p) == Kind.CLOCK);
@@ -198,9 +200,22 @@ public final class PcbCpuL3Test {
             stage(source, "устанавливаю схему на плату");
             callDevice(dev, "setCircuit", java.util.List.copyOf(parts), PcbCircuitDevice.Rating.L3, 3, java.util.List.of());
 
-            stage(source, "подаю питание");
-            DevTest.wire(level, SUPPLY, 1, BOARD, 1);
-            DevTest.wire(level, SUPPLY, 0, BOARD, 2);
+            stage(source, "подаю питание на клок");
+            // Клок даёт бюджет операций только при реальном напряжении: voltage(a,b) >= 3 В и
+            // signedVoltage(coilA, b) >= supply*0.6. Подключаем CreativeBattery к точным узлам клока
+            // после компиляции, а не к фиксированным портам платы.
+            Object clk = null;
+            for (Object p : (List<?>) parts) {
+                Object k = callObject(p, "kind");
+                if (k == Kind.CLOCK) { clk = p; break; }
+            }
+            if (clk == null) throw new IllegalStateException("клок не найден в скомпилированных частях платы");
+            int clkA = (int) callObject(clk, "a");
+            int clkB = (int) callObject(clk, "b");
+            int clkCoilA = (int) callObject(clk, "coilA");
+            DevTest.wire(level, SUPPLY, 0, BOARD, clkA);      // питание + к питанию клока
+            DevTest.wire(level, SUPPLY, 0, BOARD, clkCoilA);  // питание + к разрешению катушки
+            DevTest.wire(level, SUPPLY, 1, BOARD, clkB);      // минус к земле клока
             CreativeBatteryDevice battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
             battery.voltage = 5;
             battery.acFrequency = 0;
