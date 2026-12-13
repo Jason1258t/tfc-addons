@@ -61,34 +61,19 @@ public final class PcbCpuL3Test {
         };
     }
 
-    /** Заполнить тело модуля клетками COMPONENT (требуется validate платы). */
-    private static void fillBody(CompoundTag tag, int anchor, int def) {
-        try {
-            Class<?> pm = Class.forName("ee.extras.pcb.PcbModules");
-            java.lang.reflect.Method getM = pm.getDeclaredMethod("get", int.class);
-            getM.setAccessible(true);
-            Object mod = getM.invoke(null, def);
-            java.lang.reflect.Method wM = mod.getClass().getDeclaredMethod("width");
-            java.lang.reflect.Method hM = mod.getClass().getDeclaredMethod("height");
-            wM.setAccessible(true); hM.setAccessible(true);
-            int w=(int)wM.invoke(mod), h=(int)hM.invoke(mod);
-            int ax=anchor%16, ay=anchor/16;
-            for (int y=0;y<h;y++) for (int x=0;x<w;x++)
-                PcbTopology.set(tag, 0, anchor + y*16 + x, PcbTopology.COMPONENT);
-        } catch (Exception e) {
-            throw new IllegalStateException("не удалось заполнить тело модуля définition=" + def, e);
-        }
-    }
-
-    /** Установить все выводы модуля: pin 0 → BUS (шина L3), остальные → TERMINAL (клемма питания/земли). */
+    /** Установить выводы модуля: для модулей на шине L3 (CPU, ОЗУ, ПЗУ) pin 0 → BUS, остальные → TRACE;
+     * клок не подключён к шине (busPin = −1), все его пины → TRACE. Клеммы (TERMINAL) обязаны быть на
+     * краю платы, а модули в devtest стоят в центре, поэтому питание/земля — обычные дорожки; реальное
+     * напряжение на клок подаётся в мире через DevTest.wire уже после компиляции платы. */
     private static void setModulePins(CompoundTag tag, int anchor, Kind kind) {
         try {
+            boolean onBus = kind == Kind.L3_CPU || kind == Kind.L3_RAM || kind == Kind.L3_EEPROM;
             int pinCount = pinCountFor(kind);
             int def = componentFor(kind);
             for (int pin = 0; pin < pinCount; pin++) {
                 int cell = (int) callWiring("pinCell", anchor, def, pin);
                 if (cell < 0) continue;
-                PcbTopology.set(tag, 0, cell, pin == 0 ? PcbTopology.BUS : PcbTopology.TERMINAL);
+                PcbTopology.set(tag, 0, cell, (onBus && pin == 0) ? PcbTopology.BUS : PcbTopology.TRACE);
             }
         } catch (Exception e) {
             throw new IllegalStateException("не удалось установить выводы модуля " + kind, e);
@@ -146,37 +131,37 @@ public final class PcbCpuL3Test {
 
             CompoundTag tag = PcbTopology.create(3);
             stage(source, "расставляю модули на топологии");
-            // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3) — тело 4×4 при (5,5).
+            // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3) — ячейка модуля при (5,5).
             int cpuAnchor = 5 * 16 + 5;
             int cpuDef = componentFor(Kind.L3_CPU);
-            fillBody(tag, cpuAnchor, cpuDef);
+            PcbTopology.set(tag, 0, cpuAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, cpuAnchor, cpuDef);
             setModulePins(tag, cpuAnchor, Kind.L3_CPU);
             callBusNames("ensure", tag, cpuAnchor);
             String name = (String) callBusNames("get", tag, cpuAnchor);
             check(!name.isEmpty(), "имя модуля шины CPU пустое");
 
-            // Клок (4 пина: разрешение, выход, питание+, земля) — тело 2×2 при (12,10).
+            // Клок (4 пина: разрешение, выход, питание+, земля) — ячейка модуля при (12,10).
             int clkDef = componentFor(Kind.CLOCK);
             int clkAnchor = 12 * 16 + 10;
-            fillBody(tag, clkAnchor, clkDef);
+            PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
             setModulePins(tag, clkAnchor, Kind.CLOCK);
 
-            // ОЗУ L3_RAM — тело 3×2 при (2,10).
+            // ОЗУ L3_RAM — ячейка модуля при (2,10).
             int ramDef = componentFor(Kind.L3_RAM);
             int ramAnchor = 2 * 16 + 10;
-            fillBody(tag, ramAnchor, ramDef);
+            PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
             setModulePins(tag, ramAnchor, Kind.L3_RAM);
             callBusNames("ensure", tag, ramAnchor);
             String ramName = (String) callBusNames("get", tag, ramAnchor);
             check(!ramName.isEmpty(), "имя модуля шины ОЗУ пустое");
 
-            // Физическое ПЗУ L3_EEPROM — тело 3×2 при (2,2).
+            // Физическое ПЗУ L3_EEPROM — ячейка модуля при (2,2).
             int eepromDef = componentFor(Kind.L3_EEPROM);
             int eepromAnchor = 2 * 16 + 2;
-            fillBody(tag, eepromAnchor, eepromDef);
+            PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
             setModulePins(tag, eepromAnchor, Kind.L3_EEPROM);
             callBusNames("ensure", tag, eepromAnchor);
@@ -210,12 +195,11 @@ public final class PcbCpuL3Test {
                 if (k == Kind.CLOCK) { clk = p; break; }
             }
             if (clk == null) throw new IllegalStateException("клок не найден в скомпилированных частях платы");
-            int clkA = (int) callObject(clk, "a");
-            int clkB = (int) callObject(clk, "b");
-            int clkCoilA = (int) callObject(clk, "coilA");
-            DevTest.wire(level, SUPPLY, 0, BOARD, clkA);      // питание + к питанию клока
-            DevTest.wire(level, SUPPLY, 0, BOARD, clkCoilA);  // питание + к разрешению катушки
-            DevTest.wire(level, SUPPLY, 1, BOARD, clkB);      // минус к земле клока
+            // Подключаем батарею к узлам питания платы (как у других devtest-тестов: BOARD, 1 / BOARD, 2).
+            // Клок читает напряжение на своей катушке из симуляции платы.
+            DevTest.wire(level, SUPPLY, 0, BOARD, 0);   // питание + на узел платы 0
+            DevTest.wire(level, SUPPLY, 0, BOARD, 1);   // разрешение катушки на узел платы 1
+            DevTest.wire(level, SUPPLY, 1, BOARD, 2);   // минус/земля на узел платы 2
             CreativeBatteryDevice battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
             battery.voltage = 5;
             battery.acFrequency = 0;
