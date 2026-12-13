@@ -1788,6 +1788,15 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         deviceSD.setDirty();
     }
 
+    /** Включить/выключить питание адресуемого ОЗУ. При выключении содержимое стирается. */
+    public void setRamPowered(boolean powered) {
+        ramPowered = powered;
+        if (!powered) {
+            java.util.Arrays.fill(ram, 0);
+            deviceSD.setDirty();
+        }
+    }
+
     private int toInt16(int value) {
         return value << 16 >> 16;
     }
