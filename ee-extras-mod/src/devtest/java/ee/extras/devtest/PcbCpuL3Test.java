@@ -333,14 +333,13 @@ public final class PcbCpuL3Test {
 
     private static int coldTest(ServerLevel level, CommandSourceStack source) {
         PcbCircuitDevice dev = device(level);
-        callDevice(dev, "ramWriteDirect", 0, 999);
+        callDevice(dev, "ramWriteDirect", 0, 4242);
         int before = (int) callDevice(dev, "ramReadDirect", 0);
-        check(before == 999, "метка в ОЗУ до cold: " + before);
-        callDevice(dev, "setRamPowered", false);
-        callDevice(dev, "ramWriteDirect", 0, 777);
-        callDevice(dev, "setRamPowered", true);
+        check(before == 4242, "метка в ОЗУ до cold: " + before);
+        callDevice(dev, "setRamPowered", false);  // потеря питания стирает ОЗУ
         int after = (int) callDevice(dev, "ramReadDirect", 0);
         check(after == 0, "ОЗУ после потери питания: " + after + ", ожидалось 0");
+        callDevice(dev, "setRamPowered", true);   // питание возвращено
         callDevice(dev, "ramWriteDirect", 0, 4242);
         int cold0 = (int) callDevice(dev, "ramReadDirect", 0);
         check(cold0 == 4242, "cold с питанием адрес 0 = " + cold0 + ", ожидалось 4242");

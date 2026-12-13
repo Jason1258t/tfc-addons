@@ -1365,6 +1365,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (circuit.reactive[i] instanceof CapacitorProperties capacitor && charges.get(i) instanceof net.minecraft.nbt.DoubleTag charge)
                 capacitor.lastVoltage = Math.clamp(charge.getAsDouble(), -rating.volts, rating.volts);
         }
+        // Восстановить устройства процессора L3 после загрузки мира (иначе карта cpus пуста).
+        rebuildCpus(parts);
     }
 
     @Override
