@@ -48,7 +48,7 @@ public final class PcbL3KnobTest {
             int l3KnobType = indexOfKind(PcbCircuitDevice.Kind.L3_KNOB);
             Class<?> wiring = classFor("ee.extras.pcb.PcbWiring");
             int definition = call(wiring, null, "component", l3KnobType, 0, 5, 3, false);
-            Object tag = PcbTopology.create(3);
+            CompoundTag tag = PcbTopology.create(3);
             PcbTopology.set(tag, 0, 85, PcbTopology.COMPONENT);
             call(PcbTopology.class, null, "setPart", tag, 0, 85, definition);
             // Настоящие выводы модуля через pinCell (как в PcbL3TimerTest.build), а не жёсткие ячейки 84/86/69.
