@@ -16,7 +16,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /** Проверка адресуемого ползунка L3:位置 0/середину/1000, read-only .value, шины Ш/П/З. */
@@ -41,54 +40,83 @@ public final class PcbL3KnobTest {
 
     private static int build(CommandSourceStack source) {
         var level = source.getLevel();
-        DevTest.place(level, KNOB, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-        DevTest.place(level, SUPPLY, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-        DevTest.place(level, KNOB, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
-        DevTest.place(level, SUPPLY, com.george_vi.electroenergetics.CEEBlocks.CREATIVE_BATTERY.getDefaultState());
-        int l3KnobType = indexOfKind(PcbCircuitDevice.Kind.L3_KNOB);
-        var tag = PcbTopology.create(3);
-        PcbTopology.set(tag, 0, 85, PcbTopology.COMPONENT);
-        call(classFor("ee.extras.pcb.PcbTopology"), null, "setPart", tag, 0, 85,
-                call(classFor("ee.extras.pcb.PcbWiring"), null, "component", l3KnobType, 0, 5, 3, false));
-        // Вывод 0 (Ш) — слева (ячейка 84), подключаем к шине
-        PcbTopology.set(tag, 0, 84, PcbTopology.BUS);
-        // Вывод 1 (П) — справа (ячейка 86), терминал питания
-        PcbTopology.set(tag, 0, 86, PcbTopology.TERMINAL);
-        // Вывод 2 (З) — сверху (ячейка 69), терминал земли
-        PcbTopology.set(tag, 0, 69, PcbTopology.TERMINAL);
-        // Имя на шине "knob" для модуля в ячейке 85
-        call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, 85, "knob");
-        call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, 85);
-        var stack = PcbItems.L3_BOARD.toStack();
-        PcbTopology.attach(stack, tag);
-        call(PcbCircuitBlockEntity.class, level.getBlockEntity(KNOB), "setBoard", stack);
-        var part = new PcbCircuitDevice.Part(PcbCircuitDevice.Kind.L3_KNOB, 0, 0, 1e9, 0, 0, 24, false, 85, l3KnobType, -1);
-        List<PcbCircuitDevice.Part> parts = new ArrayList<>();
-        parts.add(part);
-        List<Object> bus = new java.util.ArrayList<>();
-        bus.add(newPcbWiringBusBinding(85, "knob", 0));
         try {
-            var setter = PcbCircuitDevice.class.getDeclaredMethod("setCircuit", List.class, PcbCircuitDevice.Rating.class, int.class, List.class);
-            setter.setAccessible(true);
-            setter.invoke(device(level), parts, PcbCircuitDevice.Rating.L3, 2, bus);
-        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
-        // Подключаем питание от креативной батареи
-        DevTest.wire(level, SUPPLY, 0, KNOB, 1);
-        DevTest.wire(level, SUPPLY, 1, KNOB, 2);
-        var battery = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level)
-                .getDevice(SUPPLY, com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-        battery.voltage = 5; battery.acFrequency = 0;
-        source.sendSuccess(() -> Component.literal("Адресуемый ползунок L3 собран на шине «knob», позиция 50"), false);
-        return 1;
+            DevTest.place(level, KNOB, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            DevTest.place(level, SUPPLY, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            DevTest.place(level, KNOB, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+            DevTest.place(level, SUPPLY, com.george_vi.electroenergetics.CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+            int l3KnobType = indexOfKind(PcbCircuitDevice.Kind.L3_KNOB);
+            Class<?> wiring = classFor("ee.extras.pcb.PcbWiring");
+            int definition = call(wiring, null, "component", l3KnobType, 0, 5, 3, false);
+            Object tag = PcbTopology.create(3);
+            PcbTopology.set(tag, 0, 85, PcbTopology.COMPONENT);
+            call(PcbTopology.class, null, "setPart", tag, 0, 85, definition);
+            // Настоящие выводы модуля через pinCell (как в PcbL3TimerTest.build), а не жёсткие ячейки 84/86/69.
+            int busPin = call(wiring, null, "pinCell", 85, definition, 0);
+            int powerPin = call(wiring, null, "pinCell", 85, definition, 1);
+            int groundPin = call(wiring, null, "pinCell", 85, definition, 2);
+            PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
+            PcbTopology.set(tag, 0, powerPin, PcbTopology.TERMINAL);
+            PcbTopology.set(tag, 0, groundPin, PcbTopology.TERMINAL);
+            // Имя на шине "knob" для модуля в ячейке 85
+            call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, 85, "knob");
+            call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, 85);
+            var stack = PcbItems.L3_BOARD.toStack();
+            PcbTopology.attach(stack, tag);
+            call(PcbCircuitBlockEntity.class, level.getBlockEntity(KNOB), "setBoard", stack);
+
+            // Компиляция топологии — как в проходящем PcbL3TimerTest.build: берём parts и bus из результата.
+            Object compiled = call(wiring, null, "compileAll", tag);
+            Object error = call(compiled.getClass(), compiled, "error");
+            if (error != null) throw new IllegalStateException("топология не скомпилировалась: " + error);
+            @SuppressWarnings("unchecked")
+            List<PcbCircuitDevice.Part> parts = (List<PcbCircuitDevice.Part>) call(compiled.getClass(), compiled, "parts");
+            @SuppressWarnings("unchecked")
+            List<Object> bus = (List<Object>) call(compiled.getClass(), compiled, "bus");
+            if (parts.size() != 1 || parts.get(0).kind() != PcbCircuitDevice.Kind.L3_KNOB) {
+                throw new IllegalStateException("ожидался один модуль L3_KNOB, получено " + parts);
+            }
+            if (bus.size() != 1) throw new IllegalStateException("ожидалась одна привязка шины, получено " + bus.size());
+            Object binding = bus.get(0);
+            int boundModule = call(binding.getClass(), binding, "moduleIndex");
+            String boundName = call(binding.getClass(), binding, "name");
+            if (boundModule != 85 || !"knob".equals(boundName)) {
+                throw new IllegalStateException("привязка шины " + boundModule + "/" + boundName + ", ожидалось 85/knob");
+            }
+
+            try {
+                var setter = PcbCircuitDevice.class.getDeclaredMethod("setCircuit", List.class, PcbCircuitDevice.Rating.class,
+                        int.class, List.class);
+                setter.setAccessible(true);
+                setter.invoke(device(level), parts, PcbCircuitDevice.Rating.L3, 2, bus);
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+            // Подключаем питание от креативной батареи
+            DevTest.wire(level, SUPPLY, 0, KNOB, 1);
+            DevTest.wire(level, SUPPLY, 1, KNOB, 2);
+            var battery = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level)
+                    .getDevice(SUPPLY, com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
+            battery.voltage = 5;
+            battery.acFrequency = 0;
+            source.sendSuccess(() -> Component.literal("PCB_LIFECYCLE_OK"), false);
+            return 1;
+        } catch (Throwable t) {
+            // Выводим полный stack trace в чат сервера, чтобы он попал в latest.log и ответ RCON.
+            source.sendSuccess(() -> Component.literal("KNOB_BUILD_FAIL: " + throwableToString(t)), false);
+            throw new IllegalStateException(t);
+        }
     }
 
-    private static Object newPcbWiringBusBinding(int moduleIndex, String name, int address) {
-        try {
-            var cls = Class.forName("ee.extras.pcb.PcbWiring$BusBinding");
-            var ctor = cls.getDeclaredConstructor(int.class, String.class, int.class);
-            ctor.setAccessible(true);
-            return ctor.newInstance(moduleIndex, name, address);
-        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    private static String throwableToString(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(t.getClass().getName()).append(": ").append(t.getMessage() == null ? "<нет сообщения>" : t.getMessage());
+        for (StackTraceElement ste : t.getStackTrace()) {
+            sb.append("\n    at ").append(ste);
+        }
+        Throwable cause = t.getCause();
+        if (cause != null) {
+            sb.append("\nCaused by: ").append(throwableToString(cause));
+        }
+        return sb.toString();
     }
 
     private static int set(CommandSourceStack source, int value) {
