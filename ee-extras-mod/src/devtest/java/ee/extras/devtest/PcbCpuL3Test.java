@@ -88,7 +88,9 @@ public final class PcbCpuL3Test {
         };
     }
 
-    /** Установить все выводы модуля: pin 0 → BUS только для модулей со шириной шины, иначе → TERMINAL. */
+    /** Установить все выводы модуля: pin 0 → BUS только для модулей со шириной шины, остальные → TRACE.
+     * TERMINAL не используем: compileAll требует выводы-клеммы на краю платы, а выводы модулей внутри
+     * корпуса попадают на внутренние клетки — они должны быть просто conducting (TRACE). */
     private static void setModulePins(CompoundTag tag, int anchor, Kind kind) {
         try {
             int pinCount = pinCountFor(kind);
@@ -96,7 +98,7 @@ public final class PcbCpuL3Test {
             for (int pin = 0; pin < pinCount; pin++) {
                 int cell = (int) callWiring("pinCell", anchor, def, pin);
                 if (cell < 0) continue;
-                PcbTopology.set(tag, 0, cell, (pin == 0 && hasBusPin(kind)) ? PcbTopology.BUS : PcbTopology.TERMINAL);
+                PcbTopology.set(tag, 0, cell, (pin == 0 && hasBusPin(kind)) ? PcbTopology.BUS : PcbTopology.TRACE);
             }
         } catch (Exception e) {
             throw new IllegalStateException("не удалось установить выводы модуля " + kind, e);
@@ -155,26 +157,28 @@ public final class PcbCpuL3Test {
             CompoundTag tag = PcbTopology.create(3);
             stage(source, "расставляю модули на топологии");
             // Процессор L3_CPU (7 пинов: шина, питание, земля, P0..P3) — тело 4×4 при (5,5), busPin=0 (Ш).
+            // Только якоревая клетка — COMPONENT; выводы pinCell ставятся на conducting клетки (BUS/TRACE),
+            // не на тела других модулей.
             int cpuAnchor = 5 * 16 + 5;
             int cpuDef = componentFor(Kind.L3_CPU);
-            fillBody(tag, cpuAnchor, cpuDef);
+            PcbTopology.set(tag, 0, cpuAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, cpuAnchor, cpuDef);
             setModulePins(tag, cpuAnchor, Kind.L3_CPU);
             callBusNames("ensure", tag, cpuAnchor);
             String cpuName = (String) callBusNames("get", tag, cpuAnchor);
             check(!cpuName.isEmpty(), "имя модуля шины CPU пустое");
 
-            // Клок (4 пина: разрешение, выход, питание+, земля) — тело 2×2 при (12,10), busPin=-1.
+            // Клок (4 пина: разрешение, выход, питание+, земля) — тело 2×2 при (12,10).
             int clkDef = componentFor(Kind.CLOCK);
             int clkAnchor = 12 * 16 + 10;
-            fillBody(tag, clkAnchor, clkDef);
+            PcbTopology.set(tag, 0, clkAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, clkAnchor, clkDef);
             setModulePins(tag, clkAnchor, Kind.CLOCK);
 
             // ОЗУ L3_RAM — тело 3×2 при (2,10), busPin=0 (Ш).
             int ramDef = componentFor(Kind.L3_RAM);
             int ramAnchor = 2 * 16 + 10;
-            fillBody(tag, ramAnchor, ramDef);
+            PcbTopology.set(tag, 0, ramAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, ramAnchor, ramDef);
             setModulePins(tag, ramAnchor, Kind.L3_RAM);
             callBusNames("ensure", tag, ramAnchor);
@@ -184,7 +188,7 @@ public final class PcbCpuL3Test {
             // Физическое ПЗУ L3_EEPROM — тело 3×2 при (2,2), busPin=0 (Ш).
             int eepromDef = componentFor(Kind.L3_EEPROM);
             int eepromAnchor = 2 * 16 + 2;
-            fillBody(tag, eepromAnchor, eepromDef);
+            PcbTopology.set(tag, 0, eepromAnchor, PcbTopology.COMPONENT);
             callClass("ee.extras.pcb.PcbTopology", "setPart", tag, 0, eepromAnchor, eepromDef);
             setModulePins(tag, eepromAnchor, Kind.L3_EEPROM);
             callBusNames("ensure", tag, eepromAnchor);
@@ -197,25 +201,24 @@ public final class PcbCpuL3Test {
             // Предмет физического ПЗУ на плате — требуется для записи программы в writeEepromProgram.
             callBlockEntity(level, "setEeprom", new ItemStack(PcbItems.L3_EEPROM_ITEM.get()));
 
-            // Собираем схему вручную (moduleIndex = ячейка анкора, все выводы — клеммы, L3-модули пассивны).
-            // compileAll не вызывается: он требует TERMINAL-клетки на границе платы, что невыполнимо
-            // при размещении модулей внутри платы.
-            List<Object> parts = new java.util.ArrayList<>();
-            int n = 0;
-            parts.add(newPart(Kind.L3_CPU, n, n + 1, cpuAnchor, typeFor(Kind.L3_CPU))); n += 2;
-            parts.add(newPart(Kind.CLOCK, n, n + 1, clkAnchor, typeFor(Kind.CLOCK), 4, 5)); n += 2;
-            parts.add(newPart(Kind.L3_RAM, n, n + 1, ramAnchor, typeFor(Kind.L3_RAM))); n += 2;
-            parts.add(newPart(Kind.L3_EEPROM, n, n + 1, eepromAnchor, typeFor(Kind.L3_EEPROM))); n += 2;
+            // Компилируем топологию через compileAll: все выводы модулей должны указывать на conducting
+            // клетки (TRACE/VIA/TERMINAL), а не на COMPONENT тел других модулей. moduleIndex части —
+            // якоревая ячейка модуля, startCpu(cpuAnchor) находит процессор по ней.
+            Object compiled = callWiring("compileAll", tag);
+            Object error = callObject(compiled, "error");
+            check(error == null, "компиляция платы: " + error);
+            @SuppressWarnings("unchecked")
+            List<Object> parts = (List<Object>) callObject(compiled, "parts");
+            @SuppressWarnings("unchecked")
+            List<Object> bus = (List<Object>) callObject(compiled, "bus");
+            check(parts.size() == 4, "ожидалось 4 модуля на плате, получено " + parts.size());
 
             PcbCircuitDevice dev = device(level);
             stage(source, "устанавливаю схему на плату");
-            callDevice(dev, "setCircuit", parts, PcbCircuitDevice.Rating.L3, 4, java.util.List.of());
+            callDevice(dev, "setCircuit", parts, PcbCircuitDevice.Rating.L3, 4, bus);
 
-            stage(source, "подаю питание на клок");
-            // УЗЛОС части клока: a=2 питание, b=3 земля, coilA=4 разрешение, coilB=5 выход (см. newPart выше).
-            DevTest.wire(level, SUPPLY, 0, BOARD, 2);   // питание + к питанию клока
-            DevTest.wire(level, SUPPLY, 0, BOARD, 4);   // питание + к разрешению катушки
-            DevTest.wire(level, SUPPLY, 1, BOARD, 3);   // минус к земле клока
+            stage(source, "подаю питание на плату");
+            // Питание платы — красный камень по сторонам (PcbCircuitDevice.powered берет сигнал сбоку).
             CreativeBatteryDevice battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
             battery.voltage = 5;
             battery.acFrequency = 0;
@@ -229,8 +232,8 @@ public final class PcbCpuL3Test {
             // Программа в физическое ПЗУ: x = 42; pin("P0", x); halt()
             String programSource = "x = 42\npin(\"P0\", x)\nhalt()";
             // Сначала компилируем явно, чтобы при ошибке вывести сообщение компилятора.
-            Object compiled = callDevice(dev, "compileSource", programSource);
-            check(compiled != null, "компиляция программы: ошибка компилятора (см. журнал)");
+            Object compiledProgram = callDevice(dev, "compileSource", programSource);
+            check(compiledProgram != null, "компиляция программы: ошибка компилятора (см. журнал)");
             boolean wrote = (boolean) callDevice(dev, "writeEepromProgram", programSource);
             check(wrote, "программа записана в физическое ПЗУ");
             callDevice(dev, "startCpu", cpuAnchor);
