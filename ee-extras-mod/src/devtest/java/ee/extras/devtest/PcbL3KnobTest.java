@@ -95,10 +95,13 @@ public final class PcbL3KnobTest {
             source.sendSuccess(() -> Component.literal("PCB_LIFECYCLE_OK"), false);
             return 1;
         } catch (Throwable t) {
-            // Выводим stack trace в чат сервера (broadcast), чтобы он попал в ответ RCON.
-            source.sendSuccess(() -> Component.literal("KNOB_BUILD_FAIL: " + throwableToString(t, 12)), true);
+            String stack = "KNOB_BUILD_FAIL: " + throwableToString(t, 12);
+            // Выводим stack trace в чат сервера (broadcast) и в stdout (попадает в latest.log).
+            source.sendSuccess(() -> Component.literal(stack), true);
+            System.out.println(stack);
+            System.err.println(stack);
             // Кладем стек-трейс как текст исключения — NeoForge может включить его в ответ на команду.
-            throw new IllegalStateException(throwableToString(t, 12));
+            throw new IllegalStateException(stack);
         }
     }
 
