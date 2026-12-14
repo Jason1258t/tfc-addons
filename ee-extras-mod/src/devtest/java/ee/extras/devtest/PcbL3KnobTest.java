@@ -51,15 +51,6 @@ public final class PcbL3KnobTest {
             CompoundTag tag = PcbTopology.create(3);
             PcbTopology.set(tag, 0, 85, PcbTopology.COMPONENT);
             call(PcbTopology.class, null, "setPart", tag, 0, 85, definition);
-            // Настоящие выводы модуля через pinCell (как в PcbL3TimerTest.build), а не жёсткие ячейки 84/86/69.
-            int busPin = call(wiring, null, "pinCell", 85, definition, 0);
-            int powerPin = call(wiring, null, "pinCell", 85, definition, 1);
-            int groundPin = call(wiring, null, "pinCell", 85, definition, 2);
-            // Отладочная информация о выводах модуля (в chat при ошибке компиляции топологии)
-            source.sendSuccess(() -> Component.literal("KNOB_PINS: bus=" + busPin + " power=" + powerPin + " ground=" + groundPin), false);
-            PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
-            PcbTopology.set(tag, 0, powerPin, PcbTopology.TERMINAL);
-            PcbTopology.set(tag, 0, groundPin, PcbTopology.TERMINAL);
             // Имя на шине "knob" для модуля в ячейке 85
             call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, 85, "knob");
             call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, 85);
@@ -68,6 +59,8 @@ public final class PcbL3KnobTest {
             call(PcbCircuitBlockEntity.class, level.getBlockEntity(KNOB), "setBoard", stack);
 
             // Компиляция топологии — как в проходящем PcbL3TimerTest.build: берём parts и bus из результата.
+            // Пин-выводы модуля compileAll определяет сам (module.busPin/pinCell); отдельно их помечать
+            // BUS/TERMINAL нельзя — они попадают внутрь bounding-box модуля и ломают PcbFootprint.validate.
             Object compiled = call(wiring, null, "compileAll", tag);
             Object error = call(compiled.getClass(), compiled, "error");
             if (error != null) throw new IllegalStateException("топология не скомпилировалась: " + error);
