@@ -39,6 +39,7 @@ public final class PcbL3KnobTest {
     }
 
     private static int build(CommandSourceStack source) {
+        System.out.println("KNOB_BUILD_START");
         var level = source.getLevel();
         try {
             DevTest.place(level, KNOB, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
