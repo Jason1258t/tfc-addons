@@ -183,7 +183,9 @@ public final class PcbL3KnobTest {
                 Object m = modules[i];
                 Object k;
                 try {
-                    k = m.getClass().getDeclaredMethod("kind").invoke(m);
+                    var km = m.getClass().getDeclaredMethod("kind");
+                    km.setAccessible(true);
+                    k = km.invoke(m);
                 } catch (IllegalAccessException | NoSuchMethodException e) {
                     // Член kind() этого модуля недоступен из devtest-модуля — это не наш модуль, пропускаем.
                     continue;
