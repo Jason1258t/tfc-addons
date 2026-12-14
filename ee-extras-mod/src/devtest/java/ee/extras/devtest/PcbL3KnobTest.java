@@ -55,6 +55,8 @@ public final class PcbL3KnobTest {
             int busPin = call(wiring, null, "pinCell", 85, definition, 0);
             int powerPin = call(wiring, null, "pinCell", 85, definition, 1);
             int groundPin = call(wiring, null, "pinCell", 85, definition, 2);
+            // Отладочная информация о выводах модуля (в chat при ошибке компиляции топологии)
+            source.sendSuccess(() -> Component.literal("KNOB_PINS: bus=" + busPin + " power=" + powerPin + " ground=" + groundPin), false);
             PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
             PcbTopology.set(tag, 0, powerPin, PcbTopology.TERMINAL);
             PcbTopology.set(tag, 0, groundPin, PcbTopology.TERMINAL);
