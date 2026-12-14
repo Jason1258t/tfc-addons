@@ -51,17 +51,15 @@ public final class PcbL3KnobTest {
             CompoundTag tag = PcbTopology.create(3);
             PcbTopology.set(tag, 0, 85, PcbTopology.COMPONENT);
             call(PcbTopology.class, null, "setPart", tag, 0, 85, definition);
-            // Заполняем весь bounding-box модуля COMPONENT (PcbFootprint.validate требует это).
-            Object module = call(classFor("ee.extras.pcb.PcbModules"), null, "get", definition);
-            int w = call(module.getClass(), module, "width");
-            int h = call(module.getClass(), module, "height");
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    PcbTopology.set(tag, 0, 85 + y * 16 + x, PcbTopology.COMPONENT);
-                }
-            }
-            // Выводы модуля compileAll определяет сам через pinCell — отдельно их помечать BUS/TERMINAL
-            // нельзя: они внутри bounding box и ломают PcbFootprint.validate.
+            // Выводы модуля compileAll определяет через pinCell: шину нужно явно пометить BUS,
+            // питание и землю — любой проводящей ячейкой (TRACE). Ячейки вне bounding box модуля,
+            // поэтому PcbFootprint.validate их не проверяет.
+            int busPin = call(wiring, null, "pinCell", 85, definition, 0);
+            int powerPin = call(wiring, null, "pinCell", 85, definition, 1);
+            int groundPin = call(wiring, null, "pinCell", 85, definition, 2);
+            PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
+            PcbTopology.set(tag, 0, powerPin, PcbTopology.TRACE);
+            PcbTopology.set(tag, 0, groundPin, PcbTopology.TRACE);
             // Имя на шине "knob" для модуля в ячейке 85
             call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, 85, "knob");
             call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, 85);
@@ -70,8 +68,6 @@ public final class PcbL3KnobTest {
             call(PcbCircuitBlockEntity.class, level.getBlockEntity(KNOB), "setBoard", stack);
 
             // Компиляция топологии — как в проходящем PcbL3TimerTest.build: берём parts и bus из результата.
-            // Пин-выводы модуля compileAll определяет сам (module.busPin/pinCell); отдельно их помечать
-            // BUS/TERMINAL нельзя — они попадают внутрь bounding-box модуля и ломают PcbFootprint.validate.
             Object compiled = call(wiring, null, "compileAll", tag);
             Object error = call(compiled.getClass(), compiled, "error");
             if (error != null) throw new IllegalStateException("топология не скомпилировалась: " + error);
