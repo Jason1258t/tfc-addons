@@ -95,21 +95,24 @@ public final class PcbL3KnobTest {
             source.sendSuccess(() -> Component.literal("PCB_LIFECYCLE_OK"), false);
             return 1;
         } catch (Throwable t) {
-            // Выводим полный stack trace в чат сервера, чтобы он попал в latest.log и ответ RCON.
-            source.sendSuccess(() -> Component.literal("KNOB_BUILD_FAIL: " + throwableToString(t)), false);
-            throw new IllegalStateException(t);
+            // Выводим stack trace в чат сервера (broadcast), чтобы он попал в ответ RCON.
+            source.sendSuccess(() -> Component.literal("KNOB_BUILD_FAIL: " + throwableToString(t, 12)), true);
+            // Кладем стек-трейс как текст исключения — NeoForge может включить его в ответ на команду.
+            throw new IllegalStateException(throwableToString(t, 12));
         }
     }
 
-    private static String throwableToString(Throwable t) {
+    private static String throwableToString(Throwable t, int maxFrames) {
         StringBuilder sb = new StringBuilder();
         sb.append(t.getClass().getName()).append(": ").append(t.getMessage() == null ? "<нет сообщения>" : t.getMessage());
+        int frames = 0;
         for (StackTraceElement ste : t.getStackTrace()) {
+            if (frames++ >= maxFrames) break;
             sb.append("\n    at ").append(ste);
         }
         Throwable cause = t.getCause();
-        if (cause != null) {
-            sb.append("\nCaused by: ").append(throwableToString(cause));
+        if (cause != null && frames < maxFrames) {
+            sb.append("\nCaused by: ").append(throwableToString(cause, maxFrames - frames));
         }
         return sb.toString();
     }
