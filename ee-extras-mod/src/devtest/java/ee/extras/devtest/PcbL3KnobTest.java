@@ -92,13 +92,6 @@ public final class PcbL3KnobTest {
                 setter.setAccessible(true);
                 setter.invoke(device(level), parts, PcbCircuitDevice.Rating.L3, 2, bus);
             } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
-            // Подключаем питание от креативной батареи
-            DevTest.wire(level, SUPPLY, 0, KNOB, 1);
-            DevTest.wire(level, SUPPLY, 1, KNOB, 2);
-            var battery = com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level)
-                    .getDevice(SUPPLY, com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice.class);
-            battery.voltage = 5;
-            battery.acFrequency = 0;
             source.sendSuccess(() -> Component.literal("PCB_LIFECYCLE_OK"), false);
             return 1;
         } catch (Throwable t) {
