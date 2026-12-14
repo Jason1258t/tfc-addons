@@ -10,15 +10,19 @@ import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
 import com.george_vi.electroenergetics.simulation.BridgeCollector;
 import com.george_vi.electroenergetics.simulation.CircuitBuilder;
 import com.george_vi.electroenergetics.simulation.SimulationResults;
+import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import ee.extras.pcb.lang.Token;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -360,7 +364,23 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         this.rating = rating;
         circuit = new Circuit(parts, terminals);
         rebuildCpus(parts);
+        registerCircuitNodes(parts);
         deviceSD.setDirty();
+    }
+
+    /** Зарегистрировать все узлы схемы в InfrastructureSavedData, чтобы DevTest.wire видел части платы после setCircuit. */
+    private void registerCircuitNodes(List<Part> parts) {
+        Set<Integer> nodes = new LinkedHashSet<>();
+        for (Part part : parts) {
+            nodes.add(part.a);
+            nodes.add(part.b);
+            if (part.coilA >= 0) nodes.add(part.coilA);
+            if (part.coilB >= 0) nodes.add(part.coilB);
+            if (part.alternate >= 0) nodes.add(part.alternate);
+            for (int pin : part.pins) if (pin >= 0) nodes.add(pin);
+            if (part.poweredLogic()) nodes.add(part.logicOutput());
+        }
+        InfrastructureSavedData.load((ServerLevel) level).registerOrUpdateNodes(pos, new java.util.ArrayList<>(nodes));
     }
 
     /** (Пере)создать устройства процессора для всех частей L3_CPU на плате. */

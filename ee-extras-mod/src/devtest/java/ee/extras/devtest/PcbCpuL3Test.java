@@ -217,6 +217,18 @@ public final class PcbCpuL3Test {
             stage(source, "устанавливаю схему на плату");
             callDevice(dev, "setCircuit", parts, PcbCircuitDevice.Rating.L3, 4, bus);
 
+            stage(source, "подключаю питание к клоку");
+            Object clkPart = null;
+            for (Object p : parts) {
+                if (partKind(p) == Kind.CLOCK) { clkPart = p; break; }
+            }
+            check(clkPart != null, "часть клока не найдена на плате");
+            Object clkB = callObject(clkPart, "b");
+            Object clkCoilA = callObject(clkPart, "coilA");
+            check(clkB instanceof Integer && clkCoilA instanceof Integer, "узлы клока не целочисленные");
+            DevTest.wire(level, SUPPLY, 1, BOARD, (Integer) clkB);
+            DevTest.wire(level, SUPPLY, 0, BOARD, (Integer) clkCoilA);
+
             stage(source, "подаю питание на плату");
             // Питание платы — красный камень по сторонам (PcbCircuitDevice.powered берет сигнал сбоку).
             CreativeBatteryDevice battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
