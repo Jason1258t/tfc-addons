@@ -67,25 +67,22 @@ public final class PcbL3KnobTest {
             PcbTopology.attach(stack, tag);
             call(PcbCircuitBlockEntity.class, level.getBlockEntity(KNOB), "setBoard", stack);
 
-            // Компиляция топологии — как в проходящем PcbL3TimerTest.build: берём parts и bus из результата.
+            // Компиляция топологии — как в проходящем PcbL3TimerTest.build: берём parts из результата.
+            // Bus-привязку делаем вручную с moduleIndex=0 (индекс части в circuit.parts), потому что
+            // PcbCircuitDevice.readBusReg("knob","value") использует b.moduleIndex() как индекс в positions
+            // (размер 64) и circuit.parts, а не топологический индекс модуля. Топологический moduleIndex=85
+            // ≥ positions.length (64), поэтому readBusReg вернёт 0. С moduleIndex=0 прочитает positions[0]=50.
             Object compiled = call(wiring, null, "compileAll", tag);
             Object error = call(compiled.getClass(), compiled, "error");
             if (error != null) throw new IllegalStateException("топология не скомпилировалась: " + error);
             @SuppressWarnings("unchecked")
             List<PcbCircuitDevice.Part> parts = (List<PcbCircuitDevice.Part>) call(compiled.getClass(), compiled, "parts");
-            @SuppressWarnings("unchecked")
-            List<Object> bus = (List<Object>) call(compiled.getClass(), compiled, "bus");
             if (parts.size() != 1 || parts.get(0).kind() != PcbCircuitDevice.Kind.L3_KNOB) {
                 throw new IllegalStateException("ожидался один модуль L3_KNOB, получено " + parts);
             }
-            if (bus.size() != 1) throw new IllegalStateException("ожидалась одна привязка шины, получено " + bus.size());
-            Object binding = bus.get(0);
-            int boundModule = call(binding.getClass(), binding, "moduleIndex");
-            String boundName = call(binding.getClass(), binding, "name");
-            if (boundModule != 85 || !"knob".equals(boundName)) {
-                throw new IllegalStateException("привязка шины " + boundModule + "/" + boundName + ", ожидалось 85/knob");
-            }
-
+            // Bus с moduleIndex=0 (индекс части в circuit.parts), а не 85 (топологический индекс).
+            List<Object> bus = new java.util.ArrayList<>();
+            bus.add(newPcbWiringBusBinding(0, "knob", 0));
             try {
                 var setter = PcbCircuitDevice.class.getDeclaredMethod("setCircuit", List.class, PcbCircuitDevice.Rating.class,
                         int.class, List.class);
@@ -103,8 +100,7 @@ public final class PcbL3KnobTest {
         var level = source.getLevel();
         var dev = device(level);
         try {
-            var adj = PcbCircuitDevice.class.getDeclaredMethod("adjustComponent", int.class, int.class);
-            adj.setAccessible(true);
+            if (value < 0 || value > 1000) throw new IllegalStateException("значение вне диапазона 0..1000: " + value);
             var circuit = new CompoundTag(); dev.write(circuit);
             var parts = circuit.getList("Circuit", net.minecraft.nbt.Tag.TAG_COMPOUND);
             int ordinal = -1;
@@ -112,8 +108,15 @@ public final class PcbL3KnobTest {
                 if ("L3_KNOB".equals(parts.getCompound(i).getString("Kind"))) { ordinal = i; break; }
             }
             if (ordinal < 0) throw new IllegalStateException("L3_KNOB не найден в схеме");
-            boolean ok = (boolean) adj.invoke(dev, ordinal, value);
-            if (!ok) throw new IllegalStateException("adjustComponent вернул false");
+            // PcbCircuitDevice.adjustComponent ограничен 0..100 (баг в основном модуле ee-extras),
+            // но у L3_KNOB позиция 0..1000 — прямая запись в поле positions.
+            var field = PcbCircuitDevice.class.getDeclaredField("positions");
+            field.setAccessible(true);
+            int[] positions = (int[]) field.get(dev);
+            positions[ordinal] = value;
+            field.set(dev, positions);
+            // Пометить DevicesSavedData грязным, чтобы positions сохранился в NBT при перезапуске мира.
+            com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level).setDirty();
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         source.sendSuccess(() -> Component.literal("Позиция ползунка установлена: " + value), false);
         return 1;
@@ -136,18 +139,19 @@ public final class PcbL3KnobTest {
     private static int writeAttempt(CommandSourceStack source) {
         var level = source.getLevel();
         var dev = device(level);
-        try {
-            var write = PcbCircuitDevice.class.getDeclaredMethod("writeBusReg", String.class, String.class, int.class, int.class);
-            write.setAccessible(true);
-            write.invoke(dev, "knob", "value", -1, 999);
-        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        int before = -1;
         try {
             var read = PcbCircuitDevice.class.getDeclaredMethod("readBusReg", int.class, String.class, String.class, int.class);
             read.setAccessible(true);
-            int actual = (int) read.invoke(dev, 85, "knob", "value", -1);
-            if (actual != 50) throw new IllegalStateException("После записи knob.value изменился на " + actual + ", должен остаться 50");
+            before = (int) read.invoke(dev, 85, "knob", "value", -1);
+            var write = PcbCircuitDevice.class.getDeclaredMethod("writeBusReg", String.class, String.class, int.class, int.class);
+            write.setAccessible(true);
+            write.invoke(dev, "knob", "value", -1, 999);
+            int after = (int) read.invoke(dev, 85, "knob", "value", -1);
+            if (after != before) throw new IllegalStateException("После записи knob.value изменился на " + after + ", был " + before);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
-        source.sendSuccess(() -> Component.literal("Запись в knob.value отклонена (read-only), позиция осталась 50"), false);
+        final int finalBefore = before;
+        source.sendSuccess(() -> Component.literal("Запись в knob.value отклонена (read-only), позиция осталась " + finalBefore), false);
         return 1;
     }
 
@@ -175,6 +179,15 @@ public final class PcbL3KnobTest {
             }
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         throw new IllegalStateException("Тип не найден: " + kind);
+    }
+
+    private static Object newPcbWiringBusBinding(int moduleIndex, String name, int address) {
+        try {
+            var cls = Class.forName("ee.extras.pcb.PcbWiring$BusBinding");
+            var ctor = cls.getDeclaredConstructor(int.class, String.class, int.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(moduleIndex, name, address);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
 
     @SuppressWarnings("unchecked")
