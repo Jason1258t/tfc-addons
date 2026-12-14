@@ -60,6 +60,13 @@ public final class PcbL3KnobTest {
                     PcbTopology.set(tag, 0, 85 + y * 16 + x, PcbTopology.COMPONENT);
                 }
             }
+            // Выводы модуля: шина, питание, земля — как в PcbL3TimerTest.build.
+            int busPin = call(wiring, null, "pinCell", 85, definition, 0);
+            int powerPin = call(wiring, null, "pinCell", 85, definition, 1);
+            int groundPin = call(wiring, null, "pinCell", 85, definition, 2);
+            PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
+            PcbTopology.set(tag, 0, powerPin, PcbTopology.TERMINAL);
+            PcbTopology.set(tag, 0, groundPin, PcbTopology.TERMINAL);
             // Имя на шине "knob" для модуля в ячейке 85
             call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, 85, "knob");
             call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, 85);
