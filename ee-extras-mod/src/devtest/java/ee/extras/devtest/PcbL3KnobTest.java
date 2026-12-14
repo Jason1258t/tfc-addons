@@ -141,6 +141,7 @@ public final class PcbL3KnobTest {
             var read = PcbCircuitDevice.class.getDeclaredMethod("readBusReg", int.class, String.class, String.class, int.class);
             read.setAccessible(true);
             int actual = (int) read.invoke(dev, 85, "knob", "value", -1);
+            source.sendSuccess(() -> Component.literal("KNOB_READ: value=" + actual), false);
             if (actual != expected) throw new IllegalStateException("readBusReg knob.value = " + actual + ", ожидалось " + expected);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         source.sendSuccess(() -> Component.literal("knob.value = " + expected + " — подтверждено"), false);
