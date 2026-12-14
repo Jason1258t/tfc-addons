@@ -20,11 +20,19 @@ import java.util.List;
 
 /** Проверка адресуемого ползунка L3:位置 0/середину/1000, read-only .value, шины Ш/П/З. */
 public final class PcbL3KnobTest {
+    static {
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Paths.get("kob_build_static.txt"), "PcbL3KnobTest class loaded\n");
+        } catch (Exception ignored) {}
+    }
     private static final BlockPos KNOB = new BlockPos(24, -60, 24);
     private static final BlockPos SUPPLY = KNOB.east(4);
     private PcbL3KnobTest() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Paths.get("kob_build_register.txt"), "PcbL3KnobTest.register called\n");
+        } catch (Exception ignored) {}
         dispatcher.register(Commands.literal("pcbl3knob").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("build").executes(c -> build(c.getSource())))
                 .then(Commands.literal("set").then(Commands.argument("value", IntegerArgumentType.integer(0, 1000))
@@ -97,11 +105,15 @@ public final class PcbL3KnobTest {
             return 1;
         } catch (Throwable t) {
             String stack = "KNOB_BUILD_FAIL: " + throwableToString(t, 12);
-            // Выводим stack trace в чат сервера (broadcast) и в stdout (попадает в latest.log).
+            // Пишем стек-трейс в файл в рабочей директории сервера — появится в доказательствах стенда.
+            try {
+                java.nio.file.Files.writeString(java.nio.file.Paths.get("kob_build_stack.txt"), stack + "\n");
+            } catch (Exception ignored) {}
+            // Выводим в чат и stdout/stderr.
             source.sendSuccess(() -> Component.literal(stack), true);
             System.out.println(stack);
             System.err.println(stack);
-            // Кладем стек-трейс как текст исключения — NeoForge может включить его в ответ на команду.
+            // Кладем стек-трейс как текст исключения.
             throw new IllegalStateException(stack);
         }
     }
