@@ -181,7 +181,13 @@ public final class PcbL3KnobTest {
             Object[] modules = (Object[]) all.get(null);
             for (int i = 0; i < modules.length; i++) {
                 Object m = modules[i];
-                Object k = m.getClass().getDeclaredMethod("kind").invoke(m);
+                Object k;
+                try {
+                    k = m.getClass().getDeclaredMethod("kind").invoke(m);
+                } catch (IllegalAccessException | NoSuchMethodException e) {
+                    // Член kind() этого модуля недоступен из devtest-модуля — это не наш модуль, пропускаем.
+                    continue;
+                }
                 if (k == kind) return i;
             }
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
