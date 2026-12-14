@@ -51,6 +51,15 @@ public final class PcbL3KnobTest {
             CompoundTag tag = PcbTopology.create(3);
             PcbTopology.set(tag, 0, 85, PcbTopology.COMPONENT);
             call(PcbTopology.class, null, "setPart", tag, 0, 85, definition);
+            // Заполняем весь bounding-box модуля COMPONENT (PcbFootprint.validate требует это).
+            Object module = call(classFor("ee.extras.pcb.PcbModules"), null, "get", definition);
+            int w = call(module.getClass(), module, "width");
+            int h = call(module.getClass(), module, "height");
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    PcbTopology.set(tag, 0, 85 + y * 16 + x, PcbTopology.COMPONENT);
+                }
+            }
             // Имя на шине "knob" для модуля в ячейке 85
             call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, 85, "knob");
             call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, 85);
