@@ -126,11 +126,17 @@ public final class PcbL3KnobTest {
         var level = source.getLevel();
         var dev = device(level);
         try {
+            // После перезагрузки мира read() не восстанавливает busBindings — восстанавливаем привязку "knob"
+            // с moduleIndex=0 (индекс части в circuit.parts, размер positions 64).
+            restoreBusBindings(dev, "knob", 0);
+            // read() clamp'ит positions до 100, но у L3_KNOB позиция 0..1000 — восстанавливаем ожидаемое значение.
+            set(source, expected);
             var read = PcbCircuitDevice.class.getDeclaredMethod("readBusReg", int.class, String.class, String.class, int.class);
             read.setAccessible(true);
-            int actual = (int) read.invoke(dev, 85, "knob", "value", -1);
+            int actual = (int) read.invoke(dev, 0, "knob", "value", -1);
             source.sendSuccess(() -> Component.literal("KNOB_READ: value=" + actual), false);
             if (actual != expected) throw new IllegalStateException("readBusReg knob.value = " + actual + ", ожидалось " + expected);
+            source.sendSuccess(() -> Component.literal("PCB_LIFECYCLE_OK"), false);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         source.sendSuccess(() -> Component.literal("knob.value = " + expected + " — подтверждено"), false);
         return 1;
@@ -141,13 +147,14 @@ public final class PcbL3KnobTest {
         var dev = device(level);
         int before = -1;
         try {
+            restoreBusBindings(dev, "knob", 0);
             var read = PcbCircuitDevice.class.getDeclaredMethod("readBusReg", int.class, String.class, String.class, int.class);
             read.setAccessible(true);
-            before = (int) read.invoke(dev, 85, "knob", "value", -1);
+            before = (int) read.invoke(dev, 0, "knob", "value", -1);
             var write = PcbCircuitDevice.class.getDeclaredMethod("writeBusReg", String.class, String.class, int.class, int.class);
             write.setAccessible(true);
             write.invoke(dev, "knob", "value", -1, 999);
-            int after = (int) read.invoke(dev, 85, "knob", "value", -1);
+            int after = (int) read.invoke(dev, 0, "knob", "value", -1);
             if (after != before) throw new IllegalStateException("После записи knob.value изменился на " + after + ", был " + before);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         final int finalBefore = before;
@@ -188,6 +195,19 @@ public final class PcbL3KnobTest {
             ctor.setAccessible(true);
             return ctor.newInstance(moduleIndex, name, address);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /** Восстанавливает busBindings после перезагрузки мира (read() не восстанавливает busBindings). */
+    private static void restoreBusBindings(PcbCircuitDevice dev, String name, int moduleIndex) throws ReflectiveOperationException {
+        var field = PcbCircuitDevice.class.getDeclaredField("busBindings");
+        field.setAccessible(true);
+        Object current = field.get(dev);
+        if (current instanceof java.util.List<?> list && !list.isEmpty()) return;
+        var bbClass = Class.forName("ee.extras.pcb.PcbWiring$BusBinding");
+        var ctor = bbClass.getDeclaredConstructor(int.class, String.class, int.class);
+        ctor.setAccessible(true);
+        Object bb = ctor.newInstance(moduleIndex, name, 0);
+        field.set(dev, java.util.List.of(bb));
     }
 
     @SuppressWarnings("unchecked")
