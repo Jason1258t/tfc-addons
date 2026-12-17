@@ -67,6 +67,7 @@ public final class ClientTest {
             case "electric-machines" -> ElectricMachinesScene.start();
             case "insulator-chain" -> InsulatorChainScene.start();
             case PcbWorldScene.NAME -> PcbWorldScene.start();
+            case "pcb-names-editor" -> PcbNamesEditorScene.start();
             default -> System.out.println("SCENE NOTE сцены " + SCENE + " в ee-extras нет");
         }
     }

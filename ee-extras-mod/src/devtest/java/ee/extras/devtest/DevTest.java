@@ -25,8 +25,10 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -108,6 +110,8 @@ public class DevTest {
         PcbL3TimerTest.register(d);
         PcbL3DisplayTest.register(d);
         PcbL3StripTest.register(d);
+        d.register(Commands.literal("pcbl3names").requires(source -> source.hasPermission(2))
+                .then(Commands.literal("build-dup").executes(c -> buildDup(c.getSource()))));
         if (net.neoforged.fml.ModList.get().isLoaded("computercraft")) {
             try { Class.forName("ee.extras.devtest.ComputerCraftTest").getMethod("register", CommandDispatcher.class).invoke(null, d); } catch (ReflectiveOperationException ignored) {}
             try { Class.forName("ee.extras.devtest.PcbCcPortTest").getMethod("register", CommandDispatcher.class).invoke(null, d); } catch (ReflectiveOperationException ignored) {}
@@ -317,6 +321,85 @@ public class DevTest {
         var device = (ElectricalDeviceBlock<?>) state.getBlock();
         return new BlockHitResult(Vec3.atLowerCornerOf(pos).add(device.getNodePosition(level, pos, state, id)),
                 Direction.UP, pos, false);
+    }
+
+    /** Построить плату L3 с двумя одинаковыми именами на шине → compileAll вернёт BUS_DUPLICATE. */
+    static int buildDup(CommandSourceStack src) {
+        try {
+            var level = src.getLevel();
+            var spawn = level.getSharedSpawnPos();
+            var board = spawn.offset(0, 1, 0);
+            var supply = board.east(4);
+            DevTest.place(level, board, Blocks.AIR.defaultBlockState());
+            DevTest.place(level, supply, Blocks.AIR.defaultBlockState());
+            DevTest.place(level, board, ee.extras.pcb.PcbItems.CIRCUIT_BLOCK.get().defaultBlockState()
+                    .setValue(ee.extras.pcb.PcbCircuitBlock.CUSTOM, true));
+            DevTest.place(level, supply, com.george_vi.electroenergetics.CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+
+            int l3Knob = typeForKind(ee.extras.pcb.PcbCircuitDevice.Kind.L3_KNOB);
+            Class<?> wiring = Class.forName("ee.extras.pcb.PcbWiring");
+            int knobDef = (int) callWiring(wiring, null, "component", l3Knob, 0, 5, 0, false);
+
+            CompoundTag tag = ee.extras.pcb.PcbTopology.create(3);
+            int a1 = 5 * 16 + 5;
+            int a2 = 5 * 16 + 10;
+            ee.extras.pcb.PcbTopology.set(tag, 0, a1, ee.extras.pcb.PcbTopology.COMPONENT);
+            callWiring(ee.extras.pcb.PcbTopology.class, null, "setPart", tag, 0, a1, knobDef);
+            ee.extras.pcb.PcbTopology.set(tag, 0, a2, ee.extras.pcb.PcbTopology.COMPONENT);
+            callWiring(ee.extras.pcb.PcbTopology.class, null, "setPart", tag, 0, a2, knobDef);
+            for (int anchor : new int[]{a1, a2}) {
+                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 0), ee.extras.pcb.PcbTopology.BUS);
+                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 1), ee.extras.pcb.PcbTopology.TERMINAL);
+                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 2), ee.extras.pcb.PcbTopology.TERMINAL);
+            }
+            // Два одинаковых имени на одной шине
+            callWiring(Class.forName("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, a1, "modul");
+            callWiring(Class.forName("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, a2, "modul");
+            callWiring(Class.forName("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, a1);
+            callWiring(Class.forName("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, a2);
+
+            var stack = ee.extras.pcb.PcbItems.L3_BOARD.toStack();
+            ee.extras.pcb.PcbTopology.attach(stack, tag);
+            callWiring(ee.extras.pcb.PcbCircuitBlockEntity.class, level.getBlockEntity(board), "setBoard", stack);
+
+            Object compiled = callWiring(wiring, null, "compileAll", tag);
+            Object error = callWiring(compiled.getClass(), compiled, "error");
+            if (error == null || !"Шина L3: повторяется имя модуля".equals(error))
+                throw new IllegalStateException("ожидалась BUS_DUPLICATE, получено: " + error);
+            src.sendSuccess(() -> net.minecraft.network.chat.Component.literal("BUS_DUPLICATE подтверждён на плате с дублями имён"), false);
+            return 1;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T callWiring(Class<?> type, Object receiver, String name, Object... args) {
+        try {
+            Class<?>[] sig = new Class<?>[args.length];
+            for (int i = 0; i < args.length; i++) sig[i] = argClass(args[i]);
+            var m = type.getDeclaredMethod(name, sig);
+            m.setAccessible(true);
+            return (T) m.invoke(receiver, args);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    private static Class<?> argClass(Object a) {
+        if (a instanceof Integer) return int.class;
+        if (a instanceof Boolean) return boolean.class;
+        if (a instanceof Long) return long.class;
+        if (a instanceof Double) return double.class;
+        return a.getClass();
+    }
+
+    private static int typeForKind(ee.extras.pcb.PcbCircuitDevice.Kind kind) {
+        try {
+            var cls = Class.forName("ee.extras.pcb.PcbModules");
+            var all = (Object[]) cls.getDeclaredField("ALL").get(null);
+            for (int i = 0; i < all.length; i++)
+                if (all[i].getClass().getDeclaredMethod("kind").invoke(all[i]) == kind) return i;
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        throw new IllegalStateException("Тип не найден: " + kind);
     }
 
     static int build(CommandSourceStack src) {

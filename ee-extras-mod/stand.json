@@ -55,6 +55,17 @@
         "editor-redo"
       ]
     },
+    "pcb-names-editor": {
+      "shots": [
+        "editor-open",
+        "module-1-selected",
+        "name-assigned",
+        "name-removed",
+        "name-error",
+        "module-2-selected",
+        "bus-duplicate"
+      ]
+    },
     "pcb-acceptance": {
       "shots": [
         "knob",
@@ -3113,6 +3124,75 @@
           "expect": ["CC PORT PASS"],
           "save": true,
           "levelType": "minecraft:flat"
+        }
+      ]
+    },
+    "pcb-l3-duplicate-names": {
+      "note": "плата с двумя одинаковыми именами на шине L3 → BUS_DUPLICATE на сервере, затем сцена редактора имён на сохранённом мире",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 4090 100 4102 110",
+            "sleep 5",
+            "pcbl3names build-dup",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": ["BUS_DUPLICATE подтверждён на плате с дублями имён"],
+          "save": true
+        },
+        {
+          "name": "client",
+          "kind": "client",
+          "world": "build",
+          "scene": "pcb-names-editor",
+          "shots": [
+            "editor-open",
+            "module-1-selected",
+            "name-assigned",
+            "name-removed",
+            "name-error",
+            "module-2-selected",
+            "bus-duplicate"
+          ],
+          "timeout": 1200
+        }
+      ]
+    },
+    "pcb-l3-bad-address": {
+      "note": "адресуемая полоса L3: strip[5] → ошибка адреса -2, nope → ошибка модуля -1, затем клиент на сохранённом мире",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 23 -60 27 -60",
+            "sleep 5",
+            "pcbl3strip build",
+            "pcbl3strip addr5",
+            "pcbl3strip badname",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": [
+            "strip\\[5\\] — ошибка адреса за пределами 0\\.4 — подтверждена",
+            "неверное имя модуля — ошибка — подтверждена"
+          ],
+          "save": true
+        },
+        {
+          "name": "client",
+          "kind": "client",
+          "world": "build",
+          "shots": 2
         }
       ]
     }
