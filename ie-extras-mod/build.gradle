@@ -12,7 +12,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // Проверочный мод (только для runServer): команда /ietest — нагреватель под тиглем, сигнал от компаратора, показания. В jar не попадает.
 sourceSets {
     devtest {
-        java.srcDir '../stand-scene/src'
+        java.srcDir 'src/devtest/java'
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
     }

@@ -3,12 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 MODS="${MODS:-${TFC_MODS_DIR:-${TFC_PACK_CACHE:-$HOME/.cache/tfc-plans/pack}/mods}}"
-SUPER_ROOT="$(git rev-parse --show-superproject-working-tree)"
-MAIN_ROOT="${SUPER_ROOT%%/.claude/worktrees/*}"
-CANDIDATES="${CANDIDATES:-$MAIN_ROOT/.cache/mcp/candidates}"
-DESTROY_JAR="${DESTROY_JAR:-$CANDIDATES/destroy-1.21.1-0.4.6-eligibbs.jar}"
+CANDIDATES_DIR="${CANDIDATES_DIR:-$HOME/.cache/mcp/candidates}"
+DESTROY_JAR="${DESTROY_JAR:-$CANDIDATES_DIR/destroy-1.21.1-0.4.6-eligibbs.jar}"
 IE_EXTRAS_JAR="${IE_EXTRAS_JAR:-$MODS/ie-extras-1.2.0.jar}"
-PETROLPARK_JAR="${PETROLPARK_JAR:-$CANDIDATES/petrolpark-1.21.1-1.5.11.jar}"
+PETROLPARK_JAR="${PETROLPARK_JAR:-$CANDIDATES_DIR/petrolpark-1.21.1-1.5.11.jar}"
 # В снимке пака JEI старше минимально поддерживаемого Petrolpark 1.5.11; на клиентском стенде та же 19.55, что в обновлении сборки.
 JEI_VERSION="19.55.0.431"
 JEI_JAR="$PWD/client-libs/jei-1.21.1-neoforge-$JEI_VERSION.jar"

@@ -12,7 +12,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // Проверочный мод (только для runServer): команда /aetest — бортовой компьютер от творческого мотора, нагрузка, показания. В jar не попадает.
 sourceSets {
     devtest {
-        java.srcDir '../stand-scene/src'
+        java.srcDir 'src/devtest/java'
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
     }
