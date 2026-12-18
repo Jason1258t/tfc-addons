@@ -31,8 +31,8 @@ sourceSets {
         java.exclude '**/thermometer/*.java'
     }
     devtest {
-        // Общая заготовка клиентской сцены стенда (tools/stand-scene): в jar стенда — по одному devtest за прогон
-        java.srcDir '../stand-scene/src'
+        // Общая заготовка клиентской сцены стенда: в jar стенда — по одному devtest за прогон
+        java.srcDir 'src/devtest/java'
         // Проверка PET нужна только с Destroy (DESTROY=1 ./libs.sh): без его jar класс не компилируем
         if (!hasDestroy) java.exclude '**/PetTest.java'
         // ComputerCraft тесты требуют ComputerCraft

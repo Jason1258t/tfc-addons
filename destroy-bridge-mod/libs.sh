@@ -3,11 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 MODS="${MODS:-${TFC_MODS_DIR:-${TFC_PACK_CACHE:-$HOME/.cache/tfc-plans/pack}/mods}}"
-SUPER_ROOT="$(git rev-parse --show-superproject-working-tree)"
-MAIN_ROOT="${SUPER_ROOT%%/.claude/worktrees/*}"
-CANDIDATES="${CANDIDATES:-$MAIN_ROOT/.cache/mcp/candidates}"
-DESTROY_JAR="${DESTROY_JAR:-$CANDIDATES/destroy-1.21.1-0.4.6-eligibbs.jar}"
-PETROLPARK_JAR="${PETROLPARK_JAR:-$CANDIDATES/petrolpark-1.21.1-1.5.11.jar}"
+CANDIDATES_DIR="${CANDIDATES_DIR:-$HOME/.cache/mcp/candidates}"
+DESTROY_JAR="${DESTROY_JAR:-$CANDIDATES_DIR/destroy-1.21.1-0.4.6-eligibbs.jar}"
+PETROLPARK_JAR="${PETROLPARK_JAR:-$CANDIDATES_DIR/petrolpark-1.21.1-1.5.11.jar}"
 FILES=(
   "$MODS/create-1.21.1-6.0.10.jar"
   "$MODS/electroenergetics-1.21.1-1.1.2.jar"

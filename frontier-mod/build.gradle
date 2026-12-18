@@ -11,7 +11,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 sourceSets {
     devtest {
-        java.srcDir '../stand-scene/src'
+        java.srcDir 'src/devtest/java'
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
     }
