@@ -223,11 +223,13 @@ public final class PcbCpuL3Test {
                 if (partKind(p) == Kind.CLOCK) { clkPart = p; break; }
             }
             check(clkPart != null, "часть клока не найдена на плате");
+            Object clkA = callObject(clkPart, "a");
             Object clkB = callObject(clkPart, "b");
             Object clkCoilA = callObject(clkPart, "coilA");
-            check(clkB instanceof Integer && clkCoilA instanceof Integer, "узлы клока не целочисленные");
-            DevTest.wire(level, SUPPLY, 1, BOARD, (Integer) clkB);
-            DevTest.wire(level, SUPPLY, 0, BOARD, (Integer) clkCoilA);
+            check(clkA instanceof Integer && clkB instanceof Integer && clkCoilA instanceof Integer, "узлы клока не целочисленные");
+            DevTest.wire(level, SUPPLY, 0, BOARD, (Integer) clkA);   // питание+ клока (part.a)
+            DevTest.wire(level, SUPPLY, 1, BOARD, (Integer) clkB);    // земля клока (part.b)
+            DevTest.wire(level, SUPPLY, 0, BOARD, (Integer) clkCoilA); // разрешение клока (coilA)
 
             stage(source, "подаю питание на плату");
             // Питание платы — красный камень по сторонам (PcbCircuitDevice.powered берет сигнал сбоку).

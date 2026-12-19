@@ -3133,7 +3133,7 @@
         {
           "name": "build",
           "kind": "server",
-          "levelType": "minecraft:flat",
+          "levelType": "tfc:overworld",
           "cmd": [
             "gamerule spawnChunkRadius 0",
             "setworldspawn 4096 100 4096",
@@ -3193,6 +3193,152 @@
           "kind": "client",
           "world": "build",
           "shots": 2
+        }
+      ]
+    },
+    "pcb-l3-bus-break": {
+      "note": "#664 п.4: разрыв шины L3 — два модуля (knob + sensor) на одной шине, оба с именами; после обрыва BUS-дорожки модуль по другую сторону обрыва теряет связь (readBusReg → -1 / не отвечает)",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "timeout": 1200,
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 4090 100 4102 110",
+            "sleep 5",
+            "pcbl3bus build",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": ["шина L3 собрана: 2 модуля на одной шине, оба с именами"],
+          "save": true
+        },
+        {
+          "name": "check",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "pcbl3bus expect knob value 500",
+            "pcbl3bus expect light value 500"
+          ],
+          "failFast": true,
+          "expect": ["knob.value = 500 — подтверждено", "light.value = 500 — подтверждено"],
+          "save": true
+        },
+        {
+          "name": "break",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "pcbl3bus break"
+          ],
+          "failFast": true,
+          "expect": ["шина L3 разорвана между модулями"],
+          "save": true
+        },
+        {
+          "name": "check-after",
+          "kind": "server",
+          "world": "break",
+          "cmd": [
+            "pcbl3bus expect knob value 500",
+            "pcbl3bus expect light value -1"
+          ],
+          "failFast": true,
+          "expect": ["knob.value = 500 — подтверждено", "light.value = -1 — модуль недоступен после обрыва шины"],
+          "save": true
+        }
+      ]
+    },
+    "pcb-l3-two-leaders": {
+      "note": "#664: два модуля с одинаковой ролью на одной шине L3 (timer + knob) — оба получают адреса 0 и 1 и работают независимо, не блокируя друг друга",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "timeout": 1200,
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 4090 100 4102 110",
+            "sleep 5",
+            "pcbl3bus build-leaders",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": ["2 модуля на одной шине L3, адреса 0 и 1"],
+          "save": true
+        },
+        {
+          "name": "check",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "pcbl3bus expect knob value 0",
+            "pcbl3bus expect timer period 100"
+          ],
+          "failFast": true,
+          "expect": ["knob.value = 0 — подтверждено", "timer.period = 100 — подтверждено"],
+          "save": true
+        },
+        {
+          "name": "operate",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "pcbl3bus operate"
+          ],
+          "failFast": true,
+          "expect": ["оба модуля на шине работают независимо"],
+          "save": true
+        }
+      ]
+    },
+    "pcb-l2-l3-isolation": {
+      "note": "#664: изоляция L2 от L3 — на одной плате L2-компонент и L3-модуль без электрической связи между ними; замыкание в L2 не влияет на L3-шину",
+      "steps": [
+        {
+          "name": "build",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "timeout": 1200,
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 4090 100 4102 110",
+            "sleep 5",
+            "pcbl2l3 build",
+            "save-all flush"
+          ],
+          "failFast": true,
+          "expect": ["L2-компонент и L3-модуль на одной плате, без электрической связи между ними"],
+          "save": true
+        },
+        {
+          "name": "check",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "pcbl2l3 check"
+          ],
+          "failFast": true,
+          "expect": ["L2-компонент работает независимо", "L3-модуль доступен на шине"],
+          "save": true
+        },
+        {
+          "name": "isolation",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "pcbl2l3 isolation"
+          ],
+          "failFast": true,
+          "expect": ["замыкание в L2 не влияет на L3-шину", "L3-модуль по-прежнему доступен на шине"],
+          "save": true
         }
       ]
     }

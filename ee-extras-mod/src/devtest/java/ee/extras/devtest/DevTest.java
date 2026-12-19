@@ -110,6 +110,8 @@ public class DevTest {
         PcbL3TimerTest.register(d);
         PcbL3DisplayTest.register(d);
         PcbL3StripTest.register(d);
+        PcbL3BusTest.register(d);
+        PcbL2L3Test.register(d);
         d.register(Commands.literal("pcbl3names").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("build-dup").executes(c -> buildDup(c.getSource()))));
         if (net.neoforged.fml.ModList.get().isLoaded("computercraft")) {
@@ -349,8 +351,13 @@ public class DevTest {
             callWiring(ee.extras.pcb.PcbTopology.class, null, "setPart", tag, 0, a2, knobDef);
             for (int anchor : new int[]{a1, a2}) {
                 ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 0), ee.extras.pcb.PcbTopology.BUS);
-                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 1), ee.extras.pcb.PcbTopology.TERMINAL);
-                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 2), ee.extras.pcb.PcbTopology.TERMINAL);
+                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 1), ee.extras.pcb.PcbTopology.TRACE);
+                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 2), ee.extras.pcb.PcbTopology.TRACE);
+            }
+            // BUS-дорожка между выводами Ш двух модулей: клетки (4,7),(4,8),(4,9),(4,10) → ячейки 116,132,148,164,
+            // соединяющие BUS-выводы в одну сеть шины.
+            for (int y = 7; y <= 10; y++) {
+                ee.extras.pcb.PcbTopology.set(tag, 0, y * ee.extras.pcb.PcbTopology.SIZE + 4, ee.extras.pcb.PcbTopology.BUS);
             }
             // Два одинаковых имени на одной шине
             callWiring(Class.forName("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, a1, "modul");

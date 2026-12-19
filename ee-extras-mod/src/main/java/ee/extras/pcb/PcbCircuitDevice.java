@@ -1188,7 +1188,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             }
             return 0;
         }
-        return 0;
+        // Неизвестный модуль — ошибка модуля (-1), как при отсутствии привязки "strip".
+        return -1;
     }
 
     /** Чтение шинного регистра модуля по имени (без moduleIndex) — для периферии порта CC.

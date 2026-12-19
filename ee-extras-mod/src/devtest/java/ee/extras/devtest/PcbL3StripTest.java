@@ -53,29 +53,40 @@ public final class PcbL3StripTest {
         DevTest.place(level, STRIP, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
         DevTest.place(level, SUPPLY, com.george_vi.electroenergetics.CEEBlocks.CREATIVE_BATTERY.getDefaultState());
         int l3StripType = indexOfKind(PcbCircuitDevice.Kind.L3_STRIP);
+        Class<?> wiring = classFor("ee.extras.pcb.PcbWiring");
+        int definition = call(wiring, null, "component", l3StripType, 0, 5, 3, false);
         var tag = PcbTopology.create(3);
         PcbTopology.set(tag, 0, 85, PcbTopology.COMPONENT);
-        call(classFor("ee.extras.pcb.PcbTopology"), null, "setPart", tag, 0, 85,
-                call(classFor("ee.extras.pcb.PcbWiring"), null, "component", l3StripType, 0, 5, 3, false));
-        // Вывод 0 (Ш) — слева (ячейка 84), подключаем к шине L3
-        PcbTopology.set(tag, 0, 84, PcbTopology.BUS);
-        // Вывод 1 (П) — справа (ячейка 87), терминал питания
-        PcbTopology.set(tag, 0, 87, PcbTopology.TERMINAL);
-        // Вывод 2 (З) — ниже корпуса (ячейка 101), терминал земли
-        PcbTopology.set(tag, 0, 101, PcbTopology.TERMINAL);
+        call(PcbTopology.class, null, "setPart", tag, 0, 85, definition);
+        // Выводы модуля compileAll определяет через pinCell: шину — BUS, питание и землю — TRACE
+        int busPin = call(wiring, null, "pinCell", 85, definition, 0);
+        int powerPin = call(wiring, null, "pinCell", 85, definition, 1);
+        int groundPin = call(wiring, null, "pinCell", 85, definition, 2);
+        PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
+        PcbTopology.set(tag, 0, powerPin, PcbTopology.TRACE);
+        PcbTopology.set(tag, 0, groundPin, PcbTopology.TRACE);
         // Имя на шине "strip" для модуля в ячейке 85
         call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, 85, "strip");
         call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, 85);
         var stack = PcbItems.L3_BOARD.toStack();
         PcbTopology.attach(stack, tag);
         call(PcbCircuitBlockEntity.class, level.getBlockEntity(STRIP), "setBoard", stack);
-        var part = new PcbCircuitDevice.Part(PcbCircuitDevice.Kind.L3_STRIP, 0, 0, 1e9, 0, 0, 24, false, 85, l3StripType, -1);
-        List<PcbCircuitDevice.Part> parts = new ArrayList<>();
-        parts.add(part);
+        // Компиляция топологии — части валидны, привязки шины берём из результата.
+        Object compiled = call(wiring, null, "compileAll", tag);
+        Object error = call(compiled.getClass(), compiled, "error");
+        if (error != null) throw new IllegalStateException("топология не скомпилировалась: " + error);
+        @SuppressWarnings("unchecked")
+        List<PcbCircuitDevice.Part> parts = (List<PcbCircuitDevice.Part>) call(compiled.getClass(), compiled, "parts");
+        if (parts.size() != 1 || parts.get(0).kind() != PcbCircuitDevice.Kind.L3_STRIP) {
+            throw new IllegalStateException("ожидался один модуль L3_STRIP, получено " + parts);
+        }
+        // Индекс привязки шины — индекс части в circuit.parts (0), а не топологическая ячейка (85),
+        // т.к. readBusReg использует moduleIndex как индекс в массивах l3Strip (размер MAX_PARTS).
         List<Object> bus = new java.util.ArrayList<>();
-        bus.add(newPcbWiringBusBinding(85, "strip", 0));
+        bus.add(newPcbWiringBusBinding(0, "strip", 0));
         try {
-            var setter = PcbCircuitDevice.class.getDeclaredMethod("setCircuit", List.class, PcbCircuitDevice.Rating.class, int.class, List.class);
+            var setter = PcbCircuitDevice.class.getDeclaredMethod("setCircuit", List.class, PcbCircuitDevice.Rating.class,
+                    int.class, List.class);
             setter.setAccessible(true);
             setter.invoke(device(level), parts, PcbCircuitDevice.Rating.L3, 2, bus);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
