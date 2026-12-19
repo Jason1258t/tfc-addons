@@ -38,4 +38,4 @@ trap 'unlink "$PANEL_RENDER_DIR/assets/ee_extras"; rmdir "$PANEL_RENDER_DIR/asse
 mkdir "$PANEL_RENDER_DIR/assets"
 ln -s "$PWD/src/main/resources/assets/ee_extras" "$PANEL_RENDER_DIR/assets/ee_extras"
 bash "$PWD/../render-icons.sh" "$PANEL_RENDER_DIR" ee_extras:panel_duplex_switch ee_extras:wall_disconnect --out "$PWD/icons" --size 192
-echo "готово: ee-extras-$VERSION.jar → tools/ee-extras-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: ee-extras-$VERSION.jar → ./ee-extras-mod; обновите addon.json и проверьте MCP addon_check"

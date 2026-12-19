@@ -28,7 +28,7 @@ import tfc.stand.scene.Scene;
 
 /**
  * Автоматический клиентский прогон JEI, EMI/Jemi и Ponder с настоящими экранами и скриншотами, собранная машина на
- * площадке общей заготовки сцены (tools/stand-scene). На стенде — stand_submit scene=destroy-extras.
+ * площадке общей заготовки сцены (src/devtest/java/tfc/stand/scene). На стенде — stand_submit scene=destroy-extras.
  */
 public final class ClientTest {
     private final Scene scene;

@@ -12,4 +12,4 @@ rm -f ie-extras-*.jar
 cp "build/libs/ie-extras-$VERSION.jar" .
 # Иконки для сайта (icons/) — общим генератором MCP
 bash "$PWD/../render-icons.sh" "$PWD" ie_extras:analog_heater --out "$PWD/icons" --size 192
-echo "готово: ie-extras-$VERSION.jar → tools/ie-extras-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: ie-extras-$VERSION.jar → ./ie-extras-mod; обновите addon.json и проверьте MCP addon_check"

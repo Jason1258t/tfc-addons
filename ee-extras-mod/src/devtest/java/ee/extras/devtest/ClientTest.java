@@ -44,7 +44,7 @@ public final class ClientTest {
             java.nio.file.Path.of("pcb-upgrade-photos"));
     private static final boolean PCB_MOUNT_PHOTOS = java.nio.file.Files.exists(
             java.nio.file.Path.of("pcb-mount-photos"));
-    /** Сцена стенда (tools/stand-scene), если стенд её просит: тогда старая автоматика ниже не работает */
+    /** Сцена стенда (src/devtest/java/tfc/stand/scene/Scene.java), если стенд её просит: тогда старая автоматика ниже не работает */
     private static final String SCENE = Scene.requested();
     private static final boolean PCB_MODULE_PHOTOS = java.nio.file.Files.exists(java.nio.file.Path.of("pcb-module-photos")) || java.nio.file.Files.exists(java.nio.file.Path.of("pcb-contact-photos"));
     private static boolean started;
@@ -111,7 +111,7 @@ public final class ClientTest {
     public static void tick(ClientTickEvent.Post event) {
         if (PcbCreateScene.ON || PcbAcceptanceScene.ON) return;
         Minecraft mc = Minecraft.getInstance();
-        // Stand-сцена (tools/stand-scene) работает через свой EventBus (Scene.launch) — её тик не нужен
+        // Stand-сцена (src/devtest/java/tfc/stand/scene/Scene.java) работает через свой EventBus (Scene.launch) — её тик не нужен
         // Старые сцены (ON-флаги) идут через этот тик
         if (SCENE != null || IntegratedDrivesScene.ON || ElectricMachinesScene.ON || ElectricPressScene.ON || WallDisconnectScene.ON || FlywheelWireTest.ON || InsulatorAnchorScene.ON || mc.player == null || mc.getSingleplayerServer() == null) return;
         tick++;

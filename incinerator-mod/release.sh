@@ -10,4 +10,4 @@ rm -f incinerator-*.jar
 cp "build/libs/incinerator-$VERSION.jar" .
 # Иконки для сайта (icons/) — общим генератором MCP
 bash "$PWD/../render-icons.sh" "$PWD" incinerator:incinerator --out "$PWD/icons" --size 192
-echo "готово: incinerator-$VERSION.jar → tools/incinerator-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: incinerator-$VERSION.jar → ./incinerator-mod; обновите addon.json и проверьте MCP addon_check"

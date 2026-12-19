@@ -5,15 +5,19 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   # Скачивает jar-ы целевых модов из снимка пака (npm run pack:fetch в tfc-plans)
-  # и сохраняет их в кэш GitHub Actions. Требует секреты TFC_PACK_URL и TFC_PACK_TOKEN;
-  # без них пропускается — тогда сборка аддонов тоже пропускается (нет jar-ов для компиляции).
+  # и сохраняет их в кэш GitHub Actions под ключом со снимком.
   fetch-pack:
     name: Fetch pack jars
-    if: ${{ secrets.TFC_PACK_URL && secrets.TFC_PACK_TOKEN }}
     runs-on: ubuntu-latest
+    outputs:
+      cache-key: ${{ steps.snapshot.outputs.cache-key }}
     steps:
       - name: Checkout tfc-plans (скрипт pack:fetch)
         uses: actions/checkout@v4
@@ -22,28 +26,45 @@ jobs:
           path: tfc-plans
           ref: main
           fetch-depth: 1
+          submodules: recursive
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 24
+      - name: Install tfc-plans dependencies
+        run: npm ci
+        working-directory: tfc-plans
+      # Подтягиваем прошлый кэш, чтобы pack:fetch докачал только изменившиеся jar-ы.
+      - name: Restore previous pack cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/tfc-plans/pack/mods
+          key: pack-mods-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: pack-mods-${{ runner.os }}-
       - name: Fetch pack snapshot into cache
         run: npm run pack:fetch
         working-directory: tfc-plans
         env:
           TFC_PACK_URL: ${{ secrets.TFC_PACK_URL }}
           TFC_PACK_TOKEN: ${{ secrets.TFC_PACK_TOKEN }}
-      - name: Cache pack mods
-        uses: actions/cache@v4
+      - name: Read snapshot id
+        id: snapshot
+        run: |
+          ID=$(node -p "require(process.env.HOME + '/.cache/tfc-plans/pack/.tfc-fetch.json').snapshot")
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "cache-key=pack-mods-${RUNNER_OS}-${ID}-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+      - name: Save pack cache for this snapshot
+        uses: actions/cache/save@v4
         with:
           path: ~/.cache/tfc-plans/pack/mods
-          key: pack-mods-${{ runner.os }}-v1
+          key: ${{ steps.snapshot.outputs.cache-key }}
 
   # Собирает ./gradlew build для каждого аддона с build.gradle в матрице.
   # Зависит от fetch-pack: без jar-ов пака компиляция невозможна.
   build:
     name: Build ${{ matrix.addon }}
     needs: [fetch-pack]
-    if: ${{ always() && needs.fetch-pack.result == 'success' }}
+    if: ${{ needs.fetch-pack.result == 'success' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -70,7 +91,8 @@ jobs:
     steps:
       - name: Checkout tfc-addons
         uses: actions/checkout@v4
-        fetch-depth: 1
+        with:
+          fetch-depth: 1
       - name: Setup Java 21 (Temurin)
         uses: actions/setup-java@v4
         with:
@@ -83,15 +105,15 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-v1-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
-      - name: Cache pack mods
-        uses: actions/cache@v4
+      - name: Restore pack mods
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/tfc-plans/pack/mods
-          key: pack-mods-${{ runner.os }}-v1
+          key: ${{ needs.fetch-pack.outputs.cache-key }}
+          fail-on-cache-miss: true
       - name: Copy target mod jars (libs.sh)
-        run: ./libs.sh
-        env:
-          MODS: ~/.cache/tfc-plans/pack/mods
+        if: ${{ hashFiles(format('{0}/libs.sh', matrix.addon)) != '' }}
+        run: MODS="$HOME/.cache/tfc-plans/pack/mods" bash ./libs.sh
         working-directory: ${{ matrix.addon }}
       - name: Build with Gradle
         run: ./gradlew build --console=plain

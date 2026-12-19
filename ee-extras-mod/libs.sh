@@ -12,9 +12,12 @@ for j in "$MODS"/create-1.21.1-*.jar "$MODS"/electroenergetics-*.jar "$MODS"/Imm
 done
 # DESTROY=1 — кандидат Destroy и Petrolpark только для проверки химии PET в devtest.
 if [ -n "${DESTROY:-}" ]; then
-  SUPER_ROOT="$(git rev-parse --show-superproject-working-tree)"
-  MAIN_ROOT="${SUPER_ROOT%%/.claude/worktrees/*}"
-  CANDIDATES="${CANDIDATES:-$MAIN_ROOT/.cache/mcp/candidates}"
-  cp "$CANDIDATES/destroy-1.21.1-0.4.6-eligibbs.jar" "$CANDIDATES/petrolpark-1.21.1-1.5.11.jar" libs/
+  CANDIDATES_DIR="${CANDIDATES_DIR:-$HOME/.cache/mcp/candidates}"
+  for name in destroy-1.21.1-0.4.6-eligibbs.jar petrolpark-1.21.1-1.5.11.jar; do
+    for dir in "$CANDIDATES_DIR" "$MODS"; do
+      if [ -f "$dir/$name" ]; then cp "$dir/$name" libs/; break; fi
+    done
+    [ -f "libs/$name" ] || { echo "Нет кандидата: $name (CANDIDATES_DIR=$CANDIDATES_DIR, MODS=$MODS)" >&2; exit 1; }
+  done
 fi
 ls libs

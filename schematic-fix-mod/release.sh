@@ -9,4 +9,4 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 rm -f schematic-fix-*.jar
 cp "build/libs/schematic-fix-$VERSION.jar" .
-echo "готово: schematic-fix-$VERSION.jar → tools/schematic-fix-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: schematic-fix-$VERSION.jar → ./schematic-fix-mod; обновите addon.json и проверьте MCP addon_check"

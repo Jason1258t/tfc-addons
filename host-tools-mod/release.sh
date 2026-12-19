@@ -8,4 +8,4 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 rm -f host-tools-*.jar
 cp "build/libs/host-tools-$VERSION.jar" .
-echo "готово: host-tools-$VERSION.jar → tools/host-tools-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: host-tools-$VERSION.jar → ./host-tools-mod; обновите addon.json и проверьте MCP addon_check"
