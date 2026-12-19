@@ -7,22 +7,23 @@
 Скачать готовые jar и почитать про каждый аддон — на сайте: https://tfc-plans-fd2c.web.app/addons. Программа `tfc`
 ставит их сама (`tfc pull addons`).
 
-## Автономная работа (без обязательного tfc-plans как суперпроекта)
+## Самостоятельный репозиторий
 
-Репозиторий теперь может работать как самостоятельный клон — не только как папка `tools/` (git submodule) сайта
-[tfc-plans](https://github.com/Jason1258t/tfc-plans). При работе подмодулем в tfc-plans всё продолжает работать
-(обратная совместимость, см. раздел ниже).
+Репозиторий живёт отдельно от сайта [tfc-plans](https://github.com/Jason1258t/tfc-plans): не нужен суперпроект и
+папка `tools/`. Сайт и инструменты подключают не исходники модов, а **каталог карточек и иконок** из GitHub Release
+(`catalog-YYYY.MM.DD`: `addons-catalog.tar.gz` со `addon.json` и `icons/`, `catalog.json` со ссылками и sha256
+проверенных jar, `SHA256SUMS`). Текущие версии jar лежат на сервере сборки и сайте.
 
-Быстрый старт для автономного клона:
+Быстрый старт для самостоятельного клона:
 
 1. Склонируйте репозиторий:
    ```
-   git clone <url-репозитория> tfc-addons
+   git clone https://github.com/Jason1258t/tfc-addons.git
    cd tfc-addons
    ```
-2. Выставьте Java 21:
+2. Выставьте Java 21 (на macOS JDK лежит в `Contents/Home`):
    ```
-   export JAVA_HOME="$HOME/.gradle/local-tools/jdk21"
+   export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"   # Linux: .../jdk21
    export PATH="$JAVA_HOME/bin:$PATH"
    ```
 3. В папке аддона скопируйте jar целевых модов и соберите:
@@ -30,19 +31,23 @@
    MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain
    ```
    (`MODS` — папка с jar целевых модов; по умолчанию `$HOME/.cache/tfc-plans/pack/mods`, также читаются
-   `TFC_MODS_DIR` и `TFC_PACK_CACHE`. Подробнее — INSTALL.md.)
-4. Рендер иконок сайта:
+   `TFC_MODS_DIR` и `TFC_PACK_CACHE`. Jar берутся из кеша снимка пака; кандидаты — из кеша MCP или снимка.)
+4. Рендер иконок сайта установленной командой `tfc`:
    ```
-   bash ../render-icons.sh <папка аддона> <id…> --out <папка>
+   TFC_SCRIPTS_DIR=/путь/к/tfc-scripts bash ./render-icons.sh <папка аддона> <id…> --out <папка>
    ```
-   через `TFC_CLI` (абсолютный путь к `cli/tfc.mjs`) или `tfc` в PATH; `TFC_SCRIPTS_DIR` — путь к установленному
-   `tfc-scripts`. Подробнее — INSTALL.md.
+   `render-icons.sh` запускает `TFC_CLI` (абсолютный путь к `tfc.mjs`) или `tfc` из PATH; для `render` установленной
+   программы нужен `TFC_SCRIPTS_DIR` — клон [tfc-scripts](https://github.com/Jason1258t/tfc-scripts) с
+   зависимостями (`npm ci`). Подробнее — INSTALL.md; переход со старой композиции — MIGRATION.md.
 
-## Как раньше (подмодуль tools/ в tfc-plans)
+## Выпуск каталога для сайта
 
-Репозиторий по-прежнему подключён к сайту tfc-plans как папка `tools/` (git submodule): сборка, проверка и выпуск —
-по [docs/addons.md](https://github.com/Jason1258t/tfc-plans/blob/main/docs/addons.md) оттуда. История до выделения
-в отдельный репозиторий сохранена. `release.sh`, рендер иконок через `render-icons.sh` и проверки MCP
-(`resources_check`, `addon_check`) работают в обеих композициях.
+```
+node scripts/catalog-release.mjs --tag catalog-YYYY.MM.DD --out dist
+gh release create catalog-YYYY.MM.DD dist/addons-catalog.tar.gz dist/SHA256SUMS --title "Каталог аддонов …"
+```
 
-Jars целевых модов не коммитятся: каждая версия на сервере пака, текущая — по `sha256` из `addon.json`.
+Скрипт берёт все `*/addon.json` и `icons/`, сверяет jar по `sha256` карточки с сервером сборки (или сайтом),
+кладёт в `catalog.json` только проверенные ссылки и считает `SHA256SUMS`. Исходники модов в каталог не попадают.
+
+Jar целевых модов не коммитятся: каждая версия на сервере пака, текущая — по `sha256` из `addon.json`.

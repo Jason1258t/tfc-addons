@@ -13,6 +13,11 @@ done
 # DESTROY=1 — кандидат Destroy и Petrolpark только для проверки химии PET в devtest.
 if [ -n "${DESTROY:-}" ]; then
   CANDIDATES_DIR="${CANDIDATES_DIR:-$HOME/.cache/mcp/candidates}"
-  cp "$CANDIDATES_DIR/destroy-1.21.1-0.4.6-eligibbs.jar" "$CANDIDATES_DIR/petrolpark-1.21.1-1.5.11.jar" libs/
+  for name in destroy-1.21.1-0.4.6-eligibbs.jar petrolpark-1.21.1-1.5.11.jar; do
+    for dir in "$CANDIDATES_DIR" "$MODS"; do
+      if [ -f "$dir/$name" ]; then cp "$dir/$name" libs/; break; fi
+    done
+    [ -f "libs/$name" ] || { echo "Нет кандидата: $name (CANDIDATES_DIR=$CANDIDATES_DIR, MODS=$MODS)" >&2; exit 1; }
+  done
 fi
 ls libs

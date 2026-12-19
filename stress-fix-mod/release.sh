@@ -9,4 +9,4 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 rm -f stress-fix-*.jar
 cp "build/libs/stress-fix-$VERSION.jar" .
-echo "готово: stress-fix-$VERSION.jar → tools/stress-fix-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: stress-fix-$VERSION.jar → ./stress-fix-mod; обновите addon.json и проверьте MCP addon_check"

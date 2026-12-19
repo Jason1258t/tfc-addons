@@ -9,4 +9,4 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 rm -f debug-tools-*.jar
 cp "build/libs/debug-tools-$VERSION.jar" .
-echo "готово: debug-tools-$VERSION.jar → tools/debug-tools-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: debug-tools-$VERSION.jar → ./debug-tools-mod; обновите addon.json и проверьте MCP addon_check"

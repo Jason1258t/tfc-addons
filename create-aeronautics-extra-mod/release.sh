@@ -14,4 +14,4 @@ rm -f create-aeronautics-extra-*.jar
 cp "build/libs/create-aeronautics-extra-$VERSION.jar" .
 # Иконки для сайта (icons/) — общим генератором MCP (как у EE Extras)
 bash "$PWD/../render-icons.sh" "$PWD" create_aeronautics_extra:onboard_computer create_aeronautics_extra:generator_module create_aeronautics_extra:battery_module create_aeronautics_extra:transport_engine create_aeronautics_extra:fuel_pump create_aeronautics_extra:fuel_port create_aeronautics_extra:fuel_hose --out "$PWD/icons" --size 192
-echo "готово: create-aeronautics-extra-$VERSION.jar → tools/create-aeronautics-extra-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: create-aeronautics-extra-$VERSION.jar → ./create-aeronautics-extra-mod; обновите addon.json и проверьте MCP addon_check"

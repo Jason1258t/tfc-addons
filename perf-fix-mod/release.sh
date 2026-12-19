@@ -9,4 +9,4 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
 rm -f perf-fix-*.jar
 cp "build/libs/perf-fix-$VERSION.jar" .
-echo "готово: perf-fix-$VERSION.jar → tools/perf-fix-mod; обновите addon.json и проверьте MCP addon_check"
+echo "готово: perf-fix-$VERSION.jar → ./perf-fix-mod; обновите addon.json и проверьте MCP addon_check"

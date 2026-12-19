@@ -4,9 +4,17 @@ set -euo pipefail
 cd "$(dirname "$0")"
 MODS="${MODS:-${TFC_MODS_DIR:-${TFC_PACK_CACHE:-$HOME/.cache/tfc-plans/pack}/mods}}"
 CANDIDATES_DIR="${CANDIDATES_DIR:-$HOME/.cache/mcp/candidates}"
-DESTROY_JAR="${DESTROY_JAR:-$CANDIDATES_DIR/destroy-1.21.1-0.4.6-eligibbs.jar}"
+# Кандидаты лежат в кеше MCP или (если их уже нет отдельно) в снимке пака; хеши ниже всё равно сверяются.
+pick_jar() {
+  if [ -n "${2:-}" ]; then echo "$2"; return; fi
+  for dir in "$CANDIDATES_DIR" "$MODS"; do
+    [ -f "$dir/$1" ] && { echo "$dir/$1"; return; }
+  done
+  echo "$CANDIDATES_DIR/$1"
+}
+DESTROY_JAR="$(pick_jar destroy-1.21.1-0.4.6-eligibbs.jar "${DESTROY_JAR:-}")"
 IE_EXTRAS_JAR="${IE_EXTRAS_JAR:-$MODS/ie-extras-1.2.0.jar}"
-PETROLPARK_JAR="${PETROLPARK_JAR:-$CANDIDATES_DIR/petrolpark-1.21.1-1.5.11.jar}"
+PETROLPARK_JAR="$(pick_jar petrolpark-1.21.1-1.5.11.jar "${PETROLPARK_JAR:-}")"
 # В снимке пака JEI старше минимально поддерживаемого Petrolpark 1.5.11; на клиентском стенде та же 19.55, что в обновлении сборки.
 JEI_VERSION="19.55.0.431"
 JEI_JAR="$PWD/client-libs/jei-1.21.1-neoforge-$JEI_VERSION.jar"

@@ -7,7 +7,7 @@
 ## 1. Клонирование
 
 ```
-git clone <url-репозитория tfc-addons> tfc-addons
+git clone https://github.com/Jason1258t/tfc-addons.git tfc-addons
 cd tfc-addons
 ```
 
@@ -15,19 +15,19 @@ cd tfc-addons
 
 Сборка требует Java 21 (Adoptium / Temurin или аналогичная сборка).
 
-В этом репозитории ожидается JDK в:
-```
-$HOME/.gradle/local-tools/jdk21
-```
-
-Задайте `JAVA_HOME` (добавьте в `~/.bashrc` / `~/.zshrc`):
+В этом окружении JDK лежит в `$HOME/.gradle/local-tools/jdk21` (на macOS исполняемые файлы внутри
+`Contents/Home`). Задайте `JAVA_HOME` (добавьте в `~/.bashrc` / `~/.zshrc`):
 
 ```
-export JAVA_HOME="$HOME/.gradle/local-tools/jdk21"
+# macOS:
+export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
+# Linux (если JDK в корне папки):
+# export JAVA_HOME="$HOME/.gradle/local-tools/jdk21"
 export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
 Проверка:
+
 ```
 java -version
 # openjdk version "21.x.x" ...
@@ -43,7 +43,11 @@ Jar целевых модов пака не коммитятся и не ска�
 3. `TFC_PACK_CACHE=<корень кэша>` (jar ищутся в `$TFC_PACK_CACHE/mods`);
 4. по умолчанию: `$HOME/.cache/tfc-plans/pack/mods` (кэш снимка пака, `npm run pack:fetch` в tfc-plans).
 
+Кандидаты Destroy/Petrolpark берутся из `CANDIDATES_DIR` (по умолчанию `$HOME/.cache/mcp/candidates`), а если их там
+нет — из того же `MODS` (снимок пака); sha256 всё равно сверяется.
+
 Пример:
+
 ```
 MODS=~/.cache/tfc-plans/pack/mods ./libs.sh
 ```
@@ -60,8 +64,9 @@ MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain
 `./gradlew build` компилирует основной код, devtest-тесты и ресурсы, затем собирает jar в `build/libs/`.
 
 Совместная сборка всех аддонов (как в CI, `.github/workflows/ci.yml`):
+
 ```
-for d in */; do (cd "$d" && MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain) || exit 1; done
+for d in */; do (cd "$d" && [ -f build.gradle ] && MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain) || exit 1; done
 ```
 
 ## 5. Проверки через MCP
@@ -72,7 +77,24 @@ for d in */; do (cd "$d" && MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gra
   (игроки видят русский).
 - Финальная проверка — `addon_check` (MCP).
 
-## 6. Готовый jar
+## 6. Иконки
 
-Результат — `build/libs/<имя>-<версия>.jar` рядом с исходниками аддона. Jar не коммитьте: каждая версия на сервере
-пака, текущая — по `sha256` из `addon.json`; выпуск — по навыку `addon-release`.
+`render-icons.sh` вызывает установленную команду `tfc render` (или `TFC_CLI` — абсолютный путь к `tfc.mjs`). Для
+`render` установленной `tfc` задайте `TFC_SCRIPTS_DIR` — абсолютный путь к клону
+[tfc-scripts](https://github.com/Jason1258t/tfc-scripts) с установленными зависимостями (`npm ci`):
+
+```
+TFC_SCRIPTS_DIR=/путь/к/tfc-scripts bash ./render-icons.sh ./ee-extras-mod ee_extras:belt_motor --out ./ee-extras-mod/icons --size 192
+```
+
+## 7. Готовый jar и каталог для сайта
+
+Результат сборки — `build/libs/<имя>-<версия>.jar` рядом с исходниками аддона. Jar не коммитьте: каждая версия на
+сервере пака, текущая — по `sha256` из `addon.json`; выпуск — по навыку `addon-release`.
+
+Каталог для сайта без исходников модов (карточки + иконки, проверенные ссылки на jar):
+
+```
+node scripts/catalog-release.mjs --tag catalog-YYYY.MM.DD --out dist
+gh release create catalog-YYYY.MM.DD dist/addons-catalog.tar.gz dist/SHA256SUMS
+```
