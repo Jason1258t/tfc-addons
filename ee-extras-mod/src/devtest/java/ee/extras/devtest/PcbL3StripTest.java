@@ -53,27 +53,41 @@ public final class PcbL3StripTest {
         DevTest.place(level, STRIP, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
         DevTest.place(level, SUPPLY, com.george_vi.electroenergetics.CEEBlocks.CREATIVE_BATTERY.getDefaultState());
         int l3StripType = indexOfKind(PcbCircuitDevice.Kind.L3_STRIP);
-        var tag = PcbTopology.create(3);
+        Class<?> wiring = classFor("ee.extras.pcb.PcbWiring");
+        int definition = call(wiring, null, "component", l3StripType, 0, 5, 3, false);
+        CompoundTag tag = PcbTopology.create(3);
         PcbTopology.set(tag, 0, 85, PcbTopology.COMPONENT);
-        call(classFor("ee.extras.pcb.PcbTopology"), null, "setPart", tag, 0, 85,
-                call(classFor("ee.extras.pcb.PcbWiring"), null, "component", l3StripType, 0, 5, 3, false));
-        // Вывод 0 (Ш) — слева (ячейка 84), подключаем к шине L3
-        PcbTopology.set(tag, 0, 84, PcbTopology.BUS);
-        // Вывод 1 (П) — справа (ячейка 87), терминал питания
-        PcbTopology.set(tag, 0, 87, PcbTopology.TERMINAL);
-        // Вывод 2 (З) — ниже корпуса (ячейка 101), терминал земли
-        PcbTopology.set(tag, 0, 101, PcbTopology.TERMINAL);
+        call(PcbTopology.class, null, "setPart", tag, 0, 85, definition);
+        // Выводы модуля compileAll определяет через pinCell: шину нужно явно пометить BUS,
+        // питание и землю — любой проводящей ячейкой (TRACE). Ячейки вне bounding box модуля,
+        // поэтому PcbFootprint.validate их не проверяет.
+        int busPin = call(wiring, null, "pinCell", 85, definition, 0);
+        int powerPin = call(wiring, null, "pinCell", 85, definition, 1);
+        int groundPin = call(wiring, null, "pinCell", 85, definition, 2);
+        PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
+        PcbTopology.set(tag, 0, powerPin, PcbTopology.TRACE);
+        PcbTopology.set(tag, 0, groundPin, PcbTopology.TRACE);
         // Имя на шине "strip" для модуля в ячейке 85
         call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, 85, "strip");
         call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, 85);
         var stack = PcbItems.L3_BOARD.toStack();
         PcbTopology.attach(stack, tag);
         call(PcbCircuitBlockEntity.class, level.getBlockEntity(STRIP), "setBoard", stack);
-        var part = new PcbCircuitDevice.Part(PcbCircuitDevice.Kind.L3_STRIP, 0, 0, 1e9, 0, 0, 24, false, 85, l3StripType, -1);
-        List<PcbCircuitDevice.Part> parts = new ArrayList<>();
-        parts.add(part);
+
+        // Компиляция топологии — берём parts из результата compileAll, как в PcbL3KnobTest.
+        Object compiled = call(wiring, null, "compileAll", tag);
+        Object error = call(compiled.getClass(), compiled, "error");
+        if (error != null) throw new IllegalStateException("топология не скомпилировалась: " + error);
+        @SuppressWarnings("unchecked")
+        List<PcbCircuitDevice.Part> parts = (List<PcbCircuitDevice.Part>) call(compiled.getClass(), compiled, "parts");
+        if (parts.size() != 1 || parts.get(0).kind() != PcbCircuitDevice.Kind.L3_STRIP) {
+            throw new IllegalStateException("ожидался один модуль L3_STRIP, получено " + parts);
+        }
+        // Bus с moduleIndex=0 (индекс части в circuit.parts), а не 85 (топологический индекс).
+        // readBusReg использует moduleIndex как индекс в positions (размер 64),
+        // поэтому moduleIndex=85 ≥ positions.length приводит к ошибке.
         List<Object> bus = new java.util.ArrayList<>();
-        bus.add(newPcbWiringBusBinding(85, "strip", 0));
+        bus.add(newPcbWiringBusBinding(0, "strip", 0));
         try {
             var setter = PcbCircuitDevice.class.getDeclaredMethod("setCircuit", List.class, PcbCircuitDevice.Rating.class, int.class, List.class);
             setter.setAccessible(true);
@@ -104,7 +118,7 @@ public final class PcbL3StripTest {
         try {
             var write = PcbCircuitDevice.class.getDeclaredMethod("writeBusReg", int.class, String.class, String.class, int.class, int.class);
             write.setAccessible(true);
-            write.invoke(dev, 85, "strip", null, section, value);
+            write.invoke(dev, 0, "strip", null, section, value);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         source.sendSuccess(() -> Component.literal("strip[" + section + "] = " + value), false);
         return 1;
@@ -116,7 +130,7 @@ public final class PcbL3StripTest {
         try {
             var read = PcbCircuitDevice.class.getDeclaredMethod("readBusReg", int.class, String.class, String.class, int.class);
             read.setAccessible(true);
-            int actual = (int) read.invoke(dev, 85, "strip", null, section);
+            int actual = (int) read.invoke(dev, 0, "strip", null, section);
             if (actual != expected) throw new IllegalStateException("strip[" + section + "] = " + actual + ", ожидалось " + expected);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         source.sendSuccess(() -> Component.literal("strip[" + section + "] = " + expected + " — подтверждено"), false);
@@ -129,7 +143,7 @@ public final class PcbL3StripTest {
         try {
             var read = PcbCircuitDevice.class.getDeclaredMethod("readBusReg", int.class, String.class, String.class, int.class);
             read.setAccessible(true);
-            int actual = (int) read.invoke(dev, 85, "strip", null, 5);
+            int actual = (int) read.invoke(dev, 0, "strip", null, 5);
             if (actual != -2) throw new IllegalStateException("strip[5] = " + actual + ", ожидалась ошибка адреса -2");
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         source.sendSuccess(() -> Component.literal("strip[5] — ошибка адреса за пределами 0..4 — подтверждена"), false);
@@ -142,7 +156,7 @@ public final class PcbL3StripTest {
         try {
             var read = PcbCircuitDevice.class.getDeclaredMethod("readBusReg", int.class, String.class, String.class, int.class);
             read.setAccessible(true);
-            int actual = (int) read.invoke(dev, 85, "nope", null, 0);
+            int actual = (int) read.invoke(dev, 0, "nope", null, 0);
             if (actual != -1) throw new IllegalStateException("readBusReg(nope) = " + actual + ", ожидалась ошибка модуля -1");
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         source.sendSuccess(() -> Component.literal("неверное имя модуля — ошибка — подтверждена"), false);

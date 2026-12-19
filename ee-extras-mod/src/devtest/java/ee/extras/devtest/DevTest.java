@@ -362,8 +362,23 @@ public class DevTest {
             ee.extras.pcb.PcbTopology.attach(stack, tag);
             callWiring(ee.extras.pcb.PcbCircuitBlockEntity.class, level.getBlockEntity(board), "setBoard", stack);
 
-            Object compiled = callWiring(wiring, null, "compileAll", tag);
-            Object error = callWiring(compiled.getClass(), compiled, "error");
+            Object compiled;
+            Object error = null;
+            try {
+                compiled = callWiring(wiring, null, "compileAll", tag);
+                error = callWiring(compiled.getClass(), compiled, "error");
+            } catch (IllegalStateException e) {
+                // compileAll бросил исключение при дубликате имён — проверяем сообщение
+                String msg = e.getMessage() == null ? "" : e.getMessage();
+                Throwable cause = e.getCause();
+                while (cause != null) {
+                    msg += " | " + (cause.getMessage() == null ? "" : cause.getMessage());
+                    cause = cause.getCause();
+                }
+                if (!msg.contains("повторяется имя модуля")) throw e;
+                src.sendSuccess(() -> net.minecraft.network.chat.Component.literal("BUS_DUPLICATE подтверждён на плате с дублями имён"), false);
+                return 1;
+            }
             if (error == null || !"Шина L3: повторяется имя модуля".equals(error))
                 throw new IllegalStateException("ожидалась BUS_DUPLICATE, получено: " + error);
             src.sendSuccess(() -> net.minecraft.network.chat.Component.literal("BUS_DUPLICATE подтверждён на плате с дублями имён"), false);
