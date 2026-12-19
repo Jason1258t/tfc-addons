@@ -23,11 +23,9 @@ workflow and skills (`addon-dev`, `addon-release`) — in that repo: `AGENTS.md`
 - Site card — `addon.json`, site page — guide `addon-<mod>` (MCP `guide_get`/`guide_put`); release steps — skill
   `addon-release`, final check — MCP `addon_check`.
 - Icons for the site use `tfc render <addon folder> <ids…> --out <folder>`. `render-icons.sh` uses an explicit
-  `TFC_CLI` (absolute path to `cli/tfc.mjs`) first, then detects its Git superproject and runs that composition's
-  source CLI through Node without extra settings. For a separate addon checkout it falls back to `tfc` from PATH;
-  set `TFC_SCRIPTS_DIR` to the absolute path of the installed `tfc-scripts` checkout (the `scripts/` submodule of
-  tfc-plans, with dependencies installed by `npm ci` in the composition root). The addon checkout has no required
-  parent directory; release scripts pass absolute resource and output paths.
+  `TFC_CLI` (absolute path to `tfc.mjs`) first, then `tfc` from PATH; the installed command takes the generator from
+  `TFC_SCRIPTS_DIR` — the absolute path of a `tfc-scripts` checkout with dependencies installed. The addon checkout
+  has no required parent directory; release scripts pass absolute resource and output paths.
 - Jars are not in git (`*/*.jar`): every version is on the pack server, the current one is found by `sha256` from
   `addon.json`.
 - Nothing can be checked in game: report what the dev server verified. Don't append a routine «в игре не проверялось»
