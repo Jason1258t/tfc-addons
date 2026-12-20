@@ -3145,6 +3145,12 @@
           "expect": [
             "PCB_L3_COMPILED_STRIP_PASS: индекс=1, секции=317/611, адрес 5=-2"
           ]
+        },
+        {
+          "name": "assert-editor",
+          "kind": "client",
+          "scene": "pcb-names-editor",
+          "timeout": 540
         }
       ]
     },
