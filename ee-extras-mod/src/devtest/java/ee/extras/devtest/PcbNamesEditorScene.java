@@ -73,6 +73,44 @@ final class PcbNamesEditorScene {
             pick(screen.cellScreenX(5), screen.cellScreenY(5));
         });
         scene.until("выбран первый модуль", 100, () -> selectedName("modul"));
+        scene.client("проверить синхронизированную схему", () -> {
+            var menu = editorScreen().getMenu();
+            var snapshot = (net.minecraft.nbt.CompoundTag) field(menu, "clientTopology");
+            var chunk = menu.editor() == null ? null : menu.editor().topology();
+            scene.note("L3 rename preflight: synchronizedVersion="
+                    + (snapshot == null ? "missing" : snapshot.getInt("Version"))
+                    + ", synchronizedName=" + moduleName(snapshot, 85)
+                    + ", chunkVersion=" + (chunk == null ? "missing" : chunk.getInt("Version"))
+                    + ", chunkName=" + moduleName(chunk, 85));
+            scene.require("получен снимок с выбранным модулем", "modul".equals(moduleName(snapshot, 85)));
+        });
+        var rejectedStaleVersion = new java.util.concurrent.atomic.AtomicBoolean();
+        scene.server("устаревшая версия на сервере защищена", context -> {
+            var menu = (ee.extras.pcb.PcbEditorMenu) context.player().containerMenu;
+            var topology = menu.editor().topology();
+            int version = topology.getInt("Version");
+            try {
+                var definition = menu.getClass().getDeclaredMethod("selectedDefinition");
+                var instance = menu.getClass().getDeclaredMethod("instanceId");
+                var apply = menu.getClass().getDeclaredMethod("applyModuleName",
+                        ee.extras.pcb.PcbEditorPackets.ModuleName.class);
+                definition.setAccessible(true);
+                instance.setAccessible(true);
+                apply.setAccessible(true);
+                var packet = new ee.extras.pcb.PcbEditorPackets.ModuleName(
+                        menu.containerId, 85, (int) definition.invoke(menu), (long) instance.invoke(menu), "nevercommit");
+                topology.putInt("Version", version + 1);
+                boolean applied = (boolean) apply.invoke(menu, packet);
+                rejectedStaleVersion.set(!applied && "modul".equals(moduleName(topology, 85))
+                        && "modul".equals(moduleName(menu.editor().topology(), 85)));
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException(error);
+            } finally {
+                topology.putInt("Version", version);
+            }
+        });
+        scene.client("устаревшая версия не меняет имя", () ->
+                scene.require("запись с неподдерживаемой версией отклонена", rejectedStaleVersion.get()));
         scene.shot("module-1-selected");
         scene.client("ввести имя mymodule", () -> {
             var screen = net.minecraft.client.Minecraft.getInstance().screen;
@@ -84,10 +122,14 @@ final class PcbNamesEditorScene {
         scene.client("применить имя (Enter)", () -> key(java.awt.event.KeyEvent.VK_ENTER));
         scene.ticks(20);
         scene.shot("name-assigned");
-        scene.server("имя применено на плате", context -> {
+        var firstServerName = new java.util.concurrent.atomic.AtomicReference<String>();
+        scene.server("прочитать сохранённое имя первого модуля", context -> {
             var table = (ee.extras.pcb.PcbEditorBlockEntity) context.level().getBlockEntity(editor);
-            String name = table.topology().getCompound("ModuleBusNames").getString("85");
-            scene.check("имя модуля на шине = mymodule", "mymodule".equals(name));
+            firstServerName.set(moduleName(table.topology(), 85));
+        });
+        scene.client("имя применено на плате", () -> {
+            scene.note("L3 rename result: authoritative name=" + firstServerName.get());
+            scene.require("имя модуля на шине = mymodule", "mymodule".equals(firstServerName.get()));
         });
         scene.client("очистить имя", () -> {
             var screen = net.minecraft.client.Minecraft.getInstance().screen;
@@ -99,10 +141,10 @@ final class PcbNamesEditorScene {
         scene.client("применить пустое (Enter)", () -> key(java.awt.event.KeyEvent.VK_ENTER));
         scene.ticks(20);
         scene.shot("name-removed");
-        scene.server("имя удалено с платы", context -> {
+        scene.server("сброшено к имени модуля по умолчанию", context -> {
             var table = (ee.extras.pcb.PcbEditorBlockEntity) context.level().getBlockEntity(editor);
             String name = table.topology().getCompound("ModuleBusNames").getString("85");
-            scene.check("имя модуля пустое", name.isEmpty());
+            scene.check("имя модуля по умолчанию = knob1", "knob1".equals(name));
         });
         scene.client("ввести недопустимое 1module", () -> {
             var screen = net.minecraft.client.Minecraft.getInstance().screen;
@@ -118,7 +160,7 @@ final class PcbNamesEditorScene {
         scene.server("недопустимое имя не принято", context -> {
             var table = (ee.extras.pcb.PcbEditorBlockEntity) context.level().getBlockEntity(editor);
             String name = table.topology().getCompound("ModuleBusNames").getString("85");
-            scene.check("имя осталось пустым (NAME_ERROR)", name.isEmpty());
+            scene.check("имя knob1 сохранено (NAME_ERROR)", "knob1".equals(name));
         });
         scene.client("вернуть имя mymodule первому модулю", () -> {
             enterName("mymodule");
@@ -154,6 +196,11 @@ final class PcbNamesEditorScene {
 
     private static ee.extras.pcb.PcbEditorScreen editorScreen() {
         return (ee.extras.pcb.PcbEditorScreen) net.minecraft.client.Minecraft.getInstance().screen;
+    }
+
+    private static String moduleName(net.minecraft.nbt.CompoundTag topology, int anchor) {
+        return topology == null ? "missing"
+                : topology.getCompound("ModuleBusNames").getString(Integer.toString(anchor));
     }
 
     private static boolean selectedName(String expected) {

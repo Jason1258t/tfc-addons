@@ -218,6 +218,20 @@ public class PcbEditorMenu extends AbstractContainerMenu {
     }
 
     boolean applyModuleName(PcbEditorPackets.ModuleName packet) {
+        if (player.level().isClientSide) {
+            // The screen reads the menu snapshot; the chunk block entity can be absent or stale.
+            // Predict only on a copy of that snapshot. The server independently validates and persists.
+            if (clientTopology == null) return false;
+            CompoundTag next = clientTopology.copy();
+            if (!validateModuleName(packet, next)) return false;
+            int index = layer() * PcbTopology.CELLS + selected();
+            String name = packet.name().trim();
+            PcbModuleBusNames.put(next, index, name);
+            if (name.isEmpty()) PcbModuleBusNames.ensure(next, index);
+            clientTopology = next;
+            status.set(0);
+            return true;
+        }
         if (editor == null) return false;
         var before = beginEdit();
         boolean applied = applyModuleNameInternal(packet);
@@ -226,21 +240,29 @@ public class PcbEditorMenu extends AbstractContainerMenu {
     }
 
     private boolean applyModuleNameInternal(PcbEditorPackets.ModuleName packet) {
-        if (editor == null || packet.container() != containerId || packet.anchor() != selected()
-                || packet.definition() != selectedDefinition() || packet.instance() != instanceId()
-                || editor.topology().getInt("Version") != PcbTopology.VERSION) return false;
+        if (editor == null || !validateModuleName(packet, editor.topology())) return false;
         int index = layer() * PcbTopology.CELLS + selected();
-        int[] definitions = editor.topology().getIntArray(PcbWiring.KEY);
-        if (index < 0 || index >= definitions.length || definitions[index] != packet.definition()) return false;
-        int busPin = PcbModules.get(packet.definition()).busPin();
-        if (busPin < 0) return false;
+        if (!editor.renameModuleBus(index, packet.name().trim())) {
+            status.set(statusCode(PcbFootprint.ERROR));
+            return false;
+        }
+        status.set(0);
+        return true;
+    }
+
+    private boolean validateModuleName(PcbEditorPackets.ModuleName packet, CompoundTag snapshot) {
+        if (packet.container() != containerId || packet.anchor() != selected()
+                || packet.definition() != selectedDefinition() || packet.instance() != instanceId()
+                || snapshot.getInt("Version") != PcbTopology.VERSION) return false;
+        int index = layer() * PcbTopology.CELLS + selected();
+        int[] definitions = snapshot.getIntArray(PcbWiring.KEY);
+        if (selected() < 0 || index < 0 || index >= definitions.length || definitions[index] != packet.definition()) return false;
+        if (PcbModules.get(packet.definition()).busPin() < 0) return false;
         String name = packet.name().trim();
         if (!name.isEmpty()) {
             if (!PcbModuleBusNames.valid(name)) { status.set(statusCode(NAME_ERROR)); return false; }
-            if (PcbWiring.busNameTaken(editor.topology(), index, name)) { status.set(statusCode(PcbWiring.BUS_DUPLICATE)); return false; }
+            if (PcbWiring.busNameTaken(snapshot, index, name)) { status.set(statusCode(PcbWiring.BUS_DUPLICATE)); return false; }
         }
-        if (!editor.renameModuleBus(index, name)) { status.set(statusCode(PcbFootprint.ERROR)); return false; }
-        status.set(0);
         return true;
     }
 
