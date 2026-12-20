@@ -355,7 +355,7 @@ public class DevTest {
     }
 
     /** Два модуля стоят рядом, их BUS-пины соединены дорожкой под корпусами. */
-    private static CompoundTag duplicateNameTopology(Class<?> wiring, String secondName) throws ClassNotFoundException {
+    static CompoundTag duplicateNameTopology(Class<?> wiring, String secondName) throws ClassNotFoundException {
         var topology = ee.extras.pcb.PcbTopology.class;
         int size = ee.extras.pcb.PcbTopology.SIZE;
         int[] anchors = {5 * size + 5, 5 * size + 10};

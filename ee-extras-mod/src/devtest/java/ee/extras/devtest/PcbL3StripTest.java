@@ -47,7 +47,7 @@ public final class PcbL3StripTest {
         return com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level).getDevice(STRIP, PcbCircuitDevice.class);
     }
 
-    /** Проверяет подписанную компилятором шину на настоящем устройстве без подмены BusBinding. */
+    /** Проверяет привязку штатного компилятора на настоящем устройстве без её подмены. */
     private static int verifyCompiled(CommandSourceStack source) {
         var level = source.getLevel();
         DevTest.place(level, STRIP, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
