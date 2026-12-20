@@ -3155,7 +3155,7 @@
         {
           "name": "build",
           "kind": "server",
-          "levelType": "minecraft:flat",
+          "levelType": "tfc:overworld",
           "cmd": [
             "gamerule spawnChunkRadius 0",
             "setworldspawn 4096 100 4096",
