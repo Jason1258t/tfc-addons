@@ -3127,13 +3127,62 @@
         }
       ]
     },
+    "pcb-l3-recovery-compiled-strip": {
+      "note": "#1039: регистры полосы через реальную скомпилированную привязку L3 в отдельном мире",
+      "steps": [
+        {
+          "name": "assert-strip",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "timeout": 420,
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "forceload add 16 16 47 47",
+            "sleep 5",
+            "pcbl3strip verify-compiled"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_L3_COMPILED_STRIP_PASS: индекс=1, секции=317/611, адрес 5=-2"
+          ]
+        },
+        {
+          "name": "assert-editor",
+          "kind": "client",
+          "scene": "pcb-names-editor",
+          "timeout": 540
+        }
+      ]
+    },
+    "pcb-l3-recovery-duplicate-only": {
+      "note": "#1039: ограниченная серверная приёмка дубликатов L3; клиентская сцена проверяется отдельно",
+      "steps": [
+        {
+          "name": "assert-duplicate",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "timeout": 420,
+          "cmd": [
+            "gamerule spawnChunkRadius 0",
+            "setworldspawn 4096 100 4096",
+            "forceload add 4080 4080 4111 4111",
+            "sleep 5",
+            "pcbl3names build-dup"
+          ],
+          "failFast": true,
+          "expect": [
+            "BUS_DUPLICATE подтверждён на плате с дублями имён"
+          ]
+        }
+      ]
+    },
     "pcb-l3-duplicate-names": {
       "note": "плата с двумя одинаковыми именами на шине L3 → BUS_DUPLICATE на сервере, затем сцена редактора имён на сохранённом мире",
       "steps": [
         {
           "name": "build",
           "kind": "server",
-          "levelType": "minecraft:flat",
+          "levelType": "tfc:overworld",
           "cmd": [
             "gamerule spawnChunkRadius 0",
             "setworldspawn 4096 100 4096",

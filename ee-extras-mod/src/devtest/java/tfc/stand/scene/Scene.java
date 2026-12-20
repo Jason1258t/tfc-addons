@@ -403,6 +403,12 @@ public final class Scene {
         System.out.println("SCENE " + (ok ? "OK " : "FAIL ") + what);
     }
 
+    /** Остановить сцену после первого критического отказа; вызвать на клиентском шаге. */
+    public void require(String what, boolean ok) {
+        check(what, ok);
+        if (!ok) finish();
+    }
+
     public void note(String what) {
         System.out.println("SCENE NOTE " + what);
     }

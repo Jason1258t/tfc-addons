@@ -26,6 +26,7 @@ public final class PcbL3StripTest {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("pcbl3strip").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("build").executes(c -> build(c.getSource())))
+                .then(Commands.literal("verify-compiled").executes(c -> verifyCompiled(c.getSource())))
                 .then(Commands.literal("set")
                         .then(Commands.argument("section", IntegerArgumentType.integer(0, 4)))
                         .then(Commands.argument("value", IntegerArgumentType.integer(0, 1000))
@@ -44,6 +45,59 @@ public final class PcbL3StripTest {
 
     private static PcbCircuitDevice device(ServerLevel level) {
         return com.george_vi.electroenergetics.devices.device.DevicesSavedData.load(level).getDevice(STRIP, PcbCircuitDevice.class);
+    }
+
+    /** Проверяет привязку штатного компилятора на настоящем устройстве без её подмены. */
+    private static int verifyCompiled(CommandSourceStack source) {
+        var level = source.getLevel();
+        DevTest.place(level, STRIP, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        DevTest.place(level, STRIP, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+
+        Class<?> wiring = classFor("ee.extras.pcb.PcbWiring");
+        int anchor = 85;
+        int type = indexOfKind(PcbCircuitDevice.Kind.L3_STRIP);
+        int definition = call(wiring, null, "component", type, 0, 5, 3, false);
+        CompoundTag tag = PcbTopology.create(3);
+        // Пара соединённых крайних контактов даёт TRACE перед полосой: её индекс должен быть 1, не 0 и не 85.
+        PcbTopology.set(tag, 0, 0, PcbTopology.TERMINAL);
+        PcbTopology.set(tag, 0, PcbTopology.SIZE, PcbTopology.TERMINAL);
+        PcbTopology.set(tag, 0, anchor, PcbTopology.COMPONENT);
+        call(PcbTopology.class, null, "setPart", tag, 0, anchor, definition);
+        int busPin = call(wiring, null, "pinCell", anchor, definition, 0);
+        PcbTopology.set(tag, 0, busPin, PcbTopology.BUS);
+        for (int p = 1; p <= 2; p++) {
+            int cell = call(wiring, null, "pinCell", anchor, definition, p);
+            PcbTopology.set(tag, 0, cell, PcbTopology.TRACE);
+        }
+        call(classFor("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, anchor, "strip");
+        call(classFor("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, anchor);
+        Object compiled = call(wiring, null, "compileAll", tag);
+        String error = call(compiled.getClass(), compiled, "error");
+        if (error != null) throw new IllegalStateException(error);
+        List<PcbCircuitDevice.Part> parts = call(compiled.getClass(), compiled, "parts");
+        List<?> bus = call(compiled.getClass(), compiled, "bus");
+        if (parts.size() != 2 || bus.size() != 1 || parts.get(0).kind() != PcbCircuitDevice.Kind.TRACE
+                || parts.get(1).kind() != PcbCircuitDevice.Kind.L3_STRIP) {
+            throw new IllegalStateException("Должны скомпилироваться TRACE и полоса");
+        }
+        int index = call(bus.getFirst().getClass(), bus.getFirst(), "moduleIndex");
+        if (index != 1 || parts.get(index).moduleIndex() != anchor) {
+            throw new IllegalStateException("Не совпадают индекс детали и координата полосы: " + index);
+        }
+        var stack = PcbItems.L3_BOARD.toStack();
+        PcbTopology.attach(stack, tag);
+        call(PcbCircuitBlockEntity.class, level.getBlockEntity(STRIP), "setBoard", stack);
+        var dev = device(level);
+        call(PcbCircuitDevice.class, dev, "setCircuit", parts, PcbCircuitDevice.Rating.L3, 2, bus);
+        dev.writeBusReg("strip", null, 0, 317);
+        dev.writeBusReg("strip", null, 4, 611);
+        if (dev.readBusReg(index, "strip", null, 0) != 317 || dev.readBusReg(index, "strip", null, 4) != 611
+                || dev.readBusReg(index, "strip", null, 1) != 0
+                || dev.readBusReg(index, "strip", null, 5) != -2) {
+            throw new IllegalStateException("Не подтверждены независимые регистры полосы и защита адреса 5");
+        }
+        source.sendSuccess(() -> Component.literal("PCB_L3_COMPILED_STRIP_PASS: индекс=1, секции=317/611, адрес 5=-2"), false);
+        return 1;
     }
 
     private static int build(CommandSourceStack source) {
@@ -160,7 +214,9 @@ public final class PcbL3StripTest {
             Object[] modules = (Object[]) all.get(null);
             for (int i = 0; i < modules.length; i++) {
                 Object m = modules[i];
-                Object k = m.getClass().getDeclaredMethod("kind").invoke(m);
+                var accessor = m.getClass().getDeclaredMethod("kind");
+                accessor.setAccessible(true);
+                Object k = accessor.invoke(m);
                 if (k == kind) return i;
             }
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
