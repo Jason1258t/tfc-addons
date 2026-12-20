@@ -22,8 +22,9 @@ final class PcbWiring {
     private static final int CELLS = PcbTopology.CELLS;
     private static final int SIZE = PcbTopology.SIZE;
 
-    /** Адрес модуля на шине L3: порядковый номер среди модулей одной сети шины (по номеру ячейки). */
+    /** moduleIndex — индекс детали в Compiled.parts, address — номер модуля внутри сети шины. */
     record BusBinding(int moduleIndex, String name, int address) {}
+    private record BusComponent(int cell, int network, int partIndex) {}
 
     /** Результат разбора платы: детали для EE-симуляции, адреса модулей на шине или текст ошибки. */
     record Compiled(List<Part> parts, List<BusBinding> bus, String error) {}
@@ -110,9 +111,7 @@ final class PcbWiring {
         if (!positioned && terminals < 2) return new Compiled(null, List.of(), ERROR);
         int nextNode = positioned ? terminals : 4;
         java.util.Map<Integer, Integer> busNodes = new java.util.HashMap<>();
-        int[] busNetwork = new int[size];
-        Arrays.fill(busNetwork, -1);
-        List<Integer> busComponents = new ArrayList<>();
+        List<BusComponent> busComponents = new ArrayList<>();
         for (int i = 0; i < size; i++) {
             if (cells[i] != PcbTopology.COMPONENT) continue;
             int definition = definitions[i];
@@ -124,6 +123,7 @@ final class PcbWiring {
             Kind kind = KINDS[type];
             var module = PcbModules.get(definition);
             int busPin = module.busPin();
+            int busNet = -1;
             int[] pins = new int[Math.max(4, module.pins())];
             for (int pin = 0; pin < module.pins(); pin++) {
                 int neighbor = pinCell(i, definition, pin);
@@ -136,7 +136,7 @@ final class PcbWiring {
                         busNodes.put(net, node);
                     }
                     pins[pin] = node;
-                    busNetwork[i] = net;
+                    busNet = net;
                     continue;
                 }
                 if (neighbor < 0 || groups[neighbor] < 0) return new Compiled(null, List.of(), ERROR);
@@ -144,7 +144,7 @@ final class PcbWiring {
                 if (nodes[group] < 0) nodes[group] = nextNode++;
                 pins[pin] = nodes[group];
             }
-            if (busPin >= 0) busComponents.add(i);
+            if (busPin >= 0) busComponents.add(new BusComponent(i, busNet, parts.size()));
             var parameters = PcbParameters.get(tag, i);
             double nominal = PcbParameters.nominal(definition, parameters);
             double limit = PcbParameters.threshold(definition, parameters) * (PcbParameters.amps(module) ? 100 : 1);
@@ -191,15 +191,15 @@ final class PcbWiring {
         if (!busComponents.isEmpty()) {
             java.util.Map<Integer, Integer> counters = new java.util.HashMap<>();
             java.util.Map<Integer, java.util.Set<String>> seen = new java.util.HashMap<>();
-            for (int index : busComponents) {
-                int net = busNetwork[index];
-                String name = PcbModuleBusNames.get(tag, index);
+            for (BusComponent component : busComponents) {
+                int net = component.network();
+                String name = PcbModuleBusNames.get(tag, component.cell());
                 if (name.isEmpty()) return new Compiled(null, List.of(), BUS_UNNAMED);
                 var names = seen.computeIfAbsent(net, key -> new java.util.HashSet<>());
                 if (!names.add(name)) return new Compiled(null, List.of(), BUS_DUPLICATE);
                 int address = counters.getOrDefault(net, 0);
                 counters.put(net, address + 1);
-                bus.add(new BusBinding(index, name, address));
+                bus.add(new BusBinding(component.partIndex(), name, address));
             }
         }
         return parts.isEmpty() || parts.size() > 64 ? new Compiled(null, List.of(), ERROR)
