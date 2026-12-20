@@ -875,9 +875,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     deviceSD.setDirty();
                 }
                 if (part.kind == Kind.L3_STRIP) {
-                    // Адресуемая полоса L3: нагрузка зависит от зажжённых секций, каждая секция горит独立.
-                    int mi = part.moduleIndex;
-                    int[] vals = l3Strip[mi];
+                    // Состояние полосы хранится по индексу детали, а не по координате её якоря на плате.
+                    int[] vals = l3Strip[i];
                     int litCount = 0;
                     for (int s = 0; s < STRIP_SECTIONS; s++) {
                         if (vals[s] > 0) {
