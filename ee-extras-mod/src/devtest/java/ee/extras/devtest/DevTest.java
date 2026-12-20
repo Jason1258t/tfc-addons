@@ -336,27 +336,8 @@ public class DevTest {
                     .setValue(ee.extras.pcb.PcbCircuitBlock.CUSTOM, true));
             DevTest.place(level, supply, com.george_vi.electroenergetics.CEEBlocks.CREATIVE_BATTERY.getDefaultState());
 
-            int l3Knob = typeForKind(ee.extras.pcb.PcbCircuitDevice.Kind.L3_KNOB);
             Class<?> wiring = Class.forName("ee.extras.pcb.PcbWiring");
-            int knobDef = (int) callWiring(wiring, null, "component", l3Knob, 0, 5, 0, false);
-
-            CompoundTag tag = ee.extras.pcb.PcbTopology.create(3);
-            int a1 = 5 * 16 + 5;
-            int a2 = 5 * 16 + 10;
-            ee.extras.pcb.PcbTopology.set(tag, 0, a1, ee.extras.pcb.PcbTopology.COMPONENT);
-            callWiring(ee.extras.pcb.PcbTopology.class, null, "setPart", tag, 0, a1, knobDef);
-            ee.extras.pcb.PcbTopology.set(tag, 0, a2, ee.extras.pcb.PcbTopology.COMPONENT);
-            callWiring(ee.extras.pcb.PcbTopology.class, null, "setPart", tag, 0, a2, knobDef);
-            for (int anchor : new int[]{a1, a2}) {
-                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 0), ee.extras.pcb.PcbTopology.BUS);
-                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 1), ee.extras.pcb.PcbTopology.TERMINAL);
-                ee.extras.pcb.PcbTopology.set(tag, 0, (int) callWiring(wiring, null, "pinCell", anchor, knobDef, 2), ee.extras.pcb.PcbTopology.TERMINAL);
-            }
-            // Два одинаковых имени на одной шине
-            callWiring(Class.forName("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, a1, "modul");
-            callWiring(Class.forName("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, a2, "modul");
-            callWiring(Class.forName("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, a1);
-            callWiring(Class.forName("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, a2);
+            CompoundTag tag = duplicateNameTopology(wiring, "modul");
 
             var stack = ee.extras.pcb.PcbItems.L3_BOARD.toStack();
             ee.extras.pcb.PcbTopology.attach(stack, tag);
@@ -371,6 +352,40 @@ public class DevTest {
         } catch (Throwable t) {
             throw new IllegalStateException(t);
         }
+    }
+
+    /** Два модуля стоят рядом, их BUS-пины соединены дорожкой под корпусами. */
+    private static CompoundTag duplicateNameTopology(Class<?> wiring, String secondName) throws ClassNotFoundException {
+        var topology = ee.extras.pcb.PcbTopology.class;
+        int size = ee.extras.pcb.PcbTopology.SIZE;
+        int[] anchors = {5 * size + 5, 5 * size + 10};
+        String[] names = {"modul", secondName};
+        int[] busPins = new int[anchors.length];
+        int knob = typeForKind(ee.extras.pcb.PcbCircuitDevice.Kind.L3_KNOB);
+        int definition = callWiring(wiring, null, "component", knob, 0, 5, 0, false);
+        CompoundTag tag = ee.extras.pcb.PcbTopology.create(3);
+        for (int i = 0; i < anchors.length; i++) {
+            int anchor = anchors[i];
+            ee.extras.pcb.PcbTopology.set(tag, 0, anchor, ee.extras.pcb.PcbTopology.COMPONENT);
+            callWiring(topology, null, "setPart", tag, 0, anchor, definition);
+            busPins[i] = callWiring(wiring, null, "pinCell", anchor, definition, 0);
+            for (int pin = 1; pin <= 2; pin++) {
+                int cell = callWiring(wiring, null, "pinCell", anchor, definition, pin);
+                ee.extras.pcb.PcbTopology.set(tag, 0, cell, ee.extras.pcb.PcbTopology.TRACE);
+            }
+            callWiring(Class.forName("ee.extras.pcb.PcbModuleBusNames"), null, "put", tag, anchor, names[i]);
+            callWiring(Class.forName("ee.extras.pcb.PcbModuleIds"), null, "ensure", tag, anchor);
+        }
+        int busRow = 9;
+        for (int pin : busPins) {
+            for (int y = pin / size; y <= busRow; y++) {
+                ee.extras.pcb.PcbTopology.set(tag, 0, y * size + pin % size, ee.extras.pcb.PcbTopology.BUS);
+            }
+        }
+        for (int x = busPins[0] % size; x <= busPins[1] % size; x++) {
+            ee.extras.pcb.PcbTopology.set(tag, 0, busRow * size + x, ee.extras.pcb.PcbTopology.BUS);
+        }
+        return tag;
     }
 
     @SuppressWarnings("unchecked")
@@ -395,9 +410,14 @@ public class DevTest {
     private static int typeForKind(ee.extras.pcb.PcbCircuitDevice.Kind kind) {
         try {
             var cls = Class.forName("ee.extras.pcb.PcbModules");
-            var all = (Object[]) cls.getDeclaredField("ALL").get(null);
+            var field = cls.getDeclaredField("ALL");
+            field.setAccessible(true);
+            var all = (Object[]) field.get(null);
+            if (all.length == 0) throw new IllegalStateException("Нет типов модулей");
+            var accessor = all[0].getClass().getDeclaredMethod("kind");
+            accessor.setAccessible(true);
             for (int i = 0; i < all.length; i++)
-                if (all[i].getClass().getDeclaredMethod("kind").invoke(all[i]) == kind) return i;
+                if (accessor.invoke(all[i]) == kind) return i;
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         throw new IllegalStateException("Тип не найден: " + kind);
     }
