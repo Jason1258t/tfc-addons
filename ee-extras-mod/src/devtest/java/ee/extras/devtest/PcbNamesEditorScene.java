@@ -28,13 +28,13 @@ final class PcbNamesEditorScene {
         input.keyRelease(code);
     }
 
-    private static void click(int x, int y) {
+    private static void pick(int x, int y) {
         var input = robot();
         var window = net.minecraft.client.Minecraft.getInstance().getWindow();
         input.mouseMove(window.getX() + (int) Math.round(x * window.getGuiScale()),
                 window.getY() + (int) Math.round(y * window.getGuiScale()));
-        input.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
-        input.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+        input.mousePress(java.awt.event.InputEvent.BUTTON3_DOWN_MASK);
+        input.mouseRelease(java.awt.event.InputEvent.BUTTON3_DOWN_MASK);
     }
 
     private static Object field(Object object, String name) {
@@ -70,9 +70,9 @@ final class PcbNamesEditorScene {
         scene.shot("editor-open");
         scene.client("выбрать модуль 1 (ячейка 5,5)", () -> {
             var screen = (ee.extras.pcb.PcbEditorScreen) net.minecraft.client.Minecraft.getInstance().screen;
-            click(screen.cellScreenX(5), screen.cellScreenY(5));
+            pick(screen.cellScreenX(5), screen.cellScreenY(5));
         });
-        scene.ticks(20);
+        scene.until("выбран первый модуль", 100, () -> selectedName("modul"));
         scene.shot("module-1-selected");
         scene.client("ввести имя mymodule", () -> {
             var screen = net.minecraft.client.Minecraft.getInstance().screen;
@@ -132,10 +132,9 @@ final class PcbNamesEditorScene {
         });
         scene.client("выбрать модуль 2 (ячейка 10,5)", () -> {
             var screen = editorScreen();
-            click(screen.cellScreenX(10), screen.cellScreenY(5));
+            pick(screen.cellScreenX(10), screen.cellScreenY(5));
         });
-        scene.until("выбран второй модуль", 100, () ->
-                "other".equals(((net.minecraft.client.gui.components.EditBox) field(editorScreen(), "nameInput")).getValue()));
+        scene.until("выбран второй модуль", 100, () -> selectedName("other"));
         scene.shot("module-2-selected");
         scene.client("попытка дать второму имя mymodule", () -> {
             enterName("mymodule");
@@ -155,6 +154,11 @@ final class PcbNamesEditorScene {
 
     private static ee.extras.pcb.PcbEditorScreen editorScreen() {
         return (ee.extras.pcb.PcbEditorScreen) net.minecraft.client.Minecraft.getInstance().screen;
+    }
+
+    private static boolean selectedName(String expected) {
+        var input = (net.minecraft.client.gui.components.EditBox) field(editorScreen(), "nameInput");
+        return input.isVisible() && expected.equals(input.getValue());
     }
 
     private static void enterName(String value) {
