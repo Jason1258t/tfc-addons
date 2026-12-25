@@ -110,7 +110,10 @@ public final class Lexer {
             char c = line.charAt(i);
             if (inString) {
                 out.append(c);
-                if (c == quote) {
+                if (c == '\\' && i + 1 < line.length()) {
+                    out.append(line.charAt(i + 1));
+                    i++;
+                } else if (c == quote) {
                     inString = false;
                 }
                 continue;
