@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-settlement-acceptance": { "shots": ["actual-hired-resident", "settlement-released"] },
     "frontier-catalog-acceptance": { "shots": ["tier-zero-market", "new-tier-two-market"] },
     "frontier-assets": {
       "shots": [

@@ -138,6 +138,15 @@ public final class EasyNpcBridge {
         }
     }
 
+    /** Change home only for an identified, loaded Frontier NPC in this exact dimension. */
+    public static boolean changeHome(VisitorIdentity id, ServerLevel level, BlockPos home) {
+        Api api=apiOrNull(); if(api==null||!level.getServer().isSameThread())return false;
+        try { var found=find(id.npc(),level); if(!found.ok()||found.handle()==null||!ownedLive(api,id,level,found.handle().raw()))return false;
+            Object navigation=api.navigation.invoke(found.handle().raw());if(navigation==null)return false;
+            api.setHome.invoke(navigation,home);return true;
+        } catch(ReflectiveOperationException|LinkageError|RuntimeException error){return false;}
+    }
+
     private static boolean ownedLive(Api api, VisitorIdentity id, ServerLevel level, Object raw)
             throws ReflectiveOperationException {
         if (raw == null || !api.easyNpcClass.isInstance(raw)) return false;

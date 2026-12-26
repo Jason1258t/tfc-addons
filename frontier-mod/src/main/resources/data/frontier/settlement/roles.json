@@ -1,0 +1,1 @@
+{"schema":"frontier-settlement-roles/v1","dailyWageSpur":64,"homeGraceTicks":24000,"roles":[{"id":"husbandry","label":"Животновод"},{"id":"artisan","label":"Ремесленник"},{"id":"winemaker","label":"Винокур"},{"id":"warehouse_keeper","label":"Кладовщик"}]}

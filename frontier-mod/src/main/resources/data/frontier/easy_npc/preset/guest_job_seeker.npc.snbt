@@ -1,0 +1,4 @@
+{
+  PresetMetadata:{access:"PUBLIC",author:"TFC Studio",category:"Frontier",entityTypeId:"easy_npc:villager",name:"Соискатель",description:"Frontier settlement applicant, no trade or production",variantType:"PLAINS_NONE",version:"1.0.0"},
+  data:{id:"easy_npc:villager",EasyNPCVersion:3,CustomName:'{"text":"Соискатель"}',CustomNameVisible:1b,PersistenceRequired:1b,Invulnerable:1b,CanPickUpLoot:0b,ObjectiveData:{ObjectiveDataSet:[{Type:"LOOK_AT_PLAYER"},{Type:"LOOK_RANDOM_AROUND"}]},Status:{finalized:1b},VariantType:"PLAINS_NONE"}
+}
