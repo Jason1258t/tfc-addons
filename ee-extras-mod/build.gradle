@@ -100,3 +100,12 @@ def pcbBusBindingIndexCheck = tasks.register('pcbBusBindingIndexCheck', JavaExec
     mainClass = 'ee.extras.pcb.PcbBusBindingIndexCheck'
 }
 tasks.named('check') { dependsOn pcbBusBindingIndexCheck }
+
+// Реальный сетевой кодек проверяется без запуска игрового клиента/сервера.
+def pcbEditorPacketCheck = tasks.register('pcbEditorPacketCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbEditorPacketCheck'
+}
+tasks.named('check') { dependsOn pcbEditorPacketCheck }

@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
@@ -92,10 +93,10 @@ public final class PcbEditorPackets {
 
     /** Ответ клиенту: список имён записей библиотеки. */
     public record LibraryNames(int container, List<String> names) implements CustomPacketPayload {
-        private static final Type<LibraryNames> TYPE = new Type<>(EeExtras.rl("pcb_library_names"));
-        // TODO(#732): StreamCodec.list не существует в этой версии маппингов; восстановить кодирование списка имён.
-        private static final StreamCodec<ByteBuf, LibraryNames> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, LibraryNames::container, id -> new LibraryNames(id, List.of()));
+        private static final Type<LibraryNames> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(EeExtras.MOD_ID, "pcb_library_names"));
+        static final StreamCodec<ByteBuf, LibraryNames> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, LibraryNames::container,
+                ByteBufCodecs.stringUtf8(40).apply(ByteBufCodecs.list()), LibraryNames::names, LibraryNames::new);
         @Override public Type<LibraryNames> type() { return TYPE; }
     }
 
@@ -149,11 +150,26 @@ public final class PcbEditorPackets {
     public record SimState(int container, boolean running, String label, String unit, double voltage,
             double current, double power, long budget, boolean timedOut, boolean limited, String error)
             implements CustomPacketPayload {
-        private static final Type<SimState> TYPE = new Type<>(EeExtras.rl("pcb_sim_state"));
-        // TODO(#732): StreamCodec.composite с 11 полями превышает лимит маппингов; восстановить кодирование состояния.
-        private static final StreamCodec<ByteBuf, SimState> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, SimState::container,
-                id -> new SimState(id, false, "", "", 0, 0, 0, 0, false, false, ""));
+        private static final Type<SimState> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(EeExtras.MOD_ID, "pcb_sim_state"));
+        // В этой версии StreamCodec.composite поддерживает только шесть полей.
+        static final StreamCodec<ByteBuf, SimState> CODEC = StreamCodec.of((buf, state) -> {
+            ByteBufCodecs.VAR_INT.encode(buf, state.container());
+            ByteBufCodecs.BOOL.encode(buf, state.running());
+            ByteBufCodecs.STRING_UTF8.encode(buf, state.label());
+            ByteBufCodecs.STRING_UTF8.encode(buf, state.unit());
+            ByteBufCodecs.DOUBLE.encode(buf, state.voltage());
+            ByteBufCodecs.DOUBLE.encode(buf, state.current());
+            ByteBufCodecs.DOUBLE.encode(buf, state.power());
+            ByteBufCodecs.VAR_LONG.encode(buf, state.budget());
+            ByteBufCodecs.BOOL.encode(buf, state.timedOut());
+            ByteBufCodecs.BOOL.encode(buf, state.limited());
+            ByteBufCodecs.STRING_UTF8.encode(buf, state.error());
+        }, buf -> new SimState(
+                ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf),
+                ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
+                ByteBufCodecs.DOUBLE.decode(buf), ByteBufCodecs.DOUBLE.decode(buf), ByteBufCodecs.DOUBLE.decode(buf),
+                ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf),
+                ByteBufCodecs.STRING_UTF8.decode(buf)));
         @Override public Type<SimState> type() { return TYPE; }
     }
 
@@ -201,7 +217,7 @@ public final class PcbEditorPackets {
             if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container() && menu.stillValid(player))
                 menu.deleteLibrary(packet);
         });
-        event.registrar("1").playToClient(LibraryNames.TYPE, LibraryNames.CODEC, (packet, context) -> {
+        event.registrar("2").playToClient(LibraryNames.TYPE, LibraryNames.CODEC, (packet, context) -> {
             if (context.player().containerMenu instanceof PcbEditorMenu menu) menu.receiveLibraryNames(packet);
         });
         event.registrar("1").playToServer(SimStart.TYPE, SimStart.CODEC, (packet, context) -> {
@@ -230,7 +246,7 @@ public final class PcbEditorPackets {
             if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container()
                     && menu.stillValid(player)) menu.simCleanup();
         });
-        event.registrar("1").playToClient(SimState.TYPE, SimState.CODEC, (packet, context) -> {
+        event.registrar("2").playToClient(SimState.TYPE, SimState.CODEC, (packet, context) -> {
             if (context.player().containerMenu instanceof PcbEditorMenu menu) menu.receiveSimState(packet);
         });
     }
