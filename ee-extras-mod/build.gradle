@@ -154,3 +154,12 @@ def pcbL1L2FootprintCheck = tasks.register('pcbL1L2FootprintCheck', JavaExec) {
     mainClass = 'ee.extras.pcb.PcbL1L2FootprintCheck'
 }
 tasks.named('check') { dependsOn pcbL1L2FootprintCheck }
+
+// Контракт VM L3 без игрового мира: метки, циклы, def/стек, ошибки со строкой, бюджет тика, NBT.
+def pcbVmL3Check = tasks.register('pcbVmL3Check', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbVmL3Check'
+}
+tasks.named('check') { dependsOn pcbVmL3Check }

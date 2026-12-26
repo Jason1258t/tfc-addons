@@ -85,7 +85,9 @@ public final class PcbCpuBindingCheck {
         run(dev,cpu,"strip[5] = 999\nhalt()\n"); check(cpu.errored(),"invalid strip index fails");
         check(dev.readCpuBusReg(CPU,"strip",null,4)==611,"invalid index no effect");
         run(dev,cpu,"fast.period = 0\nhalt()\n"); check(cpu.errored()&&dev.readCpuBusReg(CPU,"fast","period",-1)==37,"invalid timer no effect");
-        run(dev,cpu,"remote.period = 55\nhalt()\n"); check(cpu.errored(),"other network inaccessible");
+        // Модуль другой сети шины отсутствует в контракте этого CPU: программа отклоняется при загрузке (doc:59 §6.1).
+        try { dev.compileSource("remote.period = 55\nhalt()\n"); throw new AssertionError("accepted module of another bus network"); }
+        catch(CompilerError expected) { check(expected.line==1&&expected.getMessage().contains("Нет модуля remote"),"named error: "+expected.getMessage()); }
         var renamed=board(compile("rapid","fast")); var renamedCpu=new PcbCpuDevice(CPU,BlockPos.ZERO,null,renamed);
         check(renamed.cpuBus(CPU).has("rapid")&&!renamed.cpuBus(CPU).has("fast"),"renamed local, old name remote");
         run(renamed,renamedCpu,"rapid.period = 81\npin(\"P0\", rapid.period)\nhalt()\n"); check(!renamedCpu.errored()&&renamedCpu.pinOutput(0)==81,"renamed binding executes");

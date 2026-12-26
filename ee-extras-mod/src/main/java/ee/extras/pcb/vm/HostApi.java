@@ -1,17 +1,18 @@
 package ee.extras.pcb.vm;
 
 /**
- * Ограниченный хост для интерпретатора байткода L3.
- * Реализация задачой #579 (CPU). Здесь — stub для теста.
+ * Ограниченный хост для интерпретатора байткода L3 (задача #579).
  * <p>
  * Единственное взаимодействие VM с внешним миром — через этот интерфейс.
  * VM не имеет доступа к файловой системе, сети, reflection, System.exit.
+ * Недоступный модуль, регистр или адрес отвергаются IllegalArgumentException
+ * с русским сообщением — VM останавливает программу с номером строки.
  */
 public interface HostApi {
     /** Чтение собственного вывода процессора (без шины). */
     int readPin(String name);
 
-    /** Запись собственного вывода процессора. */
+    /** Запись в собственный вывод процессора. */
     void writePin(String name, int value);
 
     /**
@@ -21,13 +22,16 @@ public interface HostApi {
      */
     int readReg(String module, String reg, int index);
 
-    /** Запись шинного регистра. */
-    void writeReg(String module, String reg, int index, int value);
+    /**
+     * Запись шинного регистра. Возвращает число тиков, на которое шина удерживает
+     * процессор после записи (медленная запись памяти); 0 — запись мгновенная.
+     */
+    int writeReg(String module, String reg, int index, int value);
 
     /** Запись текста в шинный регистр (create.text). */
     void writeText(String module, String text);
 
-    /** Вывод .print() на дисплей. */
+    /** Вывод print() (встроенного, не дисплея). */
     void onPrint(String text);
 
     /** Есть ли питание процессора (без питания процессор стоит). */

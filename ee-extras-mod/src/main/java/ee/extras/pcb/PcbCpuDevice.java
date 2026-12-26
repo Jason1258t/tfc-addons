@@ -351,28 +351,28 @@ public final class PcbCpuDevice {
         }
 
         @Override
-        public void writeReg(String module, String reg, int index, int value) {
+        public int writeReg(String module, String reg, int index, int value) {
             if (module == null) throw new IllegalArgumentException("Нет имени модуля");
             if ("ram".equals(module)) {
                 if (reg != null && !"[]".equals(reg) || index < 0 || index > 255) throw new IllegalArgumentException("Неверный адрес ОЗУ: " + index);
                 cpu.hostWriteRam(reg,index,value);
-                return;
+                return 0;
             }
             if (cpu.device.cpuBus(cpu.moduleIndex).has(module)) {
                 cpu.device.writeCpuBusReg(cpu.moduleIndex,module,reg,index,value);
-                return;
+                return 0;
             }
             if ("create".equals(module) && "value".equals(reg)) {
                 cpu.device.writeBusReg(module,reg,index,value);
-                return;
+                return 0;
             }
             if (reg != null && module.startsWith("display") && cpu.device.findDisplayModuleIndex(module) >= 0) {
                 int display = cpu.device.findDisplayModuleIndex(module);
-                if (display < 0) return;
+                if (display < 0) return 0;
                 switch (reg) {
                     case "print" -> {
                         Bytecode program = cpu.program();
-                        if (program == null) return;
+                        if (program == null) return 0;
                         String text = value >= 0 && value < program.stringPool.size()
                                 ? program.stringPool.get(value) : Integer.toString(value);
                         cpu.device.setDisplayPrint(display, text);
@@ -381,9 +381,10 @@ public final class PcbCpuDevice {
                     case "cursor" -> cpu.device.setDisplayCursor(display, value, index);
                     default -> { }
                 }
-                return;
+                return 0;
             }
             cpu.device.writeCpuBusReg(cpu.moduleIndex,module,reg,index,value);
+            return 0;
         }
 
         @Override
