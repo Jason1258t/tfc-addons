@@ -13,18 +13,20 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import tfc.stand.scene.Scene;
 
 /** Живая проверка кандидатов NPC на одноразовой копии мира; не тест торговли/денежного оборота. */
 @EventBusSubscriber(modid = "frontier_devtest", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class VisitorAcceptanceScene {
+    private static int frames;
     private static UUID traderId, guestId;
     private static VisitorIdentity traderIdentity, guestIdentity;
 
@@ -37,6 +39,7 @@ public final class VisitorAcceptanceScene {
 
     private static void start() {
         Scene scene = new Scene("frontier-visitor-acceptance").gui(false);
+        NeoForge.EVENT_BUS.addListener(VisitorAcceptanceScene::frame);
         scene.server("подготовка доказательного сохранённого мира", c -> {
             var core = FirstStepsTest.core(c.level());
             FirstStepsTest.verify(c.level(), core);
@@ -47,8 +50,8 @@ public final class VisitorAcceptanceScene {
             core.setActiveNpcs(List.of());
             core.setOwnerOnPlacement(c.player());
             core.setTurnover(0);
-            c.level().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, c.server());
-            c.level().setDayTime(1000);
+            StandCalendar.set(c.level(), 6000);
+            c.player().removeAllEffects();
             core.setManualTraderReadyAt(0);
             var zone = core.marketZone();
             // Приёмка на чистой площадке, не удаляем пользовательскую лавку из сохранённого мира.
@@ -61,6 +64,7 @@ public final class VisitorAcceptanceScene {
         scene.camera(5, 5, 0, 7, 0, 35);
         scene.server("ручной штатный вызов торговца и отказ дубля", c -> {
             var core = FirstStepsTest.core(c.level());
+            scene.check("после загрузки камеры на рынке день", !VisitorRules.isNight(c.level().getDayTime()));
             var result = VisitorLifecycle.manualTrader(c.player(), c.level(), core);
             if (result != VisitorLifecycle.ManualResult.SPAWNED) throw new IllegalStateException("Нет реального торговца: " + result);
             var record = core.activeNpcs().getFirst();
@@ -95,7 +99,9 @@ public final class VisitorAcceptanceScene {
                     && MarketStallRegistry.get(c.level()).claimForNpc(guestId) == null
                     && VisitorRecoveryRegistry.get(c.level()).get(guestId) != null);
         });
-        scene.ticks(20).shot("real-market-visitors");
+        scene.client("начать отсчёт кадров рынка", () -> frames = 0);
+        scene.until("две сущности в четырёх клиентских кадрах", 600, () -> frames >= 4);
+        scene.shot("real-market-visitors");
         scene.server("сломать системную лавку, не пользовательскую", c -> {
             var core = FirstStepsTest.core(c.level());
             var record = core.activeNpcs().stream().filter(npc -> npc.uuid().equals(traderId)).findFirst().orElseThrow();
@@ -129,6 +135,17 @@ public final class VisitorAcceptanceScene {
         });
         scene.ticks(20).shot("market-retired-player-stall").ticks(60);
         scene.start();
+    }
+
+    private static void frame(RenderFrameEvent.Post event) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || traderId == null || guestId == null) return;
+        boolean trader = false, guest = false;
+        for (var entity : level.entitiesForRendering()) {
+            trader |= entity.getUUID().equals(traderId);
+            guest |= entity.getUUID().equals(guestId);
+        }
+        frames = trader && guest ? frames + 1 : 0;
     }
 
     private static FactoriaCoreBlockEntity clientCore(Scene scene) {
