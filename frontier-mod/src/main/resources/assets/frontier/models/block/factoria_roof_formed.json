@@ -2,7 +2,7 @@
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
     "side": "frontier:block/factoria_roof_formed",
-    "bottom": "tfc:block/wood/planks/oak",
-    "top": "frontier:block/factoria_roof_formed"
+    "bottom": "frontier:block/factoria_roof_lining",
+    "top": "frontier:block/factoria_roof_top"
   }
 }
