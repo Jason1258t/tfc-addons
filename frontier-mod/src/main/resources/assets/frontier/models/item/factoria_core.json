@@ -2,9 +2,9 @@
   "parent": "frontier:block/factoria_core",
   "display": {
     "gui": {
-      "rotation": [22, 210, 0],
+      "rotation": [14, 198, 0],
       "translation": [0, 0, 0],
-      "scale": [0.66, 0.66, 0.66]
+      "scale": [0.72, 0.72, 0.72]
     }
   }
 }
