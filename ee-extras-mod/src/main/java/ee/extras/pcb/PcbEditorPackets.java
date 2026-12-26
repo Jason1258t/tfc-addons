@@ -244,7 +244,7 @@ public final class PcbEditorPackets {
         event.registrar("1").playToServer(SimCleanup.TYPE, SimCleanup.CODEC, (packet, context) -> {
             var player = context.player();
             if (player.containerMenu instanceof PcbEditorMenu menu && menu.containerId == packet.container()
-                    && menu.stillValid(player)) menu.simCleanup();
+                    && menu.stillValid(player)) menu.simReset();
         });
         event.registrar("2").playToClient(SimState.TYPE, SimState.CODEC, (packet, context) -> {
             if (context.player().containerMenu instanceof PcbEditorMenu menu) menu.receiveSimState(packet);

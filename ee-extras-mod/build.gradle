@@ -118,3 +118,12 @@ def pcbSensorKindCheck = tasks.register('pcbSensorKindCheck', JavaExec) {
     mainClass = 'ee.extras.pcb.PcbSensorKindCheck'
 }
 tasks.named('check') { dependsOn pcbSensorKindCheck }
+
+// Изолированная EE «Проба»: реальные численные результаты, без игрового мира.
+def pcbSimSessionCheck = tasks.register('pcbSimSessionCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbSimSessionCheck'
+}
+tasks.named('check') { dependsOn pcbSimSessionCheck }

@@ -15,10 +15,7 @@ import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.HashMap;
-import java.util.Map;
 
-import ee.extras.pcb.PcbCircuitDevice.Part;
 import ee.extras.pcb.sim.PcbSimSession;
 
 /** Кнопки сетки приходят на сервер как clickMenuButton; физический предмет — только в слоте 0. */
@@ -641,55 +638,45 @@ public class PcbEditorMenu extends AbstractContainerMenu {
     /** Запустить изолированную сессию Пробы по текущей топологии платы (только расчет, мир не меняется). */
     boolean simStart() {
         simCleanup();
-        PcbWiring.Compiled compiled = PcbWiring.compileAll(editor.topology());
-        if (compiled.error() != null) { simError = compiled.error(); return false; }
-        sim = new PcbSimSession(new PcbSimSession.Limits(100, 480, 1000, 50000));
-        Map<Integer, String> nodeName = new HashMap<>();
-        for (int i = 0; i < 4; i++) nodeName.put(i, "t" + i);
-        java.util.function.IntFunction<String> name = idx -> nodeName.computeIfAbsent(idx, k -> "n" + k);
-        for (Part p : compiled.parts()) {
-            String na = name.apply(p.a());
-            String nb = name.apply(p.b());
-            String base = "m" + p.moduleIndex();
-            switch (p.kind()) {
-                case RESISTOR -> sim.addElement(base + ":R " + na + " " + nb + " " + p.ohms());
-                case CAPACITOR -> sim.addElement(base + ":C " + na + " " + nb + " " + (p.ohms() / 1000.0) + "uF");
-                case DIODE -> sim.addElement(base + ":D " + na + " " + nb);
-                case LAMP, LED, LED_PANEL, LED_STRIP, SEVEN_SEGMENT ->
-                        sim.addElement(base + ":R " + na + " " + nb + " " + PcbCircuitDevice.indicatorResistance(p.ohms()));
-                case BUTTON, SWITCH, THREE_POSITION_SWITCH -> {
-                    sim.addElement(base + ":R " + na + " " + nb + " " + p.ohms());
-                    sim.bindInput("btn" + p.moduleIndex(), base, true);
-                }
-                case RHEOSTAT, POTENTIOMETER, ROTARY_KNOB, L3_KNOB -> {
-                    sim.addElement(base + ":R " + na + " " + nb + " " + p.ohms());
-                    sim.bindInput("knob" + p.moduleIndex(), base, false);
-                }
-                case FUSE -> sim.addElement(base + ":R " + na + " " + nb + " " + p.ohms());
-                case TRACE -> sim.addElement(base + ":R " + na + " " + nb + " 0.01");
-                default -> sim.addElement(base + ":R " + na + " " + nb + " " + p.ohms());
-            }
+        try {
+            sim = PcbEditorSimulation.from(PcbWiring.compileAll(editor.topology()));
+            updateSimState();
+            sendSimState();
+            return true;
+        } catch (IllegalArgumentException | IllegalStateException error) {
+            simError = error.getMessage();
+            sendSimState();
+            return false;
         }
-        sim.addElement("src:V t0 t1 24");
-        sim.build();
-        simRunning = true;
-        simError = null;
-        sendSimState();
-        return true;
+    }
+
+    private void updateSimState() {
+        simBudget = sim.budgetRemaining();
+        simTimedOut = sim.timedOut();
+        simLimited = sim.limited();
+        simError = sim.failure();
+        simRunning = !simTimedOut && simError == null;
     }
 
     void simControl(String input, boolean press, boolean slider, double value) {
-        if (sim == null) return;
-        if (slider) sim.setSlider(input, value);
-        else { if (press) sim.pressButton(input); else sim.releaseButton(input); }
+        if (sim == null || !simRunning) return;
+        try {
+            if (slider) sim.setSlider(input, value);
+            else if (press) sim.pressButton(input);
+            else sim.releaseButton(input);
+            updateSimState();
+        } catch (IllegalArgumentException error) { simError = error.getMessage(); }
         sendSimState();
     }
 
     int simTick(int ticks) {
-        if (sim == null) return 0;
-        int done = sim.runTicks(ticks);
-        simBudget = sim.budgetRemaining();
-        simTimedOut = sim.timedOut();
+        if (sim == null || !simRunning) return 0;
+        int done = 0;
+        try {
+            done = sim.runTicks(ticks);
+            updateSimState();
+            if (simError != null) { simLabel = simUnit = null; simVoltage = simCurrent = simPower = 0; }
+        } catch (IllegalArgumentException | IllegalStateException error) { simError = error.getMessage(); }
         sendSimState();
         return done;
     }
@@ -697,15 +684,15 @@ public class PcbEditorMenu extends AbstractContainerMenu {
     /** Измерение пробником. Отправляет состояние клиенту. */
     void simProbe(String spec) {
         if (sim == null) return;
-        PcbSimSession.ProbeSample ps;
-        try { ps = sim.readProbe(spec); }
-        catch (IllegalArgumentException e) { simError = e.getMessage(); sendSimState(); return; }
-        simLabel = ps.label(); simUnit = ps.unit();
-        simVoltage = ps.voltage(); simCurrent = ps.current(); simPower = ps.power();
-        simBudget = sim.budgetRemaining();
-        simTimedOut = sim.timedOut();
-        simLimited = false;
-        simError = null;
+        try {
+            PcbSimSession.ProbeSample ps = sim.readProbe(spec);
+            simLabel = ps.label(); simUnit = ps.unit();
+            simVoltage = ps.voltage(); simCurrent = ps.current(); simPower = ps.power();
+            updateSimState();
+        } catch (IllegalArgumentException | IllegalStateException error) {
+            simLabel = simUnit = null; simVoltage = simCurrent = simPower = 0;
+            simError = sim.failure() == null ? error.getMessage() : sim.failure();
+        }
         sendSimState();
     }
 
@@ -715,7 +702,10 @@ public class PcbEditorMenu extends AbstractContainerMenu {
         simVoltage = simCurrent = simPower = 0; simBudget = 0; simTimedOut = false; simLimited = false;
     }
 
+    void simReset() { simCleanup(); sendSimState(); }
+
     void receiveSimState(PcbEditorPackets.SimState state) {
+        if (!player.level().isClientSide || containerId != state.container()) return;
         simRunning = state.running(); simLabel = state.label(); simUnit = state.unit();
         simVoltage = state.voltage(); simCurrent = state.current(); simPower = state.power();
         simBudget = state.budget(); simTimedOut = state.timedOut(); simLimited = state.limited(); simError = state.error();

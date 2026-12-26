@@ -493,6 +493,8 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         if (key == GLFW.GLFW_KEY_P && !simProbeInput.isFocused() && !libraryName.isFocused() && !nameInput.isFocused()
                 && !nominalInput.isFocused() && !thresholdInput.isFocused() && !projectName.isFocused()) {
             simMode = !simMode;
+            simPressed.clear();
+            if (simMode) sendSimStart(); else sendSimCleanup();
             simHint = "";
             setFocused(null);
             return true;
@@ -656,8 +658,8 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             if (candidate >= 0) { if (button == 0) choosePart(candidate); return true; }
         }
         if (localX >= 184 && localX < TOOL_X - 8 && localY >= height - 74 && localY < height - 48) { bomOpen = true; return true; }
-        if (simMode && localY >= height - 60 && localY < height - 8 && localX >= TOOL_X && localX < width - 16) {
-            int x0 = TOOL_X, yy = height - 40;
+        if (simMode && localY >= height - 100 && localY < height - 8 && localX >= TOOL_X && localX < width - 16) {
+            int x0 = TOOL_X, yy = height - 80;
             if (localY >= yy && localY < yy + 12) {
                 if (localX >= x0 + 6 && localX < x0 + 38) sendSimTick(20);
                 else if (localX >= x0 + 46 && localX < x0 + 78) simHint = "Сессия остановлена (шаговая)";
@@ -709,13 +711,11 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                 var kind = PcbModules.get(def).kind();
                 int owner = PcbFootprint.owner(menu.topology(), menu.layer(), cell);
                 String input;
-                if (kind == PcbCircuitDevice.Kind.BUTTON || kind == PcbCircuitDevice.Kind.SWITCH
-                        || kind == PcbCircuitDevice.Kind.THREE_POSITION_SWITCH) input = "btn" + owner;
-                else if (kind == PcbCircuitDevice.Kind.RHEOSTAT || kind.potentiometer() || kind == PcbCircuitDevice.Kind.L3_KNOB)
-                    input = "knob" + owner;
+                if (kind == PcbCircuitDevice.Kind.BUTTON) input = "btn" + owner;
+                else if (kind == PcbCircuitDevice.Kind.RHEOSTAT) input = "knob" + owner;
                 else input = null;
                 if (input != null) {
-                    if (kind == PcbCircuitDevice.Kind.RHEOSTAT || kind.potentiometer() || kind == PcbCircuitDevice.Kind.L3_KNOB) {
+                    if (kind == PcbCircuitDevice.Kind.RHEOSTAT) {
                         sendSimControl(input, false, true, 500);
                         simHint = "Ползунок «" + input + "» поставлен на середину";
                     } else {
@@ -727,6 +727,8 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                     return true;
                 }
             }
+            // В «Пробе» неподдерживаемый/пустой модуль не должен случайно редактировать чертёж.
+            return true;
         }
         if (!insideCanvas(localX, localY)) return super.mouseClicked(mouseX, mouseY, button);
         if (button == 2) { panning = true; return true; }
@@ -1498,14 +1500,14 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
 
     /** Панель Пробы: запуск/сброс, пробник, измерение и диагностика. */
     private void renderSimPanel(GuiGraphics graphics, int mouseX, int mouseY) {
-        int x0 = TOOL_X, y0 = height - 60, x1 = width - 16, y1 = height - 8;
+        int x0 = TOOL_X, y0 = height - 100, x1 = width - 16, y1 = height - 8;
         graphics.fill(x0, y0, x1, y1, 0xFF1A292F);
         graphics.renderOutline(x0, y0, x1 - x0, y1 - y0, 0xFF4E636B);
-        graphics.drawString(font, "Проба · P: вкл/выкл · T: тики · R: сброс", x0 + 6, y0 + 5, 0xFFE7ECE8, false);
+        graphics.drawString(font, "Проба · P: вкл/выкл · Шаг: 20 тиков", x0 + 6, y0 + 5, 0xFFE7ECE8, false);
         int yy = y0 + 20;
         // кнопки
         graphics.fill(x0 + 6, yy, x0 + 38, yy + 12, 0xFF3E7863);
-        graphics.drawCenteredString(font, "Пуск", x0 + 22, yy + 3, 0xFFFFFFFF);
+        graphics.drawCenteredString(font, "Шаг", x0 + 22, yy + 3, 0xFFFFFFFF);
         graphics.fill(x0 + 46, yy, x0 + 78, yy + 12, 0xFF66706C);
         graphics.drawCenteredString(font, "Стоп", x0 + 62, yy + 3, 0xFFFFFFFF);
         graphics.fill(x0 + 86, yy, x0 + 120, yy + 12, 0xFF66706C);
@@ -1526,17 +1528,22 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             ry += 10;
         }
         if (st != null && st.label() != null && !st.label().isEmpty()) {
-            graphics.drawString(font, st.label() + " = " + fmt(st.voltage()) + " " + st.unit(), x0 + 6, ry, 0xFFE0E8E1, false);
-            graphics.drawString(font, "I=" + fmt(st.current()) + " А  P=" + fmt(st.power()) + " Вт", x0 + 6, ry + 10, 0xFFAFC4B9, false);
-            boolean glow = st.voltage() > 1.0;
-            graphics.drawString(font, glow ? "Светодиод/лампа: светится" : "Светодиод/лампа: не горит", x0 + 6, ry + 20,
-                    glow ? 0xFF8DD5A4 : 0xFFB6C0BA, false);
-            ry += 34;
+            double value = "А".equals(st.unit()) ? st.current() : st.voltage();
+            graphics.drawString(font, st.label() + " = " + fmt(value) + " " + st.unit(), x0 + 6, ry, 0xFFE0E8E1, false);
+            if (!"Дж".equals(st.unit())) {
+                graphics.drawString(font, "I=" + fmt(st.current()) + " А  P=" + fmt(st.power()) + " Вт", x0 + 6, ry + 10, 0xFFAFC4B9, false);
+                ry += 10;
+            }
+            ry += 12;
         }
-        if (st != null && st.timedOut())
+        if (st != null && st.timedOut()) {
             graphics.drawString(font, "Тайм-аут сессии (макс. тиков)", x0 + 6, ry, 0xFFE57C72, false);
-        if (st != null && st.limited())
-            graphics.drawString(font, "Лимит напряжения/мощности превышен", x0 + 6, ry, 0xFFE57C72, false);
+            ry += 10;
+        }
+        if (st != null && st.limited()) {
+            graphics.drawString(font, "Лимит Пробы достигнут", x0 + 6, ry, 0xFFE57C72, false);
+            ry += 10;
+        }
         if (st != null && st.error() != null && !st.error().isEmpty())
             graphics.drawString(font, "Ошибка: " + st.error(), x0 + 6, ry, 0xFFE57C72, false);
         if (!simHint.isEmpty()) graphics.drawString(font, simHint, x0 + 6, y1 - 10, 0xFFAFC4B9, false);
