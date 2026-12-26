@@ -32,12 +32,14 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
             new BlockPos(1, 0, 0), new BlockPos(-1, 0, 0),
             new BlockPos(0, 0, 1), new BlockPos(0, 0, -1));
     private int ticks;
+    private int marketTicks;
     private @Nullable UUID owner;
     private @Nullable MarketZone marketZone;
     private List<ActiveNpc> activeNpcs = List.of();
     private long turnover;
     private long nextTraderAt;
     private long nextGuestAt;
+    private long manualTraderReadyAt;
 
     public @Nullable UUID owner() { return owner; }
     public @Nullable MarketZone marketZone() { return marketZone; }
@@ -45,6 +47,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     public long turnover() { return turnover; }
     public long nextTraderAt() { return nextTraderAt; }
     public long nextGuestAt() { return nextGuestAt; }
+    public long manualTraderReadyAt() { return manualTraderReadyAt; }
 
     /** Владелец назначается только при установке игроком, а не при первом обращении к старому ядру. */
     public void setOwnerOnPlacement(Player player) {
@@ -70,6 +73,9 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     public void setMarketZone(@Nullable MarketZone zone) {
         requireServer();
         if (zone == null) {
+            if (level instanceof ServerLevel serverLevel && VisitorLifecycle.hasManagedState(serverLevel, this)) {
+                VisitorLifecycle.onMarketDisabled(serverLevel, this);
+            }
             marketZone = null;
             if (level instanceof ServerLevel serverLevel) MarketZoneRegistry.get(serverLevel).release(worldPosition);
             changed();
@@ -130,6 +136,21 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         changed();
     }
 
+    public void setManualTraderReadyAt(long value) {
+        requireServer();
+        if (value < 0) throw new IllegalArgumentException("Срок не может быть отрицательным");
+        manualTraderReadyAt = value;
+        changed();
+    }
+
+    void clearActiveNpcsNoSync() {
+        activeNpcs = List.of();
+    }
+
+    void markChanged() {
+        changed();
+    }
+
     private void requireServer() {
         if (level != null && level.isClientSide) throw new IllegalStateException("Данные ядра меняет только сервер");
     }
@@ -150,6 +171,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         tag.putLong("Turnover", turnover);
         tag.putLong("NextTraderAt", nextTraderAt);
         tag.putLong("NextGuestAt", nextGuestAt);
+        tag.putLong("ManualTraderReadyAt", manualTraderReadyAt);
     }
 
     @Override
@@ -182,17 +204,21 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         turnover = Math.max(0, tag.getLong("Turnover"));
         nextTraderAt = Math.max(0, tag.getLong("NextTraderAt"));
         nextGuestAt = Math.max(0, tag.getLong("NextGuestAt"));
+        manualTraderReadyAt = Math.max(0, tag.getLong("ManualTraderReadyAt"));
     }
 
     @Override
     public void onLoad() {
         super.onLoad();
-        if (level instanceof ServerLevel serverLevel && marketZone != null) {
-            try {
-                MarketZoneRegistry.get(serverLevel).claim(worldPosition, marketZone);
-            } catch (ZoneRejectedException rejected) {
-                marketZone = null;
-                changed();
+        if (level instanceof ServerLevel serverLevel) {
+            VisitorLifecycle.onCoreLoaded(serverLevel, worldPosition);
+            if (marketZone != null) {
+                try {
+                    MarketZoneRegistry.get(serverLevel).claim(worldPosition, marketZone);
+                } catch (ZoneRejectedException rejected) {
+                    marketZone = null;
+                    changed();
+                }
             }
         }
     }
@@ -244,9 +270,13 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         applyFormed(level, worldPosition, formed);
         if (formed && !wasFormed) {
             notifyOwnerFormed();
-        } else if (!formed && !activeNpcs.isEmpty()) {
-            activeNpcs = List.of();
-            changed();
+        } else if (!formed) {
+            if (level instanceof ServerLevel serverLevel && VisitorLifecycle.hasManagedState(serverLevel, this)) {
+                VisitorLifecycle.onMarketDisabled(serverLevel, this);
+            } else if (!activeNpcs.isEmpty()) {
+                activeNpcs = List.of();
+                changed();
+            }
         }
         return formed;
     }
@@ -262,6 +292,9 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     /** Снятие ядра освобождает его зону в реестре и сбрасывает активные записи посетителей. */
     void onCoreRemoved() {
         if (level instanceof ServerLevel serverLevel) {
+            if (VisitorLifecycle.hasManagedState(serverLevel, this)) {
+                VisitorLifecycle.onMarketDisabled(serverLevel, this);
+            }
             MarketZoneRegistry.get(serverLevel).release(worldPosition);
             PlannerService.clearCoreSessions(serverLevel.dimension(), worldPosition);
         }
@@ -270,10 +303,16 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     }
 
     public static void tick(Level level, BlockPos pos, FactoriaCoreBlockEntity core) {
-        if (level.isClientSide || ++core.ticks < 40) return;
-        core.ticks = 0;
-        core.refresh();
-        core.showZoneParticles();
+        if (level.isClientSide) return;
+        if (++core.ticks >= 40) {
+            core.ticks = 0;
+            core.refresh();
+            core.showZoneParticles();
+        }
+        if (++core.marketTicks >= VisitorRules.TICK_INTERVAL) {
+            core.marketTicks = 0;
+            if (level instanceof ServerLevel serverLevel) VisitorLifecycle.tick(serverLevel, core);
+        }
     }
 
     private void showZoneParticles() {

@@ -47,5 +47,14 @@
   "frontier.gui.turnover.unavailable": "Turnover: accounting unavailable",
   "frontier.gui.turnover.raw": "Stored: %s (not accruing)",
   "frontier.gui.button.refresh": "Verify assembly",
-  "frontier.gui.button.clear_zone": "Clear zone"
+  "frontier.gui.button.clear_zone": "Clear zone",
+  "frontier.market.unavailable": "Market unavailable: Easy NPC 7.20.0 and Create: Numismatics 1.1.0+neoforge-mc1.21.1 are required",
+  "frontier.market.manual.spawned": "A trader has been called to the market square",
+  "frontier.market.manual.no_owner": "The factoria core has no owner",
+  "frontier.market.manual.cooldown": "A trader was already called: wait one in-game day",
+  "frontier.market.manual.night": "Traders do not arrive at night",
+  "frontier.market.manual.no_player": "A player must be within 64 blocks of the core",
+  "frontier.market.manual.limit": "The active market visitor limit has been reached",
+  "frontier.market.manual.no_site": "No free suitable stall cell is available in the market zone",
+  "frontier.market.manual.spawn_failed": "Could not call the trader: check the Easy NPC preset"
 }

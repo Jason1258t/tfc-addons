@@ -51,3 +51,18 @@ tasks.register('foundationSelfTest', JavaExec) {
     classpath = sourceSets.devtest.runtimeClasspath
     mainClass = 'frontier.devtest.FoundationSelfTest'
 }
+
+tasks.register('visitorSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.VisitorSelfTest'
+}
+
+tasks.register('easyNpcContractTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.EasyNpcContractTest'
+    ['easyNpcJar', 'numismaticsJar'].each { key ->
+        if (project.hasProperty(key)) systemProperty "frontier.${key}", project.property(key)
+    }
+}

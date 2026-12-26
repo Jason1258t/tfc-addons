@@ -1,0 +1,121 @@
+{
+  "schema": "frontier.isolated-profile/v1",
+  "task": "#1197",
+  "status": "prepared-not-applied",
+  "production": false,
+  "standVerified": false,
+  "source": {
+    "kind": "local-candidate-cache-read-only",
+    "path": "$HOME/vscodeProjects/tfc-taskmanager/.cache/mcp/candidates",
+    "downloadsPerformed": false,
+    "packModified": false,
+    "standModified": false
+  },
+  "verifiedCurrentPack": {
+    "snapshot": "20261116-131400-c7ed",
+    "modCount": 254,
+    "hasEasyNpc": false,
+    "hasNumismatics": false,
+    "note": "Current snapshot has neither mod; do not enable this profile in production."
+  },
+  "targetProfile": {
+    "gameDir": "isolated profile directory outside the production pack (not created by #1197)",
+    "mods": [
+      {
+        "modId": "easy_npc",
+        "file": "easy_npc-neoforge-1.21.1-7.20.0.jar",
+        "sha256": "b64cb27539108c4874274f4813bdb1622b873fff2e760aad34e6954d4625a4c1",
+        "version": "7.20.0",
+        "versionSource": "manifest Implementation-Version + neoforge.mods.toml ${file.jarVersion}",
+        "required": true,
+        "neoforge": "[21.1.0,)",
+        "minecraft": "[1.21.1,1.22)",
+        "optionalDependencies": [
+          {
+            "modId": "easy_model_entities",
+            "versionRange": "[2.6.0,3.0.0)",
+            "ordering": "AFTER"
+          }
+        ],
+        "mixins": [
+          "easy_npc.neoforge.mixins.json",
+          "easy_npc.cobblemon.mixins.json"
+        ]
+      },
+      {
+        "modId": "easy_npc_config_ui",
+        "file": "easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar",
+        "sha256": "4bcdf7c21d096e64ca9de3e1523d8254412766449566f47461e0accd25c13dda",
+        "version": "7.20.0",
+        "required": true,
+        "neoforge": "[21.1.0,)",
+        "minecraft": "[1.21.1,1.22)",
+        "dependencies": [
+          "easy_npc [7.20.0,8.0.0) mandatory ordering AFTER side BOTH"
+        ],
+        "optionalDependencies": [
+          {
+            "modId": "easy_model_entities",
+            "versionRange": "[2.6.0,3.0.0)",
+            "ordering": "AFTER"
+          }
+        ]
+      },
+      {
+        "modId": "numismatics",
+        "file": "CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar",
+        "sha256": "d33a33b46f923462ae6806a024851afaefa473ced0e95bf405f8ebc13abce767",
+        "version": "1.1.0+neoforge-mc1.21.1",
+        "required": true,
+        "neoforge": "[21.1.228,)",
+        "minecraft": "1.21.1",
+        "dependencies": [
+          "create [6.0.10,6.1.0)"
+        ],
+        "mixins": [
+          "numismatics-common.mixins.json",
+          "numismatics.mixins.json"
+        ],
+        "dependencyNote": "Pinned to the existing pack Create line [6.0.10,6.1.0); mixin target conflicts with other pack mods are not yet stand-verified."
+      }
+    ],
+    "optionalCandidateShim": {
+      "modId": "easy_npc_bundle",
+      "file": "easy_npc_bundle-neoforge-1.21.1-7.20.0.jar",
+      "sha256": "fb62445a1e4dc7cd349d0b9367b6854df2a56815248331e7ecdce0953527df66",
+      "version": "7.20.0",
+      "note": "Candidate jar is a 25 KB wrapper with no embedded jars; it requires easy_npc and easy_npc_config_ui [7.20.0,8.0.0). Do not use it as a substitute for the core and Config UI jars."
+    }
+  },
+  "frontierRuntimeGate": {
+    "hardDependencyDeclared": false,
+    "mechanism": "reflection over Easy NPCEntityHandler/event API + ModList presence/version check",
+    "requiredVersions": {
+      "easy_npc": "7.20.0",
+      "numismatics": "1.1.0+neoforge-mc1.21.1"
+    },
+    "absentOrMismatchedBehavior": "no spawn, no despawn, no data wipe, no crash; manual call reports unavailable"
+  },
+  "expectedFrontierPresets": {
+    "presentInCandidateJar": false,
+    "ids": [
+      "frontier:trader_supplier",
+      "frontier:trader_broker",
+      "frontier:guest_traveler"
+    ],
+    "owner": "stage 0.2/#1189; #1197 does not add fake SNBT fixtures"
+  },
+  "verification": {
+    "compileJava": "source-only compile passed against NeoForge 21.1.251 / MC 1.21.1",
+    "compileDevtestJava": "passed",
+    "visitorSelfTest": "passed (pure rules, stall registry, S10 gate, no Minecraft server)",
+    "foundationSelfTest": "passed (existing zone/level rules)",
+    "easyNpcContractTest": "passed with pinned candidate jars: SHA-256, metadata, exact reflective signatures, ON_TRADE contract surface",
+    "liveScenarios": {
+      "S4": "not run [blocked: no stand/authorized environment, no frontier presets]",
+      "S5": "not run [blocked: no stand/authorized environment, no frontier presets]",
+      "S8": "not run [blocked: no stand/authorized environment]",
+      "S10": "partial: absent-integration pure guard passed; full server load with/without mods not run"
+    }
+  }
+}

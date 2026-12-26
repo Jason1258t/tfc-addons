@@ -47,5 +47,14 @@
   "frontier.gui.turnover.unavailable": "Оборот: учёт недоступен",
   "frontier.gui.turnover.raw": "Сырое: %s (не начисляется)",
   "frontier.gui.button.refresh": "Проверить сборку",
-  "frontier.gui.button.clear_zone": "Сбросить площадь"
+  "frontier.gui.button.clear_zone": "Сбросить площадь",
+  "frontier.market.unavailable": "Рынок недоступен: нужны Easy NPC 7.20.0 и Create: Numismatics 1.1.0+neoforge-mc1.21.1",
+  "frontier.market.manual.spawned": "Торговец призван на рыночную площадь",
+  "frontier.market.manual.no_owner": "У ядра фактории нет владельца",
+  "frontier.market.manual.cooldown": "Торговца уже вызывали: подождите один игровой день",
+  "frontier.market.manual.night": "Ночью торговец не приходит",
+  "frontier.market.manual.no_player": "Нужен игрок в радиусе 64 блоков от ядра",
+  "frontier.market.manual.limit": "Достигнут предел активных посетителей рынка",
+  "frontier.market.manual.no_site": "На площади нет свободной подходящей клетки для лавки",
+  "frontier.market.manual.spawn_failed": "Не удалось призвать торговца: проверьте пресет Easy NPC"
 }
