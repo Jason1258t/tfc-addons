@@ -58,6 +58,9 @@ public final class TradeAcceptanceScene {
                 Merchant merchant = (Merchant) tradeData;
                 var set = tradeCap.getMethod("getTradingDataSet").invoke(tradeData);
                 var setClass = set.getClass();
+                var tradingType = Class.forName(P+"data.trading.TradingType");
+                Object custom = Enum.valueOf(tradingType.asSubclass(Enum.class), "CUSTOM");
+                setClass.getMethod("setType", tradingType).invoke(set, custom);
                 setClass.getMethod("setResetsEveryMin", int.class).invoke(set, 0);
                 var dataType = Class.forName(P+"data.action.ActionDataType");
                 var dataEntry = Class.forName(P+"data.action.ActionDataEntry");
@@ -68,11 +71,21 @@ public final class TradeAcceptanceScene {
                 dataSetClass.getMethod("add", dataEntry).invoke(actions, action);
                 setClass.getMethod("setOfferAction", int.class, dataSetClass).invoke(set, 0, actions);
                 tradeCap.getMethod("setTradingDataSet", setClass).invoke(tradeData, set);
+                Object actualSet = tradeCap.getMethod("getTradingDataSet").invoke(tradeData);
+                Object actualActionSet = setClass.getMethod("getOfferAction", int.class).invoke(actualSet, 0);
+                var actualActions = (List<?>) dataSetClass.getMethod("getOrderedEntries").invoke(actualActionSet);
+                if (actualActions.size()!=1 || !dataEntry.getMethod("id").invoke(actualActions.getFirst()).equals(dataEntry.getMethod("id").invoke(action))
+                        || !"frontier:market_trade".equals(dataEntry.getMethod("command").invoke(actualActions.getFirst())))
+                    throw new IllegalStateException("real merchant marker missing or changed");
+                scene.check("сохранён точный sole offer marker", true);
                 var coin = BuiltInRegistries.ITEM.get(ResourceLocation.parse("numismatics:spur"));
                 if (coin == Items.AIR) throw new IllegalStateException("missing spur");
                 MerchantOffers offers = new MerchantOffers();
                 offers.add(new MerchantOffer(new ItemCost(coin, 2), new ItemStack(Items.STICK, 1), 4, 0, 0));
                 tradeCap.getMethod("setTradingOffers", MerchantOffers.class).invoke(tradeData, offers);
+                if (merchant.getOffers().size() != 1 || merchant.getOffers().getFirst().getUses() != 0)
+                    throw new IllegalStateException("real merchant has no fresh fixture offer: size="+merchant.getOffers().size());
+                scene.check("реальный профиль CUSTOM и лот со свежим uses=0", true);
                 merchant.setTradingPlayer(c.player());
                 MerchantMenu menu = new MerchantMenu(13, c.player().getInventory(), merchant);
                 core.setTurnover(49); // fixture baseline only; actual deals advance it below.
@@ -80,7 +93,8 @@ public final class TradeAcceptanceScene {
                 scene.check("пустой ввод не создаёт сделку", menu.quickMoveStack(c.player(), 2).isEmpty() && core.turnover()==49);
                 menu.getSlot(0).set(new ItemStack(coin, 6));
                 menu.slotsChanged(menu.getSlot(0).container);
-                scene.check("действительный результат лота", menu.getSlot(2).getItem().is(Items.STICK));
+                if (!menu.getSlot(2).getItem().is(Items.STICK)) throw new IllegalStateException("merchant menu does not expose real output");
+                scene.check("действительный результат лота", true);
                 scene.check("первый реальный обмен потребил монеты, выдал товар, уровень 2", menu.quickMoveStack(c.player(), 2).is(Items.STICK)
                         && menu.getSlot(0).getItem().getCount()==4 && core.turnover()==50 && MarketRules.tradeLevel(core.turnover())==2);
                 // Replay same actual use counter deliberately via official event dispatcher; not a deal.
