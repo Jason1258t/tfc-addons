@@ -133,6 +133,45 @@
           "timeout": 1500
         }
       ]
+    },
+    "frontier-economy-integrated": {
+      "note": "Shared live supplier, real inventory and bank, two fake-player identities, saved world restart (no network client claim)",
+      "steps": [
+        {
+          "name": "seed",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "cmd": [
+            "frontiertest build",
+            "frontiereconomy seed"
+          ],
+          "expect": [
+            "FRONTIER FIRST STEPS PASS",
+            "FRONTIER ECONOMY SEED PASS"
+          ],
+          "failOn": [
+            "ASSERTFAIL"
+          ],
+          "save": true,
+          "timeout": 1800
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "seed",
+          "cmd": [
+            "sleep 15",
+            "frontiereconomy check"
+          ],
+          "expect": [
+            "FRONTIER ECONOMY RESTART PASS"
+          ],
+          "failOn": [
+            "ASSERTFAIL"
+          ],
+          "timeout": 1500
+        }
+      ]
     }
   }
 }
