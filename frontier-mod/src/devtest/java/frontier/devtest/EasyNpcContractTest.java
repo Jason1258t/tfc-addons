@@ -12,6 +12,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import frontier.VisitorRules;
 
 /**
  * Контрактная проверка кандидатов без запуска Minecraft и без установки модов:
@@ -78,7 +82,7 @@ public final class EasyNpcContractTest {
 
             Method find = require(handler, "find", UUID.class, serverLevel);
             check(find.getReturnType() == Optional.class, "find возвращает Optional");
-            Method spawn = require(handler, "spawnFromPreset", resourceLocation, serverLevel, vec3, UUID.class, serverPlayer);
+            Method spawn = require(handler, "spawnFromPreset", resourceLocation, serverLevel, vec3, UUID.class, serverPlayer, resourceLocation);
             check(spawn.getReturnType() == Optional.class, "spawnFromPreset возвращает Optional");
             check(require(handler, "despawn", easyNpc, removal).getReturnType() == boolean.class,
                     "despawn(EasyNPC, NPCRemovalReason) -> boolean");
@@ -87,6 +91,48 @@ public final class EasyNpcContractTest {
             check(require(handler, "delete", UUID.class, serverLevel).getReturnType() == boolean.class,
                     "delete(UUID, ServerLevel) -> boolean");
             check(require(easyNpc, "getEntityUUID").getReturnType() == UUID.class, "EasyNPC.getEntityUUID() -> UUID");
+            check(require(easyNpc, "getCustomNPCIdentifier").getReturnType() == resourceLocation, "custom identifier");
+            require(easyNpc, "getEntity");
+            var manager = load(loader, "de.markusbordihn.easynpc.entity.NPCEntityManager");
+            var metadata = load(loader, "de.markusbordihn.easynpc.data.npc.NPCEntityMetadata");
+            check(require(manager, "getMetadata", UUID.class).getReturnType() == Optional.class, "saved NPC metadata");
+            check(require(manager, "isNPCDeleted", UUID.class).getReturnType() == boolean.class, "delete tombstone");
+            check(require(handler, "isLoaded", UUID.class).getReturnType() == boolean.class, "global loaded");
+            check(require(metadata, "customIdentifier").getReturnType() == resourceLocation, "saved custom marker");
+            check(require(metadata, "dimension").getReturnType() == String.class, "saved dimension");
+            var navigation = load(loader, "de.markusbordihn.easynpc.entity.easynpc.data.NavigationDataCapable");
+            require(easyNpc, "getEasyNPCNavigationData");
+            require(navigation, "setHomePosition", load(loader, "net.minecraft.core.BlockPos"));
+            var presetType = load(loader, "de.markusbordihn.easynpc.data.preset.PresetType");
+            var security = load(loader, "de.markusbordihn.easynpc.security.PresetSecurity");
+            var validator = require(security, "validateResourceLocation", presetType, resourceLocation);
+            Object dataType = enumConstant(presetType, "DATA");
+            var allowedMethod = load(loader, "de.markusbordihn.easynpc.security.SecurityDecision").getMethod("allowed");
+            var objectiveType = load(loader, "de.markusbordihn.easynpc.data.objective.ObjectiveType");
+            check(Boolean.FALSE.equals(allowedMethod.invoke(validator.invoke(null, dataType,
+                    ResourceLocation.parse("frontier:trader_supplier")))), "старый bare id отклоняется фактическим API");
+            for (String role : java.util.List.of(VisitorRules.ROLE_TRADER_SUPPLIER, VisitorRules.ROLE_TRADER_BROKER, VisitorRules.ROLE_GUEST)) {
+                ResourceLocation location = ResourceLocation.parse(VisitorRules.presetId(role));
+                check(Boolean.TRUE.equals(allowedMethod.invoke(validator.invoke(null, dataType, location))), "API допускает " + location);
+                String path = "/data/" + location.getNamespace() + "/" + location.getPath();
+                try (var stream = EasyNpcContractTest.class.getResourceAsStream(path)) {
+                    check(stream != null, "ресурс существует " + path);
+                    var root = TagParser.parseTag(new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                    var data = root.getCompound("data");
+                    check(root.contains("PresetMetadata", Tag.TAG_COMPOUND)
+                            && "easy_npc:villager".equals(data.getString("id"))
+                            && data.getInt("EasyNPCVersion") == 3, "minimal wrapper " + role);
+                    check(!data.contains("TradingData") && !data.contains("ActionData"), "нет чужих лотов/команд " + role);
+                    var objectives = data.getCompound("ObjectiveData").getList("ObjectiveDataSet", Tag.TAG_COMPOUND);
+                    boolean home = false;
+                    for (int i = 0; i < objectives.size(); i++) {
+                        String type = objectives.getCompound(i).getString("Type");
+                        enumConstant(objectiveType, type);
+                        if ("RANDOM_STROLL_AROUND_HOME".equals(type)) home = true;
+                    }
+                    check(home == VisitorRules.isGuest(role), "роль прогулки по дому");
+                }
+            }
 
             Object despawned = enumConstant(removal, "DESPAWNED");
             Object restorable = removal.getMethod("isRestorableReason").invoke(despawned);

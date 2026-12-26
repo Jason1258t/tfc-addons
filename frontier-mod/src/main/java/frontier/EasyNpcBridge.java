@@ -4,9 +4,11 @@ import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -28,6 +30,8 @@ public final class EasyNpcBridge {
     private static final String ACTION_EVENT_TYPE = "de.markusbordihn.easynpc.data.action.ActionEventType";
     private static final String ACTION_DATA_ENTRY = "de.markusbordihn.easynpc.data.action.ActionDataEntry";
 
+    private static final String MANAGER = "de.markusbordihn.easynpc.entity.NPCEntityManager";
+    private static final String METADATA = "de.markusbordihn.easynpc.data.npc.NPCEntityMetadata";
     private static volatile @Nullable Api cachedApi;
 
     private EasyNpcBridge() {}
@@ -71,58 +75,93 @@ public final class EasyNpcBridge {
         }
     }
 
-    public static Optional<Handle> spawn(ResourceLocation preset, ServerLevel level, Vec3 position, UUID uuid) {
+    /** Проверяем оба источника до import, который способен изменить существующий UUID. */
+    public static boolean fresh(VisitorIdentity id, ServerLevel level) {
         Api api = apiOrNull();
-        if (api == null) return Optional.empty();
+        if (api == null || !id.dimension().equals(level.dimension().location().toString())) return false;
         try {
-            Object result = api.spawnFromPreset.invoke(null, preset, level, position, uuid, null);
+            return level.getEntity(id.npc()) == null
+                    && Boolean.FALSE.equals(api.isLoaded.invoke(null, id.npc()))
+                    && Boolean.FALSE.equals(api.isDeleted.invoke(null, id.npc()))
+                    && ((Optional<?>) api.metadata.invoke(null, id.npc())).isEmpty();
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
+            return false;
+        }
+    }
+
+    public static Optional<Handle> spawn(ResourceLocation preset, ServerLevel level, Vec3 position, VisitorIdentity id) {
+        Api api = apiOrNull();
+        if (api == null || !fresh(id, level)) return Optional.empty();
+        if (level.getServer().getResourceManager().getResource(preset).isEmpty()) return Optional.empty();
+        try {
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(id.owner());
+            Object result = api.spawnFromPreset.invoke(null, preset, level, position, id.npc(), owner, id.marker());
             if (!(result instanceof Optional<?> optional) || optional.isEmpty()) return Optional.empty();
             Object raw = optional.get();
-            if (raw == null || !api.easyNpcClass.isInstance(raw)) return Optional.empty();
-            Object actualUuid = api.getEntityUuid.invoke(raw);
-            if (!uuid.equals(actualUuid)) {
-                LOGGER.warn("Easy NPC spawn UUID mismatch: expected {}, got {}", uuid, actualUuid);
-                api.despawnRaw.invoke(null, raw, api.despawned);
-                api.deleteUuid.invoke(null, uuid, level);
+            if (!ownedLive(api, id, level, raw)) {
+                LOGGER.warn("Easy NPC spawn identity mismatch for {}; no unverified deletion", id.npc());
                 return Optional.empty();
             }
-            return Optional.of(new Handle(uuid, raw));
-        } catch (Throwable error) {
+            Object navigation = api.navigation.invoke(raw);
+            if (navigation == null) return Optional.empty();
+            api.setHome.invoke(navigation, BlockPos.containing(position));
+            return Optional.of(new Handle(id.npc(), raw));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
             LOGGER.warn("Easy NPC spawn failed for preset {}: {}", preset, error.toString());
             return Optional.empty();
         }
     }
 
-    /** Явный DESPAWNED, затем удаление сохранённой записи, чтобы NPC не вернулся при входе владельца. */
-    public static boolean despawnAndDelete(Handle handle, ServerLevel level) {
+    public static boolean owned(VisitorIdentity id, ServerLevel level, Handle handle) {
         Api api = apiOrNull();
         if (api == null || handle == null) return false;
         try {
-            Object despawned = api.despawnRaw.invoke(null, handle.raw(), api.despawned);
-            if (!Boolean.TRUE.equals(despawned)
-                    && !Boolean.TRUE.equals(api.despawnUuid.invoke(null, handle.uuid(), level, api.despawned))) {
-                return false;
-            }
-        } catch (Throwable error) {
-            LOGGER.warn("Easy NPC despawn failed for {}: {}", handle.uuid(), error.toString());
+            return ownedLive(api, id, level, handle.raw());
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
             return false;
         }
-        try {
-            api.deleteUuid.invoke(null, handle.uuid(), level);
-        } catch (Throwable error) {
-            LOGGER.warn("Easy NPC delete after despawn failed for {}: {}", handle.uuid(), error.toString());
-        }
-        return true;
     }
 
-    public static boolean deleteSaved(UUID uuid, ServerLevel level) {
+    private static boolean ownedLive(Api api, VisitorIdentity id, ServerLevel level, Object raw)
+            throws ReflectiveOperationException {
+        if (raw == null || !api.easyNpcClass.isInstance(raw)) return false;
+        if (!(api.getEntity.invoke(raw) instanceof Entity entity) || entity.level() != level || entity.isRemoved()) return false;
+        Object uuid = api.getEntityUuid.invoke(raw), marker = api.customIdentifier.invoke(raw);
+        return uuid instanceof UUID actual && marker instanceof ResourceLocation location
+                && id.matches(actual, location, level.dimension().location().toString());
+    }
+
+    private static boolean ownedSaved(Api api, VisitorIdentity id) throws ReflectiveOperationException {
+        Object result = api.metadata.invoke(null, id.npc());
+        if (!(result instanceof Optional<?> metadata) || metadata.isEmpty()) return false;
+        Object entry = metadata.get();
+        Object marker = api.metadataMarker.invoke(entry), dimension = api.metadataDimension.invoke(entry);
+        return marker instanceof ResourceLocation location && dimension instanceof String name
+                && id.matches(id.npc(), location, name);
+    }
+
+    /** Не удаляем по одному UUID. DESPAWNED сохраняется, delete должен дать подтверждённый tombstone. */
+    public static boolean retire(VisitorIdentity id, ServerLevel level) {
         Api api = apiOrNull();
-        if (api == null || uuid == null) return false;
+        if (api == null || !id.dimension().equals(level.dimension().location().toString())) return false;
         try {
-            api.deleteUuid.invoke(null, uuid, level);
-            return true;
-        } catch (Throwable error) {
-            LOGGER.warn("Easy NPC delete failed for {}: {}", uuid, error.toString());
+            FindResult found = find(id.npc(), level);
+            if (!found.ok()) return false;
+            if (found.handle() != null) {
+                if (!ownedLive(api, id, level, found.handle().raw())) return false;
+                if (!Boolean.TRUE.equals(api.despawnRaw.invoke(null, found.handle().raw(), api.despawned))) return false;
+                // После DESPAWNED должны читаться точные marker/dimension, а не угадываться по UUID.
+                if (!ownedSaved(api, id)) return false;
+            } else {
+                // isLoaded включает другие измерения: не трогаем чужую живую сущность.
+                if (Boolean.TRUE.equals(api.isLoaded.invoke(null, id.npc()))) return false;
+                if (Boolean.TRUE.equals(api.isDeleted.invoke(null, id.npc()))) return true;
+                if (!ownedSaved(api, id)) return false;
+            }
+            return Boolean.TRUE.equals(api.deleteUuid.invoke(null, id.npc(), level))
+                    && Boolean.TRUE.equals(api.isDeleted.invoke(null, id.npc()));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
+            LOGGER.warn("Easy NPC retire held for {}: {}", id.npc(), error.toString());
             return false;
         }
     }
@@ -159,6 +198,9 @@ public final class EasyNpcBridge {
         Class<?> context = Class.forName(ACTION_CONTEXT, false, loader);
         Class<?> eventType = Class.forName(ACTION_EVENT_TYPE, false, loader);
         Class<?> actionData = Class.forName(ACTION_DATA_ENTRY, false, loader);
+        Class<?> manager = Class.forName(MANAGER, false, loader);
+        Class<?> metadataClass = Class.forName(METADATA, false, loader);
+        Class<?> navigationClass = Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.NavigationDataCapable", false, loader);
 
         Object despawned = Enum.valueOf(removal.asSubclass(Enum.class), "DESPAWNED");
         if (!"ON_TRADE".equals(Enum.valueOf(eventType.asSubclass(Enum.class), "ON_TRADE").toString())) {
@@ -167,11 +209,19 @@ public final class EasyNpcBridge {
 
         Method find = handler.getMethod("find", UUID.class, ServerLevel.class);
         Method spawn = handler.getMethod("spawnFromPreset", ResourceLocation.class, ServerLevel.class, Vec3.class,
-                UUID.class, ServerPlayer.class);
+                UUID.class, ServerPlayer.class, ResourceLocation.class);
         Method despawnRaw = handler.getMethod("despawn", easyNpc, removal);
-        Method despawnUuid = handler.getMethod("despawn", UUID.class, ServerLevel.class, removal);
         Method deleteUuid = handler.getMethod("delete", UUID.class, ServerLevel.class);
         Method getEntityUuid = easyNpc.getMethod("getEntityUUID");
+        Method getEntity = easyNpc.getMethod("getEntity");
+        Method customIdentifier = easyNpc.getMethod("getCustomNPCIdentifier");
+        Method metadata = manager.getMethod("getMetadata", UUID.class);
+        Method isDeleted = manager.getMethod("isNPCDeleted", UUID.class);
+        Method isLoaded = handler.getMethod("isLoaded", UUID.class);
+        Method metadataMarker = metadataClass.getMethod("customIdentifier");
+        Method metadataDimension = metadataClass.getMethod("dimension");
+        Method navigation = easyNpc.getMethod("getEasyNPCNavigationData");
+        Method setHome = navigationClass.getMethod("setHomePosition", BlockPos.class);
 
         // Контрактный минимум ON_TRADE для #1052 проверяется при включении интеграции, счётчик не регистрируется.
         registry.getMethod("registerActionEventListener", listener);
@@ -186,7 +236,7 @@ public final class EasyNpcBridge {
         actionData.getMethod("actionDataType");
         actionData.getMethod("command");
 
-        return new Api(handler, easyNpc, find, spawn, despawnRaw, despawnUuid, deleteUuid, getEntityUuid, despawned);
+        return new Api(easyNpc, find, spawn, despawnRaw, deleteUuid, getEntityUuid, getEntity, customIdentifier, metadata, isDeleted, isLoaded, metadataMarker, metadataDimension, navigation, setHome, despawned);
     }
 
     private static @Nullable String modVersion(String modId) {
@@ -201,6 +251,7 @@ public final class EasyNpcBridge {
         }
     }
 
-    private record Api(Class<?> handlerClass, Class<?> easyNpcClass, Method find, Method spawnFromPreset,
-            Method despawnRaw, Method despawnUuid, Method deleteUuid, Method getEntityUuid, Object despawned) {}
+    private record Api(Class<?> easyNpcClass, Method find, Method spawnFromPreset,
+            Method despawnRaw, Method deleteUuid, Method getEntityUuid, Method getEntity, Method customIdentifier,
+            Method metadata, Method isDeleted, Method isLoaded, Method metadataMarker, Method metadataDimension, Method navigation, Method setHome, Object despawned) {}
 }

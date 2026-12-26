@@ -6,6 +6,8 @@ import frontier.MarketTradeContract;
 import frontier.MarketZone;
 import frontier.StallSiteRules;
 import frontier.VisitorRules;
+import frontier.VisitorIdentity;
+import frontier.VisitorRecoveryRegistry;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -22,6 +24,7 @@ public final class VisitorSelfTest {
         testLimits();
         testStallSelection();
         testStallRegistry();
+        testRecoveryIdentity();
         testIntegrationGate();
         testTradeContract();
         System.out.println("FRONTIER VISITOR SELFTEST PASS");
@@ -61,8 +64,8 @@ public final class VisitorSelfTest {
         check(VisitorRules.GUEST_IDLE_TICKS == 6000, "гость уходит через 5 минут без игроков");
         check(VisitorRules.TICK_INTERVAL == 20, "тик рынка не чаще раза в секунду");
         check(VisitorRules.MANUAL_COOLDOWN_TICKS == 24000, "кулдаун ручного вызова — 1 игровой день");
-        check(VisitorRules.presetId("trader_supplier").equals("frontier:trader_supplier"), "id пресета торговца");
-        check(VisitorRules.presetId("guest_traveler").equals("frontier:guest_traveler"), "id пресета гостя");
+        check(VisitorRules.presetId("trader_supplier").equals("frontier:easy_npc/preset/trader_supplier.npc.snbt"), "id пресета торговца");
+        check(VisitorRules.presetId("guest_traveler").equals("frontier:easy_npc/preset/guest_traveler.npc.snbt"), "id пресета гостя");
         checkThrows(() -> VisitorRules.presetId("worker_farmer"), IllegalArgumentException.class, "роли работников не посетители");
     }
 
@@ -197,6 +200,30 @@ public final class VisitorSelfTest {
         MarketStallRegistry recovered = MarketStallRegistry.load(corrupt, null);
         check(recovered.claims().size() == 1 && recovered.claimAt(stallA).npc().equals(npcA),
                 "повреждённые и дублирующиеся записи реестра пропущены");
+    }
+
+    private static void testRecoveryIdentity() {
+        UUID owner = UUID.randomUUID(), npc = UUID.randomUUID();
+        BlockPos core = new BlockPos(-21, 100, 19);
+        var id = new VisitorIdentity(npc, owner, "minecraft:overworld", core);
+        var otherOwner = new VisitorIdentity(npc, UUID.randomUUID(), "minecraft:overworld", core);
+        var otherDim = new VisitorIdentity(npc, owner, "minecraft:the_nether", core);
+        check(id.matches(npc, id.marker(), id.dimension()), "точная идентичность визита");
+        check(!id.matches(npc, otherOwner.marker(), id.dimension()), "чужой владелец не доказательство");
+        check(!id.matches(npc, id.marker(), otherDim.dimension()), "чужое измерение не доказательство");
+        check(!id.matches(UUID.randomUUID(), id.marker(), id.dimension()), "чужой UUID не доказательство");
+        var registry = new VisitorRecoveryRegistry();
+        registry.begin(id, core.offset(3, -1, 0));
+        check(!registry.markRetiring(otherOwner) && !registry.release(otherDim), "чужое намерение не меняется");
+        check(registry.markRetiring(id), "правильное намерение переводится в retiring");
+        var loaded = VisitorRecoveryRegistry.load(registry.save(new CompoundTag(), null), null);
+        check(loaded.get(npc).retiring() && loaded.get(npc).id().equals(id), "retiring переживает рестарт");
+        check(!loaded.release(otherOwner) && loaded.release(id) && loaded.get(npc) == null, "снятие только точного намерения");
+        var guest = new VisitorIdentity(UUID.randomUUID(), owner, "minecraft:overworld", core);
+        registry.begin(guest, null);
+        check(registry.markRetiring(guest) && registry.get(guest.npc()).stall() == null, "гость не требует лавку");
+        checkThrows(() -> registry.begin(new VisitorIdentity(UUID.randomUUID(), owner, "minecraft:overworld", core),
+                core.offset(200, 0, 0)), IllegalArgumentException.class, "далёкая лавка запрещена");
     }
 
     private static void testIntegrationGate() {

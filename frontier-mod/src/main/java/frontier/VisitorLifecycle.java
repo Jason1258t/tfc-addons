@@ -19,11 +19,18 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 
 /**
  * Серверный жизненный цикл посетителей рынка: расписание, системная лавка, лимиты,
  * восстановление после рестарта, безопасный уход и очистка без дублей.
  */
+@EventBusSubscriber(modid = Frontier.MOD_ID)
 public final class VisitorLifecycle {
     private static final Map<CoreKey, Map<UUID, Integer>> GUEST_IDLE = new HashMap<>();
 
@@ -79,56 +86,46 @@ public final class VisitorLifecycle {
         GUEST_IDLE.remove(key(level, corePos));
     }
 
-    /** Разборка/снятие ядра или площади: уход всех посетителей, снятие только системных лавок, очистка записей. */
+    /** Разборка/сброс только переводит доказанные намерения в retiring; не стирает при отказе API. */
     public static void onMarketDisabled(ServerLevel level, FactoriaCoreBlockEntity core) {
-        MarketStallRegistry registry = MarketStallRegistry.get(level);
-        String dimension = level.dimension().location().toString();
-        BlockPos corePos = core.getBlockPos();
-        GUEST_IDLE.remove(key(level, corePos));
-        boolean available = EasyNpcBridge.availability().available();
+        GUEST_IDLE.remove(key(level, core.getBlockPos()));
+        var recovery = VisitorRecoveryRegistry.get(level);
         for (FactoriaCoreBlockEntity.ActiveNpc npc : core.activeNpcs()) {
-            if (available) {
-                EasyNpcBridge.FindResult found = EasyNpcBridge.find(npc.uuid(), level);
-                if (found.ok()) {
-                    if (found.handle() != null) {
-                        EasyNpcBridge.despawnAndDelete(found.handle(), level);
-                    } else {
-                        EasyNpcBridge.deleteSaved(npc.uuid(), level);
-                    }
-                }
-            }
-            MarketStallRegistry.StallClaim claim = registry.claimForNpc(npc.uuid());
-            if (claim != null && claim.corePos().equals(corePos) && claim.dimension().equals(dimension)) {
-                removeClaimBlock(level, registry, claim);
-            }
+            VisitorIdentity id = identity(level, core, npc.uuid());
+            if (id != null) recovery.markRetiring(id);
         }
-        for (MarketStallRegistry.StallClaim claim : registry.claimsForCore(corePos)) {
-            if (claim.dimension().equals(dimension)) removeClaimBlock(level, registry, claim);
-        }
-        core.clearActiveNpcsNoSync();
-        core.markChanged();
     }
 
-    /** Игрок сломал/заменил лавку: реестр уже освобождён хуком блока, NPC уходит без возврата. */
+    /** Перенос/поломка лавки только помечает точный визит; глобальный reconciler завершит его. */
     public static void onStallBroken(ServerLevel level, FactoriaCoreBlockEntity core, UUID npcUuid) {
-        FactoriaCoreBlockEntity.ActiveNpc npc = active(core, npcUuid);
-        if (npc == null || !VisitorRules.isTrader(npc.role())) return;
-        MarketStallRegistry registry = MarketStallRegistry.get(level);
-        String dimension = level.dimension().location().toString();
-        MarketStallRegistry.StallClaim claim = registry.claimForNpc(npcUuid);
-        if (claim != null && claim.corePos().equals(core.getBlockPos()) && claim.dimension().equals(dimension)) {
-            registry.releaseExact(claim);
+        VisitorIdentity id = identity(level, core, npcUuid);
+        if (id != null) VisitorRecoveryRegistry.get(level).markRetiring(id);
+    }
+
+    /** Ограниченный цикл остаётся работоспособным даже когда ядра больше нет. Чанки не загружаются насильно. */
+    @SubscribeEvent
+    public static void recover(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % 20 != 0
+                || !EasyNpcBridge.availability().available()) return;
+        var recovery = VisitorRecoveryRegistry.get(level);
+        var intent = recovery.next();
+        if (intent == null || !intent.id().dimension().equals(level.dimension().location().toString())) return;
+        VisitorIdentity id = intent.id();
+        if (!level.hasChunkAt(id.core())) return;
+        var blockEntity = level.getBlockEntity(id.core());
+        FactoriaCoreBlockEntity core = blockEntity instanceof FactoriaCoreBlockEntity c
+                && id.owner().equals(c.owner()) ? c : null;
+        if (!intent.retiring() && core != null && active(core, id.npc()) != null) return;
+        recovery.markRetiring(id);
+        finishRetirement(level, core, recovery, id);
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnloaded(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            String dimension = level.dimension().location().toString();
+            GUEST_IDLE.keySet().removeIf(key -> key.dimension().equals(dimension));
         }
-        if (!EasyNpcBridge.availability().available()) return;
-        EasyNpcBridge.FindResult found = EasyNpcBridge.find(npcUuid, level);
-        if (!found.ok()) return;
-        if (found.handle() != null) {
-            if (!EasyNpcBridge.despawnAndDelete(found.handle(), level)) return;
-        } else {
-            EasyNpcBridge.deleteSaved(npcUuid, level);
-        }
-        removeActive(core, npcUuid);
-        clearGuestIdle(level, core.getBlockPos(), npcUuid);
     }
 
     /** Ручной вызов торговца владельцем/оператором: кулдаун 1 игровой день и все обычные условия/лимиты. */
@@ -173,72 +170,63 @@ public final class VisitorLifecycle {
         return !core.activeNpcs().isEmpty() || !registry.claimsForCore(core.getBlockPos()).isEmpty();
     }
 
-    /** Одно разрушительное действие (уход/удаление записи/очистка осиротевшей лавки) за тик. */
+    /** Не считать отсутствие загруженной сущности её исчезновением; хранить запись до завершения. */
     private static boolean reconcileOne(ServerLevel level, FactoriaCoreBlockEntity core, MarketStallRegistry registry,
             long now, long dayTime, long seed) {
         String dimension = level.dimension().location().toString();
         boolean playerNearby = hasNearbyPlayer(level, core.getBlockPos());
+        var recovery = VisitorRecoveryRegistry.get(level);
         for (FactoriaCoreBlockEntity.ActiveNpc npc : core.activeNpcs()) {
             if (!VisitorRules.isTrader(npc.role()) && !VisitorRules.isGuest(npc.role())) continue;
+            VisitorIdentity id = identity(level, core, npc.uuid());
+            var intent = id == null ? null : recovery.get(npc.uuid());
+            // Старые/скопированные записи без журнала не доказывают владение.
+            if (intent == null || !intent.id().equals(id)) continue;
             boolean trader = VisitorRules.isTrader(npc.role());
-            if (trader) {
-                if (npc.stallPos() == null) {
-                    if (leaveRecordWithoutEntity(level, core, registry, npc, dimension)) return true;
-                    continue;
-                }
-                if (!level.isLoaded(npc.stallPos())) continue;
-            }
             int idle = 0;
             if (!trader) {
                 Map<UUID, Integer> map = GUEST_IDLE.computeIfAbsent(key(level, core.getBlockPos()), ignored -> new HashMap<>());
                 idle = playerNearby ? 0 : Math.min(VisitorRules.GUEST_IDLE_TICKS, map.getOrDefault(npc.uuid(), 0) + VisitorRules.TICK_INTERVAL);
                 map.put(npc.uuid(), idle);
             }
-            EasyNpcBridge.FindResult found = EasyNpcBridge.find(npc.uuid(), level);
-            if (!found.ok()) continue;
-            if (found.handle() == null) {
-                EasyNpcBridge.deleteSaved(npc.uuid(), level);
-                removeSystemStall(level, registry, core, npc, dimension);
-                removeActive(core, npc.uuid());
-                clearGuestIdle(level, core.getBlockPos(), npc.uuid());
-                return true;
-            }
-            boolean leave = now >= npc.leaveAt() || VisitorRules.isNight(dayTime);
-            if (trader) {
+            boolean leave = intent.retiring() || now >= npc.leaveAt() || VisitorRules.isNight(dayTime);
+            if (trader && (npc.stallPos() == null || level.hasChunkAt(npc.stallPos()))) {
                 leave |= !stallIntact(level, registry, core, npc, dimension);
-            } else {
+            } else if (!trader) {
                 leave |= idle >= VisitorRules.GUEST_IDLE_TICKS;
             }
             if (!leave) continue;
-            if (!EasyNpcBridge.despawnAndDelete(found.handle(), level)) continue;
-            removeSystemStall(level, registry, core, npc, dimension);
-            removeActive(core, npc.uuid());
-            clearGuestIdle(level, core.getBlockPos(), npc.uuid());
-            return true;
+            recovery.markRetiring(id);
+            if (finishRetirement(level, core, recovery, id)) return true;
         }
-        for (MarketStallRegistry.StallClaim claim : registry.claimsForCore(core.getBlockPos())) {
-            if (!claim.dimension().equals(dimension)) continue;
-            boolean known = false;
-            for (FactoriaCoreBlockEntity.ActiveNpc npc : core.activeNpcs()) {
-                if (npc.uuid().equals(claim.npc()) && claim.stallPos().equals(npc.stallPos())) {
-                    known = true;
-                    break;
-                }
-            }
-            if (known) continue;
-            removeClaimBlock(level, registry, claim);
-            return true;
-        }
+        // Записи лавок без подтверждённого intent не являются разрешением удалить блок.
         return false;
     }
 
-    private static boolean leaveRecordWithoutEntity(ServerLevel level, FactoriaCoreBlockEntity core,
-            MarketStallRegistry registry, FactoriaCoreBlockEntity.ActiveNpc npc, String dimension) {
-        EasyNpcBridge.deleteSaved(npc.uuid(), level);
-        removeSystemStall(level, registry, core, npc, dimension);
-        removeActive(core, npc.uuid());
-        clearGuestIdle(level, core.getBlockPos(), npc.uuid());
+    private static boolean finishRetirement(ServerLevel level, FactoriaCoreBlockEntity core,
+            VisitorRecoveryRegistry recovery, VisitorIdentity id) {
+        var intent = recovery.get(id.npc());
+        if (intent == null || !intent.id().equals(id) || !intent.retiring()) return false;
+        if (intent.stall() != null && !level.hasChunkAt(intent.stall())) return false;
+        if (!EasyNpcBridge.retire(id, level)) return false;
+        MarketStallRegistry registry = MarketStallRegistry.get(level);
+        var claim = registry.claimForNpc(id.npc());
+        if (claim != null && claimMatches(claim, id, intent.stall())) {
+            removeClaimBlock(level, registry, claim);
+        }
+        recovery.release(id);
+        if (core != null && id.owner().equals(core.owner())) removeActive(core, id.npc());
+        clearGuestIdle(level, id.core(), id.npc());
         return true;
+    }
+
+    private static boolean claimMatches(MarketStallRegistry.StallClaim claim, VisitorIdentity id, BlockPos stall) {
+        return stall != null && claim.stallPos().equals(stall) && claim.corePos().equals(id.core())
+                && claim.owner().equals(id.owner()) && claim.npc().equals(id.npc()) && claim.dimension().equals(id.dimension());
+    }
+
+    private static VisitorIdentity identity(ServerLevel level, FactoriaCoreBlockEntity core, UUID uuid) {
+        return core.owner() == null ? null : new VisitorIdentity(uuid, core.owner(), level.dimension().location().toString(), core.getBlockPos());
     }
 
     private static boolean stallIntact(ServerLevel level, MarketStallRegistry registry, FactoriaCoreBlockEntity core,
@@ -250,7 +238,8 @@ public final class VisitorLifecycle {
                 || !claim.stallPos().equals(npc.stallPos()) || !claim.dimension().equals(dimension)) {
             return false;
         }
-        return level.getBlockState(npc.stallPos()).is(Frontier.MARKET_STALL.get());
+        BlockState state = level.getBlockState(npc.stallPos());
+        return state.is(Frontier.MARKET_STALL.get()) && state.getValue(MarketStallBlock.SYSTEM);
     }
 
     private static void tryTrader(ServerLevel level, FactoriaCoreBlockEntity core, MarketStallRegistry registry,
@@ -297,45 +286,32 @@ public final class VisitorLifecycle {
         Optional<BlockPos> spawnCell = StallSiteRules.chooseTraderSpawn(zone, stall, facing, occupiedWithStall, site);
         if (spawnCell.isEmpty()) return SpawnOutcome.NO_SITE;
 
-        UUID uuid = UUID.randomUUID();
-        for (int attempt = 0; attempt < 4 && (active(core, uuid) != null || registry.claimForNpc(uuid) != null); attempt++) {
-            uuid = UUID.randomUUID();
-        }
-        String dimension = level.dimension().location().toString();
-        BlockState previous = level.getBlockState(stall);
-        MarketStallRegistry.StallClaim claim;
+        VisitorIdentity id = freshIdentity(level, core, registry);
+        if (id == null) return SpawnOutcome.SPAWN_FAILED;
+        ResourceLocation preset = ResourceLocation.parse(VisitorRules.presetId(role));
+        if (level.getServer().getResourceManager().getResource(preset).isEmpty()) return SpawnOutcome.SPAWN_FAILED;
+        // Намерение до внешнего эффекта, оба реестра остаются при неопределённом исходе.
+        var recovery = VisitorRecoveryRegistry.get(level);
+        int duration = VisitorRules.duration(VisitorRules.Role.TRADER, seed, now / 1000L);
         try {
-            registry.claim(core.getBlockPos(), core.owner(), uuid, stall, dimension);
-            claim = registry.claimForNpc(uuid);
-        } catch (IllegalArgumentException conflict) {
+            recovery.begin(id, stall);
+            registry.claim(id.core(), id.owner(), id.npc(), stall, id.dimension());
+            addActive(core, new FactoriaCoreBlockEntity.ActiveNpc(id.npc(), role, now, VisitorRules.leaveAt(now, duration), stall));
+        } catch (IllegalArgumentException | IllegalStateException conflict) {
+            var claim = registry.claimForNpc(id.npc());
+            if (claim != null && claimMatches(claim, id, stall)) registry.releaseExact(claim);
+            recovery.release(id);
             return SpawnOutcome.NO_SITE;
         }
         BlockState stallState = Frontier.MARKET_STALL.get().defaultBlockState()
-                .setValue(MarketStallBlock.FACING, facing);
+                .setValue(MarketStallBlock.FACING, facing).setValue(MarketStallBlock.SYSTEM, true);
         boolean placed = level.setBlock(stall, stallState, Block.UPDATE_ALL);
         if (!placed || !level.getBlockState(stall).is(Frontier.MARKET_STALL.get())) {
-            level.setBlock(stall, previous, Block.UPDATE_ALL);
-            registry.releaseExact(claim);
+            abortFresh(level, core, registry, recovery, id, stall);
             return SpawnOutcome.SPAWN_FAILED;
         }
-        ResourceLocation preset = ResourceLocation.parse(VisitorRules.presetId(role));
-        Optional<EasyNpcBridge.Handle> spawned = EasyNpcBridge.spawn(preset, level, Vec3.atBottomCenterOf(spawnCell.get()), uuid);
-        if (spawned.isEmpty()) {
-            level.setBlock(stall, previous, Block.UPDATE_ALL);
-            registry.releaseExact(claim);
-            return SpawnOutcome.SPAWN_FAILED;
-        }
-        int duration = VisitorRules.duration(VisitorRules.Role.TRADER, seed, now / 1000L);
-        FactoriaCoreBlockEntity.ActiveNpc record = new FactoriaCoreBlockEntity.ActiveNpc(
-                uuid, role, now, VisitorRules.leaveAt(now, duration), stall);
-        List<FactoriaCoreBlockEntity.ActiveNpc> next = new ArrayList<>(core.activeNpcs());
-        next.add(record);
-        try {
-            core.setActiveNpcs(next);
-        } catch (RuntimeException rejected) {
-            EasyNpcBridge.despawnAndDelete(spawned.get(), level);
-            level.setBlock(stall, previous, Block.UPDATE_ALL);
-            registry.releaseExact(claim);
+        if (EasyNpcBridge.spawn(preset, level, Vec3.atBottomCenterOf(spawnCell.get()), id).isEmpty()) {
+            abortFresh(level, core, registry, recovery, id, stall);
             return SpawnOutcome.SPAWN_FAILED;
         }
         return SpawnOutcome.SPAWNED;
@@ -348,50 +324,68 @@ public final class VisitorLifecycle {
         Set<BlockPos> occupied = occupiedPositions(registry, core);
         Optional<BlockPos> cell = StallSiteRules.chooseGuestSpawn(zone, core.getBlockPos(), occupied, new WorldSite(level));
         if (cell.isEmpty()) return false;
-        UUID uuid = UUID.randomUUID();
-        for (int attempt = 0; attempt < 4 && (active(core, uuid) != null || registry.claimForNpc(uuid) != null); attempt++) {
-            uuid = UUID.randomUUID();
-        }
+        VisitorIdentity id = freshIdentity(level, core, registry);
+        if (id == null) return false;
         String role = VisitorRules.ROLE_GUEST;
         ResourceLocation preset = ResourceLocation.parse(VisitorRules.presetId(role));
-        Optional<EasyNpcBridge.Handle> spawned = EasyNpcBridge.spawn(preset, level, Vec3.atBottomCenterOf(cell.get()), uuid);
-        if (spawned.isEmpty()) return false;
+        if (level.getServer().getResourceManager().getResource(preset).isEmpty()) return false;
+        var recovery = VisitorRecoveryRegistry.get(level);
         int duration = VisitorRules.duration(VisitorRules.Role.GUEST, seed, now / 1000L);
-        FactoriaCoreBlockEntity.ActiveNpc record = new FactoriaCoreBlockEntity.ActiveNpc(
-                uuid, role, now, VisitorRules.leaveAt(now, duration), null);
-        List<FactoriaCoreBlockEntity.ActiveNpc> next = new ArrayList<>(core.activeNpcs());
-        next.add(record);
         try {
-            core.setActiveNpcs(next);
-        } catch (RuntimeException rejected) {
-            EasyNpcBridge.despawnAndDelete(spawned.get(), level);
+            recovery.begin(id, null);
+            addActive(core, new FactoriaCoreBlockEntity.ActiveNpc(id.npc(), role, now, VisitorRules.leaveAt(now, duration), null));
+        } catch (IllegalArgumentException | IllegalStateException conflict) {
+            recovery.release(id);
             return false;
         }
-        resetGuestIdle(level, core.getBlockPos(), uuid);
+        if (EasyNpcBridge.spawn(preset, level, Vec3.atBottomCenterOf(cell.get()), id).isEmpty()) {
+            abortFresh(level, core, registry, recovery, id, null);
+            return false;
+        }
+        resetGuestIdle(level, core.getBlockPos(), id.npc());
         return true;
     }
 
-    /**
-     * Снимает блок только если реестр подтверждает системную лавку; чужой/заменённый блок не трогается.
-     */
-    private static void removeSystemStall(ServerLevel level, MarketStallRegistry registry, FactoriaCoreBlockEntity core,
-            FactoriaCoreBlockEntity.ActiveNpc npc, String dimension) {
-        if (npc.stallPos() == null || core.owner() == null) return;
-        MarketStallRegistry.StallClaim claim = registry.claimForNpc(npc.uuid());
-        if (claim == null || !claim.corePos().equals(core.getBlockPos()) || !claim.owner().equals(core.owner())
-                || !claim.stallPos().equals(npc.stallPos()) || !claim.dimension().equals(dimension)) {
-            return;
-        }
-        removeClaimBlock(level, registry, claim);
+    private static void addActive(FactoriaCoreBlockEntity core, FactoriaCoreBlockEntity.ActiveNpc record) {
+        List<FactoriaCoreBlockEntity.ActiveNpc> next = new ArrayList<>(core.activeNpcs());
+        next.add(record);
+        core.setActiveNpcs(next);
     }
 
-    private static void removeClaimBlock(ServerLevel level, MarketStallRegistry registry,
+    private static VisitorIdentity freshIdentity(ServerLevel level, FactoriaCoreBlockEntity core, MarketStallRegistry registry) {
+        if (core.owner() == null) return null;
+        for (int i = 0; i < 4; i++) {
+            VisitorIdentity id = identity(level, core, UUID.randomUUID());
+            if (active(core, id.npc()) == null && registry.claimForNpc(id.npc()) == null
+                    && VisitorRecoveryRegistry.get(level).get(id.npc()) == null && EasyNpcBridge.fresh(id, level)) return id;
+        }
+        return null;
+    }
+
+    private static void abortFresh(ServerLevel level, FactoriaCoreBlockEntity core, MarketStallRegistry registry,
+            VisitorRecoveryRegistry recovery, VisitorIdentity id, BlockPos stall) {
+        // Только в том же серверном вызове и после повторного подтверждения отсутствия записи/сущности.
+        if (!EasyNpcBridge.fresh(id, level)) {
+            recovery.markRetiring(id);
+            return;
+        }
+        var claim = registry.claimForNpc(id.npc());
+        if (claim != null && claimMatches(claim, id, stall)) removeClaimBlock(level, registry, claim);
+        recovery.release(id);
+        removeActive(core, id.npc());
+    }
+
+    /** Снимает только помеченную серверную лавку по точному claim. Пользовательская лавка того же типа не удаляется. */
+    private static boolean removeClaimBlock(ServerLevel level, MarketStallRegistry registry,
             MarketStallRegistry.StallClaim claim) {
         BlockPos pos = claim.stallPos();
-        registry.releaseExact(claim);
-        if (level.getBlockState(pos).is(Frontier.MARKET_STALL.get())) {
+        if (!claim.dimension().equals(level.dimension().location().toString()) || !level.hasChunkAt(pos)) return false;
+        if (!registry.releaseExact(claim)) return false;
+        BlockState state = level.getBlockState(pos);
+        if (state.is(Frontier.MARKET_STALL.get()) && state.getValue(MarketStallBlock.SYSTEM)) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
+        return true;
     }
 
     private static Set<BlockPos> occupiedPositions(MarketStallRegistry registry, FactoriaCoreBlockEntity core) {
@@ -487,6 +481,7 @@ public final class VisitorLifecycle {
 
         @Override
         public boolean solidFloor(BlockPos floor) {
+            if (!level.hasChunkAt(floor) || !level.isInWorldBounds(floor)) return false;
             BlockState state = level.getBlockState(floor);
             return state.isFaceSturdy(level, floor, Direction.UP) && state.getFluidState().isEmpty()
                     && !state.is(BlockTags.LEAVES);
@@ -494,8 +489,10 @@ public final class VisitorLifecycle {
 
         @Override
         public boolean open(BlockPos cell) {
+            if (!level.hasChunkAt(cell) || !level.isInWorldBounds(cell)) return false;
             BlockState state = level.getBlockState(cell);
-            return state.isAir() && state.getFluidState().isEmpty();
+            return state.isAir() && state.getFluidState().isEmpty()
+                    && level.getEntitiesOfClass(LivingEntity.class, new AABB(cell)).isEmpty();
         }
     }
 }

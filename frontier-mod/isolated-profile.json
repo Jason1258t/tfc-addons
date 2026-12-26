@@ -1,7 +1,7 @@
 {
   "schema": "frontier.isolated-profile/v1",
   "task": "#1197",
-  "status": "prepared-not-applied",
+  "status": "overlay-prepared-not-submitted",
   "production": false,
   "standVerified": false,
   "source": {
@@ -85,25 +85,28 @@
       "sha256": "fb62445a1e4dc7cd349d0b9367b6854df2a56815248331e7ecdce0953527df66",
       "version": "7.20.0",
       "note": "Candidate jar is a 25 KB wrapper with no embedded jars; it requires easy_npc and easy_npc_config_ui [7.20.0,8.0.0). Do not use it as a substitute for the core and Config UI jars."
-    }
+    },
+    "standInvocation": "addon_stand scene=frontier-visitor-acceptance worldJob=<accepted restart world> overlay=<private directory with mods> build=false"
   },
   "frontierRuntimeGate": {
     "hardDependencyDeclared": false,
-    "mechanism": "reflection over Easy NPCEntityHandler/event API + ModList presence/version check",
+    "mechanism": "exact optional reflection incl. 6-arg spawnFromPreset with customIdentifier, live/saved identity and confirmed delete tombstone",
     "requiredVersions": {
       "easy_npc": "7.20.0",
       "numismatics": "1.1.0+neoforge-mc1.21.1"
     },
-    "absentOrMismatchedBehavior": "no spawn, no despawn, no data wipe, no crash; manual call reports unavailable"
+    "absentOrMismatchedBehavior": "no spawn, no despawn, no data wipe, no crash; manual call reports unavailable",
+    "residual": "independent async SavedData/chunk/EasyNPC saves do not prove crash atomicity; live restart/unload and tombstone reconciliation pending"
   },
   "expectedFrontierPresets": {
-    "presentInCandidateJar": false,
+    "presentInCandidateJar": true,
     "ids": [
-      "frontier:trader_supplier",
-      "frontier:trader_broker",
-      "frontier:guest_traveler"
+      "frontier:easy_npc/preset/trader_supplier.npc.snbt",
+      "frontier:easy_npc/preset/trader_broker.npc.snbt",
+      "frontier:easy_npc/preset/guest_traveler.npc.snbt"
     ],
-    "owner": "stage 0.2/#1189; #1197 does not add fake SNBT fixtures"
+    "validation": "actual Easy NPC PresetSecurity admits each path; parsed SNBT; live import pending",
+    "owner": "#1197 lifecycle baseline, #1189 adds explicit trade lots"
   },
   "verification": {
     "compileJava": "source-only compile passed against NeoForge 21.1.251 / MC 1.21.1",
@@ -112,10 +115,10 @@
     "foundationSelfTest": "passed (existing zone/level rules)",
     "easyNpcContractTest": "passed with pinned candidate jars: SHA-256, metadata, exact reflective signatures, ON_TRADE contract surface",
     "liveScenarios": {
-      "S4": "not run [blocked: no stand/authorized environment, no frontier presets]",
-      "S5": "not run [blocked: no stand/authorized environment, no frontier presets]",
-      "S8": "not run [blocked: no stand/authorized environment]",
-      "S10": "partial: absent-integration pure guard passed; full server load with/without mods not run"
+      "S4": "not run: isolated candidate overlay prepared, stand occupied",
+      "S5": "not run: isolated candidate overlay prepared, stand occupied",
+      "S8": "not run: isolated candidate overlay prepared, stand occupied",
+      "S10": "not run: isolated candidate overlay prepared, stand occupied"
     }
   }
 }

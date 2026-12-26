@@ -39,10 +39,10 @@ public final class VisitorRules {
         throw new IllegalArgumentException("Неизвестная роль посетителя: " + role);
     }
 
-    /** Пресет Easy NPC для роли; пресеты готовит этап 0.2/#1189, отсутствие пресета не создаёт заглушку. */
+    /** Точная DATA resource location Easy NPC 7.20.0; базовые визиты без товарных лотов, #1189 добавляет ассортимент. */
     public static String presetId(String role) {
         roleKind(role);
-        return Frontier.MOD_ID + ":" + role;
+        return Frontier.MOD_ID + ":easy_npc/preset/" + role + ".npc.snbt";
     }
 
     /** Ночной уход: dayTime внутри игровых суток строго больше 11000. */

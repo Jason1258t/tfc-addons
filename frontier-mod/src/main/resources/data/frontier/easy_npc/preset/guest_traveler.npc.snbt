@@ -1,0 +1,25 @@
+{
+  PresetMetadata:{
+    access:"PUBLIC",
+    author:"TFC Studio",
+    category:"Frontier",
+    entityTypeId:"easy_npc:villager",
+    name:"Гость фактории",
+    description:"Frontier lifecycle; no trade lots until task #1189",
+    variantType:"PLAINS_NONE",
+    version:"1.0.0"
+  },
+  data:{
+    id:"easy_npc:villager",
+    EasyNPCVersion:3,
+    CustomName:'{"text":"Гость фактории"}',
+    CustomNameVisible:1b,
+    PersistenceRequired:1b,
+    Invulnerable:1b,
+    CanPickUpLoot:0b,
+    ObjectiveData:{ObjectiveDataSet:[{Type:"LOOK_AT_PLAYER"},{Type:"LOOK_RANDOM_AROUND"},{Type:"RANDOM_STROLL_AROUND_HOME"}]},
+    Status:{finalized:1b},
+    VariantType:"PLAINS_NONE",
+    VillagerData:{level:1,profession:"minecraft:none",type:"minecraft:plains"}
+  }
+}

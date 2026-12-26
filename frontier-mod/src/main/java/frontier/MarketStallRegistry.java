@@ -11,6 +11,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
@@ -35,8 +36,11 @@ public class MarketStallRegistry extends SavedData {
             Objects.requireNonNull(owner, "owner");
             Objects.requireNonNull(npc, "npc");
             Objects.requireNonNull(stallPos, "stallPos");
-            if (dimension == null || dimension.isEmpty() || dimension.length() > 128) {
+            if (dimension == null || dimension.isEmpty() || dimension.length() > 128 || ResourceLocation.tryParse(dimension) == null) {
                 throw new IllegalArgumentException("Некорректное измерение лавки");
+            }
+            if (!VisitorRecoveryRegistry.withinMarketReach(corePos, stallPos)) {
+                throw new IllegalArgumentException("Лавка вне допустимой области ядра");
             }
             corePos = corePos.immutable();
             stallPos = stallPos.immutable();
@@ -86,7 +90,7 @@ public class MarketStallRegistry extends SavedData {
     /** Атомарно занимает лавку и UUID NPC; при любом конфликте реестр не меняется. */
     public void claim(BlockPos corePos, UUID owner, UUID npc, BlockPos stallPos, String dimension) {
         StallClaim claim = new StallClaim(corePos, owner, npc, stallPos, dimension);
-        if (byStall.containsKey(claim.stallPos().asLong()) || byNpc.containsKey(claim.npc())) {
+        if (byStall.size() >= MAX_CLAIMS || byStall.containsKey(claim.stallPos().asLong()) || byNpc.containsKey(claim.npc())) {
             throw new IllegalArgumentException("Лавка или NPC уже заняты");
         }
         put(claim);
