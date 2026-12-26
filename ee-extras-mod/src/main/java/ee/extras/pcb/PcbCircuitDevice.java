@@ -148,6 +148,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     private volatile int[] logicWords = new int[MAX_PARTS], logicInputs = new int[MAX_PARTS];
     private volatile java.util.List<PcbWiring.BusBinding> busBindings = java.util.List.of();
+    private boolean legacyBindingsMissing;
+    private boolean legacyBindingRecoveryTried;
     private volatile java.util.Map<Integer, PcbCpuDevice> cpus = new java.util.HashMap<>();
     private volatile long logicHigh, logicPowered;
     private static final double LOGIC_DRIVER_OHMS = 100;
@@ -329,6 +331,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     void setCircuit(List<Part> parts, Rating rating, int terminals, List<PcbWiring.BusBinding> bus) {
         busBindings = bus == null ? List.of() : List.copyOf(bus);
+        legacyBindingsMissing = false;
+        legacyBindingRecoveryTried = false;
         if (parts.size() > MAX_PARTS || parts.stream().anyMatch(part -> !part.valid()) || parts.stream().filter(part -> part.kind.supply()).count() > 1) {
             throw new IllegalArgumentException("Недопустимая схема платы");
         }
@@ -613,6 +617,16 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof PcbCircuitBlock)) return;
         if (burnt || collectedBuilder != results.circuitBuilder || collectedCircuit != circuit) return;
+        // BlockEntity NBT may have loaded before its Level was set. Retry legacy routing once
+        // when the actual board is available, before any CPU tick, without replacing the circuit.
+        if (legacyBindingsMissing && !legacyBindingRecoveryTried
+                && level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) {
+            var topology=board.board().get(PcbItems.PCB_TOPOLOGY.get());
+            if (topology!=null && !topology.isEmpty()) {
+                legacyBindingRecoveryTried=true;
+                restoreLegacyBusBindings(topology);
+            }
+        }
         collectedBuilder = null;
         double watts = 0;
         double maxVoltage = 0, maxInsulationVoltage = 0;
@@ -1333,6 +1347,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     @Override
     public void read(CompoundTag tag) {
         super.read(tag);
+        busBindings = List.of();
+        legacyBindingsMissing = !tag.contains(PcbBusBindingsNbt.KEY);
+        legacyBindingRecoveryTried = false;
         onboardPower.read(tag.getCompound("OnboardPower"));
         circuit = new Circuit(List.of(), LEGACY_TERMINALS);
         timerDue = new long[MAX_PARTS];
@@ -1429,6 +1446,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (circuit.reactive[i] instanceof CapacitorProperties capacitor && charges.get(i) instanceof net.minecraft.nbt.DoubleTag charge)
                 capacitor.lastVoltage = Math.clamp(charge.getAsDouble(), -rating.volts, rating.volts);
         }
+        // Restore names before creating/re-registering CPU modules.
+        busBindings = PcbBusBindingsNbt.read(tag, parts);
         // Восстановить устройства процессора L3 после загрузки мира (иначе карта cpus пуста).
         rebuildCpus(parts);
     }
@@ -1542,6 +1561,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             partsSerialized.add(item);
         }
         tag.put("Circuit", partsSerialized);
+        // Preserve the absence marker until old topology has been authoritatively recovered.
+        if (!legacyBindingsMissing) PcbBusBindingsNbt.write(tag,busBindings);
+        else tag.remove(PcbBusBindingsNbt.KEY);
     }
 
     private double signedVoltage(SimulationResults results, int a, int b) {
@@ -1772,8 +1794,21 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     }
 
     /** Загрузить состояние всех процессоров L3 из NBT платы. */
+    boolean restoreLegacyBusBindings(CompoundTag topology) {
+        if (!legacyBindingsMissing) return false;
+        var recovered=PcbBusBindingsNbt.fromTopology(topology,circuit.parts);
+        if (recovered.isEmpty()) return false;
+        busBindings=recovered;
+        legacyBindingsMissing=false;
+        for (PcbCpuDevice cpu : cpus.values()) cpu.registerDisplayModules();
+        deviceSD.setDirty();
+        return true;
+    }
+
     void loadAllCpuNbt(CompoundTag tag) {
         var board = level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
+        if (board != null && legacyBindingsMissing)
+            restoreLegacyBusBindings(board.board().get(PcbItems.PCB_TOPOLOGY.get()));
         ItemStack eeprom = board != null ? board.eeprom() : ItemStack.EMPTY;
         for (PcbCpuDevice cpu : cpus.values()) {
             if (cpu.program() == null) {

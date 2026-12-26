@@ -26,9 +26,9 @@ public final class PcbCpuBindingCheck {
             if(part.kind()==Kind.L3_KNOB) positions[list.size()]=37;
             list.add(t);
         }
-        tag.put("Circuit",list); tag.putIntArray("Positions",positions); dev.read(tag);
-        // Same live compileAll binding list that board placement supplies; cold restoration is not under test.
-        var f=PcbCircuitDevice.class.getDeclaredField("busBindings"); f.setAccessible(true); f.set(dev,compiled.bus());
+        tag.put("Circuit",list); tag.putIntArray("Positions",positions);
+        PcbBusBindingsNbt.write(tag,compiled.bus()); // exact compiled table, not a reflected device field.
+        dev.read(tag);
         return dev;
     }
     private static void run(PcbCircuitDevice dev,PcbCpuDevice cpu,String code) throws Exception {
@@ -59,6 +59,28 @@ public final class PcbCpuBindingCheck {
         int[] periods=actual.getIntArray("L3TimerPeriod"), left=actual.getIntArray("L3TimerLeft");
         check(periods[FAST]==37&&periods[SLOW]==91&&left[FAST]==37&&left[SLOW]==91&&periods[REMOTE]!=37&&periods[REMOTE]!=91,"two address-specific timer writes");
         check(dev.readCpuBusReg(CPU,"strip",null,0)==317&&dev.readCpuBusReg(CPU,"strip",null,4)==611,"two strip sections");
+        // The serialized device is actually read by the unload/reload path. Fresh instance, no binding injection.
+        var restored=board(compile("unused","far")); restored.read(actual);
+        check(restored.busBindings().equals(compiled.bus()),"cold bindings lost or stale");
+        var restoredCpu=new PcbCpuDevice(CPU,BlockPos.ZERO,null,restored);
+        run(restored,restoredCpu,"pin(\"P0\", fast.period + slow.period)\npin(\"P1\", strip[4])\nhalt()\n");
+        check(!restoredCpu.errored()&&restoredCpu.pinOutput(0)==128&&restoredCpu.pinOutput(1)==611,"cold named program sees saved state");
+        var malformed=actual.copy();
+        var rows=malformed.getList(PcbBusBindingsNbt.KEY,net.minecraft.nbt.Tag.TAG_COMPOUND);
+        rows.getCompound(1).putInt("Part", rows.getCompound(0).getInt("Part"));
+        restored.read(malformed);
+        check(restored.busBindings().isEmpty()&&!restored.cpuBus(CPU).has("fast"),"duplicate saved binding fails closed, no stale names");
+        check(!restored.restoreLegacyBusBindings(topology("fast","remote",false)),"malformed present table not silently replaced");
+        var legacy=actual.copy(); legacy.remove(PcbBusBindingsNbt.KEY); restored.read(legacy);
+        check(restored.busBindings().isEmpty(),"old save starts without invented bindings");
+        check(!restored.restoreLegacyBusBindings(topology("rapid","fast",true)),"mismatching board must not restore old table");
+        var stillLegacy=new CompoundTag(); restored.write(stillLegacy);
+        check(!stillLegacy.contains(PcbBusBindingsNbt.KEY),"early old save keeps recovery eligibility");
+        check(restored.restoreLegacyBusBindings(topology("fast","remote",false))&&restored.busBindings().equals(compiled.bus()),"same authoritative topology recovers legacy names");
+        var recovered=new CompoundTag(); restored.write(recovered);
+        check(recovered.contains(PcbBusBindingsNbt.KEY),"recovered table persisted");
+
+
         rejects(dev,"create.value = 12\nhalt()\n"); rejects(dev,"fast.left = 12\nhalt()\n");
         run(dev,cpu,"strip[5] = 999\nhalt()\n"); check(cpu.errored(),"invalid strip index fails");
         check(dev.readCpuBusReg(CPU,"strip",null,4)==611,"invalid index no effect");
