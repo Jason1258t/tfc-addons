@@ -5,6 +5,9 @@
     },
     "frontier-first-steps": {
       "shots": ["factoria-after-restart", "factoria-and-stall", "factoria-control-menu", "factoria-control-cleared"]
+    },
+    "frontier-visual-acceptance": {
+      "shots": ["planner-perimeter", "control-with-zone", "control-without-zone"]
     }
   },
   "chains": {
