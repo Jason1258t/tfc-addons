@@ -43,7 +43,11 @@ public final class PcbCpuBindingCheck {
         var cpu=new PcbCpuDevice(85,BlockPos.ZERO,null,bare);
         run(bare,cpu,"pin(\"P0\", 42)\nhalt()\n");
         check(cpu.pinOutput(0)==42&&cpu.halted()&&!cpu.errored(),"loaded VM program executes");
-        topology("fast","remote",true); // exact live drawing including real CLOCK also compiles.
+        var live=PcbWiring.compileAll(topology("rapid","fast",true));
+        check(live.error()==null,"live drawing compiles");
+        var clock=live.parts().stream().filter(p->p.kind()==Kind.CLOCK).findFirst().orElseThrow();
+        check(clock.a()==0&&clock.coilA()==0&&clock.b()==1,"physical clock supply/enable and ground terminate at two real distinct contacts: "+clock);
+        check(new PcbCpuBus(live.parts(),live.bus(),CPU).has("rapid")&&!new PcbCpuBus(live.parts(),live.bus(),CPU).has("fast"),"physical-clock drawing retains isolated bus scope");
         var compiled=compile("fast","remote");
         var dev=board(compiled); cpu=new PcbCpuDevice(CPU,BlockPos.ZERO,null,dev);
         var contract=dev.cpuBus(CPU);

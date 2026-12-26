@@ -63,6 +63,22 @@ public final class PcbCpuBindingFixture {
             check(prev[end]!=-2,"fixture bus path to "+s.name());
             for(int p=end;p!=-1;p=prev[p]) PcbTopology.set(tag,0,p,PcbTopology.BUS);
         }
+        if (physicalClock) {
+            // Expose actual edge contacts. The old fixture connected internal nodes; ensureNodesExist
+            // removed them because a positioned board had zero external terminals.
+            for (int p : new int[]{107,92,94}) {
+                PcbTopology.set(tag,0,p,PcbTopology.VIA);
+                PcbTopology.set(tag,1,p,PcbTopology.VIA);
+            }
+            for (int p : new int[]{91,93}) PcbTopology.set(tag,1,p,PcbTopology.TRACE);
+            PcbTopology.set(tag,0,95,PcbTopology.TERMINAL);
+            for (int p : new int[]{140,142}) {
+                PcbTopology.set(tag,0,p,PcbTopology.VIA);
+                PcbTopology.set(tag,2,p,PcbTopology.VIA);
+            }
+            PcbTopology.set(tag,2,141,PcbTopology.TRACE);
+            PcbTopology.set(tag,0,143,PcbTopology.TERMINAL);
+        }
         call(internal("PcbFootprint"),null,"rebuildPinCuts",tag);
         Object result=call(WIRING,null,"compileAll",tag);
         String error=call(result.getClass(),result,"error");

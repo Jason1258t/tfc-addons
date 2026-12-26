@@ -47,6 +47,14 @@ final class PcbCpuBindingLive {
           .then(Commands.literal("error").executes(c -> error(c.getSource()))));
     }
     private static int build(CommandSourceStack s) {
+        try { return buildChecked(s); }
+        catch(Throwable e) {
+            System.err.println("CPU_BINDING_BUILD_FAIL: "+e); e.printStackTrace();
+            s.sendFailure(Component.literal("CPU_BINDING_BUILD_FAIL: "+e));
+            throw new IllegalStateException(e);
+        }
+    }
+    private static int buildChecked(CommandSourceStack s) {
         var level=s.getLevel();
         DevTest.place(level,BOARD,Blocks.AIR.defaultBlockState());
         DevTest.place(level,SUPPLY,Blocks.AIR.defaultBlockState());
@@ -69,10 +77,11 @@ final class PcbCpuBindingLive {
         }
         check(clock!=null&&knobOrdinal>=0,"clock and knob from actual placed circuit");
         check(PcbModulesTest.<Boolean>call(PcbCircuitDevice.class,dev,"adjustComponent",knobOrdinal,37),"production knob adjustment");
-        // Supply the actual clock's positive, ground and enable nodes. They are registered by setCircuit.
-        DevTest.wire(level,SUPPLY,1,BOARD,clock.getInt("A"));
-        DevTest.wire(level,SUPPLY,0,BOARD,clock.getInt("B"));
-        DevTest.wire(level,SUPPLY,1,BOARD,clock.getInt("CoilA"));
+        // Two physically routed, exposed board contacts: + and enable on 0, ground on 1.
+        check(circuit.getInt("Terminals")==2&&clock.getInt("A")==0&&clock.getInt("CoilA")==0&&clock.getInt("B")==1,
+                "clock must use two real edge terminals");
+        DevTest.wire(level,SUPPLY,1,BOARD,0);
+        DevTest.wire(level,SUPPLY,0,BOARD,1);
         var battery=DevicesSavedData.load(level).getDevice(SUPPLY,CreativeBatteryDevice.class);
         battery.voltage=5; battery.acFrequency=0;
         try {
