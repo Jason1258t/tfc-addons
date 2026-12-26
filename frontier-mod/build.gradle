@@ -72,3 +72,9 @@ tasks.register('tradeAccountingSelfTest', JavaExec) {
     classpath = sourceSets.devtest.runtimeClasspath
     mainClass = 'frontier.devtest.TradeAccountingSelfTest'
 }
+
+tasks.register('marketCatalogSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.MarketCatalogSelfTest'
+}

@@ -5,7 +5,7 @@
     category:"Frontier",
     entityTypeId:"easy_npc:villager",
     name:"Скупщик фактории",
-    description:"Frontier lifecycle; no trade lots until task #1189",
+    description:"Frontier lifecycle; offers populated once by validated market catalog for this visit",
     variantType:"PLAINS_NONE",
     version:"1.0.0"
   },

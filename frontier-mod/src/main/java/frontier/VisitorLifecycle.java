@@ -295,6 +295,17 @@ public final class VisitorLifecycle {
         if (id == null) return SpawnOutcome.SPAWN_FAILED;
         ResourceLocation preset = ResourceLocation.parse(VisitorRules.presetId(role));
         if (level.getServer().getResourceManager().getResource(preset).isEmpty()) return SpawnOutcome.SPAWN_FAILED;
+        // Validate every exact registry item and all prices before creating any external effect.
+        MarketCatalog.VisitPlan plan;
+        List<net.minecraft.world.item.trading.MerchantOffer> preparedOffers;
+        try {
+            var catalog=MarketCatalog.bundled(); catalog.verifyLiveStacks();
+            plan=catalog.plan(role,core.turnover()); preparedOffers=plan.createOffers();
+            if(!EasyNpcBridge.ensureTradeListener()) return SpawnOutcome.SPAWN_FAILED;
+        } catch(RuntimeException | LinkageError error) {
+            org.slf4j.LoggerFactory.getLogger("frontier").warn("Market catalog unavailable: {}",error.toString());
+            return SpawnOutcome.SPAWN_FAILED;
+        }
         // Намерение до внешнего эффекта, оба реестра остаются при неопределённом исходе.
         var recovery = VisitorRecoveryRegistry.get(level);
         int duration = VisitorRules.duration(VisitorRules.Role.TRADER, seed, now / 1000L);
@@ -315,7 +326,8 @@ public final class VisitorLifecycle {
             abortFresh(level, core, registry, recovery, id, stall);
             return SpawnOutcome.SPAWN_FAILED;
         }
-        if (EasyNpcBridge.spawn(preset, level, Vec3.atBottomCenterOf(spawnCell.get()), id).isEmpty()) {
+        var spawned=EasyNpcBridge.spawn(preset, level, Vec3.atBottomCenterOf(spawnCell.get()), id);
+        if (spawned.isEmpty() || !EasyNpcBridge.configureFreshTrader(spawned.orElseThrow(),id,level,plan,preparedOffers)) {
             abortFresh(level, core, registry, recovery, id, stall);
             return SpawnOutcome.SPAWN_FAILED;
         }

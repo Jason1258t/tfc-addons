@@ -182,6 +182,64 @@ public final class EasyNpcBridge {
         }
     }
 
+    /** Only the newly imported, owned NPC with an empty preset may receive the fixed visit offer list. */
+    public static boolean configureFreshTrader(Handle handle, VisitorIdentity id, ServerLevel level, MarketCatalog.VisitPlan plan,
+            List<net.minecraft.world.item.trading.MerchantOffer> offers) {
+        Api api = apiOrNull();
+        if (api == null || !level.getServer().isSameThread() || !ensureTradeListener() || !handle.uuid().equals(id.npc())) return false;
+        Object trade = null;
+        Method setOffers = null;
+        try {
+            if (!ownedLive(api, id, level, handle.raw()) || offers.size() != plan.lots().size() || offers.isEmpty()) return false;
+            trade = api.getTradingData.invoke(handle.raw());
+            if (!(trade instanceof net.minecraft.world.item.trading.Merchant merchant)) return false;
+            ClassLoader loader = EasyNpcBridge.class.getClassLoader();
+            Class<?> tradingCap = Class.forName(TRADING_DATA,false,loader);
+            setOffers=tradingCap.getMethod("setTradingOffers",net.minecraft.world.item.trading.MerchantOffers.class);
+            if (!merchant.getOffers().isEmpty()) throw new IllegalStateException("fresh Frontier preset unexpectedly contains offers");
+            Class<?> tradingSet = Class.forName(TRADING_DATA_SET,false,loader);
+            Class<?> tradingType = Class.forName("de.markusbordihn.easynpc.data.trading.TradingType",false,loader);
+            Class<?> actionType = Class.forName(ACTION_DATA_TYPE,false,loader);
+            Class<?> dataSetClass = Class.forName(ACTION_DATA_SET,false,loader);
+            Object set = tradingSet.getConstructor().newInstance();
+            tradingSet.getMethod("setType",tradingType).invoke(set,Enum.valueOf(tradingType.asSubclass(Enum.class),"CUSTOM"));
+            tradingSet.getMethod("setResetsEveryMin",int.class).invoke(set,0);
+            var markerIds = new ArrayList<UUID>();
+            for(int i=0;i<offers.size();i++) {
+                var lot=plan.lots().get(i);
+                UUID marker=UUID.nameUUIDFromBytes(("frontier:market_trade/"+id.npc()+"/"+lot.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                Object entry=api.actionDataClass.getConstructor(actionType,String.class).newInstance(api.customActionDataType,MarketTradeContract.MARKER_COMMAND);
+                entry=api.actionDataClass.getMethod("withId",UUID.class).invoke(entry,marker);
+                Object actions=dataSetClass.getConstructor().newInstance();
+                dataSetClass.getMethod("add",api.actionDataClass).invoke(actions,entry);
+                tradingSet.getMethod("setOfferAction",int.class,dataSetClass).invoke(set,i,actions);
+                markerIds.add(marker);
+            }
+            var minecraftOffers=new net.minecraft.world.item.trading.MerchantOffers(); minecraftOffers.addAll(offers);
+            tradingCap.getMethod("setTradingDataSet",tradingSet).invoke(trade,set);
+            setOffers.invoke(trade,minecraftOffers);
+            var actual=merchant.getOffers();
+            var config=readConfig(api,handle.raw());
+            if (actual.size()!=offers.size() || config==null || config.offerActions().size()!=offers.size()) throw new IllegalStateException("offer list mismatch");
+            for(int i=0;i<offers.size();i++) {
+                var wanted=offers.get(i); var got=actual.get(i);
+                if(got.getUses()!=0 || got.getMaxUses()!=wanted.getMaxUses()
+                        || !net.minecraft.world.item.ItemStack.matches(got.getBaseCostA(),wanted.getBaseCostA())
+                        || !net.minecraft.world.item.ItemStack.matches(got.getCostB(),wanted.getCostB())
+                        || !net.minecraft.world.item.ItemStack.matches(got.getResult(),wanted.getResult())
+                        || !TradeAccounting.verifyConfig(config,MarketTradeContract.OFFER_SOURCE_PREFIX+i,markerIds.get(i)).accepted())
+                    throw new IllegalStateException("offer verification failed slot "+i);
+            }
+            return true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
+            // Fail closed on a partial installation before returning to the game tick.
+            if(trade!=null && setOffers!=null) try { setOffers.invoke(trade,new net.minecraft.world.item.trading.MerchantOffers()); }
+                catch(ReflectiveOperationException | RuntimeException ignored) { }
+            LOGGER.warn("Frontier fresh visitor catalog held: {}",error.toString());
+            return false;
+        }
+    }
+
     /**
      * Идемпотентно регистрирует серверный листенер ON_TRADE и no-op исполнитель маркера
      * {@code frontier:market_trade}. Вызывается только после точной проверки версий; любая
