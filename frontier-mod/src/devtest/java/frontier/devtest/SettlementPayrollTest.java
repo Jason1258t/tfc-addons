@@ -282,17 +282,27 @@ public final class SettlementPayrollTest {
 
     private static void chest(ServerLevel level, Chest expected, String what) {
         var chest = (ChestBlockEntity) level.getBlockEntity(treasury(level));
-        check(plain(chest, "numismatics:cog") == expected.cog() && plain(chest, "numismatics:crown") == expected.crown()
-                && plain(chest, "numismatics:sprocket") == expected.sprocket() && plain(chest, "numismatics:bevel") == expected.bevel()
-                && plain(chest, "numismatics:spur") == expected.spur() && plain(chest, "minecraft:bread") == expected.bread()
-                && named(chest) == expected.keepsake(), what);
+        long cog = plain(chest, "numismatics:cog"), crown = plain(chest, "numismatics:crown"), sprocket = plain(chest, "numismatics:sprocket"),
+                bevel = plain(chest, "numismatics:bevel"), spur = plain(chest, "numismatics:spur"), bread = any(chest, "minecraft:bread"), keepsake = named(chest);
+        check(cog == expected.cog() && crown == expected.crown() && sprocket == expected.sprocket() && bevel == expected.bevel() && spur == expected.spur()
+                && bread == expected.bread() && keepsake == expected.keepsake(), what + " but found cog " + cog + ", crown " + crown + ", sprocket " + sprocket
+                + ", bevel " + bevel + ", spur " + spur + ", bread " + bread + ", named spur " + keepsake);
     }
+    /** Plain coin stacks only: the same rule the payroll uses before it takes anything. */
     private static long plain(ChestBlockEntity chest, String id) {
         long count = 0;
         for (int i = 0; i < chest.getContainerSize(); i++) {
             var stack = chest.getItem(i);
-            if (!stack.isEmpty() && stack.getComponentsPatch().isEmpty()
-                    && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(id)) count += stack.getCount();
+            if (!stack.isEmpty() && stack.getComponentsPatch().isEmpty() && id.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())) count += stack.getCount();
+        }
+        return count;
+    }
+    /** TFC food always carries components (heat, creation date), so non-coin items are counted by item. */
+    private static long any(ChestBlockEntity chest, String id) {
+        long count = 0;
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            var stack = chest.getItem(i);
+            if (!stack.isEmpty() && id.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())) count += stack.getCount();
         }
         return count;
     }
