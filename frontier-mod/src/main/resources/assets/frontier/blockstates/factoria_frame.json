@@ -1,6 +1,8 @@
 {
   "variants": {
     "formed=false": { "model": "frontier:block/factoria_frame" },
-    "formed=true": { "model": "frontier:block/factoria_frame_formed" }
+    "formed=true,section=deck": { "model": "frontier:block/factoria_frame_formed" },
+    "formed=true,section=foot": { "model": "frontier:block/factoria_frame_foot" },
+    "formed=true,section=post": { "model": "frontier:block/factoria_frame_post" }
   }
 }

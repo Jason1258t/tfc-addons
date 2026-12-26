@@ -352,7 +352,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     /** Возвращает результат проверки схемы; заодно применяет его к контроллеру и всем существующим частям. */
     static boolean applyFormed(Level level, BlockPos core, boolean formed) {
         for (Part part : PARTS) {
-            setFormed(level, core.offset(part.x, part.y, part.z), part.block, formed);
+            setFormed(level, core.offset(part.x, part.y, part.z), part, formed);
         }
         return formed;
     }
@@ -367,12 +367,15 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         return true;
     }
 
-    private static void setFormed(Level level, BlockPos pos, Block expected, boolean formed) {
+    private static void setFormed(Level level, BlockPos pos, Part part, boolean formed) {
         BlockState state = level.getBlockState(pos);
-        if (!state.is(expected) || !state.hasProperty(FormedBlock.FORMED)) return;
-        if (state.getValue(FormedBlock.FORMED) == formed) return;
+        if (!state.is(part.block) || !state.hasProperty(FormedBlock.FORMED)) return;
+        BlockState next = state.setValue(FormedBlock.FORMED, formed);
+        // Old saves already have formed=true. Fill in their missing sections on the next refresh.
+        if (part.block instanceof FormedBlock piece) next = piece.section(next, part.x, part.y, part.z);
+        if (next == state) return;
         // Сами части не запускают повторную цепочку соседских проверок: контроллер уже пересчитывает всю схему.
-        level.setBlock(pos, state.setValue(FormedBlock.FORMED, formed), Block.UPDATE_CLIENTS);
+        level.setBlock(pos, next, Block.UPDATE_CLIENTS);
     }
 
     private static List<Part> createParts() {

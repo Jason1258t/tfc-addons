@@ -29,10 +29,10 @@ public class Frontier {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
 
     public static final DeferredBlock<FormedBlock> FACTORIA_FRAME = BLOCKS.register("factoria_frame",
-            () -> new FormedBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
+            () -> new FormedBlock.Frame(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
                     .sound(SoundType.WOOD)));
     public static final DeferredBlock<FormedBlock> FACTORIA_ROOF = BLOCKS.register("factoria_roof",
-            () -> new FormedBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOL).strength(0.8f)
+            () -> new FormedBlock.Roof(BlockBehaviour.Properties.of().mapColor(MapColor.WOOL).strength(0.8f)
                     .sound(SoundType.WOOL)));
     public static final DeferredBlock<FactoriaCoreBlock> FACTORIA_CORE = BLOCKS.register("factoria_core",
             () -> new FactoriaCoreBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f, 4.0f)

@@ -116,7 +116,7 @@ for i,(k,t) in enumerate([('assembled','Фасад  /  23 блока'),('axon','
         for j,suffix in enumerate(['','_formed']):
             pic(x-88+j*176,1278,k+suffix+'-north',178)
             label(x-88+j*176,1400,['До сборки','В сборе'][j],18,muted,False,True)
-label(44,1502,'В центре видна ведомость. С угла её закрывает опора. У каркаса и навеса общие состояния для всего блока, без отдельных моделей угла или кромки.',19,muted)
+label(44,1502,'На углах помоста стоят опоры. Четыре ската и четыре угла сходятся к одному навершию. Справа показаны стойка и угол навеса.',19,muted)
 sheet.save(out/'states.png')
 
 start(1660, 'Задел и интерфейс', 'Модели без собственной регистрации, развёртки NPC и исходный фон экрана. Подписи обозначают имена файлов.', '03')
@@ -154,7 +154,7 @@ for i,(k,t,stage) in enumerate([('assembled','База c850bddc','base'),('broke
     label(x,179,t,23,teal if i==2 else ink,True,True)
     pic(x,400,k,384,stage)
 rule(619)
-for i,(k,t) in enumerate([('floor','Разрез по навесу'),('canvas','Полотно сверху'),('underside','Рейки снизу')]):
+for i,(k,t) in enumerate([('floor','Без навеса'),('canvas','Полотно сверху'),('underside','Балки снизу')]):
     x=202+340*i
     pic(x,801,k,305)
     label(x,978,t,21,ink,True,True)

@@ -110,6 +110,25 @@ for path in sorted((assets/'models/block').glob('*.json')):
     print(path.stem,len(boxes),'cuboids, complete exposed faces, 1:1 UV, no overlaps')
 
 
+# Assemble the actual blockstate rotations. Every cross-section must climb
+# towards the finial, even where an edge tile meets a rotated corner.
+roof = read(assets/'blockstates/factoria_roof.json')['variants']
+plan = [['north_west','north','north_east'], ['west','center','east'], ['south_west','south','south_east']]
+for row,col in product(range(3), repeat=2):
+    part = roof['formed=true,section=' + plan[row][col]]
+    boxes = read(assets/('models/' + part['model'].split(':')[1] + '.json'))['elements']
+    for x,z in product(range(16), repeat=2):
+        layers = [y for b in boxes if b['from'][0] <= x < b['to'][0] and b['from'][2] <= z < b['to'][2]
+                  for y in range(b['from'][1], b['to'][1])]
+        for _ in range(part.get('y',0)//90):
+            x,z = 15-z,x
+        x,z = x+16*col,z+16*row
+        depth = min(x,47-x,z,47-z)
+        height = 7 + sum(depth >= step for step in (2,4,6,9,12,15,18,21,23))
+        assert sorted(layers) == list(range(height)), (x,z,layers,height)
+print('48×48 pavilion roof, continuous slopes across all nine sections')
+
+
 for path in sorted((assets/'models/item').glob('*.json')):
     item = read(path)
     gui = item.get('display',{}).get('gui')
