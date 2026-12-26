@@ -123,7 +123,7 @@ model = {
 }
 item = {
     "parent": "frontier:block/market_stall",
-    "display": {"gui": {"rotation": [14, 204, 0], "scale": [0.67, 0.67, 0.67]}},
+    "display": {"gui": {"rotation": [4, 193, 0], "scale": [0.71, 0.71, 0.71]}},
 }
 # Keep faces and their UVs on one line each for inspection.
 parts = []
