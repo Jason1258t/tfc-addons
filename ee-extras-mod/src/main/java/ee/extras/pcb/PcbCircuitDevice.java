@@ -1074,6 +1074,46 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         return cpuWatts;
     }
 
+    // Новый CPU-путь: по реальной привязке данной сети и Kind. Прямые readBusReg/writeBusReg ниже
+    // сохраняют прежний внешний контракт и ранее принятые devtest; это отдельный адресный API VM.
+    PcbCpuBus cpuBus(int cpuAnchor) { return new PcbCpuBus(circuit.parts, busBindings, cpuAnchor); }
+
+    int readCpuBusReg(int cpuAnchor, String module, String reg, int index) {
+        PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, reg, index, false);
+        // Эти массивы заполняются по якорю топологии; позиции и полоса — по индексу части.
+        int anchor = entry.anchor(), part = entry.partIndex();
+        return switch (entry.kind()) {
+            case L3_KNOB -> positions[part] * 10; // физическое положение 0..100 -> контракт шины 0..1000
+            case L3_BUTTON -> l3ButtonPressed[anchor] ? 1000 : 0;
+            case L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR -> l3SensorValue[anchor];
+            case L3_KEYBOARD -> "code".equals(reg) ? l3KeyboardCode[anchor] : l3KeyboardPressedThisTick[anchor] ? 1 : 0;
+            case L3_TIMER -> switch (reg) {
+                case "period" -> l3TimerPeriod[anchor];
+                case "left" -> l3TimerLeft[anchor];
+                case "done" -> l3TimerDone[anchor];
+                default -> throw new IllegalArgumentException("Нет регистра таймера: " + reg);
+            };
+            case L3_STRIP -> l3Strip[part][index];
+            default -> throw new IllegalArgumentException("Модель модуля не поддерживается CPU: " + entry.kind());
+        };
+    }
+
+    void writeCpuBusReg(int cpuAnchor, String module, String reg, int index, int value) {
+        PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, reg, index, true);
+        switch (entry.kind()) {
+            case L3_TIMER -> {
+                if (value < 1 || value > L3_TIMER_MAX_PERIOD) throw new IllegalArgumentException("Период таймера: 1..12000");
+                int anchor = entry.anchor();
+                l3TimerPeriod[anchor] = value;
+                l3TimerLeft[anchor] = value;
+                l3TimerDone[anchor] = 0;
+            }
+            case L3_STRIP -> l3Strip[entry.partIndex()][index] = Math.clamp(value,0,1000);
+            default -> throw new IllegalArgumentException("Модуль только для чтения: " + module);
+        }
+        deviceSD.setDirty();
+    }
+
     /** Чтение шинного регистра модуля через busBindings (для HostApi CPU и периферии CC). */
     public int readBusReg(int moduleIndex, String module, String reg, int index) {
         if ("ram".equals(module)) {
@@ -1772,7 +1812,14 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             List<Token> tokens = lexer.tokenize();
             Parser parser = new Parser(tokens);
             Program program = parser.parse();
-            return Compiler.compile(program, PcbCpuDevice.RAM_CONTRACT);
+            // Одно ПЗУ устанавливается всем CPU платы. Проверяем контракт каждого,
+            // чтобы общий исходник не был принят только по первой доступной сети.
+            Bytecode result = null;
+            for (PcbCpuDevice cpu : cpus.values()) {
+                Bytecode compiled = Compiler.compile(program, cpuBus(cpu.moduleIndex()).contract());
+                if (result == null) result = compiled;
+            }
+            return result == null ? Compiler.compile(program, PcbCpuDevice.RAM_CONTRACT) : result;
         } catch (LangError e) {
             throw new CompilerError(e.getMessage(), e.line);
         }

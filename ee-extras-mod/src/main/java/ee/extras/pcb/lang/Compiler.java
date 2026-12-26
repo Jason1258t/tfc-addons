@@ -331,6 +331,7 @@ public final class Compiler {
 
     private void compileAssign(Assign a) throws CompilerError {
         if (a.target.index != null) {
+            validateRegister(a.target.name,"[]",true,true,a.line);
             // ram[expr] = value: стек должен быть [array, index, value].
             // Компилируем массив, индекс, затем значение, потом STORE_INDEX.
             bindName(a.target.name);
@@ -339,6 +340,10 @@ public final class Compiler {
             compileExpr(a.value);
             emit(Opcode.STORE_INDEX, a.value.line);
         } else if (a.target.field != null) {
+            validateRegister(a.target.name,a.target.field,false,true,a.line);
+            if (contract != null && contract.hasModule(a.target.name) && a.value instanceof Primary p && p.kind == Primary.Kind.STRING) {
+                throw new CompilerError("Числовой регистр: " + a.target.name + "." + a.target.field,a.line);
+            }
             // имя.поле = value: стек [объект, значение], потом STORE_FIELD.
             bindName(a.target.name);
             emit(Opcode.LOAD_VAR, a.value.line, a.target.name);
@@ -500,14 +505,25 @@ public final class Compiler {
     }
 
     private void compileIndex(Index ix) throws CompilerError {
+        if (ix.array instanceof Primary p && p.kind == Primary.Kind.NAME) validateRegister(p.name,"[]",true,false,ix.line);
         compileExpr(ix.array);
         compileExpr(ix.index);
         emit(Opcode.LOAD_INDEX, ix.line);
     }
 
     private void compileField(Field fld) throws CompilerError {
+        if (fld.object instanceof Primary p && p.kind == Primary.Kind.NAME) validateRegister(p.name,fld.name,false,false,fld.line);
         compileExpr(fld.object);
         emit(Opcode.LOAD_FIELD, fld.line, fld.name);
+    }
+
+    /** Проверяем реальные объявления шинных модулей, не меняя компиляцию обычных локальных переменных. */
+    private void validateRegister(String module,String register,boolean indexed,boolean write,int line) throws CompilerError {
+        if (contract == null || !contract.hasModule(module)) return; // незнакомые имена разрешаются/отклоняются VM, legacy сохраняется
+        var def = contract.getModule(module).registers.get(register);
+        if (def == null || def.indexed != indexed || (write ? def.access == ModuleContract.Access.READ : def.access == ModuleContract.Access.WRITE)) {
+            throw new CompilerError("Недоступный регистр: " + module + "." + register,line);
+        }
     }
 
     private long wrapInt16(long v) {

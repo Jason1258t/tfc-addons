@@ -136,3 +136,12 @@ def pcbSimEditorFixtureCheck = tasks.register('pcbSimEditorFixtureCheck', JavaEx
     mainClass = 'ee.extras.devtest.PcbSimEditorFixture'
 }
 tasks.named('check') { dependsOn pcbSimEditorFixtureCheck }
+
+// Сквозной контракт именованной шины и реальной VM без игрового мира.
+def pcbCpuBindingCheck = tasks.register('pcbCpuBindingCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbCpuBindingCheck'
+}
+tasks.named('check') { dependsOn pcbCpuBindingCheck }

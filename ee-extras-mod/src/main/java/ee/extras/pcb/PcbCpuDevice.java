@@ -75,6 +75,7 @@ public final class PcbCpuDevice {
             state.arrays.clear();
             state.variables.clear();
             state.callStack.clear();
+            state.rebuildIndexMaps();
             state.registerModule("ram");
             registerDisplayModules();
         }
@@ -85,8 +86,9 @@ public final class PcbCpuDevice {
         return program;
     }
 
-    /** Имена дисплеев текущей шины нужны VM, чтобы LOAD_VAR создал маркер модуля, а не числовую переменную. */
+    /** Реальные имена поддерживаемых регистров своей шины; старый дисплейный путь сохраняется отдельно. */
     void registerDisplayModules() {
+        for (String name : device.cpuBus(moduleIndex).contract().moduleNames()) state.registerModule(name);
         for (PcbWiring.BusBinding binding : device.busBindings()) {
             if (binding.name().startsWith("display")) state.registerModule(binding.name());
         }
@@ -112,7 +114,7 @@ public final class PcbCpuDevice {
             List<Token> tokens = lexer.tokenize();
             Parser parser = new Parser(tokens);
             Program parsed = parser.parse();
-            Bytecode compiled = Compiler.compile(parsed, RAM_CONTRACT);
+            Bytecode compiled = Compiler.compile(parsed, device.cpuBus(moduleIndex).contract());
             setProgram(compiled);
             eepromLoaded = true;
         } catch (CompilerError e) {
@@ -336,38 +338,35 @@ public final class PcbCpuDevice {
 
         @Override
         public int readReg(String module, String reg, int index) {
-            if (module == null || reg == null) return 0;
+            if (module == null) throw new IllegalArgumentException("Нет имени модуля");
             if ("ram".equals(module)) {
+                if (reg != null && !"[]".equals(reg) || index < 0 || index > 255) throw new IllegalArgumentException("Неверный адрес ОЗУ: " + index);
                 return cpu.hostReadRam(reg, index);
             }
+            if (cpu.device.cpuBus(cpu.moduleIndex).has(module)) return cpu.device.readCpuBusReg(cpu.moduleIndex,module,reg,index);
             if ("create".equals(module) && "value".equals(reg)) {
                 return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
             }
-            if ("btn".equals(module) && "value".equals(reg)) {
-                return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
-            }
-            if ("kbd".equals(module)) {
-                return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
-            }
-            if ("timer".equals(module)) {
-                return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
-            }
-            return 0;
+            return cpu.device.readCpuBusReg(cpu.moduleIndex,module,reg,index);
         }
 
         @Override
         public void writeReg(String module, String reg, int index, int value) {
-            if (module == null || reg == null) return;
+            if (module == null) throw new IllegalArgumentException("Нет имени модуля");
             if ("ram".equals(module)) {
-                cpu.hostWriteRam(reg, index, value);
+                if (reg != null && !"[]".equals(reg) || index < 0 || index > 255) throw new IllegalArgumentException("Неверный адрес ОЗУ: " + index);
+                cpu.hostWriteRam(reg,index,value);
+                return;
+            }
+            if (cpu.device.cpuBus(cpu.moduleIndex).has(module)) {
+                cpu.device.writeCpuBusReg(cpu.moduleIndex,module,reg,index,value);
+                return;
             }
             if ("create".equals(module) && "value".equals(reg)) {
-                cpu.device.writeBusReg(module, reg, index, value);
+                cpu.device.writeBusReg(module,reg,index,value);
+                return;
             }
-            if ("timer".equals(module) && "period".equals(reg)) {
-                cpu.device.writeBusReg(module, reg, index, value);
-            }
-            if (module.startsWith("display")) {
+            if (reg != null && module.startsWith("display") && cpu.device.findDisplayModuleIndex(module) >= 0) {
                 int display = cpu.device.findDisplayModuleIndex(module);
                 if (display < 0) return;
                 switch (reg) {
@@ -382,7 +381,9 @@ public final class PcbCpuDevice {
                     case "cursor" -> cpu.device.setDisplayCursor(display, value, index);
                     default -> { }
                 }
+                return;
             }
+            cpu.device.writeCpuBusReg(cpu.moduleIndex,module,reg,index,value);
         }
 
         @Override

@@ -17,7 +17,7 @@ import ee.extras.pcb.lang.Opcode;
  */
 public final class Vm {
     private final VmState state;
-    private final Bytecode bytecode;
+    private Bytecode bytecode;
     private final HostApi host;
 
     public Vm(VmState state, Bytecode bytecode, HostApi host) {
@@ -28,7 +28,7 @@ public final class Vm {
 
     /** Выполняет до budgetOps операций VM. Возвращает израсходовано операций. */
     public int tick(int budgetOps) {
-        if (state.halted || state.error != null) {
+        if (bytecode == null || state.halted || state.error != null) {
             return 0;
         }
         if (host != null && !host.powered()) {
@@ -60,6 +60,10 @@ public final class Vm {
             } catch (VmError e) {
                 setError(e.getMessage(), e.line);
                 break;
+            } catch (IllegalArgumentException e) {
+                // Хост отклоняет недоступный регистр/адрес: это ошибка программы, не краш тика мира.
+                setError(e.getMessage(), instr.line);
+                break;
             }
             if (state.halted || state.error != null || state.waitTicks > 0) {
                 break;
@@ -70,6 +74,7 @@ public final class Vm {
 
     /** Загрузка программы: сброс исполнения, массивы/переменные/возвратный стек не очищаются. */
     public void loadProgram(Bytecode program) {
+        this.bytecode = program;
         state.pc = 0;
         state.stackSize = 0;
         state.returnSize = 0;
@@ -141,13 +146,13 @@ public final class Vm {
                 storeVar((String) instr.operands.get(0), line);
                 break;
             case LOAD_FIELD:
-                loadField((String) instr.operands.get(1), line);
+                loadField((String) instr.operands.get(0), line);
                 break;
             case STORE_FIELD:
-                storeField((String) instr.operands.get(1), line);
+                storeField((String) instr.operands.get(0), line);
                 break;
             case STORE_TEXT_FIELD:
-                storeTextField((String) instr.operands.get(1), line);
+                storeTextField((String) instr.operands.get(0), line);
                 break;
             case LOAD_INDEX:
                 loadIndex(line);
@@ -353,6 +358,10 @@ public final class Vm {
             }
             checkIndex(arr.length, index, line);
             push(wrapInt16(arr[index]));
+        } else if (state.isModuleMarker(array)) {
+            String name = state.moduleNameByIndex(state.moduleIndexOf(array));
+            if (name == null) throw new VmError("неизвестный модуль", line);
+            push(host.readReg(name, null, index));
         } else {
             throw new VmError("не массив", line);
         }
@@ -371,6 +380,10 @@ public final class Vm {
             }
             checkIndex(arr.length, index, line);
             arr[index] = wrapInt16(value);
+        } else if (state.isModuleMarker(array)) {
+            String name = state.moduleNameByIndex(state.moduleIndexOf(array));
+            if (name == null) throw new VmError("неизвестный модуль", line);
+            host.writeReg(name, null, index, wrapInt16(value));
         } else {
             throw new VmError("не массив", line);
         }
