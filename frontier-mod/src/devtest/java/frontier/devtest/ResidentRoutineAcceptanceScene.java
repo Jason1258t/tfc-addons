@@ -1,0 +1,68 @@
+package frontier.devtest;
+import frontier.*;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import tfc.stand.scene.Scene;
+import static frontier.ResidentRoutinePolicy.*;
+/** Actual path and actual arrival between existing settlement anchors. No synthetic teleport for resident. */
+@EventBusSubscriber(modid="frontier_devtest",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
+public final class ResidentRoutineAcceptanceScene {
+ private static UUID npc;private static BlockPos work,food,leisure,bed;private static Vec3 start;
+ @SubscribeEvent public static void setup(FMLClientSetupEvent event){if(Scene.requested("frontier-routine-acceptance"))event.enqueueWork(()->Scene.launch(ResidentRoutineAcceptanceScene::start));}
+ private static void start(){Scene scene=new Scene("frontier-routine-acceptance").gui(false);
+  scene.server("actual hired NPC and valid physical anchors",c->{
+   var core=FirstStepsTest.core(c.level());FirstStepsTest.verify(c.level(),core);core.setActiveNpcs(List.of());core.setOwnerOnPlacement(c.player());core.setTurnover(200);core.setSchedule(c.level().getGameTime()+48000,c.level().getGameTime()+24000);
+   c.level().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,c.server());c.level().setDayTime(1500);
+   var pos=core.getBlockPos();for(BlockPos p:BlockPos.betweenClosed(pos.offset(-8,-2,-8),pos.offset(8,1,8))){if(Math.abs(p.getX()-pos.getX())<=1&&Math.abs(p.getZ()-pos.getZ())<=1)continue;c.level().setBlock(p,p.getY()==pos.getY()-2?Blocks.SMOOTH_STONE.defaultBlockState():Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);}
+   var foot=pos.offset(-6,-1,-5);bed=foot.east();work=pos.offset(5,-1,-5);food=pos.offset(5,-1,5);leisure=pos.offset(-5,-1,5);var cash=pos.offset(-7,-1,5);
+   var bs=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);c.level().setBlock(foot,bs.setValue(BedBlock.PART,BedPart.FOOT),Block.UPDATE_CLIENTS);c.level().setBlock(bed,bs.setValue(BedBlock.PART,BedPart.HEAD),Block.UPDATE_CLIENTS);
+   c.level().setBlock(work,Blocks.BARREL.defaultBlockState(),Block.UPDATE_ALL);c.level().setBlock(food,Blocks.CHEST.defaultBlockState(),Block.UPDATE_ALL);c.level().setBlock(leisure,Blocks.OAK_PLANKS.defaultBlockState(),Block.UPDATE_ALL);c.level().setBlock(cash,Blocks.CHEST.defaultBlockState(),Block.UPDATE_ALL);
+   var coins=BuiltInRegistries.ITEM.get(ResourceLocation.parse("numismatics:cog"));((ChestBlockEntity)c.level().getBlockEntity(cash)).setItem(0,new ItemStack(coins,1));var edible=new ItemStack(Items.BREAD,3);if(!edible.has(net.minecraft.core.component.DataComponents.FOOD))throw new IllegalStateException("test bread has no FOOD component");((ChestBlockEntity)c.level().getBlockEntity(food)).setItem(0,edible);
+   var state=SettlementService.context(c.player(),pos,true);SettlementService.registerHome(state,bed);SettlementService.bindTreasury(state,cash);var v=SettlementService.vacancy(state,"artisan",bed,work);npc=SettlementService.invite(state,v.id());SettlementService.hire(state,npc);ResidentRoutines.configure(state,ResidentRoutineData.PointKind.FOOD,food);ResidentRoutines.configure(state,ResidentRoutineData.PointKind.LEISURE,leisure);
+   start=actualPosition(c.level(),core);scene.check("real applicant hired and physical routine points configured",true);
+   var wrong=new VisitorIdentity(npc,UUID.randomUUID(),c.level().dimension().location().toString(),core.getBlockPos());
+   scene.check("wrong owner marker cannot order movement",EasyNpcBridge.requestRoutine(wrong,c.level(),work.north(),64)==EasyNpcBridge.RoutineMotion.MISSING);
+  });
+  scene.ticks(240);
+  scene.server("work arrival measured, not just path accepted",c->{var core=FirstStepsTest.core(c.level());arrived(scene,c.level(),core,Activity.WORK,work);scene.check("actual resident changed position",actualPosition(c.level(),core).distanceToSqr(start)>9);c.level().setDayTime(6000);});
+  scene.ticks(240);
+  scene.server("food arrival and real stock unchanged",c->{var core=FirstStepsTest.core(c.level());arrived(scene,c.level(),core,Activity.FOOD,food);var o=ResidentRoutineData.get(c.level()).observation(npc);scene.check("food availability observed, not consumed",o.food()==Food.AVAILABLE&&((ChestBlockEntity)c.level().getBlockEntity(food)).getItem(0).getCount()==3);((ChestBlockEntity)c.level().getBlockEntity(food)).setItem(0,ItemStack.EMPTY);});
+  scene.ticks(40);
+  scene.server("empty food and blocked real route",c->{var o=ResidentRoutineData.get(c.level()).observation(npc);scene.check("empty food observable",o.food()==Food.EMPTY&&o.state()==State.NO_FOOD);
+   for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)if(Math.abs(x)==2||Math.abs(z)==2)for(int y=0;y<3;y++)c.level().setBlock(work.offset(x,y,z),Blocks.SMOOTH_STONE.defaultBlockState(),Block.UPDATE_ALL);
+   c.level().setDayTime(7500);});
+  scene.ticks(340);
+  scene.server("bounded failed path and market phase",c->{var o=ResidentRoutineData.get(c.level()).observation(npc);scene.check("route to enclosed workplace rejects with bounded retries",o.phase().activity()==Activity.WORK&&o.state()==State.UNREACHABLE&&o.retry().requests()<=3&&o.retry().requests()>0);
+   for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)if(Math.abs(x)==2||Math.abs(z)==2)for(int y=0;y<3;y++)c.level().setBlock(work.offset(x,y,z),Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL);
+   c.level().setDayTime(9700);});
+  scene.ticks(240);
+  scene.server("real market arrival",c->{var core=FirstStepsTest.core(c.level());var o=ResidentRoutineData.get(c.level()).observation(npc);var p=BlockPos.of(o.target());var z=core.marketZone();scene.check("actual resident at valid market square",o.phase().activity()==Activity.MARKET&&o.state()==State.ARRIVED&&p.getX()>=z.minX()&&p.getX()<=z.maxX()&&p.getZ()>=z.minZ()&&p.getZ()<=z.maxZ()&&actualPosition(c.level(),core).distanceToSqr(Vec3.atBottomCenterOf(p))<=2.25);c.level().setDayTime(10600);});
+  scene.ticks(240);
+  scene.server("leisure arrival and removal",c->{var core=FirstStepsTest.core(c.level());arrived(scene,c.level(),core,Activity.LEISURE,leisure);c.level().setBlock(leisure,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL);});
+  scene.ticks(40);
+  scene.server("missing destination holds, night return",c->{var o=ResidentRoutineData.get(c.level()).observation(npc);scene.check("removed destination not claimed reached",o.state()==State.NO_DESTINATION);c.level().setDayTime(13000);});
+  scene.ticks(240);
+  scene.server("actual home and persisted observed routine",c->{var core=FirstStepsTest.core(c.level());arrived(scene,c.level(),core,Activity.REST,bed);var data=ResidentRoutineData.get(c.level());var saved=data.save(new CompoundTag(),c.level().registryAccess());var loaded=ResidentRoutineData.load(saved,c.level().registryAccess());scene.check("actual route observation saved and restored",!loaded.quarantined()&&loaded.observation(npc).equals(data.observation(npc)));});
+  scene.camera(0,7,0,9,180,55).ticks(20).shot("resident-night-return").ticks(60);scene.start();
+ }
+ private static Vec3 actualPosition(net.minecraft.server.level.ServerLevel level,FactoriaCoreBlockEntity core){var handle=EasyNpcBridge.find(npc,level).handle();var id=new VisitorIdentity(npc,core.owner(),level.dimension().location().toString(),core.getBlockPos());if(handle==null||!EasyNpcBridge.owned(id,level,handle)||!(handle.raw() instanceof net.minecraft.world.entity.Entity entity))throw new IllegalStateException("not actual owned NPC");return entity.position();}
+ private static void arrived(Scene scene,net.minecraft.server.level.ServerLevel level,FactoriaCoreBlockEntity core,Activity activity,BlockPos expected){var o=ResidentRoutineData.get(level).observation(npc);if(o==null||o.target()==null||o.phase().activity()!=activity||o.state()!=State.ARRIVED)throw new IllegalStateException("actual routine not arrived "+activity+" status="+o);var target=BlockPos.of(o.target());scene.check("real position at "+activity,actualPosition(level,core).distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25&&target.distManhattan(expected)==1);}
+}

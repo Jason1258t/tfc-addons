@@ -147,6 +147,43 @@ public final class EasyNpcBridge {
         } catch(ReflectiveOperationException|LinkageError|RuntimeException error){return false;}
     }
 
+    public enum RoutineMotion { ARRIVED, MOVING, IDLE, MISSING, UNAVAILABLE, UNREACHABLE }
+    private record GroundAgent(net.minecraft.world.entity.Mob mob,net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation) {}
+    private static @Nullable GroundAgent groundAgent(VisitorIdentity id,ServerLevel level) throws ReflectiveOperationException {
+        Api api=apiOrNull();if(api==null||!level.getServer().isSameThread())return null;
+        var found=find(id.npc(),level);if(!found.ok()||found.handle()==null||!ownedLive(api,id,level,found.handle().raw()))return null;
+        Object raw=found.handle().raw(), navigation=api.navigation.invoke(raw);
+        if(!(api.getEntity.invoke(raw) instanceof net.minecraft.world.entity.Mob mob)||navigation==null||!mob.isAlive())return null;
+        Class<?> navClass=Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.NavigationDataCapable",false,EasyNpcBridge.class.getClassLoader());
+        Object actual=navClass.getMethod("getGroundPathNavigation").invoke(navigation);
+        if(!(actual instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation ground)||ground!=mob.getNavigation())return null;
+        return new GroundAgent(mob,ground);
+    }
+    public static RoutineMotion observeRoutine(VisitorIdentity id,ServerLevel level,BlockPos target){
+        try { var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;
+            if(a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25){
+                if(target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone())a.navigation.stop();return RoutineMotion.ARRIVED;
+            }
+            return target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone()?RoutineMotion.MOVING:RoutineMotion.IDLE;
+        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){return RoutineMotion.UNAVAILABLE;}
+    }
+    /** Genuine PathNavigation path; no teleport, chunk ticket or invented arrival. */
+    public static RoutineMotion requestRoutine(VisitorIdentity id,ServerLevel level,BlockPos target,int maxDistance){
+        try {var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;
+            if(!level.hasChunkAt(target)||a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))>(double)maxDistance*maxDistance)return RoutineMotion.UNREACHABLE;
+            var from=a.mob.blockPosition();int minX=Math.min(from.getX()>>4,target.getX()>>4),maxX=Math.max(from.getX()>>4,target.getX()>>4),minZ=Math.min(from.getZ()>>4,target.getZ()>>4),maxZ=Math.max(from.getZ()>>4,target.getZ()>>4);
+            for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)if(level.getChunkSource().getChunkNow(x,z)==null)return RoutineMotion.UNREACHABLE;
+            var path=a.navigation.createPath(target,0,maxDistance);if(path==null||!path.canReach()||!target.equals(path.getTarget()))return RoutineMotion.UNREACHABLE;
+            return a.navigation.moveTo(path,0.85)?RoutineMotion.MOVING:RoutineMotion.UNREACHABLE;
+        }catch(ReflectiveOperationException|LinkageError|RuntimeException e){return RoutineMotion.UNAVAILABLE;}
+    }
+    public static void stopRoutine(VisitorIdentity id,ServerLevel level,BlockPos previous){
+        try{var a=groundAgent(id,level);if(a!=null&&previous.equals(a.navigation.getTargetPos())&&!a.navigation.isDone())a.navigation.stop();}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}
+    }
+    public static void lookAtRoutine(VisitorIdentity id,ServerLevel level,BlockPos point){
+        try{var a=groundAgent(id,level);if(a!=null)a.mob.getLookControl().setLookAt(point.getX()+0.5,point.getY()+0.5,point.getZ()+0.5);}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}
+    }
+
     private static boolean ownedLive(Api api, VisitorIdentity id, ServerLevel level, Object raw)
             throws ReflectiveOperationException {
         if (raw == null || !api.easyNpcClass.isInstance(raw)) return false;

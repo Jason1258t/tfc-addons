@@ -84,3 +84,8 @@ tasks.register('settlementRosterSelfTest', JavaExec) {
     classpath = sourceSets.devtest.runtimeClasspath
     mainClass = 'frontier.devtest.SettlementRosterSelfTest'
 }
+tasks.register('residentRoutineSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.ResidentRoutineSelfTest'
+}

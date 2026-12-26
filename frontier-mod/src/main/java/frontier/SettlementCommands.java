@@ -17,6 +17,12 @@ public final class SettlementCommands {
     @SubscribeEvent public static void register(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("frontier-settlement").then(Commands.argument("core",BlockPosArgument.blockPos())
             .then(Commands.literal("status").executes(c->run(c,false,s->SettlementService.status(s))))
+            .then(Commands.literal("routine")
+                .then(Commands.literal("status").executes(c->run(c,false,ResidentRoutines::status)))
+                .then(Commands.literal("food").then(Commands.argument("point",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{ResidentRoutines.configure(s,ResidentRoutineData.PointKind.FOOD,BlockPosArgument.getBlockPos(c,"point"));return "Food availability point bound";}))))
+                .then(Commands.literal("leisure").then(Commands.argument("point",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{ResidentRoutines.configure(s,ResidentRoutineData.PointKind.LEISURE,BlockPosArgument.getBlockPos(c,"point"));return "Leisure destination bound";}))))
+                .then(Commands.literal("clear-food").executes(c->run(c,false,s->{ResidentRoutines.configure(s,ResidentRoutineData.PointKind.FOOD,null);return "Food destination cleared";})))
+                .then(Commands.literal("clear-leisure").executes(c->run(c,false,s->{ResidentRoutines.configure(s,ResidentRoutineData.PointKind.LEISURE,null);return "Leisure destination cleared";}))))
             .then(Commands.literal("bed").then(Commands.argument("bed",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{SettlementService.registerHome(s,BlockPosArgument.getBlockPos(c,"bed"));return "Bed registered";}))))
             .then(Commands.literal("remove-bed").then(Commands.argument("bed",BlockPosArgument.blockPos()).executes(c->run(c,false,s->{SettlementService.removeHome(s,BlockPosArgument.getBlockPos(c,"bed"));return "Bed released";}))))
             .then(Commands.literal("treasury").then(Commands.argument("chest",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{SettlementService.bindTreasury(s,BlockPosArgument.getBlockPos(c,"chest"));return "Physical treasury bound";}))))
