@@ -15,8 +15,9 @@ import org.jetbrains.annotations.Nullable;
  * {@code onActionExecuted(EasyNPC<?>, ActionDataEntry, ActionContext)} и legacy-перегрузки.
  * Листенер вызывается на каждую исполненную запись действия и только если в пресете/оффере
  * настроено действие ON_TRADE; в колбэке нет идентификатора транзакции и стеков предметов.
- * Точная дедупликация «одна успешная сделка = одно событие» и учёт остатка лотов остаются
- * ответственностью #1052/#1189 и подлежат стендовой проверке.</p>
+ * В #1052 приём только offer-level marker с неизменным action UUID, единственным действием,
+ * без общего ON_TRADE и автоматического reset. Учитывается очередное фактическое uses;
+ * #1189 обязан задавать эти маркеры и конечные лоты. Crash-атомарность не заявляется.</p>
  */
 public final class MarketTradeContract {
     public static final String EVENT_TYPE = "ON_TRADE";
@@ -25,6 +26,9 @@ public final class MarketTradeContract {
     public static final String LISTENER_METHOD = "onActionExecuted(EasyNPC<?>, ActionDataEntry, ActionContext)";
     public static final String LEGACY_LISTENER_METHOD = "onActionExecuted(EasyNPC<?>, ServerPlayer, ActionDataEntry)";
     public static final String GLOBAL_ENTITY_UUID = "EasyNPC.getEntityUUID()";
+    /** Единственная назначенная команда маркера завершённой сделки в действии CUSTOM ON_TRADE. */
+    public static final String MARKER_COMMAND = "frontier:market_trade";
+    public static final String OFFER_SOURCE_PREFIX = "easy_npc:trading_offer/";
 
     /** Снимок данных события; sourceId — только дискриминатор источника/слота, не номер сделки. */
     public record TradeSignal(UUID npcUuid, @Nullable UUID initiatorUuid, List<UUID> audienceUuids,

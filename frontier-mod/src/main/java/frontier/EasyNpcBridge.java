@@ -1,6 +1,11 @@
 package frontier;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
@@ -29,10 +34,21 @@ public final class EasyNpcBridge {
     private static final String ACTION_CONTEXT = "de.markusbordihn.easynpc.data.action.ActionContext";
     private static final String ACTION_EVENT_TYPE = "de.markusbordihn.easynpc.data.action.ActionEventType";
     private static final String ACTION_DATA_ENTRY = "de.markusbordihn.easynpc.data.action.ActionDataEntry";
+    private static final String ACTION_DATA_SET = "de.markusbordihn.easynpc.data.action.ActionDataSet";
+    private static final String ACTION_EVENT_SET = "de.markusbordihn.easynpc.data.action.ActionEventSet";
+    private static final String ACTION_EVENT_DATA = "de.markusbordihn.easynpc.entity.easynpc.data.ActionEventDataCapable";
+    private static final String ACTION_DATA_TYPE = "de.markusbordihn.easynpc.data.action.ActionDataType";
+    private static final String CONDITION_DATA_SET = "de.markusbordihn.easynpc.data.condition.ConditionDataSet";
+    private static final String TRADING_DATA = "de.markusbordihn.easynpc.entity.easynpc.data.TradingDataCapable";
+    private static final String TRADING_DATA_SET = "de.markusbordihn.easynpc.data.trading.TradingDataSet";
+    private static final String ACTION_REGISTRY = "de.markusbordihn.easynpc.api.action.ActionRegistry";
+    private static final String CUSTOM_ACTION_EXECUTOR = "de.markusbordihn.easynpc.api.action.CustomActionExecutor";
 
     private static final String MANAGER = "de.markusbordihn.easynpc.entity.NPCEntityManager";
     private static final String METADATA = "de.markusbordihn.easynpc.data.npc.NPCEntityMetadata";
     private static volatile @Nullable Api cachedApi;
+    private static volatile @Nullable Object tradeListener;
+    private static volatile Object markerExecutor;
 
     private EasyNpcBridge() {}
 
@@ -166,6 +182,244 @@ public final class EasyNpcBridge {
         }
     }
 
+    /**
+     * Идемпотентно регистрирует серверный листенер ON_TRADE и no-op исполнитель маркера
+     * {@code frontier:market_trade}. Вызывается только после точной проверки версий; любая
+     * ошибка отражения/связывания глушится и оставляет учёт выключенным без падения загрузки.
+     */
+    public static boolean ensureTradeListener() {
+        if (!availability().available()) return false;
+        Api api = apiOrNull();
+        if (api == null) return false;
+        synchronized (EasyNpcBridge.class) {
+            try {
+                if (markerExecutor == null) {
+                    if (Boolean.TRUE.equals(api.isMarkerRegistered.invoke(null, api.markerId))) return false;
+                    Object executor = Proxy.newProxyInstance(api.easyNpcClass.getClassLoader(),
+                            new Class<?>[] {api.customActionExecutorClass},
+                            (proxy, method, args) -> handleExecutorCall(proxy, method, args));
+                    api.registerCustomAction.invoke(null, api.markerId, executor);
+                    if (api.getCustomAction.invoke(null, api.markerId) != executor) return false;
+                    markerExecutor = executor;
+                }
+                if (api.getCustomAction.invoke(null, api.markerId) != markerExecutor) return false;
+                if (tradeListener == null) {
+                    Object listener = Proxy.newProxyInstance(api.easyNpcClass.getClassLoader(),
+                            new Class<?>[] {api.listenerClass},
+                            (proxy, method, args) -> handleListenerCall(api, proxy, method, args));
+                    api.registerListener.invoke(null, listener);
+                    tradeListener = listener;
+                }
+                return true;
+            } catch (Throwable error) {
+                LOGGER.warn("Easy NPC trade listener registration held: {}", error.toString());
+                return false;
+            }
+        }
+    }
+
+    private static @Nullable Object handleListenerCall(Api api, Object proxy, Method method,
+            @Nullable Object[] args) {
+        if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method, args);
+        if (!"onActionExecuted".equals(method.getName()) || args == null || args.length != 3
+                || args[0] == null || !api.easyNpcClass.isInstance(args[0])
+                || args[1] == null || !api.actionDataClass.isInstance(args[1])
+                || args[2] == null || !api.contextClass.isInstance(args[2])) {
+            // Legacy-перегрузка без ActionContext не доказывает ON_TRADE и игнорируется.
+            return null;
+        }
+        try {
+            onActionExecuted(api, args[0], args[1], args[2]);
+        } catch (Throwable error) {
+            LOGGER.warn("Easy NPC trade callback ignored: {}", error.toString());
+        }
+        return null;
+    }
+
+    private static @Nullable Object handleExecutorCall(Object proxy, Method method, @Nullable Object[] args) {
+        if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method, args);
+        return null;
+    }
+
+    private static @Nullable Object objectMethod(Object proxy, Method method, @Nullable Object[] args) {
+        return switch (method.getName()) {
+            case "equals" -> args != null && args.length == 1 && proxy == args[0];
+            case "hashCode" -> System.identityHashCode(proxy);
+            case "toString" -> "frontier:trade_listener@" + Integer.toHexString(System.identityHashCode(proxy));
+            default -> null;
+        };
+    }
+
+    private static void onActionExecuted(Api api, Object easyNpc, Object actionEntry, Object context)
+            throws ReflectiveOperationException {
+        if (markerExecutor == null || api.getCustomAction.invoke(null, api.markerId) != markerExecutor
+                || api.contextEventType.invoke(context) != api.onTrade) return;
+        if (api.actionDataType.invoke(actionEntry) != api.customActionDataType) return;
+        Object command = api.actionCommand.invoke(actionEntry);
+        if (!(command instanceof String text) || !MarketTradeContract.MARKER_COMMAND.equals(text)) return;
+        Object conditionData = api.actionConditionDataSet.invoke(actionEntry);
+        if (conditionData == null || !Boolean.TRUE.equals(api.conditionIsEmpty.invoke(conditionData))) return;
+        if (!(api.actionId.invoke(actionEntry) instanceof UUID actionId)) return;
+
+        Object sourceObject = api.contextSourceId.invoke(context);
+        String sourceId;
+        if (sourceObject == null) {
+            sourceId = null;
+        } else if (sourceObject instanceof ResourceLocation location) {
+            sourceId = location.toString();
+        } else {
+            return;
+        }
+        if (!(api.contextInitiator.invoke(context) instanceof ServerPlayer player)) return;
+        if (!(api.getEntity.invoke(easyNpc) instanceof Entity entity) || entity.isRemoved() || !entity.isAlive()) return;
+        if (!(entity.level() instanceof ServerLevel level)) return;
+        if (!(api.getEntityUuid.invoke(easyNpc) instanceof UUID npcUuid)) return;
+
+        TradeAccounting.ConfigView config = readConfig(api, easyNpc);
+        if (config == null) return;
+        var decision = TradeAccounting.verifyConfig(config, sourceId, actionId);
+        if (!decision.accepted() || decision.offerIndex() == null) return;
+        if (!level.getServer().isSameThread() || player.isRemoved() || !player.isAlive()) return;
+        Object trade = api.getTradingData.invoke(easyNpc);
+        if (!(trade instanceof net.minecraft.world.item.trading.Merchant merchant)
+                || merchant.getTradingPlayer() != player) return;
+        Object set = api.getTradingDataSet.invoke(trade);
+        if (set == null || !Integer.valueOf(0).equals(api.getResetsEveryMin.invoke(set))) return;
+        var offers = merchant.getOffers();
+        int slot = decision.offerIndex();
+        if (offers == null || slot >= offers.size() || slot >= TradeAccounting.MAX_OFFERS) return;
+        var offer = offers.get(slot);
+        int uses = offer.getUses();
+        if (uses <= 0 || uses > offer.getMaxUses()) return;
+
+        CoreValidation validation = validateTrader(api, easyNpc, entity, level, player, npcUuid);
+        if (validation.core() == null
+                || TradeAccounting.validateTrader(validation.facts()) != TradeAccounting.RejectReason.OK) {
+            return;
+        }
+        validation.core().recordCompletedDeal(npcUuid, slot, actionId, uses);
+    }
+
+    private static @Nullable TradeAccounting.ConfigView readConfig(Api api, Object easyNpc)
+            throws ReflectiveOperationException {
+        Object eventData = api.getActionEventData.invoke(easyNpc);
+        if (eventData == null) return null;
+        Object eventSet = api.getActionEventSet.invoke(eventData);
+        if (eventSet == null) return null;
+        Object eventOnTrade = api.getActionEvents.invoke(eventSet, api.onTrade);
+        List<TradeAccounting.ActionView> eventActions = readActions(api, eventOnTrade);
+        if (eventActions == null) return null;
+
+        Object tradingData = api.getTradingData.invoke(easyNpc);
+        if (tradingData == null) return null;
+        Object tradingSet = api.getTradingDataSet.invoke(tradingData);
+        if (tradingSet == null) return null;
+        Object offersObject = api.getOfferActions.invoke(tradingSet);
+        if (!(offersObject instanceof Map<?, ?> offers)) return null;
+        Map<Integer, List<TradeAccounting.ActionView>> offerActions = new HashMap<>();
+        for (Map.Entry<?, ?> entry : offers.entrySet()) {
+            if (!(entry.getKey() instanceof Integer index) || index < 0) return null;
+            List<TradeAccounting.ActionView> actions = readActions(api, entry.getValue());
+            if (actions == null) return null;
+            offerActions.put(index, actions);
+        }
+        return new TradeAccounting.ConfigView(eventActions, offerActions);
+    }
+
+    private static @Nullable List<TradeAccounting.ActionView> readActions(Api api, @Nullable Object dataSet)
+            throws ReflectiveOperationException {
+        if (dataSet == null) return List.of();
+        Object ordered = api.getOrderedEntries.invoke(dataSet);
+        if (!(ordered instanceof List<?> entries)) return null;
+        List<TradeAccounting.ActionView> views = new ArrayList<>();
+        for (Object entry : entries) {
+            if (entry == null) return null;
+            Object id = api.actionId.invoke(entry);
+            Object type = api.actionDataType.invoke(entry);
+            Object command = api.actionCommand.invoke(entry);
+            Object conditions = api.actionConditionDataSet.invoke(entry);
+            boolean hasConditions = conditions == null
+                    || !Boolean.TRUE.equals(api.conditionIsEmpty.invoke(conditions));
+            views.add(new TradeAccounting.ActionView(id instanceof UUID uuid ? uuid : null,
+                    type instanceof Enum<?> value ? value.name() : null,
+                    command instanceof String text ? text : null, hasConditions));
+        }
+        return List.copyOf(views);
+    }
+
+    private record CoreValidation(TradeAccounting.TraderFacts facts, @Nullable FactoriaCoreBlockEntity core) {}
+
+    private static CoreValidation validateTrader(Api api, Object easyNpc, Entity entity, ServerLevel level,
+            ServerPlayer player, UUID npcUuid) throws ReflectiveOperationException {
+        String levelDimension = level.dimension().location().toString();
+        Object actualMarkerObject = api.customIdentifier.invoke(easyNpc);
+        String actualMarker = actualMarkerObject instanceof ResourceLocation marker ? marker.toString() : null;
+
+        MarketStallRegistry.StallClaim claim = MarketStallRegistry.get(level).claimForNpc(npcUuid);
+        TradeAccounting.StallClaimFacts claimFacts = null;
+        String expectedMarker = null;
+        FactoriaCoreBlockEntity coreEntity = null;
+        TradeAccounting.CoreFacts coreFacts = null;
+        boolean stallBlockValid = false;
+
+        if (claim != null) {
+            claimFacts = new TradeAccounting.StallClaimFacts(claim.corePos().asLong(), claim.owner(), claim.npc(),
+                    claim.stallPos().asLong(), claim.dimension());
+            try {
+                expectedMarker = new VisitorIdentity(claim.npc(), claim.owner(), claim.dimension(), claim.corePos())
+                        .marker().toString();
+            } catch (IllegalArgumentException ignored) {
+                expectedMarker = null;
+            }
+            if (level.hasChunkAt(claim.stallPos())) {
+                var stallState = level.getBlockState(claim.stallPos());
+                stallBlockValid = stallState.is(Frontier.MARKET_STALL.get())
+                        && stallState.getValue(MarketStallBlock.SYSTEM);
+            }
+            if (level.hasChunkAt(claim.corePos())
+                    && level.getBlockEntity(claim.corePos()) instanceof FactoriaCoreBlockEntity core
+                    && core.getLevel() == level) {
+                coreEntity = core;
+                MarketZone zone = core.marketZone();
+                boolean zoneActive = zone != null;
+                boolean zoneContainsStall = zone != null && StallSiteRules.inside(zone, claim.stallPos());
+                List<TradeAccounting.ActiveVisitFacts> active = new ArrayList<>();
+                for (FactoriaCoreBlockEntity.ActiveNpc npc : core.activeNpcs()) {
+                    active.add(new TradeAccounting.ActiveVisitFacts(npc.uuid(), npc.role(), npc.since(), npc.leaveAt(),
+                            npc.stallPos() == null ? TradeAccounting.ActiveVisitFacts.NO_STALL
+                                    : npc.stallPos().asLong()));
+                }
+                coreFacts = new TradeAccounting.CoreFacts(core.owner(), levelDimension, core.getBlockPos().asLong(),
+                        core.isFormed(), zoneActive, zoneContainsStall, active);
+            }
+        }
+        TradeAccounting.RecoveryFacts recoveryFacts = null;
+        VisitorRecoveryRegistry.Intent intent = VisitorRecoveryRegistry.get(level).get(npcUuid);
+        if (intent != null) {
+            VisitorIdentity id = intent.id();
+            recoveryFacts = new TradeAccounting.RecoveryFacts(id.npc(), id.owner(), id.dimension(),
+                    id.core().asLong(), intent.stall() == null ? TradeAccounting.ActiveVisitFacts.NO_STALL
+                            : intent.stall().asLong(), intent.retiring());
+        }
+        String entityDimension = entity.level() instanceof ServerLevel serverLevel
+                ? serverLevel.dimension().location().toString() : null;
+        TradeAccounting.TraderFacts facts = new TradeAccounting.TraderFacts(
+                player.getUUID(),
+                player.level() == level,
+                levelDimension,
+                npcUuid,
+                actualMarker,
+                entityDimension,
+                entity.level() == level && !entity.isRemoved() && entity.isAlive(),
+                expectedMarker,
+                claimFacts,
+                coreFacts,
+                recoveryFacts,
+                stallBlockValid,
+                level.getGameTime());
+        return new CoreValidation(facts, coreEntity);
+    }
+
     private static @Nullable Api apiOrNull() {
         Api api = cachedApi;
         if (api != null) return api;
@@ -223,20 +477,31 @@ public final class EasyNpcBridge {
         Method navigation = easyNpc.getMethod("getEasyNPCNavigationData");
         Method setHome = navigationClass.getMethod("setHomePosition", BlockPos.class);
 
-        // Контрактный минимум ON_TRADE для #1052 проверяется при включении интеграции, счётчик не регистрируется.
-        registry.getMethod("registerActionEventListener", listener);
-        registry.getMethod("unregisterActionEventListener", listener);
-        listener.getMethod("onActionExecuted", easyNpc, ServerPlayer.class, actionData);
+        Class<?> actionSet = Class.forName(ACTION_DATA_SET, false, loader);
+        Class<?> eventSet = Class.forName(ACTION_EVENT_SET, false, loader);
+        Class<?> actionEventCap = Class.forName(ACTION_EVENT_DATA, false, loader);
+        Class<?> actionType = Class.forName(ACTION_DATA_TYPE, false, loader);
+        Class<?> conditionSet = Class.forName(CONDITION_DATA_SET, false, loader);
+        Class<?> tradingCap = Class.forName(TRADING_DATA, false, loader);
+        Class<?> tradingSet = Class.forName(TRADING_DATA_SET, false, loader);
+        Class<?> actionRegistry = Class.forName(ACTION_REGISTRY, false, loader);
+        Class<?> executor = Class.forName(CUSTOM_ACTION_EXECUTOR, false, loader);
+        Object onTrade = Enum.valueOf(eventType.asSubclass(Enum.class), "ON_TRADE");
+        Object custom = Enum.valueOf(actionType.asSubclass(Enum.class), "CUSTOM");
         listener.getMethod("onActionExecuted", easyNpc, actionData, context);
-        context.getMethod("eventType");
-        context.getMethod("initiator");
-        context.getMethod("audience");
-        context.getMethod("sourceId");
-        actionData.getMethod("id");
-        actionData.getMethod("actionDataType");
-        actionData.getMethod("command");
-
-        return new Api(easyNpc, find, spawn, despawnRaw, deleteUuid, getEntityUuid, getEntity, customIdentifier, metadata, isDeleted, isLoaded, metadataMarker, metadataDimension, navigation, setHome, despawned);
+        return new Api(easyNpc, find, spawn, despawnRaw, deleteUuid, getEntityUuid, getEntity, customIdentifier,
+                metadata, isDeleted, isLoaded, metadataMarker, metadataDimension, navigation, setHome, despawned,
+                listener, actionData, context, executor, onTrade, custom, ResourceLocation.parse(MarketTradeContract.MARKER_COMMAND),
+                registry.getMethod("registerActionEventListener", listener),
+                actionRegistry.getMethod("register", ResourceLocation.class, executor),
+                actionRegistry.getMethod("isRegistered", ResourceLocation.class), actionRegistry.getMethod("get", ResourceLocation.class),
+                context.getMethod("eventType"), context.getMethod("initiator"), context.getMethod("sourceId"),
+                actionData.getMethod("id"), actionData.getMethod("actionDataType"), actionData.getMethod("command"),
+                actionData.getMethod("conditionDataSet"), conditionSet.getMethod("isEmpty"),
+                easyNpc.getMethod("getEasyNPCActionEventData"), actionEventCap.getMethod("getActionEventSet"),
+                eventSet.getMethod("getActionEvents", eventType), easyNpc.getMethod("getEasyNPCTradingData"),
+                tradingCap.getMethod("getTradingDataSet"), tradingSet.getMethod("getOfferActions"),
+                actionSet.getMethod("getOrderedEntries"), tradingSet.getMethod("getResetsEveryMin"));
     }
 
     private static @Nullable String modVersion(String modId) {
@@ -253,5 +518,12 @@ public final class EasyNpcBridge {
 
     private record Api(Class<?> easyNpcClass, Method find, Method spawnFromPreset,
             Method despawnRaw, Method deleteUuid, Method getEntityUuid, Method getEntity, Method customIdentifier,
-            Method metadata, Method isDeleted, Method isLoaded, Method metadataMarker, Method metadataDimension, Method navigation, Method setHome, Object despawned) {}
+            Method metadata, Method isDeleted, Method isLoaded, Method metadataMarker, Method metadataDimension, Method navigation, Method setHome, Object despawned,
+            Class<?> listenerClass, Class<?> actionDataClass, Class<?> contextClass, Class<?> customActionExecutorClass,
+            Object onTrade, Object customActionDataType, ResourceLocation markerId,
+            Method registerListener, Method registerCustomAction, Method isMarkerRegistered, Method getCustomAction,
+            Method contextEventType, Method contextInitiator, Method contextSourceId,
+            Method actionId, Method actionDataType, Method actionCommand, Method actionConditionDataSet, Method conditionIsEmpty,
+            Method getActionEventData, Method getActionEventSet, Method getActionEvents, Method getTradingData,
+            Method getTradingDataSet, Method getOfferActions, Method getOrderedEntries, Method getResetsEveryMin) {}
 }

@@ -3,6 +3,7 @@ package frontier.client;
 import frontier.FactoriaCoreBlockEntity;
 import frontier.FactoriaCoreMenu;
 import frontier.Frontier;
+import frontier.MarketRules;
 import frontier.MarketZone;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -108,9 +109,11 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
                     left + 10, y, 0x404040);
         }
         y += 12;
-        graphics.drawString(font, Component.translatable("frontier.gui.turnover.unavailable"), left + 10, y, 0x8A4B08);
+        graphics.drawString(font, Component.translatable("frontier.gui.completed_deals", core.turnover()),
+                left + 10, y, 0x404040);
         y += 12;
-        graphics.drawString(font, Component.translatable("frontier.gui.turnover.raw", core.turnover()), left + 10, y, 0x404040);
+        graphics.drawString(font, Component.translatable("frontier.gui.trade_level",
+                MarketRules.tradeLevel(core.turnover())), left + 10, y, 0x404040);
     }
 
     private @Nullable FactoriaCoreBlockEntity clientCore() {

@@ -9,6 +9,9 @@
     "frontier-visitor-acceptance": {
       "shots": ["real-market-visitors", "market-retired-player-stall"]
     },
+    "frontier-real-trade": {
+      "shots": ["real-trade-market"]
+    },
     "frontier-visual-acceptance": {
       "shots": ["planner-perimeter", "planner-hidden", "control-with-zone", "control-without-zone"]
     }

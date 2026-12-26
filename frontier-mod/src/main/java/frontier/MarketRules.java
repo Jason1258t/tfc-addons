@@ -13,11 +13,18 @@ public final class MarketRules {
 
     private MarketRules() {}
 
-    /** Уровень торговли по числу завершённых сделок (не монетам); автоучёт заблокирован #1052. */
+    /** Уровень торговли по числу завершённых сделок (не монетам): пороги 0/50/200. */
     public static int tradeLevel(long completedDeals) {
         if (completedDeals < 0) throw new IllegalArgumentException("Число завершённых сделок не может быть отрицательным");
         if (completedDeals < LEVEL_2_THRESHOLD) return 1;
         if (completedDeals < LEVEL_3_THRESHOLD) return 2;
         return 3;
+    }
+
+    /** Следующее монотонное значение счётчика; переполнение насыщается, отрицательное отклоняется. */
+    public static long nextCompletedDeals(long current) {
+        if (current < 0) throw new IllegalArgumentException("Число завершённых сделок не может быть отрицательным");
+        if (current == Long.MAX_VALUE) return Long.MAX_VALUE;
+        return current + 1;
     }
 }

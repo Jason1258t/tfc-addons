@@ -66,3 +66,9 @@ tasks.register('easyNpcContractTest', JavaExec) {
         if (project.hasProperty(key)) systemProperty "frontier.${key}", project.property(key)
     }
 }
+
+tasks.register('tradeAccountingSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.TradeAccountingSelfTest'
+}

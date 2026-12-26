@@ -25,6 +25,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 /**
  * Серверный жизненный цикл посетителей рынка: расписание, системная лавка, лимиты,
@@ -41,6 +42,10 @@ public final class VisitorLifecycle {
     private enum SpawnOutcome { SPAWNED, NO_OWNER, NO_SITE, SPAWN_FAILED }
 
     private VisitorLifecycle() {}
+
+    @SubscribeEvent public static void registerTradeHook(ServerStartedEvent event) {
+        if (EasyNpcBridge.availability().available()) EasyNpcBridge.ensureTradeListener();
+    }
 
     private record CoreKey(String dimension, long corePos) {}
 

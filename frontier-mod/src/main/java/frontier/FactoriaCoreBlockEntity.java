@@ -1,6 +1,8 @@
 package frontier;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -35,6 +37,8 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     private @Nullable MarketZone marketZone;
     private List<ActiveNpc> activeNpcs = List.of();
     private long turnover;
+    private record OfferKey(UUID npc, int slot) {}
+    private final Map<OfferKey, TradeAccounting.OfferReceipt> receipts = new HashMap<>();
     private long nextTraderAt;
     private long nextGuestAt;
     private long manualTraderReadyAt;
@@ -116,6 +120,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
             throw new IllegalArgumentException("Допустимы не более 6 разных NPC");
         }
         activeNpcs = List.copyOf(npcs);
+        receipts.keySet().removeIf(key -> activeNpcs.stream().noneMatch(npc -> npc.uuid().equals(key.npc())));
         changed();
     }
 
@@ -124,6 +129,18 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         if (value < 0) throw new IllegalArgumentException("Оборот не может быть отрицательным");
         turnover = value;
         changed();
+    }
+
+    /** Учитывает одну подтверждённую сделку; насыщается на Long.MAX_VALUE без переполнения. */
+    boolean recordCompletedDeal(UUID npc, int slot, UUID action, int uses) {
+        requireServer();
+        if (slot < 0 || slot >= TradeAccounting.MAX_OFFERS || activeNpcs.stream().noneMatch(v -> v.uuid().equals(npc))) return false;
+        OfferKey key = new OfferKey(npc, slot);
+        if (!TradeAccounting.acceptsUse(receipts.get(key), action, uses)) return false;
+        receipts.put(key, new TradeAccounting.OfferReceipt(action, uses));
+        turnover = MarketRules.nextCompletedDeals(turnover);
+        changed();
+        return true;
     }
 
     public void setSchedule(long traderAt, long guestAt) {
@@ -143,6 +160,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
 
     void clearActiveNpcsNoSync() {
         activeNpcs = List.of();
+        receipts.clear();
     }
 
     void markChanged() {
@@ -167,6 +185,14 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         for (ActiveNpc npc : activeNpcs) npcs.add(npc.save());
         tag.put("ActiveNpcs", npcs);
         tag.putLong("Turnover", turnover);
+        ListTag observed = new ListTag();
+        receipts.forEach((key, receipt) -> {
+            CompoundTag row = new CompoundTag();
+            row.putUUID("Npc", key.npc()); row.putInt("Slot", key.slot());
+            row.putUUID("Action", receipt.action()); row.putInt("Uses", receipt.uses());
+            observed.add(row);
+        });
+        tag.put("TradeReceipts", observed);
         tag.putLong("NextTraderAt", nextTraderAt);
         tag.putLong("NextGuestAt", nextGuestAt);
         tag.putLong("ManualTraderReadyAt", manualTraderReadyAt);
@@ -200,6 +226,17 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         }
         activeNpcs = List.copyOf(loadedNpcs);
         turnover = Math.max(0, tag.getLong("Turnover"));
+        receipts.clear();
+        ListTag observed = tag.getList("TradeReceipts", Tag.TAG_COMPOUND);
+        for (int i = 0; i < observed.size() && i < MarketRules.MAX_ACTIVE_NPCS * TradeAccounting.MAX_OFFERS; i++) {
+            CompoundTag row = observed.getCompound(i);
+            int slot = row.getInt("Slot"), uses = row.getInt("Uses");
+            if (!row.hasUUID("Npc") || !row.hasUUID("Action") || !row.contains("Slot", Tag.TAG_INT)
+                    || !row.contains("Uses", Tag.TAG_INT) || slot < 0 || slot >= TradeAccounting.MAX_OFFERS || uses <= 0) continue;
+            UUID npc = row.getUUID("Npc");
+            if (activeNpcs.stream().anyMatch(v -> v.uuid().equals(npc)))
+                receipts.putIfAbsent(new OfferKey(npc, slot), new TradeAccounting.OfferReceipt(row.getUUID("Action"), uses));
+        }
         nextTraderAt = Math.max(0, tag.getLong("NextTraderAt"));
         nextGuestAt = Math.max(0, tag.getLong("NextGuestAt"));
         manualTraderReadyAt = Math.max(0, tag.getLong("ManualTraderReadyAt"));
