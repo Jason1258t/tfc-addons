@@ -209,11 +209,16 @@ public final class FirstStepsTest {
     }
 
     public static void verify(ServerLevel level, FactoriaCoreBlockEntity core) {
+        verify(level, core, 48000, 12000);
+    }
+
+    static void verify(ServerLevel level, FactoriaCoreBlockEntity core, long traderAt, long guestAt) {
         BlockPos pos = position(level);
         check(core.owner() != null && core.owner().equals(OWNER), "UUID владельца");
         check(zone(pos).equals(core.marketZone()), "координаты площади");
         check(core.activeNpcs().equals(List.of(new ActiveNpc(NPC, "trader_supplier", 100, 24000, pos.offset(5, -1, 0)))), "данные NPC и лавки");
-        check(core.turnover() == 37 && core.nextTraderAt() == 48000 && core.nextGuestAt() == 12000, "оборот и расписание");
+        check(core.turnover() == 37 && core.nextTraderAt() == traderAt && core.nextGuestAt() == guestAt,
+                "оборот и расписание: " + core.turnover() + "/" + core.nextTraderAt() + "/" + core.nextGuestAt() + " at " + level.getGameTime());
         check(level.getBlockState(pos).getValue(FormedBlock.FORMED), "сформированность после загрузки");
         check(zone(pos).equals(MarketZoneRegistry.get(level).zoneAt(pos)), "реестр площади пережил перезапуск");
         check(core.getUpdatePacket() != null && core.getUpdateTag(level.registryAccess()).hasUUID("Owner"), "пакет и начальный тег синхронизации");
