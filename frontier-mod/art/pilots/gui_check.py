@@ -36,7 +36,8 @@ def draw_layout(base,language,clear):
     canvas=Image.new('RGB',(222,190),'#293332')
     canvas.paste(bg)
     d=ImageDraw.Draw(canvas)
-    def place(label,y,color='#404040',center=False):
+    def place(label,y,color=None,center=False):
+        color=color or ('#33291f' if current else '#404040')
         if current:
             assert width(label) <= 156, (label, width(label))
         x=88-width(label)//2 if center else 10
@@ -49,14 +50,17 @@ def draw_layout(base,language,clear):
         msg=strings['frontier.gui.'+key]
         return msg.replace('%s',str(value))
     place(strings['block.frontier.factoria_core'],8,'white',True)
-    place(tr('state.formed'),24,'#2e7d32')
-    place(tr('owner','2d83ac47'),36)
-    place(tr('access.allowed'),48,'#2e7d32')
+    rows=[26+16*i for i in range(6)] if current else [24+12*i for i in range(6)]
+    green='#215838' if current else '#2e7d32'
+    assert rows[-1]+8 <= 116
+    place(tr('state.formed'),rows[0],green)
+    place(tr('owner','2d83ac47'),rows[1])
+    place(tr('access.allowed'),rows[2],green)
     zone=tr('zone').replace('%1$s','24').replace('%2$s','24').replace('%3$s','-64')
-    place(tr('zone.none') if clear else zone,60)
-    place(tr('completed_deals',221),72)
+    place(tr('zone.none') if clear else zone,rows[3])
+    place(tr('completed_deals',221),rows[4])
     level=tr('trade_level',3)
-    place(level,84)
+    place(level,rows[5])
     if current:
         for msg in [tr('completed_deals',2**63-1),tr('core_missing'),tr('access.denied'),tr('owner.none'),tr('state.unformed'),zone]:
             assert width(msg)<=156, msg

@@ -22,6 +22,10 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
             ResourceLocation.fromNamespaceAndPath(Frontier.MOD_ID, "textures/gui/factoria_core.png");
     private static final int IMAGE_WIDTH = 176;
     private static final int IMAGE_HEIGHT = 190;
+    private static final int ROW_STEP = 16;
+    private static final int INK = 0x33291F;
+    private static final int POSITIVE = 0x215838;
+    private static final int NEGATIVE = 0x982D21;
     private final FactoriaCoreMenu menu;
     private @Nullable Button refreshButton;
     private @Nullable Button clearZoneButton;
@@ -80,40 +84,41 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
         int left = (width - IMAGE_WIDTH) / 2;
         int top = (height - IMAGE_HEIGHT) / 2;
         graphics.drawCenteredString(font, title, left + IMAGE_WIDTH / 2, top + 8, 0xFFFFFF);
+        int x = left + 10;
+        int y = top + 26;
         if (core == null) {
-            graphics.drawString(font, Component.translatable("frontier.gui.core_missing"), left + 10, top + 28, 0xB71C1C);
+            line(graphics, x, y, NEGATIVE, Component.translatable("frontier.gui.core_missing"));
             return;
         }
-        int y = top + 24;
         boolean formed = core.isFormed();
-        graphics.drawString(font, Component.translatable(formed ? "frontier.gui.state.formed" : "frontier.gui.state.unformed"),
-                left + 10, y, formed ? 0x2E7D32 : 0xB71C1C);
-        y += 12;
+        line(graphics, x, y, formed ? POSITIVE : NEGATIVE,
+                Component.translatable(formed ? "frontier.gui.state.formed" : "frontier.gui.state.unformed"));
+        y += ROW_STEP;
         UUID owner = core.owner();
         if (owner == null) {
-            graphics.drawString(font, Component.translatable("frontier.gui.owner.none"), left + 10, y, 0x404040);
+            line(graphics, x, y, INK, Component.translatable("frontier.gui.owner.none"));
         } else {
-            graphics.drawString(font, Component.translatable("frontier.gui.owner", owner.toString().substring(0, 8)),
-                    left + 10, y, 0x404040);
+            line(graphics, x, y, INK, Component.translatable("frontier.gui.owner", owner.toString().substring(0, 8)));
         }
-        y += 12;
+        y += ROW_STEP;
         boolean canManage = menu.accessGranted();
-        graphics.drawString(font, Component.translatable(canManage ? "frontier.gui.access.allowed" : "frontier.gui.access.denied"),
-                left + 10, y, canManage ? 0x2E7D32 : 0xB71C1C);
-        y += 12;
+        line(graphics, x, y, canManage ? POSITIVE : NEGATIVE,
+                Component.translatable(canManage ? "frontier.gui.access.allowed" : "frontier.gui.access.denied"));
+        y += ROW_STEP;
         MarketZone zone = core.marketZone();
         if (zone == null) {
-            graphics.drawString(font, Component.translatable("frontier.gui.zone.none"), left + 10, y, 0x404040);
+            line(graphics, x, y, INK, Component.translatable("frontier.gui.zone.none"));
         } else {
-            graphics.drawString(font, Component.translatable("frontier.gui.zone", zone.width(), zone.depth(), zone.y()),
-                    left + 10, y, 0x404040);
+            line(graphics, x, y, INK, Component.translatable("frontier.gui.zone", zone.width(), zone.depth(), zone.y()));
         }
-        y += 12;
-        graphics.drawString(font, Component.translatable("frontier.gui.completed_deals", core.turnover()),
-                left + 10, y, 0x404040);
-        y += 12;
-        graphics.drawString(font, Component.translatable("frontier.gui.trade_level",
-                MarketRules.tradeLevel(core.turnover())), left + 10, y, 0x404040);
+        y += ROW_STEP;
+        line(graphics, x, y, INK, Component.translatable("frontier.gui.completed_deals", core.turnover()));
+        line(graphics, x, y + ROW_STEP, INK, Component.translatable("frontier.gui.trade_level", MarketRules.tradeLevel(core.turnover())));
+    }
+
+    // The default dark shadow merges with dark glyphs on the light paper.
+    private void line(GuiGraphics graphics, int x, int y, int color, Component text) {
+        graphics.drawString(font, text, x, y, color, false);
     }
 
     private @Nullable FactoriaCoreBlockEntity clientCore() {
