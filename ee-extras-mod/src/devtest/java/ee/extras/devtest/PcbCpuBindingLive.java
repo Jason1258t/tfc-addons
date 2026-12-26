@@ -44,7 +44,9 @@ final class PcbCpuBindingLive {
           .then(Commands.literal("run").executes(c -> run(c.getSource())))
           .then(Commands.literal("waited").executes(c -> waited(c.getSource())))
           .then(Commands.literal("done").executes(c -> done(c.getSource())))
-          .then(Commands.literal("error").executes(c -> error(c.getSource()))));
+          .then(Commands.literal("error").executes(c -> error(c.getSource())))
+          .then(Commands.literal("cold").executes(c -> cold(c.getSource())))
+          .then(Commands.literal("cold-done").executes(c -> coldDone(c.getSource()))));
     }
     private static int build(CommandSourceStack s) {
         try { return buildChecked(s); }
@@ -116,6 +118,45 @@ final class PcbCpuBindingLive {
         check(write(d,"strip[5] = 999\nhalt()\n"),"runtime bounds program loaded");
         return 1;
     }
+    /** New candidate on the old, accepted saved world; no placement, direct binding injection or synthetic tick. */
+    private static int cold(CommandSourceStack s) {
+        try {
+            var d=device(s.getLevel()); check(d!=null&&cpu(d)!=null,"accepted board recovered from old world");
+            var snapshot=new CompoundTag(); d.write(snapshot);
+            var rows=snapshot.getList("BusBindings",net.minecraft.nbt.Tag.TAG_COMPOUND);
+            check(rows.size()==6,"six migrated bindings from saved physical topology");
+            java.util.Set<String> names=new java.util.HashSet<>();
+            for(var row:rows) names.add(((CompoundTag)row).getString("Name"));
+            check(names.equals(java.util.Set.of("cpu","rapid","slow","create","strip","fast")),"exact old names "+names);
+            Object contract=PcbModulesTest.call(PcbCircuitDevice.class,d,"cpuBus",CPU);
+            check(PcbModulesTest.<Boolean>call(contract.getClass(),contract,"has","rapid")
+                    && !PcbModulesTest.<Boolean>call(contract.getClass(),contract,"has","fast"),"migrated local/remote binding scope");
+            int[] periods=snapshot.getIntArray("L3TimerPeriod"), strip=snapshot.getIntArray("L3Strip");
+            var parts=snapshot.getList("Circuit",net.minecraft.nbt.Tag.TAG_COMPOUND); int index=-1;
+            for(int j=0;j<parts.size();j++) if(parts.getCompound(j).getString("Kind").equals("L3_STRIP")) index=j;
+            check(index>=0&&periods[FAST]==37&&periods[SLOW]==91&&strip[index*5]==317&&strip[index*5+4]==611,"old physical states retained");
+            var board=(PcbCircuitBlockEntity)s.getLevel().getBlockEntity(BOARD);
+            ItemStack eeprom=PcbModulesTest.call(PcbCircuitBlockEntity.class,board,"eeprom");
+            check("strip[5] = 999\nhalt()\n".equals(eeprom.get(PcbItems.EEPROM_SOURCE.get())),"original accepted EEPROM source retained");
+            log(s,"CPU_COLD_BINDINGS_PASS names=6 rapid=37 slow=91 strip=317,611");
+            // Program replacement is explicit on the isolated copy. The test claims routing, not transparent PC resume.
+            check(write(d,"pin(\"P0\", rapid.period + slow.period)\npin(\"P1\", strip[4])\nhalt()\n"),"new program on recovered binding table");
+            log(s,"CPU_COLD_PROGRAM_LOADED");
+            return 1;
+        } catch(Throwable e) {
+            System.err.println("CPU_COLD_FAIL: "+e); e.printStackTrace();
+            s.sendFailure(Component.literal("CPU_COLD_FAIL: "+e));
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static int coldDone(CommandSourceStack s) {
+        var c=cpu(device(s.getLevel()));
+        check(c.eepromLoaded()&&c.powered()&&c.halted()&&!c.errored()&&pin(c,0)==128&&pin(c,1)==611,
+                "cold routing on unchanged physical clock: "+c.errorMessage()+" pins="+pin(c,0)+","+pin(c,1));
+        log(s,"CPU_COLD_LIVE_PASS p0=128 p1=611"); return 1;
+    }
+
     private static int error(CommandSourceStack s) {
         var d=device(s.getLevel()); var c=cpu(d);
         check(c.errored()&&c.errorMessage().contains("Неверный адрес"),"runtime wrong address: "+c.errorMessage());
