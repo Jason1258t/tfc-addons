@@ -12,6 +12,7 @@
   data:{
     id:"easy_npc:villager",
     EasyNPCVersion:3,
+    SkinData:{Type:"RESOURCE_LOCATION",Texture:"frontier:textures/entity/trader_supplier.png",DisableLayers:1b},
     CustomName:'{"text":"Снабженец фактории"}',
     CustomNameVisible:1b,
     PersistenceRequired:1b,

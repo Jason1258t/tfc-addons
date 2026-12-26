@@ -15,7 +15,15 @@ files = [p for p in assets.rglob('*') if p.is_file()]
 with ZipFile(sys.argv[1]) as jar:
     for p in files:
         assert jar.read(p.relative_to(res).as_posix()) == p.read_bytes(), p
-print('Packaged assets identical:', len(files))
+    presets = sorted((res/'data/frontier/easy_npc/preset').glob('*.npc.snbt'))
+    assert len(presets) == 4
+    for p in presets:
+        role = p.name.removesuffix('.npc.snbt')
+        path = 'textures/entity/' + role + '.png'
+        assert (assets/path).is_file()
+        assert ('Texture:"frontier:' + path + '"') in p.read_text()
+        assert jar.read(p.relative_to(res).as_posix()) == p.read_bytes(), p
+print('Packaged assets identical:', len(files), 'plus presets:', len(presets))
 
 dims = {'block':16, 'item':16, 'entity':64}
 for p in assets.rglob('*.png'):

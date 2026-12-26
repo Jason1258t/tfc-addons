@@ -84,6 +84,9 @@ body_sides = [(16, 20, 20, 32), (28, 20, 32, 32)]
 legs = [(4, 20, 8, 32), (20, 52, 24, 64), (0, 20, 4, 32), (16, 52, 20, 64)]
 arms = [(44, 22, 60, 26)]  # Скрещенные руки VillagerModel, одна деталь 16×4.
 for name, (main, dark, leather, linen) in palettes.items():
+    # Active roles have original UV artwork in art/pilots/npc and their own build.
+    if name in {"trader_supplier", "trader_broker", "guest_traveler", "guest_job_seeker"}:
+        continue
     im = base.copy()
     px = im.load()
 

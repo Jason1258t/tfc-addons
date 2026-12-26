@@ -128,13 +128,14 @@ for i,key in enumerate(future):
     label(x,y+81,key,18,muted,False,True)
 rule(565)
 label(44,610,'Скины 64 × 64',26,ink,True)
-label(268,610,'Бирюзовым выделены совпадения имени с пресетом. Ссылок на эти PNG в пресетах нет.',20,muted)
+label(268,610,'Бирюзовым выделены четыре локальных PNG, указанные в пресетах Easy NPC.',20,muted)
 for i,path in enumerate(sorted((assets/'textures/entity').glob('*.png'))):
     x,y=160+i%6*270,721+i//6*201
     im=Image.open(path).convert('RGBA').resize((128,128), N)
     draw.rectangle((x-64,y-64,x+63,y+63), '#ded9cc')
     sheet.paste(im,(x-64,y-64),im)
-    preset=(assets.parents[1]/'data/frontier/easy_npc/preset'/(path.stem+'.npc.snbt')).exists()
+    snbt=assets.parents[1]/'data/frontier/easy_npc/preset'/(path.stem+'.npc.snbt')
+    preset=snbt.exists() and ('frontier:textures/entity/'+path.name) in snbt.read_text()
     label(x,y+88,path.stem,17,teal if preset else muted,preset,True)
 rule(1250)
 im=Image.open(tmp/'frontier-mod/src/main/resources/assets/frontier/textures/gui/factoria_core.png').resize((352,380),N)
@@ -175,3 +176,26 @@ rule(1582)
 label(44,1631,'Уровень торговли  /  ширина строки уменьшена с 204 до 149 px при поле 156 px. Пороги остались прежними.',23,ink,True)
 label(44,1686,'В макете используются примерные данные. Значения и доступность кнопок определяет игра. Подложка и локализация взяты из ресурсов мода.',20,muted)
 sheet.save(out/'factoria.png')
+
+start(1610,'Люди фактории', 'Четыре действующих пресета Easy NPC 7.20.0  /  оригинальные развёртки 64 × 64  /  одна палитра с факторией и рынком', '05')
+for x,name in [(455,'Старый PNG'),(663,'Новый PNG'),(872,'Спереди'),(1086,'В три четверти'),(1301,'Сбоку'),(1514,'Сзади')]:
+    label(x,179,name,21,muted,True,True)
+for i,(role,title,sign) in enumerate([
+    ('trader_supplier','Снабженец','Перевязь и тюк'),
+    ('trader_broker','Скупщик','Винный кафтан и кошель'),
+    ('guest_traveler','Путешественник','Охристый капюшон'),
+    ('guest_job_seeker','Соискатель','Заплаты на рукавах')]):
+    y=371+i*326
+    rule(y-162)
+    label(44,y-47,title,28,ink,True)
+    label(44,y-4,role,22,teal)
+    label(44,y+41,sign,20,muted)
+    for x,root in [(455,tmp/'frontier-mod'),(663,out.parents[1])]:
+        tile=Image.open(root/f'src/main/resources/assets/frontier/textures/entity/{role}.png').convert('RGBA').resize((192,192),N)
+        draw.rectangle((x-96,y-96,x+95,y+95),'#ded9cc')
+        sheet.paste(tile,(x-96,y-96),tile)
+    for x,view in [(872,'front'),(1086,'angle'),(1301,'side'),(1514,'back')]:
+        pic(x,y,role+'-'+view,284,'npc',True)
+rule(1512)
+label(44,1557,'Проекции по UV VillagerModel. В исходных пресетах не было ссылки на скин. Новые пути проверены при чтении и записи NBT вне клиента.',20,muted)
+sheet.save(out/'visitors.png')

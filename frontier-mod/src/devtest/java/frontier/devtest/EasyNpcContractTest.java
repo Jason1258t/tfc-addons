@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -134,6 +135,10 @@ public final class EasyNpcContractTest {
                 }
             }
 
+            for (String role : java.util.List.of(VisitorRules.ROLE_TRADER_SUPPLIER, VisitorRules.ROLE_TRADER_BROKER,
+                    VisitorRules.ROLE_GUEST, "guest_job_seeker")) {
+                checkSkin(loader, role);
+            }
             Object despawned = enumConstant(removal, "DESPAWNED");
             Object restorable = removal.getMethod("isRestorableReason").invoke(despawned);
             check(Boolean.TRUE.equals(restorable), "DESPAWNED восстанавливаем причиной, поэтому нужен delete");
@@ -154,6 +159,36 @@ public final class EasyNpcContractTest {
             check(require(actionData, "command").getReturnType() == String.class, "ActionDataEntry.command()");
         }
         System.out.println("FRONTIER EASY NPC CONTRACT PASS");
+    }
+
+    /** Exercise the pinned mod's NBT decoder and persistence without creating a world or loading a renderer. */
+    private static void checkSkin(ClassLoader loader, String role) throws Exception {
+        String preset = "/data/frontier/easy_npc/preset/" + role + ".npc.snbt";
+        String texture = "textures/entity/" + role + ".png";
+        ResourceLocation expected = ResourceLocation.fromNamespaceAndPath("frontier", texture);
+        try (InputStream input = EasyNpcContractTest.class.getResourceAsStream(preset);
+                InputStream image = EasyNpcContractTest.class.getResourceAsStream("/assets/frontier/" + texture)) {
+            check(input != null && image != null, "нет пресета или PNG для " + role);
+            var png = javax.imageio.ImageIO.read(image);
+            check(png != null && png.getWidth() == 64 && png.getHeight() == 64 && png.getColorModel().hasAlpha(),
+                    "нужна развёртка 64x64 с альфа-каналом: " + role);
+            var root = TagParser.parseTag(new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            var data = root.getCompound("data");
+            check("easy_npc:villager".equals(data.getString("id")), "неподходящая модель " + role);
+            var skin = data.getCompound("SkinData");
+            var type = load(loader, "de.markusbordihn.easynpc.data.skin.SkinDataEntry");
+            var decode = type.getConstructor(CompoundTag.class);
+            Object entry = decode.newInstance(skin);
+            for (int pass = 0; pass < 2; pass++) {
+                check("RESOURCE_LOCATION".equals(((Enum<?>) require(type, "type").invoke(entry)).name()),
+                        "не локальный ресурс " + role);
+                check(expected.equals(require(type, "texture").invoke(entry)), "неверный путь скина " + role);
+                check(Boolean.TRUE.equals(require(type, "disableLayers").invoke(entry)), "слои профессии " + role);
+                check("".equals(require(type, "url").invoke(entry)), "неожиданный URL " + role);
+                if (pass == 0) entry = decode.newInstance(require(type, "createTag").invoke(entry));
+            }
+            System.out.println("FRONTIER SKIN ROUNDTRIP PASS " + expected);
+        }
     }
 
     private static Class<?> load(ClassLoader loader, String name) throws ClassNotFoundException {
