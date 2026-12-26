@@ -148,7 +148,40 @@ public final class EasyNpcBridge {
     }
 
     public enum RoutineMotion { ARRIVED, MOVING, IDLE, MISSING, UNAVAILABLE, UNREACHABLE }
-    private record GroundAgent(net.minecraft.world.entity.Mob mob,net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation) {}
+    private record GroundAgent(Object raw,net.minecraft.world.entity.Mob mob,net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation) {}
+    private static final ResourceLocation ROUTINE_OBJECTIVE=ResourceLocation.parse("frontier:resident_route");
+    private static volatile Object routineFactory;
+    private static final String OBJ_PREFIX="de.markusbordihn.easynpc.";
+    private static boolean hired(VisitorIdentity id,ServerLevel level){var roster=SettlementRoster.get(level);if(roster.quarantined())return false;var town=roster.town(id.core().asLong());if(town==null||!town.owner().equals(id.owner()))return false;var r=town.resident(id.npc());return r!=null&&r.phase()==SettlementRoster.Phase.HIRED;}
+    private static boolean factoryCompatible(Object raw){try{Api api=apiOrNull();if(api==null||!(api.getEntity.invoke(raw) instanceof net.minecraft.world.entity.Mob mob)||!(mob.level() instanceof ServerLevel level))return false;
+        var roster=SettlementRoster.get(level);if(roster.quarantined())return false;for(var town:roster.towns()){var r=town.resident(mob.getUUID());if(r!=null&&r.phase()==SettlementRoster.Phase.HIRED){var id=new VisitorIdentity(mob.getUUID(),town.owner(),level.dimension().location().toString(),BlockPos.of(town.core()));return ownedLive(api,id,level,raw);}}return false;
+    }catch(ReflectiveOperationException|LinkageError|RuntimeException e){return false;}}
+    /** Official EasyNPC extension: a travel-capable but never-running goal, so VillagerBase.travel delegates to real movement. */
+    private static synchronized boolean registerRoutineObjective() throws ReflectiveOperationException {
+        ClassLoader loader=EasyNpcBridge.class.getClassLoader();Class<?> registry=Class.forName(OBJ_PREFIX+"api.objective.EasyNPCObjectiveRegistry",false,loader),factory=Class.forName(OBJ_PREFIX+"data.objective.ObjectiveGoalFactory",false,loader);
+        Method get=registry.getMethod("get",ResourceLocation.class);if(routineFactory!=null)return get.invoke(null,ROUTINE_OBJECTIVE)==routineFactory;
+        if(Boolean.TRUE.equals(registry.getMethod("isRegistered",ResourceLocation.class).invoke(null,ROUTINE_OBJECTIVE)))return false;
+        Object created=Proxy.newProxyInstance(loader,new Class<?>[]{factory},(proxy,method,args)->switch(method.getName()){
+            case "hasTravelObjective" -> true;case "getDefaultPriority" -> 20;
+            case "isCompatible" -> args!=null&&args.length==1&&factoryCompatible(args[0]);
+            case "createGoal" -> args!=null&&args.length==2&&factoryCompatible(args[1])?new net.minecraft.world.entity.ai.goal.Goal(){@Override public boolean canUse(){return false;}}:null;
+            case "createTarget" -> null;default -> objectMethod(proxy,method,args);
+        });
+        registry.getMethod("register",ResourceLocation.class,factory).invoke(null,ROUTINE_OBJECTIVE,created);if(get.invoke(null,ROUTINE_OBJECTIVE)!=created)return false;routineFactory=created;return true;
+    }
+    private record ObjectiveAccess(Object capability,Class<?> capClass,Class<?> entryClass,@Nullable Object entry){}
+    private static ObjectiveAccess objective(GroundAgent a) throws ReflectiveOperationException {
+        Api api=apiOrNull();ClassLoader loader=EasyNpcBridge.class.getClassLoader();Class<?> cap=Class.forName(OBJ_PREFIX+"entity.easynpc.data.ObjectiveDataCapable",false,loader),entryClass=Class.forName(OBJ_PREFIX+"data.objective.ObjectiveDataEntry",false,loader),setClass=Class.forName(OBJ_PREFIX+"data.objective.ObjectiveDataSet",false,loader);
+        Object capability=api.easyNpcClass.getMethod("getEasyNPCObjectiveData").invoke(a.raw);if(capability==null)throw new IllegalStateException("missing objective capability");Object set=cap.getMethod("getObjectiveDataSet").invoke(capability);
+        var entries=(java.util.Set<?>)setClass.getMethod("getObjectives").invoke(set);Object found=null;for(Object e:entries)if(ROUTINE_OBJECTIVE.equals(entryClass.getMethod("getCustomObjectiveId").invoke(e))){if(found!=null)throw new IllegalStateException("duplicate resident objective");found=e;}return new ObjectiveAccess(capability,cap,entryClass,found);
+    }
+    private static boolean enableRoutine(GroundAgent a) throws ReflectiveOperationException {
+        if(!registerRoutineObjective())return false;var access=objective(a);if(access.entry==null){Object entry=access.entryClass.getConstructor(ResourceLocation.class).newInstance(ROUTINE_OBJECTIVE);access.capClass.getMethod("addOrUpdateCustomObjective",access.entryClass).invoke(access.capability,entry);access=objective(a);}if(access.entry==null)return false;
+        return Boolean.TRUE.equals(access.capClass.getMethod("hasTravelTargetObjectives").invoke(access.capability));
+    }
+    private static void disableRoutine(GroundAgent a) throws ReflectiveOperationException {var access=objective(a);if(access.entry!=null)access.capClass.getMethod("removeCustomObjective",access.entryClass).invoke(access.capability,access.entry);}
+    public static void deactivateRoutine(VisitorIdentity id,ServerLevel level){try{var a=groundAgent(id,level);if(a!=null)disableRoutine(a);}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}}
+
     private static @Nullable GroundAgent groundAgent(VisitorIdentity id,ServerLevel level) throws ReflectiveOperationException {
         Api api=apiOrNull();if(api==null||!level.getServer().isSameThread())return null;
         var found=find(id.npc(),level);if(!found.ok()||found.handle()==null||!ownedLive(api,id,level,found.handle().raw()))return null;
@@ -157,31 +190,34 @@ public final class EasyNpcBridge {
         Class<?> navClass=Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.NavigationDataCapable",false,EasyNpcBridge.class.getClassLoader());
         Object actual=navClass.getMethod("getGroundPathNavigation").invoke(navigation);
         if(!(actual instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation ground)||ground!=mob.getNavigation())return null;
-        return new GroundAgent(mob,ground);
+        return new GroundAgent(raw,mob,ground);
     }
     public static RoutineMotion observeRoutine(VisitorIdentity id,ServerLevel level,BlockPos target){
-        try { var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;
+        try { if(!hired(id,level))return RoutineMotion.MISSING;var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;
             if(a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25){
-                if(target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone())a.navigation.stop();return RoutineMotion.ARRIVED;
+                if(target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone())a.navigation.stop();disableRoutine(a);return RoutineMotion.ARRIVED;
             }
-            return target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone()?RoutineMotion.MOVING:RoutineMotion.IDLE;
+            return target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone()?(enableRoutine(a)?RoutineMotion.MOVING:RoutineMotion.UNAVAILABLE):RoutineMotion.IDLE;
         }catch(ReflectiveOperationException|LinkageError|RuntimeException e){return RoutineMotion.UNAVAILABLE;}
     }
     /** Genuine PathNavigation path; no teleport, chunk ticket or invented arrival. */
     public static RoutineMotion requestRoutine(VisitorIdentity id,ServerLevel level,BlockPos target,int maxDistance){
-        try {var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;
+        GroundAgent active=null;boolean keep=false;
+        try {if(!hired(id,level))return RoutineMotion.MISSING;var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;active=a;
             if(!level.hasChunkAt(target)||a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))>(double)maxDistance*maxDistance)return RoutineMotion.UNREACHABLE;
             var from=a.mob.blockPosition();int minX=Math.min(from.getX()>>4,target.getX()>>4),maxX=Math.max(from.getX()>>4,target.getX()>>4),minZ=Math.min(from.getZ()>>4,target.getZ()>>4),maxZ=Math.max(from.getZ()>>4,target.getZ()>>4);
             for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)if(level.getChunkSource().getChunkNow(x,z)==null)return RoutineMotion.UNREACHABLE;
+            if(!enableRoutine(a))return RoutineMotion.UNAVAILABLE;
             var path=a.navigation.createPath(target,0,maxDistance);if(path==null||!path.canReach()||!target.equals(path.getTarget()))return RoutineMotion.UNREACHABLE;
-            return a.navigation.moveTo(path,0.85)?RoutineMotion.MOVING:RoutineMotion.UNREACHABLE;
+            if(a.navigation.moveTo(path,0.85)){keep=true;return RoutineMotion.MOVING;}return RoutineMotion.UNREACHABLE;
         }catch(ReflectiveOperationException|LinkageError|RuntimeException e){return RoutineMotion.UNAVAILABLE;}
+        finally {if(active!=null&&!keep)try{disableRoutine(active);}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}}
     }
     public static void stopRoutine(VisitorIdentity id,ServerLevel level,BlockPos previous){
-        try{var a=groundAgent(id,level);if(a!=null&&previous.equals(a.navigation.getTargetPos())&&!a.navigation.isDone())a.navigation.stop();}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}
+        try{var a=groundAgent(id,level);if(a!=null){if(previous.equals(a.navigation.getTargetPos())&&!a.navigation.isDone())a.navigation.stop();disableRoutine(a);}}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}
     }
     public static void lookAtRoutine(VisitorIdentity id,ServerLevel level,BlockPos point){
-        try{var a=groundAgent(id,level);if(a!=null)a.mob.getLookControl().setLookAt(point.getX()+0.5,point.getY()+0.5,point.getZ()+0.5);}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}
+        try{var a=groundAgent(id,level);if(a!=null&&hired(id,level))a.mob.getLookControl().setLookAt(point.getX()+0.5,point.getY()+0.5,point.getZ()+0.5);}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}
     }
 
     private static boolean ownedLive(Api api, VisitorIdentity id, ServerLevel level, Object raw)

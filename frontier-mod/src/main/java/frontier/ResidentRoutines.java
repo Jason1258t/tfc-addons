@@ -78,7 +78,7 @@ public final class ResidentRoutines {
     else state=State.UNREACHABLE;
    }
   }
-  if(target==null&&old!=null&&old.target()!=null)EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
+  if(target==null){if(old!=null&&old.target()!=null)EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));else EasyNpcBridge.deactivateRoutine(id,level);}
   data.observe(new ResidentRoutineData.Observation(resident.npc(),town.core(),town.owner(),phase,state,food,target,retry,now));
  }
  public static String status(SettlementService.Context c){var data=ResidentRoutineData.get(c.level());var places=data.places(c.town().core(),c.town().owner());StringBuilder s=new StringBuilder("Routine schedule: "+ResidentRoutinePolicy.get().phase(c.level().getDayTime()).activity()+"; food presence="+food(c.level(),places.food())+" (availability only, no consumption); leisure="+(places.leisure()==null?"unconfigured":BlockPos.of(places.leisure().pos()).toShortString()));for(var r:c.town().residents()){var o=data.observation(r.npc());s.append("\n").append(r.npc()).append(" ");if(o==null||!o.owner().equals(c.town().owner())||o.core()!=c.town().core())s.append("unobserved");else s.append(o.phase().activity()).append(" ").append(o.state()).append(" observed ").append(Math.max(0,c.level().getGameTime()-o.observedAt())).append(" ticks ago; attempts ").append(o.retry().requests());}return s.toString();}
