@@ -199,3 +199,27 @@ for i,(role,title,sign) in enumerate([
 rule(1512)
 label(44,1557,'Проекции по UV VillagerModel. В исходных пресетах не было ссылки на скин. Новые пути проверены при чтении и записи NBT вне клиента.',20,muted)
 sheet.save(out/'visitors.png')
+
+start(1790,'Резерв профессий и гостей','У этих 14 вариантов нет пресетов. Показаны художественные заготовки, без изменения состава жителей и игровых ролей.', '06')
+groups=[
+    ('worker_animal_keeper','Животновод'), ('worker_artisan','Ремесленник'),
+    ('worker_distiller','Винокур'), ('worker_stockkeeper','Кладовщик'),
+    ('worker_cheesemaker','Сыровар'), ('worker_farmer','Фермер'),
+    ('worker_courier','Курьер'), ('worker_builder','Строитель'),
+    ('trader_contractor','Подрядчик'), ('trader_schematic','Торговец схемами'),
+    ('trader_supplier_caravan','Снабженец каравана'), ('trader_broker_caravan','Скупщик каравана'),
+    ('guest_wanderer','Странник'), ('guest_pilgrim','Паломник')]
+for i,(role,title) in enumerate(groups):
+    x=233+i%4*404
+    y=303+i//4*402
+    if i and i%4==0:
+        rule(y-166)
+    pic(x-84,y,role+'-angle',270,'npc',True)
+    pic(x+79,y,role+'-back',244,'npc',True)
+    label(x,y+163,title,23,ink,True,True)
+    label(x,y+195,role,18,muted,False,True)
+label(865,1463,'Общая основа',27,teal,True)
+label(865,1514,'Четыре исходных лица, разные головные уборы,',22,ink)
+label(865,1550,'фартуки и поясные принадлежности. На каждой',22,ink)
+label(865,1586,'развёртке проверены также фасад и профиль.',22,ink)
+sheet.save(out/'wardrobe.png')

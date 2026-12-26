@@ -15,7 +15,10 @@ const layers = resourceLayers({ addon: path.join(mod, 'src/main/resources') });
 const out = path.resolve(process.argv[2]);
 fs.mkdirSync(out, { recursive: true });
 
-for (const role of ['trader_supplier', 'trader_broker', 'guest_traveler', 'guest_job_seeker']) {
+const allRoles = fs.readdirSync(path.join(mod, 'src/main/resources/assets/frontier/textures/entity'))
+  .filter(name => name.endsWith('.png')).map(name => name.slice(0, -4)).sort();
+for (const role of process.argv.length > 3 ? process.argv.slice(3) : allRoles) {
+  assert(allRoles.includes(role));
   const id = 'frontier:entity/' + role;
   const skin = loadTexture(layers, id);
   assert.equal(skin.w, 64);
