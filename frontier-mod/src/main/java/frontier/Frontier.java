@@ -1,6 +1,7 @@
 package frontier;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -10,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -24,6 +26,7 @@ public class Frontier {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,
             MOD_ID);
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
 
     public static final DeferredBlock<FormedBlock> FACTORIA_FRAME = BLOCKS.register("factoria_frame",
             () -> new FormedBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
@@ -42,16 +45,20 @@ public class Frontier {
     public static final DeferredItem<BlockItem> ROOF_ITEM = ITEMS.registerSimpleBlockItem(FACTORIA_ROOF);
     public static final DeferredItem<BlockItem> CORE_ITEM = ITEMS.registerSimpleBlockItem(FACTORIA_CORE);
     public static final DeferredItem<BlockItem> STALL_ITEM = ITEMS.registerSimpleBlockItem(MARKET_STALL);
-    public static final DeferredItem<Item> MARKET_PLANNER = ITEMS.registerSimpleItem("market_planner");
+    public static final DeferredItem<MarketPlannerItem> MARKET_PLANNER = ITEMS.register("market_planner",
+            () -> new MarketPlannerItem(new Item.Properties()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FactoriaCoreBlockEntity>> FACTORIA_CORE_BE =
             BLOCK_ENTITIES.register("factoria_core", () -> BlockEntityType.Builder
                     .of(FactoriaCoreBlockEntity::new, FACTORIA_CORE.get())
                     .build(null));
+    public static final DeferredHolder<MenuType<?>, MenuType<FactoriaCoreMenu>> FACTORIA_CORE_MENU =
+            MENUS.register("factoria_core", () -> IMenuTypeExtension.create(FactoriaCoreMenu::fromNetwork));
 
     public Frontier(IEventBus modBus) {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        MENUS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
                 event.accept(CORE_ITEM);

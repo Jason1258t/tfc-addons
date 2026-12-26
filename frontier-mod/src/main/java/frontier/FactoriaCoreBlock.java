@@ -4,7 +4,12 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -84,21 +89,48 @@ public class FactoriaCoreBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof MarketPlannerItem) {
+            if (level instanceof ServerLevel serverLevel) {
+                PlannerService.useOnBlock(serverLevel, player, pos, player.isShiftKeyDown());
+            }
+            return ItemInteractionResult.SUCCESS;
+        }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
             BlockHitResult hit) {
-        if (!player.isShiftKeyDown()) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core)) return InteractionResult.FAIL;
-        boolean formed = core.refresh();
-        player.displayClientMessage(Component.translatable(formed ? "frontier.factoria.formed" : "frontier.factoria.unformed"),
-                true);
+        if (player.isShiftKeyDown()) {
+            boolean formed = core.refresh();
+            player.displayClientMessage(Component.translatable(formed ? "frontier.factoria.formed" : "frontier.factoria.unformed"),
+                    true);
+            return InteractionResult.SUCCESS;
+        }
+        if (!core.canManage(player)) {
+            player.displayClientMessage(Component.translatable("frontier.gui.denied"), true);
+            return InteractionResult.SUCCESS;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.openMenu(new SimpleMenuProvider(
+                    (containerId, inventory, p) -> new FactoriaCoreMenu(containerId, inventory, pos),
+                    Component.translatable("block.frontier.factoria_core")),
+                    buffer -> buffer.writeBlockPos(pos));
+        }
         return InteractionResult.SUCCESS;
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (!state.is(newState.getBlock()) && !level.isClientSide) {
-            FactoriaCoreBlockEntity.applyFormed(level, pos, false);
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide) {
+                if (level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core) core.onCoreRemoved();
+                FactoriaCoreBlockEntity.applyFormed(level, pos, false);
+            }
         }
         super.onRemove(state, level, pos, newState, moving);
     }

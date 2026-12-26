@@ -4,21 +4,33 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /** Проверка неподвижной схемы 3×3×3 и синхронное переключение визуального состояния всех частей. */
 public class FactoriaCoreBlockEntity extends BlockEntity {
     private static final List<Part> PARTS = createParts();
+    private static final List<BlockPos> EMPTY_MIDDLE_CELLS = List.of(
+            new BlockPos(1, 0, 0), new BlockPos(-1, 0, 0),
+            new BlockPos(0, 0, 1), new BlockPos(0, 0, -1));
     private int ticks;
     private @Nullable UUID owner;
     private @Nullable MarketZone marketZone;
@@ -45,20 +57,58 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         return player.hasPermissions(2) || player.getUUID().equals(owner);
     }
 
-    /** Проверяет сами данные; проверки соседних рынков и действий игрока выполняет планировщик. */
+    public boolean isFormed() {
+        if (level == null) return false;
+        BlockState state = level.getBlockState(worldPosition);
+        return state.is(Frontier.FACTORIA_CORE.get()) && state.getValue(FactoriaCoreBlock.FORMED);
+    }
+
+    /**
+     * Меняет зону только у сформированного ядра, после проверки границ, пола и пересечений.
+     * При любом отказе прежняя зона остаётся в силе целиком.
+     */
     public void setMarketZone(@Nullable MarketZone zone) {
         requireServer();
-        if (zone != null && !zone.isNear(worldPosition)) throw new IllegalArgumentException("Площадь слишком далеко от ядра");
-        if (zone != null && level != null && level.isOutsideBuildHeight(zone.y())) {
-            throw new IllegalArgumentException("Площадь вне высоты мира");
+        if (zone == null) {
+            marketZone = null;
+            if (level instanceof ServerLevel serverLevel) MarketZoneRegistry.get(serverLevel).release(worldPosition);
+            changed();
+            return;
         }
+        if (level == null) throw new IllegalStateException("Ядро ещё не привязано к миру");
+        if (!isFormed()) throw new ZoneRejectedException(ZoneError.UNFORMED);
+        validateZone(level, worldPosition, zone);
+        if (level instanceof ServerLevel serverLevel) MarketZoneRegistry.get(serverLevel).claim(worldPosition, zone);
         marketZone = zone;
         changed();
     }
 
+    static void validateZone(Level level, BlockPos core, MarketZone zone) {
+        if (!zone.isNear(core)) throw new ZoneRejectedException(ZoneError.DISTANCE);
+        WorldBorder border = level.getWorldBorder();
+        BlockPos[] corners = {
+                new BlockPos(zone.minX(), zone.y(), zone.minZ()),
+                new BlockPos(zone.maxX(), zone.y(), zone.minZ()),
+                new BlockPos(zone.minX(), zone.y(), zone.maxZ()),
+                new BlockPos(zone.maxX(), zone.y(), zone.maxZ())};
+        for (BlockPos corner : corners) {
+            if (!level.isInWorldBounds(corner) || !border.isWithinBounds(corner)) {
+                throw new ZoneRejectedException(ZoneError.OUT_OF_WORLD);
+            }
+        }
+        for (BlockPos floorPos : BlockPos.betweenClosed(zone.minX(), zone.y(), zone.minZ(),
+                zone.maxX(), zone.y(), zone.maxZ())) {
+            BlockState floor = level.getBlockState(floorPos);
+            if (!floor.isFaceSturdy(level, floorPos, Direction.UP) || !floor.getFluidState().isEmpty()) {
+                throw new ZoneRejectedException(ZoneError.NOT_SOLID);
+            }
+        }
+    }
+
     public void setActiveNpcs(List<ActiveNpc> npcs) {
         requireServer();
-        if (npcs.size() > 6 || npcs.stream().map(ActiveNpc::uuid).distinct().count() != npcs.size()) {
+        if (npcs.size() > MarketRules.MAX_ACTIVE_NPCS
+                || npcs.stream().map(ActiveNpc::uuid).distinct().count() != npcs.size()) {
             throw new IllegalArgumentException("Допустимы не более 6 разных NPC");
         }
         activeNpcs = List.copyOf(npcs);
@@ -110,14 +160,17 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         if (tag.contains("MarketZone", Tag.TAG_COMPOUND)) {
             try {
                 MarketZone zone = MarketZone.load(tag.getCompound("MarketZone"));
-                if (zone.isNear(worldPosition)) marketZone = zone;
+                boolean inWorld = level == null
+                        || (level.isInWorldBounds(new BlockPos(zone.minX(), zone.y(), zone.minZ()))
+                        && level.isInWorldBounds(new BlockPos(zone.maxX(), zone.y(), zone.maxZ())));
+                if (zone.isNear(worldPosition) && inWorld) marketZone = zone;
             } catch (IllegalArgumentException ignored) {
                 // Испорченная площадь не мешает загрузке самого ядра.
             }
         }
         List<ActiveNpc> loadedNpcs = new ArrayList<>();
         ListTag npcs = tag.getList("ActiveNpcs", Tag.TAG_COMPOUND);
-        for (int i = 0; i < npcs.size() && loadedNpcs.size() < 6; i++) {
+        for (int i = 0; i < npcs.size() && loadedNpcs.size() < MarketRules.MAX_ACTIVE_NPCS; i++) {
             try {
                 ActiveNpc npc = ActiveNpc.load(npcs.getCompound(i));
                 if (loadedNpcs.stream().noneMatch(previous -> previous.uuid().equals(npc.uuid()))) loadedNpcs.add(npc);
@@ -132,6 +185,19 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     }
 
     @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel serverLevel && marketZone != null) {
+            try {
+                MarketZoneRegistry.get(serverLevel).claim(worldPosition, marketZone);
+            } catch (ZoneRejectedException rejected) {
+                marketZone = null;
+                changed();
+            }
+        }
+    }
+
+    @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveCustomOnly(registries);
     }
@@ -139,45 +205,6 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
-    }
-
-    /** Прямоугольник включает обе крайние клетки пола. */
-    public record MarketZone(int minX, int y, int minZ, int maxX, int maxZ) {
-        public MarketZone {
-            long width = (long) maxX - minX + 1;
-            long depth = (long) maxZ - minZ + 1;
-            if (width < 4 || width > 24 || depth < 4 || depth > 24) {
-                throw new IllegalArgumentException("Стороны площади должны быть от 4 до 24 блоков");
-            }
-        }
-
-        private boolean isNear(BlockPos core) {
-            for (int x : new int[] {minX, maxX}) {
-                for (int z : new int[] {minZ, maxZ}) {
-                    long dx = (long) x - core.getX();
-                    long dz = (long) z - core.getZ();
-                    if (Math.abs(dx) > 24 || Math.abs(dz) > 24 || dx * dx + dz * dz > 24 * 24) return false;
-                }
-            }
-            return Math.abs((long) y - core.getY()) <= 24;
-        }
-
-        private CompoundTag save() {
-            CompoundTag tag = new CompoundTag();
-            tag.putInt("MinX", minX);
-            tag.putInt("Y", y);
-            tag.putInt("MinZ", minZ);
-            tag.putInt("MaxX", maxX);
-            tag.putInt("MaxZ", maxZ);
-            return tag;
-        }
-
-        private static MarketZone load(CompoundTag tag) {
-            for (String key : new String[] {"MinX", "Y", "MinZ", "MaxX", "MaxZ"}) {
-                if (!tag.contains(key, Tag.TAG_INT)) throw new IllegalArgumentException("Неполная площадь");
-            }
-            return new MarketZone(tag.getInt("MinX"), tag.getInt("Y"), tag.getInt("MinZ"), tag.getInt("MaxX"), tag.getInt("MaxZ"));
-        }
     }
 
     public record ActiveNpc(UUID uuid, String role, long since, long leaveAt, @Nullable BlockPos stallPos) {
@@ -212,18 +239,74 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
 
     public boolean refresh() {
         if (level == null || level.isClientSide) return false;
-        return applyFormed(level, worldPosition, matches(level, worldPosition));
+        boolean wasFormed = isFormed();
+        boolean formed = matches(level, worldPosition);
+        applyFormed(level, worldPosition, formed);
+        if (formed && !wasFormed) {
+            notifyOwnerFormed();
+        } else if (!formed && !activeNpcs.isEmpty()) {
+            activeNpcs = List.of();
+            changed();
+        }
+        return formed;
+    }
+
+    private void notifyOwnerFormed() {
+        if (owner == null || !(level instanceof ServerLevel serverLevel)) return;
+        ServerPlayer player = serverLevel.getServer().getPlayerList().getPlayer(owner);
+        if (player == null) return;
+        player.displayClientMessage(Component.translatable("frontier.factoria.formed"), true);
+        player.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
+    }
+
+    /** Снятие ядра освобождает его зону в реестре и сбрасывает активные записи посетителей. */
+    void onCoreRemoved() {
+        if (level instanceof ServerLevel serverLevel) {
+            MarketZoneRegistry.get(serverLevel).release(worldPosition);
+            PlannerService.clearCoreSessions(serverLevel.dimension(), worldPosition);
+        }
+        marketZone = null;
+        activeNpcs = List.of();
     }
 
     public static void tick(Level level, BlockPos pos, FactoriaCoreBlockEntity core) {
         if (level.isClientSide || ++core.ticks < 40) return;
         core.ticks = 0;
         core.refresh();
+        core.showZoneParticles();
+    }
+
+    private void showZoneParticles() {
+        if (!(level instanceof ServerLevel serverLevel) || marketZone == null || !isFormed()) return;
+        MarketZone zone = marketZone;
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 64.0 * 64.0) continue;
+            boolean canSee = player.getUUID().equals(owner) || player.hasPermissions(2)
+                    || player.getMainHandItem().getItem() instanceof MarketPlannerItem
+                    || player.getOffhandItem().getItem() instanceof MarketPlannerItem;
+            if (!canSee) continue;
+            for (int x = zone.minX(); x <= zone.maxX(); x++) {
+                if (x != zone.minX() && x != zone.maxX() && (x - zone.minX()) % 2 != 0) continue;
+                sendZoneParticle(serverLevel, player, x, zone.y(), zone.minZ());
+                sendZoneParticle(serverLevel, player, x, zone.y(), zone.maxZ());
+            }
+            for (int z = zone.minZ(); z <= zone.maxZ(); z++) {
+                if (z != zone.minZ() && z != zone.maxZ() && (z - zone.minZ()) % 2 != 0) continue;
+                sendZoneParticle(serverLevel, player, zone.minX(), zone.y(), z);
+                sendZoneParticle(serverLevel, player, zone.maxX(), zone.y(), z);
+            }
+        }
+    }
+
+    private static void sendZoneParticle(ServerLevel level, ServerPlayer player, int x, int y, int z) {
+        level.sendParticles(player, ParticleTypes.END_ROD, true, x + 0.5, y + 1.05, z + 0.5, 1, 0.0, 0.0, 0.0, 0.0);
     }
 
     /** Возвращает результат проверки схемы; заодно применяет его к контроллеру и всем существующим частям. */
     static boolean applyFormed(Level level, BlockPos core, boolean formed) {
-        for (Part part : PARTS) setFormed(level, core.offset(part.x, part.y, part.z), formed);
+        for (Part part : PARTS) {
+            setFormed(level, core.offset(part.x, part.y, part.z), part.block, formed);
+        }
         return formed;
     }
 
@@ -231,19 +314,22 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         for (Part part : PARTS) {
             if (!level.getBlockState(core.offset(part.x, part.y, part.z)).is(part.block)) return false;
         }
+        for (BlockPos empty : EMPTY_MIDDLE_CELLS) {
+            if (!level.getBlockState(core.offset(empty)).isAir()) return false;
+        }
         return true;
     }
 
-    private static void setFormed(Level level, BlockPos pos, boolean formed) {
+    private static void setFormed(Level level, BlockPos pos, Block expected, boolean formed) {
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof FormedBlock) && !(state.getBlock() instanceof FactoriaCoreBlock)) return;
+        if (!state.is(expected) || !state.hasProperty(FormedBlock.FORMED)) return;
         if (state.getValue(FormedBlock.FORMED) == formed) return;
         // Сами части не запускают повторную цепочку соседских проверок: контроллер уже пересчитывает всю схему.
         level.setBlock(pos, state.setValue(FormedBlock.FORMED, formed), Block.UPDATE_CLIENTS);
     }
 
     private static List<Part> createParts() {
-        List<Part> parts = new ArrayList<>(23);
+        List<Part> parts = new ArrayList<>(MarketRules.STRUCTURE_PARTS);
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
                 parts.add(new Part(x, -1, z, Frontier.FACTORIA_FRAME.get()));
