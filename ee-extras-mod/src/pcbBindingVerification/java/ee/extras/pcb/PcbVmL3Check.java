@@ -35,6 +35,7 @@ public final class PcbVmL3Check {
         } catch (Throwable e) {
             failures.add(name + ": " + e);
             System.out.println("VM L3 FAIL " + name + ": " + e);
+            if (System.getenv("EE_CHECK_TRACE") != null) e.printStackTrace(System.out);
         }
     }
 
@@ -514,6 +515,28 @@ public final class PcbVmL3Check {
     }
 
     private static void errors() {
+        ok("module method: zero-argument clear() is a call on the module, not a builtin", () -> {
+            var m = machine("""
+                    d.clear()
+                    d.print(7)
+                    x = d.clear() + 1
+                    halt()
+                    """, contract("d.clear", "d.print", "d.cursor"), null);
+            m.run(200, 40);
+            halted(m, "методы модуля");
+            check(m.host.regs.get("d.clear") == 0 && m.host.regs.get("d.print") == 7, "записи методов: " + m.host.regs);
+            check(m.state.variables.get("x") == 1, "метод возвращает 0: x=" + m.state.variables.get("x"));
+        });
+        ok("module method: wrong arity and unknown method are errors with line", () -> {
+            var m = machine("d.print(1, 2)\nhalt()\n", contract("d.print"), null);
+            m.run(200, 40);
+            stopped(m, 1, "один аргумент");
+            var n = machine("d.cursor(1)\nhalt()\n", contract("d.cursor"), null);
+            n.run(200, 40);
+            stopped(n, 1, "строку и столбец");
+            rejected("d.nope()\nhalt()\n", contract("d.print"), 1, "Неизвестный метод модуля: d.nope");
+        });
+
         ok("error: division by zero stops with its line and keeps outputs", () -> {
             var m = machine("pin(\"P0\", 5)\npin(\"P1\", 1 // 0)\npin(\"P2\", 9)\n", NONE, null);
             m.run(200, 20);

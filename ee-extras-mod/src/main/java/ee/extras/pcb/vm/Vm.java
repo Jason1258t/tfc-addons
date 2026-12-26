@@ -451,7 +451,8 @@ public final class Vm {
         for (int i = argCount - 1; i >= 0; i--) {
             args[i] = pop(line);
         }
-        if (argCount > 0 && state.stackSize > 0 && state.isModuleMarker(peek(line))) {
+        // Имя модуля на вершине стека — вызов метода модуля, в том числе без аргументов (display.clear()).
+        if (state.stackSize > 0 && state.isModuleMarker(peek(line))) {
             String moduleName = module(pop(line), line);
             callModule(moduleName, name, args, line);
             return;

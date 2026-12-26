@@ -68,7 +68,7 @@ final class PcbCpuBus {
                 def.addRegister("busy", ModuleContract.Access.READ, false);
             }
             case L3_DISPLAY -> {
-                // display.cursor(row, col): строка приходит в index, столбец — в value.
+                // display.cursor(row, col): строка приходит в value, столбец — в index.
                 def.addRegister("print", ModuleContract.Access.WRITE, false);
                 def.addRegister("clear", ModuleContract.Access.WRITE, false);
                 def.addRegister("cursor", ModuleContract.Access.WRITE, false);
@@ -85,7 +85,7 @@ final class PcbCpuBus {
         if (reg == null || (write ? reg.access == ModuleContract.Access.READ : reg.access == ModuleContract.Access.WRITE)) {
             throw new IllegalArgumentException("Недоступный регистр: " + name + "." + register);
         }
-        // Скалярный регистр получает index = -1, кроме display.cursor, где index несёт строку.
+        // Скалярный регистр получает index = -1, кроме display.cursor, где index несёт столбец.
         if (reg.indexed ? index < 0 || index >= reg.size : index != -1 && entry.kind() != Kind.L3_DISPLAY) {
             throw new IllegalArgumentException("Неверный адрес регистра: " + name + "[" + index + "]");
         }

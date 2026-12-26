@@ -1716,6 +1716,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     /** Печать в текущей позиции с переносом строк и прокруткой; допустимые символы BMP, включая кириллицу. */
     void setDisplayPrint(int moduleIndex, String text) {
         if (!displayWritable(moduleIndex) || text == null || text.isEmpty()) return;
+        String[] lines = l3DisplayText[moduleIndex];
         int row = Math.clamp(l3DisplayCursorRow[moduleIndex], 0, DISPLAY_ROWS - 1);
         int col = Math.clamp(l3DisplayCursorCol[moduleIndex], 0, DISPLAY_MAX_COLS);
         for (int offset = 0; offset < text.length();) {
@@ -1727,14 +1728,20 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 col = 0;
             }
             if (row >= DISPLAY_ROWS) {
-                row = 0;
+                // Прокрутка: строки уходят вверх, нижняя начинается заново.
+                System.arraycopy(lines, 1, lines, 0, DISPLAY_ROWS - 1);
+                lines[DISPLAY_ROWS - 1] = "";
+                row = DISPLAY_ROWS - 1;
             }
-            l3DisplayText[moduleIndex][row] =
-                    l3DisplayText[moduleIndex][row].substring(0, col)
-                            + new String(Character.toChars(codePoint))
-                            + l3DisplayText[moduleIndex][row].substring(Math.min(col + 1, DISPLAY_MAX_COLS));
+            // Короткая строка дополняется пробелами до курсора: печать в пустую строку допустима.
+            String line = lines[row];
+            if (line.length() < col) line += " ".repeat(col - line.length());
+            lines[row] = line.substring(0, col) + new String(Character.toChars(codePoint))
+                    + (line.length() > col + 1 ? line.substring(col + 1) : "");
             col++;
         }
+        l3DisplayCursorRow[moduleIndex] = row;
+        l3DisplayCursorCol[moduleIndex] = col;
         deviceSD.setDirty();
     }
 

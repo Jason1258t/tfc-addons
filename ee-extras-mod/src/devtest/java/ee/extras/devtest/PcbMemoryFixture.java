@@ -21,6 +21,8 @@ public final class PcbMemoryFixture {
     public static final int CPU = 34, CLOCK = 108, RAM1 = 145, RAM2 = 150, NVRAM1 = 155, NVRAM2 = 193;
     /** Клеммы платы: 0 — плюс питания и разрешение клока, 1 — земля. */
     public static final int PLUS_TERMINAL = 249, MINUS_TERMINAL = 255;
+    /** Два дисплея L3 (необязательные, для проверки именованной записи «без чужого эффекта»). */
+    public static final int DISPLAY1 = 40, DISPLAY2 = 202;
     private static final int SIZE = 16, LAYER_BUS = 0, LAYER_PLUS = 1, LAYER_MINUS = 2;
 
     private static Class<?> internal(String s) {
@@ -45,8 +47,11 @@ public final class PcbMemoryFixture {
         return new int[] {p % 16 > 0 ? p - 1 : -1, p % 16 < 15 ? p + 1 : -1, p >= 16 ? p - 16 : -1, p < 240 ? p + 16 : -1};
     }
 
-    /** Собрать чертёж; проверяет компиляцию и реальные узлы питания/шины. */
-    public static CompoundTag topology() {
+    /** Чертёж с памятью (процессор, клок, 2 ОЗУ, 2 NVRAM). */
+    public static CompoundTag topology() { return topology(false); }
+
+    /** Собрать чертёж; проверяет компиляцию и реальные узлы питания/шины. {@code displays} добавляет два дисплея d1/d2. */
+    public static CompoundTag topology(boolean displays) {
         // Сети выводов: Ш — шина, П — плюс, З — земля; нерасписанные выводы остаются свободными.
         List<Module> modules = List.of(
                 new Module(CPU, Kind.L3_CPU, "cpu", new String[] {"bus", "free", "free", "free", "free", "free", "free"}),
@@ -55,6 +60,11 @@ public final class PcbMemoryFixture {
                 new Module(RAM2, Kind.L3_RAM, "ram2", new String[] {"bus", "plus", "minus"}),
                 new Module(NVRAM1, Kind.L3_NVRAM, "nvram1", new String[] {"bus", "plus", "minus"}),
                 new Module(NVRAM2, Kind.L3_NVRAM, "nvram2", new String[] {"bus", "plus", "minus"}));
+        if (displays) {
+            modules = new ArrayList<>(modules);
+            modules.add(new Module(DISPLAY1, Kind.L3_DISPLAY, "d1", new String[] {"bus", "free", "free"}));
+            modules.add(new Module(DISPLAY2, Kind.L3_DISPLAY, "d2", new String[] {"bus", "free", "free"}));
+        }
         CompoundTag tag = PcbTopology.create(3);
         Set<Integer> bodies = new HashSet<>();
         List<Part> parts = new ArrayList<>();
@@ -86,7 +96,7 @@ public final class PcbMemoryFixture {
             if (part.net().equals("free")) PcbTopology.set(tag, 0, part.cell(), PcbTopology.TRACE); // свободный вывод
             else nets.computeIfAbsent(part.net(), k -> new ArrayList<>()).add(part.cell());
         }
-        check(nets.get("bus").size() == 5 && nets.get("plus").size() == 6 && nets.get("minus").size() == 5, "net sizes " + nets);
+        check(nets.get("bus").size() == (displays ? 7 : 5) && nets.get("plus").size() == 6 && nets.get("minus").size() == 5, "net sizes " + nets);
         // Клеммы и входы слоёв питания.
         PcbTopology.set(tag, 0, PLUS_TERMINAL, PcbTopology.TERMINAL);
         PcbTopology.set(tag, 0, MINUS_TERMINAL, PcbTopology.TERMINAL);

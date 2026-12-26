@@ -28,16 +28,23 @@ final class VmTestKit {
         state.rebuildIndexMaps();
     }
 
-    /** Описание модуля: name[].N — индексный регистр на N слов; name.reg[.ro] — скалярный регистр. */
+    /**
+     * Описание модуля: name[].N — индексный регистр на N слов; name.reg[.ro] — скалярный регистр.
+     * Несколько описаний с одним именем дополняют один модуль (несколько регистров или методов).
+     */
     static ModuleContract contract(String... definitions) {
         var contract = new ModuleContract();
         for (String definition : definitions) {
             String[] parts = definition.split("\\.");
             boolean indexed = parts[0].endsWith("[]");
-            var module = new ModuleContract.ModuleDef(indexed ? parts[0].substring(0, parts[0].length() - 2) : parts[0]);
+            String name = indexed ? parts[0].substring(0, parts[0].length() - 2) : parts[0];
+            ModuleContract.ModuleDef module = contract.getModule(name);
+            if (module == null) {
+                module = new ModuleContract.ModuleDef(name);
+                contract.addModule(module);
+            }
             if (indexed) module.addRegister("[]", ModuleContract.Access.READ_WRITE, true);
             else module.addRegister(parts[1], definition.endsWith(".ro") ? ModuleContract.Access.READ : ModuleContract.Access.READ_WRITE, false);
-            contract.addModule(module);
         }
         return contract;
     }

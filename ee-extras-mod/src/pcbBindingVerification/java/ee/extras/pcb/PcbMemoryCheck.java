@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -29,6 +30,7 @@ public final class PcbMemoryCheck {
     private static final List<String> failures = new ArrayList<>();
     private static int passed;
     private static final PcbWiring.Compiled DRAWING = PcbWiring.compileAll(topology());
+    private static final PcbWiring.Compiled DISPLAYS = PcbWiring.compileAll(topology(true));
 
     private PcbMemoryCheck() {}
 
@@ -140,6 +142,7 @@ public final class PcbMemoryCheck {
         window();
         drawing();
         programs();
+        displays();
         persistence();
         legacy();
         System.out.println("MEM L3: " + passed + " passed, " + failures.size() + " failed");
@@ -532,6 +535,94 @@ public final class PcbMemoryCheck {
                 if (memory != null) memory.update(true);
             }
         }
+    }
+
+    private static final List<String> EMPTY_DISPLAY = List.of("", "", "", "");
+
+    /** Строки дисплея по якорю модуля — из NBT платы (L3Display<якорь>, по четыре строки). */
+    private static List<String> lines(PcbCircuitDevice dev, int anchor) {
+        CompoundTag tag = new CompoundTag();
+        dev.write(tag);
+        var all = tag.getList("L3Display" + anchor, Tag.TAG_STRING);
+        return List.of(all.getString(0), all.getString(1), all.getString(2), all.getString(3));
+    }
+
+    /**
+     * Проверяемый процессор ставится в карту процессоров устройства: печать строки на дисплей берёт
+     * пул строк из программы именно этого CPU, как в живой плате.
+     */
+    private static PcbCpuDevice attachedCpu(PcbCircuitDevice dev) throws ReflectiveOperationException {
+        PcbCpuDevice cpu = cpu(dev);
+        var field = PcbCircuitDevice.class.getDeclaredField("cpus");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var cpus = (Map<Integer, PcbCpuDevice>) field.get(dev);
+        cpus.put(CPU, cpu);
+        return cpu;
+    }
+
+    /** Курсор дисплея по якорю модуля: строка и столбец. */
+    private static int[] cursor(PcbCircuitDevice dev, int anchor) {
+        CompoundTag tag = new CompoundTag();
+        dev.write(tag);
+        return new int[] {tag.getIntArray("L3DisplayCursorRow")[anchor], tag.getIntArray("L3DisplayCursorCol")[anchor]};
+    }
+
+    /** Питание платы (красный камень) в postTick; без мира выставляется напрямую — дисплей пишет только под питанием. */
+    private static void boardPower(PcbCircuitDevice dev, boolean on) throws ReflectiveOperationException {
+        var field = PcbCircuitDevice.class.getDeclaredField("powered");
+        field.setAccessible(true);
+        field.set(dev, on);
+    }
+
+    /** Типизированный маршрут дисплея: методы получает только имя, привязанное к настоящему L3_DISPLAY на шине этого CPU. */
+    private static void displays() throws Exception {
+        ok("display: powered board writes land only on the named display; the other one stays empty", () -> {
+            check(DISPLAYS.error() == null, "compileAll: " + DISPLAYS.error());
+            PcbCircuitDevice dev = PcbChecks.device(PcbChecks.tag(DISPLAYS, 2));
+            ModuleContract contract = dev.cpuBus(CPU).contract();
+            check(contract.hasModule("d1") && contract.hasModule("d2")
+                    && contract.getModule("d1").registers.get("print").access == ModuleContract.Access.WRITE, "дисплеи на шине, методы только для записи");
+            PcbCpuDevice cpu = cpu(dev);
+            // Без питания платы дисплей не принимает запись (принятый контракт дисплея).
+            run(dev, cpu, code("d1.print(\"AB\")", "halt()"));
+            check(lines(dev, DISPLAY1).equals(EMPTY_DISPLAY), "без питания платы дисплей записал текст");
+            boardPower(dev, true);
+            cpu = attachedCpu(dev);
+            run(dev, cpu, code("d1.clear()", "d1.print(\"AB\")", "d1.cursor(1, 3)", "d1.print(77)", "halt()"));
+            check(lines(dev, DISPLAY1).equals(List.of("AB", "   77", "", "")), "d1: " + lines(dev, DISPLAY1));
+            check(lines(dev, DISPLAY2).equals(EMPTY_DISPLAY), "d2 затронут: " + lines(dev, DISPLAY2));
+            run(dev, cpu, code("d2.print(\"RZ\")", "d1.print(\"X\")", "d1.clear()", "halt()"));
+            check(lines(dev, DISPLAY1).equals(EMPTY_DISPLAY) && lines(dev, DISPLAY2).equals(List.of("RZ", "", "", "")),
+                    "второй прогон: d1=" + lines(dev, DISPLAY1) + " d2=" + lines(dev, DISPLAY2));
+        });
+        ok("display: accepted scenarios print / overflow / clear / cursor (PcbL3DisplayTest)", () -> {
+            String longText = "12345678901234567890ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+            PcbCircuitDevice dev = PcbChecks.device(PcbChecks.tag(DISPLAYS, 2));
+            boardPower(dev, true);
+            PcbCpuDevice cpu = attachedCpu(dev);
+            run(dev, cpu, code("d1.clear()", "d1.print(\"AB\")", "d1.print(12345)", "d1.cursor(1, 3)", "d1.print(\"XY\")", "halt()"));
+            check(lines(dev, DISPLAY1).equals(List.of("AB12345", "   XY", "", "")) && cursor(dev, DISPLAY1)[0] == 1 && cursor(dev, DISPLAY1)[1] == 5,
+                    "print: " + lines(dev, DISPLAY1) + " " + Arrays.toString(cursor(dev, DISPLAY1)));
+            run(dev, cpu, code("d1.clear()", "d1.print(\"" + longText + "\")", "halt()"));
+            check(lines(dev, DISPLAY1).equals(List.of(longText.substring(20, 40), longText.substring(40, 60), longText.substring(60, 80), longText.substring(80)))
+                    && cursor(dev, DISPLAY1)[0] == 3 && cursor(dev, DISPLAY1)[1] == 2, "overflow: " + lines(dev, DISPLAY1) + " " + Arrays.toString(cursor(dev, DISPLAY1)));
+            run(dev, cpu, code("d1.clear()", "d1.print(\"OLD\")", "d1.clear()", "d1.print(\"NEW\")", "halt()"));
+            check(lines(dev, DISPLAY1).equals(List.of("NEW", "", "", "")) && cursor(dev, DISPLAY1)[0] == 0 && cursor(dev, DISPLAY1)[1] == 3,
+                    "clear: " + lines(dev, DISPLAY1) + " " + Arrays.toString(cursor(dev, DISPLAY1)));
+            run(dev, cpu, code("d1.clear()", "d1.print(\"ROOT\")", "d1.cursor(2, 5)", "d1.print(\"XY\")", "d1.cursor(0, 1)", "d1.print(\"Z\")", "halt()"));
+            check(lines(dev, DISPLAY1).equals(List.of("RZOT", "", "     XY", "")) && cursor(dev, DISPLAY1)[0] == 0 && cursor(dev, DISPLAY1)[1] == 2,
+                    "cursor: " + lines(dev, DISPLAY1) + " " + Arrays.toString(cursor(dev, DISPLAY1)));
+            check(lines(dev, DISPLAY2).equals(EMPTY_DISPLAY), "второй дисплей не затронут");
+        });
+        ok("display: methods are write-only and exist only for a name bound to a real display", () -> {
+            PcbCircuitDevice dev = PcbChecks.device(PcbChecks.tag(DISPLAYS, 2));
+            rejected(dev, code("x = d1.clear", "halt()"), 1, "Недоступный регистр: d1.clear");
+            rejected(dev, code("d3.print(\"x\")", "halt()"), 1, "Нет модуля d3 на шине");
+            rejected(dev, code("ram1.print(\"x\")", "halt()"), 1, "Неизвестный метод модуля: ram1.print");
+            // Прежний доступ по префиксу имени «display…» больше не открывает дисплей: нужна настоящая привязка.
+            rejected(dev, code("display1.print(\"x\")", "halt()"), 1, "Нет модуля display1 на шине");
+        });
     }
 
     private static void persistence() throws Exception {
