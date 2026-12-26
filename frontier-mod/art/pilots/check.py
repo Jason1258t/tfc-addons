@@ -1,4 +1,4 @@
-"""Static acceptance checks for the pilot set. Run after building the supplied JAR."""
+"""Static acceptance checks for registered and reserve art. Run after building the supplied JAR."""
 from itertools import product
 from pathlib import Path
 from zipfile import ZipFile
@@ -17,6 +17,10 @@ with ZipFile(sys.argv[1]) as jar:
         assert jar.read(p.relative_to(res).as_posix()) == p.read_bytes(), p
     presets = sorted((res/'data/frontier/easy_npc/preset').glob('*.npc.snbt'))
     assert len(presets) == 4
+    expected = {p.relative_to(res).as_posix() for p in files + presets}
+    packaged = {f for f in jar.namelist() if not f.endswith('/') and
+                f.startswith(('assets/frontier/', 'data/frontier/easy_npc/preset/'))}
+    assert packaged == expected, ('missing', expected - packaged, 'extra', packaged - expected)
     for p in presets:
         role = p.name.removesuffix('.npc.snbt')
         path = 'textures/entity/' + role + '.png'
@@ -40,6 +44,43 @@ assert states == {'market_stall','factoria_core','factoria_frame','factoria_roof
 for folder, ids in [('recipe', states|{'market_planner'}),('loot_table/blocks',states)]:
     assert {p.stem for p in (res/'data/frontier'/folder).glob('*.json')} == ids
 print('Locale keys:',len(ru),'recipes 5, loot 4')
+
+# resources_check treats unregistered items leniently. Follow their parent chains
+# and resolve face aliases after applying child overrides (e.g. both stall awnings).
+# The external vanilla templates and TFC textures are checked by render.mjs.
+models = {'frontier:' + p.relative_to(assets/'models').with_suffix('').as_posix(): read(p)
+          for p in (assets/'models').rglob('*.json')}
+used = set()
+for model in models:
+    chain = []
+    ref = model
+    while ref.startswith('frontier:'):
+        assert ref in models and ref not in chain, (model, chain, ref)
+        chain.append(ref)
+        ref = models[ref]['parent']
+    assert ref.startswith('minecraft:'), (model, ref)
+    textures = {}
+    elements = []
+    for ref in reversed(chain):
+        textures.update(models[ref].get('textures', {}))
+        elements = models[ref].get('elements', elements)
+    slots = ['#' + key for key in textures]
+    slots.extend(face['texture'] for box in elements for face in box['faces'].values())
+    for slot in slots:
+        seen = set()
+        while slot.startswith('#'):
+            assert slot not in seen and slot[1:] in textures, (model, slot)
+            seen.add(slot)
+            slot = textures[slot[1:]]
+        if slot.startswith('frontier:'):
+            path = assets/'textures'/(slot.split(':')[1] + '.png')
+            assert path.is_file(), (model, path)
+            used.add(path)
+        else:
+            assert slot.startswith(('minecraft:', 'tfc:')), (model, slot)
+available = {p for group in ('block', 'item') for p in (assets/'textures'/group).rglob('*.png')}
+assert used == available, ('unused', available - used, 'unexpected', used - available)
+print(len(models), 'models including reserves,', len(used), 'local block/item textures resolved')
 
 # All 6 neighbours of each one-texel cell. Catch exposed but absent faces, and overlapping boxes.
 axes = {'west':(0,-1),'east':(0,1),'down':(1,-1),'up':(1,1),'north':(2,-1),'south':(2,1)}
