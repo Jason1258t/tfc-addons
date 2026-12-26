@@ -1187,7 +1187,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             }
             return 0;
         }
-        return 0;
+        // Неизвестный модуль — ошибка имени, а не корректное нулевое значение регистра.
+        for (PcbWiring.BusBinding binding : busBindings) {
+            if (binding.name().equals(module)) return 0;
+        }
+        stripError = 1;
+        return -1;
     }
 
     /** Чтение шинного регистра модуля по имени (без moduleIndex) — для периферии порта CC.

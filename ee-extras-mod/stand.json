@@ -3186,7 +3186,7 @@
           "cmd": [
             "gamerule spawnChunkRadius 0",
             "setworldspawn 4096 100 4096",
-            "forceload add 4090 100 4102 110",
+            "forceload add 4080 4080 4111 4111",
             "sleep 5",
             "pcbl3names build-dup",
             "save-all flush"
@@ -3222,18 +3222,16 @@
           "levelType": "minecraft:flat",
           "cmd": [
             "gamerule spawnChunkRadius 0",
-            "setworldspawn 4096 100 4096",
-            "forceload add 23 -60 27 -60",
+            "setworldspawn 24 -60 20 0",
+            "forceload add 16 16 47 47",
             "sleep 5",
-            "pcbl3strip build",
-            "pcbl3strip addr5",
-            "pcbl3strip badname",
+            "pcbl3strip verify-compiled",
+            "sleep 3",
             "save-all flush"
           ],
           "failFast": true,
           "expect": [
-            "strip\\[5\\] — ошибка адреса за пределами 0\\.4 — подтверждена",
-            "неверное имя модуля — ошибка — подтверждена"
+            "PCB_L3_COMPILED_STRIP_PASS: индекс=1, секции=317/611, адрес 5=-2, nope=-1"
           ],
           "save": true
         },

@@ -2,6 +2,7 @@ package ee.extras.pcb;
 
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
 
 /** Проверка индекса шины использует тот же компилятор платы, что и игровой блок. */
 public final class PcbBusBindingIndexCheck {
@@ -12,6 +13,12 @@ public final class PcbBusBindingIndexCheck {
     public static void main(String[] args) {
         checkBinding(false);
         checkBinding(true);
+        // Неведомое имя не должно выглядеть как законное нулевое значение.
+        var device = new PcbCircuitDevice(null, BlockPos.ZERO, null, null);
+        if (device.readBusReg(0, "nope", null, 0) != -1) {
+            throw new AssertionError("Неизвестный модуль должен возвращать -1");
+        }
+        System.out.println("PCB bus binding/unknown module: 3/3");
     }
 
     private static void checkBinding(boolean leadingTrace) {
