@@ -1,4 +1,4 @@
-"""Механическая подготовка игровых PNG из сохранённых оригиналов."""
+"""Подготовка старых PNG. Ядро, лавку и планировщик собирают отдельно в art/pilots."""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -19,8 +19,6 @@ for src, dst in {
     "frame_side.png": "factoria_frame_side.png",
     "frame_formed.png": "factoria_frame_formed.png",
     "roof_canvas.png": "factoria_roof.png",
-    "core_front.png": "factoria_core_front.png",
-    "stall_awning.png": "market_stall_awning.png",
     "market_stall_supplier_awning.png": "market_stall_supplier_awning.png",
     "market_stall_broker_awning.png": "market_stall_broker_awning.png",
     "construction_table.png": "construction_table_top.png",
@@ -69,7 +67,6 @@ def save_item(source: str, target: str) -> None:
     image.save(RES / "item" / target)
 
 
-save_item("market_planner.png", "market_planner.png")
 save_item("room_key.png", "room_key.png")
 save_item("schematic_order.png", "schematic_order.png")
 save_item("building_blueprint.png", "building_blueprint.png")
