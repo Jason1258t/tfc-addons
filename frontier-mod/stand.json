@@ -10,7 +10,7 @@
       "shots": ["real-market-visitors", "market-retired-player-stall"]
     },
     "frontier-visual-acceptance": {
-      "shots": ["planner-perimeter", "control-with-zone", "control-without-zone"]
+      "shots": ["planner-perimeter", "planner-hidden", "control-with-zone", "control-without-zone"]
     }
   },
   "chains": {

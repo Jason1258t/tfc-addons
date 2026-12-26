@@ -1,6 +1,7 @@
 package frontier.devtest;
 
 import frontier.MarketRules;
+import frontier.MarketOutline;
 import frontier.MarketZone;
 import frontier.MarketZoneRegistry;
 import frontier.ZoneError;
@@ -14,6 +15,7 @@ public final class FoundationSelfTest {
     public static void main(String[] args) {
         testTradeLevels();
         testGeometry();
+        testOutline();
         testCorners();
         testIntersections();
         testSaveLoad();
@@ -42,6 +44,27 @@ public final class FoundationSelfTest {
         check(!new MarketZone(21, 0, 0, 24, 3).isNear(core), "евклидов радиус важнее координатных пределов");
         check(new MarketZone(0, 24, 0, 3, 3).isNear(core), "dy=24 допустим");
         check(!new MarketZone(0, 25, 0, 3, 3).isNear(core), "dy=25 отклоняется");
+    }
+
+    private static void testOutline() {
+        MarketZone zone = new MarketZone(-40, 70, 24, -35, 29);
+        var boxes = MarketOutline.boxes(zone);
+        check(boxes.size() == 5, "периметр и четыре угловые стойки");
+        var perimeter = boxes.getFirst();
+        check(perimeter.minX == -40 && perimeter.maxX == -34
+                && perimeter.minZ == 24 && perimeter.maxZ == 30, "рамка покрывает обе крайние клетки пола");
+        check(perimeter.minY == 71.25 && perimeter.maxY > perimeter.minY, "рамка выше пола, не вырожденная");
+        var bounds = MarketOutline.bounds(zone);
+        for (var box : boxes) {
+            check(bounds.minX <= box.minX && bounds.maxX >= box.maxX
+                    && bounds.minY <= box.minY && bounds.maxY >= box.maxY
+                    && bounds.minZ <= box.minZ && bounds.maxZ >= box.maxZ, "границы culling охватывают каждую часть");
+        }
+        check(MarketOutline.visible(true, true, true, true), "владелец/оператор с планировщиком видит зону");
+        check(!MarketOutline.visible(false, true, true, true), "сломанная форма скрывает рамку");
+        check(!MarketOutline.visible(true, false, true, true), "сброс площади скрывает рамку");
+        check(!MarketOutline.visible(true, true, false, true), "посторонний с планировщиком не видит рамку");
+        check(!MarketOutline.visible(true, true, true, false), "владелец без планировщика не видит рамку");
     }
 
     private static void testCorners() {
