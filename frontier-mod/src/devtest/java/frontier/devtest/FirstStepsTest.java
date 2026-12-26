@@ -3,9 +3,9 @@ package frontier.devtest;
 import com.mojang.authlib.GameProfile;
 import frontier.FactoriaCoreBlockEntity;
 import frontier.FactoriaCoreBlockEntity.ActiveNpc;
-import frontier.FactoriaCoreBlockEntity.MarketZone;
 import frontier.FormedBlock;
 import frontier.Frontier;
+import frontier.MarketZone;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -98,6 +98,11 @@ public final class FirstStepsTest {
                 "tfc:burlap_cloth", "tfc:burlap_cloth", "tfc:burlap_cloth",
                 "", "frontier:factoria_frame", "",
                 "frontier:factoria_frame", "frontier:factoria_frame", "frontier:factoria_frame");
+        ItemStack planner = craft(level, "market_planner", 3, 3,
+                "", "minecraft:paper", "",
+                "minecraft:paper", "tfc:metal/rod/wrought_iron", "minecraft:paper",
+                "", "minecraft:paper", "");
+        check(planner.is(Frontier.MARKET_PLANNER.get()) && planner.getCount() == 1, "рецепт планировщика рынка");
         frames.shrink(5); // Один каркас ушёл в ядро, ещё четыре — в лавку.
         var player = FakePlayerFactory.get(level, PROFILE);
         player.setPos(Vec3.atCenterOf(pos.offset(0, 0, -4)));

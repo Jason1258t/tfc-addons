@@ -45,3 +45,9 @@ tasks.register('devtestJar', Jar) {
     archiveClassifier = 'devtest'
     from sourceSets.devtest.output
 }
+
+tasks.register('foundationSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.FoundationSelfTest'
+}
