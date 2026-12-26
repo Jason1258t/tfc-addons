@@ -21,7 +21,8 @@ public final class PcbModulesTest {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("pcbmodules").requires(source -> source.hasPermission(2))
-                .executes(context -> run(context.getSource())));
+                .executes(context -> run(context.getSource()))
+                .then(Commands.literal("edge").executes(context -> edgeEditor(context.getSource()))));
         dispatcher.register(Commands.literal("pcbknobs").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("pot").executes(c -> knobBuild(c.getSource(), true)))
                 .then(Commands.literal("rheostat").executes(c -> knobBuild(c.getSource(), false)))
@@ -35,6 +36,32 @@ public final class PcbModulesTest {
                     return 1;
                 })));
 
+    }
+
+    /** The same clickMenuButton sequence as the player's editor: palette, edge, rotate, history. */
+    private static int edgeEditor(CommandSourceStack source) {
+        var level = source.getLevel();
+        var pos = new BlockPos(20, -60, 20);
+        level.setBlockAndUpdate(pos, PcbItems.EDITOR_BLOCK.get().defaultBlockState());
+        var editor = (PcbEditorBlockEntity) level.getBlockEntity(pos);
+        var player = FakePlayerFactory.getMinecraft(level);
+        editor.clear(1);
+        var menu = new PcbEditorMenu(91, player.getInventory(), ContainerLevelAccess.create(level, pos), editor);
+        check(menu.clickMenuButton(player, 1040), "резистор доступен в палитре L1");
+        check(menu.clickMenuButton(player, 15), "размещение на правом верхнем крае не роняет меню");
+        int initial = editor.topology().getIntArray(PcbWiring.KEY)[15];
+        check(initial != 0 && PcbWiring.pinCell(15, initial, 1) == -1, "часть выводов вне платы; корпус в пределах поля");
+        check(PcbTopology.validate(editor.topology()) != null, "плату с неподключённым выводом нельзя собрать");
+        check(menu.clickMenuButton(player, PcbEditorMenu.ROTATE), "поворот на краю");
+        int rotated = editor.topology().getIntArray(PcbWiring.KEY)[15];
+        check(rotated != initial && PcbFootprint.owner(editor.topology(), 0, 15) == 15, "поворот сохраняет размещение");
+        check(menu.clickMenuButton(player, PcbEditorMenu.UNDO) && editor.topology().getIntArray(PcbWiring.KEY)[15] == initial, "отмена поворота на краю");
+        check(menu.clickMenuButton(player, PcbEditorMenu.REDO) && editor.topology().getIntArray(PcbWiring.KEY)[15] == rotated, "повтор поворота на краю");
+        check(menu.clickMenuButton(player, PcbEditorMenu.UNDO) && menu.clickMenuButton(player, PcbEditorMenu.UNDO), "отмена поворота и размещения");
+        check(PcbFootprint.owner(editor.topology(), 0, 15) == -1, "контур удалён без остатка");
+        check(menu.clickMenuButton(player, PcbEditorMenu.REDO) && editor.topology().getIntArray(PcbWiring.KEY)[15] == initial, "повтор размещения");
+        source.sendSuccess(() -> Component.literal("PCB_L1L2_EDGE_EDITOR_OK"), false);
+        return 1;
     }
 
     private static PcbCircuitDevice knob(ServerLevel level) {

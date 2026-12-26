@@ -145,3 +145,12 @@ def pcbCpuBindingCheck = tasks.register('pcbCpuBindingCheck', JavaExec) {
     mainClass = 'ee.extras.pcb.PcbCpuBindingCheck'
 }
 tasks.named('check') { dependsOn pcbCpuBindingCheck }
+
+// Geometry of the real L1/L2 editor topology, including partly off-board contacts.
+def pcbL1L2FootprintCheck = tasks.register('pcbL1L2FootprintCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbL1L2FootprintCheck'
+}
+tasks.named('check') { dependsOn pcbL1L2FootprintCheck }

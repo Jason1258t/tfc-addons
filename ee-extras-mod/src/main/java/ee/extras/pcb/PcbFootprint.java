@@ -140,6 +140,9 @@ final class PcbFootprint {
             for (int b = a + 1; b < count; b++) {
                 if (PcbModules.get(definition).kind() != PcbCircuitDevice.Kind.SEVEN_SEGMENT && PcbModules.get(definition).sections() > 1 && a / 2 == b / 2) continue;
                 int second = pinCell(anchor, definition, b);
+                // -1 means the pin lies outside the board, not a neighbouring contact.
+                // Editing may leave a pin unwired; compilation still rejects that circuit.
+                if (second < 0) continue;
                 for (int direction = 0; direction < 4; direction++) {
                     if (PcbTopology.neighbor(first, direction) == second) {
                         edges[layer * PcbTopology.CELLS + first] |= (byte) (1 << direction);
