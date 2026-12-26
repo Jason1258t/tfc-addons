@@ -1,31 +1,44 @@
 package ee.extras.pcb;
 
-import ee.extras.pcb.PcbCircuitDevice.Kind;
 import ee.extras.pcb.lang.Bytecode;
 import ee.extras.pcb.lang.Compiler;
 import ee.extras.pcb.lang.CompilerError;
-import ee.extras.pcb.lang.ModuleContract;
-import ee.extras.pcb.lang.Program;
+import ee.extras.pcb.lang.Instruction;
+import ee.extras.pcb.lang.LangError;
 import ee.extras.pcb.lang.Lexer;
+import ee.extras.pcb.lang.ModuleContract;
 import ee.extras.pcb.lang.Parser;
+import ee.extras.pcb.lang.Program;
 import ee.extras.pcb.vm.HostApi;
 import ee.extras.pcb.vm.Vm;
-import ee.extras.pcb.vm.VmState;
 import ee.extras.pcb.vm.VmNbt;
+import ee.extras.pcb.vm.VmState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
-import ee.extras.pcb.lang.Token;
+import java.util.zip.CRC32;
 
-/** Устройство процессора L3: VM + HostApi над реальными узлами платы. Ассоциировано с частью L3_CPU. */
+/**
+ * Устройство процессора L3: VM + HostApi над реальными узлами платы. Одно на часть L3_CPU.
+ * <p>
+ * Цикл работы (doc:59 §6.1): за тик платы процессор исполняет не больше бюджета операций,
+ * только когда есть питание платы, разрешение исполнения (Пуск/Стоп) и программа. Память
+ * модулей читается и пишется только через именованную шину этого CPU; общих массивов нет.
+ * <p>
+ * Состояние машины (PC, стек, переменные, стеки возврата) сохраняется вместе с отпечатком
+ * программы. После перезагрузки сервера или выгрузки чанка программа продолжается с той же
+ * точки; если программа в ПЗУ заменена или отпечаток не совпадает — новая программа
+ * начинается с начала. Потеря питания останавливает процессор и переводит выходы P0..P3 в 0.
+ */
 public final class PcbCpuDevice {
+    private static final String RUNNING = "Running";
+    private static final String PROGRAM = "Program";
+    private static final String OUTPUTS = "Outputs";
+
     private final int moduleIndex;
     private final BlockPos pos;
     private final Level level;
@@ -35,20 +48,17 @@ public final class PcbCpuDevice {
     private final HostApiImpl host;
     private Bytecode program;
     private boolean eepromLoaded = false;
+    /** Последняя ошибка загрузки программы из ПЗУ: строка и сообщение, если программа не скомпилировалась. */
+    private String loadError;
+    private int loadErrorLine = -1;
     private int lastBudget = 0;
     /** Значения выводов P0..P3 для публикации в конце тика (задержка 1 тик). */
     private final int[] pinValues = new int[4];
+    /** Питание платы по последнему тику. */
     private boolean powered;
+    /** Разрешение исполнения (Пуск/Стоп); сохраняется вместе с состоянием. */
+    private boolean running = true;
     private boolean burnt;
-
-    /** Минимальный контракт шины: модуль ram с read/write на индекс 0..255. */
-    static final ModuleContract RAM_CONTRACT;
-    static {
-        ModuleContract.ModuleDef ram = new ModuleContract.ModuleDef("ram");
-        ram.addRegister("[]", ModuleContract.Access.READ_WRITE, true);
-        RAM_CONTRACT = new ModuleContract();
-        RAM_CONTRACT.addModule(ram);
-    }
 
     public PcbCpuDevice(int moduleIndex, BlockPos pos, Level level, PcbCircuitDevice device) {
         this.moduleIndex = moduleIndex;
@@ -67,72 +77,97 @@ public final class PcbCpuDevice {
         return program != null;
     }
 
+    /** Установить программу: состояние машины очищается, новая программа начинается с начала. */
     public void setProgram(Bytecode program) {
         this.program = program;
-        if (program != null) {
-            vm.loadProgram(program);
-            state.modules.clear();
-            state.arrays.clear();
-            state.variables.clear();
-            state.callStack.clear();
-            state.rebuildIndexMaps();
-            state.registerModule("ram");
-            registerDisplayModules();
-        }
+        clearState();
+        // Новая программа сама выводит свои значения; чужие выходы не наследуются.
+        java.util.Arrays.fill(pinValues, 0);
+        java.util.Arrays.fill(host.pinOutputs, 0);
+        lastBudget = 0;
         eepromLoaded = program != null;
+        loadError = null;
+        loadErrorLine = -1;
+        if (program != null) refreshModules();
+        vm = new Vm(state, program, host);
     }
 
     public Bytecode program() {
         return program;
     }
 
-    /** Реальные имена поддерживаемых регистров своей шины; старый дисплейный путь сохраняется отдельно. */
-    void registerDisplayModules() {
-        for (String name : device.cpuBus(moduleIndex).contract().moduleNames()) state.registerModule(name);
-        for (PcbWiring.BusBinding binding : device.busBindings()) {
-            if (binding.name().startsWith("display")) state.registerModule(binding.name());
+    /** Имена модулей шины этого CPU — единственные, к которым программа может обращаться. */
+    void refreshModules() {
+        // Регистрация идемпотентна: уже восстановленные из NBT имена сохраняют свои индексы маркеров.
+        if (device != null) {
+            for (String name : device.cpuBus(moduleIndex).contract().moduleNames()) state.registerModule(name);
         }
+        state.rebuildIndexMaps();
     }
 
-    /** Загрузка программы из предмета ПЗУ: читает исходный код из компонента предмета и компилирует его. */
+    private void clearState() {
+        state.variables.clear();
+        state.arrays.clear();
+        state.modules.clear();
+        state.callStack.clear();
+        state.returnSize = 0;
+        state.stackSize = 0;
+        state.pc = 0;
+        state.waitTicks = 0;
+        state.halted = false;
+        state.error = null;
+        state.errorLine = -1;
+        state.rebuildIndexMaps();
+    }
+
+    /** Загрузить программу из чипа ПЗУ: исходник компилируется под шину этого CPU. */
     public void loadEepromProgram(ItemStack stack, CompoundTag tag) {
-        if (stack == null || stack.isEmpty()) {
+        String source = stack == null ? null : stack.get(PcbItems.EEPROM_SOURCE.get());
+        if (stack == null || stack.isEmpty() || source == null || source.isEmpty()) {
             program = null;
             eepromLoaded = false;
-            vm = new Vm(state, null, host);
-            return;
-        }
-        String source = stack.get(PcbItems.EEPROM_SOURCE.get());
-        if (source == null || source.isEmpty()) {
-            program = null;
-            eepromLoaded = false;
+            loadError = null;
+            loadErrorLine = -1;
+            clearState();
             vm = new Vm(state, null, host);
             return;
         }
         try {
             Lexer lexer = new Lexer(source);
-            List<Token> tokens = lexer.tokenize();
-            Parser parser = new Parser(tokens);
-            Program parsed = parser.parse();
-            Bytecode compiled = Compiler.compile(parsed, device.cpuBus(moduleIndex).contract());
+            Parser parser = new Parser(lexer.tokenize());
+            Bytecode compiled = Compiler.compile(parser.parse(), device == null ? null : device.cpuBus(moduleIndex).contract());
             setProgram(compiled);
-            eepromLoaded = true;
         } catch (CompilerError e) {
-            // Ошибка компиляции программы в ПЗУ — программа не загружена.
-            program = null;
-            eepromLoaded = false;
-            vm = new Vm(state, null, host);
-        } catch (Exception e) {
-            program = null;
-            eepromLoaded = false;
-            vm = new Vm(state, null, host);
+            unloadable(e.getMessage(), e.line);
+        } catch (LangError e) {
+            unloadable(e.getMessage(), e.line);
         }
+    }
+
+    /** Ошибка компиляции программы в ПЗУ — программа не загружена, ошибка доступна редактору. */
+    private void unloadable(String message, int line) {
+        program = null;
+        eepromLoaded = false;
+        loadError = message;
+        loadErrorLine = line;
+        clearState();
+        vm = new Vm(state, null, host);
     }
 
     public boolean eepromLoaded() {
         return eepromLoaded;
     }
 
+    /** Почему программа из ПЗУ не загрузилась; null, если загрузилась или ПЗУ пуст. */
+    public String loadError() {
+        return loadError;
+    }
+
+    public int loadErrorLine() {
+        return loadErrorLine;
+    }
+
+    /** Питание платы на текущий тик (устанавливается схемой перед исполнением). */
     public void setPowered(boolean powered) {
         this.powered = powered;
     }
@@ -149,75 +184,46 @@ public final class PcbCpuDevice {
         return burnt;
     }
 
-    /** Установить значение входа P0..P3 из цепи EE (вызывается до исполнения тика). */
-    void setPinInput(int pin, int value) {
-        if (pin >= 0 && pin < 4) {
-            host.setPinInput(pin, value);
-        }
-    }
-
     /** Получить последнее опубликованное значение выхода P0..P3. */
-    int pinOutput(int pin) {
+    public int pinOutput(int pin) {
         if (pin >= 0 && pin < 4) return pinValues[pin];
         return 0;
     }
 
-    /** Сохранить состояние VM в NBT. */
-    public void saveNbt(CompoundTag tag) {
-        CompoundTag cpu = new CompoundTag();
-        VmNbt.save(state, new NbtBackend(cpu));
-        cpu.putBoolean("EepromLoaded", eepromLoaded);
-        cpu.putInt("LastBudget", lastBudget);
-        tag.put("Cpu" + moduleIndex, cpu);
-    }
-
-    /** Загрузить состояние VM из NBT. */
-    public void loadNbt(CompoundTag tag, Bytecode bytecode) {
-        CompoundTag cpu = tag.getCompound("Cpu" + moduleIndex);
-        if (cpu == null || cpu.isEmpty()) return;
-        eepromLoaded = cpu.getBoolean("EepromLoaded");
-        lastBudget = cpu.getInt("LastBudget");
-        // КРИТИЧНЫЙ БАГ #12: если program == null, VM всё равно должна быть создана,
-        // иначе после перезагрузки мира процессор не оживёт, даже если программа позже
-        // установится через setProgram. Состояние VM восстанавливается только если есть байткод.
-        if (bytecode != null) {
-            try {
-                VmNbt.load(state, bytecode, new NbtBackend(cpu));
-                vm = new Vm(state, bytecode, host);
-                state.rebuildIndexMaps();
-                registerDisplayModules();
-            } catch (VmNbt.InvalidNbt ignored) {
-                // Повреждённый NBT — начинаем с чистого состояния, но с программой.
-                vm = new Vm(state, bytecode, host);
-            }
-        } else {
-            // Программы нет — VM в состоянии "без программы", pc=0, стек пуст.
-            vm = new Vm(state, null, host);
-        }
-    }
-
     /** Исполнить один тик VM с заданным бюджетом операций. Возвращает израсходовано операций. */
     public int tick(int budgetOps) {
-        if (burnt || !powered || budgetOps <= 0) {
+        if (burnt || !powered) {
+            // Без питания процессор стоит; состояние и запасённые программой выходы сохраняются,
+            // опубликованные значения — безопасный ноль до возврата питания.
             lastBudget = 0;
+            java.util.Arrays.fill(pinValues, 0);
             return 0;
         }
-        if (program == null) {
+        if (program == null || !running) {
             lastBudget = 0;
             return 0;
         }
         if (vm == null) vm = new Vm(state, program, host);
         int spent = vm.tick(budgetOps);
         lastBudget = spent;
-        // Публиковать выходы P0..P3 после исполнения (задержка 1 тик — значения берутся из host).
+        // Публикация выходов P0..P3 после исполнения (задержка 1 тик).
         for (int p = 0; p < 4; p++) {
             pinValues[p] = host.getPinOutput(p);
         }
         return spent;
     }
 
+    /** Нагрузка процессора, Вт: 0 без питания или программы, иначе 1 Вт на операцию, минимум 1 Вт. */
+    public int watts() {
+        return !powered || burnt || program == null ? 0 : Math.max(1, lastBudget);
+    }
+
     public int lastBudget() {
         return lastBudget;
+    }
+
+    public boolean running() {
+        return running;
     }
 
     public boolean halted() {
@@ -232,57 +238,130 @@ public final class PcbCpuDevice {
         return vm != null ? vm.errorMessage() : null;
     }
 
+    public int errorLine() {
+        return vm != null ? vm.errorLine() : -1;
+    }
+
     public int pc() {
         return vm != null ? vm.pc() : 0;
     }
 
-    /** Запустить CPU (разрешить исполнение тиков). */
+    public int callDepth() {
+        return vm != null ? vm.callDepth() : 0;
+    }
+
+    public int returnDepth() {
+        return vm != null ? vm.returnDepth() : 0;
+    }
+
+    public int stackSize() {
+        return vm != null ? vm.stackSize() : 0;
+    }
+
+    public int waitTicks() {
+        return state.waitTicks;
+    }
+
+    /** Значение переменной машины (несуществующая равна 0). */
+    public int variable(String name) {
+        Integer value = state.variables.get(name);
+        return value == null ? 0 : value;
+    }
+
+    /** Запустить CPU: после halt()/ошибки машина сбрасывается, иначе исполнение продолжается. */
     public void start() {
-        powered = true;
-        if (vm == null) vm = new Vm(state, program, host);
+        if (vm != null && (vm.halted() || vm.errored())) reset();
+        running = true;
     }
 
-    /** Остановить CPU (запретить исполнение тиков до следующего start). */
+    /** Остановить CPU до следующего start: состояние и выходы заморожены. */
     public void stop() {
-        powered = false;
+        running = false;
     }
 
-    /** Сбросить CPU: pc=0, стек/переменные/ошибки очищены, программа остаётся. */
+    /** Сбросить CPU: pc=0, стек/переменные/ошибки очищены, программа и разрешение исполнения остаются. */
     public void reset() {
         if (vm != null) vm.unload();
-        state.variables.clear();
-        state.arrays.clear();
-        state.modules.clear();
-        state.callStack.clear();
-        state.returnSize = 0;
-        state.stackSize = 0;
-        state.pc = 0;
-        state.waitTicks = 0;
-        state.halted = false;
-        state.error = null;
-        state.errorLine = -1;
-        state.rebuildIndexMaps();
-        if (program != null) {
-            state.registerModule("ram");
-            registerDisplayModules();
+        clearState();
+        if (program != null) refreshModules();
+        java.util.Arrays.fill(pinValues, 0);
+        java.util.Arrays.fill(host.pinOutputs, 0);
+        lastBudget = 0;
+    }
+
+    /** Сохранить состояние VM в NBT вместе с отпечатком программы и разрешением исполнения. */
+    public void saveNbt(CompoundTag tag) {
+        CompoundTag cpu = new CompoundTag();
+        VmNbt.save(state, new NbtBackend(cpu));
+        cpu.putBoolean("EepromLoaded", eepromLoaded);
+        cpu.putInt("LastBudget", lastBudget);
+        cpu.putBoolean(RUNNING, running);
+        cpu.putLong(PROGRAM, program == null ? 0 : fingerprint(program));
+        cpu.putIntArray(OUTPUTS, host.pinOutputs);
+        tag.put("Cpu" + moduleIndex, cpu);
+    }
+
+    /** Восстановить состояние VM из NBT — только для той же программы; иначе новая программа с начала. */
+    public void loadNbt(CompoundTag tag, Bytecode bytecode) {
+        CompoundTag cpu = tag.getCompound("Cpu" + moduleIndex);
+        // Старые сохранения не содержали разрешения: процессор исполнялся при любом питании.
+        running = !cpu.contains(RUNNING) || cpu.getBoolean(RUNNING);
+        lastBudget = 0;
+        java.util.Arrays.fill(pinValues, 0);
+        java.util.Arrays.fill(host.pinOutputs, 0);
+        if (bytecode == null) {
+            // Программы нет — VM в состоянии "без программы", pc=0, стек пуст.
+            program = null;
+            eepromLoaded = false;
+            clearState();
+            vm = new Vm(state, null, host);
+            return;
         }
+        program = bytecode;
+        eepromLoaded = true;
+        clearState();
+        // Продолжать можно только состояние той же программы; старый формат без отпечатка
+        // относился к другой раскладке байткода и не переносится.
+        if (!cpu.isEmpty() && cpu.contains(PROGRAM) && cpu.contains("pc") && cpu.getLong(PROGRAM) == fingerprint(bytecode)) {
+            try {
+                VmNbt.load(state, bytecode, new NbtBackend(cpu));
+                state.rebuildIndexMaps();
+                // Выходы — часть состояния: программа, ждущая в цикле, не должна их потерять.
+                int[] outputs = cpu.getIntArray(OUTPUTS);
+                System.arraycopy(outputs, 0, host.pinOutputs, 0, Math.min(outputs.length, host.pinOutputs.length));
+                refreshModules();
+                vm = new Vm(state, bytecode, host);
+                return;
+            } catch (VmNbt.InvalidNbt ignored) {
+                // Повреждённый NBT — начинаем с чистого состояния, но с программой.
+                clearState();
+            }
+        }
+        refreshModules();
+        vm = new Vm(state, bytecode, host);
     }
 
-    /** Чтение ячейки ОЗУ через шину L3 (вызывается из HostApiImpl). */
-    int hostReadRam(String reg, int index) {
-        if (device == null) return 0;
-        return device.ramReadDirect(index);
-    }
-
-    /** Запись в ячейку ОЗУ через шину L3 (вызывается из HostApiImpl). */
-    void hostWriteRam(String reg, int index, int value) {
-        if (device == null) return;
-        device.ramWriteDirect(index, value);
+    /** Отпечаток программы: меняется при любом изменении исходника или раскладки байткода. */
+    static long fingerprint(Bytecode code) {
+        CRC32 crc = new CRC32();
+        for (Instruction instr : code.instructions) {
+            crc.update(instr.opcode.ordinal());
+            crc.update(instr.line);
+            for (Object operand : instr.operands) {
+                crc.update(String.valueOf(operand).getBytes(StandardCharsets.UTF_8));
+                crc.update(0);
+            }
+        }
+        for (String string : code.stringPool) {
+            crc.update(string.getBytes(StandardCharsets.UTF_8));
+            crc.update(0);
+        }
+        return crc.getValue();
     }
 
     /* ---------- HostApiImpl ---------- */
 
-    /** Реализация HostApi над реальными узлами платы и шинными регистрами. */
+    /** Реализация HostApi над реальными узлами платы и шинными регистрами этого CPU. */
     public static final class HostApiImpl implements HostApi {
         private final PcbCpuDevice cpu;
         /** Последние прочитанные значения пинов P0..P3 из цепи EE. */
@@ -306,85 +385,42 @@ public final class PcbCpuDevice {
         @Override
         public int readPin(String name) {
             if (name == null) return 0;
-            switch (name) {
-                case "P0": return pinInputs[0];
-                case "P1": return pinInputs[1];
-                case "P2": return pinInputs[2];
-                case "P3": return pinInputs[3];
-                default:
-                    try {
-                        int p = Integer.parseInt(name.substring(1));
-                        if (p >= 0 && p < 4) return pinInputs[p];
-                    } catch (Exception ignored) {}
-                    return 0;
+            try {
+                int pin = Integer.parseInt(name.substring(1));
+                return pin >= 0 && pin < 4 ? pinInputs[pin] : 0;
+            } catch (RuntimeException ignored) {
+                return 0;
             }
         }
 
         @Override
         public void writePin(String name, int value) {
             if (name == null) return;
-            switch (name) {
-                case "P0": pinOutputs[0] = value; break;
-                case "P1": pinOutputs[1] = value; break;
-                case "P2": pinOutputs[2] = value; break;
-                case "P3": pinOutputs[3] = value; break;
-                default:
-                    try {
-                        int p = Integer.parseInt(name.substring(1));
-                        if (p >= 0 && p < 4) pinOutputs[p] = value;
-                    } catch (Exception ignored) {}
-            }
+            try {
+                int pin = Integer.parseInt(name.substring(1));
+                if (pin >= 0 && pin < 4) pinOutputs[pin] = value;
+            } catch (RuntimeException ignored) {}
         }
 
         @Override
         public int readReg(String module, String reg, int index) {
             if (module == null) throw new IllegalArgumentException("Нет имени модуля");
-            if ("ram".equals(module)) {
-                if (reg != null && !"[]".equals(reg) || index < 0 || index > 255) throw new IllegalArgumentException("Неверный адрес ОЗУ: " + index);
-                return cpu.hostReadRam(reg, index);
-            }
-            if (cpu.device.cpuBus(cpu.moduleIndex).has(module)) return cpu.device.readCpuBusReg(cpu.moduleIndex,module,reg,index);
+            if (cpu.onBus(module)) return cpu.device.readCpuBusReg(cpu.moduleIndex, module, reg, index);
             if ("create".equals(module) && "value".equals(reg)) {
                 return cpu.device.readBusReg(cpu.moduleIndex, module, reg, index);
             }
-            return cpu.device.readCpuBusReg(cpu.moduleIndex,module,reg,index);
+            throw new IllegalArgumentException("Модуль недоступен на шине CPU: " + module);
         }
 
         @Override
         public int writeReg(String module, String reg, int index, int value) {
             if (module == null) throw new IllegalArgumentException("Нет имени модуля");
-            if ("ram".equals(module)) {
-                if (reg != null && !"[]".equals(reg) || index < 0 || index > 255) throw new IllegalArgumentException("Неверный адрес ОЗУ: " + index);
-                cpu.hostWriteRam(reg,index,value);
-                return 0;
-            }
-            if (cpu.device.cpuBus(cpu.moduleIndex).has(module)) {
-                cpu.device.writeCpuBusReg(cpu.moduleIndex,module,reg,index,value);
-                return 0;
-            }
+            if (cpu.onBus(module)) return cpu.device.writeCpuBusReg(cpu.moduleIndex, module, reg, index, value);
             if ("create".equals(module) && "value".equals(reg)) {
-                cpu.device.writeBusReg(module,reg,index,value);
+                cpu.device.writeBusReg(module, reg, index, value);
                 return 0;
             }
-            if (reg != null && module.startsWith("display") && cpu.device.findDisplayModuleIndex(module) >= 0) {
-                int display = cpu.device.findDisplayModuleIndex(module);
-                if (display < 0) return 0;
-                switch (reg) {
-                    case "print" -> {
-                        Bytecode program = cpu.program();
-                        if (program == null) return 0;
-                        String text = value >= 0 && value < program.stringPool.size()
-                                ? program.stringPool.get(value) : Integer.toString(value);
-                        cpu.device.setDisplayPrint(display, text);
-                    }
-                    case "clear" -> cpu.device.clearDisplay(display);
-                    case "cursor" -> cpu.device.setDisplayCursor(display, value, index);
-                    default -> { }
-                }
-                return 0;
-            }
-            cpu.device.writeCpuBusReg(cpu.moduleIndex,module,reg,index,value);
-            return 0;
+            throw new IllegalArgumentException("Модуль недоступен на шине CPU: " + module);
         }
 
         @Override
@@ -397,13 +433,18 @@ public final class PcbCpuDevice {
 
         @Override
         public void onPrint(String text) {
-            // Вывод на дисплей — редактор отдельной задачей (#580).
+            // Встроенный print() без дисплея ничего не выводит; текст на дисплей — display.print().
         }
 
         @Override
         public boolean powered() {
             return cpu.powered;
         }
+    }
+
+    /** Модуль есть в контракте шины этого CPU (именованная связная сеть CPU). */
+    private boolean onBus(String module) {
+        return device != null && device.cpuBus(moduleIndex).has(module);
     }
 
     /* ---------- NBT backend для CompoundTag ---------- */

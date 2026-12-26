@@ -71,19 +71,12 @@ public final class PcbCcPortPeripheral implements IPeripheral, IDynamicPeriphera
 
     private int readBus(String module, String reg, int index) {
         if (be == null || be.device == null) return 0;
-        // ОЗУ — прямой доступ к массиву платы (readBusReg возвращает 0 для ram, см. #575).
-        if ("ram".equals(module) && "[]".equals(reg)) {
-            return be.device.ramReadDirect(index);
-        }
+        // Память данных — только именованный модуль платы под питанием (общего массива нет).
         return be.device.readBusRegByName(module, reg, index);
     }
 
     private void writeBus(String module, String reg, int index, int value) {
         if (be == null || be.device == null) return;
-        if ("ram".equals(module) && "[]".equals(reg)) {
-            be.device.ramWriteDirect(index, value);
-            return;
-        }
         be.device.writeBusRegByName(module, reg, index, value);
     }
 }

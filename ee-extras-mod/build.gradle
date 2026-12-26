@@ -163,3 +163,21 @@ def pcbVmL3Check = tasks.register('pcbVmL3Check', JavaExec) {
     mainClass = 'ee.extras.pcb.PcbVmL3Check'
 }
 tasks.named('check') { dependsOn pcbVmL3Check }
+
+// Физическая память L3 без игрового мира: ОЗУ/NVRAM, окно питания, изоляция модулей, NBT, миграция.
+def pcbMemoryCheck = tasks.register('pcbMemoryCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses'), tasks.named('devtestClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbMemoryCheck'
+}
+tasks.named('check') { dependsOn pcbMemoryCheck }
+
+// Контракт редактора программы: форматы пакетов, допуск запросов, ответы устройства, цикл CPU.
+def pcbProgramPacketCheck = tasks.register('pcbProgramPacketCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses'), tasks.named('devtestClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbProgramPacketCheck'
+}
+tasks.named('check') { dependsOn pcbProgramPacketCheck }

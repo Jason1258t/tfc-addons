@@ -284,11 +284,10 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
             int cell = hitCell(hit.getLocation().subtract(Vec3.atLowerCornerOf(pos)), state.getValue(FACING));
             int index = board.controlAt(cell);
             if (index < 0) {
-                // Клик не по компоненту — открыть экран программы L3.
-                if (level instanceof ServerLevel server) {
-                    var serverPlayer = (ServerPlayer) player;
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
-                            new PcbProgramPackets.OpenProgramScreen(pos.getX(), pos.getY(), pos.getZ()));
+                // Клик не по компоненту — открыть редактор программы L3: серверное меню этой платы
+                // с идентификатором контейнера; пакеты программы принимаются только от него.
+                if (player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.openMenu(new PcbProgramMenu.Provider(board), buf -> buf.writeBlockPos(pos));
                 }
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }

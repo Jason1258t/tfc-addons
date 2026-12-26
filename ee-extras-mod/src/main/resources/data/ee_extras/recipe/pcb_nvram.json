@@ -1,0 +1,27 @@
+{
+  "type": "create:mechanical_crafting",
+  "pattern": [
+    "ICI",
+    "CAC",
+    "IFI"
+  ],
+  "key": {
+    "I": {
+      "item": "ee_extras:silicon_wafer"
+    },
+    "C": {
+      "item": "ee_extras:connector"
+    },
+    "A": {
+      "item": "ee_extras:advanced_ic"
+    },
+    "F": {
+      "item": "ee_extras:pcb_flip_flop"
+    }
+  },
+  "result": {
+    "id": "ee_extras:l3_nvram",
+    "count": 1
+  },
+  "accept_mirrored": true
+}
