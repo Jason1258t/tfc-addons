@@ -28,6 +28,14 @@ final class PcbSensorTest {
         r.then(Commands.literal("expect-reading").then(Commands.argument("value",DoubleArgumentType.doubleArg(-512,1600)).executes(c->{var m=measurement(c.getSource());PcbBridgeTest.check(Math.abs(m.getDouble("Reading")-DoubleArgumentType.getDouble(c,"value"))<3,"проверка измеряемой среды "+m);return 1;})));
         r.then(Commands.literal("expect-output").then(Commands.argument("value",DoubleArgumentType.doubleArg(0,100)).executes(c->{var m=measurement(c.getSource());PcbBridgeTest.check(Math.abs(m.getDouble("Output")-DoubleArgumentType.getDouble(c,"value"))<.05,"контроль выхода "+m);return 1;})));
         r.then(Commands.literal("report").executes(c->report(c.getSource(),true)));
+        // Independent source read and scale checks for the #1199 target physical input acceptance.
+        r.then(Commands.literal("physical")
+                .then(Commands.argument("kind",com.mojang.brigadier.arguments.StringArgumentType.word())
+                .then(Commands.argument("min",DoubleArgumentType.doubleArg(-512,1600))
+                .then(Commands.argument("max",DoubleArgumentType.doubleArg(-512,1600)).executes(c->physical(
+                        c.getSource(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"kind"),
+                        DoubleArgumentType.getDouble(c,"min"),DoubleArgumentType.getDouble(c,"max")))))));
+
         r.then(Commands.literal("off-check").executes(c->{var m=measurement(c.getSource());PcbBridgeTest.check(!m.getBoolean("Powered")&&Math.abs(m.getDouble("Output"))<.01,"обесточенный выход "+m);return report(c.getSource(),false);}));
         r.then(Commands.literal("off").executes(c->{PcbBridgeTest.power(c.getSource(),0,false);return 1;}));
         r.then(Commands.literal("on").executes(c->{PcbBridgeTest.power(c.getSource(),demo(c.getSource())?300:5,demo(c.getSource()));return 1;}));
@@ -58,6 +66,43 @@ final class PcbSensorTest {
         if(demo(s)&&powered)PcbRegulatorTest.expect(s,5);
         s.sendSuccess(()->Component.literal("Датчик: "+m+", индикатор="+s.getLevel().getBlockState(PcbBridgeTest.BOARD).getValue(PcbCircuitBlock.LIT)),false);return 1;
     }
+    private static int physical(CommandSourceStack s,String kind,double min,double max) {
+        var level=s.getLevel();var board=PcbBridgeTest.BOARD;
+        var face=level.getBlockState(board).getValue(PcbCircuitBlock.FACING);
+        var m=measurement(s); double actual,fraction,tolerance;String expectedSource,expectedKind;
+        switch(kind) {
+            case "temperature" -> {
+                var target=board.relative(face.getOpposite());
+                var heat=level.getCapability(net.dries007.tfc.common.capabilities.BlockCapabilities.HEAT,target,face);
+                PcbBridgeTest.check(heat!=null,"физический HEAT capability TFC присутствует");
+                actual=heat.getTemperature();fraction=.1+.8*Math.clamp((actual+40)/200,0,1);tolerance=3;
+                expectedSource="блок за платой";expectedKind="TEMPERATURE_SENSOR";
+            }
+            case "light" -> {
+                actual=level.getMaxLocalRawBrightness(board.relative(face));
+                fraction=.1+.8*Math.clamp(actual/15,0,1);tolerance=.01;
+                expectedSource="свет перед платой";expectedKind="LIGHT_SENSOR";
+            }
+            case "rotation" -> {
+                var target=level.getBlockEntity(board.relative(face.getOpposite()));
+                PcbBridgeTest.check(target instanceof com.simibubi.create.content.kinetics.base.KineticBlockEntity,"настоящий вал Create");
+                actual=((com.simibubi.create.content.kinetics.base.KineticBlockEntity)target).getSpeed();
+                fraction=.5+.4*Math.clamp(actual/256,-1,1);tolerance=.01;
+                expectedSource="механизм Create за платой";expectedKind="ROTATION_SENSOR";
+            }
+            default -> throw new IllegalArgumentException("Неизвестный физический вход "+kind);
+        }
+        var parts=PcbBridgeTest.snapshot(s).getList("Circuit",Tag.TAG_COMPOUND);
+        PcbBridgeTest.check(parts.stream().anyMatch(t->((CompoundTag)t).getString("Kind").equals(expectedKind)),"собран нужный обычный датчик L2 "+expectedKind);
+        PcbBridgeTest.check(Double.isFinite(actual)&&actual>=min&&actual<=max,"независимое значение среды "+actual+" в диапазоне "+min+".."+max);
+        PcbBridgeTest.check(expectedSource.equals(m.getString("Source")),"источник датчика "+m);
+        PcbBridgeTest.check(Math.abs(m.getDouble("Reading")-actual)<=tolerance,"измерение совпало с физическим источником: "+m);
+        PcbBridgeTest.check(Math.abs(m.getDouble("Fraction")-fraction)<=.8*tolerance/200+1e-6,"независимая шкала датчика: "+m);
+        report(s,true);
+        s.sendSuccess(()->Component.literal("PCB_SENSOR_PHYSICAL_OK "+kind+" source="+expectedSource+" physical="+actual+" measured="+m.getDouble("Reading")+" output="+m.getDouble("Output")+" V"),false);
+        return 1;
+    }
+
     static CompoundTag topology(boolean temperature){var t=PcbTopology.create(2);int[] nets=new int[512];Arrays.fill(nets,-1);boolean[] blocked=new boolean[512];var endpoints=new ArrayList<List<Integer>>();for(int i=0;i<13;i++)endpoints.add(new ArrayList<>());
         PcbRegulatorDemo.add(t,nets,blocked,endpoints,17,27,new int[]{0,1},0,9);
         PcbRegulatorDemo.add(t,nets,blocked,endpoints,23,29,new int[]{0,1,2,3},0,0);

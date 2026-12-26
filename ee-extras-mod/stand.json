@@ -1,5 +1,15 @@
 {
   "scenes": {
+    "pcb-l1l2-editor": {
+      "shots": [
+        "l1-sensors-locked",
+        "l2-sensors-palette",
+        "l2-three-sensors-mounted",
+        "l2-rotation-contacts",
+        "l2-undo",
+        "l2-redo"
+      ]
+    },
     "insulator-anchors": {
       "shots": ["free-suspension", "first-string-selected", "anchored-span"],
       "profiles": [
@@ -84,6 +94,105 @@
     }
   },
   "chains": {
+    "pcb-l1l2-remaining": {
+      "note": "#1199: оставшиеся реальные comparator/physical sensor stimuli and fresh TFC editor frames; edge PASS не повторяется",
+      "steps": [
+        {
+          "name": "physical",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcblogic comparator",
+            "sleep 5",
+            "!pcbprotection state true 8 -60 24",
+            "pcblogic input 3",
+            "sleep 2",
+            "pcblogic expect 4.54545 0.0252252",
+            "pcbprotection power 0 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 2 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 8 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 5 12 -60 24",
+            "sleep 3",
+            "pcbprotection short 0 3 8 -60 24",
+            "sleep 3",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 160 12 -60 24",
+            "sleep 3",
+            "pcbprotection state true 8 -60 24",
+            "forceload add 32 16 127 47",
+            "pcbsensor at 32 -60 32",
+            "pcbsensor isolated-temperature",
+            "sleep 3",
+            "pcbsensor physical temperature 15 25",
+            "pcbsensor expect-supply 5",
+            "pcbsensor heat 100",
+            "sleep 3",
+            "pcbsensor physical temperature 85 105",
+            "pcbsensor off",
+            "sleep 3",
+            "pcbsensor off-check",
+            "pcbsensor at 64 -60 32",
+            "pcbsensor isolated-light",
+            "sleep 4",
+            "pcbsensor physical light 0 1",
+            "pcbsensor expect-supply 5",
+            "pcbsensor bright",
+            "sleep 4",
+            "pcbsensor physical light 13 15",
+            "pcbsensor off",
+            "sleep 3",
+            "pcbsensor off-check",
+            "pcbsensor at 96 -60 32",
+            "pcbrotation isolated",
+            "sleep 4",
+            "pcbsensor physical rotation 127 129",
+            "pcbrotation check 128",
+            "pcbrotation speed 0",
+            "sleep 4",
+            "pcbsensor physical rotation -1 1",
+            "pcbrotation check 0",
+            "pcbrotation speed -128",
+            "sleep 4",
+            "pcbsensor physical rotation -129 -127",
+            "pcbrotation check -128",
+            "pcbsensor off",
+            "sleep 3",
+            "pcbsensor off-check"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK",
+            "PCB_SENSOR_PHYSICAL_OK temperature",
+            "PCB_SENSOR_PHYSICAL_OK light",
+            "PCB_SENSOR_PHYSICAL_OK rotation"
+          ],
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "editor",
+          "kind": "client",
+          "scene": "pcb-l1l2-editor",
+          "shots": [
+            "l1-sensors-locked",
+            "l2-sensors-palette",
+            "l2-three-sensors-mounted",
+            "l2-rotation-contacts",
+            "l2-undo",
+            "l2-redo"
+          ]
+        }
+      ]
+    },
     "pcb-l1l2-edge-editor": {
       "note": "#1199: реальные кнопки меню L1 — монтаж на правом верхнем крае, поворот, undo/redo; незамкнутый чертёж нельзя собрать",
       "steps": [
