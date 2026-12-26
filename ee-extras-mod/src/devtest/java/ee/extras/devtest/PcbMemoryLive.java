@@ -26,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import java.util.List;
 
 import static ee.extras.devtest.PcbMemoryFixture.CPU;
 
@@ -35,6 +36,7 @@ import static ee.extras.devtest.PcbMemoryFixture.CPU;
  * Sentinel-значения пишет и читает программа; питание снимается удалением батареи; холодный
  * рестарт — шаг цепочки stand.json на сохранённом мире. Слова памяти читаются только публичным
  * снимком платы, единственная запись мимо программы — ячейка-снимок ram1[21] перед сохранением.
+ * На плате также два дисплея: программа печатает только на именованный d1, d2 остаётся пустым.
  */
 public final class PcbMemoryLive {
     private static final BlockPos BOARD = new BlockPos(24, -60, 24), SUPPLY = BOARD.east(4);
@@ -76,6 +78,16 @@ public final class PcbMemoryLive {
             while True:
                 x = step()
             """;
+    /** Печать на именованный дисплей: строки, число, курсор; второй дисплей не называется. */
+    public static final String DISPLAY = """
+            d1.clear()
+            d1.print("AB")
+            d1.print(12345)
+            d1.cursor(1, 3)
+            d1.print("XY")
+            halt()
+            """;
+    public static final List<String> EMPTY_DISPLAY = List.of("", "", "", "");
     /** Ячейка-снимок счётчика перед сохранением (адрес 21 программой не используется). */
     public static final int SNAPSHOT = 21;
 
@@ -154,6 +166,8 @@ public final class PcbMemoryLive {
                 new Sub("build", PcbMemoryLive::build),
                 new Sub("sentinels", s -> { install(device(s.getLevel()), SENTINELS); return "MEM_L3_SENTINELS_STARTED"; }),
                 new Sub("sentinels-check", PcbMemoryLive::sentinelsCheck),
+                new Sub("display", s -> { install(device(s.getLevel()), DISPLAY); return "MEM_L3_DISPLAY_STARTED"; }),
+                new Sub("display-check", PcbMemoryLive::displayCheck),
                 new Sub("cut", s -> { supply(s.getLevel(), false); return "MEM_L3_CUT_STARTED"; }),
                 new Sub("cut-check", PcbMemoryLive::cutCheck),
                 new Sub("restore", s -> { supply(s.getLevel(), true); return "MEM_L3_RESTORE_STARTED"; }),
@@ -200,7 +214,7 @@ public final class PcbMemoryLive {
         DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
         for (var p : new BlockPos[] {BOARD.north(), BOARD.south(), BOARD.west(), BOARD.east()}) DevTest.place(level, p, Blocks.REDSTONE_BLOCK.defaultBlockState());
         var stack = PcbItems.L3_BOARD.toStack();
-        PcbTopology.attach(stack, PcbMemoryFixture.topology());
+        PcbTopology.attach(stack, PcbMemoryFixture.topology(true));
         ((PcbCircuitBlock) level.getBlockState(BOARD).getBlock()).setPlacedBy(level, BOARD, level.getBlockState(BOARD), FakePlayerFactory.getMinecraft(level), stack);
         var dev = device(level);
         check(dev != null && cpu(dev).running(), "плата не создана");
@@ -218,8 +232,10 @@ public final class PcbMemoryLive {
         }
         check(memories == 4, "модулей памяти на плате: " + memories);
         part(dev, "cpu");
+        part(dev, "d1");
+        part(dev, "d2");
         supply(level, true);
-        return "MEM_L3_PLACED memory=4 terminals=2";
+        return "MEM_L3_PLACED memory=4 displays=2 terminals=2";
     }
 
     private static String sentinelsCheck(CommandSourceStack s) {
@@ -231,6 +247,25 @@ public final class PcbMemoryLive {
         check(word(dev, "ram1", 7) == 0 && word(dev, "ram2", 7) == 0 && word(dev, "nvram1", 5) == 0 && word(dev, "nvram2", 5) == 0, "значение попало в чужой модуль");
         check(word(dev, "ram2", 255) == 1, "программа прочитала другие значения: " + word(dev, "ram2", 255));
         return "MEM_L3_SENTINELS ram1=1111 ram2=2222 nvram1=3333 nvram2=4444 selfcheck=1";
+    }
+
+    /** Строки и курсор дисплея по якорю модуля — из NBT устройства платы. */
+    private static Object[] display(PcbCircuitDevice dev, int anchor) {
+        CompoundTag tag = new CompoundTag();
+        dev.write(tag);
+        var all = tag.getList("L3Display" + anchor, Tag.TAG_STRING);
+        return new Object[] {List.of(all.getString(0), all.getString(1), all.getString(2), all.getString(3)),
+                tag.getIntArray("L3DisplayCursorRow")[anchor], tag.getIntArray("L3DisplayCursorCol")[anchor]};
+    }
+
+    private static String displayCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        var c = cpu(dev);
+        check(c.halted() && !c.errored(), "программа дисплея: " + c.error() + " строка " + c.errorLine());
+        Object[] d1 = display(dev, PcbMemoryFixture.DISPLAY1), d2 = display(dev, PcbMemoryFixture.DISPLAY2);
+        check(d1[0].equals(List.of("AB12345", "   XY", "", "")) && (int) d1[1] == 1 && (int) d1[2] == 5, "d1: " + d1[0] + " курсор " + d1[1] + ":" + d1[2]);
+        check(d2[0].equals(EMPTY_DISPLAY), "d2 затронут: " + d2[0]);
+        return "MEM_L3_DISPLAY d1=AB12345|   XY d2=empty cursor=1:5";
     }
 
     private static String cutCheck(CommandSourceStack s) {

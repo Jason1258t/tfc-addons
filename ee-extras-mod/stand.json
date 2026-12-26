@@ -3242,7 +3242,7 @@
       ]
     },
     "pcb-memory-live": {
-      "note": "#1200: физическая память L3 — sentinel-значения в привязанных модулях, настоящее отключение питания (удаление батареи), холодный рестарт с питанием и без, чтение NVRAM до любой записи, продолжение CPU и переустановка программы",
+      "note": "#1200: физическая память L3 — sentinel-значения в привязанных модулях, печать только на именованный дисплей, настоящее отключение питания (удаление батареи), холодный рестарт с питанием и без, чтение NVRAM до любой записи, продолжение CPU и переустановка программы",
       "classes": ["ee.extras.devtest.PcbMemoryLive", "ee.extras.devtest.PcbMemoryFixture"],
       "steps": [
         {
@@ -3252,6 +3252,7 @@
           "timeout": 900,
           "cmd": ["forceload add 16 16 32 32", "pcbmemory build", "sleep 3",
                   "pcbmemory sentinels", "sleep 6", "pcbmemory sentinels-check",
+                  "pcbmemory display", "sleep 3", "pcbmemory display-check",
                   "pcbmemory cut", "sleep 3", "pcbmemory cut-check",
                   "pcbmemory restore", "sleep 3", "pcbmemory restore-check", "sleep 2", "pcbmemory readback-check",
                   "pcbmemory cycle-prepare", "sleep 3", "pcbmemory cycle-cut", "sleep 3",
@@ -3259,6 +3260,7 @@
                   "pcbmemory counter", "sleep 6", "pcbmemory counter-snapshot", "save-all flush"],
           "failFast": true,
           "expect": ["MEM_L3_PLACED", "MEM_L3_SENTINELS ram1=1111 ram2=2222 nvram1=3333 nvram2=4444 selfcheck=1",
+                     "MEM_L3_DISPLAY d1=AB12345|   XY d2=empty cursor=1:5",
                      "MEM_L3_CUT ram=0,0", "MEM_L3_READBACK", "MEM_L3_CYCLE_DISCARDED",
                      "MEM_L3_SNAPSHOT generation=1"],
           "save": true

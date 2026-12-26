@@ -484,6 +484,11 @@ public final class PcbMemoryCheck {
                     && words(dev, Kind.L3_RAM, RAM2)[255] == 1, "sentinel-программа и её самопроверка");
             run(dev, cpu, ee.extras.devtest.PcbMemoryLive.READ_NVRAM);
             check(words(dev, Kind.L3_RAM, RAM2)[254] == 1, "чтение NVRAM после загрузки");
+            PcbCircuitDevice shown = PcbChecks.device(PcbChecks.tag(DISPLAYS, 2));
+            boardPower(shown, true);
+            PcbCpuDevice shownCpu = attachedCpu(shown);
+            run(shown, shownCpu, ee.extras.devtest.PcbMemoryLive.DISPLAY);
+            check(lines(shown, DISPLAY1).equals(List.of("AB12345", "   XY", "", "")) && lines(shown, DISPLAY2).equals(EMPTY_DISPLAY), "программа дисплея сцены");
             run(dev, cpu, ee.extras.devtest.PcbMemoryLive.CYCLE_OLD);
             check(words(dev, Kind.L3_NVRAM, NVRAM2)[9] == 77, "прежнее значение");
             run(dev, cpu, ee.extras.devtest.PcbMemoryLive.CYCLE_CUT);
