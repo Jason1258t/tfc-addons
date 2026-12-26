@@ -494,7 +494,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
                 && !nominalInput.isFocused() && !thresholdInput.isFocused() && !projectName.isFocused()) {
             simMode = !simMode;
             simPressed.clear();
-            if (simMode) sendSimStart(); else sendSimCleanup();
+            if (simMode) sendSimStart(); else { sendSimCleanup(); simProbeInput.setVisible(false); }
             simHint = "";
             setFocused(null);
             return true;
@@ -580,6 +580,9 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // Панель поверх штатных слотов/палитры: сначала обрабатываем собственные координаты.
+        if (simMode && !catalogOpen && !bomOpen && !diagnosticsOpen && !libraryOpen
+                && simPanelClick(mouseX - leftPos, mouseY - topPos, button)) return true;
         if (projectName.isVisible() && projectName.mouseClicked(mouseX, mouseY, button)) {
             releaseNumbers();
             setFocused(projectName);
@@ -658,18 +661,6 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             if (candidate >= 0) { if (button == 0) choosePart(candidate); return true; }
         }
         if (localX >= 184 && localX < TOOL_X - 8 && localY >= height - 74 && localY < height - 48) { bomOpen = true; return true; }
-        if (simMode && localY >= height - 100 && localY < height - 8 && localX >= TOOL_X && localX < width - 16) {
-            int x0 = TOOL_X, yy = height - 80;
-            if (localY >= yy && localY < yy + 12) {
-                if (localX >= x0 + 6 && localX < x0 + 38) sendSimTick(20);
-                else if (localX >= x0 + 46 && localX < x0 + 78) simHint = "Сессия остановлена (шаговая)";
-                else if (localX >= x0 + 86 && localX < x0 + 120) { sendSimCleanup(); simMode = false; simPressed.clear(); }
-                else if (localX >= x0 + 128 && localX < x0 + 166) sendSimProbe();
-            } else if (localX >= x0 + 174 && localX < width - 24) {
-                simProbeInput.setFocused(true); setFocused(simProbeInput);
-            }
-            return true;
-        }
         int tool = toolAt(localX, localY);
         if (tool >= 0) {
             click(PcbEditorMenu.SELECT_TOOL + tool);
@@ -874,6 +865,15 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         if (diagnosticsOpen) { renderDiagnostics(graphics, mouseX, mouseY); return; }
         if (bomOpen) { renderBill(graphics); return; }
         if (catalogOpen) { renderCatalog(graphics, mouseX, mouseY, partialTick); return; }
+        if (simMode) {
+            // После штатных слотов/виджетов, иначе поле и результат перекрываются инвентарём.
+            graphics.pose().pushPose();
+            graphics.pose().translate(leftPos, topPos, 300);
+            renderSimPanel(graphics, mouseX - leftPos, mouseY - topPos);
+            graphics.pose().popPose();
+            if (mouseX - leftPos >= simPanelX() && mouseX - leftPos < width - 16
+                    && mouseY - topPos >= simPanelY() && mouseY - topPos < height - 8) return;
+        }
         renderTooltip(graphics, mouseX, mouseY);
         int sidePart = sidePartAt(mouseX - leftPos, mouseY - topPos);
         if (sidePart >= 0) {
@@ -1495,12 +1495,33 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         String status = menu.status() == 0 ? "Проект не проверен" : menu.statusText();
         if (font.width(status) > 124) status = font.plainSubstrByWidth(status, 116) + "…";
         graphics.drawString(font, status, TOOL_X + 2, height - 20, color, false);
-        if (simMode) renderSimPanel(graphics, mouseX, mouseY);
+    }
+
+    // Ширина правой колонки всего 124 px, а контролы Пробы требуют >174 px.
+    // Панель занимает нижнюю полосу всего редактора; отрисовка и hit-testing используют те же координаты.
+    private int simPanelX() { return 12; }
+    private int simPanelY() { return height - 100; }
+    private boolean simPanelClick(double x, double y, int button) {
+        int x0 = simPanelX(), y0 = simPanelY(), yy = y0 + 20;
+        if (x < x0 || x >= width - 16 || y < y0 || y >= height - 8) return false;
+        if (button != 0) return true;
+        if (x >= x0 + 174 && x < width - 24 && y >= yy - 1 && y < yy + 17) {
+            simProbeInput.setFocused(true); setFocused(simProbeInput);
+            return true;
+        }
+        simProbeInput.setFocused(false); setFocused(null);
+        if (y >= yy && y < yy + 12) {
+            if (x >= x0 + 6 && x < x0 + 38) sendSimTick(20);
+            else if (x >= x0 + 46 && x < x0 + 78) simHint = "Сессия остановлена (шаговая)";
+            else if (x >= x0 + 86 && x < x0 + 120) { sendSimCleanup(); simMode = false; simPressed.clear(); simProbeInput.setVisible(false); }
+            else if (x >= x0 + 128 && x < x0 + 166) sendSimProbe();
+        }
+        return true;
     }
 
     /** Панель Пробы: запуск/сброс, пробник, измерение и диагностика. */
     private void renderSimPanel(GuiGraphics graphics, int mouseX, int mouseY) {
-        int x0 = TOOL_X, y0 = height - 100, x1 = width - 16, y1 = height - 8;
+        int x0 = simPanelX(), y0 = simPanelY(), x1 = width - 16, y1 = height - 8;
         graphics.fill(x0, y0, x1, y1, 0xFF1A292F);
         graphics.renderOutline(x0, y0, x1 - x0, y1 - y0, 0xFF4E636B);
         graphics.drawString(font, "Проба · P: вкл/выкл · Шаг: 20 тиков", x0 + 6, y0 + 5, 0xFFE7ECE8, false);
@@ -1517,7 +1538,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         // поле пробника
         simProbeInput.setX(x0 + 174);
         simProbeInput.setY(yy - 1);
-        simProbeInput.setWidth(x1 - 24 - (x0 + 174));
+        simProbeInput.setWidth(Math.max(16, width - 24 - (x0 + 174)));
         simProbeInput.setVisible(true);
         simProbeInput.render(graphics, mouseX, mouseY, 1.0f);
         // результат

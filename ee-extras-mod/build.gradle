@@ -127,3 +127,12 @@ def pcbSimSessionCheck = tasks.register('pcbSimSessionCheck', JavaExec) {
     mainClass = 'ee.extras.pcb.PcbSimSessionCheck'
 }
 tasks.named('check') { dependsOn pcbSimSessionCheck }
+
+// Та же топология, что в одном живом сценарии редактора; проверяем без клиента/мира.
+def pcbSimEditorFixtureCheck = tasks.register('pcbSimEditorFixtureCheck', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.devtest.output + sourceSets.devtest.compileClasspath
+    mainClass = 'ee.extras.devtest.PcbSimEditorFixture'
+}
+tasks.named('check') { dependsOn pcbSimEditorFixtureCheck }

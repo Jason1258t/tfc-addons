@@ -66,6 +66,9 @@
         "bus-duplicate"
       ]
     },
+    "pcb-sim-editor": {
+      "shots": ["divider-voltage", "divider-current", "slider-voltage", "reset-editor"]
+    },
     "pcb-acceptance": {
       "shots": [
         "knob",
