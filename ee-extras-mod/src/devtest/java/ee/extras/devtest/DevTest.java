@@ -104,6 +104,7 @@ public class DevTest {
         PcbCpuDevtest.register(d);
         PcbDefDevtest.register(d);
         PcbCpuL3Test.register(d);
+        PcbCpuBindingLive.register(d);
         PcbL3KnobTest.register(d);
         PcbL3KeyboardTest.register(d);
         PcbL3SensorTest.register(d);

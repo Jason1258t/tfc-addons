@@ -90,7 +90,7 @@ tasks.register('devtestJar', Jar) {
 // Контракт индекса шины проверяется на реальной топологии без запуска мира.
 sourceSets {
     pcbBindingVerification {
-        compileClasspath += sourceSets.devtest.compileClasspath
+        compileClasspath += sourceSets.devtest.compileClasspath + sourceSets.devtest.output
     }
 }
 def pcbBusBindingIndexCheck = tasks.register('pcbBusBindingIndexCheck', JavaExec) {

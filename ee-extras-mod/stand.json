@@ -3110,6 +3110,25 @@
         }
       ]
     },
+    "pcb-cpu-binding-live": {
+      "note": "#1194: real placed L3 CPU named bindings + physical EE clock, physical EEPROM, wait/halt and bounds",
+      "classes": ["ee.extras.devtest.PcbCpuBindingLive", "ee.extras.devtest.PcbCpuBindingFixture"],
+      "steps": [
+        {
+          "name": "cpu",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "timeout": 420,
+          "cmd": ["forceload add 16 16 32 32", "pcbcpucontract build", "sleep 3", "pcbcpucontract run",
+                  "sleep 1", "pcbcpucontract waited", "sleep 6", "pcbcpucontract done",
+                  "sleep 2", "pcbcpucontract error"],
+          "failFast": true,
+          "expect": ["CPU_BINDING_PLACED", "CPU_BINDING_RUN", "CPU_BINDING_WAIT_OBSERVED pin0=128 pin1=0",
+                     "CPU_BINDING_DONE pins=128,370,611 timers=37,91 strip=317,611", "CPU_BINDING_LIVE_PASS"],
+          "save": true
+        }
+      ]
+    },
     "pcb-cc-port": {
       "note": "порт платы CC: Tweaked: подключение к плате, peripheral.find, чтение/запись шинных регистров",
       "steps": [
