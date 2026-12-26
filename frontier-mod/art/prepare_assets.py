@@ -1,4 +1,4 @@
-"""Подготовка старых PNG. Ядро, лавку и планировщик собирают отдельно в art/pilots."""
+"""Подготовка старых PNG. Ресурсы зарегистрированных объектов собирают отдельно в art/pilots."""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -16,9 +16,6 @@ def save_block(source: str, target: str) -> None:
 
 
 for src, dst in {
-    "frame_side.png": "factoria_frame_side.png",
-    "frame_formed.png": "factoria_frame_formed.png",
-    "roof_canvas.png": "factoria_roof.png",
     "market_stall_supplier_awning.png": "market_stall_supplier_awning.png",
     "market_stall_broker_awning.png": "market_stall_broker_awning.png",
     "construction_table.png": "construction_table_top.png",
@@ -33,23 +30,6 @@ rack = Image.open(ART / "warehouse_rack.png").convert("RGBA").resize((16, 16), I
 rack = rack.quantize(colors=24, method=Image.Quantize.FASTOCTREE).convert("RGBA")
 rack.putalpha(rack.getchannel("A").point(lambda a: 255 if a >= 96 else 0))
 rack.save(RES / "block/warehouse_rack.png")
-
-# Технический фон будущего GUI; слоты и поведение здесь не программируются.
-gui = Image.open(ART / "factoria_core_gui.png").convert("RGB").resize((176, 190), Image.Resampling.LANCZOS)
-gui = gui.quantize(colors=48, method=Image.Quantize.MEDIANCUT).convert("RGB")
-(RES / "gui").mkdir(parents=True, exist_ok=True)
-gui.save(RES / "gui/factoria_core.png")
-
-# Собранный навес получает деревянную окантовку и швы: formed=true видно не только снизу.
-roof = Image.open(RES / "block/factoria_roof.png").convert("RGB")
-frame = Image.open(RES / "block/factoria_frame_side.png").convert("RGB")
-wood = frame.getpixel((7, 7))
-iron = frame.getpixel((0, 7))
-for x, y in [(x, y) for x in range(16) for y in range(16) if x in (0, 15) or y in (0, 15)]:
-    roof.putpixel((x, y), wood)
-for p in (0, 15):
-    roof.putpixel((p, p), iron)
-roof.save(RES / "block/factoria_roof_formed.png")
 
 
 def save_item(source: str, target: str) -> None:
