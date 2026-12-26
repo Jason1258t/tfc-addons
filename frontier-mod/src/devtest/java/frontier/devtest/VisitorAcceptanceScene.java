@@ -127,7 +127,7 @@ public final class VisitorAcceptanceScene {
                     && EasyNpcBridge.retire(guestIdentity, c.level())
                     && VisitorRecoveryRegistry.get(c.level()).get(guestId) == null);
         });
-        scene.ticks(20).shot("market-retired-player-stall");
+        scene.ticks(20).shot("market-retired-player-stall").ticks(60);
         scene.start();
     }
 
