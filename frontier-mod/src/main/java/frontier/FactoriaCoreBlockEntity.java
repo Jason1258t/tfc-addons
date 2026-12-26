@@ -6,7 +6,6 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -22,7 +21,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /** Проверка неподвижной схемы 3×3×3 и синхронное переключение визуального состояния всех частей. */
@@ -273,33 +271,6 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         if (level.isClientSide || ++core.ticks < 40) return;
         core.ticks = 0;
         core.refresh();
-        core.showZoneParticles();
-    }
-
-    private void showZoneParticles() {
-        if (!(level instanceof ServerLevel serverLevel) || marketZone == null || !isFormed()) return;
-        MarketZone zone = marketZone;
-        for (ServerPlayer player : serverLevel.players()) {
-            if (player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 64.0 * 64.0) continue;
-            boolean canSee = player.getUUID().equals(owner) || player.hasPermissions(2)
-                    || player.getMainHandItem().getItem() instanceof MarketPlannerItem
-                    || player.getOffhandItem().getItem() instanceof MarketPlannerItem;
-            if (!canSee) continue;
-            for (int x = zone.minX(); x <= zone.maxX(); x++) {
-                if (x != zone.minX() && x != zone.maxX() && (x - zone.minX()) % 2 != 0) continue;
-                sendZoneParticle(serverLevel, player, x, zone.y(), zone.minZ());
-                sendZoneParticle(serverLevel, player, x, zone.y(), zone.maxZ());
-            }
-            for (int z = zone.minZ(); z <= zone.maxZ(); z++) {
-                if (z != zone.minZ() && z != zone.maxZ() && (z - zone.minZ()) % 2 != 0) continue;
-                sendZoneParticle(serverLevel, player, zone.minX(), zone.y(), z);
-                sendZoneParticle(serverLevel, player, zone.maxX(), zone.y(), z);
-            }
-        }
-    }
-
-    private static void sendZoneParticle(ServerLevel level, ServerPlayer player, int x, int y, int z) {
-        level.sendParticles(player, ParticleTypes.END_ROD, true, x + 0.5, y + 1.05, z + 0.5, 1, 0.0, 0.0, 0.0, 0.0);
     }
 
     /** Возвращает результат проверки схемы; заодно применяет его к контроллеру и всем существующим частям. */

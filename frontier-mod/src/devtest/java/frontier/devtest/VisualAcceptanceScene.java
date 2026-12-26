@@ -1,14 +1,19 @@
 package frontier.devtest;
 
 import frontier.FactoriaCoreBlockEntity;
-import frontier.FactoriaCoreMenu;
 import frontier.Frontier;
 import frontier.MarketZone;
 import frontier.PlannerService;
 import frontier.client.FactoriaCoreScreen;
+import frontier.client.MarketOutlineRenderer;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.particle.EndRodParticle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -27,8 +32,7 @@ import tfc.stand.scene.Scene;
 /** Только визуальная приёмка на неизменённой копии мира серверного шага (не повторная сборка мира). */
 @EventBusSubscriber(modid = "frontier_devtest", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class VisualAcceptanceScene {
-    private static int zoneFrames, openFrames, clearedFrames;
-    private static int perimeterParticles;
+    private static int zoneFrames, hiddenFrames, openFrames, clearedFrames;
     private static Scene activeScene;
 
     @SubscribeEvent
@@ -59,9 +63,23 @@ public final class VisualAcceptanceScene {
             scene.check("разметка осталась валидной", zone.equals(core.marketZone()));
         });
         scene.client("начать отсчёт отрисованных кадров зоны", () -> zoneFrames = 0);
-        scene.until("две реальные отрисовки, планировщик у владельца и частицы всех четырёх углов", 600, () -> zoneFrames >= 2);
-        scene.client("свидетельство клиентских частиц", () -> scene.note("частиц по периметру: " + perimeterParticles));
+        scene.until("две реальные отрисовки: владелец, сформированная зона, планировщик в руке", 600, () -> zoneFrames >= 2);
+        scene.client("проверить фактические вершины штатного BER с планировщиком", () -> {
+            int count = vertices(scene);
+            scene.note("вершин видимой рамки: " + count);
+            scene.check("renderer отдал вершины рамки", count > 0);
+        });
         scene.shot("planner-perimeter");
+        // Та же камера и зона, но планировщик снят: образец без рамки, а не произвольный кадр.
+        scene.server("убрать планировщик у владельца", c -> {
+            c.player().setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            c.player().containerMenu.broadcastChanges();
+        });
+        scene.client("начать отсчёт кадров без инструмента", () -> hiddenFrames = 0);
+        scene.until("две реальные отрисовки без планировщика", 600, () -> hiddenFrames >= 2);
+        scene.client("проверить фактический отказ renderer без планировщика", () ->
+                scene.check("без инструмента нет вершин", vertices(scene) == 0));
+        scene.shot("planner-hidden");
 
         scene.camera(0, 5.2, 0, 3, 0, 10);
         scene.server("владелец открывает настоящее серверное меню", c -> {
@@ -87,6 +105,18 @@ public final class VisualAcceptanceScene {
         scene.server("сервер подтвердил очищенную площадь", c ->
                 scene.check("площадь удалена на сервере", FirstStepsTest.core(c.level()).marketZone() == null));
         scene.client("закрыть меню", () -> Minecraft.getInstance().screen.onClose());
+        scene.server("вернуть инструмент при очищенной зоне", c -> {
+            c.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Frontier.MARKET_PLANNER.get()));
+            c.player().containerMenu.broadcastChanges();
+        });
+        scene.until("сброшенная зона и инструмент синхронизированы", 200, () -> {
+            var mc = Minecraft.getInstance();
+            var core = clientCore(scene);
+            return mc.screen == null && core != null && core.marketZone() == null
+                    && mc.player.getMainHandItem().is(Frontier.MARKET_PLANNER.get());
+        });
+        scene.client("без зоны renderer не создаёт геометрию", () ->
+                scene.check("нет вершин после сброса с планировщиком в руке", vertices(scene) == 0));
         scene.start();
     }
 
@@ -99,27 +129,10 @@ public final class VisualAcceptanceScene {
         if (!(be instanceof FactoriaCoreBlockEntity core)) return;
         boolean owner = mc.player.getUUID().equals(core.owner());
         MarketZone zone = core.marketZone();
-        if (mc.screen == null && owner && zone != null && mc.player.getMainHandItem().is(Frontier.MARKET_PLANNER.get())) {
-            boolean[] corners = new boolean[4];
-            int[] total = {0};
-            mc.particleEngine.iterateParticles(particle -> {
-                if (!(particle instanceof EndRodParticle) || !particle.isAlive()) return;
-                Vec3 p = particle.getBoundingBox().getCenter();
-                double minX = zone.minX() + .5, maxX = zone.maxX() + .5;
-                double minZ = zone.minZ() + .5, maxZ = zone.maxZ() + .5;
-                if (Math.abs(p.y - (zone.y() + 1.05)) > 1.5) return;
-                boolean left = Math.abs(p.x - minX) < .35, right = Math.abs(p.x - maxX) < .35;
-                boolean near = Math.abs(p.z - minZ) < .35, far = Math.abs(p.z - maxZ) < .35;
-                if (((left || right) && p.z >= minZ - .35 && p.z <= maxZ + .35)
-                        || ((near || far) && p.x >= minX - .35 && p.x <= maxX + .35)) total[0]++;
-                if (left && near) corners[0] = true;
-                if (left && far) corners[1] = true;
-                if (right && near) corners[2] = true;
-                if (right && far) corners[3] = true;
-            });
-            perimeterParticles = total[0];
-            zoneFrames = corners[0] && corners[1] && corners[2] && corners[3] && total[0] >= 8 ? zoneFrames + 1 : 0;
-        } else zoneFrames = 0;
+        boolean holding = mc.player.getMainHandItem().is(Frontier.MARKET_PLANNER.get());
+        boolean ready = mc.screen == null && owner && zone != null && core.isFormed();
+        zoneFrames = ready && holding ? zoneFrames + 1 : 0;
+        hiddenFrames = ready && !holding ? hiddenFrames + 1 : 0;
         if (mc.screen instanceof FactoriaCoreScreen screen && owner && screen.getMenu().accessGranted()) {
             var clear = clearButton(screen);
             openFrames = zone != null && clear != null && clear.active ? openFrames + 1 : 0;
@@ -127,6 +140,30 @@ public final class VisualAcceptanceScene {
         } else {
             openFrames = 0;
             clearedFrames = 0;
+        }
+    }
+
+    private static FactoriaCoreBlockEntity clientCore(Scene scene) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || scene.origin() == null) return null;
+        return mc.level.getBlockEntity(scene.origin().above(5)) instanceof FactoriaCoreBlockEntity core ? core : null;
+    }
+
+    /** Проверяем реальные вершины зарегистрированного production BER, не подставную картинку. */
+    private static int vertices(Scene scene) {
+        var core = clientCore(scene);
+        if (core == null) throw new IllegalStateException("Нет клиентского ядра");
+        var renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(core);
+        if (!(renderer instanceof MarketOutlineRenderer)) throw new IllegalStateException("Штатный BER не зарегистрирован");
+        try (var storage = new ByteBufferBuilder(16384)) {
+            var builder = new BufferBuilder(storage, VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+            renderer.render(core, 0, new PoseStack(), type -> {
+                if (type != RenderType.lines()) throw new IllegalStateException("Неожиданный тип вершин");
+                return builder;
+            }, 0, 0);
+            try (var mesh = builder.build()) {
+                return mesh == null ? 0 : mesh.drawState().vertexCount();
+            }
         }
     }
 
