@@ -472,6 +472,30 @@ public final class PcbMemoryCheck {
             check(words(dev, Kind.L3_RAM, RAM1)[0] == 1 && cpu.variable("x") == 1, "счёт ОЗУ начался с нуля: " + words(dev, Kind.L3_RAM, RAM1)[0]);
             check(words(dev, Kind.L3_NVRAM, NVRAM1)[0] == 50, "NVRAM не изменилась");
         });
+        ok("live programs: the exact sources of the stand scene behave on the same drawing", () -> {
+            PcbCircuitDevice dev = device();
+            PcbCpuDevice cpu = cpu(dev);
+            run(dev, cpu, ee.extras.devtest.PcbMemoryLive.SENTINELS);
+            check(words(dev, Kind.L3_RAM, RAM1)[5] == 1111 && words(dev, Kind.L3_RAM, RAM2)[5] == 2222
+                    && words(dev, Kind.L3_NVRAM, NVRAM1)[7] == 3333 && words(dev, Kind.L3_NVRAM, NVRAM2)[7] == 4444
+                    && words(dev, Kind.L3_RAM, RAM2)[255] == 1, "sentinel-программа и её самопроверка");
+            run(dev, cpu, ee.extras.devtest.PcbMemoryLive.READ_NVRAM);
+            check(words(dev, Kind.L3_RAM, RAM2)[254] == 1, "чтение NVRAM после загрузки");
+            run(dev, cpu, ee.extras.devtest.PcbMemoryLive.CYCLE_OLD);
+            check(words(dev, Kind.L3_NVRAM, NVRAM2)[9] == 77, "прежнее значение");
+            run(dev, cpu, ee.extras.devtest.PcbMemoryLive.CYCLE_CUT);
+            check(words(dev, Kind.L3_NVRAM, NVRAM2)[9] == 555, "запись с законченным циклом");
+            cpu.setProgram(dev.compileSource(ee.extras.devtest.PcbMemoryLive.COUNTER));
+            ticks(dev, cpu, true, true, 31);
+            check(words(dev, Kind.L3_RAM, RAM1)[20] == 1 && words(dev, Kind.L3_RAM, RAM1)[0] >= 5 && words(dev, Kind.L3_RAM, RAM1)[0] <= 7,
+                    "счётчик: поколение=" + words(dev, Kind.L3_RAM, RAM1)[20] + " счёт=" + words(dev, Kind.L3_RAM, RAM1)[0]);
+            cpu.setProgram(dev.compileSource(ee.extras.devtest.PcbMemoryLive.COUNTER)); // переустановка
+            ticks(dev, cpu, true, true, 6);
+            check(words(dev, Kind.L3_RAM, RAM1)[20] == 2 && words(dev, Kind.L3_RAM, RAM1)[0] >= 6, "переустановка: новое поколение");
+            cpu.setProgram(dev.compileSource(ee.extras.devtest.PcbMemoryLive.READ_UNPOWERED));
+            ticks(dev, cpu, true, false, 5);
+            failed(cpu, 1, "ОЗУ ram1 без питания");
+        });
         ok("cc port: by-name access follows bindings; unbound or unpowered has no effect", () -> {
             PcbCircuitDevice dev = device();
             for (int i = 0; i < DRAWING.parts().size(); i++) {

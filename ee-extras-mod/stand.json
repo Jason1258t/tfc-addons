@@ -3202,7 +3202,7 @@
       ]
     },
     "cpu-clock-eeprom": {
-      "note": "процессор L3: клок/питание → выполнение программы из физического ПЗУ → пины/ОЗУ → потеря/возврат питания и холод",
+      "note": "процессор L3: клок/питание → выполнение программы из физического ПЗУ → пины; память данных (ОЗУ/NVRAM, отключение питания, холодный рестарт) — цепочка pcb-memory-live",
       "steps": [
         {
           "name": "build",
@@ -3215,19 +3215,9 @@
           "save": true
         },
         {
-          "name": "cold",
-          "kind": "server",
-          "world": "build",
-          "timeout": 900,
-          "cmd": ["/pcpul3 cold"],
-          "failFast": true,
-          "expect": ["CPU L3 cold: потеря питания стирает ОЗУ, cold с питанием сохраняет — пройдено"],
-          "save": true
-        },
-        {
           "name": "client",
           "kind": "client",
-          "world": "cold",
+          "world": "build",
           "shots": 2
         }
       ]
@@ -3248,6 +3238,51 @@
           "expect": ["CPU_BINDING_PLACED", "CPU_BINDING_RUN", "CPU_BINDING_WAIT_OBSERVED pin0=128 pin1=0",
                      "CPU_BINDING_DONE pins=128,370,611 timers=37,91 strip=317,611", "CPU_BINDING_LIVE_PASS"],
           "save": true
+        }
+      ]
+    },
+    "pcb-memory-live": {
+      "note": "#1200: физическая память L3 — sentinel-значения в привязанных модулях, настоящее отключение питания (удаление батареи), холодный рестарт с питанием и без, чтение NVRAM до любой записи, продолжение CPU и переустановка программы",
+      "classes": ["ee.extras.devtest.PcbMemoryLive", "ee.extras.devtest.PcbMemoryFixture"],
+      "steps": [
+        {
+          "name": "power",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "timeout": 900,
+          "cmd": ["forceload add 16 16 32 32", "pcbmemory build", "sleep 3",
+                  "pcbmemory sentinels", "sleep 6", "pcbmemory sentinels-check",
+                  "pcbmemory cut", "sleep 3", "pcbmemory cut-check",
+                  "pcbmemory restore", "sleep 3", "pcbmemory restore-check", "sleep 2", "pcbmemory readback-check",
+                  "pcbmemory cycle-prepare", "sleep 3", "pcbmemory cycle-cut", "sleep 3",
+                  "pcbmemory restore", "sleep 3", "pcbmemory cycle-check",
+                  "pcbmemory counter", "sleep 6", "pcbmemory counter-snapshot", "save-all flush"],
+          "failFast": true,
+          "expect": ["MEM_L3_PLACED", "MEM_L3_SENTINELS ram1=1111 ram2=2222 nvram1=3333 nvram2=4444 selfcheck=1",
+                     "MEM_L3_CUT ram=0,0", "MEM_L3_READBACK", "MEM_L3_CYCLE_DISCARDED",
+                     "MEM_L3_SNAPSHOT generation=1"],
+          "save": true
+        },
+        {
+          "name": "resume",
+          "kind": "server",
+          "world": "power",
+          "timeout": 600,
+          "cmd": ["sleep 15", "pcbmemory resume-check", "sleep 2", "pcbmemory readback-check",
+                  "pcbmemory counter", "sleep 4", "pcbmemory reinstall-check",
+                  "pcbmemory cut", "sleep 3", "pcbmemory off-check", "save-all flush"],
+          "failFast": true,
+          "expect": ["MEM_L3_RESUMED generation=1", "MEM_L3_READBACK", "MEM_L3_REINSTALLED generation=2", "MEM_L3_OFF ram=0"]
+        },
+        {
+          "name": "cold-off",
+          "kind": "server",
+          "world": "resume",
+          "timeout": 600,
+          "cmd": ["sleep 15", "pcbmemory cold-off-check", "pcbmemory restore", "sleep 3",
+                  "pcbmemory restore-check", "sleep 2", "pcbmemory pass"],
+          "failFast": true,
+          "expect": ["MEM_L3_COLD_OFF", "MEM_L3_READBACK", "MEM_L3_LIVE_PASS"]
         }
       ]
     },

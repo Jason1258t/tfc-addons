@@ -1,0 +1,332 @@
+package ee.extras.devtest;
+
+import com.george_vi.electroenergetics.CEEBlocks;
+import com.george_vi.electroenergetics.CEEWireTypes;
+import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
+import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
+import com.george_vi.electroenergetics.foundation.device.ElectricalDeviceBlock;
+import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
+import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
+import com.mojang.brigadier.CommandDispatcher;
+import ee.extras.pcb.PcbCircuitBlock;
+import ee.extras.pcb.PcbCircuitBlockEntity;
+import ee.extras.pcb.PcbCircuitDevice;
+import ee.extras.pcb.PcbItems;
+import ee.extras.pcb.PcbProgramPackets;
+import ee.extras.pcb.PcbTopology;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+
+import static ee.extras.devtest.PcbMemoryFixture.CPU;
+
+/**
+ * Физическая память L3 в настоящем мире (#1200): плата с процессором, клоком, двумя ОЗУ и двумя
+ * NVRAM данных; питание модулей — настоящие провода от батареи 5 В DC к клеммам платы.
+ * Sentinel-значения пишет и читает программа; питание снимается удалением батареи; холодный
+ * рестарт — шаг цепочки stand.json на сохранённом мире. Слова памяти читаются только публичным
+ * снимком платы, единственная запись мимо программы — ячейка-снимок ram1[21] перед сохранением.
+ */
+public final class PcbMemoryLive {
+    private static final BlockPos BOARD = new BlockPos(24, -60, 24), SUPPLY = BOARD.east(4);
+    /** Имена четырёх модулей памяти на шине (для проверок без игрового мира). */
+    public static final String[] MEMORIES = {"ram1", "ram2", "nvram1", "nvram2"};
+
+    /** Четыре разных sentinel-значения, по одному на модуль; программа сама читает их обратно. */
+    public static final String SENTINELS = """
+            ram1[5] = 1111
+            ram2[5] = 2222
+            nvram1[7] = 3333
+            nvram2[7] = 4444
+            ok = 0
+            if ram1[5] == 1111 and ram2[5] == 2222 and nvram1[7] == 3333 and nvram2[7] == 4444:
+                if ram1[7] == 0 and ram2[7] == 0 and nvram1[5] == 0 and nvram2[5] == 0:
+                    ok = 1
+            ram2[255] = ok
+            halt()
+            """;
+    /** Только читает сохранённые значения NVRAM; вердикт кладёт в ОЗУ. */
+    public static final String READ_NVRAM = """
+            ok = 0
+            if nvram1[7] == 3333 and nvram2[7] == 4444:
+                ok = 1
+            ram2[254] = ok
+            halt()
+            """;
+    /** Обращение к обесточенному ОЗУ — ошибка программы со строкой (в сцене не показывается: клок на общей сети питания). */
+    public static final String READ_UNPOWERED = "pin(\"P0\", ram1[0])\nhalt()\n";
+    /** Запись в NVRAM, цикл которой обрывается отключением питания. */
+    public static final String CYCLE_OLD = "nvram2[9] = 77\nhalt()\n", CYCLE_CUT = "nvram2[9] = 555\nhalt()\n";
+    /** Поколение запуска в ram1[20] растёт только с первого оператора программы; счётчик — ram1[0]. */
+    public static final String COUNTER = """
+            def step():
+                ram1[0] = ram1[0] + 1
+                wait(4)
+                return ram1[0]
+            ram1[20] = ram1[20] + 1
+            while True:
+                x = step()
+            """;
+    /** Ячейка-снимок счётчика перед сохранением (адрес 21 программой не используется). */
+    public static final int SNAPSHOT = 21;
+
+    private static void check(boolean ok, String msg) { if (!ok) throw new IllegalStateException("MEM L3: " + msg); }
+    private static PcbCircuitDevice device(ServerLevel level) { return DevicesSavedData.load(level).getDevice(BOARD, PcbCircuitDevice.class); }
+    private static void log(CommandSourceStack s, String msg) { System.out.println(msg); s.sendSuccess(() -> Component.literal(msg), false); }
+
+    /** Индекс детали по имени на шине — из сохранённой платы, не из чертежа. */
+    private static int part(PcbCircuitDevice dev, String name) {
+        CompoundTag tag = new CompoundTag();
+        dev.write(tag);
+        for (var row : tag.getList("BusBindings", Tag.TAG_COMPOUND)) {
+            var binding = (CompoundTag) row;
+            if (binding.getString("Name").equals(name)) return binding.getInt("Part");
+        }
+        throw new IllegalStateException("MEM L3: нет привязки " + name);
+    }
+
+    private static String status(PcbCircuitDevice dev, String name) {
+        String status = dev.memoryStatus(part(dev, name));
+        check(status != null, name + " не модуль памяти");
+        return status;
+    }
+
+    private static int word(PcbCircuitDevice dev, String name, int index) { return dev.memoryWords(part(dev, name))[index]; }
+
+    private static PcbProgramPackets.CpuStatus cpu(PcbCircuitDevice dev) { return PcbModulesTest.call(PcbCircuitDevice.class, dev, "cpuStatus", 0); }
+
+    /** Программа — в физический чип ПЗУ платы, как из редактора. */
+    private static void install(PcbCircuitDevice dev, String source) {
+        check(PcbModulesTest.<Boolean>call(PcbCircuitDevice.class, dev, "writeEepromProgram", source), "программа не записана в ПЗУ");
+    }
+
+    /** Настоящее питание модулей: батарея 5 В DC проводами на клеммы платы (0 — плюс, 1 — земля). */
+    private static void supply(ServerLevel level, boolean on) {
+        if (!on) { DevTest.place(level, SUPPLY, Blocks.AIR.defaultBlockState()); return; }
+        DevTest.place(level, SUPPLY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+        var infrastructure = InfrastructureSavedData.load(level);
+        wire(infrastructure, level, new InWorldNode(1, SUPPLY), new InWorldNode(0, BOARD));
+        wire(infrastructure, level, new InWorldNode(0, SUPPLY), new InWorldNode(1, BOARD));
+        // Как в принятой сцене pcb-cpu-binding-live: 5 В DC и то же положение ползунка батареи.
+        var battery = DevicesSavedData.load(level).getDevice(SUPPLY, CreativeBatteryDevice.class);
+        check(battery != null, "батарея не создана на " + SUPPLY);
+        battery.voltage = 5;
+        battery.acFrequency = 0;
+        ((com.simibubi.create.foundation.blockEntity.SmartBlockEntity) level.getBlockEntity(SUPPLY))
+                .getBehaviour(com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour.TYPE).setValue(5000);
+    }
+
+    private static void wire(InfrastructureSavedData infrastructure, ServerLevel level, InWorldNode from, InWorldNode to) {
+        for (BlockPos p : new BlockPos[] {from.sourcePos(), to.sourcePos()}) {
+            BlockState st = level.getBlockState(p);
+            if (st.getBlock() instanceof ElectricalDeviceBlock<?> eb) eb.ensureNodesExist(level, p, st);
+        }
+        if (!infrastructure.isConnected(from, to)) infrastructure.connect(from, to, CEEWireTypes.COPPER.get());
+    }
+
+    private static void powered(PcbCircuitDevice dev, boolean expected) {
+        for (String name : MEMORIES) {
+            check(status(dev, name).contains("отключена") != expected, name + ": " + status(dev, name));
+        }
+    }
+
+    private static void nvramIntact(PcbCircuitDevice dev, String what) {
+        check(word(dev, "nvram1", 7) == 3333 && word(dev, "nvram2", 7) == 4444, what + ": nvram1[7]=" + word(dev, "nvram1", 7) + " nvram2[7]=" + word(dev, "nvram2", 7));
+    }
+
+    private static void halted(PcbCircuitDevice dev, String what) {
+        var c = cpu(dev);
+        check(c.halted() && !c.errored(), what + ": " + c.error() + " строка " + c.errorLine());
+    }
+
+    static void register(CommandDispatcher<CommandSourceStack> d) {
+        var root = Commands.literal("pcbmemory").requires(s -> s.hasPermission(2));
+        for (var sub : java.util.List.of(
+                new Sub("build", PcbMemoryLive::build),
+                new Sub("sentinels", s -> { install(device(s.getLevel()), SENTINELS); return "MEM_L3_SENTINELS_STARTED"; }),
+                new Sub("sentinels-check", PcbMemoryLive::sentinelsCheck),
+                new Sub("cut", s -> { supply(s.getLevel(), false); return "MEM_L3_CUT_STARTED"; }),
+                new Sub("cut-check", PcbMemoryLive::cutCheck),
+                new Sub("restore", s -> { supply(s.getLevel(), true); return "MEM_L3_RESTORE_STARTED"; }),
+                new Sub("restore-check", PcbMemoryLive::restoreCheck),
+                new Sub("readback-check", PcbMemoryLive::readbackCheck),
+                new Sub("cycle-prepare", s -> { install(device(s.getLevel()), CYCLE_OLD); return "MEM_L3_CYCLE_PREPARED"; }),
+                new Sub("cycle-cut", PcbMemoryLive::cycleCut),
+                new Sub("cycle-check", PcbMemoryLive::cycleCheck),
+                new Sub("counter", s -> { install(device(s.getLevel()), COUNTER); return "MEM_L3_COUNTER_STARTED"; }),
+                new Sub("counter-snapshot", PcbMemoryLive::counterSnapshot),
+                new Sub("resume-check", PcbMemoryLive::resumeCheck),
+                new Sub("reinstall-check", PcbMemoryLive::reinstallCheck),
+                new Sub("off-check", PcbMemoryLive::offCheck),
+                new Sub("cold-off-check", PcbMemoryLive::coldOffCheck),
+                new Sub("pass", PcbMemoryLive::pass))) {
+            root.then(Commands.literal(sub.name()).executes(c -> sub.run(c.getSource())));
+        }
+        d.register(root);
+    }
+
+    /** Подкоманда: любая ошибка печатается в журнал и в RCON и валит шаг. */
+    private record Sub(String name, java.util.function.Function<CommandSourceStack, String> body) {
+        int run(CommandSourceStack source) {
+            try {
+                String marker = body.apply(source);
+                log(source, marker);
+                return 1;
+            } catch (Throwable e) {
+                Throwable root = e;
+                while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+                System.err.println("MEM_L3_FAIL " + name + ": " + root);
+                root.printStackTrace();
+                source.sendFailure(Component.literal("MEM_L3_FAIL " + name + ": " + root));
+                throw new IllegalStateException("MEM_L3_FAIL " + name + ": " + root);
+            }
+        }
+    }
+
+    /** Плата ставится обычным путём placement; питание модулей — с клемм 0/1. */
+    private static String build(CommandSourceStack s) {
+        var level = s.getLevel();
+        supply(level, false);
+        DevTest.place(level, BOARD, Blocks.AIR.defaultBlockState());
+        DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+        for (var p : new BlockPos[] {BOARD.north(), BOARD.south(), BOARD.west(), BOARD.east()}) DevTest.place(level, p, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        var stack = PcbItems.L3_BOARD.toStack();
+        PcbTopology.attach(stack, PcbMemoryFixture.topology());
+        ((PcbCircuitBlock) level.getBlockState(BOARD).getBlock()).setPlacedBy(level, BOARD, level.getBlockState(BOARD), FakePlayerFactory.getMinecraft(level), stack);
+        var dev = device(level);
+        check(dev != null && cpu(dev).running(), "плата не создана");
+        PcbModulesTest.call(PcbCircuitBlockEntity.class, level.getBlockEntity(BOARD), "setEeprom", new ItemStack(PcbItems.L3_EEPROM_ITEM.get()));
+        CompoundTag tag = new CompoundTag();
+        dev.write(tag);
+        check(tag.getInt("Terminals") == 2, "клемм на плате: " + tag.getInt("Terminals"));
+        int memories = 0;
+        for (var t : tag.getList("Circuit", Tag.TAG_COMPOUND)) {
+            var p = (CompoundTag) t;
+            String kind = p.getString("Kind");
+            if (!kind.equals("L3_RAM") && !kind.equals("L3_NVRAM")) continue;
+            memories++;
+            check(p.getInt("B") == 0 && p.getInt("CoilA") == 1, kind + " питается не с клемм 0/1: " + p);
+        }
+        check(memories == 4, "модулей памяти на плате: " + memories);
+        part(dev, "cpu");
+        supply(level, true);
+        return "MEM_L3_PLACED memory=4 terminals=2";
+    }
+
+    private static String sentinelsCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        powered(dev, true);
+        halted(dev, "программа sentinel");
+        check(word(dev, "ram1", 5) == 1111 && word(dev, "ram2", 5) == 2222, "ОЗУ: ram1[5]=" + word(dev, "ram1", 5) + " ram2[5]=" + word(dev, "ram2", 5));
+        check(word(dev, "nvram1", 7) == 3333 && word(dev, "nvram2", 7) == 4444, "NVRAM: nvram1[7]=" + word(dev, "nvram1", 7) + " nvram2[7]=" + word(dev, "nvram2", 7));
+        check(word(dev, "ram1", 7) == 0 && word(dev, "ram2", 7) == 0 && word(dev, "nvram1", 5) == 0 && word(dev, "nvram2", 5) == 0, "значение попало в чужой модуль");
+        check(word(dev, "ram2", 255) == 1, "программа прочитала другие значения: " + word(dev, "ram2", 255));
+        return "MEM_L3_SENTINELS ram1=1111 ram2=2222 nvram1=3333 nvram2=4444 selfcheck=1";
+    }
+
+    private static String cutCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        powered(dev, false);
+        check(word(dev, "ram1", 5) == 0 && word(dev, "ram2", 5) == 0 && word(dev, "ram2", 255) == 0, "ОЗУ не стёрто без питания");
+        nvramIntact(dev, "без питания");
+        return "MEM_L3_CUT ram=0,0 nvram=3333,4444 supply=off";
+    }
+
+    private static String restoreCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        powered(dev, true);
+        check(word(dev, "ram1", 5) == 0, "ОЗУ должно остаться стёртым: " + word(dev, "ram1", 5));
+        install(dev, READ_NVRAM);
+        return "MEM_L3_RESTORED supply=on ram=0";
+    }
+
+    private static String readbackCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        halted(dev, "чтение NVRAM");
+        check(word(dev, "ram2", 254) == 1, "программа не прочитала сохранённые значения NVRAM: " + word(dev, "ram2", 254));
+        nvramIntact(dev, "после чтения");
+        return "MEM_L3_READBACK nvram=3333,4444 selfcheck=1 before-any-rewrite";
+    }
+
+    /** Запись NVRAM запускается сейчас, батарея удаляется через 8 тиков — внутри цикла записи (20 тиков). */
+    private static String cycleCut(CommandSourceStack s) {
+        var level = s.getLevel();
+        var dev = device(level);
+        check(word(dev, "nvram2", 9) == 77, "прежнее значение nvram2[9]=" + word(dev, "nvram2", 9));
+        install(dev, CYCLE_CUT);
+        var server = level.getServer();
+        server.tell(new TickTask(server.getTickCount() + 8, () -> supply(level, false)));
+        return "MEM_L3_CYCLE_CUT_SCHEDULED ticks=8";
+    }
+
+    private static String cycleCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        powered(dev, true);
+        check(word(dev, "nvram2", 9) == 77, "запись, прерванная отключением питания, не отброшена: nvram2[9]=" + word(dev, "nvram2", 9));
+        var c = cpu(dev);
+        check(c.halted() && !c.errored(), "программа записи: " + c.error());
+        return "MEM_L3_CYCLE_DISCARDED nvram2[9]=77 written=555";
+    }
+
+    private static String counterSnapshot(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        int generation = word(dev, "ram1", 20), count = word(dev, "ram1", 0);
+        check(generation == 1 && count >= 4, "счётчик не идёт: поколение=" + generation + " счёт=" + count);
+        dev.writeBusRegByName("ram1", "[]", SNAPSHOT, count);
+        check(word(dev, "ram1", SNAPSHOT) == count, "снимок не записан");
+        return "MEM_L3_SNAPSHOT generation=1 count=" + count + " cell=ram1[21]";
+    }
+
+    /** После холодного рестарта с питанием: ОЗУ сохранилось, программа не начиналась заново, счёт продолжился. */
+    private static String resumeCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        powered(dev, true);
+        int snapshot = word(dev, "ram1", SNAPSHOT), count = word(dev, "ram1", 0), generation = word(dev, "ram1", 20);
+        check(snapshot >= 4, "ОЗУ не сохранилось через рестарт: ram1[21]=" + snapshot);
+        check(generation == 1, "программа началась заново: поколение=" + generation);
+        check(count > snapshot, "счётчик не продолжился: " + count + " после " + snapshot);
+        install(dev, READ_NVRAM);
+        return "MEM_L3_RESUMED generation=1 snapshot=" + snapshot + " count=" + count;
+    }
+
+    /** Та же программа, записанная заново, начинает выполняться с первого оператора. */
+    private static String reinstallCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        int snapshot = word(dev, "ram1", SNAPSHOT), count = word(dev, "ram1", 0), generation = word(dev, "ram1", 20);
+        check(generation == 2, "переустановка не начала программу заново: поколение=" + generation);
+        check(count > snapshot, "ОЗУ сброшено переустановкой: " + count);
+        return "MEM_L3_REINSTALLED generation=2 count=" + count;
+    }
+
+    private static String offCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        powered(dev, false);
+        check(word(dev, "ram1", 0) == 0 && word(dev, "ram1", SNAPSHOT) == 0 && word(dev, "ram1", 20) == 0 && word(dev, "ram2", 254) == 0, "ОЗУ не стёрто без питания");
+        nvramIntact(dev, "перед сохранением без питания");
+        return "MEM_L3_OFF ram=0 nvram=3333,4444";
+    }
+
+    /** После холодного рестарта, начатого без батареи: плата обесточена, NVRAM цела. */
+    private static String coldOffCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        powered(dev, false);
+        check(word(dev, "ram1", 0) == 0 && word(dev, "ram1", SNAPSHOT) == 0, "ОЗУ не стёрто: " + word(dev, "ram1", 0));
+        nvramIntact(dev, "после рестарта без питания");
+        return "MEM_L3_COLD_OFF supply=off ram=0 nvram=3333,4444";
+    }
+
+    /** Итог: сохранённые значения прочитаны программой после рестарта без питания — до какой-либо записи. */
+    private static String pass(CommandSourceStack s) {
+        readbackCheck(s);
+        return "MEM_L3_LIVE_PASS cold power cut, sentinels read before any rewrite";
+    }
+}

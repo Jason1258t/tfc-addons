@@ -89,7 +89,6 @@ public class DevTest {
         PcbRotationTest.register(d);
         PcbOptoTest.register(d);
         PcbConnectorTest.register(d);
-        PcbRamTest.register(d);
         Wire.register(d);
         ElectronicsTest.register(d);
         PersistenceTest.register(d);
@@ -105,6 +104,7 @@ public class DevTest {
         PcbDefDevtest.register(d);
         PcbCpuL3Test.register(d);
         PcbCpuBindingLive.register(d);
+        PcbMemoryLive.register(d);
         PcbL3KnobTest.register(d);
         PcbL3KeyboardTest.register(d);
         PcbL3SensorTest.register(d);

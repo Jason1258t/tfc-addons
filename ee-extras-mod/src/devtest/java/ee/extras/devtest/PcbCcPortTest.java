@@ -9,6 +9,8 @@ import ee.extras.computer.PcbCcPortBlockEntity;
 import ee.extras.computer.PcbCcPortRegistration;
 import ee.extras.pcb.PcbCircuitBlock;
 import ee.extras.pcb.PcbItems;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -26,15 +28,42 @@ public final class PcbCcPortTest {
 
     private PcbCcPortTest() {}
 
+    /** Плата с одним таймером L3, именованным «timer» на шине; ставится обычным путём placement. */
+    private static void placeTimerBoard(ServerLevel level) throws ReflectiveOperationException {
+        Class<?> wiring = Class.forName("ee.extras.pcb.PcbWiring"), busNames = Class.forName("ee.extras.pcb.PcbModuleBusNames");
+        var kinds = wiring.getDeclaredField("KINDS");
+        kinds.setAccessible(true);
+        int type = java.util.List.of((ee.extras.pcb.PcbCircuitDevice.Kind[]) kinds.get(null)).indexOf(ee.extras.pcb.PcbCircuitDevice.Kind.L3_TIMER);
+        var tag = ee.extras.pcb.PcbTopology.create(3);
+        int anchor = 5 * 16 + 5;
+        ee.extras.pcb.PcbTopology.set(tag, 0, anchor, ee.extras.pcb.PcbTopology.COMPONENT);
+        int definition = (int) PcbModulesTest.call(wiring, null, "component", type, 0, 5, 3, false);
+        PcbModulesTest.call(ee.extras.pcb.PcbTopology.class, null, "setPart", tag, 0, anchor, definition);
+        for (int pin = 0; pin < 3; pin++) {
+            int cell = (int) PcbModulesTest.call(wiring, null, "pinCell", anchor, definition, pin);
+            ee.extras.pcb.PcbTopology.set(tag, 0, cell, pin == 0 ? ee.extras.pcb.PcbTopology.BUS : ee.extras.pcb.PcbTopology.TRACE);
+        }
+        PcbModulesTest.call(busNames, null, "ensure", tag, anchor);
+        var board = PcbItems.L3_BOARD.toStack();
+        ee.extras.pcb.PcbTopology.attach(board, tag);
+        ((PcbCircuitBlock) level.getBlockState(PCB).getBlock()).setPlacedBy(level, PCB, level.getBlockState(PCB),
+                FakePlayerFactory.getMinecraft(level), board);
+    }
+
     public static void register(CommandDispatcher<CommandSourceStack> d) {
         d.register(Commands.literal("pcbccport").executes(c -> {
             ServerLevel level = c.getSource().getLevel();
             int checks = 0;
 
-            // 1. Поставить плату (пустую L3)
-            BlockState pcbState = PcbItems.CIRCUIT_BLOCK.get().defaultBlockState()
-                    .setValue(PcbCircuitBlock.FACING, Direction.UP);
-            level.setBlock(PCB, pcbState, 3);
+            // 1. Поставить плату с одним таймером L3, именованным «timer» на шине — обычным путём placement.
+            //    Общего массива ОЗУ у платы больше нет: память данных — только именованный модуль под питанием.
+            DevTest.place(level, PCB, Blocks.AIR.defaultBlockState());
+            DevTest.place(level, PCB, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+            try { placeTimerBoard(level); }
+            catch (ReflectiveOperationException e) {
+                c.getSource().sendFailure(Component.literal("CC PORT FAIL: плата с таймером не собрана: " + e));
+                return 0;
+            }
             var pcbBe = level.getBlockEntity(PCB);
             checks++;
             if (!(pcbBe instanceof ee.extras.pcb.PcbCircuitBlockEntity)) {
@@ -61,6 +90,15 @@ public final class PcbCcPortTest {
                 return 0;
             }
 
+            // Шинный регистр именованного модуля доступен с сервера: таймер «timer» на шине этой платы.
+            var circuit = port.device();
+            circuit.writeBusRegByName("timer", "period", 0, 731);
+            checks++;
+            if (circuit.readBusRegByName("timer", "period", 0) != 731) {
+                c.getSource().sendSuccess(() -> Component.literal("CC PORT FAIL: таймер timer не привязан к шине платы"), false);
+                return 0;
+            }
+
             // 4. Поставить компьютер CC рядом с портом
             level.setBlock(COMPUTER, ModRegistry.Blocks.COMPUTER_NORMAL.get().defaultBlockState(), 3);
             var computerBe = level.getBlockEntity(COMPUTER);
@@ -83,10 +121,13 @@ public final class PcbCcPortTest {
                 try (var file = mount.openFile("startup.lua", java.util.Set.of(opts))) {
                     String script = """
                             local p = assert(peripheral.find("cc_port"), "cc_port не найден")
-                            local v = p.read("ram", "[]", 0)
-                            p.write("ram", "[]", 0, 4242)
-                            local v2 = p.read("ram", "[]", 0)
-                            if v2 ~= 4242 then error("запись/чтение ram не сработало: " .. v2) end
+                            local before = p.read("timer", "period", 0)
+                            p.write("timer", "period", 0, 1971)
+                            local after = p.read("timer", "period", 0)
+                            if after ~= 1971 then error("запись/чтение timer.period не сработало: " .. tostring(before) .. " -> " .. tostring(after)) end
+                            p.write("ram", "[]", 0, 5)
+                            local ghost = p.read("ram", "[]", 0)
+                            if ghost ~= 0 then error("неявное ОЗУ доступно на плате без модуля памяти: " .. tostring(ghost)) end
                             local f = assert(fs.open("cc-port-ok", "w"))
                             f.write("ok")
                             f.close()
@@ -111,7 +152,7 @@ public final class PcbCcPortTest {
 
             if (ranLua) {
                 int finalChecks = checks;
-                c.getSource().sendSuccess(() -> Component.literal("CC PORT PASS: " + finalChecks + " проверок; порт видится как периферия, read/write работают"), false);
+                c.getSource().sendSuccess(() -> Component.literal("CC PORT PASS: " + finalChecks + " проверок; порт видится как периферия, read/write регистра таймера работают, неявного ОЗУ нет"), false);
                 System.out.println("CC PORT PASS: " + finalChecks + " проверок");
                 return 1;
             } else {
