@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -48,17 +48,21 @@ public final class ArtReviewScene {
             scene.check("ядро обращено на север", core.getBlockState().getValue(FactoriaCoreBlock.FACING) == Direction.NORTH);
             scene.check("лавка обращена на север", c.level().getBlockState(core.getBlockPos().offset(5, -1, 0))
                     .getValue(MarketStallBlock.FACING) == Direction.NORTH);
-            c.level().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, c.server());
-            c.level().setDayTime(6000);
+            StandCalendar.set(c.level(), 6000);
+            core.setSchedule(c.level().getGameTime() + 48000, c.level().getGameTime() + 24000);
             c.level().setWeatherParameters(12000, 0, false, false);
             c.player().removeAllEffects();
         });
         scene.camera(0, 5.5, 0, 4.2, 0, 5);
         shot(scene, "core-front");
-        scene.camera(5, 4.5, 0, 2.2, -15, 21);
+        scene.camera(5, 4.6, 0, 2.5, -15, 27);
         shot(scene, "stall-detail");
         scene.server("четыре оригинальных пресета Easy NPC на одной площадке", c -> {
             var core = FirstStepsTest.core(c.level());
+            for (int x = -7; x <= 0; x++) {
+                var cell = core.getBlockPos().offset(x, -1, -3);
+                if (c.level().getBlockState(cell).is(Blocks.SNOW)) c.level().removeBlock(cell, false);
+            }
             for (int i = 0; i < ROLES.size(); i++) {
                 String role = ROLES.get(i);
                 var preset = ResourceLocation.parse("frontier:easy_npc/preset/" + role + ".npc.snbt");
