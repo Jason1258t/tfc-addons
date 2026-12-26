@@ -109,3 +109,12 @@ def pcbEditorPacketCheck = tasks.register('pcbEditorPacketCheck', JavaExec) {
     mainClass = 'ee.extras.pcb.PcbEditorPacketCheck'
 }
 tasks.named('check') { dependsOn pcbEditorPacketCheck }
+
+// Контракт выбора физических входов одинаков для обычного и адресуемого датчиков.
+def pcbSensorKindCheck = tasks.register('pcbSensorKindCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbSensorKindCheck'
+}
+tasks.named('check') { dependsOn pcbSensorKindCheck }
