@@ -138,6 +138,17 @@ public final class EasyNpcBridge {
         }
     }
 
+    /** Live Minecraft entity of a found handle; callers still have to prove ownership with {@link #owned}. */
+    public static @Nullable Entity entity(Handle handle) {
+        Api api = apiOrNull();
+        if (api == null || handle == null) return null;
+        try {
+            return api.getEntity.invoke(handle.raw()) instanceof Entity entity ? entity : null;
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            return null;
+        }
+    }
+
     /** Change home only for an identified, loaded Frontier NPC in this exact dimension. */
     public static boolean changeHome(VisitorIdentity id, ServerLevel level, BlockPos home) {
         Api api=apiOrNull(); if(api==null||!level.getServer().isSameThread())return false;

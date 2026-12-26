@@ -28,6 +28,7 @@ public class Frontier {
             MOD_ID);
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
 
+
     public static final DeferredBlock<FormedBlock> FACTORIA_FRAME = BLOCKS.register("factoria_frame",
             () -> new FormedBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.0f, 3.0f)
                     .sound(SoundType.WOOD)));
@@ -59,6 +60,7 @@ public class Frontier {
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
+        PayrollReceipts.ATTACHMENTS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
                 event.accept(CORE_ITEM);
