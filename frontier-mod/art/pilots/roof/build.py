@@ -169,6 +169,11 @@ def model(role, canvas, underside, steps):
     if role != 'formed':
         textures['band'] = 'formed'
     elements = []
+    def write(suffix, header, elements):
+        path = out.parents[1] / 'models/block' / f'factoria_roof_{suffix}.json'
+        path.write_text(json.dumps(header, indent=2)[:-2] + ',\n  "elements": [\n' +
+                        ',\n'.join(elements) + '\n  ]\n}\n')
+
     for y, h, x, z, end in steps:
         faces = {}
 
@@ -207,9 +212,20 @@ def model(role, canvas, underside, steps):
                         % ([x, y, z], [end, y+h, end], ',\n'.join(parts)))
     header = {'parent': 'minecraft:block/block',
               'textures': {k: 'frontier:block/factoria_roof_' + v for k, v in textures.items()}}
-    path = out.parents[1] / 'models/block' / f'factoria_roof_{role}.json'
-    path.write_text(json.dumps(header, indent=2)[:-2] + ',\n  "elements": [\n' +
-                    ',\n'.join(elements) + '\n  ]\n}\n')
+    write(role, header, elements)
+    # The deposited layer above this tile remains a real snow block. Bridge only
+    # the space from the wooden eave to its underside, preserving the original trim.
+    height = steps[0][1]
+    snow = {
+        'from': [0, height, 0], 'to': [16, 16, 16],
+        'faces': {side: {'texture': '#snow', 'uv': [0, 0, 16, 16 if side == 'up' else 16-height]}
+                  for side in ('up','north','east','south','west')}
+    }
+    header['textures']['snow'] = 'minecraft:block/snow'
+    base = json.loads(elements[0])
+    del base['faces']['up']
+    write(role + '_snow', header, ['    ' + json.dumps(box, indent=2).replace('\n', '\n    ')
+                                   for box in (base, snow)])
 
 
 # Step locations measured in texels inward from the 48-wide perimeter.

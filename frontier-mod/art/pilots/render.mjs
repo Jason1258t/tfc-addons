@@ -54,12 +54,12 @@ for (const stage of ['base', 'pilot']) {
     if (!oriented && stage === 'pilot') {
       const frame = id === 'factoria_frame';
       const roles = frame ? ['deck','foot','post'] : ['center', ...edge, ...corner];
-      assert.equal(Object.keys(variants).length, roles.length + 1);
+      assert.equal(Object.keys(variants).length, roles.length * (frame ? 1 : 2) + 1);
       assert.equal(variants['formed=false'].model, 'frontier:block/' + id);
       stateModels[id] = block(id);
-      render(id + '-north', 'frontier:' + id, {state: 'formed=false,section=' + roles[0]});
+      render(id + '-north', 'frontier:' + id, {state: 'formed=false,section=' + roles[0] + (frame ? '' : ',snowy=false')});
       for (const role of roles) {
-        const state = 'formed=true,section=' + role;
+        const state = 'formed=true,section=' + role + (frame ? '' : ',snowy=false');
         const v = variants[state];
         const side = edge.indexOf(role), turn = corner.indexOf(role);
         const suffix = side >= 0 ? 'edge' : turn >= 0 ? 'corner' : ['deck','center'].includes(role) ? 'formed' : role;
@@ -68,6 +68,7 @@ for (const stage of ['base', 'pilot']) {
         assert.equal(v.y ?? 0, Math.max(0,side,turn) * 90);
         stateModels[name] ??= block(name);
         sections[role] = {model: stateModels[name], y: v.y ?? 0};
+        if (!frame) render(id + '-' + role + '-snow', 'frontier:' + id, {state: state.replace('snowy=false', 'snowy=true')});
         const tag = frame ? role === 'post' : role === 'north_west';
         render(tag ? id+'_formed-north' : id+'-'+role,'frontier:'+id,{state});
       }

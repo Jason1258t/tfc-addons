@@ -373,6 +373,9 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         BlockState next = state.setValue(FormedBlock.FORMED, formed);
         // Old saves already have formed=true. Fill in their missing sections on the next refresh.
         if (part.block instanceof FormedBlock piece) next = piece.section(next, part.x, part.y, part.z);
+        if (part.block instanceof FormedBlock.Roof) {
+            next = FormedBlock.Roof.snowCover(next, level.getBlockState(pos.above()));
+        }
         if (next == state) return;
         // Сами части не запускают повторную цепочку соседских проверок: контроллер уже пересчитывает всю схему.
         level.setBlock(pos, next, Block.UPDATE_CLIENTS);

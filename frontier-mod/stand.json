@@ -1,7 +1,7 @@
 {
   "scenes": {
     "frontier-pavilion": {
-      "shots": ["facade", "pavilion", "canopy", "disassembled", "reassembled"]
+      "shots": ["snow", "facade", "pavilion", "canopy", "disassembled", "reassembled"]
     },
     "frontier-art-review": {
       "shots": ["core-front", "stall-detail", "all-presets", "traders", "guests"]

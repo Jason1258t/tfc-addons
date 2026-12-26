@@ -2,11 +2,15 @@ package frontier;
 
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -71,6 +75,7 @@ public abstract class FormedBlock extends Block {
         }
 
         public static final EnumProperty<Part> SECTION = EnumProperty.create("section", Part.class);
+        public static final BooleanProperty SNOWY = BlockStateProperties.SNOWY;
         private static final Part[][] PLAN = {
             {Part.NORTH_WEST, Part.NORTH, Part.NORTH_EAST},
             {Part.WEST, Part.CENTER, Part.EAST},
@@ -80,12 +85,24 @@ public abstract class FormedBlock extends Block {
 
         public Roof(Properties properties) {
             super(properties);
-            registerDefaultState(defaultBlockState().setValue(SECTION, Part.CENTER));
+            registerDefaultState(defaultBlockState().setValue(SECTION, Part.CENTER).setValue(SNOWY, false));
         }
 
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-            builder.add(FORMED, SECTION);
+            builder.add(FORMED, SECTION, SNOWY);
+        }
+
+        // Snow layers sit at y=16 on the original full collision shape. Fill the visible gap only.
+        static BlockState snowCover(BlockState state, BlockState above) {
+            return state.setValue(SNOWY, state.getValue(FORMED) && above.is(BlockTags.SNOW));
+        }
+
+        @Override
+        protected BlockState updateShape(BlockState state, Direction side, BlockState neighbour,
+                                         LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
+            return side == Direction.UP ? snowCover(state, neighbour)
+                    : super.updateShape(state, side, neighbour, level, pos, neighbourPos);
         }
 
         @Override

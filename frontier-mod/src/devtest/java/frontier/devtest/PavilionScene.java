@@ -4,6 +4,7 @@ import frontier.FormedBlock;
 import frontier.Frontier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -52,14 +53,24 @@ public final class PavilionScene {
                 if (!roof.isAir()) return false;
             } else if (!roof.is(Frontier.FACTORIA_ROOF.get()) || roof.getValue(FormedBlock.FORMED) != assembled
                     || !roof.getValue(FormedBlock.Roof.SECTION).getSerializedName().equals(assembled ? ROOF[z+1][x+1] : "center")
+                    || roof.getValue(FormedBlock.Roof.SNOWY) != (assembled && level.getBlockState(p.above(2)).is(BlockTags.SNOW))
                     || !Block.isShapeFullBlock(roof.getCollisionShape(level, p.above()))) return false;
         }
         return true;
     }
 
     private static void shot(Scene scene, String name, boolean assembled) {
-        scene.until("клиент получил секции " + name, 600, () ->
-                matches(Minecraft.getInstance().level, scene.origin().above(5), assembled));
+        scene.until("клиент получил секции " + name, 600, () -> {
+            var level = Minecraft.getInstance().level;
+            var center = scene.origin().above(5);
+            if (!matches(level, center, assembled)) return false;
+            if (name.equals("snow")) {
+                for (int x = -1; x <= 1; x++) {
+                    if (!level.getBlockState(center.offset(x, 1, -1)).getValue(FormedBlock.Roof.SNOWY)) return false;
+                }
+            }
+            return true;
+        });
         scene.client("начало съёмки " + name, () -> frames = 0);
         scene.until("кадры после обновления моделей", 600, () -> frames >= 6);
         scene.shot(name);
@@ -72,11 +83,29 @@ public final class PavilionScene {
             if (!Scene.inWorld()) throw new IllegalStateException("Нужна копия restart");
             FirstStepsTest.verify(c.level(), FirstStepsTest.core(c.level()));
             StandCalendar.set(c.level(), 6000);
+            c.level().setWeatherParameters(12000, 0, false, false);
             c.player().removeAllEffects();
         });
         scene.ticks(45);
         scene.server("проверить автоматическое обновление", c -> scene.check("23 части и исходные коллизии",
                 matches(c.level(), FirstStepsTest.core(c.level()).getBlockPos(), true)));
+        scene.camera(0, 5.45, 0, 5.7, -34, 24);
+        scene.server("снег на кромке и вершине", c -> {
+            var top = FirstStepsTest.core(c.level()).getBlockPos().above(2);
+            for (var pos : BlockPos.betweenClosed(top.offset(-1, 0, -1), top.offset(1, 0, 0))) {
+                if (pos.getZ() == top.getZ() && pos.getX() != top.getX()) continue;
+                if (c.level().getBlockState(pos).isAir()) c.set(pos.immutable(), Blocks.SNOW.defaultBlockState());
+                scene.check("опора под снегом", c.level().getBlockState(pos.below()).getValue(FormedBlock.Roof.SNOWY));
+            }
+        });
+        shot(scene, "snow", true);
+        scene.server("проверить скаты после снятия снега", c -> {
+            var top = FirstStepsTest.core(c.level()).getBlockPos().above(2);
+            for (var pos : BlockPos.betweenClosed(top.offset(-1, 0, -1), top.offset(1, 0, 1))) {
+                if (c.level().getBlockState(pos).is(Blocks.SNOW)) c.set(pos.immutable(), Blocks.AIR.defaultBlockState());
+                scene.check("открытый скат", !c.level().getBlockState(pos.below()).getValue(FormedBlock.Roof.SNOWY));
+            }
+        });
         scene.camera(0, 5.5, 0, 4.2, 0, 5);
         shot(scene, "facade", true);
         scene.camera(0, 5.45, 0, 5.7, -34, 24);

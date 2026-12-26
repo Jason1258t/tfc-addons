@@ -115,7 +115,13 @@ for path in sorted((assets/'models/block').glob('*.json')):
 roof = read(assets/'blockstates/factoria_roof.json')['variants']
 plan = [['north_west','north','north_east'], ['west','center','east'], ['south_west','south','south_east']]
 for row,col in product(range(3), repeat=2):
-    part = roof['formed=true,section=' + plan[row][col]]
+    state = 'formed=true,section=' + plan[row][col]
+    part = roof[state+',snowy=false']
+    covered = roof[state+',snowy=true']
+    assert covered['model'] == part['model']+'_snow' and covered.get('y') == part.get('y')
+    base, cap = models[covered['model']]['elements']
+    assert base['from'] == [0,0,0] and cap['to'] == [16,16,16]
+    assert base['to'] == [16,cap['from'][1],16] and cap['from'][::2] == [0,0]
     boxes = read(assets/('models/' + part['model'].split(':')[1] + '.json'))['elements']
     for x,z in product(range(16), repeat=2):
         layers = [y for b in boxes if b['from'][0] <= x < b['to'][0] and b['from'][2] <= z < b['to'][2]
