@@ -65,6 +65,8 @@ final class PcbL1L2EditorScene {
         selectPlace(scene,31,4,5);
         openCatalog(scene);selectPlace(scene,32,8,5);
         openCatalog(scene);selectPlace(scene,33,12,5);
+        scene.client("убрать подсказку с установленного корпуса",()->move(screen().width/2,screen().height-82));
+        scene.ticks(15);
         scene.shot("l2-three-sensors-mounted");
         scene.server("проверить три настоящих размещения",c->{
             var table=(PcbEditorBlockEntity)c.level().getBlockEntity(editor);
@@ -72,12 +74,21 @@ final class PcbL1L2EditorScene {
         });
         scene.client("поворот выбранного датчика через R",()->key(KeyEvent.VK_R,false));
         scene.until("поворот синхронизирован",200,()->rotationAt(topology(),92)==1);
+        // Неперекрытая сетка показывает три реальные детали и повёрнутый preview выводов.
+        scene.client("показать повёрнутые выводы на свободной клетке",()->move(screen().cellScreenX(5),screen().cellScreenY(9)));
+        scene.ticks(15);
         scene.shot("l2-rotation-contacts");
         scene.client("Ctrl+Z",()->key(KeyEvent.VK_Z,true));
         scene.until("undo синхронизирован",200,()->rotationAt(topology(),92)==0);
+        scene.client("убрать preview для кадра отмены",()->move(screen().width/2,screen().height-82));
+        scene.ticks(15);
         scene.shot("l2-undo");
-        scene.client("Ctrl+Y",()->key(KeyEvent.VK_Y,true));
+        // Ctrl+Y перехватывался EMI RecipeScreen в полном паке. Проверяем видимую штатную кнопку.
+        scene.client("нативная кнопка Повтор",()->click(screen().width-169,18));
         scene.until("redo синхронизирован",200,()->rotationAt(topology(),92)==1);
+        scene.client("редактор не сменился рецептом EMI",()->scene.require("после Повтор открыт редактор платы",screen()!=null));
+        scene.client("убрать курсор с кнопки Повтор",()->move(screen().width/2,screen().height-82));
+        scene.ticks(15);
         scene.shot("l2-redo");
         scene.server("авторитетный результат",c->{
             var table=(PcbEditorBlockEntity)c.level().getBlockEntity(editor);
@@ -106,13 +117,14 @@ final class PcbL1L2EditorScene {
     private static int part(){return PcbModulesTest.call(PcbEditorMenu.class,screen().getMenu(),"part");}
     private static boolean available(int type){return PcbModulesTest.call(PcbEditorMenu.class,screen().getMenu(),"available",type);}
     @SuppressWarnings("unchecked") private static List<Integer> filtered(){return PcbModulesTest.call(PcbEditorScreen.class,screen(),"filteredParts");}
-    private static net.minecraft.nbt.CompoundTag topology(){return (net.minecraft.nbt.CompoundTag)field(screen().getMenu(),"clientTopology");}
+    private static net.minecraft.nbt.CompoundTag topology(){return screen()==null?null:(net.minecraft.nbt.CompoundTag)field(screen().getMenu(),"clientTopology");}
     private static int definitionAt(net.minecraft.nbt.CompoundTag t,int cell){if(t==null)return 0;int[] d=t.getIntArray("ElectricalParts");return cell<d.length?d[cell]:0;}
     private static int typeAt(net.minecraft.nbt.CompoundTag t,int cell){int d=definitionAt(t,cell);return d==0?-1:PcbModulesTest.call(PcbBridgeTest.wiring(),null,"type",d);}
     private static int rotationAt(net.minecraft.nbt.CompoundTag t,int cell){int d=definitionAt(t,cell);return d==0?-1:PcbModulesTest.call(PcbBridgeTest.wiring(),null,"rotation",d);}
     private static Object field(Object o,String name){try{var f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(ReflectiveOperationException e){throw new IllegalStateException(e);}}
     private static void clickCatalog(int kind){int row=filtered().indexOf(kind);if(row<0||row>=6)throw new IllegalStateException("строка не видна: "+kind);click(145,70+34*row);}
     private static Robot robot(){try{if(robot==null)robot=new Robot();return robot;}catch(java.awt.AWTException e){throw new IllegalStateException(e);}}
-    private static void click(int x,int y){var w=Minecraft.getInstance().getWindow();var r=robot();r.mouseMove(w.getX()+(int)Math.round(x*w.getGuiScale()),w.getY()+(int)Math.round(y*w.getGuiScale()));r.mousePress(InputEvent.BUTTON1_DOWN_MASK);r.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);}
+    private static void move(int x,int y){var w=Minecraft.getInstance().getWindow();robot().mouseMove(w.getX()+(int)Math.round(x*w.getGuiScale()),w.getY()+(int)Math.round(y*w.getGuiScale()));}
+    private static void click(int x,int y){move(x,y);var r=robot();r.mousePress(InputEvent.BUTTON1_DOWN_MASK);r.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);}
     private static void key(int code,boolean ctrl){var r=robot();if(ctrl)r.keyPress(KeyEvent.VK_CONTROL);r.keyPress(code);r.keyRelease(code);if(ctrl)r.keyRelease(KeyEvent.VK_CONTROL);}
 }
