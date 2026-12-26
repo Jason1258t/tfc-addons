@@ -3,90 +3,145 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {fileURLToPath} from 'node:url';
+import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 
 const mod = fileURLToPath(new URL('../..', import.meta.url));
 const temp = path.resolve(process.argv[2]);
-const tools = process.env.TFC_MCP_DIR || path.join(os.homedir(), 'vscodeProjects/tfc-taskmanager/scripts/mcp');
+const tools =
+  process.env.TFC_MCP_DIR || path.join(os.homedir(), 'vscodeProjects/tfc-taskmanager/scripts/mcp');
 process.env.TFC_ADDONS_DIR ||= mod;
-const {resourceLayers, loadModel} = await import(path.join(tools, 'resources.mjs'));
-const {renderId, renderModel, loadTexture} = await import(path.join(tools, 'render.mjs'));
-const directions = ['north','east','south','west'];
+const { resourceLayers, loadModel } = await import(path.join(tools, 'resources.mjs'));
+const { renderId, renderModel, loadTexture } = await import(path.join(tools, 'render.mjs'));
+const directions = ['north', 'east', 'south', 'west'];
 
 for (const stage of ['base', 'pilot']) {
+  if (stage === 'base' && process.env.FRONTIER_REFRESH) continue;
   const root = path.join(stage === 'base' ? path.join(temp, 'frontier-mod') : mod, 'src/main/resources');
   const assets = path.join(root, 'assets/frontier');
-  const layers = resourceLayers({addon:root});
-  const out = path.join(temp,stage);
-  fs.mkdirSync(out,{recursive:true});
+  const layers = resourceLayers({ addon: root });
+  const out = path.join(temp, stage);
+  fs.mkdirSync(out, { recursive: true });
   const save = (name, r) => {
-    const warnings = r.lines?.filter(l=>/[❌⚠]/u.test(l)) ?? [...r.warnings];
-    assert(r.png && !warnings.length && ![...(r.textures ?? [])].some(([,ref])=>!ref),
-      name + ' ' + JSON.stringify(r.lines ?? warnings));
-    fs.writeFileSync(path.join(out,name+'.png'),r.png);
+    const warnings = r.lines?.filter((l) => /[❌⚠]/u.test(l)) ?? [...r.warnings];
+    assert(
+      r.png && !warnings.length && ![...(r.textures ?? [])].some(([, ref]) => !ref),
+      name + ' ' + JSON.stringify(r.lines ?? warnings),
+    );
+    fs.writeFileSync(path.join(out, name + '.png'), r.png);
   };
-  const render = (name,id,opts={}) => save(name,renderId(layers,id,{size:280,aa:2,kind:'block',...opts}));
+  const render = (name, id, opts = {}) =>
+    save(name, renderId(layers, id, { size: 280, aa: 2, kind: 'block', ...opts }));
   // Fast path after changing only inventory display.gui.
-  const itemViews = id => {
-    for (const size of [16,32,144]) render(id+'-'+size,'frontier:'+id,{kind:'item',size,aa:size===144?2:1});
+  const itemViews = (id) => {
+    for (const size of [16, 32, 144])
+      render(id + '-' + size, 'frontier:' + id, { kind: 'item', size, aa: size === 144 ? 2 : 1 });
   };
-  if (process.argv.length>3) {
-    if(stage==='pilot') process.argv.slice(3).forEach(itemViews);
+  if (process.argv.length > 3) {
+    if (stage === 'pilot') process.argv.slice(3).forEach(itemViews);
     continue;
   }
-  const block = id=>loadModel(layers,'frontier:block/'+id);
-  const piece = (model,x,y,z)=>({model, affine:[1,0,0,x,0,1,0,y,0,0,1,z]});
+  const block = (id) => loadModel(layers, 'frontier:block/' + id);
+  const piece = (model, x, y, z) => ({ model, affine: [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z] });
   const stateModels = {};
-  for (const id of ['factoria_core','market_stall','factoria_frame','factoria_roof']) {
-    const {variants} = JSON.parse(fs.readFileSync(path.join(assets,'blockstates',id+'.json')));
-    const oriented = ['factoria_core','market_stall'].includes(id);
-    assert.equal(Object.keys(variants).length,oriented?8:2);
-    for(const value of [false,true]) {
-      const field = id==='market_stall'?'system':'formed';
-      const asset = id+(value && field==='formed'?'_formed':'');
+  for (const id of ['factoria_core', 'market_stall', 'factoria_frame', 'factoria_roof']) {
+    const { variants } = JSON.parse(fs.readFileSync(path.join(assets, 'blockstates', id + '.json')));
+    const oriented = ['factoria_core', 'market_stall'].includes(id);
+    assert.equal(Object.keys(variants).length, oriented ? 8 : 2);
+    for (const value of [false, true]) {
+      const field = id === 'market_stall' ? 'system' : 'formed';
+      const asset = id + (value && field === 'formed' ? '_formed' : '');
       stateModels[asset] = block(asset);
-      for(const [i,d] of (oriented?directions:['north']).entries()) {
-        const state = (oriented?'facing='+d+',':'')+field+'='+value;
-        const v=variants[state];
-        assert.equal(v.model,'frontier:block/'+asset);
-        assert.equal(v.y??0,i*90);
-        const key = asset+(value && field==='system'?'_system':'');
-        render(key+'-'+d,'frontier:'+id,{state});
-        if(!i) render(key+'-front','frontier:'+id,{state,view:'north'});
+      for (const [i, d] of (oriented ? directions : ['north']).entries()) {
+        const state = (oriented ? 'facing=' + d + ',' : '') + field + '=' + value;
+        const v = variants[state];
+        assert.equal(v.model, 'frontier:block/' + asset);
+        assert.equal(v.y ?? 0, i * 90);
+        const key = asset + (value && field === 'system' ? '_system' : '');
+        render(key + '-' + d, 'frontier:' + id, { state });
+        if (!i) render(key + '-front', 'frontier:' + id, { state, view: 'north' });
       }
     }
   }
-  for(const name of fs.readdirSync(path.join(assets,'models/item')).filter(f=>f.endsWith('.json'))) {
-    itemViews(name.slice(0,-5));
+  for (const name of fs.readdirSync(path.join(assets, 'models/item')).filter((f) => f.endsWith('.json'))) {
+    itemViews(name.slice(0, -5));
   }
   // An oblique study of the generated sprite. Model faces are extruded by one texel
   // for inspection only. The inventory above uses the real item/generated parent.
-  const sprite=loadModel(layers,'frontier:item/market_planner');
-  const tex=loadTexture(layers,sprite.textures.layer0);
-  assert.equal(tex.w,16);
-  const pixels=[];
-  for(let y=0;y<16;y++) for(let x=0;x<16;x++) if(tex.a[y*16+x]) {
-    const faces=Object.fromEntries([...directions,'up','down'].map(d=>[d,{uv:[x,y,x+1,y+1],texture:'#layer0'}]));
-    pixels.push({from:[15-x,15-y,7.5],to:[16-x,16-y,8.5],faces});
-  }
-  const study={...sprite,generated:false,elements:pixels,display:{gui:{rotation:[20,212,0]}}};
-  save('planner-angle',renderModel(layers,[{model:study}],{size:256,aa:2}));
+  const sprite = loadModel(layers, 'frontier:item/market_planner');
+  const tex = loadTexture(layers, sprite.textures.layer0);
+  assert.equal(tex.w, 16);
+  const pixels = [];
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++)
+      if (tex.a[y * 16 + x]) {
+        const faces = Object.fromEntries(
+          [...directions, 'up', 'down'].map((d) => [d, { uv: [x, y, x + 1, y + 1], texture: '#layer0' }]),
+        );
+        pixels.push({ from: [15 - x, 15 - y, 7.5], to: [16 - x, 16 - y, 8.5], faces });
+      }
+  const study = {
+    ...sprite,
+    generated: false,
+    elements: pixels,
+    display: { gui: { rotation: [20, 212, 0] } },
+  };
+  save('planner-angle', renderModel(layers, [{ model: study }], { size: 256, aa: 2 }));
 
-  const structure=[];
-  for(let x=-1;x<=1;x++) for(let z=-1;z<=1;z++) {
-    structure.push(piece(stateModels.factoria_frame_formed,x,-1,z),piece(stateModels.factoria_roof_formed,x,1,z));
-    if(x && z) structure.push(piece(stateModels.factoria_frame_formed,x,0,z));
-  }
-  structure.push(piece(stateModels.factoria_core_formed,0,0,0));
-  assert.equal(structure.length,23);
-  save('assembled',renderModel(layers,structure,{size:432,view:'north',aa:2}));
-  save('axon',renderModel(layers,structure,{size:432,aa:2}));
-  if(stage==='pilot') {
-    for(const id of ['tfc:wood/workbench/oak','tfc:wood/barrel/oak','tfc:wood/planks/oak','tfc:rock/bricks/granite','minecraft:cartography_table','minecraft:barrel'])
-      render(id.split(':')[1].replaceAll('/','_'),id);
-    for(const id of ['tfc:unrefined_paper','tfc:metal/rod/wrought_iron','tfc:metal/saw/wrought_iron'])
-      render(id.split(':')[1].replaceAll('/','_'),id,{kind:'item',size:96,aa:1});
+  const structure = [];
+  for (let x = -1; x <= 1; x++)
+    for (let z = -1; z <= 1; z++) {
+      structure.push(
+        piece(stateModels.factoria_frame_formed, x, -1, z),
+        piece(stateModels.factoria_roof_formed, x, 1, z),
+      );
+      if (x && z) structure.push(piece(stateModels.factoria_frame_formed, x, 0, z));
+    }
+  structure.push(piece(stateModels.factoria_core_formed, 0, 0, 0));
+  assert.equal(structure.length, 23);
+  save('assembled', renderModel(layers, structure, { size: 432, view: 'north', aa: 2 }));
+  save('axon', renderModel(layers, structure, { size: 432, aa: 2 }));
+  if (stage === 'pilot') {
+    const roof = structure.filter((p) => p.affine[7] === 1);
+    save('underside', renderModel(layers, roof, { size: 360, aa: 2, view: 'bottom' }));
+    save('canvas', renderModel(layers, roof, { size: 360, aa: 2, view: 'top' }));
+    const broken = structure
+      .filter((p) => !(p.affine[3] === 0 && p.affine[7] === 1 && p.affine[11] === 0))
+      .map((p) => ({
+        ...p,
+        model:
+          stateModels[
+            p.affine[7] === -1
+              ? 'factoria_frame'
+              : p.affine[7] === 1
+                ? 'factoria_roof'
+                : p.affine[3] || p.affine[11]
+                  ? 'factoria_frame'
+                  : 'factoria_core'
+          ],
+      }));
+    assert.equal(broken.length, 22);
+    save('broken', renderModel(layers, broken, { size: 432, view: 'north', aa: 2 }));
+    save(
+      'floor',
+      renderModel(
+        layers,
+        structure.filter((p) => p.affine[7] !== 1),
+        { size: 432, aa: 2 },
+      ),
+    );
+
+    for (const id of [
+      'tfc:wood/workbench/oak',
+      'tfc:wood/barrel/oak',
+      'tfc:wood/planks/oak',
+      'tfc:rock/bricks/granite',
+      'minecraft:cartography_table',
+      'minecraft:barrel',
+    ])
+      render(id.split(':')[1].replaceAll('/', '_'), id);
+    for (const id of ['tfc:unrefined_paper', 'tfc:metal/rod/wrought_iron', 'tfc:metal/saw/wrought_iron'])
+      render(id.split(':')[1].replaceAll('/', '_'), id, { kind: 'item', size: 96, aa: 1 });
   }
   console.log(stage, '20 states, all inventory models, structure and sprite study rendered');
 }

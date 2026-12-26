@@ -119,7 +119,7 @@ for i,(k,t) in enumerate([('assembled','Фасад  /  23 блока'),('axon','
 label(44,1502,'В центре видна ведомость. С угла её закрывает опора. У каркаса и навеса общие состояния для всего блока, без отдельных моделей угла или кромки.',19,muted)
 sheet.save(out/'states.png')
 
-start(1660, 'Задел и интерфейс', 'Модели без собственной регистрации, развёртки NPC и фон действующего экрана. Подписи обозначают имена файлов.', '03')
+start(1660, 'Задел и интерфейс', 'Модели без собственной регистрации, развёртки NPC и исходный фон экрана. Подписи обозначают имена файлов.', '03')
 label(44, 168, 'Модели без регистрации', 26, ink, True)
 future = ['job_board','payroll_chest','stock_ledger','warehouse_rack','construction_table','market_stall_supplier','market_stall_broker','room_key','courier_route','schematic_order','building_blueprint']
 for i,key in enumerate(future):
@@ -137,12 +137,41 @@ for i,path in enumerate(sorted((assets/'textures/entity').glob('*.png'))):
     preset=(assets.parents[1]/'data/frontier/easy_npc/preset'/(path.stem+'.npc.snbt')).exists()
     label(x,y+88,path.stem,17,teal if preset else muted,preset,True)
 rule(1250)
-im=Image.open(assets/'textures/gui/factoria_core.png').resize((352,380),N)
+im=Image.open(tmp/'frontier-mod/src/main/resources/assets/frontier/textures/gui/factoria_core.png').resize((352,380),N)
 sheet.paste(im,(44,1265))
-label(454,1325,'Окно управления  /  176 × 190',27,ink,True)
+label(454,1325,'Исходный фон c850bddc  /  176 × 190',27,ink,True)
 for i,text in enumerate(['На фоне нарисованы ячейки, хотя окно содержит шесть строк данных и две кнопки.',
                          'Сетка проходит под текстом. Для строк нужна однотонная середина с полями по 10 px.',
                          '«Уровень торговли: 3 (пороги 0/50/200)» занимает примерно 204 px при доступных 156 px.',
-                         'Сокращение строки или перенос потребует отдельного изменения вне трёх пилотов.']):
+                         'См. лист 04. Новый фон и короткая подпись приняты во второй партии.']):
     label(455,1389+i*45,text,21,muted)
 sheet.save(out/'audit.png')
+
+start(1750,'Фактория в сборе', 'Каркас, единый навес и экран управления. Одинаковая камера для трёх фасадов, все 23 части в собранной модели.', '04')
+for i,(k,t,stage) in enumerate([('assembled','База c850bddc','base'),('broken','Новая  /  без центра крыши','pilot'),('assembled','Новая  /  в сборе','pilot'),('axon','Вид с угла','pilot')]):
+    x=231+406*i
+    label(x,179,t,23,teal if i==2 else ink,True,True)
+    pic(x,400,k,384,stage)
+rule(619)
+for i,(k,t) in enumerate([('floor','Разрез по навесу'),('canvas','Полотно сверху'),('underside','Рейки снизу')]):
+    x=202+340*i
+    pic(x,801,k,305)
+    label(x,978,t,21,ink,True,True)
+for i,k in enumerate(['factoria_frame','factoria_roof']):
+    y=711+184*i
+    for j,key in enumerate([k+'-north',k+'_formed-north',k+'-144']):
+        x=1160+j*190
+        pic(x,y,key,156 if j<2 else 120)
+        if i:
+            label(x,978,['До сборки','В сборе','Инвентарь'][j],20,ink,False,True)
+rule(1020)
+label(44,1068,'Экран управления',29,ink,True)
+label(375,1069,'Офлайн-макет по координатам FactoriaCoreScreen  /  шрифт MC 1.21.1  /  кнопки условные',21,muted)
+for i,(k,t) in enumerate([('old','Было  /  строка за рамкой'),('new','С площадью'),('empty','После сброса'),('english','Проверка английского')]):
+    x=[264,696,1084,1472][i]
+    pic(x,1304,'gui-'+k,444 if not i else 380)
+    label(x,1535,t,21,teal if i else red,True,True)
+rule(1582)
+label(44,1631,'Уровень торговли  /  ширина строки уменьшена с 204 до 149 px при поле 156 px. Пороги остались прежними.',23,ink,True)
+label(44,1686,'В макете используются примерные данные. Значения и доступность кнопок определяет игра. Подложка и локализация взяты из ресурсов мода.',20,muted)
+sheet.save(out/'factoria.png')

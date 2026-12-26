@@ -57,7 +57,7 @@ for pos,b in cells.items():
         assert tuple(neighbour) in cells or side in b['faces'], (pos,side)
 print('Stall:',len(boxes),'cuboids, complete exposed faces, 1:1 UV, no overlaps')
 
-for name in ['factoria_core','market_stall']:
+for name in ['factoria_core','market_stall','factoria_frame']:
     gui = read(assets/f'models/item/{name}.json')['display']['gui']
     rx,ry,rz = map(math.radians,gui['rotation'])
     assert rz==0 and not any(gui.get('translation',[]))
