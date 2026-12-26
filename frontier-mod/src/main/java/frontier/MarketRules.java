@@ -8,16 +8,16 @@ public final class MarketRules {
     public static final int STRUCTURE_PARTS = 23;
     public static final int EMPTY_MIDDLE_CELLS = 4;
     public static final int MAX_ACTIVE_NPCS = 6;
-    public static final long LEVEL_2_THRESHOLD = 512L;
-    public static final long LEVEL_3_THRESHOLD = 2048L;
+    public static final long LEVEL_2_THRESHOLD = 50L;
+    public static final long LEVEL_3_THRESHOLD = 200L;
 
     private MarketRules() {}
 
-    /** Уровни торговли пока являются только структурой: учёт оборота заблокирован #1052. */
-    public static int tradeLevel(long turnover) {
-        if (turnover < 0) throw new IllegalArgumentException("Оборот не может быть отрицательным");
-        if (turnover < LEVEL_2_THRESHOLD) return 1;
-        if (turnover < LEVEL_3_THRESHOLD) return 2;
+    /** Уровень торговли по числу завершённых сделок (не монетам); автоучёт заблокирован #1052. */
+    public static int tradeLevel(long completedDeals) {
+        if (completedDeals < 0) throw new IllegalArgumentException("Число завершённых сделок не может быть отрицательным");
+        if (completedDeals < LEVEL_2_THRESHOLD) return 1;
+        if (completedDeals < LEVEL_3_THRESHOLD) return 2;
         return 3;
     }
 }

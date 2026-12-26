@@ -23,11 +23,11 @@ public final class FoundationSelfTest {
 
     private static void testTradeLevels() {
         check(MarketRules.tradeLevel(0) == 1, "уровень 1 при нуле");
-        check(MarketRules.tradeLevel(511) == 1, "уровень 1 до 511");
-        check(MarketRules.tradeLevel(512) == 2, "уровень 2 с 512");
-        check(MarketRules.tradeLevel(2047) == 2, "уровень 2 до 2047");
-        check(MarketRules.tradeLevel(2048) == 3, "уровень 3 с 2048");
-        checkThrows(() -> MarketRules.tradeLevel(-1), IllegalArgumentException.class, "отрицательный оборот");
+        check(MarketRules.tradeLevel(49) == 1, "уровень 1 до 49");
+        check(MarketRules.tradeLevel(50) == 2, "уровень 2 с 50");
+        check(MarketRules.tradeLevel(199) == 2, "уровень 2 до 199");
+        check(MarketRules.tradeLevel(200) == 3, "уровень 3 с 200");
+        checkThrows(() -> MarketRules.tradeLevel(-1), IllegalArgumentException.class, "отрицательное число завершённых сделок");
     }
 
     private static void testGeometry() {

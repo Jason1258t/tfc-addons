@@ -4,7 +4,7 @@
       "shots": ["factoria-formed", "factoria-unformed", "stalls-and-frames"]
     },
     "frontier-first-steps": {
-      "shots": ["factoria-after-restart", "factoria-and-stall"]
+      "shots": ["factoria-after-restart", "factoria-and-stall", "factoria-control-menu", "factoria-control-cleared"]
     }
   },
   "chains": {
@@ -36,7 +36,7 @@
           "kind": "client",
           "world": "restart",
           "scene": "frontier-first-steps",
-          "shots": ["factoria-after-restart", "factoria-and-stall"],
+          "shots": ["factoria-after-restart", "factoria-and-stall", "factoria-control-menu", "factoria-control-cleared"],
           "timeout": 1500
         }
       ]

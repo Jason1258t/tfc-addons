@@ -60,7 +60,8 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return player.level().getBlockState(corePos).getBlock() instanceof FactoriaCoreBlock
-                && player.level().getBlockEntity(corePos) instanceof FactoriaCoreBlockEntity
+                && player.level().getBlockEntity(corePos) instanceof FactoriaCoreBlockEntity core
+                && (!(player instanceof ServerPlayer) || core.canManage(player))
                 && player.canInteractWithBlock(corePos, 8.0);
     }
 

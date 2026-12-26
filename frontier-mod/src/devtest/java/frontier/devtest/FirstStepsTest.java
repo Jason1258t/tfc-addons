@@ -2,6 +2,9 @@ package frontier.devtest;
 
 import com.mojang.authlib.GameProfile;
 import frontier.FactoriaCoreBlockEntity;
+import frontier.FactoriaCoreMenu;
+import frontier.MarketZoneRegistry;
+import frontier.PlannerService;
 import frontier.FactoriaCoreBlockEntity.ActiveNpc;
 import frontier.FormedBlock;
 import frontier.Frontier;
@@ -119,7 +122,49 @@ public final class FirstStepsTest {
         check(core.canManage(player), "установивший ядро игрок — владелец");
         var stranger = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("5e8a1064-b0cc-479e-a538-36e5ac4a0fea"), "Stranger"));
         check(!core.canManage(stranger), "посторонний не управляет ядром");
-        core.setMarketZone(zone(pos));
+        check(core.isFormed(), "23 части сформированы");
+        BlockPos gap = pos.east();
+        level.setBlock(gap, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        check(!core.refresh(), "занятая клетка воздуха ломает форму");
+        level.setBlock(gap, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        check(core.refresh(), "после очистки форма восстановлена");
+        MarketZone zone = zone(pos);
+        BlockPos first = new BlockPos(zone.minX(), zone.y(), zone.minZ());
+        BlockPos last = new BlockPos(zone.maxX(), zone.y(), zone.maxZ());
+        PlannerService.useOnBlock(level, stranger, pos, false);
+        PlannerService.useOnBlock(level, stranger, first, false);
+        PlannerService.useOnBlock(level, stranger, last, false);
+        check(core.marketZone() == null, "посторонний не привязал планировщик");
+        PlannerService.useOnBlock(level, player, pos, false);
+        PlannerService.useOnBlock(level, player, first, false);
+        PlannerService.useOnBlock(level, player, last.above(), false);
+        check(core.marketZone() == null, "углы на разных Y не приняты");
+        PlannerService.useOnBlock(level, player, last, false);
+        check(zone.equals(core.marketZone()) && zone.equals(MarketZoneRegistry.get(level).zoneAt(pos)), "валидная разметка и реестр");
+        PlannerService.useOnBlock(level, stranger, pos, true);
+        check(zone.equals(core.marketZone()), "чужая зона не сброшена");
+        // Отказ в GUI, включая специально вызванный серверный обработчик.
+        stranger.setPos(Vec3.atCenterOf(pos.offset(0, 0, -3)));
+        var deniedMenu = new FactoriaCoreMenu(1, stranger.getInventory(), pos);
+        check(!deniedMenu.clickMenuButton(stranger, FactoriaCoreMenu.ACTION_CLEAR_ZONE), "сервер отклоняет чужую кнопку");
+        player.setPos(Vec3.atCenterOf(pos.offset(0, 0, -3)));
+        var ownerMenu = new FactoriaCoreMenu(2, player.getInventory(), pos);
+        check(ownerMenu.clickMenuButton(player, FactoriaCoreMenu.ACTION_REFRESH), "владелец имеет право проверить сборку");
+        check(ownerMenu.clickMenuButton(player, FactoriaCoreMenu.ACTION_CLEAR_ZONE) && core.marketZone() == null, "владелец может очистить площадь");
+        PlannerService.useOnBlock(level, player, pos, false);
+        PlannerService.useOnBlock(level, player, first, false);
+        PlannerService.useOnBlock(level, player, last, false);
+        check(zone.equals(core.marketZone()), "разметка после сброса работает");
+        BlockPos secondPos = pos.offset(12, 0, 0);
+        // Проверка пересечения реального реестра без присвоения владельца через /setblock.
+        level.setBlock(secondPos, Frontier.FACTORIA_CORE.get().defaultBlockState(), Block.UPDATE_ALL);
+        var second = (FactoriaCoreBlockEntity) level.getBlockEntity(secondPos);
+        check(second.owner() == null, "ядро из setblock без владельца");
+        rejected(() -> MarketZoneRegistry.get(level).claim(secondPos, zone));
+        check(zone.equals(MarketZoneRegistry.get(level).zoneAt(pos)) && MarketZoneRegistry.get(level).zoneAt(secondPos) == null, "пересечение не изменило реестр");
+        level.setBlock(secondPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        PlannerService.clearSession(player.getUUID());
+        PlannerService.clearSession(stranger.getUUID());
         core.setActiveNpcs(List.of(new ActiveNpc(NPC, "trader_supplier", 100, 24000, pos.offset(5, -1, 0))));
         core.setTurnover(37);
         core.setSchedule(48000, 12000);
@@ -170,6 +215,7 @@ public final class FirstStepsTest {
         check(core.activeNpcs().equals(List.of(new ActiveNpc(NPC, "trader_supplier", 100, 24000, pos.offset(5, -1, 0)))), "данные NPC и лавки");
         check(core.turnover() == 37 && core.nextTraderAt() == 48000 && core.nextGuestAt() == 12000, "оборот и расписание");
         check(level.getBlockState(pos).getValue(FormedBlock.FORMED), "сформированность после загрузки");
+        check(zone(pos).equals(MarketZoneRegistry.get(level).zoneAt(pos)), "реестр площади пережил перезапуск");
         check(core.getUpdatePacket() != null && core.getUpdateTag(level.registryAccess()).hasUUID("Owner"), "пакет и начальный тег синхронизации");
     }
 

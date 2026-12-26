@@ -13,7 +13,6 @@ import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
 /** Экран управления ядром фактории; состояния читаются из синхронизированного ядра, действия подтверждает сервер. */
@@ -55,6 +54,15 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
     }
 
     @Override
+    public boolean isPauseScreen() { return false; }
+
+    @Override
+    public void onClose() {
+        if (minecraft != null && minecraft.player != null) minecraft.player.closeContainer();
+        super.onClose();
+    }
+
+    @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
         int left = (width - IMAGE_WIDTH) / 2;
@@ -65,8 +73,8 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         FactoriaCoreBlockEntity core = clientCore();
-        if (refreshButton != null) refreshButton.active = core != null;
-        if (clearZoneButton != null) clearZoneButton.active = core != null && core.marketZone() != null;
+        if (refreshButton != null) refreshButton.active = core != null && menu.accessGranted();
+        if (clearZoneButton != null) clearZoneButton.active = core != null && menu.accessGranted() && core.marketZone() != null;
         super.render(graphics, mouseX, mouseY, partialTick);
         int left = (width - IMAGE_WIDTH) / 2;
         int top = (height - IMAGE_HEIGHT) / 2;
@@ -88,8 +96,7 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
                     left + 10, y, 0x404040);
         }
         y += 12;
-        Player player = minecraft != null ? minecraft.player : null;
-        boolean canManage = menu.accessGranted() || (player != null && core.canManage(player));
+        boolean canManage = menu.accessGranted();
         graphics.drawString(font, Component.translatable(canManage ? "frontier.gui.access.allowed" : "frontier.gui.access.denied"),
                 left + 10, y, canManage ? 0x2E7D32 : 0xB71C1C);
         y += 12;

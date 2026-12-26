@@ -84,6 +84,7 @@ public final class PlannerService {
             return;
         }
         if (core.marketZone() == null) {
+            SESSIONS.remove(player.getUUID());
             message(player, "frontier.planner.no_zone");
             return;
         }

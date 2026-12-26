@@ -1,6 +1,11 @@
 package frontier.devtest;
 
 import frontier.FactoriaCoreBlockEntity;
+import frontier.FactoriaCoreMenu;
+import frontier.client.FactoriaCoreScreen;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -61,6 +66,29 @@ public final class FirstStepsScene {
         });
         scene.until("клиент получил восстановленные данные", 200, () -> initial(clientCore(scene)));
         scene.camera(2, 4.8, 0, 10, 155, 22).shot("factoria-and-stall");
+        // Реальное серверное открытие и сетевой вызов кнопки, не подставной клиентский экран.
+        scene.gui(true).camera(0, 5.2, 0, 3, 0, 10);
+        scene.server("открыть GUI настоящему клиенту", c -> {
+            var core = FirstStepsTest.core(c.level());
+            BlockPos pos = core.getBlockPos();
+            core.setOwnerOnPlacement(c.player()); // Тестовая идентичность только в одноразовой копии мира.
+            c.level().getBlockState(pos).useWithoutItem(c.level(), c.player(),
+                    new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+        });
+        scene.until("штатный экран и серверный доступ", 200, () ->
+                Minecraft.getInstance().screen instanceof FactoriaCoreScreen screen && screen.getMenu().accessGranted());
+        scene.shot("factoria-control-menu");
+        scene.client("послать штатный пакет кнопки сброса", () -> {
+            var mc = Minecraft.getInstance();
+            var screen = (FactoriaCoreScreen) mc.screen;
+            mc.gameMode.handleInventoryButtonClick(screen.getMenu().containerId, FactoriaCoreMenu.ACTION_CLEAR_ZONE);
+        });
+        scene.until("сервер подтвердил очистку площади", 200, () -> clientCore(scene) != null && clientCore(scene).marketZone() == null);
+        scene.shot("factoria-control-cleared");
+        scene.client("закрыть меню", () -> Minecraft.getInstance().screen.onClose());
+        scene.server("проверить итоговое состояние сервера", c -> {
+            scene.check("площадь удалена на сервере", FirstStepsTest.core(c.level()).marketZone() == null);
+        });
         scene.start();
     }
 
