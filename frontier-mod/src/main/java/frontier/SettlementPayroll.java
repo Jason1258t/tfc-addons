@@ -1,0 +1,138 @@
+package frontier;
+import java.util.*;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+import org.jetbrains.annotations.Nullable;
+
+/** Per-resident wage ledger: settled game day, unpaid streak and value. Coins themselves move only in SettlementService. */
+public final class SettlementPayroll extends SavedData {
+    public static final int MAX_CLOSED_PER_TOWN=32;
+    public static final int MAX_ACCOUNTS=SettlementRoster.MAX_TOWNS*(SettlementRoster.MAX_VACANCIES+MAX_CLOSED_PER_TOWN);
+    private static final SavedData.Factory<SettlementPayroll> FACTORY=new SavedData.Factory<>(SettlementPayroll::new,SettlementPayroll::load);
+    public enum Status { OPEN, CLOSED }
+    public enum Reason { NONE, LEFT_UNPAID, NO_HOME, CORE_CHANGED, DISMISSED, DIED, RELEASED }
+    public enum Outcome { PAID, UNPAID, LEAVE, SKIPPED }
+    /** rev: settlement revision of the account; lastPaidRev: revision of its last paid day, which the treasury chunk must prove. */
+    public record Account(UUID npc,long core,long settledDay,int streak,long owed,long paidTotal,long unpaidTotal,long rev,long lastPaidRev,Status status,Reason reason){
+        public Account{if(settledDay<-1||streak<0||owed<0||paidTotal<0||unpaidTotal<0||rev<0||lastPaidRev<0||lastPaidRev>rev||(status==Status.CLOSED&&owed!=0))throw new IllegalArgumentException("payroll account");}
+    }
+    private record Book(long rev,long evidenceFloor,long paidTotal,long writtenOff,boolean held){}
+    /** Open accounts copied into the treasury chunk, so the last debit is stored in the same chunk NBT as the coins. */
+    public record Snapshot(long core,UUID owner,long rev,long paidTotal,List<Account> accounts){}
+
+    private final Map<Long,Book> books=new LinkedHashMap<>();
+    private final Map<UUID,Account> accounts=new LinkedHashMap<>();
+    private boolean quarantined;
+    public SettlementPayroll(){}
+
+    public static SettlementPayroll get(ServerLevel level){return level.getDataStorage().computeIfAbsent(FACTORY,"frontier_settlement_payroll");}
+    public boolean quarantined(){return quarantined;}
+    public @Nullable Account account(UUID npc){return accounts.get(npc);}
+    public List<Account> accounts(long core){List<Account> out=new ArrayList<>();for(Account a:accounts.values())if(a.core==core)out.add(a);return List.copyOf(out);}
+    public boolean held(long core){Book b=books.get(core);return b!=null&&b.held;}
+    public long paidTotal(long core){Book b=books.get(core);return b==null?0:b.paidTotal;}
+    public long writtenOff(long core){Book b=books.get(core);return b==null?0:b.writtenOff;}
+
+    /** The hiring day is already settled: the first wage is due on the next game day. */
+    public void open(long core,UUID npc,long settledDay){
+        mutable();if(accounts.containsKey(npc)||settledDay<-1)throw new IllegalArgumentException("payroll account already exists");book(core);
+        if(accounts.size()>=MAX_ACCOUNTS)throw new IllegalStateException("payroll ledger limit");
+        accounts.put(npc,new Account(npc,core,settledDay,0,0,0,0,0,0,Status.OPEN,Reason.NONE));setDirty();
+    }
+    /** One settlement per game day and resident. paidDue is the value already debited from the treasury for this day. */
+    public Outcome settle(long core,UUID npc,long day,long wage,int maxUnpaid,@Nullable Long paidDue){
+        mutable();Account a=accounts.get(npc);Book b=book(core);
+        if(a==null||a.core!=core||a.status==Status.CLOSED||day<=a.settledDay)return Outcome.SKIPPED;
+        if(wage<=0||maxUnpaid<1||day<0)throw new IllegalArgumentException("payroll policy");
+        long rev=b.rev+1;Account next;Outcome outcome;
+        if(paidDue!=null){
+            if(paidDue!=wage+a.owed)throw new IllegalArgumentException("paid value differs from wage and owed");
+            next=new Account(npc,core,day,0,0,a.paidTotal+paidDue,a.unpaidTotal,rev,rev,Status.OPEN,a.reason);
+            books.put(core,new Book(rev,b.evidenceFloor,b.paidTotal+paidDue,b.writtenOff,b.held));outcome=Outcome.PAID;
+        }else{
+            int streak=a.streak+1;long owed=Math.min(a.owed+wage,wage*(long)maxUnpaid);
+            next=new Account(npc,core,day,streak,owed,a.paidTotal,a.unpaidTotal+wage,rev,a.lastPaidRev,Status.OPEN,streak>=maxUnpaid?Reason.LEFT_UNPAID:a.reason);
+            books.put(core,new Book(rev,b.evidenceFloor,b.paidTotal,b.writtenOff,b.held));outcome=streak>=maxUnpaid?Outcome.LEAVE:Outcome.UNPAID;
+        }
+        accounts.put(npc,next);setDirty();return outcome;
+    }
+    /** Why the resident is leaving; kept when the account closes. */
+    public void reason(long core,UUID npc,Reason reason){
+        mutable();Account a=accounts.get(npc);if(a==null||a.core!=core||a.status==Status.CLOSED||a.reason!=Reason.NONE||reason==Reason.NONE)return;
+        accounts.put(npc,new Account(npc,core,a.settledDay,a.streak,a.owed,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.OPEN,reason));setDirty();
+    }
+    /** Accounts of residents that left the roster are closed; their owed value is written off, never paid or minted. */
+    public int release(long core,Set<UUID> residents){
+        mutable();int closed=0;for(Account a:List.copyOf(accounts.values()))if(a.core==core&&a.status==Status.OPEN&&!residents.contains(a.npc())){close(a,a.reason==Reason.NONE?Reason.RELEASED:a.reason);closed++;}
+        return closed;
+    }
+    /** A rebound treasury chest cannot prove earlier debits: revisions up to now stay accepted as recorded. */
+    public void rebind(long core){mutable();Book b=book(core);books.put(core,new Book(b.rev,b.rev,b.paidTotal,b.writtenOff,b.held));setDirty();}
+    public void hold(long core){mutable();Book b=book(core);books.put(core,new Book(b.rev,b.evidenceFloor,b.paidTotal,b.writtenOff,true));setDirty();}
+    public boolean resolve(long core){
+        mutable();Book b=books.get(core);if(b==null||!b.held)return false;
+        books.put(core,new Book(b.rev,b.rev,b.paidTotal,b.writtenOff,false));setDirty();return true;
+    }
+    public Snapshot snapshot(long core,UUID owner){Book b=peek(core);List<Account> open=new ArrayList<>();for(Account a:accounts.values())if(a.core==core&&a.status==Status.OPEN)open.add(a);return new Snapshot(core,owner,b.rev,b.paidTotal,List.copyOf(open));}
+    /** The chunk copy is written together with the coins: it completes a stale ledger and disproves a debit the chest never kept. */
+    public void merge(Snapshot snapshot){
+        mutable();Book b=peek(snapshot.core());Map<UUID,Account> proven=new HashMap<>();for(Account a:snapshot.accounts)if(a.core==snapshot.core)proven.put(a.npc,a);
+        boolean changed=snapshot.rev>b.rev;if(changed)books.put(snapshot.core(),new Book(snapshot.rev,b.evidenceFloor,b.paidTotal,b.writtenOff,b.held));
+        long provenRev=Math.max(snapshot.rev,b.evidenceFloor);Set<UUID> seen=new HashSet<>();
+        for(Account a:List.copyOf(accounts.values())){
+            if(a.core!=snapshot.core()||!seen.add(a.npc()))continue;Account fromChunk=proven.get(a.npc());
+            if(fromChunk!=null&&fromChunk.rev()>a.rev()&&a.status()==Status.OPEN){accounts.put(a.npc(),fromChunk);changed=true;continue;}
+            // Absent from a later copy means it had already left: its earlier debit is proven by that revision.
+            if(a.lastPaidRev()>(fromChunk!=null?fromChunk.rev():provenRev)){if(fromChunk!=null)accounts.put(a.npc(),fromChunk);else accounts.remove(a.npc());changed=true;}
+        }
+        for(Account a:snapshot.accounts)if(a.core==snapshot.core()&&seen.add(a.npc())&&!accounts.containsKey(a.npc())){accounts.put(a.npc(),a);changed=true;}
+        Book now=peek(snapshot.core());if(changed&&now.paidTotal!=snapshot.paidTotal)books.put(snapshot.core(),new Book(now.rev,now.evidenceFloor,snapshot.paidTotal,now.writtenOff,now.held));
+        setDirty();
+    }
+
+    private void close(Account a,Reason reason){
+        Book b=book(a.core);Account closed=new Account(a.npc(),a.core,a.settledDay,a.streak,0,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.CLOSED,reason);
+        accounts.put(a.npc(),closed);books.put(a.core(),new Book(b.rev,b.evidenceFloor,b.paidTotal,b.writtenOff+a.owed,b.held));
+        List<Account> history=new ArrayList<>();for(Account x:accounts.values())if(x.core==a.core&&x.status==Status.CLOSED)history.add(x);
+        if(history.size()>MAX_CLOSED_PER_TOWN)accounts.remove(history.getFirst().npc());
+        setDirty();
+    }
+    private Book peek(long core){Book b=books.get(core);return b==null?new Book(0,0,0,0,false):b;}
+    private Book book(long core){Book b=books.get(core);if(b==null){if(books.size()>=SettlementRoster.MAX_TOWNS)throw new IllegalStateException("payroll town limit");b=new Book(0,0,0,0,false);books.put(core,b);}return b;}
+    private void mutable(){if(quarantined)throw new IllegalStateException("payroll ledger quarantined");}
+
+    @Override public CompoundTag save(CompoundTag root,HolderLookup.Provider lookup){
+        root.putBoolean("Quarantined",quarantined);ListTag bs=new ListTag();
+        books.forEach((core,b)->{CompoundTag n=new CompoundTag();n.putLong("Core",core);n.putLong("Rev",b.rev);n.putLong("Floor",b.evidenceFloor);n.putLong("Paid",b.paidTotal);n.putLong("WrittenOff",b.writtenOff);n.putBoolean("Held",b.held);bs.add(n);});
+        root.put("Books",bs);ListTag as=new ListTag();for(Account a:accounts.values())as.add(write(a));root.put("Accounts",as);return root;
+    }
+    public CompoundTag writeSnapshot(Snapshot s){CompoundTag n=new CompoundTag();n.putLong("Core",s.core);n.putUUID("Owner",s.owner);n.putLong("Rev",s.rev);n.putLong("Paid",s.paidTotal);ListTag as=new ListTag();for(Account a:s.accounts)as.add(write(a));n.put("Accounts",as);return n;}
+    private static CompoundTag write(Account a){CompoundTag n=new CompoundTag();n.putUUID("Npc",a.npc);n.putLong("Core",a.core);n.putLong("Day",a.settledDay);n.putInt("Streak",a.streak);n.putLong("Owed",a.owed);n.putLong("Paid",a.paidTotal);n.putLong("Unpaid",a.unpaidTotal);n.putLong("Rev",a.rev);n.putLong("LastPaidRev",a.lastPaidRev);n.putString("Status",a.status.name());n.putString("Reason",a.reason.name());return n;}
+    private static Account readAccount(CompoundTag n){
+        if(!n.hasUUID("Npc")||!n.contains("Core",Tag.TAG_LONG)||!n.contains("Day",Tag.TAG_LONG)||!n.contains("Streak",Tag.TAG_INT)||!n.contains("Owed",Tag.TAG_LONG)||!n.contains("Paid",Tag.TAG_LONG)||!n.contains("Unpaid",Tag.TAG_LONG)||!n.contains("Rev",Tag.TAG_LONG)||!n.contains("LastPaidRev",Tag.TAG_LONG)||!n.contains("Status",Tag.TAG_STRING)||!n.contains("Reason",Tag.TAG_STRING))throw new IllegalArgumentException("payroll account record");
+        return new Account(n.getUUID("Npc"),n.getLong("Core"),n.getLong("Day"),n.getInt("Streak"),n.getLong("Owed"),n.getLong("Paid"),n.getLong("Unpaid"),n.getLong("Rev"),n.getLong("LastPaidRev"),Status.valueOf(n.getString("Status")),Reason.valueOf(n.getString("Reason")));
+    }
+    public static Snapshot readSnapshot(CompoundTag n){
+        if(!n.contains("Core",Tag.TAG_LONG)||!n.hasUUID("Owner")||!n.contains("Rev",Tag.TAG_LONG)||!n.contains("Paid",Tag.TAG_LONG))throw new IllegalArgumentException("payroll snapshot");
+        long core=n.getLong("Core"),rev=n.getLong("Rev");if(rev<0||n.getLong("Paid")<0)throw new IllegalArgumentException("payroll snapshot");
+        ListTag as=n.getList("Accounts",Tag.TAG_COMPOUND);if(as.size()>SettlementRoster.MAX_VACANCIES)throw new IllegalArgumentException("payroll snapshot size");
+        List<Account> accounts=new ArrayList<>();Set<UUID> seen=new HashSet<>();
+        for(int i=0;i<as.size();i++){Account a=readAccount(as.getCompound(i));if(a.core!=core||a.status()!=Status.OPEN||a.rev()>rev||!seen.add(a.npc()))throw new IllegalArgumentException("payroll snapshot account");accounts.add(a);}
+        return new Snapshot(core,n.getUUID("Owner"),rev,n.getLong("Paid"),List.copyOf(accounts));
+    }
+    public static SettlementPayroll load(CompoundTag root,HolderLookup.Provider lookup){
+        var out=new SettlementPayroll();boolean bad=root.getBoolean("Quarantined");var bs=root.getList("Books",Tag.TAG_COMPOUND);var as=root.getList("Accounts",Tag.TAG_COMPOUND);
+        if(bs.size()>SettlementRoster.MAX_TOWNS||as.size()>MAX_ACCOUNTS)bad=true;
+        try{
+            for(int i=0;i<Math.min(bs.size(),SettlementRoster.MAX_TOWNS);i++){var n=bs.getCompound(i);if(!n.contains("Core",Tag.TAG_LONG)||!n.contains("Rev",Tag.TAG_LONG)||!n.contains("Floor",Tag.TAG_LONG)||!n.contains("Paid",Tag.TAG_LONG)||!n.contains("WrittenOff",Tag.TAG_LONG))throw new IllegalArgumentException("payroll book record");
+                long core=n.getLong("Core"),rev=n.getLong("Rev"),floor=n.getLong("Floor");if(out.books.containsKey(core)||rev<0||floor<0||floor>rev||n.getLong("Paid")<0||n.getLong("WrittenOff")<0)throw new IllegalArgumentException("payroll book values");
+                out.books.put(core,new Book(rev,floor,n.getLong("Paid"),n.getLong("WrittenOff"),n.getBoolean("Held")));}
+            for(int i=0;i<Math.min(as.size(),MAX_ACCOUNTS);i++){Account a=readAccount(as.getCompound(i));if(out.accounts.containsKey(a.npc())||!out.books.containsKey(a.core)||a.rev()>out.books.get(a.core).rev)throw new IllegalArgumentException("payroll account values");out.accounts.put(a.npc(),a);}
+        }catch(RuntimeException malformed){bad=true;}
+        out.quarantined=bad;out.setDirty(false);return out;
+    }
+}

@@ -8,6 +8,7 @@
     },
     "frontier-routine-acceptance": { "shots": ["resident-night-return"] },
     "frontier-settlement-acceptance": { "shots": ["actual-hired-resident", "settlement-released"] },
+    "frontier-applicant-attraction": { "shots": ["automatic-applicant"] },
     "frontier-catalog-acceptance": { "shots": ["tier-zero-market", "new-tier-two-market"] },
     "frontier-assets": {
       "shots": [
@@ -171,6 +172,59 @@
           ],
           "expect": [
             "FRONTIER ECONOMY RESTART PASS"
+          ],
+          "failOn": [
+            "ASSERTFAIL"
+          ],
+          "timeout": 1500
+        }
+      ]
+    },
+    "frontier-settlement-payroll": {
+      "note": "Settlement payroll: real hired residents and treasury chest, TFC calendar days through the real tick, unpaid debt, leaving, death, dismissal, saved world restart (no network client claim)",
+      "steps": [
+        {
+          "name": "seed",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "cmd": [
+            "frontiertest build",
+            "frontierpayroll seed",
+            "sleep 10",
+            "frontierpayroll day1",
+            "sleep 10",
+            "frontierpayroll day2",
+            "sleep 10",
+            "frontierpayroll day3",
+            "sleep 10",
+            "frontierpayroll day4",
+            "sleep 10",
+            "frontierpayroll final"
+          ],
+          "expect": [
+            "FRONTIER FIRST STEPS PASS",
+            "FRONTIER PAYROLL SEED PASS"
+          ],
+          "failOn": [
+            "ASSERTFAIL"
+          ],
+          "save": true,
+          "timeout": 1800
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "seed",
+          "cmd": [
+            "sleep 15",
+            "frontierpayroll restart",
+            "sleep 10",
+            "frontierpayroll restart2",
+            "sleep 10",
+            "frontierpayroll restart3"
+          ],
+          "expect": [
+            "FRONTIER PAYROLL RESTART PASS"
           ],
           "failOn": [
             "ASSERTFAIL"

@@ -56,5 +56,8 @@
   "frontier.market.manual.no_player": "A player must be within 64 blocks of the core",
   "frontier.market.manual.limit": "The active market visitor limit has been reached",
   "frontier.market.manual.no_site": "No free suitable stall cell is available in the market zone",
-  "frontier.market.manual.spawn_failed": "Could not call the trader: check the Easy NPC preset"
+  "frontier.market.manual.spawn_failed": "Could not call the trader: check the Easy NPC preset",
+  "frontier.payroll.paid": "Resident %s was paid %s spur from the treasury",
+  "frontier.payroll.unpaid": "Resident %s could not be paid: the treasury lacks the exact coins; owed %s spur",
+  "frontier.payroll.left": "Resident %s left after unpaid days; owed %s spur written off"
 }
