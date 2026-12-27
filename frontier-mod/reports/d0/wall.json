@@ -1,0 +1,52 @@
+{
+  "stage": "I",
+  "degrees": 0,
+  "rules": {
+    "slots": {
+      "sides": "tfc:wood/planks/maple",
+      "floor/tfc:wood/planks/oak": "tfc:wood/planks/oak",
+      "roof/tfc:wood/planks/oak": "tfc:wood/planks/oak"
+    },
+    "sources": {},
+    "preferred": {},
+    "mix": []
+  },
+  "stock": {
+    "frontier:factoria_core": 1,
+    "minecraft:cyan_wool": 3,
+    "minecraft:white_wool": 2,
+    "tfc:rock/cobble/dacite": 34,
+    "tfc:wood/chest/oak": 2,
+    "tfc:wood/door/oak": 2,
+    "tfc:wood/log/oak": 44,
+    "tfc:wood/planks/oak": 36,
+    "tfc:wood/planks/oak_stairs": 28,
+    "tfc:wood/planks/birch": 12,
+    "tfc:wood/planks/maple": 4
+  },
+  "built": [],
+  "sections": {
+    "sides": [
+      {
+        "x": 0,
+        "y": 2,
+        "z": -4
+      },
+      {
+        "x": 0,
+        "y": 2,
+        "z": -2
+      },
+      {
+        "x": 6,
+        "y": 2,
+        "z": -4
+      },
+      {
+        "x": 6,
+        "y": 2,
+        "z": -2
+      }
+    ]
+  }
+}

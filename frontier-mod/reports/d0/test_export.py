@@ -51,3 +51,34 @@ with tempfile.TemporaryDirectory() as work:
     assert sum(p['keep'] for p in plan['layout'])==170 and sum(plan['bill'].values())==398
     assert run(request,out,approval)==approval
     print('PASS local I -> II only 398 new',approval)
+
+    # The wall in B/I has exactly sixteen planks. Exercise the player's adapter across JVM restarts.
+    request=json.loads((here/'wall.json').read_text())
+    maple='tfc:wood/planks/maple'
+    birch='tfc:wood/planks/birch'
+    approval=run(request,out)
+    assert run(request,out,approval)==approval
+    full=json.loads((out/(approval+'.json')).read_text())
+    assert full['bill']==request['stock']
+    accent=[p for p in full['layout'] if p['cell']['slot']=='sides']
+    assert len(accent)==4 and all(p['state']['id']==maple for p in accent)
+    assert sum(p['state']['id']==birch and p['cell']['role']=='wall' for p in full['layout'])==12
+    request['built']=[dict(pos=p['cell']['pos'],state=p['state']) for p in accent[:3]]
+    request['stock'][maple]=1
+    approval=run(request,out)
+    assert run(request,out,approval)==approval
+    rest=json.loads((out/(approval+'.json')).read_text())
+    assert rest['bill']==request['stock'] and sum(p['keep'] for p in rest['layout'])==3
+    print('PASS I wall 12 birch + 4 maple, 3 kept + 1 new')
+    del request['rules']['slots']['sides']
+    request['stock'][maple]=0
+    request['stock'][birch]=13
+    locked=run(request,out)
+    run(request,out,locked,False)
+    assert json.loads((out/(locked+'.json')).read_text())['bill'][maple]==1
+    request['rules']['mix']=['sides']
+    mixed=run(request,out)
+    assert run(request,out,mixed)==mixed
+    mix=json.loads((out/(mixed+'.json')).read_text())
+    assert mix['bill'][birch]==13 and maple not in mix['bill']
+    print('PASS I wall lock after reload, extra birch used only with mix consent')

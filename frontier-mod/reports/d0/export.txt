@@ -4,3 +4,5 @@ PASS accent 3e996ea4341027cf65362f1acf7b86059ad110172a4127c40ac8ed4621796c57
 PASS stale approval
 PASS strict deficit
 PASS local I -> II only 398 new a60f2f87e890c95a578660f6c7fc2297681e6a3021536f8c54a74b2faea2fa6e
+PASS I wall 12 birch + 4 maple, 3 kept + 1 new
+PASS I wall lock after reload, extra birch used only with mix consent
