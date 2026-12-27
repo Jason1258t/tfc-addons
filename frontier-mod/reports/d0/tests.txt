@@ -35,3 +35,5 @@ PASS turn 3 170/168
 PASS turn 3 state
 PASS turn 3 preserve 170
 PASS bad axis 3
+PASS 47 groups, 768 concrete choices
+PASS 1680 automatic I plans (20 woods x 21 rocks x 4 rotations)

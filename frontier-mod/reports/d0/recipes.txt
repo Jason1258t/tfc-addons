@@ -1,0 +1,10 @@
+• tfc:crafting/wood/planks/oak_stairs [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/rock/cobble/dacite [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/chest/oak [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/door/oak [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/rod/wrought_iron [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:barrel/cyan_wool [tfc:barrel_sealed] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:loom/white_wool [tfc:loom] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/planks/maple_stairs [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/rock/cobble/andesite [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/lumber/oak_from_logs [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9

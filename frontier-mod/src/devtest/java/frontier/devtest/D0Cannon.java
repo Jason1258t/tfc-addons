@@ -31,7 +31,7 @@ import static frontier.materials.BlockPalette.*;
 @EventBusSubscriber(modid="frontier_devtest",value=Dist.CLIENT)
 public final class D0Cannon {
     private static final List<Rig> rigs = new ArrayList<>();
-    private static volatile boolean done;
+    private static volatile boolean done=true;
     private static final String CREATE = "com.simibubi.create.";
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
@@ -45,12 +45,24 @@ public final class D0Cannon {
             StandCalendar.set(c.level(),6000);
             c.level().setWeatherParameters(12000,0,false,false);
             var matrix = load(c.level());
-            for (var group : D0Project.read("/data/frontier/materials/matrix.json",Group[].class)) {
+            Group[] groups;
+            try (var reader = c.server().getResourceManager().openAsReader(ResourceLocation.parse("frontier:materials/matrix.json"))) {
+                groups = new Gson().fromJson(reader,Group[].class);
+            } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+            for (var group : groups) {
                 var missing = group.ids().stream().filter(id -> !member(group.tag(),id)).toList();
                 scene.note("D0 registry "+group.shape()+" count="+group.ids().size()+" excluded="+missing);
             }
             for (var p : BlockPos.betweenClosed(c.at(-17,29,-12),c.at(17,29,10)))
                 c.set(p.immutable(),Blocks.SMOOTH_STONE.defaultBlockState());
+            for (String id : List.of("frontier:market_planner","frontier:factoria_core","frontier:factoria_frame",
+                    "tfc:anvil/metal/rod/wrought_iron","tfc:loom/white_wool","tfc:barrel/cyan_wool",
+                    "tfc:crafting/rock/cobble/dacite","tfc:crafting/rock/cobble/andesite",
+                    "tfc:crafting/wood/lumber/oak_from_logs","tfc:crafting/wood/planks/oak","tfc:crafting/wood/planks/oak_stairs",
+                    "tfc:crafting/wood/door/oak","tfc:crafting/wood/chest/oak",
+                    "tfc:crafting/wood/lumber/maple_from_logs","tfc:crafting/wood/planks/maple","tfc:crafting/wood/planks/maple_stairs",
+                    "tfc:crafting/wood/door/maple","tfc:crafting/wood/chest/maple"))
+                scene.note("D0 recipe "+id+" present="+c.level().getRecipeManager().byKey(ResourceLocation.parse(id)).isPresent());
             for (int i=0;i<3;i++) {
                 try { rigs.add(new Rig(scene,c,matrix,i)); }
                 catch (Exception e) { e.printStackTrace(); scene.check("D0 setup "+i+" "+e,false); }
