@@ -70,7 +70,13 @@ MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain
 
 ```
 for build in *-mod/build.gradle; do
-  (cd "$(dirname "$build")" && MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain) || exit 1
+  (
+    cd "$(dirname "$build")" || exit 1
+    if [ -f libs.sh ]; then
+      MODS=~/.cache/tfc-plans/pack/mods bash ./libs.sh || exit 1
+    fi
+    ./gradlew build --console=plain
+  ) || exit 1
 done
 ```
 
