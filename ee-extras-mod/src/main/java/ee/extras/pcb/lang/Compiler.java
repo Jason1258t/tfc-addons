@@ -272,12 +272,12 @@ public final class Compiler {
     }
 
     private void compileIf(If iff) throws CompilerError {
+        List<Integer> endJumps = new ArrayList<>();
         compileExpr(iff.condition);
         int jumpFalse = emitPlaceholder(Opcode.JZ, iff.condition.line);
         for (Stmt s : iff.thenBranch) compileStmt(s);
-        int jumpEnd = -1;
         if (!iff.elifBranches.isEmpty() || !iff.elseBranch.isEmpty()) {
-            jumpEnd = emitPlaceholder(Opcode.JMP, iff.line);
+            endJumps.add(emitPlaceholder(Opcode.JMP, iff.line));
         }
         patch(jumpFalse, Opcode.JZ, out.instructions.size());
         for (int i = 0; i < iff.elifBranches.size(); i++) {
@@ -285,20 +285,17 @@ public final class Compiler {
             compileExpr(eb.condition);
             int ejf = emitPlaceholder(Opcode.JZ, eb.condition.line);
             for (Stmt s : eb.body) compileStmt(s);
-            int ej = -1;
             if (i + 1 < iff.elifBranches.size() || !iff.elseBranch.isEmpty()) {
-                ej = emitPlaceholder(Opcode.JMP, iff.line);
+                endJumps.add(emitPlaceholder(Opcode.JMP, iff.line));
             }
             patch(ejf, Opcode.JZ, out.instructions.size());
-            if (ej >= 0) {
-                patch(ej, Opcode.JMP, out.instructions.size());
-            }
         }
         if (!iff.elseBranch.isEmpty()) {
             for (Stmt s : iff.elseBranch) compileStmt(s);
         }
-        if (jumpEnd >= 0) {
-            patch(jumpEnd, Opcode.JMP, out.instructions.size());
+        int end = out.instructions.size();
+        for (int idx : endJumps) {
+            patch(idx, Opcode.JMP, end);
         }
     }
 

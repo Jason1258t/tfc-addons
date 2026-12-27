@@ -118,3 +118,12 @@ def pcbSensorKindCheck = tasks.register('pcbSensorKindCheck', JavaExec) {
     mainClass = 'ee.extras.pcb.PcbSensorKindCheck'
 }
 tasks.named('check') { dependsOn pcbSensorKindCheck }
+
+// Переходы if/elif/else компилятора проверяются исполнением байткода без запуска мира.
+def pcbCompilerIfCheck = tasks.register('pcbCompilerIfCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.lang.CompilerIfCheck'
+}
+tasks.named('check') { dependsOn pcbCompilerIfCheck }
