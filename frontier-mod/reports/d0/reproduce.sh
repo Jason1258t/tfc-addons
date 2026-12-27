@@ -8,7 +8,7 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 export PATH="$JAVA_HOME/bin:$PATH"
 export TFC_PLATFORM_JAR="$A/build/moddev/artifacts/neoforge-21.1.251.jar"
 case "${1:-}" in
-  print|gallery)
+  print|gallery|routes)
     J="$T/.cache/mcp/candidates"
     O="$A/build/d0-overlay"
     mkdir -p "$O/mods"
@@ -24,5 +24,5 @@ case "${1:-}" in
     cd "$T"
     node scripts/mcp-call.mjs tfc-pack addon_stand "{\"job\":\"$2\",\"timeout\":2500}" --timeout 2600
     ;;
-  *) echo "Use print, gallery or judge JOB"; exit 1;;
+  *) echo "Use print, gallery, routes or judge JOB"; exit 1;;
 esac

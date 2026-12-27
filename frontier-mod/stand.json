@@ -2,6 +2,7 @@
   "scenes": {
     "frontier-d0-gallery": {"shots": ["i-market","i-yard","i-top","i-counter","i-roof","i-snow","i-snow-roof","i-thaw","ii-market","ii-yard","ii-top","ii-counter","ii-roof","ii-snow","ii-snow-roof","ii-thaw","iii-market","iii-yard","iii-top","iii-counter","iii-roof","iii-snow","iii-snow-roof","iii-thaw","broken","repaired"]},
     "frontier-d0-print": {"shots": ["running", "reference", "local", "pair"]},
+    "frontier-d0-routes": {"shots": ["yard"]},
     "frontier-pavilion": {
       "shots": ["snow", "facade", "pavilion", "canopy", "disassembled", "reassembled"]
     },
