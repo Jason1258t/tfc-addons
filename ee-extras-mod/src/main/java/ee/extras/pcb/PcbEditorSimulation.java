@@ -27,6 +27,9 @@ final class PcbEditorSimulation {
                     case RESISTOR -> sim.addElement(base + ":R " + a + " " + b + " " + part.ohms());
                     case TRACE -> sim.addElement(base + ":R " + a + " " + b + " 0.01");
                     case LAMP -> sim.addElement(base + ":R " + a + " " + b + " " + PcbCircuitDevice.indicatorResistance(part.ohms()));
+                    case DIODE -> addDiode(sim, base, a, b, 0.01, ordinal);
+                    // Только одиночный светодиод; LED_PANEL/LED_STRIP/SEVEN_SEGMENT/L3_STRIP не подменяем.
+                    case LED -> addDiode(sim, base, a, b, PcbCircuitDevice.indicatorResistance(part.ohms()), ordinal);
                     case CAPACITOR -> sim.addElement(base + ":C " + a + " " + b + " " + (part.ohms() / 1000.0));
                     case BUTTON -> {
                         sim.addElement(base + ":R " + a + " " + b + " " + part.ohms());
@@ -47,6 +50,15 @@ final class PcbEditorSimulation {
             sim.cleanup();
             throw error;
         }
+    }
+
+    private static void addDiode(PcbSimSession sim, String base, String anode, String cathode, double sense, int ordinal) {
+        // Как в PcbCircuitDevice: анод -> DiodeProperties -> ветвь -> sense/балласт -> катод.
+        String branch = "bd" + ordinal;
+        String diode = base + "_d", senseResistor = base + "_s";
+        sim.addElement(diode + ":D " + anode + " " + branch);
+        sim.addElement(senseResistor + ":R " + branch + " " + cathode + " " + sense);
+        sim.addSeriesGroup(base, anode, cathode, senseResistor, diode, senseResistor);
     }
 
     private static String name(int node) { return node < 4 ? "t" + node : "n" + node; }

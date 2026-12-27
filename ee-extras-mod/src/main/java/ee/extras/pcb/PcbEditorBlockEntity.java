@@ -234,23 +234,20 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
                 ? PcbAssembly.RECOVERED : PcbAssembly.NO_RECOVERY;
     }
 
-    /** Сохранить выделение участка в библиотеке под именем. Проверка имени и дубля. */
+    /** Сохранить выделение участка в библиотеке под именем. Проверка имени, дубля, записи и границ. */
     public boolean saveLibraryEntry(String name, CompoundTag entryTopology, int first, int last) {
         if (!validLibraryName(name)) return false;
         if (library.containsKey(name)) return false;
-        CompoundTag copy = entryTopology.copy();
-        copy.putInt("Version", PcbTopology.VERSION);
-        copy.putInt("Level", Math.max(1, Math.min(PcbTopology.MAX_LAYERS, PcbTopology.level(copy))));
-        copy.putInt(LIBRARY_FIRST, first);
-        copy.putInt(LIBRARY_LAST, last);
-        library.put(name, new LibraryEntry(copy, first, last));
+        if (!validLibraryEntry(entryTopology, first, last)) return false;
+        library.put(name, new LibraryEntry(entryTopology.copy(), first, last));
         sync();
         return true;
     }
 
     /** Получить запись библиотеки по имени, или null если нет записи. */
     public LibraryEntry loadLibraryEntry(String name) {
-        return library.get(name);
+        LibraryEntry entry = library.get(name);
+        return entry == null ? null : new LibraryEntry(entry.topology().copy(), entry.first(), entry.last());
     }
 
     /** Удалить запись библиотеки по имени. */
@@ -271,9 +268,62 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
         return loadLibraryEntry(name);
     }
 
-    private boolean validLibraryName(String name) {
+    private static boolean validLibraryName(String name) {
         if (name == null || name.isEmpty() || name.length() > LIBRARY_MAX_NAME) return false;
         return name.codePoints().noneMatch(Character::isISOControl);
+    }
+
+    private static boolean validLibraryEntry(CompoundTag entryTopology, int first, int last) {
+        if (entryTopology == null || entryTopology.isEmpty()) return false;
+        if (entryTopology.getInt("Version") != PcbTopology.VERSION) return false;
+        if (entryTopology.contains("Level") && (!entryTopology.contains("Level", net.minecraft.nbt.Tag.TAG_INT)
+                || entryTopology.getInt("Level") < 1 || entryTopology.getInt("Level") > PcbTopology.MAX_LAYERS)) return false;
+        if (entryTopology.getByteArray("Cells").length < PcbTopology.level(entryTopology) * PcbTopology.CELLS) return false;
+        if (!PcbRegion.selection(entryTopology, first, last)) return false;
+        return PcbParameters.valid(entryTopology) && PcbFootprint.validate(entryTopology);
+    }
+
+    /** Чистый NBT-кодек библиотеки, используемый saveAdditional/loadAdditional без игрового мира. */
+    static ListTag saveLibraryNbt(Map<String, LibraryEntry> library) {
+        ListTag list = new ListTag();
+        for (Map.Entry<String, LibraryEntry> entry : library.entrySet()) {
+            CompoundTag compound = new CompoundTag();
+            compound.putString(LIBRARY_NAME, entry.getKey());
+            compound.put(LIBRARY_TOPOLOGY, entry.getValue().topology().copy());
+            compound.putInt(LIBRARY_FIRST, entry.getValue().first());
+            compound.putInt(LIBRARY_LAST, entry.getValue().last());
+            list.add(compound);
+        }
+        return list;
+    }
+
+    /** Загрузка с проверкой записи и границ; при дублях остаётся первый валидный. */
+    static void loadLibraryNbt(CompoundTag tag, Map<String, LibraryEntry> library) {
+        library.clear();
+        if (!tag.contains(LIBRARY_KEY, net.minecraft.nbt.Tag.TAG_LIST)) return;
+        ListTag list = tag.getList(LIBRARY_KEY, net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag entry = list.getCompound(i);
+            if (!entry.contains(LIBRARY_NAME, net.minecraft.nbt.Tag.TAG_STRING)
+                    || !entry.contains(LIBRARY_TOPOLOGY, net.minecraft.nbt.Tag.TAG_COMPOUND)
+                    || !entry.contains(LIBRARY_FIRST, net.minecraft.nbt.Tag.TAG_INT)
+                    || !entry.contains(LIBRARY_LAST, net.minecraft.nbt.Tag.TAG_INT)) continue;
+            String name = entry.getString(LIBRARY_NAME);
+            if (!validLibraryName(name) || library.containsKey(name)) continue;
+            CompoundTag entryTopology = entry.getCompound(LIBRARY_TOPOLOGY);
+            int first = entry.getInt(LIBRARY_FIRST);
+            int last = entry.getInt(LIBRARY_LAST);
+            if (!validLibraryEntry(entryTopology, first, last)) continue;
+            library.put(name, new LibraryEntry(entryTopology.copy(), first, last));
+        }
+    }
+
+    ListTag saveLibraryNbt() {
+        return saveLibraryNbt(library);
+    }
+
+    void loadLibraryNbt(CompoundTag tag) {
+        loadLibraryNbt(tag, library);
     }
 
     void replaceTopology(CompoundTag snapshot) {
@@ -310,18 +360,7 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         topology = PcbTopology.normalize(tag.getCompound("Topology"), 1);
-        library.clear();
-        if (tag.contains(LIBRARY_KEY, net.minecraft.nbt.Tag.TAG_LIST)) {
-            ListTag list = tag.getList(LIBRARY_KEY, net.minecraft.nbt.Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                CompoundTag entry = list.getCompound(i);
-                String name = entry.getString(LIBRARY_NAME);
-                CompoundTag entryTopology = entry.getCompound(LIBRARY_TOPOLOGY);
-                int first = entry.getInt(LIBRARY_FIRST);
-                int last = entry.getInt(LIBRARY_LAST);
-                if (!name.isEmpty() && !entryTopology.isEmpty()) library.put(name, new LibraryEntry(entryTopology, first, last));
-            }
-        }
+        loadLibraryNbt(tag);
         items.removeListener(this);
         items.clearContent();
         if (tag.contains("Items")) items.fromTag(tag.getList("Items", net.minecraft.nbt.Tag.TAG_COMPOUND), registries);
@@ -333,16 +372,7 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
         super.saveAdditional(tag, registries);
         tag.put("Topology", topology.copy());
         tag.put("Items", items.createTag(registries));
-        ListTag list = new ListTag();
-        for (Map.Entry<String, LibraryEntry> entry : library.entrySet()) {
-            CompoundTag compound = new CompoundTag();
-            compound.putString(LIBRARY_NAME, entry.getKey());
-            compound.put(LIBRARY_TOPOLOGY, entry.getValue().topology().copy());
-            compound.putInt(LIBRARY_FIRST, entry.getValue().first());
-            compound.putInt(LIBRARY_LAST, entry.getValue().last());
-            list.add(compound);
-        }
-        tag.put(LIBRARY_KEY, list);
+        tag.put(LIBRARY_KEY, saveLibraryNbt());
     }
 
     @Override

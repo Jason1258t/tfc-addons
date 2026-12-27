@@ -273,7 +273,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         libraryName.setVisible(false);
         simProbeInput = new net.minecraft.client.gui.components.EditBox(font, 0, 0, 150, 18, Component.literal("Пробник"));
         simProbeInput.setMaxLength(64);
-        simProbeInput.setHint(Component.literal("V(узел) · U(элемент) · I(элемент) · E"));
+        simProbeInput.setHint(Component.literal("V(узел) · U(элемент) · I(элемент) · P(элемент) · E"));
         simProbeInput.setResponder(value -> { simProbeValue = value; simProbeDirty = true; });
         simProbeInput.setVisible(false);
         numbersAnchor = -2;
@@ -1549,7 +1549,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
             ry += 10;
         }
         if (st != null && st.label() != null && !st.label().isEmpty()) {
-            double value = "А".equals(st.unit()) ? st.current() : st.voltage();
+            double value = "А".equals(st.unit()) ? st.current() : "Вт".equals(st.unit()) ? st.power() : st.voltage();
             graphics.drawString(font, st.label() + " = " + fmt(value) + " " + st.unit(), x0 + 6, ry, 0xFFE0E8E1, false);
             if (!"Дж".equals(st.unit())) {
                 graphics.drawString(font, "I=" + fmt(st.current()) + " А  P=" + fmt(st.power()) + " Вт", x0 + 6, ry + 10, 0xFFAFC4B9, false);
@@ -1568,7 +1568,7 @@ public class PcbEditorScreen extends AbstractContainerScreen<PcbEditorMenu> {
         if (st != null && st.error() != null && !st.error().isEmpty())
             graphics.drawString(font, "Ошибка: " + st.error(), x0 + 6, ry, 0xFFE57C72, false);
         if (!simHint.isEmpty()) graphics.drawString(font, simHint, x0 + 6, y1 - 10, 0xFFAFC4B9, false);
-        graphics.drawString(font, "Пробник: V(узел) · U(элемент) · I(элемент) · E · Enter", x0 + 6, y1 - 22, 0xFF9FB5AD, false);
+        graphics.drawString(font, "Пробник: V(узел) · U(элемент) · I(элемент) · P(элемент) · E · Enter", x0 + 6, y1 - 22, 0xFF9FB5AD, false);
     }
 
     private static String fmt(double v) {

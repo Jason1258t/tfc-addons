@@ -327,6 +327,7 @@ public class PcbEditorMenu extends AbstractContainerMenu {
             if (!available(part())) part.set(0);
             draftNominal = draftThreshold = Double.NaN;
             status.set(0);
+            if (sim != null && !before.equals(editor.topology())) simReset();
             return true;
         }
         boolean applied = applyClick(player, id);
@@ -375,21 +376,27 @@ public class PcbEditorMenu extends AbstractContainerMenu {
     /** Вставить блок из библиотеки в цель target. Одна операция отмены; тратит предметы за новые модули. */
     boolean loadLibrary(PcbEditorPackets.LibraryLoad packet) {
         if (editor == null || packet.container() != containerId || !stillValid(player)) return false;
+        return loadLibrary(packet.name(), packet.target());
+    }
+
+    /** Вставка записи библиотеки по имени: без сетевого пакета, для изолированной проверки. */
+    boolean loadLibrary(String name, int target) {
+        if (editor == null || !stillValid(player)) return false;
         if (editor.topology().getInt("Version") != PcbTopology.VERSION) {
             status.set(statusCode(PcbTopology.UNSUPPORTED));
             return false;
         }
-        var entry = editor.getLibraryEntry(packet.name());
+        var entry = editor.getLibraryEntry(name);
         if (entry == null) { status.set(statusCode(PcbRegion.ERROR)); return false; }
         var before = beginEdit();
-        var result = PcbRegion.apply(editor.topology(), entry.topology(), entry.first(), entry.last(), packet.target(), false);
+        var result = PcbRegion.apply(editor.topology(), entry.topology(), entry.first(), entry.last(), target, false);
         if (result == null) { status.set(statusCode(PcbRegion.ERROR)); return false; }
         var compiled = PcbWiring.compileAll(result);
         if (compiled.error() != null) { status.set(statusCode(compiled.error())); return false; }
         List<PcbCircuitDevice.Part> newParts = compiled.parts().stream()
                 .filter(part -> isNewModule(part.moduleIndex(), before, result))
                 .toList();
-        if (!PcbAssembly.consume(player, newParts)) { status.set(statusCode(PcbAssembly.MISSING)); return false; }
+        if (!newParts.isEmpty() && !PcbAssembly.consume(player, newParts)) { status.set(statusCode(PcbAssembly.MISSING)); return false; }
         editor.replaceTopology(result);
         selected.set(-1);
         moving.set(-1);
@@ -442,7 +449,9 @@ public class PcbEditorMenu extends AbstractContainerMenu {
     }
 
     private void finishEdit(net.minecraft.nbt.CompoundTag before) {
-        if (!before.equals(editor.topology())) {
+        boolean changed = !before.equals(editor.topology());
+        if (changed && sim != null) simReset();
+        if (changed) {
             if (undo.size() == HISTORY_LIMIT) undo.removeFirst();
             undo.addLast(before);
             redo.clear();
