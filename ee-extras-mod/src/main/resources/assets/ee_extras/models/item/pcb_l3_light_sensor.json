@@ -1,0 +1,6 @@
+{
+  "parent": "ee_extras:item/pcb_light_sensor",
+  "textures": {
+    "base": "ee_extras:block/pcb_part/module_teal"
+  }
+}

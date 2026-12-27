@@ -1,3 +1,102 @@
 {
-  "parent": "ee_extras:block/pcb_part/buzzer"
+  "parent": "minecraft:block/block",
+  "textures": {
+    "housing": "ee_extras:block/pcb_part/module_housing",
+    "metal": "ee_extras:block/pcb_part/module_metal",
+    "red": "ee_extras:block/pcb_part/module_red",
+    "particle": "#housing"
+  },
+  "elements": [
+    {
+      "from": [1.89, 4.0, 1.89],
+      "to": [14.11, 4.78, 14.11],
+      "faces": {
+        "up": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "from": [2.93, 4.78, 2.93],
+      "to": [13.07, 8.875, 13.07],
+      "faces": {
+        "up": {"texture": "#housing", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#housing", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#housing", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#housing", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#housing", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#housing", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "from": [4.23, 8.875, 4.1],
+      "to": [4.88, 9.135, 11.9],
+      "faces": {
+        "up": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "from": [5.79, 8.875, 4.1],
+      "to": [6.44, 9.135, 11.9],
+      "faces": {
+        "up": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "from": [7.35, 8.875, 4.1],
+      "to": [8.0, 9.135, 11.9],
+      "faces": {
+        "up": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "from": [8.91, 8.875, 4.1],
+      "to": [9.56, 9.135, 11.9],
+      "faces": {
+        "up": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 16]}
+      }
+    },
+    {
+      "from": [10.47, 8.875, 4.1],
+      "to": [11.12, 9.135, 11.9],
+      "faces": {
+        "up": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "down": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "south": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "east": {"texture": "#metal", "uv": [0, 0, 16, 16]},
+        "west": {"texture": "#metal", "uv": [0, 0, 16, 16]}
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [40, 210, 0],
+      "translation": [0, 1, 0],
+      "scale": [0.86, 0.86, 0.86]
+    }
+  }
 }
