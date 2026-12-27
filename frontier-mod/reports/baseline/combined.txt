@@ -1,0 +1,49 @@
+20261227-190336-36ef
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-995e350e.jar 995e350e8c302c54afc218d265e9a9505949138b0e9cc0764fb81382600aeb90
+> frontiertest build
+FRONTIER FIRST STEPS PASS: рецепты, владелец, площадь, NPC, оборот, расписание, сформированность
+
+> frontierpayroll combined
+FRONTIER ECONOMY SEED PASS trader=b2b0aa34-35ee-4bff-818e-2e0a3622c8a8 turnover=200 uses=3/3/3 bank=64+64 next=72000/48000
+FRONTIER PAYROLL SEED PASS
+
+> frontierpayroll day1
+FRONTIER PAYROLL DAY1 PASS
+
+> frontierpayroll day2
+FRONTIER PAYROLL DAY2 PASS
+
+> frontierpayroll day3
+FRONTIER PAYROLL DAY3 PASS
+
+> frontierpayroll day4
+FRONTIER PAYROLL DAY4 PASS
+
+> frontierpayroll final
+FRONTIER PAYROLL SEED PASS final paid=256 writtenOff=256
+
+> frontierpayroll summary
+FRONTIER BASELINE PASS resident=ac109490-39e2-4440-9a8e-95498c60daab vacancy=6ee97419-8e70-49c4-9eb6-a1c07a0ce7fd trader=b2b0aa34-35ee-4bff-818e-2e0a3622c8a8 tick=25015 phase=FOOD state=NO_PLAYER day=406 paid=256 writtenOff=256
+
+20261227-190349-b05e
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-995e350e.jar 995e350e8c302c54afc218d265e9a9505949138b0e9cc0764fb81382600aeb90
+мир: копия 20261227-190336-36ef
+> frontierpayroll combinedCheck
+FRONTIER ECONOMY RESTART PASS trader=b2b0aa34-35ee-4bff-818e-2e0a3622c8a8 turnover=200 uses=3/3/3 bank=64+64 next=72000/48000
+FRONTIER BASELINE PASS resident=ac109490-39e2-4440-9a8e-95498c60daab vacancy=6ee97419-8e70-49c4-9eb6-a1c07a0ce7fd trader=b2b0aa34-35ee-4bff-818e-2e0a3622c8a8 tick=25276 phase=FOOD state=NO_PLAYER day=406 paid=256 writtenOff=256
+
+> frontierpayroll restart
+FRONTIER PAYROLL RESTART READY
+
+> frontierpayroll restart2
+FRONTIER PAYROLL RESTART READY
+
+> frontierpayroll restart3
+FRONTIER PAYROLL RESTART PASS paid=320 writtenOff=256
+
+> frontierpayroll summary
+FRONTIER BASELINE PASS resident=ac109490-39e2-4440-9a8e-95498c60daab vacancy=6ee97419-8e70-49c4-9eb6-a1c07a0ce7fd trader=b2b0aa34-35ee-4bff-818e-2e0a3622c8a8 tick=25678 phase=FOOD state=NO_PLAYER day=407 paid=320 writtenOff=256
