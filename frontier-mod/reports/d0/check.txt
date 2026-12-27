@@ -1,0 +1,34 @@
+  0° I    170 blocks  + 170  -0  changed=0
+  0° II   568 blocks  + 398  -0  changed=0
+  0° III 1252 blocks  + 684  -0  changed=0
+ 90° I    170 blocks  + 170  -0  changed=0
+ 90° II   568 blocks  + 398  -0  changed=0
+ 90° III 1252 blocks  + 684  -0  changed=0
+180° I    170 blocks  + 170  -0  changed=0
+180° II   568 blocks  + 398  -0  changed=0
+180° III 1252 blocks  + 684  -0  changed=0
+270° I    170 blocks  + 170  -0  changed=0
+270° II   568 blocks  + 398  -0  changed=0
+270° III 1252 blocks  + 684  -0  changed=0
+PASS 12 assemblies, 8 transitions, 60 negative tests
+I II III +II +III
+1 1 1 0 0 frontier:factoria_core
+0 0 42 0 42 minecraft:brick_stairs
+0 0 114 0 114 minecraft:bricks
+3 5 5 2 0 minecraft:cyan_wool
+0 3 77 3 74 minecraft:glass
+0 0 5 0 5 minecraft:ladder
+2 6 6 4 0 minecraft:white_wool
+0 60 159 60 99 tfc:rock/bricks/dacite
+34 154 298 120 144 tfc:rock/cobble/dacite
+0 0 4 0 4 tfc:wood/bookshelf/oak
+2 10 14 8 4 tfc:wood/chest/oak
+2 2 4 0 2 tfc:wood/door/oak
+44 97 205 53 108 tfc:wood/log/oak
+0 53 53 53 0 tfc:wood/planks/chestnut
+0 90 90 90 0 tfc:wood/planks/chestnut_stairs
+52 53 95 1 42 tfc:wood/planks/oak
+0 0 12 0 12 tfc:wood/planks/oak_slab
+28 28 28 0 0 tfc:wood/planks/oak_stairs
+0 4 36 4 32 tfc:wood/planks/pine
+PASS 19 IDs, 27 symbols × 4 rotations, JAR hashes and iron recipes

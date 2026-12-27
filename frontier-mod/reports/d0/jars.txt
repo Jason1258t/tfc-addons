@@ -1,0 +1,5 @@
+ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a  create-1.21.1-6.0.10.jar
+46582bee3ad7f9086abc648970a0d0acb62993bfa30cdaa68a7195f6daae08e3  TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar
+5dbc33a64c01e8fef09585fae9d09c9ae04b800e3c4315ace85901a68eb5fae3  CreateFastSchematicCannon-1.4.1-neoforge-1.21.1.jar
+f0655f3afac3829d3cda7782f2c64e935fdd7667dda137c108dc9055fc1e5c71  copycats-3.0.8+mc.1.21.1-neoforge.jar
+b5f4049a756415f7efa6cdcbe513070e0b606735f896be6f457dba8d0235a94e  schematic-fix-1.0.0.jar

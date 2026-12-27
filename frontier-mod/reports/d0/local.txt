@@ -1,0 +1,14 @@
+План B-1/I/0 8163f7c970e3c58a475bc3cde770010a847ddf1762153e72a7639ce9531e29c4
+frontier:factoria_core                     нужно    1   есть    1
+minecraft:cyan_wool                        нужно    3   есть    3
+minecraft:white_wool                       нужно    2   есть    2
+tfc:rock/cobble/andesite                   нужно   34   есть   34
+tfc:wood/chest/maple                       нужно    2   есть    2
+tfc:wood/door/maple                        нужно    2   есть    2
+tfc:wood/log/maple                         нужно   44   есть   44
+tfc:wood/planks/maple                      нужно   52   есть   52
+tfc:wood/planks/maple_stairs               нужно   28   есть   28
+Не хватает {}
+Проверить карту и повторить с --approve 8163f7c970e3c58a475bc3cde770010a847ddf1762153e72a7639ce9531e29c4
+Начало относительно якоря (0, 0, -6) клеток 170 файл build/d0-preview/8163f7c970e3c58a475bc3cde770010a847ddf1762153e72a7639ce9531e29c4.nbt
+SHA-256 NBT 1680b858dbd90d9859052b02119fd764edbfc5f12136368ac4c8dcc1f8faa422

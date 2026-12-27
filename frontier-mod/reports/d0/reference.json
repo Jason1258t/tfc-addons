@@ -1,0 +1,22 @@
+{
+  "stage": "I",
+  "degrees": 0,
+  "rules": {
+    "slots": {},
+    "sources": {},
+    "preferred": {},
+    "mix": []
+  },
+  "stock": {
+    "frontier:factoria_core": 1,
+    "minecraft:cyan_wool": 3,
+    "minecraft:white_wool": 2,
+    "tfc:rock/cobble/dacite": 34,
+    "tfc:wood/chest/oak": 2,
+    "tfc:wood/door/oak": 2,
+    "tfc:wood/log/oak": 44,
+    "tfc:wood/planks/oak": 52,
+    "tfc:wood/planks/oak_stairs": 28
+  },
+  "built": []
+}

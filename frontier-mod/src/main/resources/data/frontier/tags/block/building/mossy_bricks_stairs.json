@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/mossy_bricks/andesite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/basalt_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/chalk_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/chert_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/claystone_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/conglomerate_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/dacite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/diorite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/dolomite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/gabbro_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/gneiss_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/granite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/limestone_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/marble_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/phyllite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/quartzite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/rhyolite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/schist_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/shale_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/slate_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/tuff_stairs",
+      "required": false
+    }
+  ]
+}

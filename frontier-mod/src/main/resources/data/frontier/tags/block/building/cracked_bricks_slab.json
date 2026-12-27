@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/cracked_bricks/andesite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/basalt_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/chalk_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/chert_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/claystone_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/conglomerate_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/dacite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/diorite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/dolomite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/gabbro_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/gneiss_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/granite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/limestone_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/marble_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/phyllite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/quartzite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/rhyolite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/schist_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/shale_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/slate_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/tuff_slab",
+      "required": false
+    }
+  ]
+}

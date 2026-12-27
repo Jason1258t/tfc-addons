@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/smooth/andesite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/basalt_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/chalk_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/chert_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/claystone_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/conglomerate_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/dacite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/diorite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/dolomite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/gabbro_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/gneiss_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/granite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/limestone_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/marble_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/phyllite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/quartzite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/rhyolite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/schist_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/shale_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/slate_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/smooth/tuff_wall",
+      "required": false
+    }
+  ]
+}
