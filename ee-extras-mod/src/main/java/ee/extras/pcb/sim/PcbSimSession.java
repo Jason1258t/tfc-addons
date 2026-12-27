@@ -1,6 +1,7 @@
 package ee.extras.pcb.sim;
 
 import com.george_vi.electroenergetics.foundation.electrical_properties.CapacitorProperties;
+import com.george_vi.electroenergetics.foundation.electrical_properties.DiodeProperties;
 import com.george_vi.electroenergetics.simulation.electrical_properties.ElectricalProperties;
 import com.george_vi.electroenergetics.simulation.util.CholeskySolver;
 import com.george_vi.electroenergetics.simulation.util.LUSolver;
@@ -17,14 +18,14 @@ import java.util.regex.Pattern;
 /**
  * Изолированная «Проба»: реальная матрица/решатели EE из сохранённой реализации f1020c5,
  * без World, BlockEntity, InfrastructureSavedData или сетевых эффектов. Поддерживаемый
- * контракт намеренно ограничен R, C и идеальным V (DC); неподдерживаемые модели отклоняются.
+ * контракт намеренно ограничен R, C, идеальным V (DC) и диодом D (строго анод катод); неподдерживаемые модели отклоняются.
  * Реактивный конденсатор использует EE CapacitorProperties и 8 микрошагов по 0,05/8 с.
  */
 public final class PcbSimSession implements AutoCloseable {
     private static final double CONTACT = 0.01, OPEN = 1e9;
-    private static final int MAX_ELEMENTS = 65, MAX_NODES = 130, MICRO_TICKS = 8;
+    private static final int MAX_ELEMENTS = 65, MAX_NODES = 130, MICRO_TICKS = 8, MAX_DIODE_ITERATIONS = 16;
     private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}_.-]{1,64}");
-    private static final Pattern PROBE = Pattern.compile("^([VIU])\\(([^,()]+)(?:,([^()]+))?\\)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PROBE = Pattern.compile("^([VIUP])\\(([^,()]+)(?:,([^()]+))?\\)$", Pattern.CASE_INSENSITIVE);
 
     public record Limits(int maxTicks, double maxVoltage, double maxWatt, long budgetOpsPerTick) {
         public Limits {
@@ -50,7 +51,7 @@ public final class PcbSimSession implements AutoCloseable {
                 var capacitor = new CapacitorProperties();
                 capacitor.capacitance = nominal;
                 properties = capacitor;
-            }
+            } else if (type.equals("D")) properties = new DiodeProperties();
         }
     }
 
@@ -62,10 +63,20 @@ public final class PcbSimSession implements AutoCloseable {
         Binding(Element element, boolean button) { this.element = element; this.button = button; }
     }
 
+    private static final class SeriesGroup {
+        final int anode, cathode;
+        final List<Element> members;
+        final Element branch;
+        SeriesGroup(int anode, int cathode, List<Element> members, Element branch) {
+            this.anode = anode; this.cathode = cathode; this.members = members; this.branch = branch;
+        }
+    }
+
     private final Limits limits;
     private final Map<String, Integer> nodes = new LinkedHashMap<>();
     private final Map<String, Element> elements = new LinkedHashMap<>();
     private final Map<String, Binding> bindings = new LinkedHashMap<>();
+    private final Map<String, SeriesGroup> seriesGroups = new LinkedHashMap<>();
     private double[] ground, volts;
     private boolean built, limited;
     private int ticks;
@@ -74,7 +85,7 @@ public final class PcbSimSession implements AutoCloseable {
 
     public PcbSimSession(Limits limits) { this.limits = Objects.requireNonNull(limits); }
 
-    /** [имя:] R/C/V a b число; C в фарадах, поддерживаются SI суффиксы и uF. */
+    /** [имя:] R/C/V a b число (C в фарадах, SI суффиксы и uF); D строго анод катод без номинала. */
     public void addElement(String line) {
         if (built) throw new IllegalStateException("Схема уже собрана");
         if (line == null || line.length() > 256) throw new IllegalArgumentException("Некорректная строка элемента");
@@ -87,15 +98,17 @@ public final class PcbSimSession implements AutoCloseable {
         String[] parts = s.split("\\s+");
         if (parts.length == 0) throw new IllegalArgumentException("Нет типа элемента");
         String type = parts[0].toUpperCase(Locale.ROOT);
-        if (!type.equals("R") && !type.equals("C") && !type.equals("V")) {
+        if (!type.equals("R") && !type.equals("C") && !type.equals("V") && !type.equals("D")) {
             throw new IllegalArgumentException("Модель «" + type + "» пока не поддерживается Пробой");
         }
-        if (parts.length != 4 || !NAME.matcher(name).matches() || !NAME.matcher(parts[1]).matches() ||
-                !NAME.matcher(parts[2]).matches() || parts[1].equals(parts[2]) || elements.containsKey(name)) {
+        boolean diode = type.equals("D");
+        if ((diode ? parts.length != 3 : parts.length != 4) || !NAME.matcher(name).matches() ||
+                !NAME.matcher(parts[1]).matches() || !NAME.matcher(parts[2]).matches() ||
+                parts[1].equals(parts[2]) || elements.containsKey(name)) {
             throw new IllegalArgumentException("Некорректный элемент или повторное имя: " + name);
         }
-        double value = number(parts[3], type.equals("C"));
-        if (!Double.isFinite(value) || (!type.equals("V") && value <= 0)) {
+        double value = diode ? 0 : number(parts[3], type.equals("C"));
+        if (!Double.isFinite(value) || (!type.equals("V") && !diode && value <= 0)) {
             throw new IllegalArgumentException("Недопустимый номинал: " + name);
         }
         if (type.equals("R") && (value < CONTACT || value > OPEN)) {
@@ -104,6 +117,35 @@ public final class PcbSimSession implements AutoCloseable {
         int newNodes = (nodes.containsKey(parts[1]) ? 0 : 1) + (nodes.containsKey(parts[2]) ? 0 : 1);
         if (nodes.size() + newNodes > MAX_NODES) throw new IllegalArgumentException("Слишком много узлов Пробы");
         elements.put(name, new Element(name, type, node(parts[1]), node(parts[2]), value));
+    }
+
+    /** Псевдоним последовательной группы для U/I/P по исходному имени модуля; внутренние имена сохраняются. */
+    public void addSeriesGroup(String alias, String anode, String cathode, String branch, String... members) {
+        if (built) throw new IllegalStateException("Схема уже собрана");
+        if (alias == null || !NAME.matcher(alias).matches() || elements.containsKey(alias) ||
+                seriesGroups.containsKey(alias) || nodes.containsKey(alias)) {
+            throw new IllegalArgumentException("Некорректный или занятый псевдоним пробника: " + alias);
+        }
+        Integer a = nodes.get(anode), c = nodes.get(cathode);
+        if (a == null || c == null || a.equals(c)) {
+            throw new IllegalArgumentException("Некорректные выводы группы: " + alias);
+        }
+        if (members == null || members.length == 0) {
+            throw new IllegalArgumentException("Пустая группа пробника: " + alias);
+        }
+        List<Element> group = new ArrayList<>();
+        for (String member : members) {
+            Element e = member == null ? null : elements.get(member);
+            if (e == null || group.contains(e)) {
+                throw new IllegalArgumentException("Некорректный элемент группы: " + alias);
+            }
+            group.add(e);
+        }
+        Element current = elements.get(branch);
+        if (current == null || !group.contains(current)) {
+            throw new IllegalArgumentException("Некорректная ветвь группы: " + alias);
+        }
+        seriesGroups.put(alias, new SeriesGroup(a, c, group, current));
     }
 
     private static double number(String text, boolean farads) {
@@ -175,12 +217,17 @@ public final class PcbSimSession implements AutoCloseable {
         int done = 0;
         while (done < requested && !timedOut() && failure == null) {
             used = 0;
-            int steps = elements.values().stream().anyMatch(e -> e.type.equals("C")) ? MICRO_TICKS : 1;
+            boolean hasCapacitor = elements.values().stream().anyMatch(e -> e.type.equals("C"));
+            boolean hasDiode = elements.values().stream().anyMatch(e -> e.type.equals("D"));
+            int steps = hasCapacitor || hasDiode ? MICRO_TICKS : 1;
+            int iterations = hasDiode ? MAX_DIODE_ITERATIONS : 1;
             int countSources = (int) elements.values().stream().filter(e -> e.type.equals("V")).count();
             long size = nodes.size() + countSources;
-            // Консервативная верхняя оценка плотной факторизации, включая сборку матрицы,
-            // до её выделения. В пределах MAX_NODES/MAX_ELEMENTS умножение не переполняется.
-            long estimate = steps * (size * size * size + size * size + 24L * elements.size() + 4 * size);
+            // Консервативная верхняя оценка плотной факторизации для всех микрошагов и
+            // итераций диода, включая сборку матрицы, до её выделения. В пределах
+            // MAX_NODES/MAX_ELEMENTS/констант шагов умножение не переполняется.
+            long estimate = (long) steps * iterations
+                    * (size * size * size + size * size + 24L * elements.size() + 4 * size);
             if (estimate > limits.budgetOpsPerTick()) { stopLimited("Лимит операций Пробы"); break; }
             used = estimate;
             for (Binding b : bindings.values()) {
@@ -189,11 +236,12 @@ public final class PcbSimSession implements AutoCloseable {
             }
             try {
                 for (int i = 0; i < steps; i++) {
-                    solve(countSources, steps);
+                    solve(countSources, steps, hasDiode);
                     if (failure != null) break;
                 }
             } catch (RuntimeException error) {
-                failure = "Цепь не решается: " + error.getClass().getSimpleName();
+                failure = "Цепь не решается: " + error.getClass().getSimpleName()
+                        + (error.getMessage() == null ? "" : ": " + error.getMessage());
             }
             if (failure != null) break;
             ticks++; done++;
@@ -203,43 +251,73 @@ public final class PcbSimSession implements AutoCloseable {
 
     private void stopLimited(String reason) { limited = true; failure = reason; }
 
-    private void solve(int countSources, int steps) {
+    private static boolean converged(double[] a, double[] b) {
+        double scale = 1;
+        for (double v : a) scale = Math.max(scale, Math.abs(v));
+        for (double v : b) scale = Math.max(scale, Math.abs(v));
+        double tolerance = 1e-9 * scale;
+        for (int i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > tolerance) return false;
+        return true;
+    }
+
+    private void solve(int countSources, int steps, boolean hasDiode) {
         int n = nodes.size();
-        SparseMatrix matrix = new SparseMatrix(n + countSources);
-        double[] rhs = new double[n + countSources], diag = ground.clone();
-        List<Element> sources = new ArrayList<>();
-        for (Element e : elements.values()) {
-            if (e.type.equals("V")) { sources.add(e); continue; }
-            if (e.properties instanceof CapacitorProperties capacitor) {
-                // EE.tick принимает порядковый микрошаг и их число; capacitor не читает историю массива.
-                capacitor.tick(volts, 0, steps, e.a, e.b);
+        int maxIterations = hasDiode ? MAX_DIODE_ITERATIONS : 1;
+        double[] result = null;
+        for (int iteration = 0; iteration < maxIterations; iteration++) {
+            SparseMatrix matrix = new SparseMatrix(n + countSources);
+            double[] rhs = new double[n + countSources], diag = ground.clone();
+            List<Element> sources = new ArrayList<>();
+            for (Element e : elements.values()) {
+                if (e.type.equals("V")) { sources.add(e); continue; }
+                if (e.properties instanceof CapacitorProperties capacitor) {
+                    // EE.tick принимает порядковый микрошаг и их число; capacitor не читает историю массива.
+                    capacitor.tick(volts, 0, steps, e.a, e.b);
+                } else if (e.properties instanceof DiodeProperties diode) {
+                    // Анод — семантический a, катодная ветвь — b; EE ждёт n1=b, n2=a (прямое V(n2)-V(n1)).
+                    diode.tick(volts, 0, steps, e.b, e.a);
+                }
+                double g = e.properties.conductance();
+                double nativeCs = e.properties.currentSource();
+                // Нативный ток EE направлен n1->n2 (катод->анод); у элемента a->b меняем знак источника.
+                double cs = e.type.equals("D") ? -nativeCs : nativeCs;
+                if (!Double.isFinite(g) || !Double.isFinite(cs)) throw new IllegalStateException("Неконечный элемент");
+                matrix.set(e.a, e.b, matrix.getValue(e.a, e.b) - g);
+                matrix.set(e.b, e.a, matrix.getValue(e.b, e.a) - g);
+                diag[e.a] += g; diag[e.b] += g;
+                rhs[e.a] -= cs; rhs[e.b] += cs;
             }
-            double g = e.properties.conductance();
-            double cs = e.properties.currentSource();
-            if (!Double.isFinite(g) || !Double.isFinite(cs)) throw new IllegalStateException("Неконечный элемент");
-            matrix.set(e.a, e.b, matrix.getValue(e.a, e.b) - g);
-            matrix.set(e.b, e.a, matrix.getValue(e.b, e.a) - g);
-            diag[e.a] += g; diag[e.b] += g;
-            rhs[e.a] -= cs; rhs[e.b] += cs;
+            for (int i = 0; i < n; i++) matrix.set(i, i, diag[i]);
+            for (int i = 0; i < sources.size(); i++) {
+                Element e = sources.get(i); int ix = n + i;
+                matrix.set(ix, e.a, 1); matrix.set(ix, e.b, -1);
+                matrix.set(e.a, ix, 1); matrix.set(e.b, ix, -1);
+                rhs[ix] = e.nominal; // Va - Vb = V: плюс первого вывода, не инвертированный источник
+            }
+            double[] next = countSources == 0 ? CholeskySolver.solve(matrix, rhs) : LUSolver.solve(matrix, rhs);
+            if (next == null || next.length != rhs.length || Arrays.stream(next).anyMatch(v -> !Double.isFinite(v))) {
+                throw new IllegalStateException("Нет конечного решения");
+            }
+            for (Element e : elements.values()) if (e.properties instanceof DiodeProperties diode) {
+                diode.afterTick(next, e.b, e.a, 0, 1);
+            }
+            boolean done = !hasDiode || result != null && converged(next, result);
+            result = next;
+            if (done) break;
+            if (iteration + 1 == maxIterations) {
+                throw new IllegalStateException("Диод не сошёлся за " + maxIterations + " итераций");
+            }
         }
-        for (int i = 0; i < n; i++) matrix.set(i, i, diag[i]);
-        for (int i = 0; i < sources.size(); i++) {
-            Element e = sources.get(i); int ix = n + i;
-            matrix.set(ix, e.a, 1); matrix.set(ix, e.b, -1);
-            matrix.set(e.a, ix, 1); matrix.set(e.b, ix, -1);
-            rhs[ix] = e.nominal; // Va - Vb = V: плюс первого вывода, не инвертированный источник
-        }
-        double[] result = countSources == 0 ? CholeskySolver.solve(matrix, rhs) : LUSolver.solve(matrix, rhs);
-        if (result == null || result.length != rhs.length || Arrays.stream(result).anyMatch(v -> !Double.isFinite(v))) {
-            throw new IllegalStateException("Нет конечного решения");
-        }
+        if (result == null) throw new IllegalStateException("Нет решения");
         int src = 0;
         double[] residual = new double[n], scale = new double[n];
         double[] currents = new double[elements.size()];
         int ordinal = 0;
         for (Element e : elements.values()) {
             double voltage = result[e.a] - result[e.b];
-            double current = e.type.equals("V") ? result[n + src++] : e.properties.conductance() * voltage + e.properties.currentSource();
+            double current = e.type.equals("V") ? result[n + src++]
+                    : e.properties.conductance() * voltage
+                    + (e.type.equals("D") ? -e.properties.currentSource() : e.properties.currentSource());
             if (!Double.isFinite(current)) throw new IllegalStateException("Нет конечного тока");
             if (e.type.equals("V") && Math.abs(voltage - e.nominal) > 1e-6 * Math.max(1, Math.abs(e.nominal))) {
                 throw new IllegalStateException("Противоречивые источники напряжения");
@@ -260,8 +338,9 @@ public final class PcbSimSession implements AutoCloseable {
         for (Element e : elements.values()) e.current = currents[ordinal++];
         volts = Arrays.copyOf(result, n);
         // EE.afterTick ожидает массив node-major; текущий срез микрошагов даём с stride=1.
-        for (Element e : elements.values()) if (e.properties instanceof CapacitorProperties capacitor) {
-            capacitor.afterTick(volts, e.a, e.b, 0, 1);
+        for (Element e : elements.values()) {
+            if (e.properties instanceof CapacitorProperties capacitor) capacitor.afterTick(volts, e.a, e.b, 0, 1);
+            else if (e.properties instanceof DiodeProperties diode) diode.afterTick(volts, e.b, e.a, 0, 1);
         }
     }
 
@@ -276,16 +355,27 @@ public final class PcbSimSession implements AutoCloseable {
             return new ProbeSample("E", "Дж", joules, 0, 0);
         }
         var m = PROBE.matcher(spec.trim());
-        if (!m.matches()) throw new IllegalArgumentException("Пробник: V(узел), V(узел,узел), U(элемент), I(элемент) или E");
+        if (!m.matches()) throw new IllegalArgumentException("Пробник: V(узел), V(узел,узел), U(элемент), I(элемент), P(элемент) или E");
         String kind = m.group(1).toUpperCase(Locale.ROOT), first = m.group(2).trim(), second = m.group(3);
         if (kind.equals("V")) {
             double v = nodeVoltage(first) - (second == null ? 0 : nodeVoltage(second.trim()));
             return new ProbeSample("V(" + first + (second == null ? "" : "," + second.trim()) + ")", "В", v, 0, 0);
         }
+        SeriesGroup group = seriesGroups.get(first);
+        if (group != null) {
+            if (second != null) throw new IllegalArgumentException("Нет элемента: " + first);
+            double voltage = volts[group.anode] - volts[group.cathode];
+            double current = group.branch.current;
+            double power = 0;
+            for (Element member : group.members) power += (volts[member.a] - volts[member.b]) * member.current;
+            String unit = kind.equals("I") ? "А" : kind.equals("P") ? "Вт" : "В";
+            return new ProbeSample(kind + "(" + first + ")", unit, voltage, current, power);
+        }
         Element e = elements.get(first);
         if (e == null || second != null) throw new IllegalArgumentException("Нет элемента: " + first);
         double voltage = volts[e.a] - volts[e.b];
-        return new ProbeSample(kind + "(" + first + ")", kind.equals("I") ? "А" : "В", voltage, e.current, voltage * e.current);
+        String unit = kind.equals("I") ? "А" : kind.equals("P") ? "Вт" : "В";
+        return new ProbeSample(kind + "(" + first + ")", unit, voltage, e.current, voltage * e.current);
     }
 
     private double nodeVoltage(String name) {
@@ -300,7 +390,7 @@ public final class PcbSimSession implements AutoCloseable {
     public String failure() { return failure; }
 
     public void cleanup() {
-        nodes.clear(); elements.clear(); bindings.clear(); ground = null; volts = null;
+        nodes.clear(); elements.clear(); bindings.clear(); seriesGroups.clear(); ground = null; volts = null;
         built = limited = false; ticks = 0; used = 0; failure = null;
     }
     @Override public void close() { cleanup(); }
