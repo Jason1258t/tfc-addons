@@ -1,0 +1,7 @@
+{
+  "textures": {
+    "0": "destroy_extras:block/gas_tank_controller_medium",
+    "particle": "destroy_extras:block/gas_tank_controller_medium"
+  },
+  "parent": "destroy_extras:block/gas_tank_controller"
+}

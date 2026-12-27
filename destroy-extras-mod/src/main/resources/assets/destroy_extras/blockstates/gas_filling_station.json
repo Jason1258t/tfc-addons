@@ -1,19 +1,44 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "destroy_extras:block/gas_filling_station"
+  "multipart": [
+    {
+      "apply": {
+        "model": "destroy_extras:block/gas_filling_station_lid"
+      }
     },
-    "facing=east": {
-      "model": "destroy_extras:block/gas_filling_station",
-      "y": 90
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "destroy_extras:block/gas_filling_station_body"
+      }
     },
-    "facing=south": {
-      "model": "destroy_extras:block/gas_filling_station",
-      "y": 180
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "destroy_extras:block/gas_filling_station_body",
+        "y": 90
+      }
     },
-    "facing=west": {
-      "model": "destroy_extras:block/gas_filling_station",
-      "y": 270
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "destroy_extras:block/gas_filling_station_body",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "destroy_extras:block/gas_filling_station_body",
+        "y": 270
+      }
     }
-  }
+  ]
 }

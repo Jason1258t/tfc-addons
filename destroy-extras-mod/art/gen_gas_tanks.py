@@ -82,14 +82,14 @@ def block_assets(block_id, variants, item_model):
 
 
 def pipe_assets(tag, lang_ru, lang_en):
-    rotations = {
-        "north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270},
-        "up": {"x": 270}, "down": {"x": 90},
-    }
+    from gas_models import GasOutput, NS, ROTATIONS, pipes
+
+    out = GasOutput(ASSETS, NS)
+    pipes(out)
 
     def element(start, end, texture):
         return {"from": start, "to": end, "faces": {
-            side: {"texture": texture} for side in rotations
+            side: {"texture": texture} for side in ROTATIONS
         }}
 
     for gas, color, ru, en in (
@@ -97,8 +97,6 @@ def pipe_assets(tag, lang_ru, lang_en):
         ("chlorine", "yellow", "Хлорная трубка", "Chlorine Pipe"),
     ):
         block_id = f"{gas}_pipe"
-        center = f"destroy_extras:block/gas_pipe/{gas}_center"
-        arm = f"destroy_extras:block/gas_pipe/{gas}_arm"
         textures = {
             "particle": "tfc:block/metal/block/steel",
             "metal": "tfc:block/metal/block/steel",
@@ -106,15 +104,10 @@ def pipe_assets(tag, lang_ru, lang_en):
         }
         hub = element([5.5, 5.5, 5.5], [10.5, 10.5, 10.5], "#stripe")
         run = element([6.5, 6.5, 0], [9.5, 9.5, 5.5], "#metal")
-        tail = element([6.5, 6.5, 10.5], [9.5, 9.5, 16], "#metal")
-        for suffix, elements in (("center", [hub]), ("arm", [run]), ("item", [run, hub, tail])):
-            dump(ASSETS / f"models/block/gas_pipe/{gas}_{suffix}.json", {
+        for suffix, elements in (("center", [hub]), ("arm", [run])):
+            out.dump({
                 "parent": "minecraft:block/block", "textures": textures, "elements": elements,
-            })
-        parts = [{"apply": {"model": center}}]
-        for side, rotation in rotations.items():
-            parts.append({"when": {side: "true"}, "apply": {"model": arm, **rotation}})
-        dump(ASSETS / f"blockstates/{block_id}.json", {"multipart": parts})
+            }, f"models/block/gas_pipe/{gas}_{suffix}.json", compact_faces=False)
         dump(ASSETS / f"models/item/{block_id}.json", {"parent": f"destroy_extras:block/gas_pipe/{gas}_item"})
         dump(DATA / f"loot_table/blocks/{block_id}.json", {
             "type": "minecraft:block",
@@ -138,26 +131,17 @@ def main():
     lang_en = json.loads(en.read_text())
     tag_path = ROOT / "data/minecraft/tags/block/mineable/pickaxe.json"
     tag = json.loads(tag_path.read_text())
-    common = "gas_tank_controller"
-    model(common, {"side": "destroy_extras:block/machines/tank_front",
-                   "end": "destroy_extras:block/machines/tank_case"}, "minecraft:block/cube_column")
+    from gas_models import GasOutput, NS
+    from gas_equipment import tanks
+
+    tanks(GasOutput(ASSETS, NS))
 
     for material, (_, namespace, _, _) in MATERIALS.items():
         texture = f"{namespace}:block/metal/block/{material}"
         model(f"gas_tank/{material}", {"all": texture})
-        model(f"gas_tank/{material}_inlet", {
-            "side": texture,
-            "end": texture,
-            "top": texture,
-            "bottom": texture,
-            "up": texture,
-            "down": texture,
-            "front": "destroy_extras:block/machines/tank_front",
-        }, "minecraft:block/orientable")
 
     for size, (width, height, size_ru, size_en) in SIZES.items():
         controller = f"gas_tank_controller_{size}"
-        block_assets(controller, {"": {"model": f"destroy_extras:block/{common}"}}, common)
         lang_ru[f"block.destroy_extras.{controller}"] = f"{size_ru} контроллер газового бака"
         lang_en[f"block.destroy_extras.{controller}"] = f"{size_en} Gas Tank Controller"
         dump(DATA / f"loot_table/blocks/{controller}.json", {

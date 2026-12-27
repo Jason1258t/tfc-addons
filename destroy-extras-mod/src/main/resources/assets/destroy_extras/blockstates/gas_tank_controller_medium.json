@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "destroy_extras:block/gas_tank_controller"
+      "model": "destroy_extras:block/gas_tank_controller_medium"
     }
   }
 }

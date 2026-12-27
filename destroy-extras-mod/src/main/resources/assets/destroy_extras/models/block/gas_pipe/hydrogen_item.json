@@ -8,74 +8,34 @@
   "elements": [
     {
       "from": [6.5, 6.5, 0],
-      "to": [9.5, 9.5, 5.5],
+      "to": [9.5, 9.5, 7],
       "faces": {
-        "north": {
-          "texture": "#metal"
-        },
-        "east": {
-          "texture": "#metal"
-        },
-        "south": {
-          "texture": "#metal"
-        },
-        "west": {
-          "texture": "#metal"
-        },
-        "up": {
-          "texture": "#metal"
-        },
-        "down": {
-          "texture": "#metal"
-        }
+        "east": {"texture": "#metal"},
+        "west": {"texture": "#metal"},
+        "up": {"texture": "#metal"},
+        "down": {"texture": "#metal"},
+        "north": {"texture": "#metal"}
       }
     },
     {
-      "from": [5.5, 5.5, 5.5],
-      "to": [10.5, 10.5, 10.5],
+      "from": [6.5, 6.5, 7],
+      "to": [9.5, 9.5, 9],
       "faces": {
-        "north": {
-          "texture": "#stripe"
-        },
-        "east": {
-          "texture": "#stripe"
-        },
-        "south": {
-          "texture": "#stripe"
-        },
-        "west": {
-          "texture": "#stripe"
-        },
-        "up": {
-          "texture": "#stripe"
-        },
-        "down": {
-          "texture": "#stripe"
-        }
+        "east": {"texture": "#stripe"},
+        "west": {"texture": "#stripe"},
+        "up": {"texture": "#stripe"},
+        "down": {"texture": "#stripe"}
       }
     },
     {
-      "from": [6.5, 6.5, 10.5],
+      "from": [6.5, 6.5, 9],
       "to": [9.5, 9.5, 16],
       "faces": {
-        "north": {
-          "texture": "#metal"
-        },
-        "east": {
-          "texture": "#metal"
-        },
-        "south": {
-          "texture": "#metal"
-        },
-        "west": {
-          "texture": "#metal"
-        },
-        "up": {
-          "texture": "#metal"
-        },
-        "down": {
-          "texture": "#metal"
-        }
+        "east": {"texture": "#metal"},
+        "west": {"texture": "#metal"},
+        "up": {"texture": "#metal"},
+        "down": {"texture": "#metal"},
+        "south": {"texture": "#metal"}
       }
     }
   ]
