@@ -21,6 +21,10 @@ import net.minecraft.nbt.ListTag;
 public final class VisitorSelfTest {
     public static void main(String[] args) {
         testSchedule();
+        // 20261227-190520-6bc9: this market got two brokers before the first supplier.
+        long seed = 5766113805860942L ^ FirstStepsTest.OWNER.getMostSignificantBits() ^ FirstStepsTest.OWNER.getLeastSignificantBits();
+        check(IntegratedEconomyTest.supplierTick(seed, 100) == 48000, "skip both broker days");
+        check(IntegratedEconomyTest.supplierTick(seed, 48020) == 48020, "keep current supplier tick");
         testLimits();
         testStallSelection();
         testStallRegistry();

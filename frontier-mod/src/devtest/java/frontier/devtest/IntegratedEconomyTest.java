@@ -40,6 +40,18 @@ public final class IntegratedEconomyTest {
                 .then(Commands.literal("seed").executes(c->run(c.getSource(),true,50)))
                 .then(Commands.literal("check").executes(c->run(c.getSource(),false,50))));
     }
+    /** Consecutive market days can both be broker days. Search before advancing the disposable world once. */
+    static long supplierTick(long seed, long now) {
+        long today = now / VisitorRules.DAY_TICKS;
+        for (int offset = 0; offset < 128; offset++) {
+            long day = today + offset;
+            if (VisitorRules.ROLE_TRADER_SUPPLIER.equals(VisitorRules.traderRole(seed, day))) {
+                return offset == 0 ? now : Math.multiplyExact(day, VisitorRules.DAY_TICKS);
+            }
+        }
+        throw new IllegalStateException("no supplier in 128 fixture days for seed " + seed + " from " + today);
+    }
+
     static int run(CommandSourceStack src, boolean seed, int initialDeals) {
         String phase=seed?"SEED":"RESTART";
         try {
@@ -53,11 +65,8 @@ public final class IntegratedEconomyTest {
                 FirstStepsTest.verify(level,core); inspectRecipes(level); core.setActiveNpcs(List.of());
                 core.setTurnover(initialDeals); core.setManualTraderReadyAt(0);
                 long hash=core.getBlockPos().asLong()^a.getUUID().getMostSignificantBits()^a.getUUID().getLeastSignificantBits();
-                long now=level.getGameTime();
-                if(!VisitorRules.traderRole(hash,now/VisitorRules.DAY_TICKS).equals(VisitorRules.ROLE_TRADER_SUPPLIER)){
-                    now=(now/VisitorRules.DAY_TICKS+1)*VisitorRules.DAY_TICKS;
-                    ((ServerLevelData)level.getLevelData()).setGameTime(now); // isolated fixture: choose deterministic role without altering production logic
-                }
+                long now = supplierTick(hash, level.getGameTime());
+                if (now != level.getGameTime()) ((ServerLevelData) level.getLevelData()).setGameTime(now);
                 check(VisitorRules.traderRole(hash,level.getGameTime()/VisitorRules.DAY_TICKS).equals(VisitorRules.ROLE_TRADER_SUPPLIER),"supplier fixture day");
                 core.setSchedule(level.getGameTime()+48000,level.getGameTime()+24000);
                 level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,level.getServer()); StandCalendar.set(level,1000);
