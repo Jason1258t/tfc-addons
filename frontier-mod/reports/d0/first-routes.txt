@@ -1,0 +1,12 @@
+SCENE NOTE D0 site 0 III route cash pos=(20986.5, 153.0, -11620.5) target=BlockPos{x=20987, y=153, z=-11621} canReach=true nodes=2 requested=true
+SCENE NOTE D0 site 0 III arrival cash pos=(20988.0490044214, 153.0, -11620.5) distance=0.549004421398422 arrived=true
+SCENE NOTE D0 site 0 III route stock pos=(20988.0490044214, 153.0, -11620.5) target=BlockPos{x=20985, y=153, z=-11622} canReach=true nodes=4 requested=true
+SCENE NOTE D0 site 0 III arrival stock pos=(20985.30000001192, 153.0, -11621.762499988079) distance=0.330009452854219 arrived=true
+SCENE NOTE D0 site 0 III route intake pos=(20985.30000001192, 153.0, -11621.762499988079) target=BlockPos{x=20990, y=153, z=-11628} canReach=false nodes=5 requested=true
+SCENE NOTE D0 site 0 III arrival intake pos=(20989.69999998808, 153.0, -11622.403820491181) distance=5.1585894976415405 arrived=false
+SCENE NOTE D0 site 0 III route bin11 pos=(20989.69999998808, 153.0, -11622.403820491181) target=BlockPos{x=20995, y=153, z=-11631} canReach=false nodes=1 requested=true
+SCENE NOTE D0 site 0 III arrival bin11 pos=(20989.69999998808, 153.0, -11622.403820491181) distance=9.9593234096147 arrived=false
+SCENE NOTE D0 site 0 III route files pos=(20989.69999998808, 153.0, -11622.403820491181) target=BlockPos{x=20993, y=153, z=-11621} canReach=false nodes=3 requested=true
+SCENE NOTE D0 site 0 III arrival files pos=(20989.363677862595, 153.0, -11620.300000011921) distance=4.141154527377327 arrived=false
+SCENE NOTE D0 site 0 III route desk pos=(20989.363677862595, 153.0, -11620.300000011921) target=BlockPos{x=20994, y=157, z=-11622} canReach=false nodes=2 requested=true
+SCENE NOTE D0 site 0 III arrival desk pos=(20989.49425267426, 153.0, -11620.300000011921) distance=6.519011141311636 arrived=false

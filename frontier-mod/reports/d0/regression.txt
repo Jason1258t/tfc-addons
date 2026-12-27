@@ -48,12 +48,12 @@ FRONTIER RESIDENT ROUTINE SELFTEST PASS
 
 > Task :easyNpcContractTest
 WARN StatusConsoleListener Advanced terminal features are not available in this environment
-[00:42:27] [main/WARN] [Easy NPC: Core/]: Rejected preset frontier:trader_supplier, because trader_supplier is not a known preset file format.
+[01:23:35] [main/WARN] [Easy NPC: Core/]: Rejected preset frontier:trader_supplier, because trader_supplier is not a known preset file format.
 FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
 FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
 FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
 FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
 FRONTIER EASY NPC CONTRACT PASS
 
-BUILD SUCCESSFUL in 20s
+BUILD SUCCESSFUL in 9s
 15 actionable tasks: 8 executed, 7 up-to-date

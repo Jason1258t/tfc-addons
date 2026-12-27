@@ -1,0 +1,161 @@
+SCENE START frontier-d0-print
+SCENE NOTE мир tfc:overworld, сид 20261113
+SCENE STEP мир открыт, экранов загрузки нет
+SCENE NOTE мир открыт, экранов загрузки нет: через 12 тиков
+SCENE STEP встроенный сервер догнал клиент
+SCENE NOTE встроенный сервер догнал клиент: через 229 тиков
+SCENE STEP площадка у точки появления
+SCENE NOTE площадка: середина 20996, 74, -11629, радиус 12, высота 10, генератор TFCChunkGenerator
+SCENE STEP площадка у клиента
+SCENE NOTE площадка у клиента: клиент видит 7500 блоков сервера через 3 тиков
+SCENE STEP интерфейс скрыт
+SCENE STEP изолированный стенд
+SCENE NOTE D0 registry planks count=20 excluded=[]
+SCENE NOTE D0 registry beam count=20 excluded=[]
+SCENE NOTE D0 registry stairs count=20 excluded=[]
+SCENE NOTE D0 registry slab count=20 excluded=[]
+SCENE NOTE D0 registry door count=20 excluded=[]
+SCENE NOTE D0 registry chest count=20 excluded=[]
+SCENE NOTE D0 registry shelf count=20 excluded=[]
+SCENE NOTE D0 registry cobble count=21 excluded=[]
+SCENE NOTE D0 registry masonry count=21 excluded=[]
+SCENE NOTE D0 registry inlay count=5 excluded=[]
+SCENE NOTE D0 registry glass count=2 excluded=[]
+SCENE NOTE D0 registry glass_pane count=2 excluded=[]
+SCENE NOTE D0 registry casing count=3 excluded=[]
+SCENE NOTE D0 registry skin count=1 excluded=[]
+SCENE NOTE D0 registry core count=1 excluded=[]
+SCENE NOTE D0 registry cyan count=1 excluded=[]
+SCENE NOTE D0 registry white count=1 excluded=[]
+SCENE NOTE D0 registry kiln count=1 excluded=[]
+SCENE NOTE D0 registry kiln_stairs count=1 excluded=[]
+SCENE NOTE D0 registry ladder count=1 excluded=[]
+SCENE NOTE D0 registry cobble_stairs count=21 excluded=[]
+SCENE NOTE D0 registry cobble_slab count=21 excluded=[]
+SCENE NOTE D0 registry cobble_wall count=21 excluded=[]
+SCENE NOTE D0 registry masonry_stairs count=21 excluded=[]
+SCENE NOTE D0 registry masonry_slab count=21 excluded=[]
+SCENE NOTE D0 registry masonry_wall count=21 excluded=[]
+SCENE NOTE D0 registry smooth count=21 excluded=[]
+SCENE NOTE D0 registry smooth_stairs count=21 excluded=[]
+SCENE NOTE D0 registry smooth_slab count=21 excluded=[]
+SCENE NOTE D0 registry smooth_wall count=21 excluded=[]
+SCENE NOTE D0 registry mossy_bricks count=21 excluded=[]
+SCENE NOTE D0 registry mossy_bricks_stairs count=21 excluded=[]
+SCENE NOTE D0 registry mossy_bricks_slab count=21 excluded=[]
+SCENE NOTE D0 registry mossy_bricks_wall count=21 excluded=[]
+SCENE NOTE D0 registry cracked_bricks count=21 excluded=[]
+SCENE NOTE D0 registry cracked_bricks_stairs count=21 excluded=[]
+SCENE NOTE D0 registry cracked_bricks_slab count=21 excluded=[]
+SCENE NOTE D0 registry cracked_bricks_wall count=21 excluded=[]
+SCENE NOTE D0 registry mossy_cobble count=21 excluded=[]
+SCENE NOTE D0 registry mossy_cobble_stairs count=21 excluded=[]
+SCENE NOTE D0 registry mossy_cobble_slab count=21 excluded=[]
+SCENE NOTE D0 registry mossy_cobble_wall count=21 excluded=[]
+SCENE NOTE D0 registry raw count=21 excluded=[]
+SCENE NOTE D0 registry raw_stairs count=21 excluded=[]
+SCENE NOTE D0 registry raw_slab count=21 excluded=[]
+SCENE NOTE D0 registry raw_wall count=21 excluded=[]
+SCENE NOTE D0 registry chiseled count=21 excluded=[]
+SCENE NOTE D0 I registered state transfers=224
+SCENE OK D0 axis negative
+SCENE NOTE D0 recipe frontier:market_planner present=true
+SCENE NOTE D0 recipe frontier:factoria_core present=true
+SCENE NOTE D0 recipe frontier:factoria_frame present=true
+SCENE NOTE D0 recipe tfc:anvil/metal/rod/wrought_iron present=true
+SCENE NOTE D0 recipe tfc:loom/white_wool present=true
+SCENE NOTE D0 recipe tfc:barrel/cyan_wool present=true
+SCENE NOTE D0 recipe tfc:crafting/rock/cobble/dacite present=true
+SCENE NOTE D0 recipe tfc:crafting/rock/cobble/andesite present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/lumber/oak_from_logs present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/planks/oak present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/planks/oak_stairs present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/door/oak present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/chest/oak present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/lumber/maple_from_logs present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/planks/maple present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/planks/maple_stairs present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/door/maple present=true
+SCENE NOTE D0 recipe tfc:crafting/wood/chest/maple present=true
+SCENE NOTE D0 preview oak {frontier:factoria_core=1, minecraft:cyan_wool=3, minecraft:white_wool=2, tfc:rock/cobble/dacite=34, tfc:wood/chest/oak=2, tfc:wood/door/oak=2, tfc:wood/log/oak=44, tfc:wood/planks/oak=52, tfc:wood/planks/oak_stairs=28} shortage={}
+SCENE OK D0 exact bill oak
+SCENE NOTE D0 lock oak anchor=BlockPos{x=20984, y=104, z=-11629} plan=83d6f70fbed4f0f96efb1b33d00463fad5bcbfa4b965f243c99eb6a9e35ee39b nbt=7bbbe8f6f6d1be57849559e7706a35d967955ae12a60727ae41de9fc37f1734f
+SCENE NOTE D0 oak loaded t=0 state=STOPPED status=idle placed=0 flying=0 powder=4 fuel=0 creative=false stock={frontier:factoria_core=1, minecraft:cyan_wool=2, minecraft:white_wool=2, tfc:rock/cobble/dacite=34, tfc:wood/chest/oak=2, tfc:wood/door/oak=2, tfc:wood/log/oak=44, tfc:wood/planks/oak=52, tfc:wood/planks/oak_stairs=28}
+SCENE NOTE D0 preview maple {frontier:factoria_core=1, minecraft:cyan_wool=3, minecraft:white_wool=2, tfc:rock/cobble/andesite=34, tfc:wood/chest/maple=2, tfc:wood/door/maple=2, tfc:wood/log/maple=44, tfc:wood/planks/maple=52, tfc:wood/planks/maple_stairs=28} shortage={}
+SCENE OK D0 exact bill maple
+SCENE NOTE D0 lock maple anchor=BlockPos{x=20996, y=104, z=-11629} plan=c63f39ed39cf2695c3d9f7a83ec92d8c317f73e94448ef6c59aa457b1a6efe3f nbt=dbec04cc998c9fd4436ea04f4ca243f611133ff36a0fa99dd00cdf7bfc57732b
+SCENE NOTE D0 maple loaded t=0 state=STOPPED status=idle placed=0 flying=0 powder=4 fuel=0 creative=false stock={frontier:factoria_core=1, minecraft:cyan_wool=2, minecraft:white_wool=2, tfc:rock/cobble/andesite=34, tfc:wood/chest/maple=2, tfc:wood/door/maple=2, tfc:wood/log/maple=44, tfc:wood/planks/maple=52, tfc:wood/planks/maple_stairs=28}
+SCENE NOTE D0 preview copycat {copycats:copycat_block=1, tfc:wood/planks/maple=1} shortage={}
+SCENE OK D0 exact bill copycat
+SCENE NOTE D0 lock copycat anchor=BlockPos{x=21008, y=104, z=-11629} plan=9c3cfad3118c61304727d90976f9f3e10093bc1b0c79a222bfed0fd0279eedcd nbt=bfc8842281b0c3fa216517f75860218872104a0a9a0c631bcc5a559130dbcf45
+SCENE NOTE D0 copycat loaded t=0 state=STOPPED status=idle placed=0 flying=0 powder=4 fuel=0 creative=false stock={copycats:copycat_block=1, tfc:wood/planks/maple=1}
+SCENE STEP камера на 0.0 32.0 0.0
+SCENE NOTE D0 oak ready t=7 state=PAUSED status=ready placed=0 flying=0 powder=3 fuel=600 creative=false stock={frontier:factoria_core=1, minecraft:cyan_wool=2, minecraft:white_wool=2, tfc:rock/cobble/dacite=34, tfc:wood/chest/oak=2, tfc:wood/door/oak=2, tfc:wood/log/oak=44, tfc:wood/planks/oak=52, tfc:wood/planks/oak_stairs=28}
+SCENE NOTE D0 maple ready t=7 state=PAUSED status=ready placed=0 flying=0 powder=3 fuel=600 creative=false stock={frontier:factoria_core=1, minecraft:cyan_wool=2, minecraft:white_wool=2, tfc:rock/cobble/andesite=34, tfc:wood/chest/maple=2, tfc:wood/door/maple=2, tfc:wood/log/maple=44, tfc:wood/planks/maple=52, tfc:wood/planks/maple_stairs=28}
+SCENE NOTE D0 copycat ready t=7 state=PAUSED status=ready placed=0 flying=0 powder=3 fuel=600 creative=false stock={copycats:copycat_block=1, tfc:wood/planks/maple=1}
+SCENE NOTE D0 copycat complete t=11 state=STOPPED status=finished placed=0 flying=0 powder=3 fuel=599 creative=false stock={}
+SCENE STEP камера: загрузка вида
+SCENE STEP пауза 50
+SCENE STEP кадр running
+SCENE STEP остановка и дозагрузка
+SCENE SHOT running: Снимок экрана сохранён как scene-frontier-d0-print-running.png
+SCENE NOTE D0 oak paused t=346 state=PAUSED status=missingBlock placed=104 flying=0 powder=3 fuel=496 creative=false stock={tfc:wood/door/oak=2, tfc:wood/log/oak=12, tfc:wood/planks/oak=21, tfc:wood/planks/oak_stairs=28}
+SCENE NOTE D0 maple paused t=346 state=PAUSED status=missingBlock placed=104 flying=0 powder=3 fuel=496 creative=false stock={tfc:wood/door/maple=2, tfc:wood/log/maple=12, tfc:wood/planks/maple=21, tfc:wood/planks/maple_stairs=28}
+SCENE OK D0 pause oak
+SCENE NOTE D0 oak refill t=385 state=PAUSED status=missingBlock placed=104 flying=0 powder=3 fuel=496 creative=false stock={minecraft:cyan_wool=1, tfc:wood/door/oak=2, tfc:wood/log/oak=12, tfc:wood/planks/oak=21, tfc:wood/planks/oak_stairs=28}
+SCENE OK D0 pause maple
+SCENE NOTE D0 maple refill t=385 state=PAUSED status=missingBlock placed=104 flying=0 powder=3 fuel=496 creative=false stock={minecraft:cyan_wool=1, tfc:wood/door/maple=2, tfc:wood/log/maple=12, tfc:wood/planks/maple=21, tfc:wood/planks/maple_stairs=28}
+SCENE NOTE D0 oak progress t=400 state=RUNNING status=placing placed=108 flying=0 powder=3 fuel=492 creative=false stock={tfc:wood/door/oak=2, tfc:wood/log/oak=12, tfc:wood/planks/oak=19, tfc:wood/planks/oak_stairs=27}
+SCENE NOTE D0 maple progress t=400 state=RUNNING status=placing placed=108 flying=0 powder=3 fuel=492 creative=false stock={tfc:wood/door/maple=2, tfc:wood/log/maple=12, tfc:wood/planks/maple=19, tfc:wood/planks/maple_stairs=27}
+SCENE NOTE D0 oak complete t=596 state=STOPPED status=finished placed=0 flying=0 powder=3 fuel=432 creative=false stock={}
+SCENE NOTE D0 maple complete t=596 state=STOPPED status=finished placed=0 flying=0 powder=3 fuel=432 creative=false stock={}
+SCENE NOTE остановка и дозагрузка: через 488 тиков
+SCENE STEP пауза 100
+SCENE STEP проверить после обновлений
+SCENE NOTE D0 oak settled t=596 state=STOPPED status=finished placed=0 flying=0 powder=3 fuel=432 creative=false stock={}
+SCENE NOTE D0 oak used={frontier:factoria_core=1, minecraft:cyan_wool=3, minecraft:white_wool=2, tfc:rock/cobble/dacite=34, tfc:wood/chest/oak=2, tfc:wood/door/oak=2, tfc:wood/log/oak=44, tfc:wood/planks/oak=52, tfc:wood/planks/oak_stairs=28} powderUsed=1 output=1 create:empty_schematic
+SCENE OK D0 consumption oak
+SCENE NOTE D0 oak formed=false owner=null
+SCENE OK D0 oak cells=170 diff=0
+SCENE OK D0 contact oak customer
+SCENE OK D0 contact oak clerk
+SCENE OK D0 contact oak cash
+SCENE OK D0 contact oak stock
+SCENE OK D0 door oak BlockPos{x=20989, y=105, z=-11630}
+SCENE OK D0 door oak BlockPos{x=20989, y=105, z=-11634}
+SCENE NOTE D0 maple settled t=596 state=STOPPED status=finished placed=0 flying=0 powder=3 fuel=432 creative=false stock={}
+SCENE NOTE D0 maple used={frontier:factoria_core=1, minecraft:cyan_wool=3, minecraft:white_wool=2, tfc:rock/cobble/andesite=34, tfc:wood/chest/maple=2, tfc:wood/door/maple=2, tfc:wood/log/maple=44, tfc:wood/planks/maple=52, tfc:wood/planks/maple_stairs=28} powderUsed=1 output=1 create:empty_schematic
+SCENE OK D0 consumption maple
+SCENE NOTE D0 maple formed=false owner=null
+SCENE OK D0 maple cells=170 diff=0
+SCENE OK D0 contact maple customer
+SCENE OK D0 contact maple clerk
+SCENE OK D0 contact maple cash
+SCENE OK D0 contact maple stock
+SCENE OK D0 door maple BlockPos{x=21001, y=105, z=-11630}
+SCENE OK D0 door maple BlockPos{x=21001, y=105, z=-11634}
+SCENE NOTE D0 copycat settled t=11 state=STOPPED status=finished placed=0 flying=0 powder=3 fuel=599 creative=false stock={}
+SCENE NOTE D0 copycat used={copycats:copycat_block=1, tfc:wood/planks/maple=1} powderUsed=1 output=1 create:empty_schematic
+SCENE OK D0 consumption copycat
+SCENE NOTE D0 skin Block{tfc:wood/planks/maple} 1 tfc:wood/planks/maple
+SCENE OK D0 skin
+SCENE OK D0 copycat cells=1 diff=0
+SCENE STEP клиент получил постройки
+SCENE NOTE клиент получил постройки: клиент видит 1218 блоков сервера через 51 тиков
+SCENE STEP камера на -9.0 33.0 -3.0
+SCENE STEP камера: загрузка вида
+SCENE STEP пауза 18
+SCENE STEP кадр reference
+SCENE SHOT reference: Снимок экрана сохранён как scene-frontier-d0-print-reference.png
+SCENE STEP камера на 3.0 33.0 -3.0
+SCENE STEP камера: загрузка вида
+SCENE STEP пауза 18
+SCENE STEP кадр local
+SCENE STEP камера на 0.0 33.0 -3.0
+SCENE SHOT local: Снимок экрана сохранён как scene-frontier-d0-print-local.png
+SCENE STEP камера: загрузка вида
+SCENE STEP пауза 18
+SCENE STEP кадр pair
+SCENE STEP пауза 30
+SCENE SHOT pair: Снимок экрана сохранён как scene-frontier-d0-print-pair.png
+SCENE END PASS frontier-d0-print
