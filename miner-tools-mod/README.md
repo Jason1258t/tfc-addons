@@ -62,9 +62,14 @@
 
 ## Сборка и проверка
 
+Для сборки нужен соседний каталог [belt-core](../belt-core/README.md) из этого репозитория.
+Там же описана проверка обновления с выпущенных JAR. Для установки достаточно этого аддона
+и его обязательных зависимостей.
+
 ```bash
 ./libs.sh          # Curios и GeckoLib из jar сборки (кеш снимка, npm run pack:fetch)
 ./test-server.sh   # сервер разработки (+ IE) + /belttest и /helmettest (src/devtest), печатает OK/FAIL; PORT=… — свой порт
+NO_CURIOS=1 ./test-server.sh belttest helmettest  # фильтр из инвентаря и каска в слоте шлема
 ./release.sh       # jar и иконки (icons/) сюда; на сайт — сборкой сайта
 ```
 

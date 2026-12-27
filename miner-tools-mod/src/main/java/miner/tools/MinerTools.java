@@ -2,6 +2,7 @@ package miner.tools;
 
 import com.mojang.serialization.Codec;
 import java.util.function.Supplier;
+import miner.tools.belt.BeltItem;
 import miner.tools.helmet.Helmet;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -42,8 +43,7 @@ public class MinerTools {
     public static final Supplier<DataComponentType<ItemContainerContents>> FILTER = COMPONENTS.registerComponentType(
             "filter", b -> b.persistent(ItemContainerContents.CODEC).networkSynchronized(ItemContainerContents.STREAM_CODEC));
     /** Пояс работает (по умолчанию — да) */
-    public static final Supplier<DataComponentType<Boolean>> ENABLED = COMPONENTS.registerComponentType(
-            "enabled", b -> b.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
+    public static final Supplier<DataComponentType<Boolean>> ENABLED = BeltItem.registerEnabled(COMPONENTS);
     /** Образец означает все породы и почвы (камешек гранита — любой камешек), по умолчанию — да */
     public static final Supplier<DataComponentType<Boolean>> ANY_VARIANT = COMPONENTS.registerComponentType(
             "any_variant", b -> b.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
@@ -53,7 +53,7 @@ public class MinerTools {
             "belt_settings", b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 
     public static final DeferredItem<MinerBeltItem> BELT = ITEMS.register("miner_belt",
-            () -> new MinerBeltItem(new Item.Properties().stacksTo(1)));
+            () -> new MinerBeltItem(new Item.Properties()));
     public static final DeferredHolder<MenuType<?>, MenuType<BeltMenu>> MENU = MENUS.register("miner_belt",
             () -> IMenuTypeExtension.create(BeltMenu::new));
 

@@ -155,20 +155,7 @@ public final class HelmetTest {
         p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
 
         // 4. Слот Curios «голова» (в сборке его даёт Create; здесь — data проверочного мода)
-        var curios = CuriosApi.getCuriosInventory(p).orElseThrow();
-        var headSlot = curios.getStacksHandler("head").orElse(null);
-        check(out, "у игрока есть слот Curios «head»", headSlot != null);
-        if (headSlot != null) {
-            check(out, "Curios: каска подходит в «head» (тег curios:head)",
-                    CuriosApi.isStackValid(slotContext(p), helmet(0, false)));
-            headSlot.getStacks().setStackInSlot(0, helmet(10_000, true));
-            ItemStack c = HelmetEvents.worn(p);
-            check(out, "Curios: каска в слоте найдена", !c.isEmpty());
-            ticks(p, 20);
-            check(out, "Curios: светит и тратит (" + Helmet.energy(c) + " FE)",
-                    Helmet.lit(c) && Helmet.energy(c) < 10_000);
-            headSlot.getStacks().setStackInSlot(0, ItemStack.EMPTY);
-        }
+        if (net.neoforged.fml.ModList.get().isLoaded("curios")) checkCurios(p, out);
 
         // 5. Описание света LambDynamicLights: тот же ItemPredicate Minecraft, что читает мод
         // Файл в jar аддона (модуль miner_tools), не проверочного мода
@@ -196,10 +183,6 @@ public final class HelmetTest {
             else check(out, name + " (каска ≈ половина железного)",
                     Math.abs(miner / iron - (1 - Helmet.CUSHION.get())) < 0.03);
         }
-    }
-
-    static top.theillusivec4.curios.api.SlotContext slotContext(FakePlayer p) {
-        return new top.theillusivec4.curios.api.SlotContext("head", p, 0, false, true);
     }
 
     static String fmt(float f) {
@@ -295,6 +278,23 @@ public final class HelmetTest {
     static final class NeoForgeBus {
         static void post(net.neoforged.bus.api.Event e) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(e);
+        }
+    }
+
+    private static void checkCurios(FakePlayer p, List<String> out) {
+        var curios = CuriosApi.getCuriosInventory(p).orElseThrow();
+        var headSlot = curios.getStacksHandler("head").orElse(null);
+        check(out, "у игрока есть слот Curios «head»", headSlot != null);
+        if (headSlot != null) {
+            check(out, "Curios: каска подходит в «head» (тег curios:head)",
+                    CuriosApi.isStackValid(new top.theillusivec4.curios.api.SlotContext("head", p, 0, false, true), helmet(0, false)));
+            headSlot.getStacks().setStackInSlot(0, helmet(10_000, true));
+            ItemStack c = HelmetEvents.worn(p);
+            check(out, "Curios: каска в слоте найдена", !c.isEmpty());
+            ticks(p, 20);
+            check(out, "Curios: светит и тратит (" + Helmet.energy(c) + " FE)",
+                    Helmet.lit(c) && Helmet.energy(c) < 10_000);
+            headSlot.getStacks().setStackInSlot(0, ItemStack.EMPTY);
         }
     }
 }

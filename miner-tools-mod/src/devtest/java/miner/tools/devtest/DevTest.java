@@ -137,18 +137,29 @@ public class DevTest {
         p.getInventory().clearContent();
 
         // 3. Подбор: пояс в слоте Curios «belt»
-        var curios = CuriosApi.getCuriosInventory(p);
-        check(out, "у игрока есть инвентарь Curios", curios.isPresent());
-        var handler = curios.flatMap(h -> h.getStacksHandler("belt"));
-        check(out, "у игрока есть слот Curios belt", handler.isPresent());
-        if (handler.isPresent()) {
-            handler.get().getStacks().setStackInSlot(0, belt(false, new ItemStack(Items.GRAVEL)));
-            check(out, "пояс в Curios: гравий не подобран", touch(level, p, new ItemStack(Items.GRAVEL, 7)) == 7);
-            check(out, "пояс в Curios: песок подобран", touch(level, p, new ItemStack(Items.SAND, 1)) == 0);
-            check(out, "Curios: пояс годится в слот belt", CuriosApi.getItemStackSlots(new ItemStack(MinerTools.BELT.get()), p)
-                    .containsKey("belt"));
-            handler.get().getStacks().setStackInSlot(0, ItemStack.EMPTY);
-        }
+        if (net.neoforged.fml.ModList.get().isLoaded("curios")) checkCurios(level, p, out);
+        p.getInventory().clearContent();
+
+        // Полный фильтр с компонентами образца. Повторное открытие и переключение не меняют список.
+        ItemStack named = new ItemStack(Items.STONE);
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Образец"));
+        ItemStack full = belt(false, named, new ItemStack(Items.DIRT), new ItemStack(Items.GRAVEL),
+                new ItemStack(Items.SAND), new ItemStack(Items.COAL), new ItemStack(Items.GOLD_INGOT),
+                new ItemStack(Items.CLAY), new ItemStack(Items.FLINT), new ItemStack(Items.IRON_INGOT));
+        int settings = BeltFilter.ALLOW_LIST | BeltFilter.Group.DIRT.bit();
+        full.set(MinerTools.BELT_SETTINGS.get(), settings);
+        var original = full.get(MinerTools.FILTER.get());
+        p.setItemInHand(InteractionHand.OFF_HAND, full);
+        p.setShiftKeyDown(true);
+        full.use(level, p, InteractionHand.OFF_HAND);
+        p.setShiftKeyDown(false);
+        check(out, "Shift+ПКМ выключает пояс во второй руке", !BeltFilter.enabled(full));
+        BeltMenu reopened = new BeltMenu(2, p.getInventory(), InteractionHand.OFF_HAND);
+        reopened.clickMenuButton(p, BeltMenu.BUTTON_ENABLED);
+        check(out, "9 образцов, имя, режим и группы сохранены после переключения",
+                reopened.enabled() && reopened.allowsListedItems() && BeltFilter.settings(full) == settings
+                && original.equals(full.get(MinerTools.FILTER.get())) && BeltFilter.samples(full).size() == 9
+                && ItemStack.matches(named, reopened.getSlot(0).getItem()) && reopened.getSlot(8).getItem().is(Items.IRON_INGOT));
         p.getInventory().clearContent();
 
         // 4. Окно фильтра
@@ -203,5 +214,20 @@ public class DevTest {
         check(out, "окно закрывается, если пояса в руке нет", !menu.stillValid(p));
 
         out.add(fails == 0 ? "ИТОГ: всё OK" : "ИТОГ: ошибок " + fails);
+    }
+
+    private static void checkCurios(ServerLevel level, FakePlayer p, List<String> out) {
+        var curios = CuriosApi.getCuriosInventory(p);
+        check(out, "у игрока есть инвентарь Curios", curios.isPresent());
+        var handler = curios.flatMap(h -> h.getStacksHandler("belt"));
+        check(out, "у игрока есть слот Curios belt", handler.isPresent());
+        if (handler.isPresent()) {
+            handler.get().getStacks().setStackInSlot(0, belt(false, new ItemStack(Items.GRAVEL)));
+            check(out, "пояс в Curios: гравий не подобран", touch(level, p, new ItemStack(Items.GRAVEL, 7)) == 7);
+            check(out, "пояс в Curios: песок подобран", touch(level, p, new ItemStack(Items.SAND, 1)) == 0);
+            check(out, "Curios: пояс годится в слот belt", CuriosApi.getItemStackSlots(new ItemStack(MinerTools.BELT.get()), p)
+                    .containsKey("belt"));
+            handler.get().getStacks().setStackInSlot(0, ItemStack.EMPTY);
+        }
     }
 }

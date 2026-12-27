@@ -1,10 +1,9 @@
 package builder.tools;
 
-import com.mojang.serialization.Codec;
+import builder.tools.belt.BeltItem;
 import java.util.function.Supplier;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
@@ -20,10 +19,9 @@ public final class BuilderTools {
     public static final String ID = "builder_tools";
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ID);
-    public static final Supplier<DataComponentType<Boolean>> ENABLED = COMPONENTS.registerComponentType("enabled",
-            b -> b.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
+    public static final Supplier<DataComponentType<Boolean>> ENABLED = BeltItem.registerEnabled(COMPONENTS);
     public static final DeferredItem<BuilderBeltItem> BELT = ITEMS.register("builder_belt",
-            () -> new BuilderBeltItem(new Item.Properties().stacksTo(1)));
+            () -> new BuilderBeltItem(new Item.Properties()));
 
     public BuilderTools(IEventBus bus) {
         ITEMS.register(bus);

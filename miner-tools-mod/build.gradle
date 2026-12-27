@@ -7,6 +7,8 @@ version = mod_version
 group = 'miner.tools'
 base { archivesName = 'miner-tools' }
 
+apply from: '../belt-core/belt.gradle'
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 // Проверочный мод (только для runServer): команда /belttest гоняет подбор и окно фильтра. В jar не попадает.
