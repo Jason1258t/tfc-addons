@@ -20,12 +20,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import java.util.List;
 
 import static ee.extras.devtest.PcbMemoryFixture.CPU;
@@ -160,7 +161,62 @@ public final class PcbMemoryLive {
         check(c.halted() && !c.errored(), what + ": " + c.error() + " строка " + c.errorLine());
     }
 
+    /** Запись NVRAM начинается на следующем тике платы; батарея удаляется через столько тиков после этого — внутри цикла (20 тиков). */
+    private static final int CYCLE_CUT_DELAY = 5;
+    /** Слежение за циклом записи по тикам сервера: TickTask с номером тика не откладывает выполнение. */
+    private static boolean listening, cycleArmed;
+    private static int cycleInstalled, cycleWrite, cycleCut, cycleOff, cycleLeftAtCut;
+    private static String cycleError;
+
+    /** Тики относительно установки программы: начало записи, удаление батареи и (когда известно) потеря питания платой. */
+    private static String cycleTrace() {
+        return "write=+" + (cycleWrite - cycleInstalled) + " cut=+" + (cycleCut - cycleInstalled)
+                + " left=" + cycleLeftAtCut + (cycleOff < 0 ? "" : " off=+" + (cycleOff - cycleInstalled));
+    }
+
+    /** Оставшиеся тики цикла записи из статуса модуля («запись N тиков»); 0, если записи нет. */
+    private static int cycleLeft(String status) {
+        int at = status.indexOf("запись ");
+        return at < 0 ? 0 : Integer.parseInt(status.substring(at + 7, status.indexOf(" тиков", at)));
+    }
+
+    /** Батарея удаляется только когда цикл записи уже идёт; фиксируются тики старта записи, отключения и потери питания платой. */
+    private static void cycleWatch(ServerTickEvent.Post event) {
+        if (!cycleArmed) return;
+        var server = event.getServer();
+        var level = server.overworld();
+        int tick = server.getTickCount();
+        try {
+            String status = status(device(level), "nvram2");
+            if (cycleWrite < 0) {
+                if (status.contains("запись")) cycleWrite = tick;
+                else if (tick - cycleInstalled > 40) throw new IllegalStateException("цикл записи не начался: " + status);
+            } else if (cycleCut < 0) {
+                if (tick - cycleWrite >= CYCLE_CUT_DELAY) {
+                    cycleLeftAtCut = cycleLeft(status);
+                    cycleCut = tick;
+                    supply(level, false);
+                    System.out.println("MEM_L3_CYCLE_CUT " + cycleTrace());
+                }
+            } else if (status.contains("отключена")) {
+                cycleOff = tick;
+                cycleArmed = false;
+                System.out.println("MEM_L3_CYCLE_LOST " + cycleTrace() + " latency=" + (cycleOff - cycleCut));
+            } else if (tick - cycleCut > 40) {
+                throw new IllegalStateException("плата не потеряла питание после удаления батареи: " + status);
+            }
+        } catch (RuntimeException e) {
+            cycleArmed = false;
+            cycleError = e.toString() + " " + cycleTrace();
+            System.err.println("MEM_L3_FAIL cycle-watch: " + cycleError);
+        }
+    }
+
     static void register(CommandDispatcher<CommandSourceStack> d) {
+        if (!listening) {
+            listening = true;
+            NeoForge.EVENT_BUS.addListener(PcbMemoryLive::cycleWatch);
+        }
         var root = Commands.literal("pcbmemory").requires(s -> s.hasPermission(2));
         for (var sub : java.util.List.of(
                 new Sub("build", PcbMemoryLive::build),
@@ -292,24 +348,32 @@ public final class PcbMemoryLive {
         return "MEM_L3_READBACK nvram=3333,4444 selfcheck=1 before-any-rewrite";
     }
 
-    /** Запись NVRAM запускается сейчас, батарея удаляется через 8 тиков — внутри цикла записи (20 тиков). */
+    /** Запись NVRAM начинается на следующем тике платы; удаление батареи по тикам сервера — {@link #cycleWatch}. */
     private static String cycleCut(CommandSourceStack s) {
         var level = s.getLevel();
         var dev = device(level);
         check(word(dev, "nvram2", 9) == 77, "прежнее значение nvram2[9]=" + word(dev, "nvram2", 9));
+        check(cycleLeft(status(dev, "nvram2")) == 0, "nvram2 занята записью: " + status(dev, "nvram2"));
         install(dev, CYCLE_CUT);
-        var server = level.getServer();
-        server.tell(new TickTask(server.getTickCount() + 8, () -> supply(level, false)));
-        return "MEM_L3_CYCLE_CUT_SCHEDULED ticks=8";
+        cycleInstalled = level.getServer().getTickCount();
+        cycleWrite = cycleCut = cycleOff = -1;
+        cycleLeftAtCut = 0;
+        cycleError = null;
+        cycleArmed = true;
+        return "MEM_L3_CYCLE_CUT_SCHEDULED ticks=" + CYCLE_CUT_DELAY + " after-write-start";
     }
 
+    /** Запись шла, когда батарея удалена; питание вернулось — значение прежнее, программа завершилась без ошибки. */
     private static String cycleCheck(CommandSourceStack s) {
         var dev = device(s.getLevel());
         powered(dev, true);
+        check(cycleError == null, "слежение за циклом: " + cycleError);
+        check(cycleWrite > cycleInstalled && cycleCut > cycleWrite && cycleOff > cycleCut, "цикл записи не наблюдается: " + cycleTrace());
+        check(cycleLeftAtCut > 0 && cycleLeftAtCut < 20, "при отключении цикл записи не шёл: " + cycleTrace());
         check(word(dev, "nvram2", 9) == 77, "запись, прерванная отключением питания, не отброшена: nvram2[9]=" + word(dev, "nvram2", 9));
         var c = cpu(dev);
-        check(c.halted() && !c.errored(), "программа записи: " + c.error());
-        return "MEM_L3_CYCLE_DISCARDED nvram2[9]=77 written=555";
+        check(c.halted() && !c.errored(), "программа записи: " + c.error() + " строка " + c.errorLine());
+        return "MEM_L3_CYCLE_DISCARDED nvram2[9]=77 written=555 " + cycleTrace();
     }
 
     private static String counterSnapshot(CommandSourceStack s) {
