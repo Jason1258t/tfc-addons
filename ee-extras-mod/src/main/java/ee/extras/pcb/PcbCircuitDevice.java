@@ -884,7 +884,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     if (!l3KeyboardPressedThisTick[part.moduleIndex]) {
                         l3KeyboardCode[part.moduleIndex] = 0;
                     }
-                    l3KeyboardPressedThisTick[part.moduleIndex] = false;
+                    // Флаг события нужен CPU в этом же тике; погасим его только после tickCpus.
                     deviceSD.setDirty();
                 }
                 if (part.kind == Kind.L3_STRIP) {
@@ -1039,6 +1039,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         }
         // L3 CPU: исполнение с клоком/питанием, публикация выходов P0..P3 (задержка 1 тик).
         int cpuWatts = tickCpus(results, current);
+        // Все CPU связной платы прочитали одно и то же событие; в следующем тике старый код сбросится.
+        for (Part part : current.parts) {
+            if (part.kind == Kind.L3_KEYBOARD) l3KeyboardPressedThisTick[part.moduleIndex] = false;
+        }
         watts += cpuWatts;
         if (level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) {
             board.setVisualStates(litIndicators, controlStates, controlPositions);
