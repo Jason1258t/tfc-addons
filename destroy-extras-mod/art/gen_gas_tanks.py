@@ -82,14 +82,14 @@ def block_assets(block_id, variants, item_model):
 
 
 def pipe_assets(tag, lang_ru, lang_en):
-    rotations = {
-        "north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270},
-        "up": {"x": 270}, "down": {"x": 90},
-    }
+    from gas_models import GasOutput, NS, ROTATIONS, pipes
+
+    out = GasOutput(ASSETS, NS)
+    pipes(out)
 
     def element(start, end, texture):
         return {"from": start, "to": end, "faces": {
-            side: {"texture": texture} for side in rotations
+            side: {"texture": texture} for side in ROTATIONS
         }}
 
     for gas, color, ru, en in (
@@ -97,8 +97,6 @@ def pipe_assets(tag, lang_ru, lang_en):
         ("chlorine", "yellow", "Хлорная трубка", "Chlorine Pipe"),
     ):
         block_id = f"{gas}_pipe"
-        center = f"destroy_extras:block/gas_pipe/{gas}_center"
-        arm = f"destroy_extras:block/gas_pipe/{gas}_arm"
         textures = {
             "particle": "tfc:block/metal/block/steel",
             "metal": "tfc:block/metal/block/steel",
@@ -106,15 +104,10 @@ def pipe_assets(tag, lang_ru, lang_en):
         }
         hub = element([5.5, 5.5, 5.5], [10.5, 10.5, 10.5], "#stripe")
         run = element([6.5, 6.5, 0], [9.5, 9.5, 5.5], "#metal")
-        tail = element([6.5, 6.5, 10.5], [9.5, 9.5, 16], "#metal")
-        for suffix, elements in (("center", [hub]), ("arm", [run]), ("item", [run, hub, tail])):
-            dump(ASSETS / f"models/block/gas_pipe/{gas}_{suffix}.json", {
+        for suffix, elements in (("center", [hub]), ("arm", [run])):
+            out.dump({
                 "parent": "minecraft:block/block", "textures": textures, "elements": elements,
-            })
-        parts = [{"apply": {"model": center}}]
-        for side, rotation in rotations.items():
-            parts.append({"when": {side: "true"}, "apply": {"model": arm, **rotation}})
-        dump(ASSETS / f"blockstates/{block_id}.json", {"multipart": parts})
+            }, f"models/block/gas_pipe/{gas}_{suffix}.json", compact_faces=False)
         dump(ASSETS / f"models/item/{block_id}.json", {"parent": f"destroy_extras:block/gas_pipe/{gas}_item"})
         dump(DATA / f"loot_table/blocks/{block_id}.json", {
             "type": "minecraft:block",
