@@ -2,6 +2,10 @@ package frontier.devtest;
 
 import com.mojang.authlib.GameProfile;
 import frontier.EasyNpcBridge;
+import frontier.ResidentRoutineData;
+import frontier.ResidentRoutinePolicy;
+import frontier.ResidentRoutines;
+import frontier.VisitorIdentity;
 import frontier.SettlementPayroll;
 import frontier.SettlementRoster;
 import frontier.SettlementService;
@@ -56,7 +60,7 @@ public final class SettlementPayrollTest {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("frontierpayroll").requires(source -> source.hasPermission(2));
-        for (String step : List.of("seed", "day1", "day2", "day3", "day4", "final", "restart", "restart2", "restart3")) {
+        for (String step : List.of("seed", "combined", "combinedCheck", "summary", "day1", "day2", "day3", "day4", "final", "restart", "restart2", "restart3")) {
             root.then(Commands.literal(step).executes(context -> run(context.getSource(), step)));
         }
         event.getDispatcher().register(root);
@@ -68,7 +72,16 @@ public final class SettlementPayrollTest {
             var pos = FirstStepsTest.core(level).getBlockPos();
             var owner = owner(level);
             String result = switch (step) {
-                case "seed" -> seed(level, owner, pos);
+                case "seed" -> seed(level, owner, pos, false);
+                case "combined" -> {
+                    check(IntegratedEconomyTest.run(source,true,191)==1,"trade unlocks hiring");
+                    yield seed(level,owner,pos,true);
+                }
+                case "combinedCheck" -> {
+                    check(IntegratedEconomyTest.run(source,false,191)==1,"same exhausted trader after restart");
+                    yield summary(level,pos);
+                }
+                case "summary" -> summary(level,pos);
                 case "day1" -> day1(level);
                 case "day2" -> day2(level, owner, pos);
                 case "day3" -> day3(level, pos);
@@ -88,13 +101,17 @@ public final class SettlementPayrollTest {
         }
     }
 
-    private static String seed(ServerLevel level, ServerPlayer owner, BlockPos pos) {
+    private static String seed(ServerLevel level, ServerPlayer owner, BlockPos pos, boolean combined) {
         var core = FirstStepsTest.core(level);
-        FirstStepsTest.verify(level, core);
-        core.setActiveNpcs(List.of());
-        core.setOwnerOnPlacement(owner);
-        core.setTurnover(200);
-        core.setSchedule(level.getGameTime() + 48000, level.getGameTime() + 24000);
+        if (combined) {
+            check(core.turnover()==200 && core.activeNpcs().size()==1,"earned threshold with live trader");
+        } else {
+            FirstStepsTest.verify(level, core);
+            core.setActiveNpcs(List.of());
+            core.setOwnerOnPlacement(owner);
+            core.setTurnover(200);
+            core.setSchedule(level.getGameTime()+48000,level.getGameTime()+24000);
+        }
         for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-12, -2, -7), pos.offset(-4, 2, 7))) {
             level.setBlock(cell, cell.getY() == pos.getY() - 2 ? Blocks.SMOOTH_STONE.defaultBlockState()
                     : Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -129,6 +146,11 @@ public final class SettlementPayrollTest {
             NPC.put(role, npc);
             SettlementService.hire(context, npc);
         }
+        if (combined) {
+            var leisure=pos.offset(-11,-1,6);
+            level.setBlock(leisure,Blocks.OAK_PLANKS.defaultBlockState(),Block.UPDATE_ALL);
+            ResidentRoutines.configure(context,ResidentRoutineData.PointKind.LEISURE,leisure);
+        }
         hireDay = day(level);
         check(town(level).residents().size() == 4, "four real applicants hired through the owner path");
         for (String role : ROLES) {
@@ -138,6 +160,31 @@ public final class SettlementPayrollTest {
         }
         chest(level, SEEDED, "seeded treasury");
         return SEED_PASS;
+    }
+
+    private static String summary(ServerLevel level, BlockPos pos) {
+        var town=town(level);
+        check(town.residents().size()==1 && town.vacancies().size()==4 && town.homes().size()==4,"roster preserved");
+        var resident=town.residents().getFirst();
+        var npc=resident.npc();
+        var vacancy=town.vacancy(resident.vacancy());
+        check(resident.phase()==SettlementRoster.Phase.HIRED && vacancy.role().equals("artisan")
+                && vacancy.bed()==bed(level,"artisan").asLong() && vacancy.work()==work(level,"artisan").asLong(),"resident anchors");
+        var trader=FirstStepsTest.core(level).activeNpcs().getFirst().uuid();
+        var identity=new VisitorIdentity(npc,town.owner(),level.dimension().location().toString(),pos);
+        var handle=EasyNpcBridge.find(npc,level).handle();
+        check(!trader.equals(npc)&&handle!=null&&EasyNpcBridge.owned(identity,level,handle),"distinct owned NPC");
+        var data=ResidentRoutineData.get(level);
+        var places=data.places(town.core(),town.owner());
+        var obs=data.observation(npc);
+        check(!data.quarantined() && places.leisure()!=null && places.leisure().pos()==pos.offset(-11,-1,6).asLong()
+                && obs!=null && obs.owner().equals(town.owner()) && obs.core()==town.core()
+                && obs.phase().equals(ResidentRoutinePolicy.get().phase(level.getDayTime())),"routine point and phase");
+        var ledger=SettlementPayroll.get(level);
+        check(ledger.account(npc).settledDay()==day(level)&&!ledger.held(town.core()),"account matches resident");
+        return "FRONTIER BASELINE PASS resident="+npc+" vacancy="+vacancy.id()+" trader="+trader
+                +" tick="+level.getGameTime()+" phase="+obs.phase().activity()+" state="+obs.state()
+                +" day="+day(level)+" paid="+ledger.paidTotal(town.core())+" writtenOff="+ledger.writtenOff(town.core());
     }
 
     private static String day1(ServerLevel level) {
@@ -219,7 +266,7 @@ public final class SettlementPayrollTest {
         chest(level, FINAL, "final treasury");
         check(SettlementPayroll.get(level).paidTotal(pos.asLong()) == 256 && SettlementPayroll.get(level).writtenOff(pos.asLong()) == 256
                 && town(level).residents().size() == 1, "seed totals");
-        return SEED_PASS;
+        return SEED_PASS+" final paid=256 writtenOff=256";
     }
 
     /** New server process: nothing is seeded again, every fact is read from the saved world first. */
@@ -256,7 +303,7 @@ public final class SettlementPayrollTest {
                 "next day after the restart: exactly one debit of one wage and nothing more");
         chest(level, AFTER_RESTART, "one cog of the funded two taken once");
         check(SettlementPayroll.get(level).paidTotal(pos.asLong()) == 320, "town paid total after the restart");
-        return step.equals("restart2") ? RESTART_READY : RESTART_PASS;
+        return step.equals("restart2") ? RESTART_READY : RESTART_PASS+" paid=320 writtenOff=256";
     }
 
     private static ServerPlayer owner(ServerLevel level) {

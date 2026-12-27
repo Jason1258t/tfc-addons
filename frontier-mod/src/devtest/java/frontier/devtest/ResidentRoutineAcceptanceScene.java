@@ -30,7 +30,7 @@ public final class ResidentRoutineAcceptanceScene {
  private static void start(){Scene scene=new Scene("frontier-routine-acceptance").gui(false);
   scene.server("actual hired NPC and valid physical anchors",c->{
    var core=FirstStepsTest.core(c.level());FirstStepsTest.verify(c.level(),core);core.setActiveNpcs(List.of());core.setOwnerOnPlacement(c.player());core.setTurnover(200);core.setSchedule(c.level().getGameTime()+48000,c.level().getGameTime()+24000);
-   StandCalendar.set(c.level(),6000);
+   StandCalendar.set(c.level(),2000);
    var pos=core.getBlockPos();for(BlockPos p:BlockPos.betweenClosed(pos.offset(-8,-2,-8),pos.offset(8,1,8))){if(Math.abs(p.getX()-pos.getX())<=1&&Math.abs(p.getZ()-pos.getZ())<=1)continue;c.level().setBlock(p,p.getY()==pos.getY()-2?Blocks.SMOOTH_STONE.defaultBlockState():Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);}
    var foot=pos.offset(-6,-1,-5);bed=foot.east();work=pos.offset(5,-1,-5);food=pos.offset(5,-1,5);leisure=pos.offset(-5,-1,5);var cash=pos.offset(-7,-1,5);
    var bs=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);c.level().setBlock(foot,bs.setValue(BedBlock.PART,BedPart.FOOT),Block.UPDATE_CLIENTS);c.level().setBlock(bed,bs.setValue(BedBlock.PART,BedPart.HEAD),Block.UPDATE_CLIENTS);
@@ -41,6 +41,8 @@ public final class ResidentRoutineAcceptanceScene {
    var wrong=new VisitorIdentity(npc,UUID.randomUUID(),c.level().dimension().location().toString(),core.getBlockPos());
    scene.check("wrong owner marker cannot order movement",EasyNpcBridge.requestRoutine(wrong,c.level(),work.north(),64)==EasyNpcBridge.RoutineMotion.MISSING);
   });
+  scene.ticks(360);
+  scene.server("real workplace arrival",c->{arrived(scene,c.level(),FirstStepsTest.core(c.level()),Activity.WORK,work);StandCalendar.set(c.level(),6000);});
   scene.ticks(360);
   scene.server("food arrival and real stock unchanged",c->{var core=FirstStepsTest.core(c.level());arrived(scene,c.level(),core,Activity.FOOD,food);var o=ResidentRoutineData.get(c.level()).observation(npc);scene.check("food availability observed, not consumed",o.food()==Food.AVAILABLE&&((ChestBlockEntity)c.level().getBlockEntity(food)).getItem(0).getCount()==3);((ChestBlockEntity)c.level().getBlockEntity(food)).setItem(0,ItemStack.EMPTY);});
   scene.ticks(40);

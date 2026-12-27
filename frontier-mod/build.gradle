@@ -94,3 +94,9 @@ tasks.register('residentRoutineSelfTest', JavaExec) {
     classpath = sourceSets.devtest.runtimeClasspath
     mainClass = 'frontier.devtest.ResidentRoutineSelfTest'
 }
+
+// Both sides of a restart chain must be reproducible from the same sources.
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

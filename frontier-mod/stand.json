@@ -180,6 +180,73 @@
         }
       ]
     },
+    "frontier-baseline": {
+      "note": "Nine real trades unlock hiring at 200, payroll and routine anchors survive a process restart alongside the depleted trader.",
+      "steps": [
+        {
+          "name": "seed",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "cmd": [
+            "frontiertest build",
+            "frontierpayroll combined",
+            "sleep 10",
+            "frontierpayroll day1",
+            "sleep 10",
+            "frontierpayroll day2",
+            "sleep 10",
+            "frontierpayroll day3",
+            "sleep 10",
+            "frontierpayroll day4",
+            "sleep 10",
+            "frontierpayroll final",
+            "frontierpayroll summary"
+          ],
+          "expect": [
+            "FRONTIER FIRST STEPS PASS",
+            "FRONTIER PAYROLL SEED PASS",
+            "FRONTIER ECONOMY SEED PASS",
+            "FRONTIER PAYROLL DAY1 PASS",
+            "FRONTIER PAYROLL DAY2 PASS",
+            "FRONTIER PAYROLL DAY3 PASS",
+            "FRONTIER PAYROLL DAY4 PASS",
+            "final paid=256",
+            "FRONTIER BASELINE PASS"
+          ],
+          "failOn": [
+            "ASSERTFAIL"
+          ],
+          "save": true,
+          "timeout": 1800
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "seed",
+          "cmd": [
+            "sleep 15",
+            "frontierpayroll combinedCheck",
+            "frontierpayroll restart",
+            "sleep 10",
+            "frontierpayroll restart2",
+            "sleep 10",
+            "frontierpayroll restart3",
+            "frontierpayroll summary"
+          ],
+          "expect": [
+            "FRONTIER PAYROLL RESTART PASS",
+            "FRONTIER ECONOMY RESTART PASS",
+            "FRONTIER BASELINE PASS",
+            "paid=320 writtenOff=256"
+          ],
+          "failOn": [
+            "ASSERTFAIL"
+          ],
+          "timeout": 1500,
+          "save": true
+        }
+      ]
+    },
     "frontier-settlement-payroll": {
       "note": "Settlement payroll: real hired residents and treasury chest, TFC calendar days through the real tick, unpaid debt, leaving, death, dismissal, saved world restart (no network client claim)",
       "steps": [

@@ -37,10 +37,10 @@ public final class IntegratedEconomyTest {
     static final Map<String,Integer> VALUES = Map.of("spur",1,"bevel",8,"sprocket",16,"cog",64,"crown",512,"sun",4096);
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("frontiereconomy").requires(s->s.hasPermission(2))
-                .then(Commands.literal("seed").executes(c->run(c.getSource(),true)))
-                .then(Commands.literal("check").executes(c->run(c.getSource(),false))));
+                .then(Commands.literal("seed").executes(c->run(c.getSource(),true,50)))
+                .then(Commands.literal("check").executes(c->run(c.getSource(),false,50))));
     }
-    private static int run(CommandSourceStack src, boolean seed) {
+    static int run(CommandSourceStack src, boolean seed, int initialDeals) {
         String phase=seed?"SEED":"RESTART";
         try {
             var level=src.getLevel(); var core=FirstStepsTest.core(level);
@@ -51,7 +51,7 @@ public final class IntegratedEconomyTest {
             Object aa=account(a),bb=account(b);
             if(seed) {
                 FirstStepsTest.verify(level,core); inspectRecipes(level); core.setActiveNpcs(List.of());
-                core.setTurnover(50); core.setManualTraderReadyAt(0);
+                core.setTurnover(initialDeals); core.setManualTraderReadyAt(0);
                 long hash=core.getBlockPos().asLong()^a.getUUID().getMostSignificantBits()^a.getUUID().getLeastSignificantBits();
                 long now=level.getGameTime();
                 if(!VisitorRules.traderRole(hash,now/VisitorRules.DAY_TICKS).equals(VisitorRules.ROLE_TRADER_SUPPLIER)){
@@ -60,7 +60,7 @@ public final class IntegratedEconomyTest {
                 }
                 check(VisitorRules.traderRole(hash,level.getGameTime()/VisitorRules.DAY_TICKS).equals(VisitorRules.ROLE_TRADER_SUPPLIER),"supplier fixture day");
                 core.setSchedule(level.getGameTime()+48000,level.getGameTime()+24000);
-                level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,level.getServer()); level.setDayTime(1000);
+                level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,level.getServer()); StandCalendar.set(level,1000);
                 var z=core.marketZone();
                 for(var p:BlockPos.betweenClosed(z.minX(),z.y()+1,z.minZ(),z.maxX(),z.y()+2,z.maxZ()))
                     if(level.getBlockState(p).is(Blocks.SNOW))level.setBlock(p,Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL);
@@ -92,7 +92,7 @@ public final class IntegratedEconomyTest {
                 deal(m,b,sale,true);deal(m,a,sale,true);deal(m,a,buyback,true);
                 deal(m,b,buyback,false);check(count(b,"tfc:rope")==4,"denied extra sale returns input");
                 deal(m,a,cloth,true);deal(m,b,cloth,true);deal(m,a,cloth,true);deal(m,b,cloth,false);
-                check(core.turnover()==59,"nine actual deals, no rejected deals counted");
+                check(core.turnover()==initialDeals+9,"nine actual deals, no rejected deals counted");
                 check(m.getOffers().get(sale).isOutOfStock()&&m.getOffers().get(buyback).isOutOfStock()&&m.getOffers().get(cloth).isOutOfStock(),"both identities share exhausted offers");
                 check(mass(a,b,aa,bb)==before,"three rope lots bought and three sold, then three cloth payouts; gross paid60/payout60 net zero");
                 depositAll(a,aa);depositAll(b,bb);
@@ -101,16 +101,23 @@ public final class IntegratedEconomyTest {
                 System.out.println("FRONTIER ECONOMY NPC "+core.activeNpcs().getFirst().uuid());
             } else {
                 check(balance(aa)==64&&balance(bb)==64,"real bank balances survived server restart");
-                check(core.turnover()==59,"actual turnover survived server restart");
+                check(core.turnover()==initialDeals+9,"actual turnover survived server restart");
                 Merchant m=merchant(level,core);
                 int sale=find(m,"tfc:rope",false),buyback=find(m,"tfc:rope",true),cloth=find(m,"tfc:wool_cloth",true);
                 check(m.getOffers().get(sale).isOutOfStock()&&m.getOffers().get(buyback).isOutOfStock()&&m.getOffers().get(cloth).isOutOfStock(),"shared depleted stock survives restart");
                 give(b,item("tfc:rope",4));give(b,item("tfc:wool_cloth",4));
                 deal(m,b,buyback,false);deal(m,b,cloth,false);
-                check(balance(aa)==64&&balance(bb)==64&&core.turnover()==59&&cash(b)==0,"restart cannot replenish or pay again");
+                check(balance(aa)==64&&balance(bb)==64&&core.turnover()==initialDeals+9&&cash(b)==0,"restart cannot replenish or pay again");
                 System.out.println("FRONTIER ECONOMY NPC "+core.activeNpcs().getFirst().uuid());
             }
-            String result="FRONTIER ECONOMY "+phase+" PASS";
+            var supplier=core.activeNpcs().getFirst();
+            check(core.nextTraderAt()==supplier.since()+48000 && core.nextGuestAt()==supplier.since()+24000
+                    && core.manualTraderReadyAt()==supplier.since()+24000,"saved market schedule");
+            var receipts=core.saveCustomOnly(level.registryAccess()).getList("TradeReceipts",10);
+            check(receipts.size()==3,"three offer receipts");
+            for(int i=0;i<receipts.size();i++)check(receipts.getCompound(i).getInt("Uses")==3,"uses watermark");
+            String result="FRONTIER ECONOMY "+phase+" PASS trader="+supplier.uuid()+" turnover="+core.turnover()
+                    +" uses=3/3/3 bank=64+64 next="+core.nextTraderAt()+"/"+core.nextGuestAt();
             System.out.println(result);src.sendSuccess(()->Component.literal(result),false);return 1;
         }catch(Throwable failure){failure.printStackTrace();String result="ASSERTFAIL FRONTIER ECONOMY "+phase+" FAIL: "+failure;System.out.println(result);src.sendFailure(Component.literal(result));return 0;}
     }

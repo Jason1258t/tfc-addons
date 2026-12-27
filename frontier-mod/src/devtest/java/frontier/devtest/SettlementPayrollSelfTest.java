@@ -1,5 +1,6 @@
 package frontier.devtest;
 import frontier.PayrollPlan;
+import frontier.TreasuryReceipts;
 import frontier.SettlementPayroll;
 import frontier.SettlementRoles;
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ public final class SettlementPayrollSelfTest {
   var dismissed=new SettlementPayroll();UUID x=UUID.randomUUID(),y=UUID.randomUUID(),z=UUID.randomUUID();dismissed.open(core,x,1);dismissed.open(core,y,1);dismissed.open(core,z,1);dismissed.reason(core,x,DISMISSED);dismissed.reason(core,y,DIED);dismissed.reason(core,x,DIED);dismissed.release(core,Set.of());
   check(dismissed.account(x).reason()==DISMISSED&&dismissed.account(y).reason()==DIED&&dismissed.account(z).reason()==RELEASED,"first leaving reason wins; unknown departure is RELEASED");
   dismissed.hold(core);check(dismissed.held(core)&&!dismissed.resolve(other)&&dismissed.resolve(core)&&!dismissed.held(core),"held payroll is released explicitly");
-  snapshotRoundtrip();snapshotMalformed();mergeStale();mergeUnproven();mergeRebind();mergeNewerUnpaid();mergeClosed();
+  missingEvidence();snapshotRoundtrip();snapshotMalformed();mergeStale();mergeUnproven();mergeRebind();mergeNewerUnpaid();mergeClosed();
   System.out.println("FRONTIER SETTLEMENT PAYROLL SELFTEST PASS");
  }
  /** Exhaustive reference: a plan exists exactly when some multiset of the offered coins sums to the value. */
@@ -67,6 +68,23 @@ public final class SettlementPayrollSelfTest {
    if(plan==null){if(reach[due])throw new AssertionError("plan missed "+due);}else{if(!reach[due]||PayrollPlan.value(plan)!=due)throw new AssertionError("plan wrong "+due);for(int d=0;d<6;d++)if(plan[d]>available[d])throw new AssertionError("plan overspends");}
   }
   check(PayrollPlan.plan(4096,coins(SUN,1,CROWN,8))==null||PayrollPlan.value(PayrollPlan.plan(4096,coins(SUN,1,CROWN,8)))==4096,"largest denomination");
+ }
+ private static void missingEvidence(){
+  var book=new SettlementPayroll();long core=p(5);UUID owner=UUID.randomUUID(),a=UUID.randomUUID();
+  book.open(core,a,7);book.settle(core,a,8,WAGE,2,64L);
+  var older=book.snapshot(core,owner);
+  book.settle(core,a,9,WAGE,2,64L);book.rebind(core);book.merge(older);
+  check(book.account(a).settledDay()==9&&book.paidTotal(core)==128,"stale receipt must not undo debits after rebind");
+  long neighbour=p(6);UUID b=UUID.randomUUID();
+  book.open(neighbour,b,8);book.settle(neighbour,b,9,WAGE,2,64L);
+  var legacy=book.writeSnapshot(older);
+  var next=book.writeSnapshot(book.snapshot(neighbour,owner));
+  var shared=TreasuryReceipts.replace(legacy,neighbour,next);
+  check(TreasuryReceipts.read(shared,core).equals(legacy)&&TreasuryReceipts.read(shared,neighbour).equals(next),"shared chunk preserves legacy and new proofs");
+  var cleared=TreasuryReceipts.replace(shared,core,new CompoundTag());
+  check(TreasuryReceipts.read(cleared,core)==null&&TreasuryReceipts.read(cleared,neighbour).equals(next),"resolving one town leaves neighbour intact");
+  var malformed=book.writeSnapshot(older);malformed.remove("Accounts");rejectSnapshot(malformed);
+  var saved=book.save(new CompoundTag(),null);saved.putString("Accounts","broken");malformed(saved);
  }
  private static void snapshotRoundtrip(){
   var book=new SettlementPayroll();long core=p(5);UUID owner=UUID.randomUUID(),a=UUID.randomUUID();book.open(core,a,7);book.settle(core,a,8,WAGE,2,64L);book.settle(core,a,9,WAGE,2,null);
@@ -96,7 +114,7 @@ public final class SettlementPayrollSelfTest {
   var book=new SettlementPayroll();long core=p(5);UUID owner=UUID.randomUUID(),a=UUID.randomUUID();book.open(core,a,7);book.settle(core,a,8,WAGE,2,64L);var chunk=book.snapshot(core,owner);book.settle(core,a,9,WAGE,2,64L);
   book.merge(chunk);check(book.account(a).settledDay()==8&&book.account(a).paidTotal()==64&&book.paidTotal(core)==64&&book.account(a).rev()==1,"unproven later debit reverted to the chunk copy");
   var lost=new SettlementPayroll();lost.open(core,a,7);lost.settle(core,a,8,WAGE,2,64L);lost.merge(new SettlementPayroll.Snapshot(core,owner,0,0,List.of()));
-  check(lost.account(a)==null&&lost.paidTotal(core)==0,"debit without any chunk proof is discarded for a fresh settlement");
+  check(lost.held(core)&&lost.account(a).settledDay()==8&&lost.paidTotal(core)==64,"ambiguous missing proof holds instead of replaying the debit");
  }
  private static void mergeRebind(){
   var book=new SettlementPayroll();long core=p(5);UUID owner=UUID.randomUUID(),a=UUID.randomUUID();book.open(core,a,7);book.settle(core,a,8,WAGE,2,64L);book.rebind(core);book.merge(new SettlementPayroll.Snapshot(core,owner,0,0,List.of()));

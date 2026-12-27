@@ -48,7 +48,18 @@ public final class ApplicantAttractionScene {
   });
   for(int i=0;i<7;i++){final int slice=i;scene.ticks(200);scene.server("watch without a nearby player "+slice,c->{for(int v=1;v<ROLES.length;v++)if(!farStart[v-1]&&inhabitant(c,v)!=null)takenWhileFar[v-1]=true;});}
   scene.server("attraction needs a nearby player",c->scene.check("funded free vacancies attract nobody while no player is near",!takenWhileFar[0]&&!takenWhileFar[1]));
-  scene.camera(0,5,0,14,90,25).ticks(20);
+  scene.server("invalidate one workplace and one bed before attraction",c->{
+   c.level().setBlock(core.offset(-4,-1,-1),Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL);
+   c.level().setBlock(core.offset(-6,-1,3),Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
+  });
+  scene.camera(0,5,0,14,90,25).ticks(1400);
+  scene.server("no applicant for missing anchors",c->{
+   scene.check("unusable vacancies remain unoccupied",inhabitant(c,1)==null&&inhabitant(c,2)==null);
+   c.level().setBlock(core.offset(-4,-1,-1),Blocks.BARREL.defaultBlockState(),Block.UPDATE_ALL);
+   var bed=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
+   c.level().setBlock(core.offset(-7,-1,3),bed.setValue(BedBlock.PART,BedPart.FOOT),Block.UPDATE_CLIENTS);
+   c.level().setBlock(core.offset(-6,-1,3),bed.setValue(BedBlock.PART,BedPart.HEAD),Block.UPDATE_CLIENTS);
+  });
   for(int i=0;i<12;i++){final int slice=i;scene.ticks(200);scene.server("wait for the first applicant "+slice,c->{if(!arrived[0])for(int v=1;v<ROLES.length;v++)if(!farStart[v-1]&&inhabitant(c,v)!=null)arrived[0]=true;});}
   scene.ticks(100);
   scene.server("automatic applicant is one real marked Easy NPC",c->{

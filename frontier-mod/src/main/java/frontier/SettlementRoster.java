@@ -25,6 +25,15 @@ public final class SettlementRoster extends SavedData {
         final Set<Long> homes=new LinkedHashSet<>();
         final Map<UUID,Vacancy> vacancies=new LinkedHashMap<>();
         final Map<UUID,Resident> residents=new LinkedHashMap<>();
+        // Transient like the original timer, scoped to this town and discarded with the vacancy.
+        private final Map<UUID,Long> nextAttempt=new HashMap<>();
+        public boolean applicantDue(UUID vacancy,long now,int interval,java.util.function.IntSupplier jitter){
+            if(!vacancies.containsKey(vacancy))return false;
+            long due=nextAttempt.computeIfAbsent(vacancy,id->now+100+jitter.getAsInt());
+            if(now<due)return false;
+            nextAttempt.put(vacancy,now+interval);
+            return true;
+        }
         Town(long core,UUID owner){this.core=core;this.owner=owner;}
         public long core(){return core;} public UUID owner(){return owner;} public Long treasury(){return treasury;}
         public Set<Long> homes(){return Set.copyOf(homes);} public List<Vacancy> vacancies(){return List.copyOf(vacancies.values());}
@@ -51,7 +60,7 @@ public final class SettlementRoster extends SavedData {
         if(t.treasury==null||balance<required(t.vacancies.size()+1))throw new IllegalArgumentException("insufficient physical treasury for all vacancies");
         Vacancy v=new Vacancy(UUID.randomUUID(),role,bed,work,workBlock);t.vacancies.put(v.id,v);setDirty();return v;
     }
-    public void closeVacancy(Town t,UUID id){mutable();own(t);if(inhabitant(t,id)!=null)throw new IllegalArgumentException("dismiss applicant/resident first");if(t.vacancies.remove(id)!=null)setDirty();}
+    public void closeVacancy(Town t,UUID id){mutable();own(t);if(inhabitant(t,id)!=null)throw new IllegalArgumentException("dismiss applicant/resident first");if(t.vacancies.remove(id)!=null){t.nextAttempt.remove(id);setDirty();}}
     public Resident inhabitant(Town t,UUID vacancy){return t.residents.values().stream().filter(r->r.vacancy.equals(vacancy)).findFirst().orElse(null);}
     public Resident reserve(Town t,UUID vacancy,UUID npc,long balance,long now){
         mutable();own(t);if(!t.vacancies.containsKey(vacancy)||inhabitant(t,vacancy)!=null||knownNpc(npc)||balance<required(t.vacancies.size())||now<0)throw new IllegalArgumentException("vacancy occupied/unfunded or duplicate NPC");

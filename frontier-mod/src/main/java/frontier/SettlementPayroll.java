@@ -78,9 +78,16 @@ public final class SettlementPayroll extends SavedData {
         books.put(core,new Book(b.rev,b.rev,b.paidTotal,b.writtenOff,false));setDirty();return true;
     }
     public Snapshot snapshot(long core,UUID owner){Book b=peek(core);List<Account> open=new ArrayList<>();for(Account a:accounts.values())if(a.core==core&&a.status==Status.OPEN)open.add(a);return new Snapshot(core,owner,b.rev,b.paidTotal,List.copyOf(open));}
+    /** Missing proof (including a legacy shared chunk) cannot establish that a payment failed. */
+    public void missingReceipt(long core){
+        Book b=peek(core);
+        for(Account a:accounts.values())if(a.core==core&&a.lastPaidRev>b.evidenceFloor){hold(core);return;}
+    }
     /** The chunk copy is written together with the coins: it completes a stale ledger and disproves a debit the chest never kept. */
     public void merge(Snapshot snapshot){
-        mutable();Book b=peek(snapshot.core());Map<UUID,Account> proven=new HashMap<>();for(Account a:snapshot.accounts)if(a.core==snapshot.core)proven.put(a.npc,a);
+        mutable();Book b=peek(snapshot.core());
+        if(snapshot.rev<=b.evidenceFloor){missingReceipt(snapshot.core());return;}
+        Map<UUID,Account> proven=new HashMap<>();for(Account a:snapshot.accounts)if(a.core==snapshot.core)proven.put(a.npc,a);
         boolean changed=snapshot.rev>b.rev;if(changed)books.put(snapshot.core(),new Book(snapshot.rev,b.evidenceFloor,b.paidTotal,b.writtenOff,b.held));
         long provenRev=Math.max(snapshot.rev,b.evidenceFloor);Set<UUID> seen=new HashSet<>();
         for(Account a:List.copyOf(accounts.values())){
@@ -116,8 +123,11 @@ public final class SettlementPayroll extends SavedData {
         if(!n.hasUUID("Npc")||!n.contains("Core",Tag.TAG_LONG)||!n.contains("Day",Tag.TAG_LONG)||!n.contains("Streak",Tag.TAG_INT)||!n.contains("Owed",Tag.TAG_LONG)||!n.contains("Paid",Tag.TAG_LONG)||!n.contains("Unpaid",Tag.TAG_LONG)||!n.contains("Rev",Tag.TAG_LONG)||!n.contains("LastPaidRev",Tag.TAG_LONG)||!n.contains("Status",Tag.TAG_STRING)||!n.contains("Reason",Tag.TAG_STRING))throw new IllegalArgumentException("payroll account record");
         return new Account(n.getUUID("Npc"),n.getLong("Core"),n.getLong("Day"),n.getInt("Streak"),n.getLong("Owed"),n.getLong("Paid"),n.getLong("Unpaid"),n.getLong("Rev"),n.getLong("LastPaidRev"),Status.valueOf(n.getString("Status")),Reason.valueOf(n.getString("Reason")));
     }
+    private static boolean records(CompoundTag root,String name){
+        return root.get(name) instanceof ListTag list && (list.isEmpty()||list.getElementType()==Tag.TAG_COMPOUND);
+    }
     public static Snapshot readSnapshot(CompoundTag n){
-        if(!n.contains("Core",Tag.TAG_LONG)||!n.hasUUID("Owner")||!n.contains("Rev",Tag.TAG_LONG)||!n.contains("Paid",Tag.TAG_LONG))throw new IllegalArgumentException("payroll snapshot");
+        if(!records(n,"Accounts")||!n.contains("Core",Tag.TAG_LONG)||!n.hasUUID("Owner")||!n.contains("Rev",Tag.TAG_LONG)||!n.contains("Paid",Tag.TAG_LONG))throw new IllegalArgumentException("payroll snapshot");
         long core=n.getLong("Core"),rev=n.getLong("Rev");if(rev<0||n.getLong("Paid")<0)throw new IllegalArgumentException("payroll snapshot");
         ListTag as=n.getList("Accounts",Tag.TAG_COMPOUND);if(as.size()>SettlementRoster.MAX_VACANCIES)throw new IllegalArgumentException("payroll snapshot size");
         List<Account> accounts=new ArrayList<>();Set<UUID> seen=new HashSet<>();
@@ -126,6 +136,7 @@ public final class SettlementPayroll extends SavedData {
     }
     public static SettlementPayroll load(CompoundTag root,HolderLookup.Provider lookup){
         var out=new SettlementPayroll();boolean bad=root.getBoolean("Quarantined");var bs=root.getList("Books",Tag.TAG_COMPOUND);var as=root.getList("Accounts",Tag.TAG_COMPOUND);
+        if(!root.isEmpty()&&(!records(root,"Books")||!records(root,"Accounts")))bad=true;
         if(bs.size()>SettlementRoster.MAX_TOWNS||as.size()>MAX_ACCOUNTS)bad=true;
         try{
             for(int i=0;i<Math.min(bs.size(),SettlementRoster.MAX_TOWNS);i++){var n=bs.getCompound(i);if(!n.contains("Core",Tag.TAG_LONG)||!n.contains("Rev",Tag.TAG_LONG)||!n.contains("Floor",Tag.TAG_LONG)||!n.contains("Paid",Tag.TAG_LONG)||!n.contains("WrittenOff",Tag.TAG_LONG))throw new IllegalArgumentException("payroll book record");

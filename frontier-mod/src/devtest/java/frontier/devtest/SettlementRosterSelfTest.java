@@ -15,6 +15,9 @@ public final class SettlementRosterSelfTest {
   var v=book.addVacancy(t,"artisan",bed,work,"minecraft:barrel",64);reject(()->book.addVacancy(t,"artisan",bed,otherWork,"minecraft:barrel",128));
   reject(()->book.addVacancy(t,"artisan",bed2,otherWork,"minecraft:barrel",127));reject(()->book.removeHome(t,bed));
   book.addHome(t2,otherBed);var v2=book.addVacancy(t2,"warehouse_keeper",otherBed,otherWork,"minecraft:barrel",64);
+  check(!t.applicantDue(v.id(),0,1200,()->0)&&!t2.applicantDue(v2.id(),20,1200,()->0));
+  check(t.applicantDue(v.id(),120,1200,()->999)&&t2.applicantDue(v2.id(),140,1200,()->999));
+  check(!t.applicantDue(v.id(),200,1200,()->0));
   reject(()->book.reserve(t,v.id(),npc,63,0));book.reserve(t,v.id(),npc,64,100);
   reject(()->book.reserve(t,v.id(),UUID.randomUUID(),64,100));reject(()->book.reserve(t2,v2.id(),npc,64,100));
   reject(()->book.transition(t,npc,SettlementRoster.Phase.PENDING,SettlementRoster.Phase.HIRED));
@@ -26,6 +29,11 @@ public final class SettlementRosterSelfTest {
   restored.transition(rt,npc,SettlementRoster.Phase.HIRED,SettlementRoster.Phase.RETIRING);restored.release(rt,npc);check(rt.residents().isEmpty());restored.closeVacancy(rt,v.id());restored.removeHome(rt,bed2);check(rt.homes().isEmpty());
   var malformed=saved.copy();malformed.putBoolean("Quarantined",true);var quarantined=SettlementRoster.load(malformed,null);check(quarantined.quarantined());reject(()->quarantined.ensure(p(10,10),UUID.randomUUID()));
   check(SettlementRoles.get().dailyWageSpur==64&&SettlementRoster.required(3)==192);
+  var full=new SettlementRoster();var town=full.ensure(core,owner);full.treasury(town,cash);
+  for(int i=1;i<=16;i++){full.addHome(town,p(i,2));full.addVacancy(town,"artisan",p(i,2),p(i,3),"minecraft:barrel",1024);}
+  reject(()->full.addHome(town,p(17,2)));
+  var reloaded=SettlementRoster.load(full.save(new CompoundTag(),null),null);
+  check(!reloaded.quarantined()&&reloaded.town(core).homes().size()==16&&reloaded.town(core).vacancies().size()==16);
   System.out.println("FRONTIER SETTLEMENT ROSTER SELFTEST PASS");
  }
  private static long p(int x,int z){return new BlockPos(x,70,z).asLong();}
