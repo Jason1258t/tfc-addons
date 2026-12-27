@@ -1,6 +1,6 @@
 {
   "type": "destroy_extras:etching",
-  "conditions": [{ "type": "neoforge:mod_loaded", "modid": "ee_extras" }],
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "ee_extras" }],
   "ingredients": [
     { "item": "ee_extras:l2_prepared_blank" },
     { "item": "ee_extras:pcb_design" },

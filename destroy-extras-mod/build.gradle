@@ -10,33 +10,44 @@ base { archivesName = 'destroy-extras' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 sourceSets {
+    bridge {}
+    main { compileClasspath += bridge.output }
+    bridgeDevtest { compileClasspath += bridge.output }
     devtest {
         // Общая заготовка клиентской сцены стенда: в jar стенда — по одному devtest за прогон
         java.srcDir 'src/devtest/java'
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
+        compileClasspath += sourceSets.main.output + sourceSets.bridge.output
     }
 }
 configurations {
+    bridgeCompileOnly.extendsFrom compileOnly
+    bridgeDevtestCompileOnly.extendsFrom compileOnly
     devtestCompileOnly.extendsFrom compileOnly
 }
 
 neoForge {
     version = project.neo_version
     mods {
+        destroy_bridge { sourceSet sourceSets.bridge }
+        destroy_bridge_devtest { sourceSet sourceSets.bridgeDevtest }
         destroy_extras { sourceSet sourceSets.main }
         destroy_extras_devtest { sourceSet sourceSets.devtest }
     }
+    addModdingDependenciesTo(sourceSets.bridge)
+    addModdingDependenciesTo(sourceSets.bridgeDevtest)
     addModdingDependenciesTo(sourceSets.devtest)
     runs {
         client {
             client()
+            loadedMods = [mods.destroy_bridge, mods.destroy_extras, mods.destroy_extras_devtest]
             gameDirectory = project.file('run-client')
             systemProperty 'fml.earlydisplay', 'false'
             sourceSet = sourceSets.devtest
         }
         server {
             server()
+            // Обе игровые версии загружаются только из run/mods, в том числе при миграции.
+            loadedMods = [mods.destroy_extras_devtest, mods.destroy_bridge_devtest]
             gameDirectory = project.file(System.getenv('RUN_DIR') ?: 'run')
             programArgument '--nogui'
             sourceSet = sourceSets.devtest
@@ -45,7 +56,7 @@ neoForge {
 }
 
 dependencies {
-    // Destroy, Petrolpark, Create и destroy_bridge — только для компиляции.
+    // Зависимости сборки — только для компиляции.
     compileOnly fileTree(dir: 'libs', include: '*.jar')
 }
 
@@ -56,3 +67,55 @@ tasks.register('devtestJar', Jar) {
     archiveClassifier = 'devtest'
     from sourceSets.devtest.output
 }
+
+// Стенд Extras ищет один игровой JAR в build/libs. У Bridge отдельный выход.
+// addon_check читает mod_version рядом с карточкой каждого мода.
+def bridgeProperties = new Properties()
+file('../destroy-bridge-mod/gradle.properties').withInputStream { bridgeProperties.load(it) }
+def bridgeJar = tasks.register('bridgeJar', Jar) {
+    archiveBaseName = 'destroy-bridge'
+    archiveVersion = bridgeProperties.mod_version
+    destinationDirectory = layout.buildDirectory.dir('bridge')
+    from sourceSets.bridge.output
+}
+
+tasks.named('assemble') { dependsOn bridgeJar }
+tasks.named('check') { dependsOn 'devtestClasses', 'bridgeDevtestClasses' }
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+// Проверяем именно содержимое архивов. Случайное включение bridge.output
+// в Extras привело бы к двум @Mod и повторной регистрации устройства EE.
+def verifyPair = tasks.register('verifyPair') {
+    dependsOn bridgeJar, jar
+    doLast {
+        [bridge: bridgeJar.get(), extras: tasks.jar].each { name, archive ->
+            def id = "destroy_${name}"
+            new java.util.zip.ZipFile(archive.archiveFile.get().asFile).withCloseable { zip ->
+                def files = zip.entries().toList()*.name
+                def classes = files.findAll { it.endsWith('.class') }
+                assert classes.contains("tfc/destroy/${name}/Destroy${name.capitalize()}.class".toString())
+                assert classes.every { it.startsWith("tfc/destroy/${name}/") && !it.contains('/devtest/') }
+                assert !files.any { it.endsWith('.jar') || it.contains('_devtest') }
+                assert files.size() == files.toSet().size()
+                def metadata = zip.getInputStream(zip.getEntry('META-INF/neoforge.mods.toml')).getText('UTF-8').replace('\r\n', '\n')
+                assert metadata.count('[[mods]]') == 1
+                assert metadata.contains("[[mods]]\nmodId = \"${id}\"\nversion = \"${archive.archiveVersion.get()}\"")
+                if (name == 'bridge') {
+                    assert !files.any { it.startsWith('data/') || it.startsWith('assets/') }
+                } else {
+                    assert files.contains('data/destroy_extras/recipe/electrolysis/salt_water.json')
+                    assert metadata.contains('''[[dependencies.destroy_extras]]
+modId = "destroy_bridge"
+type = "required"
+versionRange = "[0.2.0,0.3.0)"
+ordering = "AFTER"
+side = "BOTH"''')
+                }
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn verifyPair }

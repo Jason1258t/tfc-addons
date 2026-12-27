@@ -1,6 +1,7 @@
 package tfc.destroy.extras.devtest;
 
 import com.george_vi.electroenergetics.CEEBlocks;
+import com.george_vi.electroenergetics.CEERegistries;
 import com.george_vi.electroenergetics.CEEWireTypes;
 import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
 import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -52,11 +54,13 @@ import petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules;
 import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
 import petrolpark.mc.destroy.core.chemistry.vat.VatControllerBlock;
 import petrolpark.mc.destroy.core.chemistry.vat.VatControllerBlockEntity;
+import tfc.destroy.bridge.electric.BridgeDevices;
 import tfc.destroy.bridge.electric.ProcessPowerDevice;
 import tfc.destroy.bridge.fluid.HydrochloricAcidAdapter;
 import tfc.destroy.extras.DestroyExtras;
 import tfc.destroy.extras.electrolyzer.ElectrolyzerStatus;
 import tfc.destroy.extras.electrolyzer.ElectrolyzerLogic;
+import tfc.destroy.extras.recipe.EtchingRecipe;
 import tfc.destroy.extras.recipe.MembraneElectrolysisRecipe;
 
 /** Проверки production-машины M2; в release jar этот мод не входит. */
@@ -92,7 +96,10 @@ public final class DestroyExtrasTest {
         NeoForge.EVENT_BUS.addListener(DestroyExtrasTest::commands);
         NeoForge.EVENT_BUS.addListener(M4Test::commands);
         NeoForge.EVENT_BUS.addListener(EtchingBathTest::commands);
-        NeoForge.EVENT_BUS.addListener(FluidInterfaceTest::commands);
+        // Во время миграции стенд также запускает Extras 0.11.1 без жидкостного интерфейса.
+        if (DestroyExtras.class.getResource("fluids/FluidInterfaceBlockEntity.class") != null) {
+            NeoForge.EVENT_BUS.addListener(FluidInterfaceTest::commands);
+        }
         NeoForge.EVENT_BUS.addListener(M6Test::commands);
         NeoForge.EVENT_BUS.addListener(M10Test::commands);
         NeoForge.EVENT_BUS.addListener(ElectrolyzerMbTest::commands);
@@ -137,6 +144,23 @@ public final class DestroyExtrasTest {
                         "концентрации соли и воды заданы JSON");
                     check(ctx, recipe.products().length == 3, "тип принимает три независимых жидких выхода");
                 }
+                return report(ctx);
+            }))
+            .then(Commands.literal("dependencies").executes(ctx -> {
+                reset();
+                var mods = ModList.get();
+                var recipes = ctx.getSource().getLevel().getRecipeManager();
+                var process = ResourceLocation.parse("destroy_bridge:process_power");
+                check(ctx, CEERegistries.SIMULATED_DEVICE_TYPE.get(process) == BridgeDevices.PROCESS_POWER.get()
+                    && process.equals(BridgeDevices.PROCESS_POWER.get().id()), "реестр EE и ID сохранения " + process);
+                Map.of("ee_extras", "etching/l1_board", "firmalife", "gas/gas_cylinder_stainless_steel",
+                    "tfc_ie_addon", "metallurgy/bayer_digest").forEach((mod, path) ->
+                        check(ctx, recipes.byKey(DestroyExtras.rl(path)).isPresent() == mods.isLoaded(mod),
+                            path + " при " + mod + "=" + mods.isLoaded(mod)));
+                var pcb = mods.isLoaded("ee_extras");
+                var board = recipes.byKey(DestroyExtras.rl(pcb ? "etching/l2_board" : "etching/devtest_board"));
+                check(ctx, board.isPresent() && board.get().value() instanceof EtchingRecipe recipe
+                    && recipe.industrialLevel() == (pcb ? 2 : 0), "уровень травления при ee_extras=" + pcb);
                 return report(ctx);
             }))
             .then(Commands.literal("power").then(Commands.argument("volts", DoubleArgumentType.doubleArg(0))
@@ -352,6 +376,8 @@ public final class DestroyExtrasTest {
                 check(ctx, remainingWater(level) == 8000, "масса входа сохранена при переполнении");
             }
             case "persisted" -> {
+                check(ctx, device != null && device.type == BridgeDevices.PROCESS_POWER.get(),
+                    "устройство EE восстановлено с типом destroy_bridge:process_power");
                 TestSourceBlockEntity source = source(level);
                 check(ctx, source.savedProgress > 0 && process.progress == source.savedProgress,
                     "прогресс восстановлен без изменения");

@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 
 /** Узкий рецепт ванны: топология берётся из фактической маски, а не фиксируется в JSON. */
@@ -54,9 +55,7 @@ public final class EtchingRecipe extends BasinRecipe {
 
     /** Для промышленных L2/L3 чертёж многоразовый и обязан пройти полную проверку топологии. */
     public int industrialLevel() {
-        if (output().is(ee.extras.pcb.PcbItems.L2_ETCHED_BOARD.get())) return 2;
-        if (output().is(ee.extras.pcb.PcbItems.L3_ETCHED_BOARD.get())) return 3;
-        return 0;
+        return ModList.get().isLoaded("ee_extras") ? Pcb.level(output()) : 0;
     }
 
     public boolean validItems(ItemStack blank, ItemStack mask) {
@@ -67,11 +66,24 @@ public final class EtchingRecipe extends BasinRecipe {
         if (!mask().test(mask)) return false;
         int level = industrialLevel();
         if (level == 0) return !mask.getComponentsPatch().isEmpty();
-        if (!mask.is(ee.extras.pcb.PcbItems.PCB_DESIGN.get())) return false;
-        net.minecraft.nbt.CompoundTag topology = mask.get(ee.extras.pcb.PcbItems.PCB_TOPOLOGY.get());
-        return topology != null && topology.getBoolean("Validated")
-            && ee.extras.pcb.PcbTopology.level(topology) == level
-            && ee.extras.pcb.PcbTopology.validate(topology) == null;
+        return Pcb.validDesign(mask, level);
+    }
+
+    // Обычные рецепты из datapack работают и без классов EE Extras.
+    private static final class Pcb {
+        static int level(ItemStack output) {
+            if (output.is(ee.extras.pcb.PcbItems.L2_ETCHED_BOARD.get())) return 2;
+            if (output.is(ee.extras.pcb.PcbItems.L3_ETCHED_BOARD.get())) return 3;
+            return 0;
+        }
+
+        static boolean validDesign(ItemStack mask, int level) {
+            if (!mask.is(ee.extras.pcb.PcbItems.PCB_DESIGN.get())) return false;
+            net.minecraft.nbt.CompoundTag topology = mask.get(ee.extras.pcb.PcbItems.PCB_TOPOLOGY.get());
+            return topology != null && topology.getBoolean("Validated")
+                && ee.extras.pcb.PcbTopology.level(topology) == level
+                && ee.extras.pcb.PcbTopology.validate(topology) == null;
+        }
     }
 
     public float copperMoles() {

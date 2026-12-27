@@ -1,5 +1,11 @@
 {
   "type": "destroy_extras:metallurgy",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "tfc_ie_addon"
+    }
+  ],
   "ingredients": [
     {
       "item": "tfc_ie_addon:powder/bauxite"

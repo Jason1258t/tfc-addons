@@ -88,7 +88,6 @@ jobs:
           - builder-tools-mod
           - create-aeronautics-extra-mod
           - debug-tools-mod
-          - destroy-bridge-mod
           - destroy-extras-mod
           - ee-extras-mod
           - frontier-mod

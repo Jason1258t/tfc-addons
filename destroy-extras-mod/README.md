@@ -1,6 +1,8 @@
 # Destroy Extras
 
-Недостающие химические машины Destroy для dev-задачи #22. Игровой релиз **0.5.0** содержит мембранный электролизёр M2,
+Общий проект Destroy Extras и Destroy Bridge. [Состав комплекта, обновление мира и откат](MIGRATION.md).
+
+Destroy Extras добавляет мембранный электролизёр M2,
 цепочку HCl/FeCl₃ M3, травильную ванну L1–L3 M4/M11, промышленную форму с Create-узлами M5, Survival-маршрут M6 и
 металлургический процессор M13.
 
@@ -455,6 +457,7 @@ PVC и SBR с инициатором AIBN. Собственные молекул
 
 ```bash
 export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
+./libs.sh
 ./gradlew build --console=plain
 ./test-server.sh 'destroyextratest environment'
 ```
@@ -488,7 +491,7 @@ export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
 ```bash
 ./test-server.sh \
   'destroyextratest build' 'destroyextratest power 300' \
-  'sleep 2' 'destroyextratest restartcase'
+  'sleep 2' 'destroyextratest power 0' 'sleep 1' 'destroyextratest restartcase'
 KEEP=1 ./test-server.sh 'destroyextratest assert persisted'
 ```
 

@@ -1,6 +1,6 @@
 {
   "type": "destroy_extras:etching",
-  "conditions": [
+  "neoforge:conditions": [
     {
       "type": "neoforge:mod_loaded",
       "modid": "ee_extras"

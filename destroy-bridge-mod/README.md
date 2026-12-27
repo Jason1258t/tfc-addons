@@ -1,8 +1,9 @@
 # Destroy Bridge
 
-Ранний прототип моста Destroy ↔ TFC / Create / Electro Energetics для dev-задачи #22. **Это не выпуск для игроков:**
-Survival-блоков, предметов и рецептов здесь пока нет. `destroy_extras` по-прежнему является отдельным аддоном будущих
-машин; платы остаются в EE Extras.
+Техническая часть [общего проекта Destroy Extras](../destroy-extras-mod/MIGRATION.md).
+Исходники находятся в `../destroy-extras-mod/src/bridge`, проверки в `src/bridgeDevtest` того же проекта.
+Эта папка сохраняет карточку и версию Bridge для каталога и `addon_check`.
+Собственных игровых блоков, предметов и рецептов у Bridge нет.
 
 ## Что уже реализовано (M0 + M1)
 
@@ -26,7 +27,7 @@ Survival-блоков, предметов и рецептов здесь пок�
 
 ## Зависимости
 
-`./libs.sh` копирует точные jar сборки в `libs/`, извлекает необходимые jar-in-jar только для `compileOnly`, проверяет
+Из папки `destroy-extras-mod/` скрипт `./libs.sh` копирует точные jar сборки в `libs/`, извлекает необходимые jar-in-jar только для `compileOnly`, проверяет
 SHA-256 кандидатов и записывает `libs/manifest.txt`. Чужие jar не пересобираются и не вкладываются в аддон.
 
 | Зависимость | Версия         | SHA-256                                                            |
@@ -41,12 +42,14 @@ SHA-256 кандидатов и записывает `libs/manifest.txt`. Чуж
 ## Сборка и стенд
 
 ```bash
+cd ../destroy-extras-mod
 export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
+./libs.sh
 ./gradlew build --console=plain
-./test-server.sh
+./test-server.sh 'destroytest environment'
 ```
 
-`test-server.sh` поддерживает `PROFILE=minimal|thermal|sable`, `KEEP=1`, `OLD_JAR`, `RCON_PORT` и `SERVER_PORT`.
+`test-server.sh` поддерживает `PROFILE=minimal|bare|thermal|sable`, `KEEP=1`, `OLD_JAR`, `BRIDGE_JAR`, `RCON_PORT` и `SERVER_PORT`.
 Сервер останавливается после сценария; `DESTROYTEST FAIL`, неизвестная команда и загрузочный сбой дают ненулевой код.
 Логи — `run/check.log`, ответы — `run/results.txt`, состав стенда — `run/manifest.txt`.
 
@@ -78,7 +81,7 @@ export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
 KEEP=1 ./test-server.sh 'destroytest report' 'destroytest assert persisted'
 ```
 
-## Фактические проверки
+## Проверки прототипа M1
 
 - Чистые сборки обоих аддонов проходят на JDK 21.
 - `minimal`, `thermal` и `sable`: среда `PASS 2/2`; намеренно сломанная проверка даёт `FAIL` и ненулевой код.
@@ -90,14 +93,13 @@ KEEP=1 ./test-server.sh 'destroytest report' 'destroytest assert persisted'
 - Полный перезапуск через `KEEP=1`: `PASS 6/6`; прогресс 121 тик, баки, точный NBT смеси и отсутствие повторной
   выдачи сохранены.
 
-## Что ещё не проверено и не реализовано
+## Смежные проверки
 
 - Production-электролизёр, мембрана, рецепт и игровые порты реализованы в Destroy Extras M2; промышленная форма,
   Create-узлы и нагрузочные проверки — в M5. Результаты описаны в [README Extras](../destroy-extras-mod/README.md).
 - Реальный клиент M5, JEI/EMI, Ponder и загрузка полного пакета проверены. Для клиентского стенда Petrolpark 1.5.11
   требуется JEI 19.56.0.441 вместо несовместимого с ним JEI 19.44.0.401 из сборки; это не изменение пакета.
-- Не выполнялись сайтовый аудит и миграция настоящего старого мира. `OLD_JAR` — только поддержка сценария, а не
-  самостоятельно пройденная миграционная проверка.
+- Для проверки обновления двух JAR выполните `./test-migration.sh` из общего проекта.
 - `thermal` — урезанный стенд: базовые ошибки Wooden Cog о предметах TFC и diving items Create не относятся к новым
   аддонам. Полный пакет отдельно загружен на NeoForge 21.1.251; KubeJS startup 6/6 и server 84/84 без ошибок скриптов.
 - Локальная ошибка `firebase-tools/lib/auth`, ранее блокировавшая загрузку сайтовых датапаков, исправлена в dev #183.
