@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -57,6 +58,15 @@ public final class BlockPalette {
 
     public static BlockPos at(BlockPos anchor, Pos p) { return anchor.offset(p.x(),p.y(),p.z()); }
 
+    /** Compare the full serialized property set. The backing state maps may use identity semantics. */
+    public static boolean compatible(BlockState original, BlockState target) {
+        if (original == target) return true;
+        if ((original.hasBlockEntity() || target.hasBlockEntity())
+                && original.getBlock().getClass() != target.getBlock().getClass()) return false;
+        return NbtUtils.writeBlockState(original).getCompound("Properties")
+                .equals(NbtUtils.writeBlockState(target).getCompound("Properties"));
+    }
+
     /** Check the intended support, including blocks which the same plan will install. */
     public static void validate(ServerLevel level, BlockPos anchor, Materials matrix, Plan plan) {
         var planned = new HashMap<BlockPos,BlockState>();
@@ -68,10 +78,8 @@ public final class BlockPalette {
             if (step.keep() ? level.getBlockState(p) != target : !level.isEmptyBlock(p))
                 throw new IllegalStateException("Участок изменён " + p);
             var original = state(step.cell().source());
-            if (!original.getValues().equals(target.getValues())
-                    || original.getBlock().getClass() != target.getBlock().getClass()
-                    && (original.hasBlockEntity() || target.hasBlockEntity()))
-                throw new IllegalArgumentException("Несовместимое состояние " + step);
+            if (!compatible(original,target))
+                throw new IllegalArgumentException("Несовместимое состояние " + original + " → " + target);
             planned.put(p,target);
         }
         for (var step : plan.layout()) {

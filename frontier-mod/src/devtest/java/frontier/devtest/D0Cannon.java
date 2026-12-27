@@ -16,6 +16,9 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -53,6 +56,19 @@ public final class D0Cannon {
                 var missing = group.ids().stream().filter(id -> !member(group.tag(),id)).toList();
                 scene.note("D0 registry "+group.shape()+" count="+group.ids().size()+" excluded="+missing);
             }
+            var post = D0Project.cells(matrix,"I",0);
+            int tested=0;
+            for (var source : post.stream().map(Cell::source).distinct().toList()) {
+                for (String id : matrix.group(source.id()).ids()) {
+                    var to = state(new State(id,source.properties(),null));
+                    if (!compatible(state(source),to)) scene.check("D0 state "+source+" -> "+to,false);
+                    tested++;
+                }
+            }
+            scene.note("D0 I registered state transfers="+tested);
+            scene.check("D0 axis negative",!compatible(
+                state(new State("tfc:wood/log/oak",Map.of("axis","y"),null)),
+                state(new State("tfc:wood/log/maple",Map.of("axis","x"),null))));
             for (var p : BlockPos.betweenClosed(c.at(-17,29,-12),c.at(17,29,10)))
                 c.set(p.immutable(),Blocks.SMOOTH_STONE.defaultBlockState());
             for (String id : List.of("frontier:market_planner","frontier:factoria_core","frontier:factoria_frame",
@@ -232,6 +248,29 @@ public final class D0Cannon {
                 log("stopped"); throw new IllegalStateException(status);
             }
         }
+        void contacts(Scene.Ctx c) {
+            var drawing=D0Project.drawing("I");
+            var level=c.level();
+            for (var entry : drawing.work().entrySet()) {
+                var point=entry.getValue();
+                var feet=at(anchor,D0Project.rotate(point.feet()[0],point.feet()[1],point.feet()[2],0));
+                var p=at(anchor,D0Project.rotate(point.target()[0],point.target()[1],point.target()[2],0));
+                var actual=level.getBlockState(p);
+                boolean access=level.noCollision(new AABB(feet.getX()+.2,feet.getY(),feet.getZ()+.2,
+                        feet.getX()+.8,feet.getY()+1.8,feet.getZ()+.8));
+                if (actual.getBlock() instanceof ChestBlock chest) {
+                    var box=ChestBlock.getContainer(chest,actual,level,p,false);
+                    access &= box!=null && box.isEmpty();
+                } else access &= level.getBlockEntity(p) instanceof FactoriaCoreBlockEntity;
+                scene.check("D0 contact "+name+" "+entry.getKey(),access);
+            }
+            for (var xyz : drawing.doors().values()) {
+                var p=at(anchor,D0Project.rotate(xyz[0],xyz[1],xyz[2],0));
+                var lower=level.getBlockState(p);
+                scene.check("D0 door "+name+" "+p,lower.getBlock() instanceof DoorBlock
+                        && lower.canSurvive(level,p) && level.getBlockState(p.above()).canSurvive(level,p.above()));
+            }
+        }
         void verify(Scene.Ctx c) throws Exception {
             log("settled");
             var used = new TreeMap<>(plan.bill());
@@ -260,6 +299,7 @@ public final class D0Cannon {
                     scene.note("D0 "+name+" formed="+core.isFormed()+" owner="+core.owner());
             }
             scene.check("D0 "+name+" cells="+plan.layout().size()+" diff="+diff,diff==0);
+            if (!name.equals("copycat")) contacts(c);
         }
     }
 }
