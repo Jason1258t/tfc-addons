@@ -33,15 +33,20 @@ def exact(value):
 def molecule(name, amount=250, concentration=1.0):
     return {"type": "destroy:mixture_with_molecule", "molecule": f"destroy:{name}", "concentration": concentration, "amount": amount}
 
-def recipe(name, items=(), fluids=(), item_results=(), fluid_results=(), time=200, voltage=240, current=4, catalyst=None, priority=0):
+def recipe(name, items=(), fluids=(), item_results=(), fluid_results=(), time=200, voltage=240, current=4, catalyst=None, priority=0, requires_mod=None):
     normalized_fluids = []
     for ingredient in fluids:
         if "fluid" in ingredient and "type" not in ingredient:
             ingredient = {"type": "neoforge:single", **ingredient}
         normalized_fluids.append(ingredient)
-    data = {"type": "destroy_extras:metallurgy", "ingredients": [{"item": i} for i in items] + normalized_fluids,
-            "results": [{"id": i} if isinstance(i, str) else i for i in item_results] + list(fluid_results),
-            "processing_time": time, "voltage": voltage, "current": current, "priority": priority}
+    data = {"type": "destroy_extras:metallurgy"}
+    if requires_mod:
+        data["neoforge:conditions"] = [{"type": "neoforge:mod_loaded", "modid": requires_mod}]
+    data.update({
+        "ingredients": [{"item": i} for i in items] + normalized_fluids,
+        "results": [{"id": i} if isinstance(i, str) else i for i in item_results] + list(fluid_results),
+        "processing_time": time, "voltage": voltage, "current": current, "priority": priority,
+    })
     if catalyst:
         data["catalyst"] = catalyst
     write(f"data/{NS}/recipe/metallurgy/{name}.json", data)
@@ -73,7 +78,7 @@ sulfide = fluid("sulfide_reagent", [("sodium_ion", 2), ("sulfide", 1), ("water",
 recipe("precipitate_nickel", [], [salt("nickel_ion", "sulfate"), molecule("sulfide", 50)], [f"{NS}:nickel_sulfide"], [fluid("dilute_sulfuric_acid", acid, 200)], time=200, voltage=240, current=2)
 recipe("dissolve_nickel_sulfide", [f"{NS}:nickel_sulfide"], [salt("proton", "sulfate")], [], [fluid("nickel_sulfate", solutions["nickel"]), sulfide], time=200, voltage=240, current=4)
 aluminate = fluid("sodium_aluminate", naoh)
-recipe("bayer_digest", ["tfc_ie_addon:powder/bauxite"], [salt("sodium_ion", "hydroxide")], [f"{NS}:red_mud"], [aluminate], time=300, voltage=240, current=6)
+recipe("bayer_digest", ["tfc_ie_addon:powder/bauxite"], [salt("sodium_ion", "hydroxide")], [f"{NS}:red_mud"], [aluminate], time=300, voltage=240, current=6, requires_mod="tfc_ie_addon")
 recipe("bayer_precipitation", [], [exact(aluminate)], [f"{NS}:aluminum_hydroxide"], [fluid("recovered_sodium_hydroxide", naoh, 200)], time=400, voltage=240, current=2, priority=-10)
 recipe("bayer_precipitation_seeded", [], [exact(aluminate)], [f"{NS}:aluminum_hydroxide"], [fluid("recovered_sodium_hydroxide", naoh, 225)], time=200, voltage=240, current=2, catalyst=f"{NS}:aluminum_hydroxide", priority=-10)
 recipe("calcination", [f"{NS}:aluminum_hydroxide"], item_results=[f"{NS}:alumina"], fluid_results=[{"id": "minecraft:water", "amount": 50}], time=300, voltage=600, current=6)
