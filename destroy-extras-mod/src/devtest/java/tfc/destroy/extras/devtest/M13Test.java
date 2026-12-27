@@ -11,6 +11,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.simibubi.create.content.kinetics.press.PressingRecipe;
 import java.util.List;
 import net.dries007.tfc.common.component.mold.IMold;
@@ -19,6 +20,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -76,7 +79,7 @@ final class M13Test {
     }
 
     /** На копии мира 0.11.1: отвергнуть прежний ложный выбор, не трогая сохранённую жидкость. */
-    private static int aluminum(CommandContext<CommandSourceStack> c, String stage) {
+    private static int aluminum(CommandContext<CommandSourceStack> c, String stage) throws CommandSyntaxException {
         reset();
         ServerLevel level = c.getSource().getLevel();
         var manager = level.getRecipeManager();
@@ -87,10 +90,27 @@ final class M13Test {
         var wash = recipe(level, "red_mud_washing");
         var hall = recipe(level, "hall_heroult");
         switch (stage) {
+            case "saved" -> {
+                // Именно SNBT, которым создано сохранение 0.11.1. У чисел в JSON рецепта может быть другой тип.
+                CompoundTag original = TagParser.parseTag("""
+                    {Fluid:{id:"destroy:mixture",amount:250,components:{"destroy:mixture":{
+                      TranslationKey:"destroy_extras.fluid.recovered_sodium_hydroxide",
+                      Contents:[{Molecule:"destroy:sodium_ion",Concentration:1},{Molecule:"destroy:hydroxide",Concentration:1},
+                                {Molecule:"destroy:water",Concentration:4}]}}}}
+                    """);
+                CompoundTag actual = p.input.writeToNBT(level.registryAccess(), new CompoundTag());
+                say(c, "M13 сохранение " + actual);
+                say(c, "M13 образец промывки " + wash.getFluidResults().getFirst().save(level.registryAccess()));
+                check(c, actual.equals(original), "мир 0.11.1: весь входной бак совпадает с исходным SNBT");
+                check(c, p.device() != null && p.status() == MetallurgyStatus.IDLE && p.recipeId() == null
+                    && p.progress == 0 && p.batches == 0 && p.output.isEmpty() && p.secondaryOutput.isEmpty(),
+                    "мир 0.11.1: ложное осаждение снято без партии");
+                check(c, digest.getFluidIngredients().getFirst().test(p.input.getFluid())
+                    && !normal.getFluidIngredients().getFirst().test(p.input.getFluid())
+                    && !seeded.getFluidIngredients().getFirst().test(p.input.getFluid()),
+                    "мир 0.11.1: сохранённый возврат пригоден для боксита, осаждение отклонено");
+            }
             case "world" -> {
-                check(c, p.input.getFluidAmount() == 250 && p.progress == 0 && p.batches == 0 && p.recipeId() == null
-                    && FluidStack.isSameFluidSameComponents(p.input.getFluid(), wash.getFluidResults().getFirst()),
-                    "мир 0.11.1: возврат сохранён без ложного осаждения");
                 for (String id : new String[] {"destroy_extras:survival/metallurgical_processor",
                         "destroy_extras:survival/stabilized_tailings_brick", "tfc_ie_addon:arcfurnace/bauxite",
                         "tfc_ie_addon:heating/ore/small_bauxite", "tfcorewashing:tfc/heating/powder/bauxite",
