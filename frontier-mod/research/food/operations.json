@@ -1,0 +1,567 @@
+{
+  "base": "350b1435cd6cd51dcc6384da373c61f942c9cabd",
+  "frontierSha256": "160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad",
+  "profile": "evidence/snapshot.json",
+  "stand": {
+    "snapshot": "20261117-180033-6dff",
+    "foodTest": "pending"
+  },
+  "npcVerified": false,
+  "versions": {
+    "T": "TerraFirmaCraft 4.2.9",
+    "F": "Firmalife 3.0.14",
+    "H": "firmalifehardcore 0.3.4-beta",
+    "K": "KubeJS 2101.7.2-build.368",
+    "KT": "kubejs_tfc 2.0.2"
+  },
+  "crops": {
+    "carrot": {
+      "family": "Apiaceae",
+      "seed": "tfc:seeds/carrot",
+      "block": "tfc:crop/carrot",
+      "food": "tfc:food/carrot",
+      "temperature": [
+        -10,
+        27
+      ],
+      "hydration": [
+        15,
+        85
+      ],
+      "npk": [
+        0.5,
+        0.3,
+        0.4
+      ],
+      "age": 4,
+      "decay": 0.5
+    },
+    "cabbage": {
+      "family": "Brassicaceae",
+      "seed": "tfc:seeds/cabbage",
+      "block": "tfc:crop/cabbage",
+      "food": "tfc:food/cabbage",
+      "temperature": [
+        -10,
+        27
+      ],
+      "hydration": [
+        10,
+        65
+      ],
+      "npk": [
+        0.5,
+        0.2,
+        0.4
+      ],
+      "age": 5,
+      "decay": 1.2
+    }
+  },
+  "operations": [
+    {
+      "id": "seed",
+      "role": "farmer",
+      "mods": [
+        "T"
+      ],
+      "evidence": [
+        "data",
+        "code"
+      ],
+      "sources": [
+        "WildCropBlock.isMature",
+        "data/tfc/loot_table/blocks/wild_crop/{carrot,cabbage}.json",
+        "data/tfc/worldgen/placed_feature/plant/wild_crop/{carrot,cabbage}_patch.json"
+      ],
+      "matureMonths": [
+        6,
+        10
+      ],
+      "wildFoodRange": [
+        1,
+        3
+      ],
+      "seedEach": 1
+    },
+    {
+      "id": "plant",
+      "role": "farmer",
+      "mods": [
+        "T"
+      ],
+      "evidence": [
+        "code",
+        "manager",
+        "world"
+      ],
+      "sources": [
+        "CropBlock.canSurvive",
+        "FarmlandBlock.getInstantHydration",
+        "FarmlandBlock.findMinCostWater"
+      ],
+      "tool": "tfc:stone/hoe/igneous_extrusive",
+      "soil": "tfc:dirt/mollisol",
+      "result": "tfc:farmland/mollisol",
+      "waterTag": "tfc:hydrating",
+      "seedEach": 1,
+      "recipes": [
+        "tfc:crafting/stone/hoe/igneous_extrusive"
+      ],
+      "observed": "two tilled plots, both crops age=0"
+    },
+    {
+      "id": "grow",
+      "role": "farmer",
+      "mods": [
+        "T",
+        "KT",
+        "H"
+      ],
+      "evidence": [
+        "data",
+        "code",
+        "api"
+      ],
+      "sources": [
+        "CropHelpers.growthTickStep",
+        "CropHelpers.useFertilizer",
+        "CropHelpersMixin",
+        "ClimateRange.checkBoth",
+        "ClimateMixin.interceptInstant",
+        "data/tfc/tfc/climate_range/crop/{carrot,cabbage}.json"
+      ],
+      "growthModifier": 5,
+      "expiryModifier": 0.625,
+      "stepMaxTicks": 48000,
+      "optional": "tfc:compost",
+      "observed": "ClimateRange.checkBoth only"
+    },
+    {
+      "id": "harvest",
+      "role": "farmer",
+      "mods": [
+        "T"
+      ],
+      "evidence": [
+        "data",
+        "code"
+      ],
+      "sources": [
+        "DefaultCropBlock.postGrowthTick",
+        "CropYieldProvider.getFloat",
+        "data/tfc/loot_table/blocks/crop/{carrot,cabbage}.json"
+      ],
+      "reserveSeedEach": 1,
+      "quantity": "observedDrops"
+    },
+    {
+      "id": "equip",
+      "role": "cook",
+      "mods": [
+        "T",
+        "K"
+      ],
+      "evidence": [
+        "data",
+        "code",
+        "manager",
+        "world",
+        "book"
+      ],
+      "sources": [
+        "FirepitBlock.useItemOn",
+        "kubejs/server_scripts/event/pack.js",
+        "assets/tfc/patchouli_books/field_guide/en_us/entries/getting_started/firepit.json"
+      ],
+      "recipes": [
+        "tfc:knapping/ceramic/unfired_pot",
+        "tfc:heating/ceramic/pot",
+        "tfc:knapping/ceramic/unfired_bowl",
+        "tfc:heating/ceramic/bowl",
+        "tfc:crafting/firestarter"
+      ],
+      "station": "tfc:firepit",
+      "add": "tfc:ceramic/pot",
+      "result": "tfc:pot",
+      "observed": "install pot on supplied firepit"
+    },
+    {
+      "id": "cook",
+      "role": "cook",
+      "mods": [
+        "T"
+      ],
+      "evidence": [
+        "data",
+        "code",
+        "manager",
+        "api",
+        "world"
+      ],
+      "sources": [
+        "PotRecipe.matches",
+        "PotRecipe.isHotEnough",
+        "PotBlockEntity.handleCooking",
+        "AbstractFirepitBlockEntity.light",
+        "SoupPotRecipe.getOutput",
+        "data/tfc/tfc/fuel/oak_logs.json",
+        "ICalendarTickable.checkForCalendarUpdate",
+        "ServerCalendar.onServerTick",
+        "PotBlockEntity.onCalendarUpdate"
+      ],
+      "recipes": [
+        "tfc:pot/soup_3"
+      ],
+      "inputs": {
+        "tfc:food/carrot": 2,
+        "tfc:food/cabbage": 1
+      },
+      "fluid": "minecraft:water",
+      "minMB": 100,
+      "chargeMB": 1000,
+      "drain": "all",
+      "fuel": "tfc:wood/log/oak",
+      "burnTicks": 2250,
+      "burnTemperature": 728,
+      "temperatureExclusive": 300,
+      "preBoilTicks": 100,
+      "duration": 1200,
+      "output": "tfc:food/vegetables_soup",
+      "servings": 2,
+      "decay": 3.5,
+      "observed": "inventory filled directly, light() called, pot ticked until output under cover",
+      "lightTick": 61,
+      "outputTick": 1662
+    },
+    {
+      "id": "serve",
+      "role": "cook",
+      "mods": [
+        "T"
+      ],
+      "evidence": [
+        "code",
+        "world",
+        "api"
+      ],
+      "sources": [
+        "PotBlock.useItemOn",
+        "SoupPotRecipe$SoupOutput.onInteract",
+        "IFood.getDecayDateModifier",
+        "FoodCapability.isRotten",
+        "ForgeEventHandler.onItemUseFinish",
+        "Bowl.onItemUse"
+      ],
+      "containerTag": "tfc:soup_bowls",
+      "container": "tfc:ceramic/bowl",
+      "perUse": 1,
+      "observed": "two single servings with bowl components, direct finishUsingItem returned air without Finish event",
+      "returnVerified": false
+    },
+    {
+      "id": "care",
+      "role": "herder",
+      "mods": [
+        "T"
+      ],
+      "evidence": [
+        "data",
+        "code"
+      ],
+      "sources": [
+        "TFCAnimalProperties.getAgeType",
+        "TFCAnimalProperties.eatFood",
+        "TFCAnimalProperties.tickAnimalData",
+        "config/tfc-server.toml"
+      ],
+      "entity": "tfc:cow",
+      "sex": "FEMALE",
+      "age": "ADULT",
+      "days": 192,
+      "ticksPerAgeDay": 28800,
+      "usesConfig": 128,
+      "feedTag": "tfc:cow_food"
+    },
+    {
+      "id": "milk",
+      "role": "herder",
+      "mods": [
+        "T",
+        "K"
+      ],
+      "evidence": [
+        "code",
+        "manager",
+        "world"
+      ],
+      "sources": [
+        "DairyAnimal.hasProduct",
+        "DairyAnimal.mobInteract",
+        "ProducingMammal.getProductsCooldown",
+        "kubejs/server_scripts/tags/fluid.js",
+        "BarrelBlock.useItemOn"
+      ],
+      "recipes": [
+        "tfc:crafting/wooden_bucket",
+        "tfc:crafting/wood/barrel/oak"
+      ],
+      "container": "tfc:wooden_bucket",
+      "fluid": "minecraft:milk",
+      "mb": 1000,
+      "times": 4,
+      "cooldownTicks": 24000,
+      "familiarityExclusive": 0.15,
+      "observed": "one fixture milking, pour and immediate retry"
+    },
+    {
+      "id": "rennet",
+      "role": "cheesemaker",
+      "mods": [
+        "F"
+      ],
+      "evidence": [
+        "book",
+        "data"
+      ],
+      "sources": [
+        "assets/tfc/patchouli_books/field_guide/en_us/entries/firmalife/cheese.json",
+        "data/neoforge/loot_modifiers/global_loot_modifiers.json",
+        "data/firmalife/loot_modifiers/{rennet,more_rennet}.json"
+      ],
+      "item": "firmalife:rennet",
+      "example": "tfc:sheep",
+      "declaredCount": 6,
+      "allowSlaughter": false
+    },
+    {
+      "id": "cloth",
+      "role": "cheesemaker",
+      "mods": [
+        "T",
+        "F"
+      ],
+      "evidence": [
+        "data",
+        "manager"
+      ],
+      "sources": [
+        "data/tfc/tags/item/high_quality_cloth.json"
+      ],
+      "recipes": [
+        "firmalife:crafting/cheesecloth",
+        "tfc:loom/wool_cloth"
+      ],
+      "input": "tfc:wool_cloth",
+      "count": 2,
+      "output": "firmalife:cheesecloth",
+      "yield": 8
+    },
+    {
+      "id": "coagulate",
+      "role": "cheesemaker",
+      "mods": [
+        "T",
+        "F"
+      ],
+      "evidence": [
+        "data",
+        "code",
+        "manager",
+        "api"
+      ],
+      "sources": [
+        "BarrelBlock.useItemOn",
+        "BarrelRecipe.assembleOutputs",
+        "BarrelBlockEntity.serverTick"
+      ],
+      "recipes": [
+        "firmalife:barrel_sealed/curdled_milk"
+      ],
+      "times": 2,
+      "duration": 4000,
+      "item": "firmalife:rennet",
+      "count": 1,
+      "fluid": "minecraft:milk",
+      "mb": 2000,
+      "outFluid": "tfc:curdled_milk",
+      "outMB": 2000,
+      "observed": "independent assembly, no sealing timer"
+    },
+    {
+      "id": "strain",
+      "role": "cheesemaker",
+      "mods": [
+        "T",
+        "F"
+      ],
+      "evidence": [
+        "data",
+        "code",
+        "manager",
+        "api",
+        "world"
+      ],
+      "sources": [
+        "BarrelRecipe.assembleOutputs",
+        "data/firmalife/tfc/food/milk_curd.json",
+        "BarrelBlock.toggleSeal",
+        "BarrelBlockEntity.serverTick"
+      ],
+      "recipes": [
+        "firmalife:barrel_sealed/food/milk_curd"
+      ],
+      "times": 4,
+      "duration": 1000,
+      "fluid": "tfc:curdled_milk",
+      "mb": 1000,
+      "item": "firmalife:cheesecloth",
+      "count": 1,
+      "outFluid": "firmalife:whey",
+      "outMB": 1000,
+      "output": "firmalife:food/milk_curd",
+      "yield": 1,
+      "decay": 3,
+      "observed": "separate prefilled barrel, sealed at tick 1, cloth still present at 1001, curd and whey at 1002",
+      "elapsedTicks": 1001
+    },
+    {
+      "id": "form",
+      "role": "cheesemaker",
+      "mods": [
+        "T",
+        "F"
+      ],
+      "evidence": [
+        "data",
+        "code",
+        "manager",
+        "api"
+      ],
+      "sources": [
+        "BarrelRecipe.assembleOutputs"
+      ],
+      "recipes": [
+        "firmalife:barrel_sealed/gouda_wheel"
+      ],
+      "times": 1,
+      "duration": 16000,
+      "fluid": "tfc:salt_water",
+      "mb": 750,
+      "chargeMB": 1000,
+      "item": "firmalife:food/milk_curd",
+      "count": 3,
+      "output": "firmalife:gouda_wheel",
+      "yield": 1,
+      "observed": "independent assembly, no sealing timer"
+    },
+    {
+      "id": "age",
+      "role": "cheesemaker",
+      "mods": [
+        "H",
+        "F",
+        "K"
+      ],
+      "evidence": [
+        "book",
+        "data",
+        "code",
+        "world"
+      ],
+      "sources": [
+        "CellarDetector.detectAll",
+        "CellarTracker.broadcastToContainers",
+        "CellarInventoryHelper.tierFromTemperature",
+        "CheeseWheelBlock.setValid",
+        "CheeseWheelBlock.randomTick",
+        "kubejs/server_scripts/recipes/sophisticated_backpacks.js"
+      ],
+      "effectiveMaxC": 16,
+      "count": 4,
+      "aging": true,
+      "daysExclusive": 28,
+      "ticksPerDay": 24000,
+      "target": "AGED",
+      "observed": "FRESH aging=true only"
+    },
+    {
+      "id": "slice",
+      "role": "cheesemaker",
+      "mods": [
+        "F",
+        "T"
+      ],
+      "evidence": [
+        "code",
+        "manager",
+        "world"
+      ],
+      "sources": [
+        "CheeseWheelBlock.useItemOn",
+        "FoodAge.getTrait",
+        "FoodCapability.getRoundedCreationDate"
+      ],
+      "toolTag": "c:tools/knife",
+      "tool": "tfc:stone/knife/igneous_extrusive",
+      "output": "firmalife:food/gouda",
+      "perUse": 1,
+      "remainingAfterFirst": 3,
+      "recipes": [
+        "tfc:crafting/stone/knife/igneous_extrusive"
+      ],
+      "observed": "FRESH only"
+    }
+  ],
+  "negative": [
+    {
+      "case": "season",
+      "operation": "grow",
+      "temperature": 28,
+      "hydration": 40,
+      "expect": "deferBeforePlanting",
+      "evidence": "api",
+      "observed": "checkBoth returned false for both crops, no seasonal cycle"
+    },
+    {
+      "case": "fuel",
+      "operation": "cook",
+      "logs": 0,
+      "expect": "noIgnition",
+      "evidence": "world",
+      "observed": "light false, progress=0 at tick 41"
+    },
+    {
+      "case": "rot",
+      "operation": "cook",
+      "rotten": "tfc:food/cabbage",
+      "expect": "noMatch",
+      "evidence": "api",
+      "observed": "setRotten and matches=false"
+    },
+    {
+      "case": "container",
+      "operation": "milk",
+      "empty": "tfc:ceramic/bowl",
+      "expect": "noMilkNoCooldown",
+      "evidence": "world",
+      "observed": "PASS cd=0 uses=0"
+    },
+    {
+      "case": "knife",
+      "operation": "slice",
+      "held": "minecraft:stick",
+      "expect": "noSlice",
+      "evidence": "world",
+      "observed": "FAIL on FRESH, count=4"
+    }
+  ],
+  "local": {
+    "snapshot": "20261116-131400-c7ed",
+    "log": "evidence/observations.txt",
+    "startup": "evidence/startup.txt",
+    "actor": "FakePlayer",
+    "simulatedPresence": true,
+    "endToEnd": false
+  }
+}

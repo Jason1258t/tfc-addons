@@ -1,0 +1,25 @@
+[27Dec2026 20:50:27.122] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar"
+[27Dec2026 20:50:27.156] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "easy_npc-neoforge-1.21.1-7.20.0.jar"
+[27Dec2026 20:50:27.158] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar"
+[27Dec2026 20:50:27.188] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+[27Dec2026 20:50:27.189] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "firmalifehardcore-neoforge-0.3.4-beta.jar"
+[27Dec2026 20:50:27.192] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "frontier-0.1.0-beta.1-160b205b.jar"
+[27Dec2026 20:50:27.193] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "frontier-0.1.0-beta.1-devtest-5b17d5b7.jar"
+[27Dec2026 20:50:27.260] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "kubejs-create-neoforge-2101.3.1-build.18.jar"
+[27Dec2026 20:50:27.262] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "kubejs-neoforge-2101.7.2-build.368.jar"
+[27Dec2026 20:50:27.264] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "kubejs_tfc-1.21.1-2.0.2.jar"
+[27Dec2026 20:50:27.371] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+[27Dec2026 20:50:27.378] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "TFC-Real-World-NeoForge-1.21.1-4.1.4.jar"
+[27Dec2026 20:50:27.398] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "tfcr-fixes-1.7.7.jar"
+[27Dec2026 20:51:53.489] [main/WARN] [net.minecraft.world.item.crafting.RecipeManager/]: Skipping recipe tfc:barrel/food/cheese, not a json object
+[27Dec2026 20:51:54.264] [main/WARN] [net.minecraft.world.item.crafting.RecipeManager/]: Skipping recipe firmalife:crafting/climate_station, not a json object
+[27Dec2026 20:51:56.215] [main/WARN] [net.minecraft.world.item.crafting.RecipeManager/]: Skipping recipe tfc:barrel/milk_vinegar, not a json object
+[27Dec2026 20:51:56.473] [main/WARN] [net.minecraft.world.item.crafting.RecipeManager/]: Skipping recipe tfc:barrel/curdled_milk, not a json object
+[27Dec2026 20:52:03.392] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 21514 recipes
+[27Dec2026 20:52:03.393] [main/INFO] [KubeJS Server/]: Added 1906 recipes, removed 1453 recipes, modified 166 recipes, with 0 failed recipes taking 12.865 s in total
+[27Dec2026 20:52:05.474] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting Minecraft server on *:36669
+[27Dec2026 20:52:14.819] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Done (9.229s)! For help, type "help"
+[27Dec2026 20:52:15.462] [Server thread/INFO] [tfc_aeronautics/]: Removed 3 recipes ([create:crafting/materials/andesite_alloy, create:crafting/materials/andesite_alloy_from_zinc, create:crafting/kinetics/shaft, create:crafting/kinetics/mechanical_press]); kept 21511
+[27Dec2026 20:52:42.462] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+[27Dec2026 20:52:45.772] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved
+RecipeManager parse errors: 22
