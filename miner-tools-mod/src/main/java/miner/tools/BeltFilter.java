@@ -76,7 +76,7 @@ public final class BeltFilter {
     private static Set<String> variants;
 
     public static boolean enabled(ItemStack belt) {
-        return belt.getOrDefault(MinerTools.ENABLED.get(), true);
+        return MinerTools.BELT.get().enabled(belt);
     }
 
     public static boolean anyVariant(ItemStack belt) {

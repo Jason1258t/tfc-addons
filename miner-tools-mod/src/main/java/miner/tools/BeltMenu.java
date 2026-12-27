@@ -94,7 +94,7 @@ public class BeltMenu extends AbstractContainerMenu {
         ItemStack b = belt();
         if (!stillValid(player)) return false;
         if (id == BUTTON_ENABLED) {
-            b.set(MinerTools.ENABLED.get(), !BeltFilter.enabled(b));
+            MinerTools.BELT.get().toggle(b);
             return true;
         }
         int bit;

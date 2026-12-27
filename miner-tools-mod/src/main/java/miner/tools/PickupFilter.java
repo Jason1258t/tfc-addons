@@ -2,6 +2,7 @@ package miner.tools;
 
 import java.util.ArrayList;
 import java.util.List;
+import miner.tools.belt.CuriosBelts;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -60,7 +61,7 @@ public final class PickupFilter {
             ItemStack s = inv.getItem(i);
             if (s.is(MinerTools.BELT.get())) out.add(s);
         }
-        if (ModList.get().isLoaded("curios")) out.addAll(CuriosCompat.belts(player));
+        if (ModList.get().isLoaded("curios")) CuriosBelts.worn(player, MinerTools.BELT.get()).forEach(out::add);
         return out;
     }
 }

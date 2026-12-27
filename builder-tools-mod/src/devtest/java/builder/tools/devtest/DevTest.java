@@ -57,7 +57,17 @@ public final class DevTest {
         var inv = p.getInventory(); inv.clearContent(); inv.selected = 0;
         var beltSlot = CuriosApi.getCuriosInventory(p).flatMap(h -> h.getStacksHandler("belt")).orElseThrow().getStacks();
         beltSlot.setStackInSlot(0, ItemStack.EMPTY);
-        inv.setItem(10, new ItemStack(BuilderTools.BELT.get()));
+        ItemStack fresh = new ItemStack(BuilderTools.BELT.get());
+        p.setItemInHand(InteractionHand.MAIN_HAND, fresh);
+        check("обычный ПКМ пропускается", fresh.use(level, p, InteractionHand.MAIN_HAND).getResult()
+                == net.minecraft.world.InteractionResult.PASS && !fresh.has(BuilderTools.ENABLED.get()));
+        p.setShiftKeyDown(true);
+        fresh.use(level, p, InteractionHand.MAIN_HAND);
+        check("Shift+ПКМ выключает новый пояс", !BeltAccess.enabled(fresh));
+        fresh.use(level, p, InteractionHand.MAIN_HAND);
+        p.setShiftKeyDown(false);
+        check("повторный Shift+ПКМ включает тот же пояс", BeltAccess.enabled(fresh) && p.getMainHandItem() == fresh);
+        inv.setItem(10, inv.removeItemNoUpdate(0));
         check("пояс в инвентаре не работает", !BeltAccess.active(p));
         ItemStack belt = inv.removeItemNoUpdate(10); beltSlot.setStackInSlot(0, belt);
         check("надетый пояс работает", BeltAccess.active(p));

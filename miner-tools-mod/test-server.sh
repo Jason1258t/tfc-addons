@@ -13,7 +13,8 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 [ -d libs ] || ./libs.sh
 rm -rf run
 mkdir -p run/mods
-cp libs/*.jar run/mods/
+cp libs/geckolib-neoforge-*.jar run/mods/
+if [ "${NO_CURIOS:-0}" != 1 ]; then cp libs/curios-neoforge-*.jar run/mods/; fi
 # IE — для проверки зарядной станции (каске для работы не нужен)
 MODS="${MODS:-${TFC_MODS_DIR:-${TFC_PACK_CACHE:-$HOME/.cache/tfc-plans/pack}/mods}}"
 cp "$MODS"/ImmersiveEngineering-*.jar run/mods/
@@ -23,6 +24,7 @@ level-type=minecraft\\:flat
 online-mode=false
 server-port=${SERVER_PORT}
 spawn-protection=0
+generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains"}
 generate-structures=false
 enable-rcon=true
 rcon.port=${RCON_PORT}
@@ -34,6 +36,7 @@ if [ $# -eq 0 ]; then
   set -- 'belttest' 'helmettest' 'helmettest charge' 'sleep 7' 'helmettest chargereport' \
     'helmettest anvil' 'sleep 4' 'helmettest anvilreport'
 fi
-SERVER_PID=$GRADLE python3 rcon.py "$RCON_PORT" check 'forceload add 0 0' "$@" 'stop' || true
-wait $GRADLE || true
+SERVER_PID=$GRADLE python3 rcon.py "$RCON_PORT" check 'forceload add 0 0' "$@" 'stop' | tee run/rcon.log
+wait "$GRADLE"
+if grep -q '^FAIL ' run/rcon.log; then exit 1; fi
 grep -E "ERROR|Exception|Caused by|miner_tools" run/check.log | grep -v "^\s*at " | head -30 || true

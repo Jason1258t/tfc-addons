@@ -1,0 +1,13 @@
+// NeoForge loads both jars as modules. Keep even the shared classes in distinct packages.
+def beltPackage = "${project.group}.belt"
+def beltSources = tasks.register('generateBeltSources', Sync) {
+    inputs.property('beltPackage', beltPackage)
+    from('../belt-core/src') {
+        include '*.java'
+        into beltPackage.replace('.', '/')
+        filter { String line -> line == 'package belt;' ? "package ${beltPackage};" : line }
+    }
+    filteringCharset = 'UTF-8'
+    into layout.buildDirectory.dir('generated/sources/belt')
+}
+sourceSets.main.java.srcDir(beltSources)

@@ -1,6 +1,7 @@
 package miner.tools;
 
 import java.util.List;
+import miner.tools.belt.BeltItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -8,25 +9,19 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-public class MinerBeltItem extends Item {
+public class MinerBeltItem extends BeltItem {
     public MinerBeltItem(Properties properties) {
-        super(properties);
+        super(properties, MinerTools.ENABLED, "miner_belt.on", "miner_belt.off");
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack belt = player.getItemInHand(hand);
+    protected InteractionResultHolder<ItemStack> useBelt(Level level, Player player, InteractionHand hand, ItemStack belt) {
         if (level.isClientSide) return InteractionResultHolder.success(belt);
-        if (player.isShiftKeyDown()) {
-            boolean on = !BeltFilter.enabled(belt);
-            belt.set(MinerTools.ENABLED.get(), on);
-            player.displayClientMessage(Component.translatable(on ? "miner_belt.on" : "miner_belt.off"), true);
-        } else if (player instanceof ServerPlayer sp) {
+        if (player instanceof ServerPlayer sp) {
             sp.openMenu(new SimpleMenuProvider((id, inv, p) -> new BeltMenu(id, inv, hand), belt.getHoverName()),
                     buf -> buf.writeEnum(hand));
         }
@@ -42,8 +37,7 @@ public class MinerBeltItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         List<ItemStack> samples = BeltFilter.samples(stack);
-        lines.add(Component.translatable(BeltFilter.enabled(stack) ? "miner_belt.tooltip.on" : "miner_belt.tooltip.off")
-                .withStyle(BeltFilter.enabled(stack) ? ChatFormatting.GREEN : ChatFormatting.RED));
+        lines.add(status(stack, "miner_belt.tooltip.on", "miner_belt.tooltip.off"));
         if (!BeltFilter.configured(stack)) {
             lines.add(Component.translatable("miner_belt.tooltip.empty").withStyle(ChatFormatting.GRAY));
         } else {
