@@ -1,12 +1,7 @@
 {
-  "parent": "minecraft:block/orientable",
   "textures": {
-    "side": "tfc:block/metal/block/blue_steel",
-    "end": "tfc:block/metal/block/blue_steel",
-    "top": "tfc:block/metal/block/blue_steel",
-    "bottom": "tfc:block/metal/block/blue_steel",
-    "up": "tfc:block/metal/block/blue_steel",
-    "down": "tfc:block/metal/block/blue_steel",
-    "front": "destroy_extras:block/machines/tank_front"
-  }
+    "0": "destroy_extras:block/gas_tank/blue_steel_inlet",
+    "particle": "destroy_extras:block/gas_tank/blue_steel_inlet"
+  },
+  "parent": "destroy_extras:block/gas_tank/steel_inlet"
 }

@@ -1,4 +1,4 @@
-"""Generate only filling station and pipe graphics into assets/destroy_extras."""
+"""Generate only gas equipment and pipe graphics into assets/destroy_extras."""
 import argparse
 import json
 import re
@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "art-common"))
 from art_common import kit
 from art_common.assets import Output
+from gas_equipment import equipment
 
 NS = "destroy_extras"
 BASE = NS + ":block/"
@@ -129,3 +130,4 @@ if __name__ == "__main__":
     output = GasOutput(parser.parse_args().out, NS)
     station(output)
     pipes(output)
+    equipment(output)

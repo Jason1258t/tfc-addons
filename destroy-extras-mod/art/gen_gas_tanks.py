@@ -131,26 +131,17 @@ def main():
     lang_en = json.loads(en.read_text())
     tag_path = ROOT / "data/minecraft/tags/block/mineable/pickaxe.json"
     tag = json.loads(tag_path.read_text())
-    common = "gas_tank_controller"
-    model(common, {"side": "destroy_extras:block/machines/tank_front",
-                   "end": "destroy_extras:block/machines/tank_case"}, "minecraft:block/cube_column")
+    from gas_models import GasOutput, NS
+    from gas_equipment import tanks
+
+    tanks(GasOutput(ASSETS, NS))
 
     for material, (_, namespace, _, _) in MATERIALS.items():
         texture = f"{namespace}:block/metal/block/{material}"
         model(f"gas_tank/{material}", {"all": texture})
-        model(f"gas_tank/{material}_inlet", {
-            "side": texture,
-            "end": texture,
-            "top": texture,
-            "bottom": texture,
-            "up": texture,
-            "down": texture,
-            "front": "destroy_extras:block/machines/tank_front",
-        }, "minecraft:block/orientable")
 
     for size, (width, height, size_ru, size_en) in SIZES.items():
         controller = f"gas_tank_controller_{size}"
-        block_assets(controller, {"": {"model": f"destroy_extras:block/{common}"}}, common)
         lang_ru[f"block.destroy_extras.{controller}"] = f"{size_ru} контроллер газового бака"
         lang_en[f"block.destroy_extras.{controller}"] = f"{size_en} Gas Tank Controller"
         dump(DATA / f"loot_table/blocks/{controller}.json", {
