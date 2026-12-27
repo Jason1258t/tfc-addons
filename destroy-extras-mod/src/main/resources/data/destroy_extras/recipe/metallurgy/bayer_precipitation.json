@@ -2,7 +2,6 @@
   "type": "destroy_extras:metallurgy",
   "ingredients": [
     {
-      "type": "neoforge:single",
       "amount": 250,
       "components": {
         "destroy:mixture": {
@@ -23,7 +22,11 @@
           ]
         }
       },
-      "fluid": "destroy:mixture"
+      "type": "neoforge:components",
+      "fluids": [
+        "destroy:mixture"
+      ],
+      "strict": true
     }
   ],
   "results": [

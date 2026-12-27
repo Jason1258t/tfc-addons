@@ -14,11 +14,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import tfc.destroy.extras.DestroyExtras;
 import tfc.destroy.extras.recipe.ExtrasRecipeTypes;
+import tfc.destroy.extras.recipe.MetallurgyRecipe;
 
 @JeiPlugin
 public final class DestroyExtrasJei implements IModPlugin {
     private CreateRecipeCategory<BasinRecipe> electrolysis;
     private CreateRecipeCategory<BasinRecipe> etching;
+    private CreateRecipeCategory<MetallurgyRecipe> metallurgy;
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -39,13 +41,20 @@ public final class DestroyExtrasJei implements IModPlugin {
             .catalyst(DestroyExtras.ETCHING_BATH_BLOCK::get)
             .emptyBackground(177, 103)
             .build(DestroyExtras.rl("etching"), info -> new BasinCategory(info, false));
-        registration.addRecipeCategories(electrolysis, etching);
+        metallurgy = new CreateRecipeCategory.Builder<>(MetallurgyRecipe.class)
+            .addTypedRecipes(ExtrasRecipeTypes.METALLURGY)
+            .itemIcon(DestroyExtras.METALLURGY_BLOCK.get())
+            .catalyst(DestroyExtras.METALLURGY_BLOCK::get)
+            .emptyBackground(177, 57)
+            .build(DestroyExtras.rl("metallurgy"), MetallurgyCategory::new);
+        registration.addRecipeCategories(metallurgy, electrolysis, etching);
     }
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         if (electrolysis != null) electrolysis.registerRecipes(registration);
         if (etching != null) etching.registerRecipes(registration);
+        if (metallurgy != null) metallurgy.registerRecipes(registration);
         registration.addIngredientInfo(
             new ItemStack(DestroyExtras.ETCHING_BATH_BLOCK.get()),
             VanillaTypes.ITEM_STACK,
@@ -56,5 +65,6 @@ public final class DestroyExtrasJei implements IModPlugin {
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         if (electrolysis != null) electrolysis.registerCatalysts(registration);
         if (etching != null) etching.registerCatalysts(registration);
+        if (metallurgy != null) metallurgy.registerCatalysts(registration);
     }
 }

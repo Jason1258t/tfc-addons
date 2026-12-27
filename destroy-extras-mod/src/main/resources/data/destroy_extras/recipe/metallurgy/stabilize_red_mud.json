@@ -2,7 +2,7 @@
   "type": "destroy_extras:metallurgy",
   "ingredients": [
     {
-      "item": "destroy_extras:red_mud"
+      "tag": "destroy_extras:bayer_residues"
     },
     {
       "item": "tfc:powder/lime"

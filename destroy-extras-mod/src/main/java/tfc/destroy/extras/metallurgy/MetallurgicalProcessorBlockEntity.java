@@ -175,15 +175,28 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
 
     private void selectRecipe(RecipeManager manager) {
         if (recipeManager != manager) { recipeManager = manager; recipe = null; nextRecipeScan = 0; }
-        if (recipe != null || level == null || level.getGameTime() < nextRecipeScan) return;
+        // Замена жидкости и устаревшая запись мира не должны навсегда закреплять старый рецепт.
+        if (recipe != null && hasItems(recipe.value()) && hasFluids(recipe.value())) return;
+        if (recipe != null) clearSelection();
+        if (level == null || level.getGameTime() < nextRecipeScan) return;
         nextRecipeScan = level.getGameTime() + 20;
         RecipeHolder<MetallurgyRecipe> best = null;
         for (RecipeHolder<MetallurgyRecipe> candidate : manager.getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get())) {
-            if (recipeId != null && !candidate.id().equals(recipeId)) continue;
             if (!hasItems(candidate.value()) || !hasFluids(candidate.value())) continue;
+            // Продолжаем уже начатую допустимую партию при перезапуске.
+            if (candidate.id().equals(recipeId) && progress > 0) { best = candidate; break; }
             if (best == null || candidate.value().priority() > best.value().priority()) best = candidate;
         }
         if (best != null) setRecipe(best);
+        else if (recipeId != null) clearSelection();
+    }
+
+    private void clearSelection() {
+        recipe = null;
+        recipeId = null;
+        nextRecipeScan = 0;
+        progress = 0;
+        setChanged();
     }
 
     private void setRecipe(RecipeHolder<MetallurgyRecipe> value) {

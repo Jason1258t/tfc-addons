@@ -5,7 +5,7 @@
       "item": "destroy_extras:alumina"
     },
     {
-      "item": "tfc:powder/coke"
+      "tag": "destroy_extras:aluminum_reductants"
     }
   ],
   "results": [

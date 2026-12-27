@@ -1,0 +1,6 @@
+{
+  "values": [
+    "tfc:powder/coke",
+    { "id": "#c:dusts/coal_coke", "required": false }
+  ]
+}

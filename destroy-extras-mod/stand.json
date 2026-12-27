@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "metallurgy": { "shots": ["jei", "emi"] },
     "destroy-extras": {
       "shots": ["formed-front", "formed-back", "formed-top", "formed-side-left", "formed-side-right"]
     },
@@ -53,6 +54,56 @@
     }
   },
   "chains": {
+    "metallurgy-products": {
+      "note": "M13 без затравки, промывка, кирпич, 20 партий на коксе IE и извлечение из формы TFC",
+      "steps": [
+        {
+          "name": "products",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 48 32",
+            "sleep 4",
+            "destroyextratest m13build",
+            "sleep 2",
+            "destroyextratest aluminum first",
+            "sleep 26",
+            "destroyextratest aluminum wash",
+            "sleep 16",
+            "destroyextratest aluminum stabilize",
+            "sleep 10",
+            "destroyextratest aluminum brick",
+            "destroyextratest aluminum bulk",
+            "sleep 55",
+            "destroyextratest m13report",
+            "sleep 55",
+            "destroyextratest m13report",
+            "sleep 55",
+            "destroyextratest m13report",
+            "sleep 55",
+            "destroyextratest m13report",
+            "sleep 55",
+            "destroyextratest m13report",
+            "sleep 55",
+            "destroyextratest m13report",
+            "sleep 55",
+            "destroyextratest m13report",
+            "sleep 55",
+            "destroyextratest m13report",
+            "destroyextratest aluminum demold"
+          ],
+          "failFast": true,
+          "failOn": [
+            "DESTROYEXTRATEST FAIL"
+          ],
+          "expect": [
+            "один кирпич TFC",
+            "рецепт извлечения из формы дал один слиток IE",
+            "холодный слиток принимает рецепт пресса Create"
+          ],
+          "timeout": 1400
+        }
+      ]
+    },
     "gas-cylinders-restart": {
       "note": "Две линии электролизёра, три класса баллонов с каждым газом, перенос и выдача после рестарта",
       "steps": [

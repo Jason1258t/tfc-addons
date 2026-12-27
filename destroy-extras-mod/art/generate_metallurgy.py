@@ -27,7 +27,9 @@ def salt(cation, anion, amount=250):
 
 def exact(value):
     ingredient = dict(value)
-    ingredient["fluid"] = ingredient.pop("id")
+    ingredient["type"] = "neoforge:components"
+    ingredient["fluids"] = [ingredient.pop("id")]
+    ingredient["strict"] = True
     return ingredient
 
 def molecule(name, amount=250, concentration=1.0):
@@ -43,7 +45,7 @@ def recipe(name, items=(), fluids=(), item_results=(), fluid_results=(), time=20
     if requires_mod:
         data["neoforge:conditions"] = [{"type": "neoforge:mod_loaded", "modid": requires_mod}]
     data.update({
-        "ingredients": [{"item": i} for i in items] + normalized_fluids,
+        "ingredients": [{"tag": i[1:]} if i.startswith("#") else {"item": i} for i in items] + normalized_fluids,
         "results": [{"id": i} if isinstance(i, str) else i for i in item_results] + list(fluid_results),
         "processing_time": time, "voltage": voltage, "current": current, "priority": priority,
     })
@@ -80,12 +82,13 @@ recipe("dissolve_nickel_sulfide", [f"{NS}:nickel_sulfide"], [salt("proton", "sul
 aluminate = fluid("sodium_aluminate", naoh)
 recipe("bayer_digest", ["tfc_ie_addon:powder/bauxite"], [salt("sodium_ion", "hydroxide")], [f"{NS}:red_mud"], [aluminate], time=300, voltage=240, current=6, requires_mod="tfc_ie_addon")
 recipe("bayer_precipitation", [], [exact(aluminate)], [f"{NS}:aluminum_hydroxide"], [fluid("recovered_sodium_hydroxide", naoh, 200)], time=400, voltage=240, current=2, priority=-10)
-recipe("bayer_precipitation_seeded", [], [exact(aluminate)], [f"{NS}:aluminum_hydroxide"], [fluid("recovered_sodium_hydroxide", naoh, 225)], time=200, voltage=240, current=2, catalyst=f"{NS}:aluminum_hydroxide", priority=-10)
+recipe("bayer_precipitation_seeded", [], [exact(aluminate)], [f"{NS}:aluminum_hydroxide"], [fluid("recovered_sodium_hydroxide", naoh, 225)], time=200, voltage=240, current=2, catalyst=f"{NS}:aluminum_hydroxide", priority=-9)
 recipe("calcination", [f"{NS}:aluminum_hydroxide"], item_results=[f"{NS}:alumina"], fluid_results=[{"id": "minecraft:water", "amount": 50}], time=300, voltage=600, current=6)
-recipe("hall_heroult", [f"{NS}:alumina", "tfc:powder/coke"], item_results=[], fluid_results=[{"id": "tfc_ie_addon:metal/aluminum", "amount": 5}, co2], time=400, voltage=600, current=16, catalyst="tfc:ore/cryolite")
-recipe("red_mud_washing", [f"{NS}:red_mud"], [{"fluid": "minecraft:water", "amount": 250}], [f"{NS}:iron_residue"], [fluid("recovered_sodium_hydroxide", naoh, 100)], time=200, voltage=240, current=2)
+recipe("hall_heroult", [f"{NS}:alumina", f"#{NS}:aluminum_reductants"], item_results=[], fluid_results=[{"id": "tfc_ie_addon:metal/aluminum", "amount": 5}, co2], time=400, voltage=600, current=16, catalyst="tfc:ore/cryolite")
+recipe("red_mud_washing", [f"{NS}:red_mud"], [{"fluid": "minecraft:water", "amount": 250}], [f"{NS}:iron_residue"], [fluid("recovered_sodium_hydroxide", naoh, 25)], time=200, voltage=240, current=2)
 for source in ("gangue", "red_mud"):
-    recipe(f"stabilize_{source}", [f"{NS}:{source}", "tfc:powder/lime"], item_results=[f"{NS}:stabilized_tailings"], time=100, voltage=240, current=1)
+    residue = f"#{NS}:bayer_residues" if source == "red_mud" else f"{NS}:{source}"
+    recipe(f"stabilize_{source}", [residue, "tfc:powder/lime"], item_results=[f"{NS}:stabilized_tailings"], time=100, voltage=240, current=1)
 recipe("regenerate_etchant", [], [{"type": "destroy:mixture_with_salt", "cation": "destroy:iron_ii", "anion": "destroy:chloride", "concentration": 6.0, "amount": 250}, molecule("chlorine", 50)], [], [
     fluid("regenerated_ferric_chloride", [("iron_iii", 6), ("chloride", 18), ("copper_ii", 3), ("water", 20)], 200),
     fluid("copper_chloride", [("copper_ii", 1), ("chloride", 2), ("water", 10)], 50)], time=300, voltage=600, current=8)

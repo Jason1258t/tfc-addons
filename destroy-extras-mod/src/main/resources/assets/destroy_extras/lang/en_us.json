@@ -1,4 +1,6 @@
 {
+  "jei.destroy_extras.metallurgy.rating": "%s V · %s A · %s ticks",
+  "jei.destroy_extras.metallurgy.keep": "Retained",
   "block.destroy_extras.membrane_electrolyzer": "Electrolyzer Membrane Cell",
   "item.destroy_extras.membrane": "Ion-Exchange Membrane",
   "destroy_extras.recipe.electrolysis": "Membrane Electrolysis",

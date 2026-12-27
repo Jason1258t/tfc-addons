@@ -1,4 +1,6 @@
 {
+  "jei.destroy_extras.metallurgy.rating": "%s В · %s А · %s тиков",
+  "jei.destroy_extras.metallurgy.keep": "Сохраняется",
   "block.destroy_extras.membrane_electrolyzer": "Мембранная ячейка электролизёра",
   "item.destroy_extras.membrane": "Ионообменная мембрана",
   "destroy_extras.recipe.electrolysis": "Мембранный электролиз",

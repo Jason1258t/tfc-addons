@@ -37,6 +37,28 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("metallurgy".equals(requested)) {
+            scene = new Scene("metallurgy");
+            scene.ticks(600).client("JEI металлургия", () -> {
+                jei("metallurgy");
+                var manager = Internal.getJeiRuntime().getRecipeManager();
+                var type = manager.getRecipeType(DestroyExtras.rl("metallurgy")).orElseThrow();
+                check("JEI: все 23 рецепта процессора", manager.createRecipeLookup(type).get().count() == 23);
+            });
+            scene.ticks(35).client("окно JEI", () -> check("открыт список JEI", recipeScreen())).shot("jei");
+            scene.client("EMI металлургия", () -> {
+                mc().setScreen(null);
+                emi("metallurgy");
+                var manager = EmiApi.getRecipeManager();
+                var category = manager.getCategories().stream()
+                    .filter(v -> DestroyExtras.rl("metallurgy").equals(v.getId())).findFirst().orElseThrow();
+                check("EMI: все 23 рецепта процессора", manager.getRecipes(category).size() == 23);
+            });
+            scene.ticks(35).client("окно EMI", () -> check("открыт список EMI", recipeScreen())).shot("emi");
+            scene.client("закрыть рецепты", () -> mc().setScreen(null));
+            Scene.launch(scene::start);
+            return;
+        }
         if ("fluid-interface".equals(requested)) {
             scene = FluidInterfaceScene.create();
             Scene.launch(scene::start);

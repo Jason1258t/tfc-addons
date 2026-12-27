@@ -11,20 +11,29 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.simibubi.create.content.kinetics.press.PressingRecipe;
+import java.util.List;
+import net.dries007.tfc.common.component.mold.IMold;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
 import petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules;
 import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
@@ -46,6 +55,8 @@ final class M13Test {
 
     static void commands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("destroyextratest")
+            .then(Commands.literal("aluminum").then(Commands.argument("stage", StringArgumentType.word())
+                .executes(c -> aluminum(c, StringArgumentType.getString(c, "stage")))))
             .then(Commands.literal("m13environment").executes(M13Test::environment))
             .then(Commands.literal("m13build").executes(M13Test::build))
             .then(Commands.literal("m13load").then(Commands.argument("case", StringArgumentType.word())
@@ -62,6 +73,155 @@ final class M13Test {
             }))
             .then(Commands.literal("m13assert").then(Commands.argument("case", StringArgumentType.word())
                 .executes(c -> assertCase(c, StringArgumentType.getString(c, "case"))))));
+    }
+
+    /** На копии мира 0.11.1: отвергнуть прежний ложный выбор, не трогая сохранённую жидкость. */
+    private static int aluminum(CommandContext<CommandSourceStack> c, String stage) {
+        reset();
+        ServerLevel level = c.getSource().getLevel();
+        var manager = level.getRecipeManager();
+        var p = process(level);
+        var digest = recipe(level, "bayer_digest");
+        var seeded = recipe(level, "bayer_precipitation_seeded");
+        var normal = recipe(level, "bayer_precipitation");
+        var wash = recipe(level, "red_mud_washing");
+        var hall = recipe(level, "hall_heroult");
+        switch (stage) {
+            case "world" -> {
+                check(c, p.input.getFluidAmount() == 250 && p.progress == 0 && p.batches == 0 && p.recipeId() == null
+                    && FluidStack.isSameFluidSameComponents(p.input.getFluid(), wash.getFluidResults().getFirst()),
+                    "мир 0.11.1: возврат сохранён без ложного осаждения");
+                for (String id : new String[] {"destroy_extras:survival/metallurgical_processor",
+                        "destroy_extras:survival/stabilized_tailings_brick", "tfc_ie_addon:arcfurnace/bauxite",
+                        "tfc_ie_addon:heating/ore/small_bauxite", "tfcorewashing:tfc/heating/powder/bauxite",
+                        "tfcorewashing:heating/pellet_bauxite", "tfcorewashing:heating/briquet_bauxite",
+                        "tfc_plans_pellets:arc_furnace/pellet_bauxite", "tfc_plans_pellets:arc_furnace/briquet_bauxite",
+                        "tfc:ore/heating/poor/aluminum", "tfc:ore/heating/normal/aluminum", "tfc:ore/heating/rich/aluminum",
+                        "destroy:blasting/calcination", "destroy:smelting/calcination", "destroy:mixing/stainless_steel_inefficient"}) {
+                    boolean active = manager.byKey(ResourceLocation.parse(id)).isPresent();
+                    say(c, "M13 " + id + " active=" + active);
+                    if (id.startsWith("destroy_extras:survival/")) check(c, active, id);
+                }
+                var cell = (tfc.destroy.extras.recipe.MembraneElectrolysisRecipe) manager
+                    .byKey(DestroyExtras.rl("electrolysis/salt_water")).orElseThrow().value();
+                var fresh = cell.getFluidResults().get(2);
+                check(c, digest.getFluidIngredients().getFirst().test(fresh), "выход электролизёра подходит для боксита");
+                for (var variant : java.util.List.of(normal, seeded)) {
+                    var input = variant.getFluidIngredients().getFirst();
+                    check(c, input.test(digest.getFluidResults().getFirst()) && !input.test(fresh)
+                        && !input.test(p.input.getFluid()) && !input.test(recipe(level, "leach_malachite").getFluidResults().getFirst()),
+                        "только алюминат, без подмены свежим, возвратным или медным раствором");
+                    var recycle = variant.getFluidResults().getFirst().copy();
+                    recycle.grow(wash.getFluidResults().getFirst().getAmount());
+                    check(c, recycle.getAmount() <= 250 && (!variant.equals(seeded) || digest.getFluidIngredients().getFirst().test(recycle)),
+                        "возврат с промывкой не превышает вход, с затравкой снова пригоден для боксита");
+                }
+                check(c, hall.getIngredients().get(1).test(stack("tfc:powder/coke", 1))
+                    && hall.getIngredients().get(1).test(stack("immersiveengineering:dust_coke", 1))
+                    && !hall.getIngredients().get(1).test(stack("minecraft:coal", 1)), "оба порошка кокса без обычного угля");
+                check(c, recipe(level, "stabilize_red_mud").getIngredients().getFirst().test(wash.getRollableResults().getFirst().getStack()),
+                    "железный остаток принимается на стабилизацию");
+            }
+            case "digest" -> {
+                clear(level);
+                power(level, 240);
+                p.items.setStackInSlot(0, stack("tfc_ie_addon:powder/bauxite", 1));
+                var cell = (tfc.destroy.extras.recipe.MembraneElectrolysisRecipe) manager
+                    .byKey(DestroyExtras.rl("electrolysis/salt_water")).orElseThrow().value();
+                p.input.setFluid(cell.getFluidResults().get(2).copyWithAmount(250));
+                check(c, p.input.getFluidAmount() == 250, "порция из рецепта электролизёра");
+            }
+            case "seed" -> {
+                check(c, p.batches == 1 && p.items.extractItem(3, 1, false).is(DestroyExtras.RED_MUD.get())
+                    && p.input.isEmpty() && p.output.getFluidAmount() == 250, "боксит переработан, шлам отведён");
+                p.items.setStackInSlot(2, new ItemStack(DestroyExtras.ALUMINUM_HYDROXIDE.get()));
+                p.input.setFluid(p.output.drain(250, FluidAction.EXECUTE));
+            }
+            case "calcine" -> {
+                ItemStack solid = p.items.extractItem(3, 1, false);
+                check(c, p.batches == 2 && solid.is(DestroyExtras.ALUMINUM_HYDROXIDE.get()) && p.input.isEmpty()
+                    && p.output.getFluidAmount() == 225 && p.items.extractItem(2, 1, false).is(DestroyExtras.ALUMINUM_HYDROXIDE.get()),
+                    "сработала затравка, возврат 225 мБ, одна новая единица");
+                p.output.setFluid(FluidStack.EMPTY);
+                power(level, 600);
+                p.items.setStackInSlot(0, solid);
+            }
+            case "smelt" -> {
+                ItemStack solid = p.items.extractItem(3, 1, false);
+                check(c, p.batches == 3 && solid.is(DestroyExtras.ALUMINA.get()) && p.output.getFluidAmount() == 50,
+                    "получен глинозём, отведена вода");
+                p.output.setFluid(FluidStack.EMPTY);
+                p.items.setStackInSlot(0, solid);
+                p.items.setStackInSlot(1, stack("immersiveengineering:dust_coke", 1));
+                p.items.setStackInSlot(2, stack("tfc:ore/cryolite", 1));
+            }
+            case "cast" -> {
+                check(c, p.batches == 4 && p.output.getFluidAmount() == 5 && p.secondaryOutput.getFluidAmount() == 50
+                    && p.items.getStackInSlot(1).isEmpty() && p.items.getStackInSlot(2).is(stack("tfc:ore/cryolite", 1).getItem()),
+                    "5 мБ, газ, расход кокса IE, криолит сохранён");
+            }
+            case "first" -> {
+                clear(level);
+                power(level, 240);
+                var inlet = level.getCapability(Capabilities.FluidHandler.BLOCK, PROCESS, Direction.WEST);
+                check(c, inlet != null && inlet.fill(digest.getFluidResults().getFirst().copy(), FluidAction.EXECUTE) == 250,
+                    "первое осаждение через западный порт без затравки");
+            }
+            case "wash" -> {
+                var slots = level.getCapability(Capabilities.ItemHandler.BLOCK, PROCESS, Direction.UP);
+                check(c, slots != null && p.batches == 1 && p.output.getFluidAmount() == 200
+                    && slots.extractItem(3, 1, false).is(DestroyExtras.ALUMINUM_HYDROXIDE.get()), "первая затравка и 200 мБ");
+                check(c, slots != null && slots.insertItem(0, new ItemStack(DestroyExtras.RED_MUD.get()), false).isEmpty()
+                    && p.input.fill(new FluidStack(net.minecraft.world.level.material.Fluids.WATER, 250), FluidAction.EXECUTE) == 250,
+                    "шлам и вода поданы без очистки выхода");
+            }
+            case "stabilize" -> {
+                ItemStack residue = p.items.extractItem(3, 1, false);
+                check(c, p.batches == 2 && p.output.getFluidAmount() == 225 && p.input.isEmpty()
+                    && residue.is(stack("destroy_extras:iron_residue", 1).getItem()), "возврат объединился, остаток получен");
+                p.items.insertItem(0, residue, false);
+                p.items.insertItem(1, stack("tfc:powder/lime", 1), false);
+            }
+            case "brick" -> {
+                var product = craft(level, p.items.extractItem(3, 1, false), stack("tfc:mortar", 1));
+                check(c, p.batches == 3 && p.items.getStackInSlot(0).isEmpty() && p.items.getStackInSlot(1).isEmpty()
+                    && product.is(stack("tfc:alabaster_brick", 1).getItem()) && product.getCount() == 1,
+                    "стабилизированный остаток с раствором даёт один кирпич TFC");
+            }
+            case "bulk" -> {
+                clear(level);
+                power(level, 600);
+                var slots = level.getCapability(Capabilities.ItemHandler.BLOCK, PROCESS, Direction.UP);
+                check(c, slots != null && slots.insertItem(0, new ItemStack(DestroyExtras.ALUMINA.get(), 20), false).isEmpty()
+                    && slots.insertItem(1, stack("immersiveengineering:dust_coke", 20), false).isEmpty()
+                    && slots.insertItem(2, stack("tfc:ore/cryolite", 1), false).isEmpty(), "20 загрузок через предметный порт");
+            }
+            case "demold" -> {
+                var outlet = level.getCapability(Capabilities.FluidHandler.BLOCK, PROCESS, Direction.EAST);
+                check(c, outlet != null && p.batches == 20 && p.output.getFluidAmount() == 100 && p.secondaryOutput.getFluidAmount() == 1000
+                    && p.items.getStackInSlot(0).isEmpty() && p.items.getStackInSlot(1).isEmpty()
+                    && p.items.getStackInSlot(2).is(stack("tfc:ore/cryolite", 1).getItem()), "20 партий, 100 мБ металла, 1000 мБ газа и криолит");
+                var mold = IMold.get(stack("tfc:ceramic/ingot_mold", 1));
+                check(c, mold != null && outlet != null && mold.fill(outlet.drain(100, FluidAction.EXECUTE), FluidAction.EXECUTE) == 100
+                    && p.output.isEmpty(), "восточный порт → форма TFC без изменения объёма");
+                ItemStack ingot = mold == null ? ItemStack.EMPTY : craft(level, mold.getContainer());
+                check(c, ingot.is(stack("immersiveengineering:ingot_aluminum", 1).getItem()) && ingot.getCount() == 1,
+                    "рецепт извлечения из формы дал один слиток IE");
+                var press = manager.byKey(ResourceLocation.parse("create:pressing/compat/immersiveengineering/plate_aluminum"));
+                check(c, press.isPresent() && press.get().value() instanceof PressingRecipe recipe
+                    && recipe.matches(new SingleRecipeInput(ingot), level)
+                    && recipe.getResultItem(level.registryAccess()).is(stack("immersiveengineering:plate_aluminum", 1).getItem()),
+                    "холодный слиток принимает рецепт пресса Create для пластины IE");
+            }
+            default -> check(c, false, "неизвестный шаг");
+        }
+        return report(c);
+    }
+
+    private static ItemStack craft(ServerLevel level, ItemStack... items) {
+        CraftingInput input = CraftingInput.of(items.length, 1, List.of(items));
+        return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
+            .map(holder -> holder.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
     }
 
     private static int environment(CommandContext<CommandSourceStack> c) {

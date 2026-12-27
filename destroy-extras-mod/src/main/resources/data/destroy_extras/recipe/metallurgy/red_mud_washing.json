@@ -16,7 +16,7 @@
     },
     {
       "id": "destroy:mixture",
-      "amount": 100,
+      "amount": 25,
       "components": {
         "destroy:mixture": {
           "TranslationKey": "destroy_extras.fluid.recovered_sodium_hydroxide",

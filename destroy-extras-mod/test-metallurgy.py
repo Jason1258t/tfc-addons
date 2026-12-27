@@ -23,6 +23,25 @@ with TemporaryDirectory() as tmp:
     digest = json.loads((generated / "bayer_digest.json").read_text())
     if {"type": "neoforge:mod_loaded", "modid": "tfc_ie_addon"} not in digest.get("neoforge:conditions", []):
         sys.exit("bayer_digest must require TFC-IE Crossover")
+    def read(name):
+        return json.loads((generated / f"{name}.json").read_text())
+
+    normal = read("bayer_precipitation")
+    seeded = read("bayer_precipitation_seeded")
+    wash = read("red_mud_washing")["results"][1]
+    feed = digest["results"][1]
+    assert seeded["priority"] > normal["priority"]
+    assert seeded["processing_time"] < normal["processing_time"]
+    assert seeded["catalyst"] == normal["results"][0]["id"]
+    for variant in (normal, seeded):
+        assert variant["ingredients"] == [{
+            "type": "neoforge:components", "fluids": [feed["id"]], "strict": True,
+            "amount": feed["amount"], "components": feed["components"],
+        }]
+        recycle = variant["results"][1]
+        assert recycle["components"] == wash["components"] != feed["components"]
+        assert recycle["amount"] + wash["amount"] <= digest["ingredients"][1]["amount"]
+    assert read("hall_heroult")["results"][0]["amount"] * 20 == 100
     for recipe in generated.glob("*.json"):
         if recipe.read_bytes() != (addon / recipes / recipe.name).read_bytes():
             sys.exit(f"Generated recipe differs from {recipe.name}")
