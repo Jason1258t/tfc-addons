@@ -180,6 +180,31 @@
         }
       ]
     },
+    "frontier-baseline-route": {
+      "note": "One market and one artisan. Two FakePlayers, three depleted slots, real payroll tick and navigation before and after a process restart.",
+      "steps": [
+        {
+          "name": "seed",
+          "kind": "server",
+          "levelType": "tfc:overworld",
+          "cmd": ["frontiertest build", "frontierbaseline hire", "sleep 25", "frontierbaseline save"],
+          "expect": ["FRONTIER FIRST STEPS PASS", "FRONTIER ECONOMY SEED PASS", "FRONTIER JOINT hire PASS", "FRONTIER JOINT save PASS", "WORK/ARRIVED"],
+          "failOn": ["ASSERTFAIL"],
+          "save": true,
+          "timeout": 1800
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "seed",
+          "cmd": ["sleep 15", "frontierbaseline reload", "sleep 25", "frontierbaseline arrive"],
+          "expect": ["FRONTIER ECONOMY RESTART PASS", "FRONTIER JOINT reload PASS", "FRONTIER JOINT arrive PASS", "LEISURE/ARRIVED"],
+          "failOn": ["ASSERTFAIL"],
+          "save": true,
+          "timeout": 1500
+        }
+      ]
+    },
     "frontier-baseline": {
       "note": "Nine real trades unlock hiring at 200, payroll and routine anchors survive a process restart alongside the depleted trader.",
       "steps": [
