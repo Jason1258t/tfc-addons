@@ -23,6 +23,7 @@ jobs:
       - run: python -m unittest discover -s tests -v
         working-directory: art-common
       - run: python art-common trial --sheet "$RUNNER_TEMP/atlases.png"
+      - run: python destroy-extras-mod/test-metallurgy.py
       - run: git diff --exit-code
 
   # Скачивает jar-ы целевых модов из снимка пака (npm run pack:fetch в tfc-plans)
