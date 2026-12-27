@@ -8,40 +8,14 @@
 Клеммы генератора — те же числа, что Terminals.CENTERS и Terminals.Y; совпадение с точками проводов во всех положениях
 проверяет art/CheckNodes.java (./check-nodes.sh).
 """
-import copy
-import json
-import os
-
 import kit
-from kit import BLUE, BRASS, DARK, DARKER, HI, RED, RUBBER, SOOT, Mat, Model, hexc
+from kit import BLUE, BRASS, RED, RUBBER, SOOT, Mat, Model, hexc, assets
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(HERE, '..', 'src', 'main', 'resources', 'assets', 'small_diesel')
 NS = 'small_diesel'
 
 # Клеммы генератора (Terminals.java): «+» (12.25, 6), «−» (12.25, 10), центр на высоте 14
 TERMINALS = [((12.25, 6), 'plus'), ((12.25, 10), 'minus')]
 TERMINAL_Y = 14
-
-ROT = {
-    'up': {},
-    'down': {'x': 180},
-    'south': {'x': 270},
-    'north': {'x': 270, 'y': 180},
-    'east': {'x': 270, 'y': 270},
-    'west': {'x': 270, 'y': 90},
-}
-
-DISPLAY = {
-    'thirdperson_righthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.375, 0.375, 0.375]},
-    'thirdperson_lefthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.375, 0.375, 0.375]},
-    'firstperson_righthand': {'rotation': [0, 45, 0], 'scale': [0.4, 0.4, 0.4]},
-    'firstperson_lefthand': {'rotation': [0, -135, 0], 'scale': [0.4, 0.4, 0.4]},
-    'ground': {'translation': [0, 3, 0], 'scale': [0.25, 0.25, 0.25]},
-    'gui': {'rotation': [30, -135, 0], 'scale': [0.625, 0.625, 0.625]},
-    'head': {'translation': [0, 18, 0], 'scale': [1.5, 1.5, 1.5]},
-    'fixed': {'scale': [0.5, 0.5, 0.5]},
-}
 
 # ---------------------------------------------------------------- материалы
 
@@ -160,45 +134,23 @@ def genset():
 # ---------------------------------------------------------------- вывод
 
 
-def dump(obj, *path):
-    full = os.path.join(RES, *path)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
-    with open(full, 'w') as f:
-        json.dump(obj, f, indent=2)
+def sample(out):
+    # Иконка — с другой стороны (радиатор и дизель на виду, генератор сзади)
+    display = {**assets.DISPLAY, 'gui': {'rotation': [30, 135, 0], 'scale': [0.625] * 3}}
+    out.rolled_block('small_diesel_generator', genset(), display)
 
 
-def lying(display, view_y=-135):
-    d = copy.deepcopy(display)
-    d['gui'] = {'rotation': kit.lying(view_y=view_y), 'scale': [0.625, 0.625, 0.625]}
-    return d
+def generate(out):
+    name = 'small_diesel_engine'
+    m = engine()
+    m.save(out.texture(name))
+    tex = f'{NS}:block/{name}'
+    out.dump(m.json(tex, assets.lying_display(45), NS), 'models', 'block', name + '.json')
+    out.dump({'parent': tex}, 'models', 'item', name + '.json')
+    out.dump({'variants': {f'facing={f}': {'model': tex, **rot} for f, rot in assets.ROT.items()}},
+             'blockstates', name + '.json')
+    sample(out)
 
 
-os.makedirs(os.path.join(RES, 'textures', 'block'), exist_ok=True)
-
-name = 'small_diesel_engine'
-m = engine()
-m.save(os.path.join(RES, 'textures', 'block', name + '.png'))
-dump(m.json(f'{NS}:block/{name}', lying(DISPLAY, 45), NS), 'models', 'block', name + '.json')
-dump({'parent': f'{NS}:block/{name}'}, 'models', 'item', name + '.json')
-dump({'variants': {f'facing={f}': {'model': f'{NS}:block/{name}', **rot} for f, rot in ROT.items()}},
-     'blockstates', name + '.json')
-
-name = 'small_diesel_generator'
-m = genset()
-m.save(os.path.join(RES, 'textures', 'block', name + '.png'))
-tex = f'{NS}:block/{name}'
-# Иконка — с другой стороны (радиатор и дизель на виду, генератор сзади)
-display = copy.deepcopy(DISPLAY)
-display['gui'] = {'rotation': [30, 135, 0], 'scale': [0.625, 0.625, 0.625]}
-dump(m.json(tex, display, NS), 'models', 'block', name, 'block.json')
-m.els = kit.rolled(m.els)
-dump(m.json(tex, display, NS), 'models', 'block', name, 'block_roll.json')
-dump({'parent': f'{NS}:block/{name}/block'}, 'models', 'item', name + '.json')
-variants = {}
-for facing, rot in ROT.items():
-    for logged in ('dry', 'oillogged', 'waterlogged'):
-        for rolled in (False, True):
-            variants[f'facing={facing},logged_state={logged},roll={str(rolled).lower()}'] = {
-                'model': f'{NS}:block/{name}/' + ('block_roll' if rolled else 'block'), **rot}
-dump({'variants': variants}, 'blockstates', name + '.json')
-print('готово:', os.path.normpath(RES))
+if __name__ == '__main__':
+    assets.run(__file__, NS, sample, generate)

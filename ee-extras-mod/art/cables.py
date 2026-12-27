@@ -8,7 +8,9 @@ import os
 import random
 import tempfile
 import zipfile
+from pathlib import Path
 
+from kit import CLEAR, DARKER, ROLL_FACE, RUBBER, assets, hexc, steel_plate
 from png import read, write
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,15 +20,6 @@ MODS = os.environ.get('MODS') or os.environ.get('TFC_MODS_DIR') or os.path.join(
 EE_JAR = sorted(glob.glob(os.path.join(MODS, 'electroenergetics-*.jar')))
 
 
-def hexc(h, a=255):
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
-
-
-CLEAR = (0, 0, 0, 0)
-FILL = [hexc(c) for c in ['8f9691'] * 5 + ['9aa49d'] * 4 + ['a8b3ab']]
-RIM, EDGE, CORNER = hexc('828784'), hexc('595858'), hexc('494848')
-DARKER, HI = hexc('505351'), hexc('b4c1b8')
-RUBBER = [hexc(c) for c in ['18171a', '232125', '2d2b2f', '3a383c']]
 # Цвета жил по IEC: L1 — коричневый, L2 — чёрный, L3 — серый, N — синий (тёмный край, середина, блик)
 CORES = {
     'l1': [hexc('4a2a18'), hexc('6e4126'), hexc('8a5532')],
@@ -65,16 +58,8 @@ def termination_texture():
     rng = random.Random(4242)
     px = [[CLEAR] * 32 for _ in range(32)]
 
-    def plate(x0, y0, w, h):
-        for y in range(h):
-            for x in range(w):
-                border = x in (0, w - 1) or y in (0, h - 1)
-                corner = x in (0, w - 1) and y in (0, h - 1)
-                rim = h > 6 and (x in (1, w - 2) or y in (1, h - 2))
-                px[y0 + y][x0 + x] = CORNER if corner else EDGE if border else RIM if rim else rng.choice(FILL)
-
-    plate(0, 16, 16, 16)
-    plate(16, 11, 16, 5)
+    steel_plate(px, rng, 0, 16, 16, 16)
+    steel_plate(px, rng, 16, 11, 16, 5)
     for x in range(18, 30, 2):
         px[13][x] = DARKER
     for i, key in enumerate(['l1', 'l2', 'l3', 'n']):
@@ -139,15 +124,12 @@ def spool_texture():
 
 # ---------------------------------------------------------------- модели
 
-# Поворот крена (x, z) → (16 − z, x): какая грань куда уходит
-ROLL_FACE = {'north': 'east', 'east': 'south', 'south': 'west', 'west': 'north', 'up': 'up', 'down': 'down'}
-
-
 def box(name, frm, to, faces):
     return {'name': name, 'from': frm, 'to': to, 'faces': faces}
 
 
 def roll_box(e):
+    """Кабельная развёртка: обе крышки на +90°, у kit.rolled нижняя на +270°."""
     (x0, y0, z0), (x1, y1, z1) = e['from'], e['to']
     faces = {}
     for f, v in e['faces'].items():
@@ -306,11 +288,7 @@ def ee_termination_models(ns):
 
 def dump_to(res, obj, namespace, *path):
     """Файл в assets/<namespace>/… (res — assets/<ns> этого мода)"""
-    import json
-    p = os.path.join(os.path.dirname(res), namespace, *path)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    with open(p, 'w') as f:
-        json.dump(obj, f, indent=2)
+    assets.dump_json(Path(res).parent.joinpath(namespace, *path), obj)
 
 
 def generate(res, ns, dump, rot, display):
