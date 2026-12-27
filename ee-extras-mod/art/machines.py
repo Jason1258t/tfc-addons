@@ -4,11 +4,8 @@ gen_assets.py. Модели «лицом вверх», как у плит EE: л
 Клеммы — в точках Layout (центры {x, z}, высота Tier.terminalY / Layout.GENERATOR_Y): совпадение проверяет
 art/CheckNodes.java (./check-nodes.sh).
 """
-import copy
-import os
-
 import kit
-from kit import (BLUE, BRASS, COPPER, CORNER, DARK, DARKER, EDGE, FILL, HI, RED, RIM, RUBBER, Mat, Model, hexc, shade)
+from kit import (BLUE, COPPER, DARK, DARKER, EDGE, HI, RED, RUBBER, Mat, Model, hexc)
 
 # ---------------------------------------------------------------- материалы
 
@@ -203,23 +200,3 @@ def heavy_converter(name, terminals, kinds, inverter, seed):
         mat = {'phase': CU, 'plus': PLUS, 'minus': MINUS}[k]
         m.box([x - 1, 13, z - 1], [x + 1, 15, z + 1], mat, name=k)
     return m
-
-
-# ---------------------------------------------------------------- вывод
-
-
-def emit(name, m, res, ns, dump, display, roll=True):
-    """Текстура, модели (и с креном), предмет"""
-    m.save(os.path.join(res, 'textures', 'block', name + '.png'))
-    tex = f'{ns}:block/{name}'
-    dump(m.json(tex, display, ns), 'models', 'block', name, 'block.json')
-    if roll:
-        rm = copy.copy(m)
-        rm.els = kit.rolled(m.els)
-        dump(rm.json(tex, display, ns), 'models', 'block', name, 'block_roll.json')
-
-
-def lying_display(display):
-    d = copy.deepcopy(display)
-    d['gui'] = {'rotation': kit.lying(), 'scale': [0.625, 0.625, 0.625]}
-    return d

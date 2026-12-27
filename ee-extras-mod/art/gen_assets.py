@@ -4,14 +4,13 @@
 совпадение моделей с точками крепления проводов во всех положениях проверяет art/CheckNodes.java.
 Стиль — как у преобразователя Electro Energetics: стальная плита 16×5×16, медные клеммы сверху, палитра EE.
 """
-import json
-import os
 import random
 
+import machines
+from kit import BLUE, CLEAR, COPPER, DARK, DARKER, EDGE, FILL, HI, RED, RIM, assets, hexc, steel_plate
 from png import write
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(HERE, '..', 'src', 'main', 'resources', 'assets', 'ee_extras')
+DISPLAY = assets.DISPLAY
 NS = 'ee_extras'
 
 # id блока → (центры клемм, вид клеммы, x центров «~» под входами)
@@ -46,22 +45,6 @@ def roll(t):
     return (16 - t[1], t[0])
 
 
-# ---------------------------------------------------------------- палитра EE
-
-
-def hexc(h, a=255):
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
-
-
-FILL = [hexc(c) for c in ['8f9691'] * 5 + ['9aa49d'] * 4 + ['a8b3ab']]
-RIM, EDGE, CORNER = hexc('828784'), hexc('595858'), hexc('494848')
-DARK, DARKER, HI = hexc('60635f'), hexc('505351'), hexc('b4c1b8')
-COPPER = [hexc(c) for c in ['b26247', 'c87456', 'd67b5b', 'e3826c']]
-RED = [hexc(c) for c in ['7a2420', '9c2f27', 'b8392d', 'd4503f']]
-BLUE = [hexc(c) for c in ['1f2a44', '2b3a5e', '3a4d78', '4d6394']]
-CLEAR = (0, 0, 0, 0)
-
-
 # Тяжёлые блоки (Tier.HEAVY): те же раскладки, клемма — проходной изолятор с медной шапкой, центр шапки на высоте 14
 HEAVY = ['three_phase_rectifier', 'single_phase_rectifier', 'three_phase_inverter', 'single_phase_inverter']
 HEAVY_Y = 14
@@ -77,13 +60,7 @@ def texture(terminals, kinds, seed, converter=False, inverter=False):
         px[y][x] = c
 
     def plate(x0, y0, w, h):
-        """Стальная пластина как у плит EE: тёмная рамка, светлая внутренняя кромка, спокойный шум"""
-        for y in range(h):
-            for x in range(w):
-                border = x in (0, w - 1) or y in (0, h - 1)
-                corner = x in (0, w - 1) and y in (0, h - 1)
-                rim = h > 6 and (x in (1, w - 2) or y in (1, h - 2))
-                put(x0 + x, y0 + y, CORNER if corner else EDGE if border else RIM if rim else rng.choice(FILL))
+        steel_plate(px, rng, x0, y0, w, h)
 
     def terminal(x0, y0, pal):
         """Клемма 4×4: тёмный край, блик в углу"""
@@ -205,32 +182,10 @@ def converter_marks(px, top, terminal, plate):
 # ---------------------------------------------------------------- модели и состояния
 
 UV_TERM = {'phase': [0, 6, 2, 8], 'plus': [2, 6, 4, 8], 'minus': [4, 6, 6, 8]}
-# Повороты — как у преобразователя EE (блок «лицом вверх» — исходная модель)
-ROT = {
-    'up': {},
-    'down': {'x': 180},
-    'south': {'x': 270},
-    'north': {'x': 270, 'y': 180},
-    'east': {'x': 270, 'y': 270},
-    'west': {'x': 270, 'y': 90},
-}
 
 
 def faces(uv):
     return {f: {'texture': '#0', 'uv': uv} for f in ('north', 'east', 'south', 'west', 'up', 'down')}
-
-
-# Как держать блок в руке и показывать в инвентаре — как у преобразователя EE (иконка — объёмная, под 30° / −135°)
-DISPLAY = {
-    'thirdperson_righthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.375, 0.375, 0.375]},
-    'thirdperson_lefthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.375, 0.375, 0.375]},
-    'firstperson_righthand': {'rotation': [0, 45, 0], 'scale': [0.4, 0.4, 0.4]},
-    'firstperson_lefthand': {'rotation': [0, -135, 0], 'scale': [0.4, 0.4, 0.4]},
-    'ground': {'translation': [0, 3, 0], 'scale': [0.25, 0.25, 0.25]},
-    'gui': {'rotation': [30, -135, 0], 'scale': [0.625, 0.625, 0.625]},
-    'head': {'translation': [0, 18, 0], 'scale': [1.5, 1.5, 1.5]},
-    'fixed': {'scale': [0.5, 0.5, 0.5]},
-}
 
 
 def model(name, terminals, kinds, rolled):
@@ -293,56 +248,34 @@ def heavy_model(name, terminals, kinds, rolled):
     return {'credit': 'ee_extras', 'textures': {'0': tex, 'particle': tex}, 'elements': els, 'display': DISPLAY}
 
 
-def blockstate(model_dir):
-    variants = {}
-    for facing, rot in ROT.items():
-        for logged in ('dry', 'oillogged', 'waterlogged'):
-            for rolled in (False, True):
-                key = f'facing={facing},logged_state={logged},roll={str(rolled).lower()}'
-                variants[key] = {'model': f'{NS}:block/{model_dir}/' + ('block_roll' if rolled else 'block'), **rot}
-    return {'variants': variants}
+def sample(out):
+    out.rolled_block('compact_kinetic_generator', machines.compact_generator(1400), assets.lying_display())
 
 
-def dump(obj, *path):
-    full = os.path.join(RES, *path)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
-    with open(full, 'w') as f:
-        json.dump(obj, f, indent=2)
+def generate(out):
+    import acmachines
+    import cables
+    import lines
+
+    for i, (name, (terminals, kinds)) in enumerate(LAYOUTS.items()):
+        # Сид — по прежнему порядку (у старых блоков текстура не меняется), у новых — свой
+        seed = {'three_phase_rectifier': 1258, 'single_phase_rectifier': 1259, 'bidirectional_converter': 1260}.get(name, 1300 + i)
+        if name == 'bidirectional_converter':
+            write(out.texture(name), texture(terminals, kinds, seed, converter=True))
+            for rolled, fn in ((False, 'block'), (True, 'block_roll')):
+                out.dump(model(name, terminals, kinds, rolled), 'models', 'block', name, fn + '.json')
+            out.item_and_state(name)
+        else:
+            inverter = name.endswith('_inverter')
+            out.rolled_block(name, machines.converter(name, terminals, kinds, inverter, seed))
+            heavy = 'heavy_' + name
+            out.rolled_block(heavy, machines.heavy_converter(heavy, terminals, kinds, inverter, seed + 100))
+
+    sample(out)
+    acmachines.generate(out)
+    cables.generate(out.root, NS, out.dump, assets.ROT, DISPLAY)
+    lines.generate(out.root, NS, out.dump)
 
 
-import machines  # noqa: E402 — генератор, выпрямители и инверторы по образцу настоящих (art/machines.py)
-
-for i, (name, (terminals, kinds)) in enumerate(LAYOUTS.items()):
-    os.makedirs(os.path.join(RES, 'textures', 'block'), exist_ok=True)
-    # Сид — по прежнему порядку (у старых блоков текстура не меняется), у новых — свой
-    seed = {'three_phase_rectifier': 1258, 'single_phase_rectifier': 1259, 'bidirectional_converter': 1260}.get(name, 1300 + i)
-    if name == 'bidirectional_converter':
-        write(os.path.join(RES, 'textures', 'block', name + '.png'), texture(terminals, kinds, seed, converter=True))
-        for rolled, fn in ((False, 'block'), (True, 'block_roll')):
-            dump(model(name, terminals, kinds, rolled), 'models', 'block', name, fn + '.json')
-    else:
-        inverter = name.endswith('_inverter')
-        machines.emit(name, machines.converter(name, terminals, kinds, inverter, seed), RES, NS, dump, DISPLAY)
-        heavy = 'heavy_' + name
-        machines.emit(heavy, machines.heavy_converter(heavy, terminals, kinds, inverter, seed + 100), RES, NS, dump,
-                      DISPLAY)
-        dump({'parent': f'{NS}:block/{heavy}/block'}, 'models', 'item', heavy + '.json')
-        dump(blockstate(heavy), 'blockstates', heavy + '.json')
-    dump({'parent': f'{NS}:block/{name}/block'}, 'models', 'item', name + '.json')
-    dump(blockstate(name), 'blockstates', name + '.json')
-# ---------------------------------------------------------------- компактный кинетический генератор (2.3)
-
-name = 'compact_kinetic_generator'
-machines.emit(name, machines.compact_generator(1400), RES, NS, dump, machines.lying_display(DISPLAY))
-dump({'parent': f'{NS}:block/{name}/block'}, 'models', 'item', name + '.json')
-dump(blockstate(name), 'blockstates', name + '.json')
-import acmachines  # noqa: E402 — преобразователи частоты и синхронизаторы (art/acmachines.py, 2.4)
-
-acmachines.generate(RES, NS, dump, blockstate, DISPLAY, machines.emit)
-import cables  # noqa: E402 — кабели, соединитель, изоляторы, катушка (art/cables.py)
-
-cables.generate(RES, NS, dump, ROT, DISPLAY)
-import lines  # noqa: E402 — провода ЛЭП и натяжной зажим (art/lines.py)
-
-lines.generate(RES, NS, dump)
-print('готово:', os.path.normpath(RES))
+if __name__ == '__main__':
+    assets.run(__file__, NS, sample, generate)

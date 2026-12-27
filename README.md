@@ -40,6 +40,12 @@
    программы нужен `TFC_SCRIPTS_DIR` — клон [tfc-scripts](https://github.com/Jason1258t/tfc-scripts) с
    зависимостями (`npm ci`). Подробнее — INSTALL.md; переход со старой композиции — MIGRATION.md.
 
+## Инструменты для моделей и текстур
+
+Для EE Extras, Small Diesel и Aero Extra команда `python3 art-common trial` собирает по одному блоку во временной
+папке и сравнивает PNG и JSON с рабочим деревом побайтово. Команда `python3 art-common check` проверяет ссылки и UV
+в существующих ресурсах. [Интерфейс, сравнительные листы и границы ответственности](art-common/README.md).
+
 ## Выпуск каталога для сайта
 
 ```

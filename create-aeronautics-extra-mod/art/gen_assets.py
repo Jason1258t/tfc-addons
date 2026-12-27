@@ -9,40 +9,14 @@
 art/CheckNodes.java (./check-nodes.sh).
 Предметы-модули — готовые текстуры 32×32 (item/generated), исходники и запросы — art/sources и art/modules.md.
 """
-import copy
-import json
-import os
-
 import kit
-from kit import BLUE, BRASS, DARKER, EDGE, RED, RUBBER, Mat, Model, hexc, shade
+from kit import BLUE, BRASS, RED, RUBBER, Mat, Model, hexc, shade, assets
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(HERE, '..', 'src', 'main', 'resources', 'assets', 'create_aeronautics_extra')
 NS = 'create_aeronautics_extra'
 
 # Клеммы (Terminals.java): «+» (5.5, 1.5), «−» (10.5, 1.5), центр на высоте 9
 TERMINALS = [((5.5, 1.5), 'plus'), ((10.5, 1.5), 'minus')]
 TERMINAL_Y = 9
-
-ROT = {
-    'up': {},
-    'down': {'x': 180},
-    'south': {'x': 270},
-    'north': {'x': 270, 'y': 180},
-    'east': {'x': 270, 'y': 270},
-    'west': {'x': 270, 'y': 90},
-}
-
-DISPLAY = {
-    'thirdperson_righthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.375, 0.375, 0.375]},
-    'thirdperson_lefthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.375, 0.375, 0.375]},
-    'firstperson_righthand': {'rotation': [0, 45, 0], 'scale': [0.4, 0.4, 0.4]},
-    'firstperson_lefthand': {'rotation': [0, -135, 0], 'scale': [0.4, 0.4, 0.4]},
-    'ground': {'translation': [0, 3, 0], 'scale': [0.25, 0.25, 0.25]},
-    'gui': {'rotation': [30, -135, 0], 'scale': [0.625, 0.625, 0.625]},
-    'head': {'translation': [0, 18, 0], 'scale': [1.5, 1.5, 1.5]},
-    'fixed': {'scale': [0.5, 0.5, 0.5]},
-}
 
 # ---------------------------------------------------------------- материалы
 
@@ -129,44 +103,20 @@ def computer():
 # ---------------------------------------------------------------- вывод
 
 
-def dump(obj, *path):
-    full = os.path.join(RES, *path)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
-    with open(full, 'w') as f:
-        json.dump(obj, f, indent=2)
+def sample(out):
+    # Иконка — лёжа на валу, панелью к зрителю
+    out.rolled_block('onboard_computer', computer(), assets.lying_display(45))
 
 
-def lying(display, view_y=-135):
-    d = copy.deepcopy(display)
-    d['gui'] = {'rotation': kit.lying(view_y=view_y), 'scale': [0.625, 0.625, 0.625]}
-    return d
+def generate(out):
+    sample(out)
+    # Рисунки хранятся готовыми: сборка моделей не должна заменять их процедурными значками.
+    for item in ('generator_module', 'battery_module'):
+        if not (out.root / 'textures' / 'item' / (item + '.png')).is_file():
+            raise FileNotFoundError(f'Нет готовой текстуры {item}; восстановите её из git (см. art/modules.md)')
+        out.dump({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{item}'}},
+                 'models', 'item', item + '.json')
 
 
-os.makedirs(os.path.join(RES, 'textures', 'block'), exist_ok=True)
-os.makedirs(os.path.join(RES, 'textures', 'item'), exist_ok=True)
-
-name = 'onboard_computer'
-m = computer()
-m.save(os.path.join(RES, 'textures', 'block', name + '.png'))
-tex = f'{NS}:block/{name}'
-# Иконка — лёжа на валу, панелью к зрителю
-display = lying(DISPLAY, 45)
-dump(m.json(tex, display, NS), 'models', 'block', name, 'block.json')
-m.els = kit.rolled(m.els)
-dump(m.json(tex, display, NS), 'models', 'block', name, 'block_roll.json')
-dump({'parent': f'{NS}:block/{name}/block'}, 'models', 'item', name + '.json')
-variants = {}
-for facing, rot in ROT.items():
-    for logged in ('dry', 'oillogged', 'waterlogged'):
-        for rolled in (False, True):
-            variants[f'facing={facing},logged_state={logged},roll={str(rolled).lower()}'] = {
-                'model': f'{NS}:block/{name}/' + ('block_roll' if rolled else 'block'), **rot}
-dump({'variants': variants}, 'blockstates', name + '.json')
-
-# Рисунки хранятся готовыми: сборка моделей не должна заменять их процедурными значками.
-for item in ('generator_module', 'battery_module'):
-    if not os.path.isfile(os.path.join(RES, 'textures', 'item', item + '.png')):
-        raise FileNotFoundError(f'Нет готовой текстуры {item}; восстановите её из git (см. art/modules.md)')
-    dump({'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/{item}'}}, 'models', 'item', item + '.json')
-
-print('готово:', os.path.normpath(RES))
+if __name__ == '__main__':
+    assets.run(__file__, NS, sample, generate)

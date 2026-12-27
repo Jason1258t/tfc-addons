@@ -7,7 +7,7 @@
 Вызывается из gen_assets.py.
 """
 import kit
-from kit import DARK, DARKER, HI, Mat, Model, hexc
+from kit import DARK, DARKER, HI, Model, hexc
 from machines import (ALU, ALU_PLAIN, BLACK, CAB, CAB_DARK, CU, GLAZE, GREEN_LAMP, AMBER_LAMP, STRIP, YELLOW, comb,
                       side)
 
@@ -200,21 +200,17 @@ def industrial_base(name, seed):
     return m
 
 
-def generate(res, ns, dump, blockstate, display, emit):
-    import os
+def generate(out):
     for i, (name, terminals) in enumerate(LAYOUTS.items()):
         seed = 1500 + i * 10
         variants = [(name, light(name, terminals, seed)), ('heavy_' + name, heavy(name, terminals, seed + 1))]
         if name.startswith('three_phase'):
             variants.append(('industrial_' + name, industrial_top(name, terminals, seed + 2)))
         for block, m in variants:
-            emit(block, m, res, ns, dump, display)
-            dump({'parent': f'{ns}:block/{block}/block'}, 'models', 'item', block + '.json')
-            dump(blockstate(block), 'blockstates', block + '.json')
+            out.rolled_block(block, m)
         if name.startswith('three_phase'):
             base = 'industrial_' + name + '_base'
             m = industrial_base(name, seed + 3)
-            emit(base, m, res, ns, dump, display, roll=False)
-            dump({'variants': {f'logged_state={s}': {'model': f'{ns}:block/{base}/block'}
-                               for s in ('dry', 'oillogged', 'waterlogged')}}, 'blockstates', base + '.json')
-    os.makedirs(os.path.join(res, 'textures', 'block'), exist_ok=True)
+            out.models(base, m, roll=False)
+            out.dump({'variants': {f'logged_state={s}': {'model': f'{out.ns}:block/{base}/block'}
+                                   for s in ('dry', 'oillogged', 'waterlogged')}}, 'blockstates', base + '.json')
