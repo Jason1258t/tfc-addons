@@ -3,6 +3,8 @@
 Свои моды для сборки TerraFirmaCraft RealWorld (Minecraft 1.21.1, NeoForge): электрика для Electro Energetics,
 дизель, нагрев в IE, инструменты шахтёра и строителя, пиротопливо и фиксы сервера. Каждый аддон — своя папка
 (`<имя>-mod/`) с проектом Gradle, карточкой сайта `addon.json`, иконками и скриптом выпуска.
+[Destroy Bridge и Destroy Extras](destroy-extras-mod/MIGRATION.md) собираются вместе из `destroy-extras-mod/`.
+У каждого остаются своя карточка, версия и JAR.
 
 Скачать готовые jar и почитать про каждый аддон — на сайте: https://tfc-plans-fd2c.web.app/addons. Программа `tfc`
 ставит их сама (`tfc pull addons`).

@@ -63,10 +63,15 @@ MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain
 `libs.sh` копирует нужные jar в `libs/` аддона и пишет `libs/manifest.txt` (sha256 каждого jar).
 `./gradlew build` компилирует основной код, devtest-тесты и ресурсы, затем собирает jar в `build/libs/`.
 
+Для Destroy Bridge и Destroy Extras запускайте сборку только в `destroy-extras-mod/`. Второй архив
+лежит в `build/bridge/`. [Инструкция по обновлению пары](destroy-extras-mod/MIGRATION.md).
+
 Совместная сборка всех аддонов (как в CI, `.github/workflows/ci.yml`):
 
 ```
-for d in */; do (cd "$d" && [ -f build.gradle ] && MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain) || exit 1; done
+for build in *-mod/build.gradle; do
+  (cd "$(dirname "$build")" && MODS=~/.cache/tfc-plans/pack/mods ./libs.sh && ./gradlew build --console=plain) || exit 1
+done
 ```
 
 ## 5. Проверки через MCP
