@@ -1,0 +1,11 @@
+[27Dec2026 19:11:49.440] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK JEI зарегистрировала категорию metallurgy
+[27Dec2026 19:11:49.441] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK JEI содержит рецепты metallurgy
+[27Dec2026 19:11:50.696] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK JEI: все 23 рецепта процессора
+[27Dec2026 19:11:52.406] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK открыт список JEI
+[27Dec2026 19:11:52.654] [IO-Worker-1/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE SHOT jei: Снимок экрана сохранён как scene-metallurgy-jei.png
+[27Dec2026 19:11:52.776] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK EMI/Jemi зарегистрировала категорию metallurgy
+[27Dec2026 19:11:52.776] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK EMI/Jemi содержит рецепты metallurgy
+[27Dec2026 19:11:52.789] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK EMI: все 23 рецепта процессора
+[27Dec2026 19:11:54.538] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK открыт список EMI
+[27Dec2026 19:11:54.899] [IO-Worker-1/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE SHOT emi: Снимок экрана сохранён как scene-metallurgy-emi.png
+[27Dec2026 19:11:55.098] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE END PASS metallurgy

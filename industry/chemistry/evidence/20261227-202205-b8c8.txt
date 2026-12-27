@@ -1,0 +1,16 @@
+> forceload add 0 0 48 32
+Marked 11 chunks in Overworld from [0, 0] to [3, 2] to be force loaded
+
+> destroyextratest m13report
+M13 IDLE recipe=null progress=0 batches=0 input=250 output=0/0 V=0.0 A=0.0
+
+> data get block 30 -60 10
+30, -60, 10 has the following block data: {Progress: 0, Batches: 0, z: 10, x: 30, Output: {}, Input: {Fluid: {amount: 250, id: "destroy:mixture", components: {"destroy:mixture": {Contents: [{Molecule: "destroy:sodium_ion", Concentration: 1}, {Molecule: "destroy:hydroxide", Concentration: 1}, {Molecule: "destroy:water", Concentration: 4}], TranslationKey: "destroy_extras.fluid.recovered_sodium_hydroxide"}}}}, Status: "idle", id: "destroy_extras:metallurgical_processor", y: -60, Items: {Size: 5, Items: []}, SecondaryOutput: {}, Reagent: {}}
+
+> destroyextratest aluminum saved
+M13 сохранение {Fluid:{amount:250,components:{"destroy:mixture":{Contents:[{Concentration:1,Molecule:"destroy:sodium_ion"},{Concentration:1,Molecule:"destroy:hydroxide"},{Concentration:4,Molecule:"destroy:water"}],TranslationKey:"destroy_extras.fluid.recovered_sodium_hydroxide"}},id:"destroy:mixture"}}
+M13 образец промывки {amount:25,components:{"destroy:mixture":{Contents:[{Concentration:1b,Molecule:"destroy:sodium_ion"},{Concentration:1b,Molecule:"destroy:hydroxide"},{Concentration:4b,Molecule:"destroy:water"}],TranslationKey:"destroy_extras.fluid.recovered_sodium_hydroxide"}},id:"destroy:mixture"}
+DESTROYEXTRATEST OK мир 0.11.1: весь входной бак совпадает с исходным SNBT
+DESTROYEXTRATEST OK мир 0.11.1: ложное осаждение снято без партии
+DESTROYEXTRATEST OK мир 0.11.1: сохранённый возврат пригоден для боксита, осаждение отклонено
+DESTROYEXTRATEST PASS 3/3

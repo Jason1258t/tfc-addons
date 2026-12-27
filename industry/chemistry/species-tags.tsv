@@ -1,0 +1,5 @@
+kind	tag	members
+molecule	#@destroy:adhesive	@destroy:vinyl_acetate
+molecule	#@destroy:bleach	@destroy:hydrogen_peroxide,@destroy:hypochlorous_acid
+molecule	#@destroy:flame_retardant	@destroy:boric_acid
+molecule	#@destroy:fragrant	@destroy:methyl_salicylate,@destroy:phenylacetic_acid,@destroy:vinyl_acetate

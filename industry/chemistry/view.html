@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Химия • TFC Industry</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: light;
+      --text: #202e2d;
+      --teal: #086760;
+      --copper: #983c19;
+      --line: #c8cec5;
+    }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: #f5f4ed;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+    }
+    header {
+      background: #183635;
+      color: #fff;
+      padding: 22px max(5%, (100vw - 1300px)/2);
+    }
+    main {
+      width: 90%;
+      max-width: 1300px;
+      margin: 22px auto;
+    }
+    small {
+      font:
+        12px ui-monospace,
+        monospace;
+      letter-spacing: 0.07em;
+      color: #9bd7bd;
+    }
+    h1 {
+      font-size: clamp(23px, 3vw, 34px);
+      line-height: 1.15;
+      margin: 6px 0 16px;
+    }
+    nav,
+    .controls,
+    .chips {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .controls {
+      margin: 12px 0;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      padding: 8px 11px;
+      background: white;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      max-width: 100%;
+    }
+    input {
+      flex: 1;
+      min-width: 210px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    button:focus-visible {
+      background: #dcf4ea;
+      color: #073f3c;
+    }
+    nav button {
+      background: transparent;
+      color: #fff;
+      border-color: #789f93;
+      font-size: 14px;
+    }
+    p {
+      margin: 8px 0 14px;
+    }
+    #caption {
+      color: var(--teal);
+      font-weight: 600;
+    }
+    article {
+      border-top: 1px solid var(--line);
+      padding: 16px 0;
+      overflow-wrap: anywhere;
+    }
+    h2 {
+      font:
+        600 15px ui-monospace,
+        monospace;
+      line-height: 1.5;
+      margin: 0 0 5px;
+    }
+    .meta,
+    summary {
+      font-size: 13px;
+      color: #51605e;
+    }
+    .chips {
+      align-items: stretch;
+    }
+    .chips button {
+      font-size: 13px;
+      text-align: left;
+      padding: 5px 8px;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+    .chips .tag {
+      border-style: dashed;
+    }
+    .chips .mol {
+      background: #e2f1e8;
+      color: #115549;
+    }
+    .chips .focus {
+      background: #1b5853;
+      color: white;
+    }
+    code {
+      display: block;
+      font:
+        12px ui-monospace,
+        monospace;
+      padding-top: 3px;
+      opacity: 0.8;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr minmax(155px, 22%) 1fr;
+      gap: 15px;
+      align-items: center;
+      margin: 10px 0;
+    }
+    .grid b {
+      text-align: center;
+      color: var(--copper);
+      font-size: 14px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #fff;
+      padding: 12px;
+      font-size: 13px;
+    }
+    aside {
+      padding: 10px 16px;
+      border-left: 4px solid #347a71;
+      background: #e6ebe2;
+      margin: 16px 0;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 720px) {
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+      .grid b {
+        text-align: left;
+      }
+      .grid b:before {
+        content: "↓ ";
+      }
+      .grid b span {
+        display: none;
+      }
+      select {
+        width: 100%;
+      }
+    }
+  </style>
+  <header>
+    <small
+      >TFC INDUSTRY &nbsp; / &nbsp; #1211 &nbsp; / &nbsp;
+      20261117-180033-6dff</small
+    >
+    <h1>Химия от сырья до потребителя</h1>
+    <nav id="presets"></nav>
+  </header>
+  <main>
+    <div class="controls">
+      <input
+        id="q"
+        type="search"
+        aria-label="Поиск по названию или ID"
+        placeholder="Название, ID, компонент или тег"
+      />
+      <select id="layer" aria-label="Версия">
+        <option value="candidate">Кандидат • Extras 0.13.2</option>
+        <option value="snapshot">Снимок • Extras 0.11.1</option>
+        <option value="released">Опубликованные аддоны • Extras 0.13.1</option>
+      </select>
+      <select id="dir" aria-label="Направление">
+        <option value="all">Все связи</option>
+        <option value="out">Как получить</option>
+        <option value="in">Где используется</option>
+      </select>
+      <select id="filter" aria-label="Тип проверки">
+        <option value="active">Без отключённых</option>
+        <option value="all">Включая отключённые</option>
+        <option value="off">Только отключённые</option>
+        <option value="live">Проверенные ID на стенде</option>
+        <option value="dynamic">Реакции и источники мира</option>
+        <option value="quest">Квесты FTB</option>
+        <option value="transport">Сборка и логистика</option>
+      </select>
+    </div>
+    <p class="meta">
+      Нажмите на материал для перехода по графу. # означает тег, @ — компонент
+      общей смеси, #@ — тег компонентов, ~ — состояние или именованная порция.
+      Варианты JAR показаны поверх индекса снимка. У неизменённых рецептов
+      указан исходный файл. Граф показывает все варианты входов и выходов, в том
+      числе случайных. Квесты проверяют владение предметами или отметку игрока.
+      Состав и точные количества смотрите в данных рецепта. Запись в индексе не
+      гарантирует прохождение в Survival.
+    </p>
+    <details id="audit">
+      <summary>Проверить источники и потребителей Destroy</summary>
+      <p>
+        Числа относятся ко всему графу снимка с выбранными заменами. Нулевое
+        значение служит поводом проверить мир, код и условия рецепта. Здесь не
+        учитываются квесты и шаблоны генераторов.
+      </p>
+      <div class="controls">
+        <select id="group" aria-label="Раздел проверки">
+          <option value="missing">Нет прямого источника</option>
+          <option value="dead">Нет прямого потребителя</option>
+          <option value="both">Нет связей</option>
+          <option value="any">Все узлы</option>
+        </select>
+        <select id="nodeType" aria-label="Вид узла">
+          <option value="all">Все материалы</option>
+          <option value="molecule">Компоненты смесей</option>
+          <option value="item">Предметы и блоки</option>
+        </select>
+        <span id="totals"></span>
+      </div>
+      <div id="issues" style="max-height: 270px; overflow: auto"></div>
+    </details>
+    <aside id="detail" hidden></aside>
+    <div id="caption" role="status"></div>
+    <section id="rows"></section>
+    <button id="more" hidden>Ещё 40 связей</button>
+    <script>
+      const data = /*TABLES*/ null;
+      const names = new Map([...data.names, ...data.items, ...data.species]),
+        runtime = new Map(data.runtime);
+      const machines = new Map(
+        data.machines.map(([id, machine, service]) => [
+          id,
+          { machine, service },
+        ]),
+      );
+      const extraNames = {
+        "destroy_extras:fluid_interface": "Жидкостный интерфейс",
+        "destroy_extras:etching_solution": "Травильный раствор",
+        "destroy_extras:electrolyzer": "Электролизёр в сборе",
+        "tfc:salt_water": "Солёная вода",
+        "~sodium_aluminate": "Алюминатный раствор",
+        "~recovered_sodium_hydroxide": "Возвратный раствор",
+        "~sodium_hydroxide": "Свежая щёлочь",
+      };
+      for (const [id, n] of Object.entries(extraNames)) names.set(id, n);
+      const el = (id) => document.getElementById(id);
+      const query = el("q"),
+        layer = el("layer"),
+        filter = el("filter"),
+        dir = el("dir");
+      const arr = (s) => (s ? s.split(",").filter(Boolean) : []);
+      function make(k, s, c) {
+        const a = document.createElement(k);
+        a.textContent = s;
+        if (c) a.className = c;
+        return a;
+      }
+      let count,
+        records = [],
+        matches = [],
+        tags,
+        selected = "";
+      const presets = {
+        Боксит: "bayer",
+        Процессор: "destroy_extras:metallurgy",
+        Центрифуга: "centrifugation",
+        Электролиз: "electrolysis",
+        Травление: "etching",
+        Нефть: "crude_oil",
+        Инициатор: "@destroy:aibn",
+        Изоляция: "#tfc:insulation",
+        Известь: "destroy:quicklime",
+        Квесты: "quest:",
+        Все: "",
+      };
+      for (const [title, key] of Object.entries(presets)) {
+        const b = make("button", title);
+        b.onclick = () => {
+          filter.value = "all";
+          go(key);
+        };
+        el("presets").append(b);
+      }
+      function go(k) {
+        dir.value = "all";
+        query.value = k;
+        location.hash = encodeURIComponent(k);
+        search();
+      }
+      function load() {
+        tags = new Map();
+        for (const [, key, members] of data.tags)
+          tags.set(key, new Set([...(tags.get(key) || []), ...arr(members)]));
+        for (const [which, , key, op, members] of data["addon-tags"])
+          if (which === layer.value) {
+            if (op === "replace" || !tags.has(key)) tags.set(key, new Set());
+            for (const x of arr(members))
+              for (const y of tags.get(x) || [x]) tags.get(key).add(y);
+          }
+        const byId = new Map(data.recipes.map((r) => [r[0], r]));
+        for (const [which, ...r] of data.variants)
+          if (which === layer.value) byId.set(r[0], r);
+        records = [...byId.values()].map(
+          ([id, type, i, o, status, source, rules, gate, other, json]) => {
+            const checked =
+              layer.value === "candidate" ? runtime.get(id) : undefined;
+            const off = checked
+              ? checked === "false"
+              : /removed|disabled/.test(status);
+            const label = checked
+              ? "Стенд • " + (off ? "отключён" : "ID загружен")
+              : off
+                ? "Отключён"
+                : status.includes("overlap")
+                  ? "Перекрытие ZIP"
+                  : status === "changed"
+                    ? "Изменён KubeJS"
+                    : "Индекс";
+            const input = arr(i),
+              output = arr(o);
+            const machine = machines.get(type);
+            const requires = machine ? [machine.machine] : [];
+            const notes = [];
+            if (
+              type === "destroy_extras:metallurgy" ||
+              type === "destroy_extras:electrolysis"
+            ) {
+              const rec = JSON.parse(json);
+              if (rec.catalyst) requires.push(rec.catalyst);
+              if (rec.voltage)
+                notes.push(
+                  rec.voltage +
+                    " В · " +
+                    rec.current +
+                    " А · " +
+                    rec.processing_time +
+                    " тиков",
+                );
+              if (
+                rec.ingredients.some(
+                  (f) => f.type === "neoforge:single" && f.components,
+                )
+              )
+                notes.push(
+                  "Проверяется ID жидкости, компоненты из JSON игнорируются",
+                );
+              if (id.endsWith("/bayer_digest"))
+                notes.push("Принимает подходящий свежий и возвратный раствор");
+            }
+            const sourceLabel = source.endsWith(".jar") ? "JAR" : label;
+            if (gate && gate !== "[]" && !off && !checked)
+              notes.push("Условия загрузки в JSON");
+            if (status.includes("uncertain"))
+              notes.push("Нужна проверка KubeJS");
+            return {
+              id,
+              type,
+              i: input.filter((v) => !requires.includes(v)),
+              o: output,
+              requires,
+              label: sourceLabel,
+              source: [source, rules, other, ...notes]
+                .filter(Boolean)
+                .join(" · "),
+              json,
+              off,
+              checked,
+            };
+          },
+        );
+        for (const [scope, id, i, requires, o, source] of data.transport) {
+          if (scope === "modern" && layer.value === "snapshot") continue;
+          records.push({
+            id,
+            type: "Логистика",
+            i: arr(i),
+            o: arr(o),
+            requires: arr(requires),
+            transport: true,
+            source,
+            label: "Механика",
+          });
+        }
+        names.set("quest:3216401F1B6C669A", "Сталь IE");
+        for (const [scope, id, title, deps, items, checks] of data.quests) {
+          if (scope === "candidate" && layer.value !== "candidate") continue;
+          names.set("quest:" + id, title);
+          records.push({
+            id: title,
+            type: "FTB Quests",
+            quest: true,
+            i: arr(items),
+            o: ["quest:" + id],
+            requires: arr(deps),
+            source: checks,
+            label: scope === "candidate" ? "Локальное дополнение" : "Книга",
+          });
+        }
+        for (const [kind, source, id, i, requires, o, flags] of data.dynamic) {
+          records.push({
+            id,
+            type: kind === "world" ? "Источник в мире" : "Чан Destroy",
+            i: arr(i),
+            o: arr(o),
+            requires:
+              kind === "world"
+                ? arr(requires)
+                : [...arr(requires), "destroy:vat_controller"],
+            dynamic: true,
+            source,
+            label: [kind, flags].filter(Boolean).join(" · "),
+          });
+        }
+        search();
+      }
+      function chip(v) {
+        const n = names.get(v),
+          b = make(
+            "button",
+            n || v,
+            v === selected
+              ? "focus"
+              : v.startsWith("#")
+                ? "tag"
+                : v.startsWith("@")
+                  ? "mol"
+                  : "",
+          );
+        if (n) b.append(make("code", v));
+        b.onclick = () => {
+          if (b.closest("#issues")) {
+            filter.value = "active";
+            el("audit").open = false;
+          }
+          go(v);
+        };
+        return b;
+      }
+      function chips(a) {
+        const div = make("div", "", "chips");
+        for (const v of a) div.append(chip(v));
+        return div;
+      }
+      const registered = new Set(data.items.map(([id]) => id));
+      const generic = new Set(
+        data.species
+          .filter(([, , , kind]) => kind === "generic")
+          .map(([id]) => id),
+      );
+      function audit() {
+        const pos = { snapshot: 1, released: 3, candidate: 5 }[layer.value];
+        const issues = [];
+        for (const row of data.uses) {
+          const id = row[0];
+          if (generic.has(id)) continue;
+          const item =
+            registered.has(id) || id === "destroy_extras:fluid_interface";
+          if (el("nodeType").value === "molecule" && !id.startsWith("@"))
+            continue;
+          if (el("nodeType").value === "item" && !item) continue;
+          const sources = Number(row[pos]),
+            uses = Number(row[pos + 1]);
+          if (
+            pos === 1 &&
+            !sources &&
+            !uses &&
+            !registered.has(id) &&
+            !id.startsWith("@")
+          )
+            continue;
+          const keep = {
+            missing: !sources && uses > 0,
+            dead: sources > 0 && !uses,
+            both: !sources && !uses,
+            any: true,
+          };
+          if (keep[el("group").value]) issues.push(id);
+        }
+        el("issues").replaceChildren(chips(issues));
+        el("totals").textContent = issues.length + " узлов";
+        return issues;
+      }
+      el("nodeType").onchange = el("group").onchange = audit;
+      function search() {
+        selected = query.value.trim();
+        const key = selected.toLowerCase(),
+          f = filter.value,
+          direction = dir.value;
+        const related = new Set([selected, ...(tags.get(selected) || [])]);
+        for (const [tag, members] of tags)
+          if (members.has(selected)) related.add(tag);
+        const hit = (v) =>
+          related.has(v) ||
+          v.toLowerCase().includes(key) ||
+          names.get(v)?.toLowerCase().includes(key);
+        matches = records.filter((r) => {
+          if (
+            (f === "active" && r.off) ||
+            (f === "off" && !r.off) ||
+            (f === "live" && !r.checked) ||
+            (f === "dynamic" && !r.dynamic) ||
+            (f === "quest" && !r.quest) ||
+            (f === "transport" && !r.transport)
+          )
+            return false;
+          return (
+            !key ||
+            (direction === "all" &&
+              (r.id.toLowerCase().includes(key) ||
+                r.type.toLowerCase().includes(key))) ||
+            (direction !== "out" && (r.i.some(hit) || r.requires?.some(hit))) ||
+            (direction !== "in" && r.o.some(hit))
+          );
+        });
+        const stat = data.uses.find(([id]) => id === selected);
+        el("detail").replaceChildren();
+        el("detail").hidden = related.size === 1 && !stat;
+        if (related.size > 1)
+          el("detail").replaceChildren(
+            make(
+              "p",
+              selected.startsWith("#") ? "Состав тега" : "Теги материала",
+            ),
+            chips([...related].slice(1)),
+          );
+        if (stat) {
+          const pos = { snapshot: 1, released: 3, candidate: 5 }[layer.value];
+          el("detail").prepend(
+            make(
+              "p",
+              (names.get(selected) || selected) +
+                " · источников " +
+                stat[pos] +
+                " · потребителей " +
+                stat[pos + 1] +
+                " · во всём индексе без квестов",
+            ),
+          );
+        }
+        el("rows").replaceChildren();
+        count = 0;
+        show();
+      }
+      function show() {
+        for (const r of matches.slice(count, count + 40)) {
+          const a = make("article", "");
+          a.append(
+            make("h2", r.id),
+            make("div", r.label + " · " + r.source, "meta"),
+          );
+          const g = make("div", "", "grid"),
+            t = make("b", r.type);
+          t.append(make("span", " →"));
+          g.append(chips(r.i), t, chips(r.o));
+          a.append(g);
+          if (r.requires?.length)
+            a.append(
+              make(
+                "div",
+                r.quest
+                  ? "После квестов"
+                  : machines.get(r.type)?.service || "Условия и катализаторы",
+                "meta",
+              ),
+              chips(r.requires),
+            );
+          if (r.json) {
+            const details = make("details", "");
+            details.append(make("summary", "Данные источника до замен KubeJS"));
+            details.addEventListener("toggle", () => {
+              if (details.open && details.childElementCount === 1)
+                details.append(
+                  make("pre", JSON.stringify(JSON.parse(r.json), null, 2)),
+                );
+            });
+            a.append(details);
+          }
+          el("rows").append(a);
+          count++;
+        }
+        el("more").hidden = count >= matches.length;
+        el("caption").textContent =
+          "Показано " +
+          count +
+          " из " +
+          matches.length +
+          " связей" +
+          (matches.length
+            ? ""
+            : " · Попробуйте включить отключённые рецепты или сменить версию");
+      }
+      query.oninput = search;
+      filter.onchange = dir.onchange = search;
+      layer.onchange = () => {
+        load();
+        audit();
+      };
+      el("more").onclick = show;
+      window.onhashchange = () => {
+        query.value = decodeURIComponent(location.hash.slice(1));
+        search();
+      };
+      query.value = location.hash
+        ? decodeURIComponent(location.hash.slice(1))
+        : "bayer";
+      load();
+      audit();
+    </script>
+  </main>
+</html>

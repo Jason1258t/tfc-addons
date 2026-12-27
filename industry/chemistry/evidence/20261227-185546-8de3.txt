@@ -1,0 +1,8 @@
+> forceload add 30 10
+Marked chunk [1, 0] in Overworld to be force loaded
+> setblock 30 -60 10 destroy_extras:metallurgical_processor{Input:{Fluid:{id:"destroy:mixture",amount:250,components:{"destroy:mixture":{TranslationKey:"destroy_extras.fluid.recovered_sodium_hydroxide",Contents:[{Molecule:"destroy:sodium_ion",Concentration:1},{Molecule:"destroy:hydroxide",Concentration:1},{Molecule:"destroy:water",Concentration:4}]}}}}}
+Changed the block at 30, -60, 10
+> data get block 30 -60 10
+30, -60, 10 has the following block data: {Progress: 0, Batches: 0, z: 10, x: 30, Output: {}, Input: {Fluid: {amount: 250, id: "destroy:mixture", components: {"destroy:mixture": {Contents: [{Molecule: "destroy:sodium_ion", Concentration: 1}, {Molecule: "destroy:hydroxide", Concentration: 1}, {Molecule: "destroy:water", Concentration: 4}], TranslationKey: "destroy_extras.fluid.recovered_sodium_hydroxide"}}}}, Recipe: "destroy_extras:metallurgy/bayer_precipitation", Status: "waiting_for_power", id: "destroy_extras:metallurgical_processor", y: -60, Items: {Size: 5, Items: []}, SecondaryOutput: {}, Reagent: {}}
+> datapack list enabled
+There are 8 data pack(s) enabled: [create:dynamic_data (built-in)], [vanilla (built-in)], [fabric (Fabric mod)], [mod_data], [mod/afc:data], [mod/afc:firmalife_compat_data], [builtin/pelf_compat_createqol (built-in)], [mod/rnr:afc_compat_data]

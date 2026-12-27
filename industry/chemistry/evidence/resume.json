@@ -1,0 +1,33 @@
+{
+  "snapshot": "20261117-180033-6dff",
+  "timeout": 1400,
+  "kind": "server",
+  "note": "#1211 M13 прогрузка копии мира и соседнего чанка с источником EE",
+  "worldJob": "20261227-185546-8de3",
+  "commands": [
+    "forceload add 0 0 48 32",
+    "sleep 10",
+    "destroyextratest m13report",
+    "data get block 30 -60 10",
+    "destroyextratest aluminum world",
+    "destroyextratest m13build",
+    "sleep 2",
+    "destroyextratest aluminum digest",
+    "sleep 21",
+    "destroyextratest m13report",
+    "destroyextratest aluminum seed",
+    "sleep 16",
+    "destroyextratest m13report",
+    "destroyextratest aluminum calcine",
+    "sleep 22",
+    "destroyextratest m13report",
+    "destroyextratest aluminum smelt",
+    "sleep 28",
+    "destroyextratest m13report",
+    "destroyextratest aluminum cast"
+  ],
+  "failOn": [
+    "DESTROYEXTRATEST FAIL"
+  ],
+  "failFast": false
+}

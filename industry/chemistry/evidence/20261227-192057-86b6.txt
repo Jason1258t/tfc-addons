@@ -1,0 +1,58 @@
+> forceload add 0 0 48 32
+Marked 12 chunks in Overworld from [0, 0] to [3, 2] to be force loaded
+
+> destroyextratest m13build
+DESTROYEXTRATEST OK процессор и EE-узлы установлены
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest aluminum first
+DESTROYEXTRATEST OK первое осаждение через западный порт без затравки
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest aluminum wash
+DESTROYEXTRATEST OK первая затравка и 200 мБ
+DESTROYEXTRATEST OK шлам и вода поданы без очистки выхода
+DESTROYEXTRATEST PASS 2/2
+
+> destroyextratest aluminum stabilize
+DESTROYEXTRATEST OK возврат объединился, остаток получен
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest aluminum brick
+DESTROYEXTRATEST OK стабилизированный остаток с раствором даёт один кирпич TFC
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest aluminum bulk
+DESTROYEXTRATEST OK 20 загрузок через предметный порт
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest m13report
+M13 RUNNING recipe=destroy_extras:metallurgy/hall_heroult progress=298 batches=2 input=0 output=10/100 V=599.6543279366308 A=15.990782078310154
+
+> destroyextratest m13report
+M13 RUNNING recipe=destroy_extras:metallurgy/hall_heroult progress=199 batches=5 input=0 output=25/250 V=599.6543279366308 A=15.990782078310154
+
+> destroyextratest m13report
+M13 RUNNING recipe=destroy_extras:metallurgy/hall_heroult progress=100 batches=8 input=0 output=40/400 V=599.6543279366308 A=15.990782078310154
+
+> destroyextratest m13report
+M13 IDLE recipe=null progress=0 batches=11 input=0 output=55/550 V=599.6543279366308 A=15.990782078310154
+
+> destroyextratest m13report
+M13 RUNNING recipe=destroy_extras:metallurgy/hall_heroult progress=301 batches=13 input=0 output=65/650 V=599.6543279366308 A=15.990782078310154
+
+> destroyextratest m13report
+M13 RUNNING recipe=destroy_extras:metallurgy/hall_heroult progress=202 batches=16 input=0 output=80/800 V=599.6543279366308 A=15.990782078310154
+
+> destroyextratest m13report
+M13 RUNNING recipe=destroy_extras:metallurgy/hall_heroult progress=103 batches=19 input=0 output=95/950 V=599.6543279366308 A=15.990782078310154
+
+> destroyextratest m13report
+M13 IDLE recipe=null progress=0 batches=20 input=0 output=100/1000 V=599.9999999870299 A=5.999999999870299E-7
+
+> destroyextratest aluminum demold
+DESTROYEXTRATEST OK 20 партий, 100 мБ металла, 1000 мБ газа и криолит
+DESTROYEXTRATEST OK восточный порт → форма TFC без изменения объёма
+DESTROYEXTRATEST OK рецепт извлечения из формы дал один слиток IE
+DESTROYEXTRATEST OK холодный слиток принимает рецепт пресса Create для пластины IE
+DESTROYEXTRATEST PASS 4/4

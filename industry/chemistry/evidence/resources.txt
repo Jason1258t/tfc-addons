@@ -1,0 +1,14 @@
+Проверка ресурсов: аддон ../tfc-addons-wt-1211/destroy-extras-mod; namespace destroy_extras
+проверено: блоков 25 (состояний 22), предметов 56, моделей 91, ключей перевода 114 (из кода 63), PartialModel 0, моделей из кода 0; классов 96, регистраций в коде 33
+
+✓ Ошибок нет.
+
+⚠ Предупреждения (4):
+• 13 блоков зарегистрированы в цикле или помощником, классов-кандидатов 3 (GasCylinderBlock, GasPipeBlock, Block) — свойства не сверялись: destroy_extras:electrolyzer, destroy_extras:gas_tank_compact_blue_steel, destroy_extras:gas_tank_compact_stainless_steel, destroy_extras:gas_tank_compact_steel, destroy_extras:gas_tank_controller_compact, destroy_extras:gas_tank_controller_large …
+• destroy_extras:chlorine_pipe: GasPipeBlock.createBlockStateDefinition: свойства не из статических полей — не разобраны — блокстейт со свойствами не сверялся
+• destroy_extras:gas_pipe: GasPipeBlock.createBlockStateDefinition: свойства не из статических полей — не разобраны — блокстейт со свойствами не сверялся
+• destroy_extras:hydrogen_pipe: GasPipeBlock.createBlockStateDefinition: свойства не из статических полей — не разобраны — блокстейт со свойствами не сверялся
+
+ℹ К сведению (2):
+• модель destroy_extras:block/multiblock/electrolyzer_split: loader immersiveengineering:basic_split — геометрия не проверялась
+• GasTankLogic.gasStack: ключ собирается кодом «destroy_extras.fluid.…» — в en_us таких ключей 20

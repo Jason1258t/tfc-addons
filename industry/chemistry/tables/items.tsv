@@ -1,0 +1,307 @@
+id	name
+destroy:abs	АБС
+destroy:acetone_peroxide	ТПА
+destroy:aging_barrel	Бочка для выдержки
+destroy:anfo	АСДТ
+destroy:anfo_block	Блок АСТД
+destroy:apple_juice_carton	Apple Juice Carton
+destroy:aspirin_syringe	Шприц аспирина
+destroy:baby_blue_crystal	Кристалл синего мета
+destroy:baby_blue_powder	Дроблённый синий мет
+destroy:baby_blue_syringe	Шприц с синим метом
+destroy:balloon	Balloon
+destroy:bangers_and_mash	Сосиски с картофельным пюре
+destroy:beaker	Beaker
+destroy:beetroot_ashes	Пепел свеклы
+destroy:blacklight	Тёмный свет
+destroy:blank_music_disc	Пустая пластинка
+destroy:blowpipe	Blowpipe
+destroy:bomb_bon	Взрывчатый Бон
+destroy:borax	Borax
+destroy:borosilicate_glass	Borosilicate Glass
+destroy:borosilicate_glass_fiber	Glass Fiber
+destroy:bubble_cap	Емкость для дистиляции
+destroy:bucket_and_spade	Ведро и лопатка
+destroy:butter	Кусок масла
+destroy:calcium_carbide	Calcium Carbide
+destroy:carbon_fiber	Carbon Fiber
+destroy:carbon_fiber_block	Block of Carbon Fiber
+destroy:carbon_periodic_table_block	Carbon Element Block
+destroy:card_stock	Картон
+destroy:catalytic_converter	Catalytic Converter
+destroy:centrifuge	Центрифуга
+destroy:ceramic_monolith	Ceramic Monolith
+destroy:chalk_dust	Меловая пыль
+destroy:chewing_gum	Chewing Gum
+destroy:chiseled_rhodium_block	Chiseled Rhodium Block
+destroy:chlorine_periodic_table_block	Chlorine Element Block
+destroy:chorus_wine_bottle	Бутылка хорусового вина
+destroy:chromium_block	Block of Chromium
+destroy:chromium_ingot	Chromium Ingot
+destroy:chromium_nugget	Chromium Nugget
+destroy:chromium_periodic_table_block	Chromium Element Block
+destroy:chromium_powder	Chromium Powder
+destroy:circuit_board	Circuit Board
+destroy:circuit_mask	Контурная маска
+destroy:cisplatin_syringe	Шприц Цисплатина
+destroy:clay_monolith	Clay Monolith
+destroy:coal_infused_beetroot	Наполненная углём свекла
+destroy:coal_infused_beetroot_ashes	Наполненный углём пепел свеклы
+destroy:colorimeter	Colorimeter
+destroy:confetti	Confetti
+destroy:cooler	Холодильник
+destroy:copper_infused_beetroot	Наполненная медью свекла
+destroy:copper_infused_beetroot_ashes	Наполненный медью пепел свеклы
+destroy:copper_periodic_table_block	Copper Element Block
+destroy:copper_powder	Медная пыль
+destroy:cordite	Кордит
+destroy:cordite_block	Кордитовый блок
+destroy:cordite_rods	Кордитовые стержни
+destroy:creatine	Creatine
+destroy:creative_pump	Creative Pump
+destroy:crude_oil_bucket	Ведро сырой нефти
+destroy:crushed_raw_chromium	Crushed Raw Chromium
+destroy:crushed_raw_palladium	Дроблённый сырой палладий
+destroy:crushed_raw_rhodium	Дроблённый сырой родий
+destroy:custom_explosive_mix	Mixed Explosive
+destroy:custom_explosive_mix_charge	Mixed Charge
+destroy:custom_explosive_mix_shell	Mixed Shell
+destroy:deepslate_fluorite_ore	Глубинная сланцевая флюоритовая руда
+destroy:deepslate_nickel_ore	Глубинная сланцевая никелевая руда
+destroy:diamond_infused_beetroot	Наполненная алмазом свекла
+destroy:diamond_infused_beetroot_ashes	Наполненный алмазом пепел свеклы
+destroy:disc_stamper	Дисковый пресс
+destroy:discharged_voltaic_pile	Разряженная гальваническая куча
+destroy:dynamite	Динамит
+destroy:dynamite_block	Блок динамита
+destroy:dynamo	Динамомашина
+destroy:element_tank	Element Tank
+destroy:emerald_infused_beetroot	Наполненная изумрудом свекла
+destroy:emerald_infused_beetroot_ashes	Наполненный изумрудом пепел свеклы
+destroy:empty_bomb_bon	Пустой взрывчатый Бон
+destroy:empty_carton	Empty Carton
+destroy:end_fluorite_ore	Эндерняковая флюоритовая руда
+destroy:extruded_cordite_block	Экструдированный кордитный блок
+destroy:extrusion_die	Экструзионная матрица
+destroy:fiberglass_block	Block of Fiberglass
+destroy:flask	Flask
+destroy:fluorine_periodic_table_block	Fluorine Element Block
+destroy:fluorite	Флюорит
+destroy:fluorite_block	Флюоритовый блок
+destroy:fluorite_infused_beetroot	Наполненная флюоритом свекла
+destroy:fluorite_infused_beetroot_ashes	Наполненный флюоритом пепел свеклы
+destroy:fluorite_ore	Флюоритовая руда
+destroy:fries	Картошка фри
+destroy:fulminated_mercury	Гремучая ртуть
+destroy:gas_filter	Газовый фильтр
+destroy:gas_mask	Противогаз
+destroy:gold_infused_beetroot	Наполненная золотом свекла
+destroy:gold_infused_beetroot_ashes	Наполнненый золотом пепел свеклы
+destroy:gold_laboratory_goggles	Solid Gold Lab Goggles
+destroy:gold_periodic_table_block	Gold Element Block
+destroy:hazmat_leggings	Поножи химзащиты
+destroy:hazmat_suit	Костюм химзащиты
+destroy:hefty_beetroot	Здоровенная свекла
+destroy:hydrogen_periodic_table_block	Hydrogen Element Block
+destroy:hyperaccumulating_fertilizer	Гипераккумулирующие удобрения
+destroy:insulated_stainless_steel_block	Insulated Inox Panelling
+destroy:iodine	Йод
+destroy:iodine_block	Block of Iodine
+destroy:iodine_periodic_table_block	Iodine Element Block
+destroy:iron_infused_beetroot	Наполненная железом свекла
+destroy:iron_infused_beetroot_ashes	Наполнненый железом пепел свеклы
+destroy:iron_periodic_table_block	Iron Element Block
+destroy:iron_powder	Железная пыль
+destroy:jar	Jar
+destroy:keypunch	Перфоратор
+destroy:laboratory_goggles	Lab Goggles
+destroy:lapis_infused_beetroot	Наполненная лазуритом свекла
+destroy:lapis_infused_beetroot_ashes	Наплолненный лазуритом пепел свеклы
+destroy:lead_block	Block of Lead
+destroy:lead_ingot	Lead Ingot
+destroy:lead_periodic_table_block	Lead Element Block
+destroy:lead_powder	Lead Powder
+destroy:logo	Destroy
+destroy:magic_beetroot_seeds	Волшебные семена свеклы
+destroy:magic_oxidant	Магический оксидант
+destroy:magic_reductant	Магический восстановитель
+destroy:mashed_potato	Картофельное пюре
+destroy:mashed_potato_block	Блок картофельного пюре
+destroy:measuring_cylinder	Measuring Cylinder
+destroy:mechanical_sieve	Mechanical Sieve
+destroy:mercury_periodic_table_block	Mercury Element Block
+destroy:mesh	Mesh
+destroy:milk_carton	Milk Carton
+destroy:molecule_display	Molecule Display
+destroy:molten_borosilicate_glass_bucket	Molten Borosilicate Glass Bucket
+destroy:molten_stainless_steel_bucket	Molten Inox Bucket
+destroy:moonshine_bottle	Moonshine Bottle
+destroy:music_disc_spectrum	Пластинка
+destroy:nanodiamonds	Наноалмазы
+destroy:napalm_sundae	Напалмовый Сандей
+destroy:nether_crocoite	Nether Crocoite
+destroy:nether_crocoite_block	Block of Nether Crocoite
+destroy:nether_crocoite_infused_beetroot	Nether-Crocoite-Infused Beetroot
+destroy:nether_crocoite_infused_beetroot_ashes	Nether-Crocoite-Infused Beetroot Ashes
+destroy:nether_crocoite_ore	Nether Crocoite Ore
+destroy:nickel_block	Никелевый блок
+destroy:nickel_hydrazine_nitrate	Нитрат никеля
+destroy:nickel_infused_beetroot	Наполненная никелем свекла
+destroy:nickel_infused_beetroot_ashes	Наполненная никелем пыль свеклы
+destroy:nickel_ingot	Никелевый слиток
+destroy:nickel_ore	Никелевая руда
+destroy:nickel_periodic_table_block	Nickel Element Block
+destroy:nickel_powder	Никелевая пыль
+destroy:nitrocellulose	Нитроцеллюлоза
+destroy:nitrocellulose_block	Нитроцеллюлозный блок
+destroy:nitrogen_periodic_table_block	Nitrogen Element Block
+destroy:nylon	Нейлон
+destroy:oxidized_sodium_ingot	Oxidized Sodium Ingot
+destroy:oxygen_periodic_table_block	Oxygen Element Block
+destroy:palladium_block	Палладиевый блок
+destroy:palladium_ingot	Палладиевый слиток
+destroy:palladium_periodic_table_block	Palladium Element Block
+destroy:palladium_powder	Палладиевая пыль
+destroy:paper_mask	Paper Mask
+destroy:perfume_bottle	Флакон духов
+destroy:picric_acid_block	Блок пикриновой кислоты
+destroy:picric_acid_tablet	Таблетка пикриновой кислоты
+destroy:platinum_block	Платиновый блок
+destroy:platinum_ingot	Платиновый слиток
+destroy:platinum_periodic_table_block	Platinum Element Block
+destroy:platinum_powder	Платиновая пыль
+destroy:plywood	Plywood
+destroy:pollution_symbol	Pollution
+destroy:pollutometer	Датчик загрязнения
+destroy:polyacrylonitrile	PAN
+destroy:polyethene	Полиэтилен
+destroy:polyethene_terephthalate	ПЭТ
+destroy:polyisoprene	Polyisoprene
+destroy:polymethyl_methacrylate	PMMA
+destroy:polypropene	Полиропилен
+destroy:polystyrene	Полистирол
+destroy:polystyrene_butadiene	СКС
+destroy:polytetrafluoroethene	ПТФЭ
+destroy:polyurethane	Polyurethane
+destroy:polyvinyl_chloride	ПВХ
+destroy:pumpjack	Насосный домкрат
+destroy:pure_gold_dust	Золотая пыль двадцать четвёртого карата
+destroy:pure_gold_ingot	Слиток золота двадцать четвёртого карата
+destroy:quartz_infused_beetroot	Quartz-Infused Beetroot
+destroy:quartz_infused_beetroot_ashes	Quartz-Infused Beetroot Ashes
+destroy:quicklime	Quicklime
+destroy:raw_fries	Сырая картошка-фри
+destroy:raw_fries_block	Блок сырой картошки-фри
+destroy:raw_nickel	Сырой Никель
+destroy:raw_nickel_block	Необработанный никелевый блок
+destroy:redstone_infused_beetroot	Наполненная красной пылью свекла
+destroy:redstone_infused_beetroot_ashes	Наполненный красной пылью пепел свеклы
+destroy:redstone_programmer	Редстоун программист
+destroy:rhodium_block	Родиевый блок
+destroy:rhodium_ingot	Родиевый слиток
+destroy:rhodium_periodic_table_block	Rhodium Element Block
+destroy:rhodium_powder	Родиевая пыль
+destroy:round_bottomed_flask	Round-Bottomed Flask
+destroy:ruined_circuit_board	Ruined Circuit Board
+destroy:ruined_circuit_mask	Ruined Circuit Mask
+destroy:seismograph	Seismograph
+destroy:seismometer	Ручной Сейсмограф
+destroy:silica	Кремнезём
+destroy:siphon	Redstone Siphon
+destroy:slag	Slag
+destroy:sodium_hydride	Sodium Hydride
+destroy:sodium_ingot	Sodium Ingot
+destroy:spray_bottle	Пустая пластиковая бутылка спрея
+destroy:stainless_steel_block	Block of Inox
+destroy:stainless_steel_ingot	Inox Ingot
+destroy:stainless_steel_rod	Inox Rod
+destroy:stainless_steel_rods_block	Block of Inox Rods
+destroy:stainless_steel_sheet	Inox Sheet
+destroy:sunscreen_bottle	Бутылка солнцезащитного крема
+destroy:swiss_army_knife	Швейцарский армейский нож
+destroy:syringe	Пустой шприц
+destroy:tear_bottle	Бутылка слёз
+destroy:test_tube	Пробирка
+destroy:test_tube_rack	Test Tube Rack
+destroy:thermite_brownie	Термитный брауни
+destroy:tnt_tablet	ТНТ таблетка
+destroy:touch_powder	Йодистый азот
+destroy:tree_tap	Tapper
+destroy:undistilled_moonshine_bottle	Бутылка недистиллированного самогона
+destroy:unfinished_blacklight	Незаконченный тёмный свет
+destroy:unfinished_card_stock	Незаконченный картон
+destroy:unfinished_catalytic_converter	Unfinished Catalytic Converter
+destroy:unfinished_circuit_board	Unfinished Circuit Board
+destroy:unfinished_unvarnished_plywood	Unfinished Plywood
+destroy:unfinished_voltaic_pile	Незаконченная кальваническая куча
+destroy:unprocessed_mashed_potato	Незаконченное картофельное пюре
+destroy:unprocessed_napalm_sundae	Незаконченный Сандей с напалмом
+destroy:unvarnished_plywood	Unvarnished Plywood
+destroy:urine_bottle	Бутылка мочи
+destroy:vat_controller	Контроллер чана
+destroy:vat_side	Чан
+destroy:voltaic_pile	Гальваническая куча
+destroy:wellington_boots	Резиновые сапоги
+destroy:white_confetti	White Confetti
+destroy:yeast	Кирпич дрожжей
+destroy:zeolite	Цеолитовый катализатор
+destroy:zinc_infused_beetroot	Наполненная цинком свекла
+destroy:zinc_infused_beetroot_ashes	Наполенный цинком пепел свеклы
+destroy:zinc_periodic_table_block	Zinc Element Block
+destroy:zinc_powder	Цинковая пыль
+destroy:zinc_sheet	Цинковый лист
+destroy_extras:alumina	Глинозём
+destroy_extras:aluminum_dust	Чистая алюминиевая пыль
+destroy_extras:aluminum_hydroxide	Гидроксид алюминия
+destroy_extras:bismuth_dust	Чистая висмутовая пыль
+destroy_extras:cement_copper	Цементная медь
+destroy_extras:chlorine_pipe	Хлорная трубка
+destroy_extras:chromium_dust	Чистая хромовая пыль
+destroy_extras:constantan_dust	Константановая пыль
+destroy_extras:copper_dust	Чистая медная пыль
+destroy_extras:electrolyzer	Мембранный электролизёр
+destroy_extras:electronic_scrap	Электронный лом
+destroy_extras:electrum_dust	Электрумовая пыль
+destroy_extras:etching_bath	Травильная ванна
+destroy_extras:gangue	Промытая пустая порода
+destroy_extras:gas_cylinder_blue_steel	Газовый баллон из синей стали
+destroy_extras:gas_cylinder_stainless_steel	Нержавеющий газовый баллон
+destroy_extras:gas_cylinder_steel	Стальной газовый баллон
+destroy_extras:gas_filling_station	Узел заправки газовых баллонов
+destroy_extras:gas_pipe	Газовая трубка
+destroy_extras:gas_tank_compact_blue_steel	Компактный газовый бак (синяя сталь)
+destroy_extras:gas_tank_compact_stainless_steel	Компактный газовый бак (нержавеющая сталь)
+destroy_extras:gas_tank_compact_steel	Компактный газовый бак (сталь)
+destroy_extras:gas_tank_controller_compact	Компактный контроллер газового бака
+destroy_extras:gas_tank_controller_large	Большой контроллер газового бака
+destroy_extras:gas_tank_controller_medium	Средний контроллер газового бака
+destroy_extras:gas_tank_large_blue_steel	Большой газовый бак (синяя сталь)
+destroy_extras:gas_tank_large_stainless_steel	Большой газовый бак (нержавеющая сталь)
+destroy_extras:gas_tank_large_steel	Большой газовый бак (сталь)
+destroy_extras:gas_tank_medium_blue_steel	Средний газовый бак (синяя сталь)
+destroy_extras:gas_tank_medium_stainless_steel	Средний газовый бак (нержавеющая сталь)
+destroy_extras:gas_tank_medium_steel	Средний газовый бак (сталь)
+destroy_extras:gas_valve	Газовый вентиль
+destroy_extras:gold_dust	Чистая золотая пыль
+destroy_extras:hydrogen_pipe	Водородная трубка
+destroy_extras:iron_dust	Чистая железная пыль
+destroy_extras:iron_residue	Железный остаток
+destroy_extras:lead_dust	Чистая свинцовая пыль
+destroy_extras:membrane	Ионообменная мембрана
+destroy_extras:membrane_electrolyzer	Мембранная ячейка электролизёра
+destroy_extras:metallurgical_processor	Металлургический процессор
+destroy_extras:nickel_dust	Чистая никелевая пыль
+destroy_extras:nickel_sulfide	Сульфидный концентрат никеля
+destroy_extras:palladium_dust	Палладиевая пыль
+destroy_extras:platinum_dust	Платиновая пыль
+destroy_extras:precious_residue	Благородный анодный остаток
+destroy_extras:red_mud	Красный шлам
+destroy_extras:rhodium_dust	Родиевая пыль
+destroy_extras:roasted_sphalerite	Обожжённый сфалерит
+destroy_extras:roasted_tetrahedrite	Обожжённый тетраэдрит
+destroy_extras:silver_dust	Чистая серебряная пыль
+destroy_extras:stabilized_tailings	Стабилизированные хвосты
+destroy_extras:steel_dust	Стальная пыль
+destroy_extras:tin_dust	Чистая оловянная пыль
+destroy_extras:uranium_dust	Чистая урановая пыль
+destroy_extras:zinc_dust	Чистая цинковая пыль

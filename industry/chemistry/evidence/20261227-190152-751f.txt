@@ -1,0 +1,29 @@
+> data get block 30 -60 10
+30, -60, 10 has the following block data: {Progress: 0, Batches: 0, z: 10, x: 30, Output: {}, Input: {Fluid: {amount: 250, id: "destroy:mixture", components: {"destroy:mixture": {Contents: [{Molecule: "destroy:sodium_ion", Concentration: 1}, {Molecule: "destroy:hydroxide", Concentration: 1}, {Molecule: "destroy:water", Concentration: 4}], TranslationKey: "destroy_extras.fluid.recovered_sodium_hydroxide"}}}}, Recipe: "destroy_extras:metallurgy/bayer_precipitation", Status: "idle", id: "destroy_extras:metallurgical_processor", y: -60, Items: {Size: 5, Items: []}, SecondaryOutput: {}, Reagent: {}}
+> destroyextratest aluminum world
+DESTROYEXTRATEST FAIL мир 0.11.1: возврат сохранён без ложного осаждения
+M13 destroy_extras:survival/metallurgical_processor active=true
+DESTROYEXTRATEST OK destroy_extras:survival/metallurgical_processor
+M13 destroy_extras:survival/stabilized_tailings_brick active=true
+DESTROYEXTRATEST OK destroy_extras:survival/stabilized_tailings_brick
+M13 tfc_ie_addon:arcfurnace/bauxite active=true
+M13 tfc_ie_addon:heating/ore/small_bauxite active=true
+M13 tfcorewashing:tfc/heating/powder/bauxite active=false
+M13 tfcorewashing:heating/pellet_bauxite active=true
+M13 tfcorewashing:heating/briquet_bauxite active=true
+M13 tfc_plans_pellets:arc_furnace/pellet_bauxite active=true
+M13 tfc_plans_pellets:arc_furnace/briquet_bauxite active=true
+M13 tfc:ore/heating/poor/aluminum active=true
+M13 tfc:ore/heating/normal/aluminum active=true
+M13 tfc:ore/heating/rich/aluminum active=true
+M13 destroy:blasting/calcination active=false
+M13 destroy:smelting/calcination active=false
+M13 destroy:mixing/stainless_steel_inefficient active=true
+DESTROYEXTRATEST OK выход электролизёра подходит для боксита
+DESTROYEXTRATEST OK только алюминат, без подмены свежим, возвратным или медным раствором
+DESTROYEXTRATEST OK возврат с промывкой не превышает вход, с затравкой снова пригоден для боксита
+DESTROYEXTRATEST OK только алюминат, без подмены свежим, возвратным или медным раствором
+DESTROYEXTRATEST OK возврат с промывкой не превышает вход, с затравкой снова пригоден для боксита
+DESTROYEXTRATEST OK оба порошка кокса без обычного угля
+DESTROYEXTRATEST OK железный остаток принимается на стабилизацию
+DESTROYEXTRATEST FAIL 9/10

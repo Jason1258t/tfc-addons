@@ -1,0 +1,16 @@
+id	loaded	job
+destroy_extras:survival/metallurgical_processor	true	20261227-190152-751f
+destroy_extras:survival/stabilized_tailings_brick	true	20261227-190152-751f
+tfc_ie_addon:arcfurnace/bauxite	true	20261227-190152-751f
+tfc_ie_addon:heating/ore/small_bauxite	true	20261227-190152-751f
+tfcorewashing:tfc/heating/powder/bauxite	false	20261227-190152-751f
+tfcorewashing:heating/pellet_bauxite	true	20261227-190152-751f
+tfcorewashing:heating/briquet_bauxite	true	20261227-190152-751f
+tfc_plans_pellets:arc_furnace/pellet_bauxite	true	20261227-190152-751f
+tfc_plans_pellets:arc_furnace/briquet_bauxite	true	20261227-190152-751f
+tfc:ore/heating/poor/aluminum	true	20261227-190152-751f
+tfc:ore/heating/normal/aluminum	true	20261227-190152-751f
+tfc:ore/heating/rich/aluminum	true	20261227-190152-751f
+destroy:blasting/calcination	false	20261227-190152-751f
+destroy:smelting/calcination	false	20261227-190152-751f
+destroy:mixing/stainless_steel_inefficient	true	20261227-190152-751f

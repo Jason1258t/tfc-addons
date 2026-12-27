@@ -1,0 +1,31 @@
+type	machine	service
+destroy_extras:metallurgy	destroy_extras:metallurgical_processor	EE 240 или 600 В · 2 входа жидкостей, 2 выхода
+destroy_extras:electrolysis	destroy_extras:membrane_electrolyzer	Мультиблок IE 3×3×2 · EE 300 В · мембрана
+destroy_extras:etching	destroy_extras:etching_bath	Трафарет и состав смеси · выход отработки
+destroy:centrifugation	destroy:centrifuge	Вал Create · два раздельных выхода
+destroy:distillation	destroy:bubble_cap	Колонна · нагрев и свободные секции
+destroy:sieving	destroy:mechanical_sieve	Вращение Create
+destroy:aging	destroy:aging_barrel	Выдержка
+create:mixing	create:mechanical_mixer	Чаша Create · нагрев по рецепту
+create:pressing	create:mechanical_press	Вращение Create
+create:compacting	create:mechanical_press	Чаша Create
+create:milling	create:millstone	Вращение Create
+create:crushing	create:crushing_wheel	Пара дробильных колёс
+create:mechanical_crafting	create:mechanical_crafter	Поле механических сборщиков
+tfc:quern	tfc:quern	Жернов
+tfc:barrel_sealed	tfc:wood/barrel/oak	Пример бочки TFC
+destroy:arc_furnace	destroy:dynamo	Динамомашина в режиме дуговой печи
+destroy:electrolysis	destroy:dynamo	Динамомашина Destroy
+destroy:glassblowing	destroy:blowpipe	Выдувание по форме
+createdieselgenerators:distillation	createdieselgenerators:distillation_controller	Перегонка CDG
+immersiveengineering:arc_furnace	~ie_arc_furnace	Мультиблок IE · дуговая печь
+immersiveengineering:fermenter	~ie_fermenter	Мультиблок IE · ферментер
+immersiveengineering:squeezer	~ie_squeezer	Мультиблок IE · отжим
+immersiveengineering:metal_press	~ie_press	Мультиблок IE · штамп
+immersiveengineering:crusher	~ie_crusher	Мультиблок IE · дробление
+immersiveengineering:refinery	~ie_refinery	Мультиблок IE · переработка
+immersiveengineering:bottling_machine	~ie_bottling	Мультиблок IE · розлив
+immersiveengineering:coke_oven	~ie_coke_oven	Мультиблок IE · отвод креозота
+create:emptying	create:item_drain	Слив
+create:filling	create:spout	Носик
+create:cutting	create:mechanical_saw	Вращение Create

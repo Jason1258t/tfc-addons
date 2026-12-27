@@ -1,0 +1,152 @@
+id	name	field	kind
+@destroy:acetamide	Ацетамид	ACETAMIDE	named
+@destroy:acetate	Ацетат	ACETATE	named
+@destroy:acetic_acid	Уксусная кислота	ACETIC_ACID	named
+@destroy:acetic_anhydride	Уксусный ангидрид	ACETIC_ANHYDRIDE	named
+@destroy:acetone	Ацетон	ACETONE	named
+@destroy:acetone_cyanohydrin	Ацетон Циангидрин	ACETONE_CYANOHYDRIN	named
+@destroy:acetylene	Acetylene	ACETYLENE	named
+@destroy:acrylonitrile	Акрилонитрил	ACRYLONITRILE	named
+@destroy:adipic_acid	Адипиновая кислота	ADIPIC_ACID	named
+@destroy:adiponitrile	Адипонитрил	ADIPONITRILE	named
+@destroy:aibn	Азобисизобутиронитрил	AIBN	named
+@destroy:ammonia	Аммиак	AMMONIA	named
+@destroy:ammonium	Аммоний	AMMONIUM	named
+@destroy:argon	Argon	ARGON	named
+@destroy:aspirin	Аспирин	ASPIRIN	named
+@destroy:benzene	Бензол	BENZENE	named
+@destroy:benzyl_chloride	Бензилхлорид	BENZYL_CHLORIDE	named
+@destroy:boric_acid	Boric Acid	BORIC_ACID	named
+@destroy:borohydride	Borohydride	BOROHYDRIDE	named
+@destroy:butadiene	Бутадиен	BUTADIENE	named
+@destroy:calcium_ion	calcium_ion	CALCIUM_ION	named
+@destroy:carbon_dioxide	Диоксид углерода	CARBON_DIOXIDE	named
+@destroy:carbon_monoxide	Угарный газ	CARBON_MONOXIDE	named
+@destroy:carbon_tetrachloride	Тетрахлорметан	CARBON_TETRACHLORIDE	named
+@destroy:chloride	Хлорид	CHLORIDE	named
+@destroy:chlorine	Хлор	CHLORINE	named
+@destroy:chloroaurate	Хлороаурат	CHLOROAURATE	named
+@destroy:chlorodifluoromethane	Дифторхлорметáн	CHLORODIFLUOROMETHANE	named
+@destroy:chloroethane	Chloroethane	CHLOROETHANE	named
+@destroy:chloroethene	Vinyl Chloride	CHLOROETHENE	named
+@destroy:chloroform	Хлороформ	CHLOROFORM	named
+@destroy:chloromethane	Chloromethane	CHLOROMETHANE	named
+@destroy:chromate	Chromate	CHROMATE	named
+@destroy:chromium_iii	Chromium (III)	CHROMIUM_III	named
+@destroy:cisplatin	Цисплатин	CISPLATIN	named
+@destroy:copper_i	Медь (I)	COPPER_I	named
+@destroy:copper_ii	Медь (II)	COPPER_II	named
+@destroy:creatine	Creatine	CREATINE	named
+@destroy:cubane	Кубан	CUBANE	named
+@destroy:cubanedicarboxylic_acid	Кубандикарбоновая кислота	CUBANEDICARBOXYLIC_ACID	named
+@destroy:cyanamide	Cyanamide	CYANAMIDE	named
+@destroy:cyanamide_ion	Cyanamide	CYANAMIDE_ION	named
+@destroy:cyanide	Цианид	CYANIDE	named
+@destroy:cyclohexene	Циклогексен	CYCLOHEXENE	named
+@destroy:diborane	Diborane	DIBORANE	named
+@destroy:dichlorodifluoromethane	Трихлормонофторметан	DICHLORODIFLUOROMETHANE	named
+@destroy:dichloromethane	Dichloromethane	DICHLOROMETHANE	named
+@destroy:dichromate	Dichromate	DICHROMATE	named
+@destroy:dinitrotoluene	Dinitrotoluene	DINITROTOLUENE	named
+@destroy:ethanol	Этанол	ETHANOL	named
+@destroy:ethene	Этилен	ETHENE	named
+@destroy:ethoxide	Ethoxide	ETHOXIDE	named
+@destroy:ethylanthrahydroquinone	2-Этилантрагидрохинон	ETHYLANTHRAHYDROQUINONE	named
+@destroy:ethylanthraquinone	2-Этилантрахинон	ETHYLANTHRAQUINONE	named
+@destroy:ethylbenzene	Этилбензол	ETHYLBENZENE	named
+@destroy:fluoride	Фторид	FLUORIDE	named
+@destroy:generic_acid_anhydride	generic_acid_anhydride	GENERIC_ACID_ANHYDRIDE	generic
+@destroy:generic_acyl_chloride	generic_acyl_chloride	GENERIC_ACYL_CHLORIDE	generic
+@destroy:generic_alcohol	generic_alcohol	GENERIC_ALCOHOL	generic
+@destroy:generic_alkene	generic_alkene	GENERIC_ALKENE	generic
+@destroy:generic_alkoxide	generic_alkoxide	GENERIC_ALKOXIDE	generic
+@destroy:generic_alkyne	generic_alkyne	GENERIC_ALKYNE	generic
+@destroy:generic_amide	generic_amide	GENERIC_AMIDE	generic
+@destroy:generic_amine	generic_amine	GENERIC_AMINE	generic
+@destroy:generic_borane	generic_borane	GENERIC_BORANE	generic
+@destroy:generic_borate_ester	generic_borate_ester	GENERIC_BORATE_ESTER	generic
+@destroy:generic_carbonyl	generic_carbonyl	GENERIC_CARBONYL	generic
+@destroy:generic_carboxylic_acid	generic_carboxylic_acid	GENERIC_CARBOXYLIC_ACID	generic
+@destroy:generic_chloride	generic_chloride	GENERIC_CHLORIDE	generic
+@destroy:generic_ester	generic_ester	GENERIC_ESTER	generic
+@destroy:generic_isocyanate	generic_isocyanate	GENERIC_ISOCYANATE	generic
+@destroy:generic_nitrile	generic_nitrile	GENERIC_NITRILE	generic
+@destroy:generic_nitro	generic_nitro	GENERIC_NITRO	generic
+@destroy:generic_organic_boric_acid	generic_organic_boric_acid	GENERIC_ORGANIC_BORIC_ACID	generic
+@destroy:generic_primary_amine	generic_primary_amine	GENERIC_PRIMARY_AMINE	generic
+@destroy:generic_primary_borane	generic_primary_borane	GENERIC_PRIMARY_BORANE	generic
+@destroy:glycerol	Глицерин	GLYCEROL	named
+@destroy:hexane_diisocyanate	HDI	HEXANE_DIISOCYANATE	named
+@destroy:hexanediamine	Гексанедиамин	HEXANEDIAMINE	named
+@destroy:hydrazine	Гидразин	HYDRAZINE	named
+@destroy:hydrochloric_acid	Соляная кислота	HYDROCHLORIC_ACID	named
+@destroy:hydrofluoric_acid	Фторид водорода	HYDROFLUORIC_ACID	named
+@destroy:hydrogen	Водород	HYDROGEN	named
+@destroy:hydrogen_cyanide	Цианистый водород	HYDROGEN_CYANIDE	named
+@destroy:hydrogen_iodide	Йодид водорода	HYDROGEN_IODIDE	named
+@destroy:hydrogen_peroxide	Перекись водорода	HYDROGEN_PEROXIDE	named
+@destroy:hydrogensulfate	Гидросульфат	HYDROGENSULFATE	named
+@destroy:hydroxide	Гидроокись	HYDROXIDE	named
+@destroy:hypochlorite	Гипохлорит	HYPOCHLORITE	named
+@destroy:hypochlorous_acid	Хлорноватистая кислота	HYPOCHLOROUS_ACID	named
+@destroy:iodide	Иодид	IODIDE	named
+@destroy:iodine	Йод	IODINE	named
+@destroy:iodomethane	Йодометан	IODOMETHANE	named
+@destroy:iron_ii	Железо (II)	IRON_II	named
+@destroy:iron_iii	Железо (III)	IRON_III	named
+@destroy:isoprene	Isoprene	ISOPRENE	named
+@destroy:isopropanol	Isopropanol	ISOPROPANOL	named
+@destroy:lead_ii	Lead (II)	LEAD_II	named
+@destroy:mercury	Ртуть	MERCURY	named
+@destroy:metaxylene	м-ксилол	METAXYLENE	named
+@destroy:methane	Метан	METHANE	named
+@destroy:methanol	Метанол	METHANOL	named
+@destroy:methyl_acetate	Метилацетат	METHYL_ACETATE	named
+@destroy:methyl_methacrylate	Methyl Methacrylate	METHYL_METHACRYLATE	named
+@destroy:methyl_salicylate	Метилсалицилат	METHYL_SALICYLATE	named
+@destroy:methylamine	Метиламин	METHYLAMINE	named
+@destroy:nickel_ion	nickel_ion	NICKEL_ION	named
+@destroy:nitrate	Нитрат	NITRATE	named
+@destroy:nitric_acid	Азотная кислота	NITRIC_ACID	named
+@destroy:nitrogen	Азот	NITROGEN	named
+@destroy:nitrogen_dioxide	Диоксид азота	NITROGEN_DIOXIDE	named
+@destroy:nitroglycerine	Нитроглицерин	NITROGLYCERINE	named
+@destroy:nitronium	Нитроний	NITRONIUM	named
+@destroy:octasulfur	octasulfur	OCTASULFUR	named
+@destroy:oleum	Олеум	OLEUM	named
+@destroy:orthoxylene	о-ксилол	ORTHOXYLENE	named
+@destroy:oxide	Оксид	OXIDE	named
+@destroy:oxygen	Кислород	OXYGEN	named
+@destroy:paraxylene	п-ксилол	PARAXYLENE	named
+@destroy:phenol	Фенол	PHENOL	named
+@destroy:phenylacetic_acid	Фенилуксусная кислота	PHENYLACETIC_ACID	named
+@destroy:phenylacetone	Фенилацетон	PHENYLACETONE	named
+@destroy:phosgene	Фосген	PHOSGENE	named
+@destroy:phthalic_anhydride	Фталевый ангидрид	PHTHALIC_ANHYDRIDE	named
+@destroy:picric_acid	Пикриновая кислота	PICRIC_ACID	named
+@destroy:potassium_ion	potassium_ion	POTASSIUM_ION	named
+@destroy:propene	Пропилен	PROPENE	named
+@destroy:proton	Протон	PROTON	named
+@destroy:salicylic_acid	Салициловая кислота	SALICYLIC_ACID	named
+@destroy:sodium_ion	Ион натрия	SODIUM_ION	named
+@destroy:sodium_metal	sodium_metal	SODIUM_METAL	named
+@destroy:styrene	Стирол	STYRENE	named
+@destroy:sulfate	Сульфат	SULFATE	named
+@destroy:sulfide	Сульфид	SULFIDE	named
+@destroy:sulfur_dioxide	Диоксид серы	SULFUR_DIOXIDE	named
+@destroy:sulfur_trioxide	Трёхокись серы	SULFUR_TRIOXIDE	named
+@destroy:sulfuric_acid	Серная кислота	SULFURIC_ACID	named
+@destroy:tetraethyllead	Tetraethyllead	TETRAETHYLLEAD	named
+@destroy:tetrafluoroethene	Тетрафторэтилен	TETRAFLUOROETHENE	named
+@destroy:tetrahydroxy_tetraborate	Tetraborate	TETRAHYDROXY_TETRABORATE	named
+@destroy:tetrahydroxyborate	Tetrahydroxyborate	TETRAHYDROXYBORATE	named
+@destroy:thionyl_chloride	Thionyl Chloride	THIONYL_CHLORIDE	named
+@destroy:tnt	ТРОТИЛ	TRINITROTOLUENE	named
+@destroy:toluene	Толуол	TOLUENE	named
+@destroy:toluene_diisocyanate	Toluene Diisocyanate	TOLUENE_DIISOCYANATE	named
+@destroy:trichlorofluoromethane	Трихлорфторметан	TRICHLOROFLUOROMETHANE	named
+@destroy:trimethyl_borate	Trimethyl Borate	TRIMETHYL_BORATE	named
+@destroy:trimethylamine	Триметиламин	TRIMETHYLAMINE	named
+@destroy:vinyl_acetate	Винилацетат	VINYL_ACETATE	named
+@destroy:water	Вода	WATER	named
+@destroy:zinc_ion	zinc_ion	ZINC_ION	named

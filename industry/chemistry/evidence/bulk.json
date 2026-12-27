@@ -1,0 +1,41 @@
+{
+  "snapshot": "20261117-180033-6dff",
+  "timeout": 1400,
+  "kind": "server",
+  "note": "#1211 M13 реальные потребители, кирпич и форма на 20 партиях с коксом IE",
+  "commands": [
+    "forceload add 0 0 48 32",
+    "sleep 4",
+    "destroyextratest m13build",
+    "sleep 2",
+    "destroyextratest aluminum first",
+    "sleep 26",
+    "destroyextratest aluminum wash",
+    "sleep 16",
+    "destroyextratest aluminum stabilize",
+    "sleep 10",
+    "destroyextratest aluminum brick",
+    "destroyextratest aluminum bulk",
+    "sleep 55",
+    "destroyextratest m13report",
+    "sleep 55",
+    "destroyextratest m13report",
+    "sleep 55",
+    "destroyextratest m13report",
+    "sleep 55",
+    "destroyextratest m13report",
+    "sleep 55",
+    "destroyextratest m13report",
+    "sleep 55",
+    "destroyextratest m13report",
+    "sleep 55",
+    "destroyextratest m13report",
+    "sleep 55",
+    "destroyextratest m13report",
+    "destroyextratest aluminum demold"
+  ],
+  "failOn": [
+    "DESTROYEXTRATEST FAIL"
+  ],
+  "failFast": false
+}

@@ -1,0 +1,17 @@
+layer	id	inputs	requires	outputs	source
+all	Ячейка IE 3×3×2	destroy_extras:membrane_electrolyzer,create:fluid_tank,create:fluid_pipe,create:copper_casing,electroenergetics:electric_pump	destroy_extras:membrane	destroy_extras:electrolyzer	ElectrolyzerLogic · установка мембраны после сборки
+all	Солёная вода TFC	tfc:salt_water	destroy_extras:electrolyzer	@destroy:sodium_ion,@destroy:chloride,@destroy:water	SaltWaterAdapter · внутренняя порция
+all	Тепло IE	immersiveengineering:furnace_heater	destroy:vat_controller	~vat_heat	VatSideBlockEntity · сигнал редстоуна
+all	Тепло EE	electroenergetics:resistive_heater	destroy:vat_controller	~vat_heat	VatSideBlockEntity · под дном
+all	Газовая линия H₂	@destroy:hydrogen	destroy_extras:gas_pipe	~gas_hydrogen	GasTankLogic · чистая порция
+all	Газовая линия Cl₂	@destroy:chlorine	destroy_extras:gas_pipe	~gas_chlorine	GasTankLogic · чистая порция
+all	Газовая линия N₂	@destroy:nitrogen	destroy_extras:gas_pipe	~gas_nitrogen	GasTankLogic · чистая порция
+all	Газовая линия O₂	@destroy:oxygen	destroy_extras:gas_pipe	~gas_oxygen	GasTankLogic · чистая порция
+all	Накопление одного газа	~gas_hydrogen,~gas_chlorine,~gas_nitrogen,~gas_oxygen	destroy_extras:gas_tank_controller_compact,destroy_extras:gas_tank_controller_medium,destroy_extras:gas_tank_controller_large	~stored_gas	GasTankLogic · один газ и один размер на выбор, без смешивания
+all	Баллон и заправка	~stored_gas	destroy_extras:gas_filling_station,destroy_extras:gas_cylinder_steel,destroy_extras:gas_cylinder_stainless_steel,destroy_extras:gas_cylinder_blue_steel	~portable_gas	GasFillingStationEntity · один из трёх баллонов
+all	Остаток сжигателя	~burnable	incinerator:incinerator	#incinerator:residue	IncineratorBlockEntity.burn · случайный остаток без подавления
+modern	Распознавание рабочего раствора	destroy:mixture,@destroy:iron_iii	destroy_extras:fluid_interface	destroy_extras:etching_solution	IdentifiedFluids · порция и состав сохранены
+all	Травильная ванна L1	destroy:mixture,@destroy:iron_iii,ee_extras:l1_mask,ee_extras:l1_board_blank	destroy_extras:etching_bath	ee_extras:l1_board,@destroy:iron_ii,@destroy:copper_ii	EtchingChemistry · динамическая отработка, номинальный JSON не задаёт фактический состав
+all	Фотолитография L2/L3	ee_extras:l2_board_blank,ee_extras:l3_board_blank,ee_extras:photoresist	ee_extras:pcb_design,ee_extras:pcb_photolithographer	ee_extras:l2_prepared_blank,ee_extras:l3_prepared_blank	cbH7 · соответствующий уровень
+all	Металлизация L2/L3	ee_extras:l2_etched_board,ee_extras:l3_etched_board,ee_extras:copper_foil	ee_extras:pcb_via_metallizer	ee_extras:l2_board,ee_extras:l3_board	cbH7 · соответствующий уровень
+all	Тепло IE Extras	ie_extras:analog_heater	destroy:vat_controller	~vat_heat	Нагрев рабочей гранью, уровень редстоуна 0–15

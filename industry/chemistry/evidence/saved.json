@@ -1,0 +1,18 @@
+{
+  "snapshot": "20261117-180033-6dff",
+  "timeout": 1400,
+  "kind": "server",
+  "note": "#1211 только перенос, сверка исходного SNBT 0.11.1 и пригодности раствора",
+  "worldJob": "20261227-185546-8de3",
+  "commands": [
+    "forceload add 0 0 48 32",
+    "sleep 10",
+    "destroyextratest m13report",
+    "data get block 30 -60 10",
+    "destroyextratest aluminum saved"
+  ],
+  "failOn": [
+    "DESTROYEXTRATEST FAIL"
+  ],
+  "failFast": true
+}

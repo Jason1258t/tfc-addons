@@ -1,0 +1,73 @@
+> forceload add 0 0 48 32
+Marked 11 chunks in Overworld from [0, 0] to [3, 2] to be force loaded
+
+> destroyextratest m13report
+M13 IDLE recipe=null progress=0 batches=0 input=250 output=0/0 V=0.0 A=0.0
+
+> data get block 30 -60 10
+30, -60, 10 has the following block data: {Progress: 0, Batches: 0, z: 10, x: 30, Output: {}, Input: {Fluid: {amount: 250, id: "destroy:mixture", components: {"destroy:mixture": {Contents: [{Molecule: "destroy:sodium_ion", Concentration: 1}, {Molecule: "destroy:hydroxide", Concentration: 1}, {Molecule: "destroy:water", Concentration: 4}], TranslationKey: "destroy_extras.fluid.recovered_sodium_hydroxide"}}}}, Status: "idle", id: "destroy_extras:metallurgical_processor", y: -60, Items: {Size: 5, Items: []}, SecondaryOutput: {}, Reagent: {}}
+
+> destroyextratest aluminum world
+DESTROYEXTRATEST FAIL мир 0.11.1: возврат сохранён без ложного осаждения
+M13 destroy_extras:survival/metallurgical_processor active=true
+DESTROYEXTRATEST OK destroy_extras:survival/metallurgical_processor
+M13 destroy_extras:survival/stabilized_tailings_brick active=true
+DESTROYEXTRATEST OK destroy_extras:survival/stabilized_tailings_brick
+M13 tfc_ie_addon:arcfurnace/bauxite active=true
+M13 tfc_ie_addon:heating/ore/small_bauxite active=true
+M13 tfcorewashing:tfc/heating/powder/bauxite active=false
+M13 tfcorewashing:heating/pellet_bauxite active=true
+M13 tfcorewashing:heating/briquet_bauxite active=true
+M13 tfc_plans_pellets:arc_furnace/pellet_bauxite active=true
+M13 tfc_plans_pellets:arc_furnace/briquet_bauxite active=true
+M13 tfc:ore/heating/poor/aluminum active=true
+M13 tfc:ore/heating/normal/aluminum active=true
+M13 tfc:ore/heating/rich/aluminum active=true
+M13 destroy:blasting/calcination active=false
+M13 destroy:smelting/calcination active=false
+M13 destroy:mixing/stainless_steel_inefficient active=true
+DESTROYEXTRATEST OK выход электролизёра подходит для боксита
+DESTROYEXTRATEST OK только алюминат, без подмены свежим, возвратным или медным раствором
+DESTROYEXTRATEST OK возврат с промывкой не превышает вход, с затравкой снова пригоден для боксита
+DESTROYEXTRATEST OK только алюминат, без подмены свежим, возвратным или медным раствором
+DESTROYEXTRATEST OK возврат с промывкой не превышает вход, с затравкой снова пригоден для боксита
+DESTROYEXTRATEST OK оба порошка кокса без обычного угля
+DESTROYEXTRATEST OK железный остаток принимается на стабилизацию
+DESTROYEXTRATEST FAIL 9/10
+
+> destroyextratest m13build
+DESTROYEXTRATEST OK процессор и EE-узлы установлены
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest aluminum digest
+DESTROYEXTRATEST OK порция из рецепта электролизёра
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest m13report
+M13 IDLE recipe=null progress=0 batches=1 input=0 output=250/0 V=239.9999999948119 A=2.399999999948119E-7
+
+> destroyextratest aluminum seed
+DESTROYEXTRATEST OK боксит переработан, шлам отведён
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest m13report
+M13 IDLE recipe=null progress=0 batches=2 input=0 output=225/0 V=239.9999999948119 A=2.399999999948119E-7
+
+> destroyextratest aluminum calcine
+DESTROYEXTRATEST OK сработала затравка, возврат 225 мБ, одна новая единица
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest m13report
+M13 IDLE recipe=null progress=0 batches=3 input=0 output=50/0 V=599.9999999870299 A=5.999999999870299E-7
+
+> destroyextratest aluminum smelt
+DESTROYEXTRATEST OK получен глинозём, отведена вода
+DESTROYEXTRATEST PASS 1/1
+
+> destroyextratest m13report
+M13 IDLE recipe=null progress=0 batches=4 input=0 output=5/50 V=599.9999999870299 A=5.999999999870299E-7
+
+> destroyextratest aluminum cast
+DESTROYEXTRATEST OK 5 мБ, газ, расход кокса IE, криолит сохранён
+DESTROYEXTRATEST OK тип выхода и объём двадцати партий соответствуют форме TFC и слитку IE
+DESTROYEXTRATEST PASS 2/2

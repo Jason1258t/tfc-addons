@@ -1,0 +1,207 @@
+kind	source	reaction_or_field	inputs	requires	outputs	flags
+named	DestroyReactions:17.ABS_COPOLYMERIZATION	destroy:abs_copolymerization	@destroy:acrylonitrile,@destroy:butadiene,@destroy:styrene	@destroy:aibn	destroy:abs
+named	DestroyReactions:32.ACETYLENE_TRIMERIZATION	destroy:acetylene_trimerization	@destroy:acetylene	#c:dusts/nickel	@destroy:benzene
+named	DestroyReactions:38.ACRYLONITRILE_POLYMERIZATION	destroy:acrylonitrile_polymerization	@destroy:acrylonitrile	@destroy:aibn	destroy:polyacrylonitrile
+named	DestroyReactions:51.AIBN_SYNTHESIS	destroy:aibn_synthesis	@destroy:acetone_cyanohydrin,@destroy:hydrazine,@destroy:chlorine		@destroy:aibn,@destroy:water,@destroy:hydrochloric_acid
+named	DestroyReactions:61.ANDRUSSOW_PROCESS	destroy:andrussow_process	@destroy:methane,@destroy:ammonia,@destroy:oxygen	#c:dusts/platinum	@destroy:hydrogen_cyanide,@destroy:water
+named	DestroyReactions:73.ANTHRAQUINONE_PROCESS	destroy:anthraquinone_process	@destroy:ethylanthrahydroquinone,@destroy:oxygen		@destroy:ethylanthraquinone,@destroy:hydrogen_peroxide
+named	DestroyReactions:81.ANTHRAQUINONE_REDUCTION	destroy:anthraquinone_reduction	@destroy:ethylanthraquinone,@destroy:hydrogen	#c:dusts/palladium	@destroy:ethylanthrahydroquinone
+named	DestroyReactions:88.BABY_BLUE_PRECIPITATION	destroy:baby_blue_precipitation	@destroy:methyl_salicylate	@destroy:sodium_ion	destroy:baby_blue_crystal	JEI-config
+named	DestroyReactions:95.BASIC_DIELS_ALDER_REACTION	destroy:basic_diels_alder_reaction	@destroy:butadiene,@destroy:ethene		@destroy:cyclohexene
+named	DestroyReactions:101.BENZENE_ETHYLATION	destroy:benzene_ethylation	@destroy:benzene,@destroy:ethene	@destroy:proton	@destroy:ethylbenzene
+named	DestroyReactions:108.BENZENE_HYDROGENATION	destroy:benzene_hydrogenation	@destroy:benzene,@destroy:hydrogen	#c:dusts/nickel	@destroy:cyclohexene
+named	DestroyReactions:115.BORAX_DISSOLUTION	destroy:borax_dissolution	@destroy:proton,#c:raw_materials/borax	@destroy:chloride	@destroy:sodium_ion,@destroy:water,@destroy:boric_acid
+named	DestroyReactions:124.BORAX_PRECIPITATION	destroy:borax_precipitation	@destroy:sodium_ion,@destroy:water,@destroy:tetrahydroxy_tetraborate		destroy:borax
+named	DestroyReactions:131.BORIC_ACID_NEUTRALIZATION	destroy:boric_acid_neutralization	@destroy:boric_acid,@destroy:hydroxide		@destroy:tetrahydroxyborate
+reverse	DestroyReactions:131.BORIC_ACID_NEUTRALIZATION	destroy:boric_acid_neutralization.reverse	@destroy:tetrahydroxyborate		@destroy:boric_acid,@destroy:hydroxide	JEI-hidden
+named	DestroyReactions:138.BOROHYDRIDE_IODINE_OXIDATION	destroy:borohydride_iodine_oxidation	@destroy:borohydride,@destroy:iodine		@destroy:diborane,@destroy:iodide,@destroy:hydrogen
+named	DestroyReactions:146.TRIMETHYL_BORATE_SYNTHESIS	destroy:trimethyl_borate_synthesis	@destroy:boric_acid,@destroy:methanol		@destroy:trimethyl_borate,@destroy:water
+named	DestroyReactions:153.BROWN_SCHLESINGER_PROCESS	destroy:brown_schlesinger_process	@destroy:trimethyl_borate,destroy:sodium_hydride		@destroy:borohydride,@destroy:ethoxide,@destroy:sodium_ion
+named	DestroyReactions:161.BUTADIENE_CARBONYLATION	destroy:butadiene_carbonylation	@destroy:butadiene,@destroy:carbon_monoxide,@destroy:water		@destroy:adipic_acid
+named	DestroyReactions:168.CARBIDE_HYDROLYSIS	destroy:carbide_hydrolysis	@destroy:water,destroy:calcium_carbide		@destroy:acetylene,@destroy:calcium_ion,@destroy:hydroxide
+named	DestroyReactions:177.CARBON_CAPTURE	destroy:carbon_capture	@destroy:calcium_ion,@destroy:carbon_dioxide,@destroy:water		@destroy:proton,destroy:chalk_dust
+named	DestroyReactions:185.CARBON_MONOXIDE_OXIDATION	destroy:carbon_monoxide_oxidation	@destroy:carbon_monoxide,@destroy:oxygen		@destroy:carbon_dioxide
+named	DestroyReactions:191.CARBON_TETRACHLORIDE_FLUORINATION	destroy:carbon_tetrachloride_fluorination	@destroy:carbon_tetrachloride,@destroy:hydrofluoric_acid		@destroy:dichlorodifluoromethane,@destroy:trichlorofluoromethane,@destroy:hydrochloric_acid
+named	DestroyReactions:199.CELLULOSE_NITRATION	destroy:cellulose_nitration	@destroy:nitronium,create:pulp		@destroy:proton,@destroy:water,destroy:nitrocellulose
+named	DestroyReactions:207.CHLORINE_HALOFORM_REACTION	destroy:chlorine_haloform_reaction	@destroy:hypochlorite,@destroy:acetone	@destroy:hydroxide	@destroy:acetate,@destroy:chloroform,@destroy:hydroxide
+named	DestroyReactions:216.CHLORINE_SOLVATION	destroy:chlorine_solvation	@destroy:chlorine,@destroy:water		@destroy:hydrochloric_acid,@destroy:hypochlorous_acid	UV
+reverse	DestroyReactions:216.CHLORINE_SOLVATION	destroy:chlorine_solvation.reverse	@destroy:hydrochloric_acid,@destroy:hypochlorous_acid		@destroy:chlorine,@destroy:water	JEI-hidden
+named	DestroyReactions:226.CHLORODIFLUOROMETHANE_PYROLYSIS	destroy:chlorodifluoromethane_pyrolysis	@destroy:chlorodifluoromethane		@destroy:hydrochloric_acid,@destroy:tetrafluoroethene
+named	DestroyReactions:232.CHLOROETHENE_POLYMERIZATION	destroy:chloroethene_polymerization	@destroy:chloroethene	@destroy:aibn	destroy:polyvinyl_chloride
+named	DestroyReactions:245.CHLOROFORM_FLUORINATION	destroy:chloroform_fluorination	@destroy:chloroform,@destroy:hydrofluoric_acid		@destroy:chlorodifluoromethane,@destroy:hydrochloric_acid
+named	DestroyReactions:252.CHROMIUM_DISSOLUTION	destroy:chromium_dissolution	@destroy:proton,#c:dusts/chromium		@destroy:hydrogen,@destroy:chromium_iii
+named	DestroyReactions:259.CHROMIUM_ORE_DISSOLUTION	destroy:iron_ore_dissolution	@destroy:proton,destroy:crushed_raw_chromium		@destroy:hydrogen,@destroy:chromium_iii	duplicate-id
+named	DestroyReactions:266.CHROMIUM_III_OXIDATION	destroy:chromium_iii_oxidation	@destroy:chromium_iii,@destroy:hydrogen_peroxide,@destroy:hydroxide		@destroy:chromate,@destroy:water
+named	DestroyReactions:274.CISPLATIN_SYNTHESIS	destroy:cisplatin_synthesis	@destroy:chloride,@destroy:ammonia,#c:dusts/platinum		@destroy:cisplatin,@destroy:hydroxide
+named	DestroyReactions:282.CONTACT_PROCESS	destroy:contact_process	@destroy:sulfur_dioxide,@destroy:oxygen	#c:dusts/platinum	@destroy:sulfur_trioxide
+named	DestroyReactions:289.CORDITE_PRECIPITATION	destroy:cordite_precipitation	@destroy:acetone,@destroy:nitroglycerine,destroy:nitrocellulose		destroy:cordite_block
+named	DestroyReactions:296.CROCOITE_DISSOLUTION	destroy:crocoite_dissolution	destroy:nether_crocoite	@destroy:nitrate	@destroy:lead_ii,@destroy:chromate
+named	DestroyReactions:303.CUMENE_PROCESS	destroy:cumene_process	@destroy:benzene,@destroy:propene,@destroy:oxygen	@destroy:aibn,@destroy:proton	@destroy:phenol,@destroy:acetone
+named	DestroyReactions:313.CYANAMIDE_ION_HYDROLYSIS	destroy:cyanamide_ion_hydrolysis	@destroy:cyanamide_ion,@destroy:water		@destroy:cyanamide,@destroy:hydroxide
+named	DestroyReactions:320.CYCLOHEXENE_OXIDATIVE_CLEAVAGE	destroy:cyclohexene_oxidative_cleavage	@destroy:cyclohexene,@destroy:hydrogen_peroxide		@destroy:adipic_acid,@destroy:water
+named	DestroyReactions:327.CHROMATE_CONVERSION	destroy:chromate_conversion	@destroy:chromate,@destroy:proton		@destroy:dichromate,@destroy:water
+reverse	DestroyReactions:327.CHROMATE_CONVERSION	destroy:chromate_conversion.reverse	@destroy:dichromate,@destroy:water		@destroy:chromate,@destroy:proton	JEI-hidden
+named	DestroyReactions:335.COPPER_DISSOLUTION	destroy:copper_dissolution	@destroy:proton,#c:dusts/copper		@destroy:hydrogen,@destroy:copper_ii
+named	DestroyReactions:342.COPPER_ORE_DISSOLUTION	destroy:copper_ore_dissolution	@destroy:proton,create:crushed_raw_copper		@destroy:hydrogen,@destroy:copper_ii
+named	DestroyReactions:349.CREATINE_PRECIPITATION	destroy:creatine_precipitation	@destroy:creatine	@destroy:water	destroy:creatine
+named	DestroyReactions:355.DIBORANE_HYDROLYSIS	destroy:diborane_hydrolysis	@destroy:diborane,@destroy:water		@destroy:boric_acid,@destroy:hydrogen
+named	DestroyReactions:364.DINITROTOLUENE_NITRATION	destroy:dinitrotoluene_nitration	@destroy:dinitrotoluene,@destroy:nitronium		@destroy:tnt,@destroy:proton
+named	DestroyReactions:372.ETHENE_POLYMERIZATION	destroy:ethene_polymerization	@destroy:ethene	@destroy:aibn	destroy:polyethene
+named	DestroyReactions:385.ETHYLANTHRAQUINONE_SYNTHESIS	destroy:ethylanthraquinone_synthesis	@destroy:phthalic_anhydride,@destroy:ethylbenzene	destroy:zeolite	@destroy:water,@destroy:ethylanthraquinone
+named	DestroyReactions:394.ETHYLBENZENE_DEHYDROGENATION	destroy:ethylbenzene_dehydrogenation	@destroy:ethylbenzene	@destroy:water,@destroy:iron_iii	@destroy:styrene,@destroy:hydrogen
+named	DestroyReactions:402.ETHYLBENZENE_TRANSALKYLATION	destroy:ethylbenzene_transalkylation	@destroy:ethylbenzene	destroy:zeolite	@destroy:metaxylene,@destroy:orthoxylene,@destroy:paraxylene
+named	DestroyReactions:410.FLUORITE_DISSOLUTION	destroy:fluorite_dissolution	@destroy:proton,destroy:fluorite		@destroy:calcium_ion,@destroy:hydrofluoric_acid
+named	DestroyReactions:417.FRANK_CARO_PROCESS	destroy:frank_caro_process	@destroy:nitrogen,@destroy:oxygen,destroy:calcium_carbide		@destroy:calcium_ion,@destroy:cyanamide_ion,@destroy:carbon_dioxide
+named	DestroyReactions:427.GLYCEROL_NITRATION	destroy:glycerol_nitration	@destroy:glycerol,@destroy:nitronium		@destroy:proton,@destroy:nitroglycerine
+named	DestroyReactions:434.GOLD_DISSOLUTION	destroy:gold_dissolution	@destroy:nitrate,@destroy:chloride,@destroy:proton,minecraft:golden_carrot		@destroy:chloroaurate,@destroy:water,@destroy:nitrogen_dioxide
+named	DestroyReactions:445.HABER_PROCESS	destroy:haber_process	@destroy:nitrogen,@destroy:hydrogen	#c:dusts/iron	@destroy:ammonia
+named	DestroyReactions:453.HYDROGEN_CHLORIDE_SYNTHESIS	destroy:hydrogen_chloride_synthesis	@destroy:hydrogen,@destroy:chlorine		@destroy:hydrochloric_acid	UV
+named	DestroyReactions:460.HYDROGEN_COMBUSTION	destroy:hydrogen_combustion	@destroy:hydrogen,@destroy:oxygen		@destroy:water
+named	DestroyReactions:469.HYDROGEN_CYANIDE_DISSOCIATION	destroy:hydrogen_cyanide_dissociation	@destroy:hydrogen_cyanide,@destroy:hydroxide		@destroy:water,@destroy:cyanide
+named	DestroyReactions:476.HYDROGEN_IODIDE_SYNTHESIS	destroy:hydrogen_iodide_synthesis	@destroy:hydrazine,@destroy:iodine		@destroy:hydrogen_iodide,@destroy:nitrogen
+named	DestroyReactions:483.HYDROXIDE_NEUTRALIZATION	destroy:hydroxide_neutralization	@destroy:hydroxide,@destroy:proton		@destroy:water
+reverse	DestroyReactions:483.HYDROXIDE_NEUTRALIZATION	destroy:hydroxide_neutralization.reverse	@destroy:water		@destroy:hydroxide,@destroy:proton	JEI-hidden
+named	DestroyReactions:493.HYPOCHLORITE_FORMATION	destroy:hypochlorite_formation	@destroy:chlorine,@destroy:hydroxide	@destroy:sodium_ion	@destroy:chloride,@destroy:hypochlorite,@destroy:water	UV
+named	DestroyReactions:503.HYPOCHLOROUS_ACID_DISSOCIATION	destroy:hypochlorous_acid_dissociation	@destroy:hypochlorous_acid,@destroy:hydroxide		@destroy:water,@destroy:hypochlorite
+named	DestroyReactions:510.IODIDE_DISPLACEMENT	destroy:iodide_displacement	@destroy:iodide,@destroy:chlorine		@destroy:iodine,@destroy:chloride
+named	DestroyReactions:517.IODINE_DISSOLUTION	destroy:iodine_dissolution	destroy:iodine	@destroy:water	@destroy:iodine
+reverse	DestroyReactions:517.IODINE_DISSOLUTION	destroy:iodine_dissolution.reverse	@destroy:iodine		destroy:iodine	JEI-hidden
+named	DestroyReactions:524.IRON_DISSOLUTION	destroy:iron_dissolution	@destroy:proton,#c:dusts/iron		@destroy:hydrogen,@destroy:iron_iii
+named	DestroyReactions:531.IRON_ORE_DISSOLUTION	destroy:iron_ore_dissolution	@destroy:proton,create:crushed_raw_iron		@destroy:hydrogen,@destroy:iron_iii	duplicate-id
+named	DestroyReactions:538.ISOPRENE_POLYMERIZATION	destroy:isoprene_polymerization	@destroy:isoprene		destroy:polyisoprene
+named	DestroyReactions:545.KELP_DISSOLUTION	destroy:kelp_dissolution	minecraft:dried_kelp	@destroy:ethanol	@destroy:potassium_ion,@destroy:iodide
+named	DestroyReactions:552.KOLBE_SCHMITT_REACTION	destroy:kolbe_schmitt_reaction	@destroy:carbon_dioxide,@destroy:phenol	@destroy:sodium_ion,@destroy:proton	@destroy:salicylic_acid
+named	DestroyReactions:560.LEAD_DISSOLUTION	destroy:lead_dissolution	@destroy:proton,#c:dusts/lead		@destroy:hydrogen,@destroy:lead_ii
+named	DestroyReactions:567.LEAD_ORE_DISSOLUTION	destroy:lead_ore_dissolution	@destroy:proton,create:crushed_raw_lead		@destroy:hydrogen,@destroy:lead_ii
+named	DestroyReactions:574.LIME_SLAKING	destroy:lime_slaking	@destroy:water,#c:dusts/lime		@destroy:calcium_ion,@destroy:hydroxide
+named	DestroyReactions:581.MERCURY_FULMINATION	destroy:mercury_fulmination	@destroy:mercury,@destroy:nitrate,@destroy:ethanol		@destroy:carbon_dioxide,@destroy:hydroxide,@destroy:water,@destroy:nitrogen_dioxide,destroy:fulminated_mercury
+named	DestroyReactions:592.METAXYLENE_TRANSALKYLATION	destroy:metaxylene_transalkylation	@destroy:metaxylene	destroy:zeolite	@destroy:orthoxylene,@destroy:paraxylene,@destroy:ethylbenzene
+named	DestroyReactions:600.METHANOL_SYNTHESIS	destroy:methanol_synthesis	@destroy:carbon_monoxide,@destroy:hydrogen	#c:dusts/copper,#c:dusts/zinc	@destroy:methanol
+named	DestroyReactions:608.METHYL_ACETATE_CARBONYLATION	destroy:methyl_acetate_carbonylation	@destroy:methanol,@destroy:carbon_monoxide	destroy:silica	@destroy:acetic_acid
+named	DestroyReactions:615.METHYL_METHACRYLATE_POLYMERIZATION	destroy:methyl_methacrylate_polymerization	@destroy:methyl_methacrylate	@destroy:aibn	destroy:polymethyl_methacrylate
+named	DestroyReactions:621.NAUGHTY_REACTION	destroy:naughty_reaction	@destroy:phenylacetone,@destroy:methylamine			JEI-hidden,event
+named	DestroyReactions:631.NHN_SYNTHESIS	destroy:nhn_synthesis	@destroy:nickel_ion,@destroy:nitrate,@destroy:hydrazine		destroy:nickel_hydrazine_nitrate
+named	DestroyReactions:638.NICKEL_DISSOLUTION	destroy:nickel_dissolution	@destroy:proton,#c:dusts/nickel		@destroy:hydrogen,@destroy:nickel_ion
+named	DestroyReactions:645.NICKEL_ORE_DISSOLUTION	destroy:nickel_ore_dissolution	@destroy:proton,create:crushed_raw_nickel		@destroy:hydrogen,@destroy:nickel_ion
+named	DestroyReactions:652.NITRONIUM_FORMATION	destroy:nitronium_formation	@destroy:nitric_acid,@destroy:sulfuric_acid		@destroy:nitronium,@destroy:water,@destroy:hydrogensulfate
+reverse	DestroyReactions:652.NITRONIUM_FORMATION	destroy:nitronium_formation.reverse	@destroy:nitronium,@destroy:water,@destroy:hydrogensulfate		@destroy:nitric_acid,@destroy:sulfuric_acid	JEI-hidden
+named	DestroyReactions:661.NYLON_POLYMERISATION	destroy:nylon_polymerisation	@destroy:adipic_acid,@destroy:hexanediamine		destroy:nylon
+named	DestroyReactions:667.OLEUM_FORMATION	destroy:oleum_formation	@destroy:sulfuric_acid,@destroy:sulfur_trioxide		@destroy:oleum
+reverse	DestroyReactions:667.OLEUM_FORMATION	destroy:oleum_formation.reverse	@destroy:oleum		@destroy:sulfuric_acid,@destroy:sulfur_trioxide	JEI-hidden
+named	DestroyReactions:675.OLEUM_HYDRATION	destroy:oleum_hydration	@destroy:oleum,@destroy:water		@destroy:sulfuric_acid
+named	DestroyReactions:683.ORTHOXYLENE_OXIDATION	destroy:orthoxylene_oxidation	@destroy:orthoxylene,@destroy:oxygen	@destroy:mercury	@destroy:phthalic_anhydride
+named	DestroyReactions:690.ORTHOXYLENE_TRANSALKYLATION	destroy:orthoxylene_transalkylation	@destroy:orthoxylene	destroy:zeolite	@destroy:metaxylene,@destroy:paraxylene,@destroy:ethylbenzene
+named	DestroyReactions:698.OSTWALD_PROCESS	destroy:ostwald_process	@destroy:ammonia,@destroy:oxygen	#c:dusts/rhodium	@destroy:water,@destroy:nitric_acid
+named	DestroyReactions:707.PARAXYLENE_TRANSALKYLATION	destroy:paraxylene_transalkylation	@destroy:paraxylene	destroy:zeolite	@destroy:metaxylene,@destroy:orthoxylene,@destroy:ethylbenzene
+named	DestroyReactions:715.PEROXIDE_PROCESS	destroy:peroxide_process	@destroy:hydrogen_peroxide,@destroy:ammonia	@destroy:acetone,@destroy:proton	@destroy:hydrazine,@destroy:water
+named	DestroyReactions:725.PHENOL_NITRATION	destroy:phenol_nitration	@destroy:phenol,@destroy:nitronium		@destroy:picric_acid,@destroy:proton
+named	DestroyReactions:732.PHOSGENE_FORMATION	destroy:phosgene_formation	@destroy:carbon_monoxide,@destroy:chlorine		@destroy:phosgene
+named	DestroyReactions:739.PROPENE_POLYMERIZATION	destroy:propene_polymerization	@destroy:propene	@destroy:aibn	destroy:polypropene
+named	DestroyReactions:752.SODIUM_AMALGAMIZATION	destroy:sodium_amalgamization	#c:ingots/sodium	@destroy:mercury	@destroy:sodium_metal
+reverse	DestroyReactions:752.SODIUM_AMALGAMIZATION	destroy:sodium_amalgamization.reverse	@destroy:sodium_metal		destroy:sodium_ingot	JEI-hidden
+named	DestroyReactions:760.SODIUM_DISSOLUTION	destroy:sodium_dissolution	@destroy:sodium_metal,@destroy:water		@destroy:sodium_ion,@destroy:hydroxide,@destroy:hydrogen
+named	DestroyReactions:769.SODIUM_HYDRIDE_FORMATION	destroy:sodium_hydride_formation	@destroy:sodium_metal,@destroy:hydrogen		destroy:sodium_hydride
+named	DestroyReactions:775.SODIUM_HYDRIDE_HYDROLYSIS	destroy:sodium_hydride_hydrolysis	@destroy:water,destroy:sodium_hydride		@destroy:sodium_ion,@destroy:hydroxide,@destroy:hydrogen
+named	DestroyReactions:783.SODIUM_INGOT_DISSOLUTION	destroy:sodium_ingot_dissolution	@destroy:water,destroy:sodium_ingot		@destroy:sodium_ion,@destroy:hydroxide,@destroy:hydrogen
+named	DestroyReactions:793.SODIUM_OXIDE_DISSOLUTION	destroy:sodium_oxide_dissolution	@destroy:water,destroy:oxidized_sodium_ingot		@destroy:sodium_ion,@destroy:hydroxide
+named	DestroyReactions:800.STEAM_REFORMATION	destroy:steam_reformation	@destroy:water,@destroy:methane	#c:dusts/nickel	@destroy:carbon_monoxide,@destroy:hydrogen
+reverse	DestroyReactions:800.STEAM_REFORMATION	destroy:steam_reformation.reverse	@destroy:carbon_monoxide,@destroy:hydrogen		@destroy:water,@destroy:methane	JEI-hidden
+named	DestroyReactions:810.STYRENE_BUTADIENE_COPOLYMERIZATION	destroy:styrene_butadiene_copolymerization	@destroy:styrene,@destroy:butadiene	@destroy:aibn	destroy:polystyrene_butadiene
+named	DestroyReactions:824.STYRENE_POLYMERIZATION	destroy:styrene_polymerization	@destroy:styrene	@destroy:aibn	destroy:polystyrene
+named	DestroyReactions:837.SULFUR_OXIDATION	destroy:sulfur_oxidation	@destroy:octasulfur,@destroy:oxygen		@destroy:sulfur_dioxide
+named	DestroyReactions:843.SULFUR_TRIOXIDE_HYDRATION	destroy:sulfur_trioxide_hydration	@destroy:sulfur_trioxide,@destroy:water		@destroy:sulfuric_acid
+reverse	DestroyReactions:843.SULFUR_TRIOXIDE_HYDRATION	destroy:sulfur_trioxide_hydration.reverse	@destroy:sulfuric_acid		@destroy:sulfur_trioxide,@destroy:water	JEI-hidden
+named	DestroyReactions:852.TATP	destroy:tatp	@destroy:acetone,@destroy:hydrogen_peroxide	@destroy:proton	destroy:acetone_peroxide
+named	DestroyReactions:859.TETRABORATE_EQUILIBRIUM	destroy:tetraborate_equilibrium	@destroy:boric_acid,@destroy:tetrahydroxyborate		@destroy:tetrahydroxy_tetraborate,@destroy:water
+reverse	DestroyReactions:859.TETRABORATE_EQUILIBRIUM	destroy:tetraborate_equilibrium.reverse	@destroy:tetrahydroxy_tetraborate,@destroy:water		@destroy:boric_acid,@destroy:tetrahydroxyborate	JEI-hidden
+named	DestroyReactions:867.TETRAETHYLLEAD_SYNTHESIS	destroy:tetraethyllead_synthesis	@destroy:sodium_metal,@destroy:chloroethane,#c:dusts/lead		@destroy:tetraethyllead,@destroy:sodium_ion,@destroy:chloride
+named	DestroyReactions:876.TETRAFLUOROETHENE_POLYMERIZATION	destroy:tetrafluoroethene_polymerization	@destroy:tetrafluoroethene	@destroy:aibn	destroy:polytetrafluoroethene
+named	DestroyReactions:889.THIONYL_CHLORIDE_SYNTHESIS	destroy:thionyl_chloride_synthesis	@destroy:sulfur_dioxide,@destroy:phosgene		@destroy:thionyl_chloride,@destroy:carbon_dioxide
+named	DestroyReactions:896.TOLUENE_NITRATION	destroy:toluene_nitration	@destroy:toluene,@destroy:nitronium		@destroy:dinitrotoluene,@destroy:proton
+named	DestroyReactions:903.TOLUENE_TRANSALKYLATION	destroy:toluene_transalkylation	@destroy:toluene	destroy:zeolite	@destroy:benzene,@destroy:metaxylene,@destroy:orthoxylene,@destroy:paraxylene,@destroy:ethylbenzene
+named	DestroyReactions:913.TOUCH_POWDER_SYNTHESIS	destroy:touch_powder_synthesis	@destroy:ammonia,destroy:iodine		destroy:touch_powder
+named	DestroyReactions:919.URETHANE_HDI_POLYMERIZATION	destroy:urethane_hdi_polymerization	@destroy:glycerol,@destroy:hexane_diisocyanate		destroy:polyurethane
+named	DestroyReactions:925.URETHANE_TDI_POLYMERIZATION	destroy:urethane_tdi_polymerization	@destroy:glycerol,@destroy:toluene_diisocyanate		destroy:polyurethane
+named	DestroyReactions:931.VINYL_ACETATE_SYNTHESIS	destroy:vinyl_acetate_synthesis	@destroy:ethene,@destroy:acetic_acid,@destroy:oxygen	#c:dusts/palladium	@destroy:vinyl_acetate,@destroy:water
+named	DestroyReactions:940.ZINC_DISSOLUTION	destroy:zinc_dissolution	@destroy:proton,#c:dusts/zinc		@destroy:hydrogen,@destroy:zinc_ion
+named	DestroyReactions:947.ZINC_ORE_DISSOLUTION	destroy:zinc_ore_dissolution	@destroy:proton,create:crushed_raw_zinc		@destroy:hydrogen,@destroy:zinc_ion
+named	DestroyReactions:954.METHANE_CHLORINATION	destroy:methane_uv_chlorination	@destroy:methane,@destroy:chlorine		@destroy:chloromethane,@destroy:hydrochloric_acid	UV
+named	DestroyReactions:963.CHLOROMETHANE_CHLORINATION	destroy:chloromethane_uv_chlorination	@destroy:chloromethane,@destroy:chlorine		@destroy:dichloromethane,@destroy:hydrochloric_acid	UV
+named	DestroyReactions:972.DICHLOROMETHANE_CHLORINATION	destroy:dichloromethane_uv_chlorination	@destroy:dichloromethane,@destroy:chlorine		@destroy:chloroform,@destroy:hydrochloric_acid	UV
+named	DestroyReactions:981.CHLOROFORM_CHLORINATION	destroy:chloroform_uv_chlorination	@destroy:chloroform,@destroy:chlorine		@destroy:carbon_tetrachloride,@destroy:hydrochloric_acid	UV
+acid	DestroyReactions:999.acid	destroy:acetic_acid.dissociation	@destroy:acetic_acid	@destroy:water	@destroy:acetate,@destroy:proton
+acid	DestroyReactions:999.acid	destroy:acetic_acid.neutralization	@destroy:acetic_acid,@destroy:hydroxide		@destroy:acetate,@destroy:water
+acid	DestroyReactions:999.acid	destroy:acetic_acid.association	@destroy:acetate,@destroy:proton		@destroy:acetic_acid
+acid	DestroyReactions:1000.acid	destroy:ammonium.dissociation	@destroy:ammonium	@destroy:water	@destroy:ammonia,@destroy:proton
+acid	DestroyReactions:1000.acid	destroy:ammonium.neutralization	@destroy:ammonium,@destroy:hydroxide		@destroy:ammonia,@destroy:water
+acid	DestroyReactions:1000.acid	destroy:ammonium.association	@destroy:ammonia,@destroy:proton		@destroy:ammonium
+acid	DestroyReactions:1001.acid	destroy:hydrochloric_acid.dissociation	@destroy:hydrochloric_acid	@destroy:water	@destroy:chloride,@destroy:proton
+acid	DestroyReactions:1001.acid	destroy:hydrochloric_acid.neutralization	@destroy:hydrochloric_acid,@destroy:hydroxide		@destroy:chloride,@destroy:water
+acid	DestroyReactions:1001.acid	destroy:hydrochloric_acid.association	@destroy:chloride,@destroy:proton		@destroy:hydrochloric_acid
+acid	DestroyReactions:1002.acid	destroy:hydrofluoric_acid.dissociation	@destroy:hydrofluoric_acid	@destroy:water	@destroy:fluoride,@destroy:proton
+acid	DestroyReactions:1002.acid	destroy:hydrofluoric_acid.neutralization	@destroy:hydrofluoric_acid,@destroy:hydroxide		@destroy:fluoride,@destroy:water
+acid	DestroyReactions:1002.acid	destroy:hydrofluoric_acid.association	@destroy:fluoride,@destroy:proton		@destroy:hydrofluoric_acid
+acid	DestroyReactions:1003.acid	destroy:hydrogen_cyanide.dissociation	@destroy:hydrogen_cyanide	@destroy:water	@destroy:cyanide,@destroy:proton
+acid	DestroyReactions:1003.acid	destroy:hydrogen_cyanide.neutralization	@destroy:hydrogen_cyanide,@destroy:hydroxide		@destroy:cyanide,@destroy:water
+acid	DestroyReactions:1003.acid	destroy:hydrogen_cyanide.association	@destroy:cyanide,@destroy:proton		@destroy:hydrogen_cyanide
+acid	DestroyReactions:1004.acid	destroy:hydrogen_iodide.dissociation	@destroy:hydrogen_iodide	@destroy:water	@destroy:iodide,@destroy:proton
+acid	DestroyReactions:1004.acid	destroy:hydrogen_iodide.neutralization	@destroy:hydrogen_iodide,@destroy:hydroxide		@destroy:iodide,@destroy:water
+acid	DestroyReactions:1004.acid	destroy:hydrogen_iodide.association	@destroy:iodide,@destroy:proton		@destroy:hydrogen_iodide
+acid	DestroyReactions:1005.acid	destroy:hydrogensulfate.dissociation	@destroy:hydrogensulfate	@destroy:water	@destroy:sulfate,@destroy:proton
+acid	DestroyReactions:1005.acid	destroy:hydrogensulfate.neutralization	@destroy:hydrogensulfate,@destroy:hydroxide		@destroy:sulfate,@destroy:water
+acid	DestroyReactions:1005.acid	destroy:hydrogensulfate.association	@destroy:sulfate,@destroy:proton		@destroy:hydrogensulfate
+acid	DestroyReactions:1006.acid	destroy:hypochlorous_acid.dissociation	@destroy:hypochlorous_acid	@destroy:water	@destroy:hypochlorite,@destroy:proton
+acid	DestroyReactions:1006.acid	destroy:hypochlorous_acid.neutralization	@destroy:hypochlorous_acid,@destroy:hydroxide		@destroy:hypochlorite,@destroy:water
+acid	DestroyReactions:1006.acid	destroy:hypochlorous_acid.association	@destroy:hypochlorite,@destroy:proton		@destroy:hypochlorous_acid
+acid	DestroyReactions:1007.acid	destroy:nitric_acid.dissociation	@destroy:nitric_acid	@destroy:water	@destroy:nitrate,@destroy:proton
+acid	DestroyReactions:1007.acid	destroy:nitric_acid.neutralization	@destroy:nitric_acid,@destroy:hydroxide		@destroy:nitrate,@destroy:water
+acid	DestroyReactions:1007.acid	destroy:nitric_acid.association	@destroy:nitrate,@destroy:proton		@destroy:nitric_acid
+acid	DestroyReactions:1008.acid	destroy:sulfuric_acid.dissociation	@destroy:sulfuric_acid	@destroy:water	@destroy:hydrogensulfate,@destroy:proton
+acid	DestroyReactions:1008.acid	destroy:sulfuric_acid.neutralization	@destroy:sulfuric_acid,@destroy:hydroxide		@destroy:hydrogensulfate,@destroy:water
+acid	DestroyReactions:1008.acid	destroy:sulfuric_acid.association	@destroy:hydrogensulfate,@destroy:proton		@destroy:sulfuric_acid
+overlay	tfc-plans-tcegd3kspq62oHuM3YmF.zip	ee_extras:pet_overall_synthesis	@destroy:paraxylene,@destroy:ethene,@destroy:oxygen		@destroy:water,destroy:polyethene_terephthalate
+overlay	tfc-plans-o7S7tKNgJ18FBdlQBumG.zip	tfc_plans:ostwald_process_nickel	@destroy:ammonia,@destroy:oxygen	#c:dusts/nickel	@destroy:nitric_acid,@destroy:water
+generic-rule	DestroyGenericReactions:37.AcylChlorideEsterification	ACYL_CHLORIDE_ESTERIFICATION				generated
+generic-rule	DestroyGenericReactions:38.AcylChlorideFormation	ACYL_CHLORIDE_FORMATION				generated
+generic-rule	DestroyGenericReactions:39.AcylChlorideHydrolysis	ACYL_CHLORIDE_HYDROLYSIS				generated
+generic-rule	DestroyGenericReactions:40.AlcoholDehydration	ALCOHOL_DEHYDRATION				generated
+generic-example	DestroyGenericReactions:41.AlcoholOxidation	ALCOHOL_OXIDATION	@destroy:isopropanol,@destroy:dichromate,@destroy:proton		@destroy:acetone,@destroy:chromium_iii,@destroy:water	runtime?
+generic-rule	DestroyGenericReactions:42.AldehydeOxidation	ALDEHYDE_OXIDATION				generated
+generic-rule	DestroyGenericReactions:43.ElectrophilicChlorination	ALKENE_CHLORINATION				generated
+generic-rule	DestroyGenericReactions:44.ElectrophilicChlorohydrination	ALKENE_CHLOROHYDRINATION				generated
+generic-example	DestroyGenericReactions:45.SaturatedCarbonHydrolysis	ALKENE_HYDROLYSIS	@destroy:propene,@destroy:water	@destroy:proton	@destroy:isopropanol	runtime?
+generic-rule	DestroyGenericReactions:46.BoraneElectrophilicHydroboration	ALKENE_HYDROBORATION_WITH_BORANE				generated
+generic-rule	DestroyGenericReactions:47.ElectrophilicHydrochlorination	ALKENE_HYDROCHLORINATION				generated
+generic-rule	DestroyGenericReactions:48.SaturatedCarbonHydrogenation	ALKENE_HYDROGENATION				generated
+generic-rule	DestroyGenericReactions:49.ElectrophilicHydroiodination	ALKENE_HYDROIODINATION				generated
+generic-rule	DestroyGenericReactions:50.ElectrophilicIodination	ALKENE_IODINATION				generated
+generic-rule	DestroyGenericReactions:51.AlkoxideProtonation	ALKOXIDE_PROTONATION				generated
+generic-rule	DestroyGenericReactions:52.ElectrophilicChlorination	ALKYNE_CHLORINATION				generated
+generic-rule	DestroyGenericReactions:53.ElectrophilicChlorohydrination	ALKYNE_CHLOROHYDRINATION				generated
+generic-rule	DestroyGenericReactions:54.SaturatedCarbonHydrolysis	ALKYNE_HYDROLYSIS				generated
+generic-rule	DestroyGenericReactions:55.BoraneElectrophilicHydroboration	ALKYNE_HYDROBORATION_WITH_BORANE				generated
+generic-example	DestroyGenericReactions:56.ElectrophilicHydrochlorination	ALKYNE_HYDROCHLORINATION	@destroy:acetylene,@destroy:hydrochloric_acid		@destroy:chloroethene	runtime?
+generic-rule	DestroyGenericReactions:57.SaturatedCarbonHydrogenation	ALKYNE_HYDROGENATION				generated
+generic-rule	DestroyGenericReactions:58.ElectrophilicHydroiodination	ALKYNE_HYDROIODINATION				generated
+generic-rule	DestroyGenericReactions:59.ElectrophilicIodination	ALKYNE_IODINATION				generated
+generic-rule	DestroyGenericReactions:60.AmideHydrolysis	AMIDE_HYDROLYSIS				generated
+generic-rule	DestroyGenericReactions:61.AminePhosgenation	AMINE_PHOSGENATION				generated
+generic-rule	DestroyGenericReactions:62.BoraneOxidation	BORANE_OXIDATION				generated
+generic-rule	DestroyGenericReactions:63.BorateEsterHydrolysis	BORATE_ESTER_HYDROLYSIS				generated
+generic-rule	DestroyGenericReactions:64.CyanamideAddition	CYANAMIDE_ADDITION				generated
+generic-rule	DestroyGenericReactions:65.CarboxylicAcidEsterification	CARBOXYLIC_ACID_ESTERIFICATION				generated
+generic-example	DestroyGenericReactions:66.CyanideNucleophilicAddition	CYANIDE_NUCLEOPHILIC_ADDITION	@destroy:acetone,@destroy:hydrogen_cyanide	@destroy:cyanide,@destroy:proton	@destroy:acetone_cyanohydrin	runtime?
+generic-rule	DestroyGenericReactions:67.HalideAmineSubstitution	HALIDE_AMINE_SUBSTITUION				generated
+generic-rule	DestroyGenericReactions:68.HalideAmmoniaSubstitution	HALIDE_AMMONIA_SUBSTITUTION				generated
+generic-example	DestroyGenericReactions:69.HalideCyanideSubstitution	HALIDE_CYANIDE_SUBSTITUTION	@destroy:chloroethene,@destroy:cyanide		@destroy:acrylonitrile,@destroy:chloride	runtime?
+generic-rule	DestroyGenericReactions:70.HalideHydroxideSubstitution	HALIDE_HYDROXIDE_SUBSTITUTION				generated
+generic-rule	DestroyGenericReactions:71.IsocyanateHydrolysis	ISOCYANATE_HYDROLYSIS				generated
+generic-rule	DestroyGenericReactions:72.NitrileHydrogenation	NITRILE_HYDROGENATION				generated
+generic-rule	DestroyGenericReactions:73.NitrileHydrolysis	NITRILE_HYDROLYSIS				generated
+generic-rule	DestroyGenericReactions:74.NitroHydrogenation	NITRO_HYDROGENATION				generated
+generic-rule	DestroyGenericReactions:75.ThionylChlorideSubstitution	THIONYL_CHLORIDE_SUBSTITUTION				generated
+generic-rule	DestroyGenericReactions:76.WolffKishnerReduction	WOLFF_KISHNER_REDUCTION				generated
+world	PumpjackBlockEntity + ChunkCrudeOil	pumpjack	~oil_chunk	destroy:pumpjack	destroy:crude_oil	finite
+world	VatControllerBlockEntity + MixtureFluid.airMixture	vent	~air	destroy:vat_controller	@destroy:nitrogen,@destroy:oxygen	same-mixture
+world	BlockTapping	tree_tap_stripped_jungle_log		destroy:tree_tap,minecraft:stripped_jungle_log	@destroy:isoprene	world?
+world	BlockTapping	tree_tap_stripped_jungle_wood		destroy:tree_tap,minecraft:stripped_jungle_wood	@destroy:isoprene	world?

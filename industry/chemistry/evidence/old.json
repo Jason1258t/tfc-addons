@@ -1,0 +1,14 @@
+{
+  "kind": "server",
+  "snapshot": "20261117-180033-6dff",
+  "note": "#1211 M13 установленная версия, контроль обхода и сохранение стендового мира",
+  "saveWorld": true,
+  "commands": [
+    "forceload add 30 10",
+    "sleep 2",
+    "setblock 30 -60 10 destroy_extras:metallurgical_processor{Input:{Fluid:{id:\"destroy:mixture\",amount:250,components:{\"destroy:mixture\":{TranslationKey:\"destroy_extras.fluid.recovered_sodium_hydroxide\",Contents:[{Molecule:\"destroy:sodium_ion\",Concentration:1},{Molecule:\"destroy:hydroxide\",Concentration:1},{Molecule:\"destroy:water\",Concentration:4}]}}}}}",
+    "sleep 3",
+    "data get block 30 -60 10",
+    "datapack list enabled"
+  ]
+}

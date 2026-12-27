@@ -1,0 +1,37 @@
+layer	id	title	deps	items	checks
+all	192A6070F2E7B0AA	Химия: смеси, а не рецепты	quest:3216401F1B6C669A		1CE74C2EAC16777E Прочтите и нажмите «Подтвердить»
+all	1A78AA6B20803882	Лабораторные очки	quest:192A6070F2E7B0AA	destroy:laboratory_goggles	0A08D6CFEDA00C9F destroy:laboratory_goggles ×1
+all	05AC4D5D1D9A8A61	Средства защиты	quest:192A6070F2E7B0AA	destroy:gas_mask	46EE1F30EE2FE4A4 destroy:gas_mask ×1
+all	7ED01637134E07A3	Нержавеющая сталь	quest:192A6070F2E7B0AA	firmalife:metal/ingot/stainless_steel	5F177B1346305C28 firmalife:metal/ingot/stainless_steel ×1
+all	7BCC2E04448D62D5	Листы нержавейки	quest:7ED01637134E07A3	firmalife:metal/sheet/stainless_steel	3F2F32A6DA0E2AB9 firmalife:metal/sheet/stainless_steel ×6
+all	15F8855974B9F275	Сетка	quest:192A6070F2E7B0AA	destroy:mesh	280900D4A512D8FE destroy:mesh ×1
+all	60690E6DA85809DA	Кремнезём	quest:192A6070F2E7B0AA	destroy:silica	27BEA60839134B29 destroy:silica ×1
+all	2BC62D7090E6E1BA	Цеолит	quest:60690E6DA85809DA	destroy:zeolite	2240CE50BB85F1F7 destroy:zeolite ×1
+all	0026E39819305828	Газовый фильтр	quest:7BCC2E04448D62D5,quest:15F8855974B9F275,quest:2BC62D7090E6E1BA	destroy:gas_filter	657D2219E5527314 destroy:gas_filter ×1
+all	22FDCBC4C348E286	Контроллер чана	quest:0026E39819305828	destroy:vat_controller	049356D43B926FF0 destroy:vat_controller ×1
+all	5C6553F4E8AB5661	Первый чан	quest:22FDCBC4C348E286		55BAC9795D100EC5 Чан собран
+all	4C75794921A96F6E	Центрифуга	quest:192A6070F2E7B0AA	destroy:centrifuge	5AC092705B81960C destroy:centrifuge ×1
+all	1280C6122F0F0133	Масла и сливки	quest:4C75794921A96F6E		0F7A87C19B1CFCE4 Получено масло или сливки
+all	702737A8CA8937AE	Мембранный электролизёр	quest:5C6553F4E8AB5661	destroy_extras:membrane_electrolyzer	705C35631616F770 destroy_extras:membrane_electrolyzer ×1
+all	149676887874B2C5	Ионообменная мембрана	quest:702737A8CA8937AE	destroy_extras:membrane	6C3AFF16A010A367 destroy_extras:membrane ×1
+all	1B765AD113643299	Водород, хлор и щёлочь	quest:149676887874B2C5		5643A8BEDB007392 Получены H₂, Cl₂ и NaOH
+all	3F2B5EDE36EC1393	Соляная кислота	quest:1B765AD113643299		00AB2888DB83E5DF В чане получена соляная кислота
+all	7FDD89B50EF38001	Раствор для травления	quest:3F2B5EDE36EC1393		29FB8B54B44B0D94 Раствор для травления готов
+all	5C386F70C0C66B4D	Травильная ванна	quest:5C6553F4E8AB5661	destroy_extras:etching_bath	0570B24A7F92F0B0 destroy_extras:etching_bath ×1
+all	2B1A29F49B2EB7A3	Заготовка и трафарет L1	quest:5C386F70C0C66B4D	ee_extras:l1_board_blank,ee_extras:l1_mask	0BF2A3C5343A183A ee_extras:l1_board_blank ×1 · 107D98C4FA30912C ee_extras:l1_mask ×1
+all	4495B1AC212FA7B6	Плата L1	quest:7FDD89B50EF38001,quest:2B1A29F49B2EB7A3	ee_extras:l1_board	5C3B67003142A8D3 ee_extras:l1_board ×1
+all	6C2291771CC477D7	Воздух из отдушины	quest:5C6553F4E8AB5661		3493ABFDDCF4F95F Сделана отдушина
+all	124512594525976C	Серная кислота	quest:6C2291771CC477D7	destroy_extras:platinum_dust	3143ECFF488ADB50 destroy_extras:platinum_dust ×1 · 35655ADD074EAC2B В чане получена серная кислота
+all	17289E2786B330E8	Аммиак и азотная кислота	quest:6C2291771CC477D7,quest:1B765AD113643299	#c:dusts/nickel	2D57DC755490EF60 #c:dusts/nickel ×1 · 39C34396E382C3C8 В чане получена азотная кислота
+all	57922E2D6D0ABA4C	Перегонная колонна	quest:5C6553F4E8AB5661	destroy:bubble_cap	18336D90F53281CA destroy:bubble_cap ×6
+all	3BD92DA937B3ACE0	Пластик	quest:57922E2D6D0ABA4C		0DE96485B9073E81 Любой пластик
+all	20B2459194946549	Синтетическая резина	quest:3BD92DA937B3ACE0	destroy:polystyrene_butadiene	2B8983E2EDF3327E destroy:polystyrene_butadiene ×1
+all	6DFACD314074C676	Газовые трубки и вентиль	quest:702737A8CA8937AE	destroy_extras:gas_pipe,destroy_extras:gas_valve	6E400F8B0BDEE41F destroy_extras:gas_pipe ×3 · 432DD053292397FD destroy_extras:gas_valve ×1
+all	7630511D45BAA441	Два газовых бака	quest:6DFACD314074C676	destroy_extras:gas_tank_controller_compact	790A5B8AC15BEE2B destroy_extras:gas_tank_controller_compact ×2
+all	7F2AF7CE42320A3E	Развести и проверить газовые линии	quest:7630511D45BAA441,quest:1B765AD113643299		6BB8156AF7697AC8 Водород и хлор идут в разные баки · 29353DA37F9713FB Проверено перекрытие потока
+all	1E53419647A94C6B	Узел заправки и баллон	quest:7F2AF7CE42320A3E	destroy_extras:gas_filling_station,destroy_extras:gas_cylinder_steel	7975DA437080DFDF destroy_extras:gas_filling_station ×1 · 2CA90266BACDA20C destroy_extras:gas_cylinder_steel ×1
+all	66E6F7E0097B4E61	Доставить газ	quest:1E53419647A94C6B		4867EB30A376DFEA Приёмник получил газ из баллона
+candidate	0B6CC1AA118E2838	Боксит в работу	quest:1B765AD113643299	destroy_extras:metallurgical_processor,tfc_ie_addon:powder/bauxite	202A086B71B1CCAC destroy_extras:metallurgical_processor ×1 · 77FDD42DE472221C tfc_ie_addon:powder/bauxite ×1
+candidate	194D96F3461B72AE	Оставьте затравку	quest:0B6CC1AA118E2838	destroy_extras:aluminum_hydroxide	7D09E452BCBE5E9A destroy_extras:aluminum_hydroxide ×1
+candidate	23589F622D085354	Куда девать шлам	quest:194D96F3461B72AE	destroy_extras:iron_residue,destroy_extras:stabilized_tailings	28659B8BF01ADC3E destroy_extras:iron_residue ×1 · 671AE6325E1A58C1 destroy_extras:stabilized_tailings ×1
+candidate	0F0335BD958D1F51	Алюминий для цеха	quest:194D96F3461B72AE	destroy_extras:alumina,immersiveengineering:ingot_aluminum	233FB2A37F331E8A destroy_extras:alumina ×1 · 05D85F9E4A302969 immersiveengineering:ingot_aluminum ×1

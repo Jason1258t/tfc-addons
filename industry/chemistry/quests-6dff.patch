@@ -1,0 +1,103 @@
+diff --git a/config/ftbquests/quests/chapters/chemistry.snbt b/config/ftbquests/quests/chapters/chemistry.snbt
+index 002b19d80088c3ac926d4a82cabeb74737f33e56..035389eccc516a906b0cdced71c5fdc057515720 100644
+--- a/config/ftbquests/quests/chapters/chemistry.snbt
++++ b/config/ftbquests/quests/chapters/chemistry.snbt
+@@ -560,0 +561,73 @@
++		{
++			dependencies: ["1B765AD113643299"]
++			id: "0B6CC1AA118E2838"
++			optional: true
++			rewards: [ ]
++			tasks: [
++				{
++					id: "202A086B71B1CCAC"
++					item: { count: 1, id: "destroy_extras:metallurgical_processor" }
++					type: "item"
++				}
++				{
++					id: "77FDD42DE472221C"
++					item: { count: 1, id: "tfc_ie_addon:powder/bauxite" }
++					type: "item"
++				}
++			]
++			x: 12.0d
++			y: -4.5d
++		}
++		{
++			dependencies: ["0B6CC1AA118E2838"]
++			id: "194D96F3461B72AE"
++			optional: true
++			rewards: [ ]
++			tasks: [{
++				id: "7D09E452BCBE5E9A"
++				item: { count: 1, id: "destroy_extras:aluminum_hydroxide" }
++				type: "item"
++			}]
++			x: 13.5d
++			y: -4.5d
++		}
++		{
++			dependencies: ["194D96F3461B72AE"]
++			id: "23589F622D085354"
++			optional: true
++			rewards: [ ]
++			tasks: [
++				{
++					id: "28659B8BF01ADC3E"
++					item: { count: 1, id: "destroy_extras:iron_residue" }
++					type: "item"
++				}
++				{
++					id: "671AE6325E1A58C1"
++					item: { count: 1, id: "destroy_extras:stabilized_tailings" }
++					type: "item"
++				}
++			]
++			x: 13.5d
++			y: -6.0d
++		}
++		{
++			dependencies: ["194D96F3461B72AE"]
++			id: "0F0335BD958D1F51"
++			optional: true
++			rewards: [ ]
++			tasks: [
++				{
++					id: "233FB2A37F331E8A"
++					item: { count: 1, id: "destroy_extras:alumina" }
++					type: "item"
++				}
++				{
++					id: "05D85F9E4A302969"
++					item: { count: 1, id: "immersiveengineering:ingot_aluminum" }
++					type: "item"
++				}
++			]
++			x: 15.0d
++			y: -4.5d
++		}
+diff --git a/config/ftbquests/quests/lang/ru_ru.snbt b/config/ftbquests/quests/lang/ru_ru.snbt
+index d075f4ec4747526eb13adb20281ff41a9cf8670a..8dffa5b375b0469295afe6ea224d5610a2f92cc8 100644
+--- a/config/ftbquests/quests/lang/ru_ru.snbt
++++ b/config/ftbquests/quests/lang/ru_ru.snbt
+@@ -5158,0 +5159,20 @@
++	quest.0B6CC1AA118E2838.title: "Боксит в работу"
++	quest.0B6CC1AA118E2838.quest_desc: [
++		"Соберите металлургический процессор. В JEI или EMI откройте его рецепты. Порошок из боксита можно получить на жернове."
++		"Подайте порошок и 250 мБ щёлочи из электролизёра. При 240 В процессор выдаст красный шлам и 250 мБ алюминатного раствора. Отведите оба продукта."
++	]
++	quest.194D96F3461B72AE.title: "Оставьте затравку"
++	quest.194D96F3461B72AE.quest_desc: [
++		"Подайте алюминатный раствор в свободный процессор при 240 В. Первый гидроксид можно сохранить в третьем слоте. С ним следующая партия займёт 200 тиков вместо 400."
++		"Отведите возвратный раствор к бокситу. Из него самого осадок уже не получится."
++	]
++	quest.23589F622D085354.title: "Куда девать шлам"
++	quest.23589F622D085354.quest_desc: [
++		"Промойте красный шлам водой при 240 В. Вернутся ещё 25 мБ щёлочи. Железный остаток вместе с известью даст стабилизированные хвосты для кирпича."
++		"Если вода далеко, стабилизируйте шлам сразу. Второго выхода металла из него нет."
++	]
++	quest.0F0335BD958D1F51.title: "Алюминий для цеха"
++	quest.0F0335BD958D1F51.quest_desc: [
++		"При 600 В переработайте гидроксид в глинозём. Для следующего шага нужны глинозём, коксовая пыль IE или порошок коксового угля TFC и криолит в третьем слоте."
++		"Освободите второй выход для газа. За 20 партий по 5 мБ наберётся 100 мБ для формы слитка TFC. Криолит останется в процессоре."
++	]

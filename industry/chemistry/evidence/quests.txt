@@ -1,0 +1,4 @@
+20261227-185546-8de3
+[27Dec2026 18:58:17.037] [Server thread/INFO] [FTB Quests/]: Loaded 4 chapter groups, 37 chapters, 788 quests, 3 reward tables
+20261227-190152-751f
+[27Dec2026 19:04:52.700] [Server thread/INFO] [FTB Quests/]: Loaded 4 chapter groups, 37 chapters, 792 quests, 3 reward tables
