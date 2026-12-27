@@ -49,7 +49,9 @@ public final class SettlementPayrollSelfTest {
   broken=saved.copy();broken.getList("Books",Tag.TAG_COMPOUND).getCompound(0).putLong("Floor",99);malformed(broken);
   broken=saved.copy();var many=new ListTag();for(int i=0;i<=SettlementPayroll.MAX_ACCOUNTS;i++)many.add(saved.getList("Accounts",Tag.TAG_COMPOUND).getCompound(0).copy());broken.put("Accounts",many);malformed(broken);
   broken=saved.copy();var twice=new ListTag();twice.add(saved.getList("Accounts",Tag.TAG_COMPOUND).getCompound(1).copy());twice.add(saved.getList("Accounts",Tag.TAG_COMPOUND).getCompound(1).copy());broken.put("Accounts",twice);malformed(broken);
-  check(SettlementPayroll.load(new CompoundTag(),null).accounts(core).isEmpty(),"empty ledger is valid");
+  malformed(new CompoundTag()); // a present file without lists must not be interpreted as a fresh book
+  var empty=SettlementPayroll.load(new SettlementPayroll().save(new CompoundTag(),null),null);
+  check(!empty.quarantined()&&empty.accounts(core).isEmpty(),"empty ledger with both lists is valid");
   var limits=new SettlementPayroll();for(int i=0;i<SettlementPayroll.MAX_CLOSED_PER_TOWN+3;i++){UUID id=UUID.randomUUID();limits.open(other,id,1);limits.reason(other,id,DIED);limits.release(other,Set.of());}
   var history=new ArrayList<>(limits.accounts(other));check(history.size()==SettlementPayroll.MAX_CLOSED_PER_TOWN&&history.stream().allMatch(x->x.status()==CLOSED&&x.reason()==DIED)&&limits.writtenOff(other)==0,"closed history is bounded and keeps the reason");
   var dismissed=new SettlementPayroll();UUID x=UUID.randomUUID(),y=UUID.randomUUID(),z=UUID.randomUUID();dismissed.open(core,x,1);dismissed.open(core,y,1);dismissed.open(core,z,1);dismissed.reason(core,x,DISMISSED);dismissed.reason(core,y,DIED);dismissed.reason(core,x,DIED);dismissed.release(core,Set.of());

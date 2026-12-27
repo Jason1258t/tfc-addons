@@ -1,0 +1,9 @@
+[00:40:15] [Server thread/ERROR] [minecraft/DimensionDataStorage]: Error loading saved data: frontier_settlement_roster
+java.io.EOFException: Unexpected end of ZLIB input stream
+[00:40:15] [Server thread/WARN] [frontier/]: SettlementRoster locked: java.io.IOException: Cannot read ./world/./data/frontier_settlement_roster.dat
+[00:40:20] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:40:20] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+[00:40:20] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+C1 DAMAGED PASS original 23 bytes unchanged after save-all flush and stop
+7ac631f0df05793f60802718d6b70e23335f020aa3fba1649473b8c7853d6be5  -
+7ac631f0df05793f60802718d6b70e23335f020aa3fba1649473b8c7853d6be5  build/c1/damaged-map/world/data/frontier_settlement_roster.dat

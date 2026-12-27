@@ -17,10 +17,14 @@ public final class PayrollReceipts {
     private PayrollReceipts(){}
     private static @Nullable LevelChunk chunk(ServerLevel level,BlockPos pos){return level.hasChunkAt(pos)?level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4):null;}
     /** Only an already loaded chunk; null means unknown, never loaded on demand. */
-    public static @Nullable CompoundTag read(ServerLevel level,BlockPos pos){LevelChunk chunk=chunk(level,pos);CompoundTag tag=chunk==null?null:chunk.getExistingDataOrNull(RECEIPT.get());return tag==null||tag.isEmpty()?null:tag.copy();}
+    public static @Nullable CompoundTag read(ServerLevel level,BlockPos pos){LevelChunk chunk=chunk(level,pos);CompoundTag tag=chunk==null?null:chunk.getExistingDataOrNull(RECEIPT.get());if(tag!=null)SettlementData.checkSchema(tag);return tag==null||tag.isEmpty()?null:tag.copy();}
     public static void write(ServerLevel level,BlockPos pos,long core,CompoundTag tag){
         LevelChunk chunk=chunk(level,pos);if(chunk==null)throw new IllegalStateException("treasury chunk not loaded");
-        var updated=TreasuryReceipts.replace(chunk.getExistingDataOrNull(RECEIPT.get()),core,tag);
+        var current=chunk.getExistingDataOrNull(RECEIPT.get());
+        if(current!=null)SettlementData.checkSchema(current);
+        if(!tag.isEmpty()&&SettlementPayroll.readSnapshot(tag).core()!=core)
+            throw new IllegalArgumentException("wrong treasury anchor");
+        var updated=TreasuryReceipts.replace(current,core,tag);
         chunk.setData(RECEIPT.get(),updated);chunk.setUnsaved(true);
     }
 }
