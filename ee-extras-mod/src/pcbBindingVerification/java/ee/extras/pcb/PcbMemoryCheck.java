@@ -151,6 +151,16 @@ public final class PcbMemoryCheck {
             rejected(dev, code("kbd.pressed = 1", "halt()"), 1, "kbd.pressed");
             rejected(dev, code("btn.value = 1000", "halt()"), 1, "btn.value");
         });
+        ok("L3 sensor fixture compiles physical CPU bindings and read-only access", () -> {
+            var compiled = PcbWiring.compileAll(ee.extras.devtest.PcbMemoryFixture.sensorTopology());
+            check(compiled.error() == null, "compile " + compiled.error());
+            var dev = PcbChecks.device(PcbChecks.tag(compiled, 2));
+            var contract = dev.cpuBus(CPU).contract();
+            for (String name : List.of("temp", "light", "rpm")) {
+                check(contract.hasModule(name), "missing binding " + name);
+                rejected(dev, code(name + ".value = 1000", "halt()"), 1, name + ".value");
+            }
+        });
         displays();
         persistence();
         legacy();

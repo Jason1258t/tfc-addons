@@ -3288,6 +3288,31 @@
         }
       ]
     },
+    "pcb-memory-input-live": {
+      "note": "#1200: клавиатура и кнопка через настоящие тики CPU; число и строковый литерал печатаются раздельно",
+      "classes": ["ee.extras.devtest.PcbMemoryLive", "ee.extras.devtest.PcbMemoryFixture"],
+      "steps": [{
+        "name": "inputs", "kind": "server", "levelType": "minecraft:flat", "timeout": 600,
+        "cmd": ["forceload add 16 16 32 32", "pcbmemory input-build", "sleep 3", "pcbmemory input-press", "sleep 3",
+                "pcbmemory input-pressed-check", "pcbmemory input-release", "sleep 3", "pcbmemory input-release-check"],
+        "failFast": true,
+        "expect": ["MEM_L3_INPUT_PLACED", "MEM_L3_INPUT_PRESSED code=16 pressed=1 btn=1000 other=0 display=AB01XY1", "MEM_L3_INPUT_PASS released=0,0,0,0"]
+      }]
+    },
+    "pcb-memory-sensor-live": {
+      "note": "#1200: настоящие L3 температура/свет/оборот на именованных входах VM, прямое независимое измерение",
+      "classes": ["ee.extras.devtest.PcbMemoryLive", "ee.extras.devtest.PcbMemoryFixture"],
+      "steps": [{
+        "name": "sensors", "kind": "server", "levelType": "minecraft:flat", "timeout": 600,
+        "cmd": ["forceload add 16 16 32 32", "pcbmemory sensor-build", "sleep 3",
+                "pcbmemory sensor-cold-dark", "sleep 3", "pcbmemory sensor-read", "sleep 1", "pcbmemory sensor-check-cold",
+                "pcbmemory sensor-hot-bright", "sleep 3", "pcbmemory sensor-read", "sleep 1", "pcbmemory sensor-check-hot",
+                "pcbmemory sensor-forward", "sleep 3", "pcbmemory sensor-read", "sleep 1", "pcbmemory sensor-check-forward",
+                "pcbmemory sensor-reverse", "sleep 3", "pcbmemory sensor-read", "sleep 1", "pcbmemory sensor-check-reverse"],
+        "failFast": true,
+        "expect": ["MEM_L3_SENSOR_PLACED", "MEM_L3_SENSOR_HEAT_LIGHT cold-dark", "MEM_L3_SENSOR_HEAT_LIGHT hot-bright", "MEM_L3_SENSOR_ROTATION rpm=128.0", "MEM_L3_SENSOR_ROTATION rpm=-128.0"]
+      }]
+    },
     "pcb-cc-port": {
       "note": "порт платы CC: Tweaked: подключение к плате, peripheral.find, чтение/запись шинных регистров",
       "steps": [

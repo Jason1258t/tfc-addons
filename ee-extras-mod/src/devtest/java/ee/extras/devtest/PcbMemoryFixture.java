@@ -82,6 +82,19 @@ public final class PcbMemoryFixture {
                 new Module(INPUT_DISPLAY2, Kind.L3_DISPLAY, "d2", new String[] {"bus", "free", "free"})), 7);
     }
 
+    /** Три L3 сенсора на одной именованной шине, физический клок и ОЗУ для результата VM. */
+    public static CompoundTag sensorTopology() {
+        return topology(List.of(
+                new Module(CPU, Kind.L3_CPU, "cpu", new String[] {"bus", "free", "free", "free", "free", "free", "free"}),
+                new Module(CLOCK, Kind.CLOCK, "", new String[] {"plus", "free", "plus", "minus"}),
+                new Module(RAM1, Kind.L3_RAM, "ram1", new String[] {"bus", "plus", "minus"}),
+                new Module(RAM2, Kind.L3_TEMPERATURE_SENSOR, "temp", new String[] {"bus", "plus", "minus"}),
+                new Module(NVRAM1, Kind.L3_LIGHT_SENSOR, "light", new String[] {"bus", "plus", "minus"}),
+                new Module(NVRAM2, Kind.L3_ROTATION_SENSOR, "rpm", new String[] {"bus", "plus", "minus"}),
+                new Module(DISPLAY1, Kind.L3_DISPLAY, "d1", new String[] {"bus", "free", "free"}),
+                new Module(DISPLAY2, Kind.L3_DISPLAY, "d2", new String[] {"bus", "free", "free"})), 7);
+    }
+
     private static CompoundTag topology(List<Module> modules, int busSize) {
         CompoundTag tag = PcbTopology.create(3);
         Set<Integer> bodies = new HashSet<>();

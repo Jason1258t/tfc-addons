@@ -243,6 +243,16 @@ public final class PcbMemoryLive {
                 new Sub("input-pressed-check", PcbMemoryLive::inputPressedCheck),
                 new Sub("input-release", PcbMemoryLive::inputRelease),
                 new Sub("input-release-check", PcbMemoryLive::inputReleaseCheck),
+                new Sub("sensor-build", s -> buildBoard(s, PcbMemoryFixture.sensorTopology(), 1, "MEM_L3_SENSOR_PLACED")),
+                new Sub("sensor-cold-dark", s -> sensorHeatLight(s, 20, false)),
+                new Sub("sensor-hot-bright", s -> sensorHeatLight(s, 100, true)),
+                new Sub("sensor-forward", s -> sensorRotation(s, 128)),
+                new Sub("sensor-reverse", s -> sensorRotation(s, -128)),
+                new Sub("sensor-read", s -> { install(device(s.getLevel()), SENSOR_READ); return "MEM_L3_SENSOR_READ"; }),
+                new Sub("sensor-check-cold", s -> sensorHeatLightCheck(s, false)),
+                new Sub("sensor-check-hot", s -> sensorHeatLightCheck(s, true)),
+                new Sub("sensor-check-forward", s -> sensorRotationCheck(s, 128)),
+                new Sub("sensor-check-reverse", s -> sensorRotationCheck(s, -128)),
                 new Sub("sentinels", s -> { install(device(s.getLevel()), SENTINELS); return "MEM_L3_SENTINELS_STARTED"; }),
                 new Sub("sentinels-check", PcbMemoryLive::sentinelsCheck),
                 new Sub("display", s -> { install(device(s.getLevel()), DISPLAY); return "MEM_L3_DISPLAY_STARTED"; }),
@@ -382,6 +392,68 @@ public final class PcbMemoryLive {
         halted(dev, "программа отпускания кнопки");
         for (int i = 0; i < 4; i++) check(word(dev, "ram1", i) == 0, "не сброшен вход " + i);
         return "MEM_L3_INPUT_PASS released=0,0,0,0";
+    }
+
+    private static final String SENSOR_READ = """
+            ram1[0] = temp.value
+            ram1[1] = light.value
+            ram1[2] = rpm.value
+            halt()
+            """;
+
+    private static String sensorHeatLight(CommandSourceStack s, float temperature, boolean bright) {
+        PcbBridgeTest.BOARD = BOARD;
+        PcbSensorTest.light(s, bright);
+        // Ограждение света из принятой L2-фикстуры заменяет соседние блоки. Вернуть красный камень платы.
+        for (var p : new BlockPos[] {BOARD.north(), BOARD.south(), BOARD.west(), BOARD.east()})
+            DevTest.place(s.getLevel(), p, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        PcbSensorTest.heat(s, temperature);
+        return "MEM_L3_SENSOR_STIMULUS temperature=" + temperature + " bright=" + bright;
+    }
+
+    private static String sensorRotation(CommandSourceStack s, int speed) {
+        PcbBridgeTest.BOARD = BOARD;
+        PcbRotationTest.speed(s, speed);
+        return "MEM_L3_SENSOR_STIMULUS rpm=" + speed;
+    }
+
+    private static CompoundTag sensorMeasurement(PcbCircuitDevice dev, String name) {
+        CompoundTag tag = new CompoundTag();
+        dev.write(tag);
+        return tag.getCompound("Sensors").getCompound(Integer.toString(part(dev, name)));
+    }
+
+    private static void sensorValue(PcbCircuitDevice dev, String name, int cell, double actual, double fraction, double tolerance, String source) {
+        var m = sensorMeasurement(dev, name);
+        check(m.getBoolean("Powered") && source.equals(m.getString("Source")), "датчик " + name + ": " + m);
+        check(Math.abs(m.getDouble("Reading") - actual) <= tolerance, "датчик " + name + ": " + m + " direct=" + actual);
+        int expected = (int) Math.clamp(fraction * 1000, 0, 1000);
+        int value = word(dev, "ram1", cell);
+        check(Math.abs(value - expected) <= (name.equals("temp") ? 16 : 1), "CPU " + name + "=" + value + " independent=" + expected);
+        check(Math.abs(value - m.getDouble("Fraction") * 1000) <= (name.equals("temp") ? 16 : 1), "CPU not sensor " + name + "=" + value + " " + m);
+    }
+
+    private static String sensorHeatLightCheck(CommandSourceStack s, boolean hot) {
+        var level = s.getLevel(); var dev = device(level);
+        halted(dev, "программа датчиков");
+        var heat = level.getCapability(net.dries007.tfc.common.capabilities.BlockCapabilities.HEAT, BOARD.below(), net.minecraft.core.Direction.UP);
+        check(heat != null, "нет физического теплоносителя TFC");
+        double t = heat.getTemperature(), light = level.getMaxLocalRawBrightness(BOARD.above());
+        check(hot ? t > 85 && light >= 12 : t < 30 && light <= 1, "нет физического контраста t=" + t + " light=" + light);
+        sensorValue(dev, "temp", 0, t, .1 + .8 * Math.clamp((t + 40) / 200, 0, 1), 3, "блок за платой");
+        sensorValue(dev, "light", 1, light, .1 + .8 * Math.clamp(light / 15, 0, 1), .01, "свет перед платой");
+        return "MEM_L3_SENSOR_HEAT_LIGHT " + (hot ? "hot-bright" : "cold-dark") + " t=" + t + " light=" + light + " cpu=" + word(dev, "ram1", 0) + "," + word(dev, "ram1", 1);
+    }
+
+    private static String sensorRotationCheck(CommandSourceStack s, int expected) {
+        var level = s.getLevel(); var dev = device(level);
+        halted(dev, "программа датчиков");
+        var shaft = level.getBlockEntity(BOARD.below());
+        check(shaft instanceof com.simibubi.create.content.kinetics.base.KineticBlockEntity, "нет настоящего вала Create");
+        double rpm = ((com.simibubi.create.content.kinetics.base.KineticBlockEntity) shaft).getSpeed();
+        check(Math.abs(rpm - expected) <= .01, "физическая скорость " + rpm + " ожидалось " + expected);
+        sensorValue(dev, "rpm", 2, rpm, .5 + .4 * Math.clamp(rpm / 256, -1, 1), .01, "механизм Create за платой");
+        return "MEM_L3_SENSOR_ROTATION rpm=" + rpm + " cpu=" + word(dev, "ram1", 2);
     }
 
     private static String sentinelsCheck(CommandSourceStack s) {
