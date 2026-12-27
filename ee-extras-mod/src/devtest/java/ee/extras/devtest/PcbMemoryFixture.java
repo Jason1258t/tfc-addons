@@ -65,6 +65,24 @@ public final class PcbMemoryFixture {
             modules.add(new Module(DISPLAY1, Kind.L3_DISPLAY, "d1", new String[] {"bus", "free", "free"}));
             modules.add(new Module(DISPLAY2, Kind.L3_DISPLAY, "d2", new String[] {"bus", "free", "free"}));
         }
+        return topology(modules, displays ? 7 : 5);
+    }
+
+    public static final int INPUT_DISPLAY1 = 193, INPUT_DISPLAY2 = 202;
+    /** Независимая схема проверки настоящих событий клавиатуры и кнопок через CPU. */
+    public static CompoundTag inputTopology() {
+        return topology(List.of(
+                new Module(CPU, Kind.L3_CPU, "cpu", new String[] {"bus", "free", "free", "free", "free", "free", "free"}),
+                new Module(CLOCK, Kind.CLOCK, "", new String[] {"plus", "free", "plus", "minus"}),
+                new Module(RAM1, Kind.L3_RAM, "ram1", new String[] {"bus", "plus", "minus"}),
+                new Module(40, Kind.L3_KEYBOARD, "kbd", new String[] {"bus", "plus", "minus"}),
+                new Module(150, Kind.L3_BUTTON, "btn", new String[] {"bus", "plus", "minus"}),
+                new Module(155, Kind.L3_BUTTON, "other", new String[] {"bus", "plus", "minus"}),
+                new Module(INPUT_DISPLAY1, Kind.L3_DISPLAY, "d1", new String[] {"bus", "free", "free"}),
+                new Module(INPUT_DISPLAY2, Kind.L3_DISPLAY, "d2", new String[] {"bus", "free", "free"})), 7);
+    }
+
+    private static CompoundTag topology(List<Module> modules, int busSize) {
         CompoundTag tag = PcbTopology.create(3);
         Set<Integer> bodies = new HashSet<>();
         List<Part> parts = new ArrayList<>();
@@ -96,7 +114,7 @@ public final class PcbMemoryFixture {
             if (part.net().equals("free")) PcbTopology.set(tag, 0, part.cell(), PcbTopology.TRACE); // свободный вывод
             else nets.computeIfAbsent(part.net(), k -> new ArrayList<>()).add(part.cell());
         }
-        check(nets.get("bus").size() == (displays ? 7 : 5) && nets.get("plus").size() == 6 && nets.get("minus").size() == 5, "net sizes " + nets);
+        check(nets.get("bus").size() == busSize && nets.get("plus").size() == 6 && nets.get("minus").size() == 5, "net sizes " + nets);
         // Клеммы и входы слоёв питания.
         PcbTopology.set(tag, 0, PLUS_TERMINAL, PcbTopology.TERMINAL);
         PcbTopology.set(tag, 0, MINUS_TERMINAL, PcbTopology.TERMINAL);

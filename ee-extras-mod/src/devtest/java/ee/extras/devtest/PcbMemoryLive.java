@@ -238,6 +238,11 @@ public final class PcbMemoryLive {
         var root = Commands.literal("pcbmemory").requires(s -> s.hasPermission(2));
         for (var sub : java.util.List.of(
                 new Sub("build", PcbMemoryLive::build),
+                new Sub("input-build", PcbMemoryLive::inputBuild),
+                new Sub("input-press", PcbMemoryLive::inputPress),
+                new Sub("input-pressed-check", PcbMemoryLive::inputPressedCheck),
+                new Sub("input-release", PcbMemoryLive::inputRelease),
+                new Sub("input-release-check", PcbMemoryLive::inputReleaseCheck),
                 new Sub("sentinels", s -> { install(device(s.getLevel()), SENTINELS); return "MEM_L3_SENTINELS_STARTED"; }),
                 new Sub("sentinels-check", PcbMemoryLive::sentinelsCheck),
                 new Sub("display", s -> { install(device(s.getLevel()), DISPLAY); return "MEM_L3_DISPLAY_STARTED"; }),
@@ -283,6 +288,14 @@ public final class PcbMemoryLive {
 
     /** Плата ставится обычным путём placement; питание модулей — с клемм 0/1. */
     private static String build(CommandSourceStack s) {
+        return buildBoard(s, PcbMemoryFixture.topology(true), 4, "MEM_L3_PLACED memory=4 displays=2 terminals=2");
+    }
+
+    private static String inputBuild(CommandSourceStack s) {
+        return buildBoard(s, PcbMemoryFixture.inputTopology(), 1, "MEM_L3_INPUT_PLACED");
+    }
+
+    private static String buildBoard(CommandSourceStack s, CompoundTag topology, int expectedMemories, String marker) {
         bootWatch = false;
         var level = s.getLevel();
         supply(level, false);
@@ -290,7 +303,7 @@ public final class PcbMemoryLive {
         DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
         for (var p : new BlockPos[] {BOARD.north(), BOARD.south(), BOARD.west(), BOARD.east()}) DevTest.place(level, p, Blocks.REDSTONE_BLOCK.defaultBlockState());
         var stack = PcbItems.L3_BOARD.toStack();
-        PcbTopology.attach(stack, PcbMemoryFixture.topology(true));
+        PcbTopology.attach(stack, topology);
         ((PcbCircuitBlock) level.getBlockState(BOARD).getBlock()).setPlacedBy(level, BOARD, level.getBlockState(BOARD), FakePlayerFactory.getMinecraft(level), stack);
         var dev = device(level);
         check(dev != null && cpu(dev).running(), "плата не создана");
@@ -306,12 +319,69 @@ public final class PcbMemoryLive {
             memories++;
             check(p.getInt("B") == 0 && p.getInt("CoilA") == 1, kind + " питается не с клемм 0/1: " + p);
         }
-        check(memories == 4, "модулей памяти на плате: " + memories);
+        check(memories == expectedMemories, "модулей памяти на плате: " + memories);
         part(dev, "cpu");
         part(dev, "d1");
         part(dev, "d2");
         supply(level, true);
-        return "MEM_L3_PLACED memory=4 displays=2 terminals=2";
+        return marker;
+    }
+
+    private static final String INPUT = """
+            ram1[0] = kbd.code
+            ram1[1] = kbd.pressed
+            ram1[2] = btn.value
+            ram1[3] = other.value
+            d1.clear()
+            d1.print("AB")
+            d1.print(0)
+            n = 1
+            d1.print(n)
+            d1.print("XY")
+            d1.print(1)
+            halt()
+            """;
+
+    /** Нативная операция устройства, та же, что выполняет обработчик нажатия платы. */
+    private static void press(PcbCircuitDevice dev, String name, long now, int key) {
+        int target = part(dev, name), ordinal = 0;
+        CompoundTag tag = new CompoundTag();
+        dev.write(tag);
+        var circuit = tag.getList("Circuit", Tag.TAG_COMPOUND);
+        for (int i = 0; i < target; i++)
+            if (!circuit.getCompound(i).getString("Kind").equals("TRACE")) ordinal++;
+        PcbModulesTest.call(PcbCircuitDevice.class, dev, "interactComponent", ordinal, now, false, key);
+    }
+
+    private static String inputPress(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        install(dev, INPUT);
+        long now = s.getLevel().getGameTime();
+        press(dev, "kbd", now, 16);
+        press(dev, "btn", now, -1);
+        return "MEM_L3_INPUT_STIMULUS code=16 btn=pressed";
+    }
+
+    private static String inputPressedCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        halted(dev, "программа входов");
+        Object[] d1 = display(dev, PcbMemoryFixture.INPUT_DISPLAY1), d2 = display(dev, PcbMemoryFixture.INPUT_DISPLAY2);
+        check(d1[0].equals(List.of("AB01XY1", "", "", "")) && d2[0].equals(EMPTY_DISPLAY), "typed display " + d1[0] + " other " + d2[0]);
+        check(word(dev, "ram1", 0) == 16 && word(dev, "ram1", 1) == 1 && word(dev, "ram1", 2) == 1000 && word(dev, "ram1", 3) == 0,
+                "input codes=" + word(dev, "ram1", 0) + "," + word(dev, "ram1", 1) + "," + word(dev, "ram1", 2) + "," + word(dev, "ram1", 3));
+        return "MEM_L3_INPUT_PRESSED code=16 pressed=1 btn=1000 other=0 display=AB01XY1";
+    }
+
+    private static String inputRelease(CommandSourceStack s) {
+        install(device(s.getLevel()), INPUT);
+        return "MEM_L3_INPUT_RELEASE_STARTED";
+    }
+
+    private static String inputReleaseCheck(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        halted(dev, "программа отпускания кнопки");
+        for (int i = 0; i < 4; i++) check(word(dev, "ram1", i) == 0, "не сброшен вход " + i);
+        return "MEM_L3_INPUT_PASS released=0,0,0,0";
     }
 
     private static String sentinelsCheck(CommandSourceStack s) {

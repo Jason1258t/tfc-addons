@@ -142,6 +142,15 @@ public final class PcbMemoryCheck {
         window();
         drawing();
         programs();
+        ok("input fixture compiles with correctly scoped keyboard and buttons", () -> {
+            var compiled = PcbWiring.compileAll(ee.extras.devtest.PcbMemoryFixture.inputTopology());
+            check(compiled.error() == null, "compile " + compiled.error());
+            var dev = PcbChecks.device(PcbChecks.tag(compiled, 2));
+            var contract = dev.cpuBus(CPU).contract();
+            check(contract.hasModule("kbd") && contract.hasModule("btn") && contract.hasModule("other"), "input bindings");
+            rejected(dev, code("kbd.pressed = 1", "halt()"), 1, "kbd.pressed");
+            rejected(dev, code("btn.value = 1000", "halt()"), 1, "btn.value");
+        });
         displays();
         persistence();
         legacy();
