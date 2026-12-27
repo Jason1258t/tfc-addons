@@ -165,6 +165,9 @@ public final class PcbMemoryLive {
     private static final int CYCLE_CUT_DELAY = 5;
     /** Слежение за циклом записи по тикам сервера: TickTask с номером тика не откладывает выполнение. */
     private static boolean listening, cycleArmed;
+    /** С момента старта сервера: тик, когда устройство платы появилось, счёт при загрузке и тик первого шага программы. */
+    private static boolean bootWatch = true;
+    private static int bootDeviceTick = -1, bootStepTick = -1, bootCount, resumeCount;
     private static int cycleInstalled, cycleWrite, cycleCut, cycleOff, cycleLeftAtCut;
     private static String cycleError;
 
@@ -180,8 +183,23 @@ public final class PcbMemoryLive {
         return at < 0 ? 0 : Integer.parseInt(status.substring(at + 7, status.indexOf(" тиков", at)));
     }
 
+    /** Перезапуск на сохранённом мире: плата и её программа должны ожить сами, без команды сцены. */
+    private static void bootStep(ServerTickEvent.Post event) {
+        var dev = device(event.getServer().overworld());
+        if (dev == null) return;
+        int tick = event.getServer().getTickCount();
+        int count = word(dev, "ram1", 0);
+        if (bootDeviceTick < 0) {
+            bootDeviceTick = tick;
+            bootCount = count;
+        } else if (count != bootCount && bootStepTick < 0) {
+            bootStepTick = tick;
+        }
+    }
+
     /** Батарея удаляется только когда цикл записи уже идёт; фиксируются тики старта записи, отключения и потери питания платой. */
     private static void cycleWatch(ServerTickEvent.Post event) {
+        if (bootWatch) bootStep(event);
         if (!cycleArmed) return;
         var server = event.getServer();
         var level = server.overworld();
@@ -235,6 +253,7 @@ public final class PcbMemoryLive {
                 new Sub("counter", s -> { install(device(s.getLevel()), COUNTER); return "MEM_L3_COUNTER_STARTED"; }),
                 new Sub("counter-snapshot", PcbMemoryLive::counterSnapshot),
                 new Sub("resume-check", PcbMemoryLive::resumeCheck),
+                new Sub("resume-rate", PcbMemoryLive::resumeRate),
                 new Sub("reinstall-check", PcbMemoryLive::reinstallCheck),
                 new Sub("off-check", PcbMemoryLive::offCheck),
                 new Sub("cold-off-check", PcbMemoryLive::coldOffCheck),
@@ -264,6 +283,7 @@ public final class PcbMemoryLive {
 
     /** Плата ставится обычным путём placement; питание модулей — с клемм 0/1. */
     private static String build(CommandSourceStack s) {
+        bootWatch = false;
         var level = s.getLevel();
         supply(level, false);
         DevTest.place(level, BOARD, Blocks.AIR.defaultBlockState());
@@ -385,16 +405,34 @@ public final class PcbMemoryLive {
         return "MEM_L3_SNAPSHOT generation=1 count=" + count + " cell=ram1[21]";
     }
 
-    /** После холодного рестарта с питанием: ОЗУ сохранилось, программа не начиналась заново, счёт продолжился. */
+    /** После холодного рестарта с питанием: ОЗУ сохранилось, программа не начиналась заново и сама сделала шаги — процессор ожил без команды. */
     private static String resumeCheck(CommandSourceStack s) {
         var dev = device(s.getLevel());
         powered(dev, true);
         int snapshot = word(dev, "ram1", SNAPSHOT), count = word(dev, "ram1", 0), generation = word(dev, "ram1", 20);
         check(snapshot >= 4, "ОЗУ не сохранилось через рестарт: ram1[21]=" + snapshot);
         check(generation == 1, "программа началась заново: поколение=" + generation);
-        check(count > snapshot, "счётчик не продолжился: " + count + " после " + snapshot);
+        var c = cpu(dev);
+        check(c.running() && !c.halted() && !c.errored(), "процессор после рестарта: " + c.error() + " строка " + c.errorLine()
+                + (c.loadError() == null ? "" : " ПЗУ: " + c.loadError()));
+        check(bootStepTick > bootDeviceTick && count > bootCount, "программа не продолжилась после рестарта: счёт=" + count
+                + " при загрузке=" + bootCount + " board=+" + bootDeviceTick + " step=+" + bootStepTick);
+        bootWatch = false;
+        resumeCount = count;
+        return "MEM_L3_RESUMED generation=1 snapshot=" + snapshot + " count=" + count + " board=+" + bootDeviceTick
+                + " first-step=+" + bootStepTick + " loaded-count=" + bootCount;
+    }
+
+    /** Счётчик после рестарта идёт с полной скоростью (~шаг за 5 тиков), и только затем сцена меняет программу. */
+    private static String resumeRate(CommandSourceStack s) {
+        var dev = device(s.getLevel());
+        int count = word(dev, "ram1", 0);
+        var c = cpu(dev);
+        check(c.running() && !c.halted() && !c.errored(), "процессор после рестарта: " + c.error() + " строка " + c.errorLine());
+        check(count >= resumeCount + 4, "счётчик после рестарта идёт медленно: " + resumeCount + " → " + count);
+        int rate = count - resumeCount;
         install(dev, READ_NVRAM);
-        return "MEM_L3_RESUMED generation=1 snapshot=" + snapshot + " count=" + count;
+        return "MEM_L3_RESUME_RATE count=+" + rate + " in-2s";
     }
 
     /** Та же программа, записанная заново, начинает выполняться с первого оператора. */
@@ -416,6 +454,7 @@ public final class PcbMemoryLive {
 
     /** После холодного рестарта, начатого без батареи: плата обесточена, NVRAM цела. */
     private static String coldOffCheck(CommandSourceStack s) {
+        bootWatch = false;
         var dev = device(s.getLevel());
         powered(dev, false);
         check(word(dev, "ram1", 0) == 0 && word(dev, "ram1", SNAPSHOT) == 0, "ОЗУ не стёрто: " + word(dev, "ram1", 0));

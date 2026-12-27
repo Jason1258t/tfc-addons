@@ -3270,11 +3270,11 @@
           "kind": "server",
           "world": "power",
           "timeout": 600,
-          "cmd": ["sleep 15", "pcbmemory resume-check", "sleep 2", "pcbmemory readback-check",
-                  "pcbmemory counter", "sleep 4", "pcbmemory reinstall-check",
+          "cmd": ["sleep 15", "pcbmemory resume-check", "sleep 2", "pcbmemory resume-rate", "sleep 2",
+                  "pcbmemory readback-check", "pcbmemory counter", "sleep 4", "pcbmemory reinstall-check",
                   "pcbmemory cut", "sleep 3", "pcbmemory off-check", "save-all flush"],
           "failFast": true,
-          "expect": ["MEM_L3_RESUMED generation=1", "MEM_L3_READBACK", "MEM_L3_REINSTALLED generation=2", "MEM_L3_OFF ram=0"]
+          "expect": ["MEM_L3_RESUMED generation=1", "MEM_L3_RESUME_RATE", "MEM_L3_READBACK", "MEM_L3_REINSTALLED generation=2", "MEM_L3_OFF ram=0"]
         },
         {
           "name": "cold-off",
