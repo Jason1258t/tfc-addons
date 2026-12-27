@@ -658,6 +658,34 @@ public final class PcbMemoryCheck {
             ticks(cold, cpu(cold), true, false, 3);
             check(words(cold, Kind.L3_RAM, RAM1)[5] == 0 && words(cold, Kind.L3_NVRAM, NVRAM1)[7] == 3333, "ОЗУ стёрто, NVRAM цела");
         });
+        // Слова памяти хранит EE (simulated_devices), состояние CPU — блок платы в чанке: после рестарта
+        // та же программа продолжает счёт с полной скоростью, а не начинает заново.
+        for (int waited : new int[] {1, 2, 3, 4}) ok("resume: counter continues at full speed after NBT round trip, saved with " + waited + " wait ticks left", () -> {
+            PcbCircuitDevice dev = device();
+            PcbCpuDevice cpu = attachedCpu(dev);
+            cpu.setProgram(dev.compileSource(ee.extras.devtest.PcbMemoryLive.COUNTER));
+            ticks(dev, cpu, true, true, 20);
+            for (int guard = 0; cpu.waitTicks() != waited && guard < 10; guard++) tick(dev, cpu, true, true, 200);
+            check(cpu.waitTicks() == waited, "подготовка: waitTicks=" + cpu.waitTicks());
+            CompoundTag deviceTag = new CompoundTag(), cpuTag = new CompoundTag();
+            dev.write(deviceTag);
+            dev.saveAllCpuNbt(cpuTag);
+            int before = words(dev, Kind.L3_RAM, RAM1)[0];
+            PcbCircuitDevice cold = PcbChecks.device(deviceTag);
+            PcbCpuDevice resumed = attachedCpu(cold);
+            // Как loadAllCpuNbt платы: программа из ПЗУ, затем состояние той же программы.
+            resumed.setProgram(cold.compileSource(ee.extras.devtest.PcbMemoryLive.COUNTER));
+            resumed.loadNbt(cpuTag, resumed.program());
+            int[] rate = new int[40];
+            for (int n = 0; n < rate.length; n++) {
+                tick(cold, resumed, true, true, 200);
+                rate[n] = words(cold, Kind.L3_RAM, RAM1)[0] - before;
+            }
+            String trace = "прирост по тикам: " + Arrays.toString(rate) + ", ошибка: " + resumed.errorMessage();
+            check(resumed.running() && !resumed.errored() && !resumed.halted(), "процессор после загрузки: " + trace);
+            check(words(cold, Kind.L3_RAM, RAM1)[20] == 1, "программа началась заново: поколение=" + words(cold, Kind.L3_RAM, RAM1)[20]);
+            check(rate[39] >= 7 && rate[waited] == 1, "счётчик после загрузки идёт медленно или рвётся: " + trace);
+        });
     }
 
     private static void legacy() throws Exception {

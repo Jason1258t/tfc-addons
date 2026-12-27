@@ -1871,9 +1871,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         return true;
     }
 
-    /** Загрузить состояние всех процессоров L3 из NBT платы. */
-    void loadAllCpuNbt(CompoundTag tag) {
-        var board = level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
+    /** Загрузить состояние всех процессоров L3 из NBT платы; блок платы передаётся явно — при загрузке чанка он ещё не зарегистрирован в уровне. */
+    void loadAllCpuNbt(CompoundTag tag, PcbCircuitBlockEntity board) {
         if (board != null && legacyBindingsMissing)
             restoreLegacyBusBindings(board.board().get(PcbItems.PCB_TOPOLOGY.get()));
         ItemStack eeprom = board != null ? board.eeprom() : ItemStack.EMPTY;

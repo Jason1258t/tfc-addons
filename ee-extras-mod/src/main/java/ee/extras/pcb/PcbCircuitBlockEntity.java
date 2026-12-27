@@ -34,6 +34,8 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
     private String[] displayLines = emptyDisplayLines();
     private int[] displayCursor = new int[2];
     private java.util.BitSet caps = new java.util.BitSet(PcbTopology.CELLS);
+    /** Состояние процессоров из NBT чанка, ещё не переданное устройству платы. */
+    private CompoundTag pendingCpuNbt;
 
     private static String[] emptyDisplayLines() {
         String[] lines = new String[PcbCircuitDevice.DISPLAY_ROWS];
@@ -279,10 +281,32 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
         board = ItemStack.parseOptional(registries, tag.getCompound("Board"));
         eeprom = ItemStack.parseOptional(registries, tag.getCompound("Eeprom"));
         programSource = tag.getString("ProgramSource");
-        if (level != null && !level.isClientSide) {
-            var device = DevicesSavedData.load((ServerLevel) level).getDevice(worldPosition, PcbCircuitDevice.class);
-            if (device != null) device.loadAllCpuNbt(tag);
+        // При загрузке чанка NBT читается до присвоения уровня (LevelChunk.promotePendingBlockEntity):
+        // состояние процессоров запоминается и передаётся устройству в setLevel.
+        pendingCpuNbt = null;
+        for (String key : tag.getAllKeys()) {
+            if (!key.startsWith("Cpu")) continue;
+            if (pendingCpuNbt == null) pendingCpuNbt = new CompoundTag();
+            pendingCpuNbt.put(key, tag.get(key));
         }
+        attachCpus();
+    }
+
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        attachCpus();
+    }
+
+    /** Передать устройству платы программу из ПЗУ и сохранённое состояние процессоров — один раз, когда уровень известен. */
+    private void attachCpus() {
+        if (pendingCpuNbt == null || level == null) return;
+        CompoundTag saved = pendingCpuNbt;
+        pendingCpuNbt = null;
+        if (level.isClientSide()) return;
+        var device = DevicesSavedData.load((ServerLevel) level).getDevice(worldPosition, PcbCircuitDevice.class);
+        if (device != null) device.loadAllCpuNbt(saved, this);
+        else pendingCpuNbt = saved; // устройства ещё нет: состояние дождётся следующего setLevel
     }
 
     @Override
