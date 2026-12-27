@@ -191,7 +191,8 @@ public final class Vm {
             case CALL_FUNC -> jumped = callFunc(instr, line);
             case RETURN_FUNC -> jumped = retFunc(line);
             case BREAK, CONTINUE -> jumped = jmp(operandInt(instr, 0), line);
-            case CALL -> call((String) instr.operands.get(0), operandInt(instr, 1), line);
+            case CALL -> call((String) instr.operands.get(0), operandInt(instr, 1), line,
+                    instr.operands.size() > 2 && Boolean.TRUE.equals(instr.operands.get(2)));
             case HALT -> state.halted = true;
             case NOP -> { }
             default -> throw new VmError("неизвестная команда байткода: " + op, line);
@@ -446,7 +447,7 @@ public final class Vm {
 
     /* ---------- встроенные функции ---------- */
 
-    private void call(String name, int argCount, int line) throws VmError {
+    private void call(String name, int argCount, int line, boolean displayLiteral) throws VmError {
         int[] args = new int[argCount];
         for (int i = argCount - 1; i >= 0; i--) {
             args[i] = pop(line);
@@ -454,7 +455,7 @@ public final class Vm {
         // Имя модуля на вершине стека — вызов метода модуля, в том числе без аргументов (display.clear()).
         if (state.stackSize > 0 && state.isModuleMarker(peek(line))) {
             String moduleName = module(pop(line), line);
-            callModule(moduleName, name, args, line);
+            callModule(moduleName, name, args, line, displayLiteral);
             return;
         }
         switch (name) {
@@ -495,13 +496,14 @@ public final class Vm {
     }
 
     /** Метод модуля (display.print/clear/cursor): результат 0, шина может удержать процессор. */
-    private void callModule(String moduleName, String name, int[] args, int line) throws VmError {
+    private void callModule(String moduleName, String name, int[] args, int line, boolean displayLiteral) throws VmError {
         switch (name) {
             case "print" -> {
                 if (args.length != 1) {
                     throw new VmError("display.print требует один аргумент", line);
                 }
-                stall(host.writeReg(moduleName, "print", -1, wrapInt16(args[0])));
+                if (displayLiteral) host.printDisplayText(moduleName, stringPoolArg(args[0], line));
+                else stall(host.writeReg(moduleName, "print", -1, wrapInt16(args[0])));
             }
             case "clear" -> {
                 if (args.length != 0) {

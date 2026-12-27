@@ -432,6 +432,11 @@ public final class PcbCpuDevice {
         }
 
         @Override
+        public void printDisplayText(String module, String text) {
+            cpu.device.printCpuDisplayText(cpu.moduleIndex, module, text);
+        }
+
+        @Override
         public void onPrint(String text) {
             // Встроенный print() без дисплея ничего не выводит; текст на дисплей — display.print().
         }

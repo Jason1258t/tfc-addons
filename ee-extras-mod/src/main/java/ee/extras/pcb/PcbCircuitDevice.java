@@ -1137,11 +1137,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             case L3_DISPLAY -> {
                 int display = entry.anchor();
                 switch (reg) {
-                    case "print" -> {
-                        Bytecode program = programOf(cpuAnchor);
-                        setDisplayPrint(display, program != null && value >= 0 && value < program.stringPool.size()
-                                ? program.stringPool.get(value) : Integer.toString(value));
-                    }
+                    case "print" -> setDisplayPrint(display, Integer.toString(value));
                     case "clear" -> clearDisplay(display);
                     case "cursor" -> setDisplayCursor(display, value, index);
                     default -> throw new IllegalArgumentException("Нет метода дисплея: " + reg);
@@ -1153,10 +1149,11 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         return stall;
     }
 
-    /** Программа CPU (пул строк для print) или null. */
-    private Bytecode programOf(int cpuAnchor) {
-        PcbCpuDevice cpu = cpus.get(cpuAnchor);
-        return cpu == null ? null : cpu.program();
+    /** Строковый литерал проходит тот же scoped binding и write-only контракт, что число. */
+    void printCpuDisplayText(int cpuAnchor, String module, String text) {
+        PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, "print", -1, true);
+        if (entry.kind() != Kind.L3_DISPLAY) throw new IllegalArgumentException("Не дисплей: " + module);
+        setDisplayPrint(entry.anchor(), text);
     }
 
     /** Чтение шинного регистра модуля через busBindings (для HostApi CPU и периферии CC). */

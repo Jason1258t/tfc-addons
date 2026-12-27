@@ -31,6 +31,11 @@ public interface HostApi {
     /** Запись текста в шинный регистр (create.text). */
     void writeText(String module, String text);
 
+    /** Печать строкового литерала на именованный дисплей, отдельно от числового регистра. */
+    default void printDisplayText(String module, String text) {
+        throw new IllegalArgumentException("Модуль недоступен для печати текста: " + module);
+    }
+
     /** Вывод print() (встроенного, не дисплея). */
     void onPrint(String text);
 

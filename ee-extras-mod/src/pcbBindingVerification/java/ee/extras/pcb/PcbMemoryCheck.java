@@ -620,6 +620,14 @@ public final class PcbMemoryCheck {
                     "cursor: " + lines(dev, DISPLAY1) + " " + Arrays.toString(cursor(dev, DISPLAY1)));
             check(lines(dev, DISPLAY2).equals(EMPTY_DISPLAY), "второй дисплей не затронут");
         });
+        ok("display: numeric values cannot alias string-pool indices", () -> {
+            PcbCircuitDevice dev = PcbChecks.device(PcbChecks.tag(DISPLAYS, 2));
+            boardPower(dev, true);
+            PcbCpuDevice cpu = attachedCpu(dev);
+            run(dev, cpu, code("d1.clear()", "d1.print(\"AB\")", "d1.print(0)", "x = 1", "d1.print(x)", "d1.print(\"XY\")", "d1.print(1)", "halt()"));
+            check(lines(dev, DISPLAY1).equals(List.of("AB01XY1", "", "", "")), "string/numeric alias: " + lines(dev, DISPLAY1));
+            check(lines(dev, DISPLAY2).equals(EMPTY_DISPLAY), "d2 затронут");
+        });
         ok("display: methods are write-only and exist only for a name bound to a real display", () -> {
             PcbCircuitDevice dev = PcbChecks.device(PcbChecks.tag(DISPLAYS, 2));
             rejected(dev, code("x = d1.clear", "halt()"), 1, "Недоступный регистр: d1.clear");

@@ -489,7 +489,13 @@ public final class Compiler {
             }
             compileExpr(fld.object);
             for (Expr a : c.args) compileExpr(a);
-            emit(Opcode.CALL, c.line, fld.name, c.args.size());
+            // Строковый литерал имеет индекс в пуле, но число с тем же значением — число.
+            if ("print".equals(fld.name) && c.args.size() == 1
+                    && c.args.get(0) instanceof Primary arg && arg.kind == Primary.Kind.STRING) {
+                emit(Opcode.CALL, c.line, fld.name, c.args.size(), true);
+            } else {
+                emit(Opcode.CALL, c.line, fld.name, c.args.size());
+            }
         } else {
             throw new CompilerError("Недопустимый вызов", c.line);
         }
