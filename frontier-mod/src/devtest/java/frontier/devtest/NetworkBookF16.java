@@ -62,10 +62,19 @@ final class NetworkBookF16 {
         return reply;
     }
 
-    private CompoundTag card(BlockPos pos) throws Exception {
+    private CompoundTag inspect(BlockPos pos) throws Exception {
         var q=new LandBook.Request(boss.containerMenu.containerId,LandBook.Action.INSPECT,
                 pos,pos,pos,LandBook.NONE,0,0);
-        var d=page(q,true).getCompound("Device");
+        return page(q,true);
+    }
+
+    void removedAndRevoked(BlockPos pos) throws Exception {
+        if (!level.isEmptyBlock(pos) || level.getBlockEntity(pos)!=null || inspect(pos).contains("Device"))
+            throw new AssertionError("device or permission survived removal and withdrawal "+pos);
+    }
+
+    private CompoundTag card(BlockPos pos) throws Exception {
+        var d=inspect(pos).getCompound("Device");
         if (d.getLong("Pos")!=pos.asLong()) throw new AssertionError("missing device "+pos);
         return d;
     }

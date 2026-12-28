@@ -207,7 +207,7 @@ public final class StorageF16 {
                     book.blocked(HIGH);
                     book.blocked(LOW);
                     book.revoke(MID,MID);
-                    book.blocked(MID);
+                    book.removedAndRevoked(MID);
                     outcome+=" book=3 replay=blocked revoked=3";
                 }
             }
