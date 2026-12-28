@@ -23,6 +23,16 @@ public final class LandBook {
         ROAD, STORE, RECONCILE, DEMOLISH, CANCEL, FINISH, PREVIEW, PLAN, BOOK, WITHDRAW, YARD, UPGRADE
     }
     private LandBook() {}
+    /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */
+    public static UUID galleryToken(CompoundTag page) {
+        if (!"YARD".equals(page.getString("Action")) || !page.getBoolean("Success")
+                || !page.getBoolean("Yard") || page.getBoolean("Registered") || page.contains("Error")
+                || !page.contains("Issues",net.minecraft.nbt.Tag.TAG_INT) || page.getInt("Issues")!=0
+                || !page.hasUUID("GalleryToken")) return NONE;
+        long[] slots=page.getLongArray("Gallery");
+        if (slots.length!=8 || java.util.Arrays.stream(slots).distinct().count()!=8) return NONE;
+        return page.getUUID("GalleryToken");
+    }
     public record Request(int menu,Action action,BlockPos center,BlockPos first,BlockPos last,
                           UUID id,long revision,int choice) implements CustomPacketPayload {
         static final Type<Request> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Frontier.MOD_ID,"land_request"));

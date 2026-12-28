@@ -78,6 +78,32 @@ public final class BookChecks {
             var page=new LandBook.Page(123,data);
             LandBook.Page.CODEC.encode(buf,page);
             check(page.equals(LandBook.Page.CODEC.decode(buf)) && !buf.isReadable(),"page");
+            check(LandBook.galleryToken(data).equals(LandBook.NONE),"inspection is not approval");
+            var token=UUID.randomUUID();
+            data.putString("Action","YARD");
+            data.putBoolean("Success",true);
+            data.putBoolean("Yard",true);
+            data.putInt("Issues",0);
+            data.putUUID("GalleryToken",token);
+            data.putLongArray("Gallery",new long[8]);
+            check(LandBook.galleryToken(data).equals(LandBook.NONE),"duplicate slots");
+            data.putLongArray("Gallery",java.util.stream.LongStream.range(1,8).toArray());
+            check(LandBook.galleryToken(data).equals(LandBook.NONE),"incomplete gallery");
+            data.putLongArray("Gallery",java.util.stream.LongStream.range(1,9).toArray());
+            LandBook.Page.CODEC.encode(buf,page);
+            var received=LandBook.Page.CODEC.decode(buf).data();
+            check(LandBook.galleryToken(received).equals(token),"lost review token");
+            for (var key:java.util.List.of("Success","Issues","Gallery","GalleryToken","Yard","Action")) {
+                var invalid=received.copy();
+                invalid.remove(key);
+                check(LandBook.galleryToken(invalid).equals(LandBook.NONE),key);
+            }
+            received.putInt("Issues",1);
+            check(LandBook.galleryToken(received).equals(LandBook.NONE),"unresolved conflicts");
+            received.putInt("Issues",0);
+            received.putBoolean("Registered",true);
+            check(LandBook.galleryToken(received).equals(LandBook.NONE),"already approved");
+            System.out.println("PASS gallery eight unique locations and token, reject duplicate, incomplete, conflict, registered");
             System.out.println("PASS land book "+LandBook.Action.values().length+" actions and "+cells.length+" cells");
         } finally { buf.release(); }
         oldWorld(Path.of(args[0]));

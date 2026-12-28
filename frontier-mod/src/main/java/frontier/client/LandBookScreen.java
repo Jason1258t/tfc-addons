@@ -27,7 +27,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     private int x,y,tab,staff,use,facing;
     private CompoundTag view=new CompoundTag(), seen, selection=new CompoundTag(), quote;
     private BlockPos center,a,b;
-    private boolean waiting;
+    private boolean waiting, gallery;
     private int timer;
     private Action confirm;
     private String message="";
@@ -44,10 +44,20 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     }
     @Override public FactoriaCoreMenu getMenu(){return menu;}
     @Override public boolean isPauseScreen(){return false;}
-    @Override public void onClose(){minecraft.setScreen(parent);}
+    @Override public void onClose(){
+        if (gallery && !waiting) { dismissGallery();return; }
+        minecraft.setScreen(parent);
+    }
+    private void dismissGallery() {
+        gallery=false;
+        resetSelection();
+        request(READ);
+    }
     @Override protected void init(){
         x=(width-WIDTH)/2;
         y=(height-HEIGHT)/2;
+        gallery=false;
+        if (tab==4) resetSelection();
         buttons();
         if (!waiting) request(READ);
     }
@@ -61,6 +71,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         return center.offset((int)(mx-gx())/TILE-R,0,(int)(my-gy())/TILE-R);
     }
     @Override public boolean mouseClicked(double mx,double my,int key) {
+        if (gallery) return super.mouseClicked(mx,my,key);
         BlockPos p=pos(mx,my);
         if (!waiting && p!=null && key<=1) {
             if (key==1) b=p; else a=p;
@@ -80,6 +91,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         long version=selection.getLong("Version");
         int choice=use;
         if (action==YARD) version=selection.contains("Issue")?selection.getInt("Issue")+1L:0;
+        if (action==UPGRADE) {
+            id=galleryToken(selection);
+            if (!gallery || selection!=view || NONE.equals(id)) return;
+        } else if (tab==4 && action==READ) resetSelection();
         if (action==PLAN || action==BOOK || action==WITHDRAW) {
             choice=facing;
             version=selection.contains("Issue")?selection.getInt("Issue")+1L:0;
@@ -105,11 +120,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         var result=menu.landPage();
         if (result==seen) {
             if (waiting && ++timer>=100) {
+                if (gallery) {gallery=false;resetSelection();}
                 waiting=false;message=tr("timeout").getString();failed=true;buttons();
             }
             return;
         }
         seen=result;waiting=false;
+        if (gallery) {gallery=false;resetSelection();}
         if (result==null) return;
         failed=result.contains("Error");
         message=result.getString(failed?"Error":"Message");
@@ -146,12 +163,21 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     private void act(int row,String name,Action action,boolean ask) {
         boolean second=confirm==action;
         btn(164,96+row*19,139,tr(second?"confirm":name),()->{
-            if (ask && !second) { confirm=action;message=tr(name).getString()+"?";failed=false;buttons(); }
+            if (ask && !second) {
+                confirm=action;
+                message=action==START?tr("bonus_rule",quote.getInt("Budget")).getString():tr(name).getString()+"?";
+                failed=false;buttons();
+            }
             else request(action);
         });
     }
     private void buttons() {
         clearWidgets();
+        if (gallery) {
+            btn(9,201,96,tr("gallery_back"),this::dismissGallery);
+            btn(111,201,192,waiting?tr("waiting"):tr("gallery_sign"),()->request(UPGRADE));
+            return;
+        }
         btn(7,6,47,tr("back"),this::onClose).active=true;
         btn(248,6,57,tr("refresh"),()->request(READ));
         String[] moves={"←","↑","↓","→","Y−","Y+"};
@@ -202,8 +228,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         } else if (tab==4) {
             act(0,"yard_check",YARD,false);
             if (selection.getInt("Issues")>1) act(1,"next",YARD,false);
-            if (selection.getBoolean("Yard") && !selection.getBoolean("Registered") && selection.getInt("Issues")==0)
-                act(1,"upgrade",UPGRADE,true);
+            if (selection==view && !NONE.equals(galleryToken(view)))
+                btn(164,115,139,tr("gallery_review"),()->{gallery=true;buttons();});
         } else if (tab==3) {
             btn(164,96,139,tr("front",new String[]{"↑","→","↓","←"}[facing]),()->{
                 facing=(facing+1)%4;resetSelection();buttons();
@@ -299,12 +325,28 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         g.fill(x-2,y-2,x+WIDTH+2,y+HEIGHT+2,0xff412c21);
         g.fill(x,y,x+WIDTH,y+HEIGHT,PAPER);
         g.fill(x+2,y+2,x+WIDTH-2,y+25,0xff394638);
+        if (gallery) return;
         g.fill(x+6,y+27,x+156,y+177,0xff312e26);
         g.fill(x+6,y+200,x+306,y+224,0xffdac79e);
         drawMap(g);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.render(g,mx,my,dt);
+        if (gallery) {
+            g.drawCenteredString(font,tr("gallery_title"),x+156,y+10,0xffffe8ba);
+            g.drawWordWrap(font,tr("gallery_intro"),x+10,y+30,292,INK);
+            var slots=selection.getLongArray("Gallery");
+            for (int i=0;i<slots.length;i++) {
+                int top=y+55+i*14;
+                if (i%2==0) g.fill(x+7,top-3,x+305,top+10,0xffdac79e);
+                var name=i==0?tr("gallery_in"):i==1?tr("gallery_out"):tr("gallery_store",i-1);
+                g.drawString(font,name,x+12,top,INK,false);
+                String coords=BlockPos.of(slots[i]).toShortString();
+                g.drawString(font,coords,x+299-font.width(coords),top,INK,false);
+            }
+            g.drawWordWrap(font,tr("gallery_rights"),x+10,y+171,292,0xff6a3821);
+            return;
+        }
         g.drawCenteredString(font,tr("title"),x+154,y+10,0xffffe8ba);
         if (a!=null) {
             int area=view.getInt("Area"),limit=view.getInt("Limit"),reserved=view.getInt("Reserved");
@@ -319,7 +361,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             }
             if (tab==2 && view.hasUUID("Project")) {
                 print(g,tr("progress",view.getInt("Visited"),view.getInt("Held")),157,INK);
-                print(g,Component.literal(view.getString("Status")),168,INK);
+                print(g,tr("paid_bonus",view.getInt("Bonus")),168,INK);
             } else if (tab==2 && quote!=null) {
                 print(g,tr("cost",quote.getInt("Added"),quote.getInt("Budget")),157,INK);
                 print(g,tr("route",BlockPos.of(worker().getLong("Work")).getY()),168,INK);
@@ -327,10 +369,15 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             else if (tab==2 && !worker().hasUUID("Id")) {
                 g.drawWordWrap(font,tr("hire"),x+164,y+102,139,INK);
             } else if (tab==2) print(g,Component.literal(BlockPos.of(worker().getLong("Work")).toShortString()),159,INK);
+            if (tab==2 && !view.hasUUID("Project") && quote==null && worker().hasUUID("Id"))
+                print(g,tr("earned",worker().getInt("Earned")),170,INK);
             if (tab<3 || !selection.contains("Issue")) print(g,tr("free",Math.max(0,limit-area-reserved)),184,INK);
         }
         var p=pos(mx,my);
         var text=waiting?tr("waiting"):message.isEmpty()?tr("hint"):Component.literal(message);
+        if (!waiting && message.isEmpty() && tab==2 && view.hasUUID("Project"))
+            text=Component.literal(view.getString("Status")).append(" · ").append(
+                    view.getBoolean("PerCorner")?tr("old_bonus"):tr("full_bonus"));
         if (!waiting && a!=null && message.isEmpty() && view.getInt("Area")==0) text=tr("first_hint");
         if (!waiting && message.isEmpty() && tab==3) text=tr("plan_hint");
         if (!waiting && message.isEmpty() && view.getInt("Area")>0 && !view.getBoolean("Working")) text=tr("finish_post");

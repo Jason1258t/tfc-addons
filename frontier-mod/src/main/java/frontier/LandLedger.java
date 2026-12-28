@@ -17,6 +17,7 @@ final class LandLedger {
     static CompoundTag page(ServerPlayer player,BlockPos core,Request q) {
         var out=new CompoundTag();
         out.putString("Action",q.action().name());
+        if (q.action()!=Action.UPGRADE) YardLand.discard(player);
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
@@ -85,9 +86,11 @@ final class LandLedger {
                 out.putString("Phase",job.phase.name());
                 out.putString("Status",job.status);
                 out.putInt("Visited",job.visited);out.putInt("Held",job.held());
+                out.putInt("Bonus",job.paid());out.putBoolean("PerCorner",job.perCorner());
                 out.putLong("Low",job.low.asLong());out.putLong("High",job.high.asLong());
             }
         } catch (IllegalArgumentException|IllegalStateException ex) {
+            YardLand.discard(player);
             var reason=String.valueOf(ex.getMessage());
             out.putString("Error",reason.substring(0,Math.min(reason.length(),384)));
         }
