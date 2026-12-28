@@ -41,6 +41,10 @@ final class CourierWalk {
     }
 
     boolean arrived(ServerLevel level, CourierAccess access, BlockPos target) {
+        return arrived(level, access, target, null);
+    }
+
+    boolean arrived(ServerLevel level, CourierAccess access, BlockPos target, BlockPos required) {
         var mob = access.mob();
         var center = access.binding().core().atY(target.getY());
         if (actor.get() != mob || route != null && mob.goalSelector.getAvailableGoals().stream()
@@ -72,6 +76,7 @@ final class CourierWalk {
         var choices = new ArrayList<BlockPos>();
         for (var dir : Direction.Plane.HORIZONTAL) {
             var p = target.relative(dir);
+            if (required != null && !required.equals(p)) continue;
             if (p.distManhattan(center) <= 48 && clear(level, p)) choices.add(p);
         }
         if (choices.isEmpty()) return false;
