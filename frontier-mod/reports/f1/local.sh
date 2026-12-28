@@ -1,5 +1,5 @@
 #!/bin/bash
-# Invoke via wave3 heavy.py only. Each run creates a private server and starts three JVMs.
+# Invoke via wave3 heavy.py only. Each run creates a private server. Dairy uses three JVMs, the printer uses one.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
@@ -31,7 +31,14 @@ for(const m of targetProfile.mods){
   fs.copyFileSync(file,d+'/mods/'+m.file)
 }
 END
-cp build/libs/frontier-0.1.0-beta.1{,-devtest}.jar "$D/mods/"
+if [[ "${FRONTIER_WAVE3_KEEP:-}" == 1 ]]; then
+    cp build/libs/frontier-0.1.0-beta.1.jar build/wave3/printer/*-devtest.jar "$D/mods/"
+    mkdir -p "$D/schematics/uploaded/frontier_d1"
+    cp reports/d1/keep.nbt "$D/schematics/uploaded/frontier_d1/"
+    cp reports/d1/keep.json "$D/"
+else
+    cp build/libs/frontier-0.1.0-beta.1{,-devtest}.jar "$D/mods/"
+fi
 cp -R "$P/config" "$P/kubejs" "$P/world" "$P/resourcepacks" "$D/"
 cp "$S/run/eula.txt" "$D/"
 cd "$D"
@@ -51,6 +58,16 @@ level-seed=314159
 spawn-protection=0
 END
 shasum -a 256 mods/frontier-*.jar > evidence.txt
+if [[ "${FRONTIER_WAVE3_KEEP:-}" == 1 ]]; then
+    shasum -a 256 schematics/uploaded/frontier_d1/keep.nbt keep.json >>evidence.txt
+    java -Dfrontier.wave3.keep=true -Xms512m -Xmx3G -XX:ActiveProcessorCount=4 \
+        @libraries/net/neoforged/neoforge/21.1.251/unix_args.txt nogui >keep.log 2>&1 || { tail -30 keep.log; exit 1; }
+    grep 'Wave3 keep' keep.log | tee -a evidence.txt
+    grep -q 'Wave3 keep PRINT PASS' keep.log
+    grep -q 'Wave3 keep ARRIVAL PASS' keep.log
+    grep -q 'All dimensions are saved' keep.log
+    exit 0
+fi
 post=false
 if [[ "${FRONTIER_WAVE3_POST:-}" == 1 ]]; then post=true; fi
 for step in milk pour return; do
