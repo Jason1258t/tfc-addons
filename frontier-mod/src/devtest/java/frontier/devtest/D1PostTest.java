@@ -181,6 +181,7 @@ public final class D1PostTest {
             damage(p(3,5,2),Blocks.AIR.defaultBlockState());
             damage(p(3,2,1),Blocks.STONE.defaultBlockState());
             damage(p(5,1,4),Blocks.STONE.defaultBlockState());
+            damage(p(5,1,4),Blocks.IRON_DOOR.defaultBlockState());
             damage(p(2,1,0),Blocks.STONE.defaultBlockState());
             damage(p(3,1,2),Blocks.WATER.defaultBlockState());
             damage(p(0,0,0),Blocks.STONE.defaultBlockState());
