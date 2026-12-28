@@ -59,6 +59,10 @@ final class KitchenTfc {
         }
     }
 
+    static boolean plainBowl(ItemStack item) {
+        return is(item,BOWL) && item.getComponentsPatch().isEmpty();
+    }
+
     static boolean ready(BlockEntity pot) {
         var inv = (IItemHandler) DairyTfc.read(pot,"getInventory");
         if (inv.getSlots()!=9 || lit(pot) || DairyTfc.read(pot,"getOutput")!=null) return false;
@@ -151,6 +155,8 @@ final class KitchenTfc {
         var npc = access.npc();
         var pot = access.pot();
         int before = servings(pot);
+        int size=cargo.size();
+        if (size==1 && !plainBowl(cargo.getFirst())) throw new IllegalStateException("Нужна обычная керамическая миска");
         if (before<1 || !is(cargo.getFirst(), BOWL)) throw new IllegalStateException("Проверьте миску и блюдо");
         var id = UUID.nameUUIDFromBytes(("frontier:cook/"+npc.getUUID()).getBytes(StandardCharsets.UTF_8));
         var player = new FakePlayer(level,new GameProfile(id,"FrontierCook"));
@@ -169,7 +175,7 @@ final class KitchenTfc {
             pot.setChanged();
         }
         int after = servings(pot);
-        if (level.getBlockEntity(pos)!=pot || cargo.size()!=2 || cargo.getLast().getCount()!=1)
+        if (level.getBlockEntity(pos)!=pot || cargo.size()!=size || cargo.getLast().getCount()!=1)
             throw new IllegalStateException("Проверьте выдачу из котелка");
         if (is(cargo.getLast(), BOWL) && before==after) {
             cargo.addFirst(cargo.removeLast());

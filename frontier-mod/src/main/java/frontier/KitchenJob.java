@@ -29,6 +29,7 @@ public final class KitchenJob extends SettlementData {
     private final HolderLookup.Provider lookup;
     private final LinkedHashMap<UUID,Receipt> closed = new LinkedHashMap<>();
     private final java.util.Map<UUID,Integer> issued = new LinkedHashMap<>(), discarded = new LinkedHashMap<>();
+    private final PotLedger pots=new PotLedger();
     private final ArrayList<ItemStack> cargo = new ArrayList<>();
     private Binding binding;
     private Phase phase;
@@ -57,7 +58,7 @@ public final class KitchenJob extends SettlementData {
         available();
         var last=closed.get(order);
         if (last!=null && last.binding.owner().equals(owner))
-            return view(last.binding,last.phase,last.phase==Phase.DONE ? 2 : 0,"");
+            return view(last.binding,last.phase,last.phase==Phase.DONE ? last.binding.count() : 0,"");
         if (binding==null || !binding.owner().equals(owner) || !binding.order().equals(order))
             throw new IllegalArgumentException("Нет доступа к заказу");
         return view(binding,phase,served(),phase==Phase.HELD ? "Нужна сверка сохранения кухни" : reason);
@@ -74,6 +75,7 @@ public final class KitchenJob extends SettlementData {
     static boolean current(ServerLevel level, Binding batch, KitchenAccess access) {
         var job=get(level);
         return job.matches(access.store().getPersistentData(),batch,Phase.DONE)
+                && job.confirmReserve(level,batch,access)
                 && job.counters.computeIfAbsent(batch.order(),ignored->new KitchenAccess.Witness()).observe(level,access);
     }
 
@@ -96,6 +98,7 @@ public final class KitchenJob extends SettlementData {
         var job=get(level);
         var seen=job.counters.get(batch.order());
         return job.matches(access.store().getPersistentData(),batch,Phase.DONE)
+                && job.confirmReserve(level,batch,access)
                 && (seen==null || seen.matches(level,access));
     }
 
@@ -107,12 +110,26 @@ public final class KitchenJob extends SettlementData {
                 && b.store().equals(store)?b.order():null;
     }
 
+    private boolean confirmReserve(ServerLevel level,Binding b,KitchenAccess a) {
+        if (!b.single()) return true;
+        if (pots.held(b.order())) return false;
+        if (!b.equals(pots.find(b.store()))) return !PotReserve.present(a);
+        var state=PotReserve.inspect(level,b,a);
+        return state!=null && state.order().equals(b.order());
+    }
+
+    static boolean known(ServerLevel level,UUID order) {
+        var job=get(level);
+        job.available();
+        return job.closed.containsKey(order) || job.binding!=null && job.binding.order().equals(order);
+    }
+
     static Binding ordered(ServerPlayer actor,UUID order) {
         var job=get(actor.serverLevel());
         job.owned(actor.getUUID(),order);
         var receipt=job.closed.get(order);
         var b=receipt==null ? job.binding : receipt.binding();
-        if (b.reservation()==null) throw new IllegalArgumentException("Это не заказ на двоих");
+        if (b.reservation()==null) throw new IllegalArgumentException("Это не адресный заказ");
         return b;
     }
 
@@ -150,7 +167,7 @@ public final class KitchenJob extends SettlementData {
         var done=closed.get(b.order());
         if (done==null || done.phase()!=Phase.DONE || !done.binding().equals(b) || b.reservation()==null
                 || rows.getOrDefault(b.order(),0)!=previous || (previous|next)!=next
-                || Integer.bitCount(previous^next)!=1 || next<1 || next>3 || (resolved(b.order())&(previous^next))!=0)
+                || Integer.bitCount(previous^next)!=1 || next<1 || next>b.reservation().mask() || (resolved(b.order())&(previous^next))!=0)
             throw new IllegalStateException("Сверьте запись выдачи");
         rows.put(b.order(),next);
         setDirty();
@@ -185,6 +202,109 @@ public final class KitchenJob extends SettlementData {
         return false;
     }
 
+    static UUID reserveAt(ServerPlayer owner,BlockPos core,UUID cook,BlockPos store) {
+        var job=get(owner.serverLevel());
+        job.available();
+        var b=job.pots.find(store);
+        return b!=null && b.owner().equals(owner.getUUID()) && b.core().equals(core)
+                && b.cook().equals(cook) ? b.order() : null;
+    }
+
+    static boolean refill(ServerLevel level,Binding kitchen,KitchenAccess a) {
+        var job=get(level);
+        job.available();
+        var original=job.pots.at(kitchen.pot(),kitchen.store());
+        if (original==null) {
+            if (PotReserve.present(a)) throw new IllegalStateException("Нет квитанции остатка в журнале кухни");
+            return false;
+        }
+        if (!original.sameKitchen(kitchen) || job.pots.held(original.order()))
+            throw new IllegalStateException("Сверьте кухню и остаток супа");
+        var state=job.inspectPot(level,original,a);
+        if (state.rotten()) throw new IllegalStateException("Сначала спишите испорченную порцию из котелка");
+        return true;
+    }
+
+    private PotReserve.State inspectPot(ServerLevel level,Binding original,KitchenAccess a) {
+        var seen=counters.get(original.order());
+        if (a==null || seen!=null && !seen.matches(level,a) || pots.held(original.order()))
+            throw new IllegalStateException("Сверьте место работы и остаток");
+        var data=a.store().getPersistentData();
+        if (binding!=null && binding.store().equals(original.store())) {
+            if (!original.order().equals(binding.fromPot()) || phase==Phase.HELD
+                    || !matches(data,binding,phase) || !witness.matches(level,a))
+                throw new IllegalStateException("Проверьте незавершённый заказ");
+        } else for (var entry:closed.reversed().values()) {
+            if (!original.store().equals(entry.binding().store())) continue;
+            if (!original.sameKitchen(entry.binding()) || !matches(data,entry.binding(),entry.phase()))
+                throw new IllegalStateException("Сверьте последнюю квитанцию прилавка");
+            break;
+        }
+        var state=PotReserve.inspect(level,original,a);
+        if (state==null || !state.order().equals(original.order())) throw new IllegalStateException("Остаток не найден");
+        return state;
+    }
+
+    static String remainder(ServerPlayer owner,UUID order) {
+        var level=owner.serverLevel();
+        var job=get(level);
+        var b=ordered(owner,order);
+        if (!b.single() || b.fromPot()!=null) return "NONE";
+        if (job.pots.discarded(order)) return "DISCARDED";
+        if (job.pots.held(order)) return "HELD";
+        var done=job.closed.get(order);
+        if (done==null || done.phase()!=Phase.DONE)
+            return job.phase==Phase.HELD && b.equals(job.binding) ? "HELD" : "NONE";
+        if (!b.equals(job.pots.find(b.store()))) return "USED";
+        boolean claimed=job.binding!=null && order.equals(job.binding.fromPot());
+        if (claimed && job.phase==Phase.RETURN) return "USED";
+        try {
+            var a=KitchenAccess.check(level,b,owner,true);
+            var state=job.inspectPot(level,b,a);
+            return state.rotten() ? "ROTTEN" : claimed ? "CLAIMED" : "FRESH";
+        } catch (IllegalArgumentException|IllegalStateException mismatch) {
+            return "HELD";
+        }
+    }
+
+    static String discardRemainder(ServerPlayer owner,UUID order,boolean commit) {
+        var level=owner.serverLevel();
+        var job=get(level);
+        var b=ordered(owner,order);
+        if (job.pots.discarded(order)) return "REPLAY";
+        if (!b.equals(job.pots.find(b.store())) || job.binding!=null && (!order.equals(job.binding.fromPot())
+                || job.phase!=Phase.PICKUP && job.phase!=Phase.LOAD))
+            throw new IllegalStateException("Нет свободной порции для списания");
+        if (owner.distanceToSqr(Vec3.atCenterOf(b.store()))>36 || owner.distanceToSqr(Vec3.atCenterOf(b.pot()))>25)
+            throw new IllegalArgumentException("Для списания встаньте рядом с котелком и прилавком");
+        var a=KitchenAccess.check(level,b,owner,!commit);
+        if (!job.inspectPot(level,b,a).rotten()) throw new IllegalArgumentException("В котелке свежая порция");
+        var plan=PotLedger.Disposal.plan(level,a,job.phase==Phase.LOAD ? job.cargo.getFirst() : null);
+        if (!commit) return "AVAILABLE";
+        job.busy=true;
+        boolean done;
+        try {
+            done=plan.apply(owner,b,a);
+            if (done) {
+                if (job.binding!=null) {
+                    job.cargo.clear();
+                    job.advance(a.store().getPersistentData(),Phase.CANCELLED);
+                }
+                job.pots.discard(b);
+                job.setDirty();
+            }
+        } catch (RuntimeException failure) {
+            if (job.binding!=null) job.hold();
+            job.pots.hold(b);
+            job.setDirty();
+            throw new IllegalStateException("Сверьте котелок и испорченную порцию",failure);
+        } finally {
+            job.busy=false;
+        }
+        if (!done) throw new IllegalArgumentException("Взаимодействие с котелком отменено");
+        return "OK";
+    }
+
     public static View status(ServerPlayer owner, UUID order) {
         return get(owner.serverLevel()).owned(owner.getUUID(),order);
     }
@@ -209,6 +329,10 @@ public final class KitchenJob extends SettlementData {
         if (job.closed.containsKey(order) || job.binding!=null && job.binding.order().equals(order)) {
             var old=job.closed.containsKey(order) ? job.closed.get(order).binding() : job.binding;
             if (local!=old.local() || (seats==null)!=(old.reservation()==null)) throw new IllegalArgumentException("Другой способ снабжения");
+            if (seats!=null && (seats.worker()!=old.reservation().worker() || seats.count()!=old.count()
+                    || !seats.first().buyer().equals(old.reservation().first().buyer())
+                    || seats.worker() && !seats.first().receipt().equals(old.reservation().first().receipt())))
+                throw new IllegalArgumentException("Для этого заказа назначен другой покупатель или число порций");
             return job.replay(owner.getUUID(),core,order,cook,store);
         }
         if (local && owner.distanceToSqr(Vec3.atCenterOf(store))>36)
@@ -217,16 +341,26 @@ public final class KitchenJob extends SettlementData {
         var worker=town.resident(cook);
         var role=worker==null ? null : town.vacancy(worker.vacancy());
         if (role==null) throw new IllegalArgumentException("Нужен повар по городскому договору");
-        var b=new Binding(order,town.id(),owner.getUUID(),cook,role.id(),core,BlockPos.of(role.work()),store,local,seats);
+        if (seats!=null && seats.worker()) {
+            var diner=town.resident(seats.first().buyer());
+            if (diner==null || diner.phase()!=SettlementRoster.Phase.HIRED || diner.missingSince()!=-1)
+                throw new IllegalArgumentException("Нет действующего договора получателя обеда");
+        }
+        var pot=BlockPos.of(role.work());
+        var reserve=job.pots.at(pot,store);
+        var b=new Binding(order,town.id(),owner.getUUID(),cook,role.id(),core,pot,store,local,seats,
+                reserve==null ? null : reserve.order());
         var a=KitchenAccess.check(level,b,owner);
         if (a==null) throw new IllegalArgumentException(local
                 ? "Нужны повар и свой именной сундук без договора или брони. Установите его через private-place"
                 : "Проверьте повара, права и завершённую доставку на склад");
-        if (!KitchenTfc.ready(a.pot())) throw new IllegalArgumentException("Нужен незажжённый пустой котелок с ведром пресной воды");
+        if (reserve==null && (PotReserve.present(a) || !KitchenTfc.ready(a.pot()))) throw new IllegalArgumentException("Нужен незажжённый пустой котелок с ведром пресной воды");
         job.replaceable(level,a);
         if (seats!=null) {
             var readiness=KitchenReadiness.orders(owner,core,cook,store);
             if (!readiness.canPrepare() || !readiness.route()) throw new IllegalArgumentException(readiness.reason());
+            if (!b.single() && !KitchenReadiness.canPreparePair(owner,core,cook,store))
+                throw new IllegalArgumentException("Для заказа на двоих нужны свободный котелок, полный набор и две миски");
         }
         var seen=new KitchenAccess.Witness();
         if (!seen.observe(level,a)) throw new IllegalArgumentException("Кухня недоступна");
@@ -247,7 +381,7 @@ public final class KitchenJob extends SettlementData {
             var old=entry.binding();
             if (!old.store().equals(store)) continue;
             if (entry.phase()==Phase.DONE && old.reservation()!=null) {
-                if (!witnessed(level,old,a) || resolved(old.order())!=3)
+                if (!witnessed(level,old,a) || resolved(old.order())!=old.reservation().mask())
                     throw new IllegalStateException("Выдайте обе порции или спишите испорченные");
                 var till=Restaurant.till(level,old,a.store());
                 till.inspect(item->KitchenReadiness.detached(level,item));
@@ -266,7 +400,7 @@ public final class KitchenJob extends SettlementData {
             var prior=stamp.hasUUID("Order") ? closed.get(stamp.getUUID("Order")) : null;
             if (prior==null || !prior.binding.owner().equals(owner) || !prior.binding.store().equals(store)
                     || prior.phase()==Phase.DONE && prior.binding().reservation()!=null
-                    && resolved(prior.binding().order())!=3
+                    && resolved(prior.binding().order())!=prior.binding().reservation().mask()
                     || !matches(data,prior.binding,prior.phase))
                 throw new IllegalStateException("Не совпадает квитанция кухни");
         }
@@ -277,6 +411,13 @@ public final class KitchenJob extends SettlementData {
         if (binding!=null || closed.size()>=LIMIT || closed.containsKey(b.order()))
             throw new IllegalStateException("Кухня занята, номер использован или журнал заполнен");
         validatePrevious(data,b.store(),b.owner());
+        if (b.reservation()!=null) for (var entry:closed.values()) {
+            var old=entry.binding().reservation();
+            if (old!=null) for (int i=0;i<old.count();i++) for (int k=0;k<b.count();k++)
+                if (old.at(i).receipt().equals(b.reservation().at(k).receipt()))
+                    throw new IllegalArgumentException("Номер чека уже использован");
+        }
+        pots.authorize(b);
         binding=b;
         data.remove(RestaurantCounter.KEY);
         advance(data,Phase.PICKUP);
@@ -306,7 +447,7 @@ public final class KitchenJob extends SettlementData {
 
     static boolean pending(ServerLevel level, UUID npc) {
         var job=get(level);
-        return job.quarantined() || job.binding!=null && job.binding.cook().equals(npc);
+        return job.quarantined() || job.binding!=null && job.binding.cook().equals(npc) || job.pots.pending(npc);
     }
 
     static @Nullable KitchenJob active(ServerLevel level, UUID npc) {
@@ -314,9 +455,11 @@ public final class KitchenJob extends SettlementData {
         return !job.quarantined() && job.binding!=null && job.binding.cook().equals(npc) ? job : null;
     }
 
+    boolean mealtime() { return binding!=null && binding.single(); }
+
     private int served() {
         return switch (phase) {
-            case RETURN, DONE -> 2;
+            case RETURN, DONE -> binding.count();
             case COOK -> KitchenTfc.is(cargo.getLast(),KitchenTfc.SOUP) ? 1 : 0;
             default -> 0;
         };
@@ -326,9 +469,10 @@ public final class KitchenJob extends SettlementData {
         var data=new CompoundTag();
         data.putUUID("Order",b.order());
         if (b.reservation()!=null) data.put("Reservation",b.reservation().write());
+        if (b.fromPot()!=null) data.putUUID("FromPot",b.fromPot());
         data.putLong("Pot",b.pot().asLong());
         data.putString("Phase",p.name());
-        data.putInt("Served",p==Phase.COOK ? served() : p==Phase.RETURN || p==Phase.DONE ? 2 : 0);
+        data.putInt("Served",p==Phase.COOK ? served() : p==Phase.RETURN || p==Phase.DONE ? b.count() : 0);
         return data;
     }
 
@@ -340,7 +484,10 @@ public final class KitchenJob extends SettlementData {
         phase=next;
         data.put(KEY,marker(binding,next));
         if (phase==Phase.DONE || phase==Phase.CANCELLED) {
-            if (phase==Phase.DONE) counters.put(binding.order(),witness);
+            if (phase==Phase.DONE) {
+                pots.completed(binding);
+                counters.put(binding.order(),witness);
+            }
             closed.put(binding.order(),new Receipt(binding,phase));
             binding=null;
             phase=null;
@@ -375,7 +522,9 @@ public final class KitchenJob extends SettlementData {
 
     /** Includes the observed arrival check in ResidentRoutines plus a second check at the actual block. */
     boolean arrive(ServerLevel level, BlockPos expected) {
-        if (ResidentRoutinePolicy.get().phase(level.getDayTime()).activity()!=ResidentRoutinePolicy.Activity.WORK) return false;
+        var activity=ResidentRoutinePolicy.get().phase(level.getDayTime()).activity();
+        if (activity!=ResidentRoutinePolicy.Activity.WORK && !(mealtime() && activity==ResidentRoutinePolicy.Activity.FOOD))
+            return false;
         var a=resolve(level);
         if (a==null || !focus().equals(expected)) return false;
         var point=Vec3.atCenterOf(expected);
@@ -390,12 +539,22 @@ public final class KitchenJob extends SettlementData {
         try {
             switch (phase) {
                 case PICKUP -> {
-                    if (!KitchenTfc.ready(a.pot())) return waitFor("Подготовьте котелок с ведром воды");
+                    if (binding.fromPot()!=null) {
+                        if (pots.inspect(level,binding,a).rotten()) return waitFor("Испорченный остаток должен списать владелец");
+                    } else if (!KitchenTfc.ready(a.pot())) return waitFor("Подготовьте котелок с ведром воды");
                     if (!collect(a.store(),data,(s,id)->KitchenTfc.is(s,id)
                             && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(s))))
-                        return waitFor("Нужны две свежие моркови, капуста, дубовое полено и две керамические миски");
+                        return waitFor(binding.fromPot()!=null ? "Нужна обычная керамическая миска"
+                                : "Нужны две свежие моркови, капуста, дубовое полено и миски по числу порций");
                 }
                 case LOAD -> {
+                    if (binding.fromPot()!=null) {
+                        if (pots.inspect(level,binding,a).rotten()) return waitFor("Испорченный остаток должен списать владелец");
+                        hold();
+                        boolean taken=PotReserve.serve(level,pots.source(binding),a,cargo,false);
+                        advance(data,taken ? Phase.RETURN : Phase.LOAD);
+                        return taken || waitFor("Взаимодействие с миской отменено");
+                    }
                     if (!KitchenTfc.canLoad(a.pot(),cargo)) return waitFor("Проверьте воду, ингредиенты и свободные места в котелке");
                     hold();
                     KitchenTfc.load(level,a.pot(),cargo);
@@ -415,15 +574,25 @@ public final class KitchenJob extends SettlementData {
                     }
                     hold();
                     var served=KitchenTfc.serve(level,a,cargo);
-                    advance(data,served && portions==1 ? Phase.RETURN : Phase.COOK);
+                    if (served && binding.single()) PotReserve.mark(level,binding,a,cargo.getFirst());
+                    advance(data,served && (portions==1 || binding.single()) ? Phase.RETURN : Phase.COOK);
                     if (!served) return waitFor("Взаимодействие с миской отменено");
                 }
                 case RETURN -> {
-                    if (!deliver(a.store(),data)) return waitFor("Освободите место для двух мисок");
+                    if (binding.fromPot()!=null && PotReserve.present(a)) throw new IllegalStateException("Проверьте разлив");
+                    if (binding.single() && binding.fromPot()==null) {
+                        var state=PotReserve.inspect(level,binding,a);
+                        if (state==null || !state.order().equals(binding.order())) throw new IllegalStateException("Нет остатка");
+                    }
+                    if (!deliver(a.store(),data)) return waitFor("Освободите место для мисок");
                 }
                 default -> throw new IllegalStateException("Неверное состояние кухни");
             }
             return true;
+        } catch (IllegalStateException|IllegalArgumentException unsafe) {
+            if (binding==null || !binding.single()) throw unsafe;
+            hold();
+            return false;
         } finally {
             a.store().setChanged();
             busy=false;
@@ -438,7 +607,7 @@ public final class KitchenJob extends SettlementData {
         if (phase!=Phase.PICKUP || !matches(data,binding,phase)) return false;
         int n=store.getContainerSize();
         var image=FarmInventory.copy(store,n,ignored->-1);
-        var basket=basket(image,n,binding.local(),valid);
+        var basket=basket(image,n,binding.local(),binding.count(),binding.fromPot()!=null,valid);
         if (basket.isEmpty()) return false;
         var changes=image.changes(store,lookup);
         hold();
@@ -448,11 +617,14 @@ public final class KitchenJob extends SettlementData {
         return true;
     }
 
-    static List<ItemStack> basket(FarmInventory image,int n,boolean local,BiPredicate<ItemStack,String> valid) {
+    static List<ItemStack> basket(FarmInventory image,int n,boolean local,int count,boolean refill,
+                                  BiPredicate<ItemStack,String> valid) {
         var result=new ArrayList<ItemStack>();
-        for (String id:KitchenTfc.INPUTS) {
+        var inputs=KitchenTfc.INPUTS.subList(refill ? 4 : 0,4+count);
+        for (String id:inputs) {
             int i=0;
-            while (i<n && !valid.test(image.get(i),id)) i++;
+            while (i<n && (!valid.test(image.get(i),id)
+                    || count==1 && id.equals(KitchenTfc.BOWL) && !KitchenTfc.plainBowl(image.get(i)))) i++;
             ItemStack item;
             if (i<n) item=image.takeGoods(i,1);
             else if (local && id.startsWith("tfc:food/")) item=KitchenVessel.take(image,n,id,valid);
@@ -496,6 +668,7 @@ public final class KitchenJob extends SettlementData {
         t.putLong("Pot",b.pot().asLong());
         t.putLong("Store",b.store().asLong());
         if (b.local()) t.putBoolean("Local",true);
+        if (b.fromPot()!=null) t.putUUID("FromPot",b.fromPot());
         if (b.reservation()!=null) t.put("Reservation",b.reservation().write());
         t.putString("Phase",p.name());
         return t;
@@ -509,6 +682,7 @@ public final class KitchenJob extends SettlementData {
             if (mask!=0) row.putInt("Issued",mask);
             int waste=discarded.getOrDefault(r.binding.order(),0);
             if (waste!=0) row.putInt("Discarded",waste);
+            pots.write(r.binding,row);
             jobs.add(row);
         }
         if (binding!=null) {
@@ -528,11 +702,15 @@ public final class KitchenJob extends SettlementData {
         return switch (phase) {
             case PICKUP -> cargo.isEmpty();
             case LOAD -> {
-                if (cargo.size()!=6) yield false;
-                for (int i=0; i<6; i++) if (!KitchenTfc.is(cargo.get(i),KitchenTfc.INPUTS.get(i))) yield false;
+                if (binding.fromPot()!=null) yield cargo.size()==1 && KitchenTfc.plainBowl(cargo.getFirst());
+                if (cargo.size()!=4+binding.count()) yield false;
+                if (binding.single() && !KitchenTfc.plainBowl(cargo.getLast())) yield false;
+                for (int i=0; i<cargo.size(); i++) if (!KitchenTfc.is(cargo.get(i),KitchenTfc.INPUTS.get(i))) yield false;
                 yield true;
             }
-            case IGNITE,COOK,RETURN -> cargo.size()==2
+            case IGNITE,COOK,RETURN -> binding.single() ? cargo.size()==1 && (phase==Phase.RETURN
+                    ? KitchenTfc.is(cargo.getFirst(),KitchenTfc.SOUP)
+                    : binding.fromPot()==null && KitchenTfc.plainBowl(cargo.getFirst())) : cargo.size()==2
                     && KitchenTfc.is(cargo.getFirst(),phase==Phase.RETURN ? KitchenTfc.SOUP : KitchenTfc.BOWL)
                     && (KitchenTfc.is(cargo.getLast(),phase==Phase.IGNITE ? KitchenTfc.BOWL : KitchenTfc.SOUP)
                     || phase==Phase.COOK && KitchenTfc.is(cargo.getLast(),KitchenTfc.BOWL));
@@ -549,24 +727,34 @@ public final class KitchenJob extends SettlementData {
                 var t=(CompoundTag)entry;
                 var b=new Binding(t.getUUID("Order"),t.getUUID("Town"),t.getUUID("Owner"),t.getUUID("Cook"),
                         t.getUUID("Vacancy"),BlockPos.of(number(t,"Core")),BlockPos.of(number(t,"Pot")),BlockPos.of(number(t,"Store")),t.getBoolean("Local"),
-                        t.contains("Reservation") ? Supper.Reservation.read(t.getCompound("Reservation")) : null);
+                        t.contains("Reservation") ? Supper.Reservation.read(t.getCompound("Reservation")) : null,
+                        t.hasUUID("FromPot") ? t.getUUID("FromPot") : null);
                 var phase=Phase.valueOf(t.getString("Phase"));
                 if (b.reservation()!=null && (!tickets.add(b.reservation().first().receipt())
-                        || !tickets.add(b.reservation().second().receipt())))
+                        || !b.single() && !tickets.add(b.reservation().second().receipt())))
                     throw new IllegalArgumentException("duplicate reserved ticket");
                 if (t.contains("Issued")) {
                     int mask=t.getInt("Issued");
-                    if (mask<1 || mask>3 || b.reservation()==null || phase!=Phase.DONE)
+                    if (mask<1 || b.reservation()==null || mask>b.reservation().mask() || phase!=Phase.DONE)
                         throw new IllegalArgumentException("invalid kitchen sale");
                     job.issued.put(b.order(),mask);
                 }
                 if (t.contains("Discarded")) {
                     int mask=t.getInt("Discarded");
-                    if (mask<1 || mask>3 || b.reservation()==null || phase!=Phase.DONE || (job.resolved(b.order())&mask)!=0)
+                    if (mask<1 || b.reservation()==null || mask>b.reservation().mask() || phase!=Phase.DONE || (job.resolved(b.order())&mask)!=0)
                         throw new IllegalArgumentException("invalid kitchen write-off");
                     job.discarded.put(b.order(),mask);
                 }
                 if (job.binding!=null || job.closed.containsKey(b.order())) throw new IllegalArgumentException("duplicate order");
+                if (b.fromPot()!=null) {
+                    var original=job.closed.get(b.fromPot());
+                    if (original==null || !original.binding().single() || original.binding().fromPot()!=null
+                            || original.phase()!=Phase.DONE || !b.sameKitchen(original.binding())
+                            || job.resolved(b.fromPot())!=1)
+                        throw new IllegalArgumentException("unproven kitchen remainder");
+                }
+                if (phase==Phase.DONE) job.pots.restore(b,t);
+                else if (phase!=Phase.CANCELLED && phase!=Phase.HELD) job.pots.authorize(b);
                 if (phase==Phase.DONE || phase==Phase.CANCELLED) job.closed.put(b.order(),new Receipt(b,phase));
                 else {
                     job.binding=b;
