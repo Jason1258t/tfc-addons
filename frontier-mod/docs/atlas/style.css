@@ -149,3 +149,22 @@ tr,figure,.widget{break-inside:avoid}h1,h2,h3{break-after:avoid}
 #farm input{accent-color:var(--teal);flex:1;min-width:80px}
 #farm output{font-weight:bold;min-width:20px;text-align:right}
 #farm p{margin:6px 0}
+.moisture-controls{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:12px 0;font-size:14px}
+.moisture-controls label{min-width:0}
+.moisture-controls input{width:100%;display:block;accent-color:var(--teal);margin:4px 0}
+.moisture-controls input[type=number]{background:white;padding:4px 8px;border:1px solid #97ada0;border-radius:4px}
+.section-soil{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+.section-soil label{background:#835939;display:grid;gap:7px;min-width:0;color:white;text-align:center;padding:0 0 8px}
+.section-soil span{background:#473325;border-top:6px solid #729549;font:bold 22px/2 Georgia,serif}
+.section-soil .watered span{border-top-color:#409fc0}
+.section-soil [data-layer="1"]{background:#a44c30}
+.section-soil [data-layer="2"]{background:#e3c88a;color:#352712}
+.section-soil [data-layer="3"]{background:#656664}
+.section-soil span{color:white}
+.section-soil select{width:90%;margin:auto;border:0;border-radius:3px;color:var(--ink);background:#fff;font-size:14px;padding:4px 0}
+#hydration .reading{margin-top:16px;font-weight:bold}
+#hydration p{margin-bottom:0;font-size:14px}
+@media(max-width:540px){.section-soil select{width:96%;font-size:12px}.moisture-controls{grid-template-columns:1fr 1fr}.moisture-controls label:first-child{grid-column:span 2}}
+.section-soil em{display:block;font:600 12px/1.5 Arial,sans-serif;background:#12645b;color:#fff;padding:3px}
+.section-soil .outside em{background:#a1371e}
+.plant-range{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:16px}.plant-range select{max-width:100%;padding:5px;border:1px solid #97ada0;border-radius:4px;background:white}

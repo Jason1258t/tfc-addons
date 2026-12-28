@@ -78,7 +78,7 @@ function roadmap(){
   render(6)
 }
 roadmap()
-const foodSteps=cells(all('#food table')[1])
+const foodSteps=cells(all('#food table').find(t=>get('th',t).textContent==='Шаг'))
 insert(get('#food h2'),'<section class="widget" id="foodline"><small>Путь заказа · Нажмите на операцию</small><div class="chain">'+foodSteps.map(([t],i)=>'<button>'+t+'</button>'+([0].includes(i)?' + ':i===foodSteps.length-1?'':' → ')).join('')+'</div><div aria-live="polite" class="detail"></div></section>')
 const foodButtons=all('#foodline button')
 foodButtons.forEach((b,i)=>b.onclick=()=>{
@@ -256,3 +256,60 @@ function compareFarms(){
   update()
 }
 compareFarms()
+
+function hydrationExample(){
+  const heading=all('#food h2').find(h=>h.textContent==='Влажность и подготовка поля')
+  const soils=['Земля','Глина','Песок','Гравий']
+  heading.nextElementSibling.nextElementSibling.insertAdjacentHTML('afterend',`
+    <section class="widget" id="hydration">
+      <small>Разрез поля · четыре грядки</small>
+      <div class="moisture-controls">
+        <label>Вклад осадков <output></output><input type="range" min="0" max="60" value="30"></label>
+        <label>Минимум, %<input type="number" min="0" max="100" value="55"></label>
+        <label>Максимум, %<input type="number" min="0" max="100" value="65"></label>
+      </div>
+      <label class="plant-range">Культура <select><option>Любая · только границы поля</option><option>Капуста · 10–65%</option><option>Морковь · 15–85%</option></select></label>
+      <div class="switch" aria-label="Расположение воды">
+        <button>Без воды</button><button>Уровнем ниже</button><button>На высоте пашни</button>
+      </div>
+      <div class="section-soil">${soils.map((name,i)=>`<label><span></span><b></b>
+        <select aria-label="Подслой грядки ${i+1}">${soils.map((label,j)=>`<option value="${j}" ${i===j?'selected':''}>${label}</option>`).join('')}</select>
+      </label>`).join('')}</div>
+      <div aria-live="polite" class="reading"></div>
+      <p>Источник слева от первой грядки. Синяя полоса отмечает зону орошения. Меняйте материал под каждой грядкой и проверяйте каждую клетку. Для допуска должны подойти все четыре.</p>
+    </section>`)
+  const panel=get('#hydration'), keys=all('button',panel), beds=all('.section-soil label',panel)
+  const [rain,min,max]=all('input',panel)
+  let mode=2
+  function draw(){
+    toggle(keys,mode)
+    get('output',panel).textContent=rain.value
+    const crop=get('.plant-range select',panel).selectedIndex
+    const lo=Math.max(min.valueAsNumber,[0,10,15][crop]), hi=Math.min(max.valueAsNumber,[100,65,85][crop])
+    const invalid=!min.validity.valid||!max.validity.valid||!(min.valueAsNumber<=max.valueAsNumber)
+    const conflict=!invalid && lo>hi
+    let dry=0, saturated=0
+    beds.forEach((bed,i)=>{
+      const layer=Number(get('select',bed).value)
+      const wet=i<2*mode
+      bed.dataset.layer=layer
+      bed.classList.toggle('watered',wet)
+      const moisture=Math.min(100,Math.floor((Number(rain.value)+(wet?40:0))*[1,2,.5,.5][layer]))
+      const outside=!invalid&&(moisture<lo||moisture>hi)
+      bed.classList.toggle('outside',outside)
+      const note=conflict?'Нет':outside?(moisture<lo?'Сухо':'Мокро'):invalid?'—':'Норма'
+      get('span',bed).innerHTML=moisture+'%<em>'+note+'</em>'
+      if(moisture<lo)dry++
+      if(moisture>hi)saturated++
+      get('b',bed).textContent=['×1','×2','×0,5','×0,5'][layer]
+    })
+    get('.reading',panel).textContent=invalid?'Проверьте границы от 0 до 100':
+      conflict?'Поле и культура не имеют общего диапазона':
+      dry+saturated===0?'Готово · 4 из 4 в границах':
+      'В границах '+(4-dry-saturated)+' из 4 · сухо '+dry+' · мокро '+saturated
+  }
+  keys.forEach((b,i)=>b.onclick=()=>{mode=i;draw()})
+  panel.oninput=draw
+  draw()
+}
+hydrationExample()
