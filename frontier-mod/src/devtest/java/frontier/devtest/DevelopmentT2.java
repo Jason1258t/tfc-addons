@@ -30,7 +30,7 @@ public final class DevelopmentT2 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var test=Commands.literal("frontier-t2-test").requires(src->src.hasPermission(2));
-        for (String action:List.of("seed","resume")) test.then(Commands.literal(action).executes(c->{
+        for (String action:List.of("seed","resume","cancel")) test.then(Commands.literal(action).executes(c->{
             if (scenario!=null || ticks!=0) return 0;
             scenario=action;
             outcome="T2 START "+action;
@@ -66,6 +66,7 @@ public final class DevelopmentT2 {
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
         gate(true);
         near(WORK);
+        owner.getInventory().setItem(7,item(SPUR).copyWithCount(9));
         level.setBlock(WORK,Blocks.CHEST.defaultBlockState(),3);
         level.setBlock(FOUND,Blocks.CHEST.defaultBlockState(),3);
         chest(FOUND).setItem(0,new ItemStack(Items.STICK,7));
@@ -111,10 +112,14 @@ public final class DevelopmentT2 {
         StandCalendar.set(level,1200);
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         near(WORK);
+        owner.getInventory().setItem(7,item(SPUR).copyWithCount(9));
         level.players().add(owner);
         var j=view();
         worker=j.worker();
         blocked(j);
+        var c=context();
+        denied("after restart",()->Territory.get(level).reserve(c.town().id(),OWNER,
+                Territory.Kind.STORAGE,List.of(LOW.above())));
         gate(false);
         LandDevelopment.resume(context(),MAIN);
         previous=null;
@@ -125,6 +130,8 @@ public final class DevelopmentT2 {
         String progress=j.phase()+" "+j.visited()+" "+j.status();
         if (!progress.equals(last)) trace("T2 "+(last=progress));
         require(ticks<2160,"survey timeout "+j);
+        var purse=owner.getInventory().getItem(7);
+        require(purse.is(item(SPUR).getItem()) && purse.getCount()==9,"personal purse changed");
         if (scenario.equals("seed")) {
             if (!j.phase().equals("BLOCKED") || !j.status().contains("Нет пути") || ++wait<20) return false;
             blocked(j);
@@ -135,6 +142,19 @@ public final class DevelopmentT2 {
         if (npc==null) return false;
         if (previous!=null && previous.distanceToSqr(npc.position())>0.0001) walked++;
         previous=npc.position();
+        if (j.phase().equals("CANCELLED")) {
+            if (chest(WORK).countItem(Items.STICK)==0) return false;
+            var land=Territory.get(level);
+            require(scenario.equals("cancel") && walked>10 && j.held()==0 && j.paid()==1
+                    && LandDevelopment.earnings(c,worker)==1 && LandDevelopment.reserved(c)==0
+                    && land.area(c.town().id())==512 && !land.inside(c.town().id(),FOUND)
+                    && LandSurvey.get(level).at(FOUND)==null && chest(FOUND).countItem(Items.STICK)==7
+                    && chest(WORK).countItem(Items.STICK)==1 && chest(WORK).countItem(Items.PAPER)==1
+                    && SettlementService.balance(c)==67,"partial cancellation "+j);
+            denied("cancelled approval",()->LandDevelopment.approve(c,MAIN));
+            outcome="FRONTIER T2 CANCEL PASS worker="+worker+" steps="+walked+" paid=1 refund=3 treasury=67 area=512";
+            return true;
+        }
         require(j.paid()==j.visited() && j.held()+j.paid()==4 && LandDevelopment.earnings(c,worker)==j.paid(),"receipts "+j);
         if (phase==0 && j.visited()==1) {
             LandDevelopment.pause(c,MAIN);
@@ -143,6 +163,12 @@ public final class DevelopmentT2 {
         if (phase==1) {
             require(j.visited()==1 && j.held()==3,"progress during pause");
             if (++wait<30) return false;
+            if (scenario.equals("cancel")) {
+                LandDevelopment.cancel(c,MAIN);
+                LandDevelopment.cancel(c,MAIN);
+                phase=3;
+                return false;
+            }
             LandDevelopment.resume(c,MAIN);
             phase=2;
         }
