@@ -134,8 +134,28 @@ public final class SupperK6Test {
         log("refusals=price,owner,missing-bowl cancelled=true ready="+read());
     }
 
+    // Verify the exact server-generated chat commands, without simulating a client click.
+    private static java.util.List<String> menuActions() throws Exception {
+        var method=Class.forName("frontier.SupperMenu").getDeclaredMethod("at",
+                net.minecraft.server.level.ServerPlayer.class,BlockPos.class);
+        method.setAccessible(true);
+        var menu=(net.minecraft.network.chat.Component)method.invoke(null,owner,TARGET);
+        var commands=new java.util.ArrayList<String>();
+        menu.visit((style,part)->{
+            var click=style.getClickEvent();
+            if (click!=null && click.getAction()==net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND)
+                commands.add(click.getValue());
+            return java.util.Optional.empty();
+        },net.minecraft.network.chat.Style.EMPTY);
+        return commands;
+    }
+
     private static void startOrder() throws Exception {
         var pantry=chest(TARGET);
+        var offered=menuActions();
+        require(offered.size()==1 && offered.getFirst().startsWith("/frontier-supper order ")
+                && offered.getFirst().contains(cook.toString()) && offered.getFirst().endsWith(" 12"),
+                "missing counter offer "+offered);
         require(pantry.countItem(item(SOUP).getItem())==0 && pantry.countItem(item(BOWL).getItem())==2
                 && pantry.countItem(item("tfc:wood/log/oak").getItem())==1 && read().canPrepare(),"speculative cooking");
         var calendar=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
@@ -143,6 +163,7 @@ public final class SupperK6Test {
         calendar.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(calendar,true);
         var v=order(MEAL);
         require(v.phase().equals("PICKUP") && v.equals(order(MEAL)) && !v.first().equals(v.second()),"ticket "+v);
+        require(menuActions().contains("/frontier-supper cancel "+MEAL),"missing cancellation");
         refuse(()->KitchenJob.local(owner,CORE,MEAL,cook,TARGET));
         refuse(()->Supper.collect(owner,MEAL,1,6));
         log("order="+v);
@@ -152,6 +173,10 @@ public final class SupperK6Test {
         var v=order(MEAL);
         var pantry=chest(TARGET);
         var menu=Restaurant.menu(owner,MEAL);
+        var actions=menuActions();
+        for (int portion=1;portion<=2;portion++)
+            require(actions.contains("/frontier-supper collect "+MEAL+" "+portion+" 6")==
+                    (sold==0 || sold==1 && portion==1),"wrong collection actions "+actions);
         require(v.prepared()==2 && v.sold()==sold && v.phase().equals("DONE")
                 && menu.sold()==sold && menu.available()==2-sold && !KitchenReadiness.inspect(owner,CORE).ready()
                 && pantry.countItem(item(SPUR).getItem())==sold*6 && pantry.countItem(item(SOUP).getItem())==2-sold
