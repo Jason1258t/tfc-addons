@@ -1,6 +1,7 @@
 package frontier;
 
 import frontier.SettlementService.Context;
+import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -11,40 +12,67 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import static frontier.Territory.require;
 
-/** Read the aimed-at Firmalife shelf. No room is claimed, created or recalculated by the command. */
+/** Inspect one aimed-at shelf. Only an absent tracker entry permits native room discovery. */
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class CellarCommand {
     private static final String HARD="com.yukimods.firmalifehardcore.";
-    private static final String AIM="Подойдите к полке для еды Firmalife и наведите на неё прицел";
+    static final String HINT="Осмотр полки · Shift + ПКМ с обычной бумагой в основной руке. Вторую руку освободите";
+    private static final String AIM="Подойдите к полке для еды Firmalife и наведите на неё прицел. "+HINT;
     private static final String DENIED="Нужен доступ владельца ко всему помещению внутри границы поселения";
     private static final String UNAVAILABLE="Не удалось проверить погреб. Проверьте загрузку и совместимость Firmalife";
     private CellarCommand() {}
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         for (String command:List.of("frontier-cellar","фронтир-погреб"))
-            event.getDispatcher().register(Commands.literal(command).executes(c->{
-                var actor=c.getSource().getPlayerOrException();
-                try {
-                    // A redirected command source must not receive the player's stock report.
-                    actor.sendSystemMessage(look(actor));
-                    return 1;
-                } catch (IllegalArgumentException denied) {
-                    actor.sendSystemMessage(Component.literal(denied.getMessage()));
-                    return 0;
-                }
-            }));
+            event.getDispatcher().register(Commands.literal(command)
+                    .executes(c->send(c.getSource().getPlayerOrException(),null)));
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOW)
+    public static void paper(PlayerInteractEvent.RightClickBlock event) {
+        var actor=event.getEntity();
+        var held=event.getItemStack();
+        if (event.getHand()!=InteractionHand.MAIN_HAND || !actor.isShiftKeyDown()
+                || event.getUseBlock().isFalse() || event.getUseItem().isFalse()
+                || !held.is(Items.PAPER) || !held.getComponentsPatch().isEmpty() || !actor.getOffhandItem().isEmpty()
+                || !CellarShelf.supported(event.getLevel(),event.getPos())) return;
+        // Consume only the gesture on both sides. A second, empty-hand use could withdraw food.
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (actor instanceof ServerPlayer player) send(player,event.getPos());
+    }
+
+    private static int send(ServerPlayer actor,BlockPos clicked) {
+        try {
+            // A redirected command source must not receive the player's stock report.
+            actor.sendSystemMessage(look(actor,clicked));
+            return 1;
+        } catch (IllegalArgumentException denied) {
+            actor.sendSystemMessage(Component.literal(denied.getMessage()==null?UNAVAILABLE:denied.getMessage()));
+            return 0;
+        }
     }
 
     static Component look(ServerPlayer actor) {
+        return look(actor,null);
+    }
+
+    private static Component look(ServerPlayer actor,BlockPos clicked) {
         try {
             var level=actor.serverLevel();
             var feet=actor.blockPosition();
@@ -54,6 +82,7 @@ public final class CellarCommand {
             if (!(hit instanceof BlockHitResult block) || hit.getType()!=HitResult.Type.BLOCK)
                 throw new IllegalArgumentException(AIM);
             var p=block.getBlockPos();
+            require(clicked==null || clicked.equals(p),AIM);
             require(level.hasChunkAt(p) && level.mayInteract(actor,p)
                     && CourierAccess.permitted(level,actor,new BlockPos[]{p}),DENIED);
             var shelf=CellarShelf.at(level,p);
@@ -131,12 +160,59 @@ public final class CellarCommand {
         }
     }
 
+    // The detector checks loaded cells, but hasDoubleDoor reads one block beyond the wall.
+    // detectAll also tries seeds one block from the target. Never supply a chunk ticket here.
+    private static void loaded(ServerLevel level,BlockPos origin) throws ReflectiveOperationException {
+        var config=Class.forName(HARD+"config.FirmaLifeHardCoreConfig").getField("SERVER").get(null);
+        var limit=(ModConfigSpec.IntValue)config.getClass().getField("maxHorizontalSpan").get(config);
+        int span=limit.getAsInt();
+        require(span>=3 && span<=64,UNAVAILABLE);
+        int radius=span+2;
+        for (int x=(origin.getX()-radius)>>4;x<=(origin.getX()+radius)>>4;x++)
+            for (int z=(origin.getZ()-radius)>>4;z<=(origin.getZ()+radius)>>4;z++)
+                require(level.getChunkSource().getChunkNow(x,z)!=null,
+                        "Дождитесь загрузки соседних чанков и повторите осмотр погреба");
+    }
+
+    private static Object discover(Context c,BlockPos p,Object tracker,Method query) throws ReflectiveOperationException {
+        var level=c.level();
+        loaded(level,p);
+        // forceRecalc broadcasts to every room returned by detectAll. Preflight that exact set.
+        var rooms=(List<?>)Class.forName(HARD+"util.CellarDetector").getMethod("detectAll",Level.class,BlockPos.class)
+                .invoke(null,level,p);
+        require(!rooms.isEmpty(),"Погреб не распознан. Проверьте пол, стены, дверь и перекрытие");
+        require(rooms.size()==1,"У полки несколько помещений. Разделите их перед осмотром");
+        var candidate=rooms.getFirst();
+        var room=Room.read(candidate);
+        var cells=room.cells();
+        require(cells.size()<=Territory.MAX_CELLS && room.shelves.contains(p)
+                && p.equals(candidate.getClass().getField("seedPos").get(candidate)),DENIED);
+        access(c,cells);
+        require(!(boolean)candidate.getClass().getMethod("isGreenhouse").invoke(candidate)
+                && room.greenhouse.isEmpty(),"Отделите погреб от теплицы");
+        for (var receiver:room.shelves) require(CellarShelf.at(level,receiver)!=null,
+                "Для повторного распознавания погреба подходят только полки для еды Firmalife");
+        var wall=tracker.getClass().getMethod("isInAnyWall",BlockPos.class);
+        for (var cell:cells) {
+            require(query.invoke(tracker,cell)==null && (room.walls.contains(cell) || !(boolean)wall.invoke(tracker,cell)),
+                    "Контур пересекается с учтённым помещением. Проверьте перегородки");
+        }
+        tracker.getClass().getMethod("forceRecalc",BlockPos.class,ServerLevel.class).invoke(tracker,p,level);
+        var restored=query.invoke(tracker,p);
+        require(restored!=null && room.equals(Room.read(restored)),
+                "Firmalife не подтвердила контур. Проверьте погреб и повторите осмотр");
+        return restored;
+    }
+
     private static Component inspect(Context c,BlockEntity shelf) throws ReflectiveOperationException {
         var level=c.level();
         var p=shelf.getBlockPos();
         var tracker=Class.forName(HARD+"attachment.CellarAttachment").getMethod("get",ServerLevel.class).invoke(null,level);
         require(tracker!=null,UNAVAILABLE);
-        var current=tracker.getClass().getMethod("query",BlockPos.class).invoke(tracker,p);
+        var query=tracker.getClass().getMethod("query",BlockPos.class);
+        var current=query.invoke(tracker,p);
+        boolean restored=current==null;
+        if (restored) current=discover(c,p,tracker,query);
         require(current!=null && current.getClass().getField("valid").getBoolean(current),
                 "Погреб пока не распознан. Проверьте пол, стены, дверь и перекрытие");
         var room=Room.read(current);
@@ -144,6 +220,7 @@ public final class CellarCommand {
         var seed=(BlockPos)current.getClass().getField("seedPos").get(current);
         require(cells.size()<=Territory.MAX_CELLS && room.shelves.contains(p) && cells.contains(seed),DENIED);
         access(c,cells);
+        loaded(level,seed);
         // Use the tracker's own seed: Firmalife samples the outdoor climate at that exact position.
         // detectFromSeed builds a temporary result without scheduling a rescan or broadcasting effects.
         var scan=Class.forName(HARD+"util.CellarDetector").getMethod("detectFromSeed",Level.class,BlockPos.class)
@@ -156,7 +233,8 @@ public final class CellarCommand {
         require(Float.isFinite(temp),UNAVAILABLE);
         boolean active=(boolean)shelf.getClass().getMethod("isClimateValid").invoke(shelf);
         int tier=(int)Class.forName(HARD+"util.CellarTierAccessor").getMethod("firmalifehardcore$getCellarTier").invoke(shelf);
-        var title=Component.literal("Погреб II · свободных клеток "+room.inside.size()+" · "
+        var title=Component.literal((restored?"Firmalife распознала погреб.\n":"")
+                +"Погреб II · свободных клеток "+room.inside.size()+" · "
                 +String.format(Locale.ROOT,"%.1f",temp).replace('.',',')+" °C\n");
         if (active && tier>0) {
             var trait=((Holder<?>)shelf.getClass().getMethod("getFoodTrait").invoke(shelf)).value();
