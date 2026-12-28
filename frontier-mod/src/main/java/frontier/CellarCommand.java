@@ -56,8 +56,8 @@ public final class CellarCommand {
             var p=block.getBlockPos();
             require(level.hasChunkAt(p) && level.mayInteract(actor,p)
                     && CourierAccess.permitted(level,actor,new BlockPos[]{p}),DENIED);
-            var shelf=level.getBlockEntity(p);
-            require(CellarShelf.isShelf(shelf),AIM);
+            var shelf=CellarShelf.at(level,p);
+            require(shelf!=null,AIM);
             var c=owner(actor,p);
             access(c,Set.of(p));
             return inspect(c,shelf);
