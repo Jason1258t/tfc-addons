@@ -15,7 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 
-/** Read-only snapshot. Returning to the book requests a fresh PLAN from the server. */
+/** Read-only inspection until a fresh server offer is explicitly reviewed and confirmed. */
 public final class WarehouseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static final int PAPER=0xffeadbb5, INK=0xff312e26, RED=0xffa43226, UNIT=18;
     private final LandBookScreen parent;
@@ -27,7 +27,7 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
     private final Map<BlockPos,String> faults=new LinkedHashMap<>();
     private int x,y,layer,index=-1;
     private BlockPos selected;
-    private boolean materials;
+    private boolean materials,review,confirm;
 
     private static Component tr(String key,Object... values) {
         return Component.translatable("frontier.land."+key,values);
@@ -58,6 +58,7 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
     }
     @Override protected void init() {
         x=(width-312)/2;y=(height-230)/2;
+        confirm=false;
         buttons();
     }
     private Button btn(int left,int top,int width,Component caption,Runnable task) {
@@ -68,10 +69,24 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
     }
     private void buttons() {
         clearWidgets();
+        if (review) {
+            btn(7,6,47,tr("back"),()->{review=false;confirm=false;buttons();});
+            if (canSign()) btn(12,200,288,confirm?tr("confirm"):card.getBoolean("Signed")
+                    ?tr("shed_accept"):tr("shed_permit"),()->{
+                if (!confirm) {confirm=true;buttons();return;}
+                parent.submitWarehouse(card);
+                minecraft.setScreen(parent);
+            });
+            return;
+        }
         btn(7,6,47,tr("back"),this::onClose);
         if (!card.getString("Bill").isBlank())
             btn(231,6,74,materials?tr("shed_map"):tr("shed_materials"),()->{materials=!materials;buttons();});
-        if (materials) return;
+        if (materials) {
+            btn(215,200,84,tr("shed_terms"),()->{review=true;buttons();});
+            return;
+        }
+        if (faults.isEmpty()) btn(150,175,151,tr("shed_terms"),()->{review=true;buttons();});
         btn(11,173,29,Component.literal("Y−"),()->show(layer-1,null)).active=layer>-2;
         btn(108,173,29,Component.literal("Y+"),()->show(layer+1,null)).active=layer<3;
         if (!faults.isEmpty()) btn(150,145,151,tr("shed_find"),()->{
@@ -79,6 +94,16 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
             var pos=List.copyOf(faults.keySet()).get(index);
             show(pos.getY()-corner.getY(),pos);
         });
+    }
+
+    private boolean canSign() {
+        return card.getLong("Signature")!=0 && faults.isEmpty() && card.getInt("Samples")==cells.size()
+                && (!card.getBoolean("Signed") || card.getBoolean("Ready"));
+    }
+    private Component wood() {
+        var key=card.getString("WoodKey");
+        return key.isBlank()?Component.literal(card.getString("Wood"))
+                :Component.translatableWithFallback(key,card.getString("Wood"));
     }
 
     private enum Part {
@@ -100,6 +125,12 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
         if (depth<0 || depth==0 && across==2 && relative<2) return Part.ENTRY;
         return Part.OPEN;
     }
+    private String arrow() {
+        return switch (front) {
+            case NORTH -> "↑"; case EAST -> "→"; case SOUTH -> "↓"; case WEST -> "←";
+            default -> "";
+        };
+    }
     private Component remaining() {
         return tr("shed_remaining",card.getInt("Logs"),card.getInt("Planks"),card.getInt("Chests"));
     }
@@ -111,31 +142,39 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
         g.fill(x-2,y-2,x+314,y+232,0xff412c21);
         g.fill(x,y,x+312,y+230,PAPER);
         g.fill(x+2,y+2,x+310,y+25,0xff394638);
-        if (!materials) g.fill(x+9,y+38,x+139,y+168,INK);
+        if (!materials && !review) g.fill(x+9,y+38,x+139,y+168,INK);
         g.fill(x+6,y+197,x+306,y+224,0xffdac79e);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.render(g,mx,my,dt);
-        g.drawCenteredString(font,title,x+156,y+10,0xffffe8ba);
+        g.drawCenteredString(font,review?tr("shed_terms"):title,x+156,y+10,0xffffe8ba);
         boolean signed=card.getBoolean("Signed");
+        if (review) {
+            g.drawString(font,tr("shed_corner",corner.toShortString()),x+12,y+34,INK,false);
+            g.drawString(font,tr("shed_door",arrow(),BlockPos.of(card.getLong("Door")).toShortString()),x+12,y+47,INK,false);
+            g.drawWordWrap(font,wood(),x+12,y+60,286,INK);
+            g.drawWordWrap(font,Component.literal(card.getString("Bill")),x+12,y+75,286,INK);
+            g.fill(x+8,y+97,x+304,y+170,0xffdac79e);
+            var terms=card.getString("Terms");
+            g.drawWordWrap(font,terms.isBlank()?tr("shed_pending"):Component.literal(terms),x+12,y+102,286,INK);
+            if (confirm) g.drawWordWrap(font,signed?tr("shed_accept_check"):tr("shed_permit_check"),x+12,y+174,286,RED);
+            else if (signed) g.drawString(font,tr("shed_progress",card.getInt("Installed")),x+12,y+178,INK,false);
+            if (!canSign()) g.drawWordWrap(font,tr("shed_unavailable"),x+12,y+201,286,INK);
+            return;
+        }
         if (materials) {
             g.drawString(font,tr("shed_wood"),x+12,y+36,INK,false);
-            var key=card.getString("WoodKey");
-            var wood=key.isBlank()?Component.literal("—"):Component.translatableWithFallback(key,card.getString("Wood"));
-            g.drawWordWrap(font,wood,x+12,y+49,286,INK);
+            g.drawWordWrap(font,wood(),x+12,y+49,286,INK);
             g.fill(x+10,y+74,x+302,y+102,0xffdac79e);
             g.drawWordWrap(font,Component.literal(card.getString("Bill")),x+12,y+79,286,INK);
             g.drawWordWrap(font,Component.literal(card.getString("Shortage")),x+12,y+111,286,INK);
             g.drawWordWrap(font,signed?remaining():tr("shed_estimate"),x+12,y+138,286,INK);
-            g.drawWordWrap(font,signed?tr("shed_fixed"):tr("shed_return"),x+10,y+201,291,INK);
+            g.drawWordWrap(font,signed?tr("shed_fixed"):tr("shed_return"),x+10,y+201,198,INK);
             return;
         }
         g.drawCenteredString(font,tr("shed_north"),x+74,y+28,INK);
         g.drawCenteredString(font,"Y "+(corner.getY()+layer),x+74,y+178,INK);
-        var arrow=switch (front) {
-            case NORTH -> "↑"; case EAST -> "→"; case SOUTH -> "↓"; case WEST -> "←";
-            default -> "";
-        };
+        var arrow=arrow();
         line(g,tr("shed_size"),32,INK);
         line(g,tr("shed_lane"),44,INK);
         line(g,tr("shed_corner",corner.toShortString()),60,INK);
