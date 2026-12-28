@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -102,11 +103,26 @@ public final class CellarF10 {
 
     static BlockHitResult aim(ServerPlayer actor,BlockPos center) {
         actor.setPos(Vec3.atBottomCenterOf(center));
-        actor.setYRot(180);
-        actor.setXRot(42);
-        var hit=actor.pick(actor.blockInteractionRange(),1,false);
+        var target=center.north();
+        var level=actor.serverLevel();
+        var state=level.getBlockState(target);
+        var shape=state.getShape(level,target,CollisionContext.of(actor));
+        require(!shape.isEmpty(),"missing shelf outline "+target+" "+state);
+        // The south-facing shelf only occupies the northern 9/16 of its cell.
+        var point=shape.bounds().getCenter().add(Vec3.atLowerCornerOf(target));
+        var delta=point.subtract(actor.getEyePosition());
+        float yaw=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));
+        float pitch=(float)Math.toDegrees(Math.atan2(-delta.y,delta.horizontalDistance()));
+        actor.setYRot(yaw);
+        actor.setYBodyRot(yaw);
+        actor.setYHeadRot(yaw); // LivingEntity.getViewYRot(1) uses the head, independently of setYRot.
+        actor.setXRot(pitch);
+        var hit=actor.pick(Math.min(6,actor.blockInteractionRange()),1,false);
         require(hit instanceof BlockHitResult block && hit.getType()==HitResult.Type.BLOCK
-                && block.getBlockPos().equals(center.north()),"ray missed shelf "+hit);
+                && block.getBlockPos().equals(target) && block.getDirection()==Direction.SOUTH,
+                "ray missed shelf "+target+" eye="+actor.getEyePosition()+" view="+actor.getViewVector(1)
+                        +" aim="+point+" hit="+hit.getType()+" at="+hit.getLocation()
+                        +(hit instanceof BlockHitResult b ? " block="+b.getBlockPos()+" side="+b.getDirection() : ""));
         return (BlockHitResult)hit;
     }
 
