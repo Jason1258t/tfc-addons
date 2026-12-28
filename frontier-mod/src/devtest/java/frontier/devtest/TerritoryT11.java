@@ -11,10 +11,18 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -147,12 +155,73 @@ public final class TerritoryT11 {
         page(WITHDRAW,corner,corner,id,0,turn,false);
     }
 
+    private static void checkCard(int turn,CompoundTag preview,UUID id) throws Exception {
+        var card=preview.getCompound("Warehouse");
+        require(card.getUUID("Id").equals(id) && card.getLong("Corner")==A.asLong()
+                && card.getLong("Door")==rotated(turn,2,0,0).asLong()
+                && card.getLong("Lane")==rotated(turn,2,0,-2).asLong()
+                && card.getInt("Samples")==174 && !card.getBoolean("Started")
+                && card.getList("Faults",Tag.TAG_COMPOUND).isEmpty(),"wrong card "+turn);
+        var log=item("tfc:wood/log/maple");
+        require(card.getString("Drawing").equals("frontier:warehouse/canopy_v1")
+                && card.getString("WoodKey").equals(Block.byItem(log.getItem()).getDescriptionId())
+                && card.getString("Shortage").contains(turn==1?"12 / 0 / 2":"11 / 25 / 2")
+                && (turn==1?owner.getOffhandItem().isEmpty():ItemStack.matches(log,owner.getOffhandItem()))
+                && owner.getInventory().getItem(4).getCount()==(turn==1?25:0),"bill or debit "+card);
+        var expected=new HashSet<Long>();
+        for (int d=0;d<5;d++) for (int x=0;x<5;x++) expected.add(rotated(turn,x,3,d).asLong());
+        checkSlot(card,"cover",expected);
+        for (int d:new int[]{0,4}) for (int x:new int[]{0,4})
+            for (int y=0;y<3;y++) expected.add(rotated(turn,x,y,d).asLong());
+        checkSlot(card,"posts",expected);
+        expected.add(rotated(turn,1,0,3).asLong());expected.add(rotated(turn,3,0,3).asLong());
+        checkSlot(card,"bins",expected);
+        if (turn!=0) return;
+        // A replacement may still be solid. A read-only inspection must flag the changed sample,
+        // hide the withdrawal button, and leave the ledger itself untouched.
+        var land=Territory.get(level);
+        var before=land.save(new CompoundTag(),level.registryAccess());
+        var support=A.below(2);
+        level.setBlock(support,Blocks.STONE_BRICKS.defaultBlockState(),3);
+        var delta=plan(A,turn);
+        var flags=delta.getCompound("Warehouse").getList("Faults",Tag.TAG_COMPOUND);
+        require(!delta.hasUUID("Booking") && flags.size()==1 && flags.getCompound(0).getLong("Pos")==support.asLong()
+                && land.save(new CompoundTag(),level.registryAccess()).equals(before),"site drift not reported");
+        level.setBlock(support,Blocks.STONE.defaultBlockState(),3);
+    }
+
+    private static void checkSlot(CompoundTag card,String slot,Set<Long> expected) {
+        var actual=card.getLongArray(slot);
+        require(actual.length==expected.size() && java.util.Arrays.stream(actual).allMatch(expected::remove)
+                && expected.isEmpty(),"drawing "+slot);
+    }
+
+    private static void started() throws Exception {
+        book(A,0,true);
+        var id=Territory.get(level).at(A).id();
+        near(A);
+        var hand=InteractionHand.MAIN_HAND;
+        owner.setItemInHand(hand,new ItemStack(Items.STONE));
+        owner.gameMode.useItemOn(owner,level,owner.getItemInHand(hand),hand,
+                new BlockHitResult(Vec3.atBottomCenterOf(A),Direction.UP,A.below(),false));
+        require(level.getBlockState(A).is(Blocks.STONE) && owner.getItemInHand(hand).isEmpty(),"no real placement");
+        level.setBlock(A,Blocks.AIR.defaultBlockState(),3);
+        near(FARM);
+        var viewed=plan(A,0);
+        require(!viewed.hasUUID("Booking") && viewed.getCompound("Warehouse").getBoolean("Started"),
+                "no inspection on started site");
+        page(WITHDRAW,A,A,id,0,0,false);
+    }
+
     private static void check(int turn) throws Exception {
         var land=Territory.get(level);
         if (turn!=0) book(A,turn,true);
         var id=land.at(A).id();
+        owner.setItemInHand(InteractionHand.OFF_HAND,turn==1?ItemStack.EMPTY:item("tfc:wood/log/maple"));
+        owner.getInventory().setItem(4,turn==1?item("tfc:wood/planks/maple").copyWithCount(25):ItemStack.EMPTY);
         var preview=plan(A,turn);
         require(preview.getUUID("Booking").equals(id),"no exact withdrawal");
+        checkCard(turn,preview,id);
         var expected=new HashSet<BlockPos>();
         for (int x=0;x<5;x++) for (int d=-2;d<=4;d++) {
             if (d<0 && (x==0 || x==4)) continue;
@@ -188,7 +257,9 @@ public final class TerritoryT11 {
             if (clock==90) {setup();return;}
             if (clock<=94) {check(clock-91);return;}
             page(WITHDRAW,B,B,neighbor,0,0,true);
-            outcome="FRONTIER T11 PASS turns=4 cells=174 columns=31 neighbor=intact stale=blocked refused="+blocked;
+            started();
+            outcome="FRONTIER T11 PASS turns=4 cells=174 columns=31 neighbor=intact stale=blocked refused="+blocked
+                    +" canopy=39 materials=kept drift=seen started=held";
         } catch (Throwable err) {
             outcome="ASSERTFAIL T11 "+err;
             err.printStackTrace();
