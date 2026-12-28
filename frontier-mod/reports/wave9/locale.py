@@ -1,0 +1,18 @@
+"""Check both static keys and families selected by ordinal in the book."""
+from pathlib import Path
+import json
+import re
+root = Path(__file__).resolve().parents[2] / "src/main"
+screen = (root / "java/frontier/client/LandBookScreen.java").read_text()
+names = set(re.findall(r'(?:tr\(|act\(\d+,)"(\w+)"', screen))
+names.update(["open", "confirm"])
+for stem, count in (("cell", 17), ("use", 9), ("tab", 3)):
+    names.discard(stem)
+    names.update(stem + str(i) for i in range(count))
+def catalog(locale):
+    data = json.loads((root / f"resources/assets/frontier/lang/{locale}.json").read_text())
+    return {k.removeprefix("frontier.land."): v for k,v in data.items() if k.startswith("frontier.land.")}
+ru, en = catalog("ru_ru"), catalog("en_us")
+assert ru.keys() == en.keys() and names <= ru.keys(), (names-ru.keys(), ru.keys() ^ en.keys())
+assert all(text.strip() and text.count("%s")==en[key].count("%s") for key,text in ru.items())
+print(f"PASS land book RU/EN {len(ru)} keys, including {len(names)} screen keys")
