@@ -29,8 +29,8 @@ import static frontier.devtest.FreightL3Test.WORK;
 /** Branch two clean server restarts from the same blocked, paid trip. Never move or replace a saved actor. */
 @EventBusSubscriber(modid="frontier_devtest")
 public final class FreightL4Test {
-    private static final String CHECKPOINT="FrontierL4Test";
-    private static final BlockPos WALL=DOCK.east(9);
+    static final String CHECKPOINT="FrontierL4Test";
+    static final BlockPos WALL=DOCK.east(9);
     private static String mode, result="NOT_STARTED", stage="loading", info="";
     private static AbstractHorse horse;
     private static Entity cart;
@@ -72,7 +72,7 @@ public final class FreightL4Test {
                 +" cartTicks="+moving+" horseTicks="+pulling+" keeperTicks="+walking;
     }
 
-    private static long creation(ItemStack stack) {
+    static long creation(ItemStack stack) {
         require(stack.getCount()==1 && stack.is(item(FOOD).getItem()),"expected one cabbage "+stack);
         var food=((CompoundTag)stack.save(level.registryAccess())).getCompound("components").getCompound("tfc:food");
         require(food.contains("creation_date",Tag.TAG_LONG) && food.getLong("creation_date")>=0,"missing TFC date "+food);
@@ -115,21 +115,23 @@ public final class FreightL4Test {
 
     private static void loaded(CourierJob.View job) {
         var food=item(FOOD).getItem();
+        require(FreightL3Test.checkSeal(inventory().getItem(0))==date,"wrong packed date");
         require(job.cargo().isEmpty() && creation(inventory().getItem(0))==date && inventory().countItem(food)==1
                 && chest(WORK).countItem(food)==0 && chest(TARGET).countItem(food)==0
                 && HorseTeam.attached(horse,cart) && CourierJob.active(level,worker),"lost or duplicated cargo "+job);
     }
 
-    private static void launch() {
+    static long buy() {
         FreightL3Test.hire();
         owner.setPos(1610.75,200,1605.75);
-        date=creation(FreeFarmCounter.offer(owner,farmer).item());
+        long packed=creation(FreeFarmCounter.offer(owner,farmer).item());
         owner.getInventory().setItem(3,item(SPUR).copyWithCount(3));
         require(owner.getInventory().countItem(item(SPUR).getItem())==3 && FarmMarket.view(level,farmer).balance()==0,
                 "initial balances");
         require(SupplyOrder.request(owner,CORE,ORDER,worker,TARGET,FOOD,1,3).phase()==RESERVED
-                && creation(chest(WORK).getItem(0))==date,"sale");
-        stage="hitch";
+                && creation(chest(WORK).getItem(0))==packed
+                && !chest(WORK).getItem(0).has(net.minecraft.core.component.DataComponents.CUSTOM_DATA),"sale");
+        return packed;
     }
 
     private static void checkpoint() {
@@ -203,6 +205,7 @@ public final class FreightL4Test {
         replay(end);
         require(inventory().isEmpty() && chest(back()?TARGET:WORK).isEmpty()
                 && dest.countItem(item(FOOD).getItem())==1 && creation(dest.getItem(0))==date
+                && !dest.getItem(0).has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
                 && !HorseTeam.attached(horse,cart) && !horse.getPersistentData().contains("FrontierHorseTeam")
                 && !cart.getPersistentData().contains("FrontierHorseTeam"),"cargo or harness "+job);
         require((back()?Math.abs(distance())<.7:distance()>10) && walking>5 && moving>10 && pulling>10
@@ -230,7 +233,8 @@ public final class FreightL4Test {
         if (stage.equals("sale")) {
             var offer=FarmMarket.view(level,farmer);
             if (offer==null || offer.free()!=1) return;
-            launch();
+            date=buy();
+            stage="hitch";
             var rig=FreightL3Test.spawn();
             horse=rig.horse();
             cart=rig.cart();
