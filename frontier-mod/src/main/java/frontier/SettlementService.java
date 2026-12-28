@@ -46,9 +46,19 @@ public final class SettlementService {
     private SettlementService(){}
     public static Context context(ServerPlayer actor,BlockPos pos,boolean progression){
         if(actor.isSpectator()||!(actor.level() instanceof ServerLevel level)||!level.hasChunkAt(pos)||actor.distanceToSqr(Vec3.atCenterOf(pos))>64d*64d||!(level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core)||core.owner()==null||!core.canManage(actor))throw new IllegalArgumentException("settlement requires nearby owner/operator and actual core");
-        if((progression||SettlementRoster.get(level).town(pos.asLong())==null)&&(!core.isFormed()||core.marketZone()==null||MarketRules.tradeLevel(core.turnover())<3))throw new IllegalArgumentException("requires formed market at 200 completed deals");
-        var roster=SettlementRoster.get(level);var town=roster.ensure(pos.asLong(),core.owner());return new Context(level,actor,core,roster,town);
+        var roster=SettlementRoster.get(level);
+        if ((progression || roster.town(pos.asLong())==null) && !hiringOpen(core))
+            throw new IllegalArgumentException("Нужна действующая фактория с площадью. Для старого павильона требуется 200 сделок.");
+        var town=roster.ensure(pos.asLong(),core.owner());
+        return new Context(level,actor,core,roster,town);
     }
+
+    /** Settlement access is independent of offer tiers for a verified post. Never fall back on past sales for a damaged post. */
+    private static boolean hiringOpen(FactoriaCoreBlockEntity core) {
+        if (core.marketZone()==null || !core.isFormed()) return false;
+        return core.postLayout()==null ? MarketRules.tradeLevel(core.turnover())>=3 : core.isActivePost();
+    }
+
     public static BlockPos bedHead(ServerLevel level,BlockPos pos){
         if(!level.hasChunkAt(pos))throw new IllegalArgumentException("bed chunk not loaded");var state=level.getBlockState(pos);
         if(!(state.getBlock() instanceof BedBlock))throw new IllegalArgumentException("not a bed");Direction facing=state.getValue(BedBlock.FACING);
@@ -276,8 +286,10 @@ public final class SettlementService {
         attract(level,roster,towns.get(cursor));
     }
     private static void attract(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town){
-        BlockPos core=BlockPos.of(town.core());if(!level.hasChunkAt(core)||!(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)||!be.isFormed()||be.marketZone()==null||!town.owner().equals(be.owner())||MarketRules.tradeLevel(be.turnover())<3)return;
-        if(!nearbyPlayer(level,core,APPLICANT_PLAYER_RADIUS))return;
+        BlockPos core=BlockPos.of(town.core());
+        if (!level.hasChunkAt(core) || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
+                || !town.owner().equals(be.owner()) || !nearbyPlayer(level,core,APPLICANT_PLAYER_RADIUS)
+                || !hiringOpen(be)) return;
         var vacancies=town.vacancies();long now=level.getGameTime();int interval=SettlementRoles.get().applicantIntervalTicks;
         for(var v:vacancies){
             if(roster.inhabitant(town,v.id())!=null)continue;
