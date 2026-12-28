@@ -30,6 +30,7 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
     private @Nullable Button refreshButton;
     private @Nullable Button clearZoneButton;
     private @Nullable Button landsButton;
+    private @Nullable Button kitchenButton;
 
     public FactoriaCoreScreen(FactoriaCoreMenu menu, Inventory inventory, Component title) {
         super(title);
@@ -46,10 +47,14 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
         super.init();
         int left = (width - IMAGE_WIDTH) / 2;
         int top = (height - IMAGE_HEIGHT) / 2;
-        refreshButton = addRenderableWidget(Button.builder(Component.translatable("frontier.gui.button.refresh"),
-                button -> click(FactoriaCoreMenu.ACTION_REFRESH)).bounds(left + 8, top + 128, 105, 20).build());
+        refreshButton = addRenderableWidget(Button.builder(Component.translatable("frontier.land.refresh"),
+                button -> click(FactoriaCoreMenu.ACTION_REFRESH))
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("frontier.gui.button.refresh")))
+                .bounds(left + 8, top + 128, 60, 20).build());
+        kitchenButton = addRenderableWidget(Button.builder(Component.translatable("frontier.land.kitchen"),
+                button -> minecraft.setScreen(new KitchenScreen(this))).bounds(left+70,top+128,48,20).build());
         landsButton = addRenderableWidget(Button.builder(Component.translatable("frontier.land.open"),
-                button -> minecraft.setScreen(new LandBookScreen(this))).bounds(left+115,top+128,53,20).build());
+                button -> minecraft.setScreen(new LandBookScreen(this))).bounds(left+120,top+128,48,20).build());
         clearZoneButton = addRenderableWidget(Button.builder(Component.translatable("frontier.gui.button.clear_zone"),
                 button -> click(FactoriaCoreMenu.ACTION_CLEAR_ZONE)).bounds(left + 8, top + 154, 160, 20).build());
     }
@@ -83,6 +88,7 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
         FactoriaCoreBlockEntity core = clientCore();
         if (refreshButton != null) refreshButton.active = core != null && menu.accessGranted();
         if (landsButton != null) landsButton.active = core != null && menu.accessGranted();
+        if (kitchenButton != null) kitchenButton.active = core != null && menu.accessGranted();
         if (clearZoneButton != null) clearZoneButton.active = core != null && menu.accessGranted() && core.marketZone() != null;
         super.render(graphics, mouseX, mouseY, partialTick);
         int left = (width - IMAGE_WIDTH) / 2;

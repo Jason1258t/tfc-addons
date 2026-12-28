@@ -21,6 +21,11 @@ final class LandLedger {
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
+            if (q.action()==Action.KITCHENS || q.action()==Action.REMOVE_COUNTER || q.action()==Action.MARK_COUNTER) {
+                KitchenBook.page(c,q,out);
+                out.putBoolean("Success",true);
+                return out;
+            }
             require(c.level().isInWorldBounds(q.center()) && c.level().isInWorldBounds(q.first())
                     && c.level().isInWorldBounds(q.last()),"Координаты вне мира");
             var land=Territory.get(c.level());
@@ -123,6 +128,7 @@ final class LandLedger {
         var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
         var land=Territory.get(c.level());
         return switch (q.action()) {
+            case KITCHENS,REMOVE_COUNTER,MARK_COUNTER -> throw new IllegalStateException("Откройте раздел кухни");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case READ -> "";
             case INSPECT -> {

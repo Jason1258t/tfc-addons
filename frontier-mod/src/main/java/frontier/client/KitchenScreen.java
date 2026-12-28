@@ -1,0 +1,142 @@
+package frontier.client;
+
+import frontier.FactoriaCoreMenu;
+import frontier.LandBook;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** Owner's list. A resident's row only reports a need, it never triggers a purchase. */
+final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
+    private static final int PAPER=0xffeadbb5, INK=0xff312e26, GREEN=0xff264b36, RED=0xff842922;
+    private static final int PER_PAGE=3;
+    private final FactoriaCoreScreen parent;
+    private CompoundTag seen,page=new CompoundTag();
+    private int x,y,index,first,ticks;
+    private boolean waiting,confirm,timeout;
+
+    private static Component tr(String name,Object... args) {
+        return Component.translatable("frontier.land."+name,args);
+    }
+    KitchenScreen(FactoriaCoreScreen parent) {
+        super(tr("kitchen_title"));
+        this.parent=parent;
+    }
+    @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
+    @Override public void onClose() {minecraft.setScreen(parent);}
+    @Override public boolean isPauseScreen() {return false;}
+    @Override protected void init() {
+        x=(width-304)/2;y=(height-220)/2;
+        confirm=false;
+        if (!waiting) request(false);
+        else buttons();
+    }
+    private void request(boolean retire) {
+        request(retire,false);
+    }
+    private void request(boolean retire,boolean mark) {
+        if (waiting || retire && (!confirm || !page.hasUUID("Seal"))) return;
+        var m=getMenu();
+        var core=m.corePos();
+        seen=m.landPage();
+        waiting=true;confirm=false;timeout=false;ticks=0;
+        PacketDistributor.sendToServer(new LandBook.Request(m.containerId,
+                retire?LandBook.Action.REMOVE_COUNTER:mark?LandBook.Action.MARK_COUNTER:LandBook.Action.KITCHENS,core,
+                retire?BlockPos.of(page.getLong("Store")):core,core,
+                retire?page.getUUID("Seal"):LandBook.NONE,retire?page.getLong("Version"):0,index));
+        buttons();
+    }
+    @Override public void tick() {
+        if (minecraft.player==null || minecraft.player.containerMenu!=getMenu()) {minecraft.setScreen(null);return;}
+        if (!waiting) return;
+        var reply=getMenu().landPage();
+        if (reply!=seen && reply!=null && ("KITCHENS".equals(reply.getString("Action"))
+                || "REMOVE_COUNTER".equals(reply.getString("Action")) || "MARK_COUNTER".equals(reply.getString("Action")))) {
+            page=reply;
+            if (page.getBoolean("Success") && page.getBoolean("Armed")) {
+                minecraft.player.closeContainer();
+                minecraft.player.displayClientMessage(tr("kitchen_armed"),false);
+                return;
+            }
+            index=page.getInt("Index");
+            if (first>=size()) first=0;
+        } else if (++ticks>=100) timeout=true;
+        else return;
+        waiting=false;buttons();
+    }
+    private int size() {return page.getList("People",Tag.TAG_COMPOUND).size();}
+    private void button(int left,int top,int width,Component caption,Runnable task) {
+        addRenderableWidget(Button.builder(caption,b->task.run()).bounds(x+left,y+top,width,17).build());
+    }
+    private void buttons() {
+        clearWidgets();
+        button(7,6,48,tr("back"),this::onClose);
+        if (waiting) return;
+        button(236,6,61,tr("refresh"),()->request(false));
+        if (timeout || !page.getBoolean("Success")) return;
+        if (page.getInt("Count")>1) {
+            button(8,32,24,Component.literal("←"),()->{index--;request(false);});
+            button(272,32,24,Component.literal("→"),()->{index++;request(false);});
+        }
+        if (page.hasUUID("Seal")) {
+            if (confirm) {
+                button(12,97,96,tr("kitchen_keep"),()->{confirm=false;buttons();});
+                button(114,97,178,tr("kitchen_confirm"),()->request(true));
+            } else button(12,97,280,tr("kitchen_retire"),()->{confirm=true;buttons();});
+        } else if (page.getInt("Cooks")>0)
+            button(12,97,280,tr("kitchen_mark"),()->request(false,true));
+        if (first>0) button(242,119,24,Component.literal("←"),()->{first-=PER_PAGE;buttons();});
+        if (first+PER_PAGE<size()) button(270,119,24,Component.literal("→"),()->{first+=PER_PAGE;buttons();});
+    }
+    @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
+        super.renderBackground(g,mx,my,dt);
+        g.fill(x-2,y-2,x+306,y+222,0xff412c21);
+        g.fill(x,y,x+304,y+220,PAPER);
+        g.fill(x+2,y+2,x+302,y+27,0xff394638);
+        g.fill(x+6,y+117,x+298,y+138,0xffdac79e);
+    }
+    private void wrap(GuiGraphics g,Component text,int at,int limit,int color) {
+        var lines=font.split(text,280);
+        for (int i=0;i<Math.min(lines.size(),limit);i++)
+            g.drawString(font,lines.get(i),x+12,y+at+i*10,color,false);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+        super.render(g,mx,my,dt);
+        g.drawCenteredString(font,page.getBoolean("Retired")?tr("kitchen_retired"):title,x+152,y+10,0xffffe8ba);
+        if (waiting || timeout || !page.getBoolean("Success")) {
+            wrap(g,waiting?tr("waiting"):timeout?tr("advance_timeout"):
+                    Component.literal(page.getString("Error")),54,6,waiting?INK:RED);
+            return;
+        }
+        int count=page.getInt("Count");
+        var heading=count==0?tr("kitchen_empty"):tr("kitchen_counter",index+1,count,page.getInt("Price"));
+        g.drawString(font,heading,x+152-font.width(heading)/2,y+36,GREEN,false);
+        if (count==0) {
+            wrap(g,page.getInt("Cooks")==0?tr("kitchen_hire"):tr("kitchen_start"),55,4,INK);
+        } else {
+            wrap(g,tr("kitchen_store",BlockPos.of(page.getLong("Store")).toShortString(),
+                    BlockPos.of(page.getLong("Pot")).toShortString()),52,2,INK);
+            wrap(g,Component.literal(page.getString("Reason")),69,3,
+                    page.getBoolean("Ready")?GREEN:RED);
+        }
+        g.drawString(font,tr("kitchen_people",size()),x+12,y+123,INK,false);
+        var people=page.getList("People",Tag.TAG_COMPOUND);
+        if (people.isEmpty()) wrap(g,tr("kitchen_no_people"),148,5,INK);
+        for (int i=first;i<Math.min(first+PER_PAGE,people.size());i++) {
+            var row=people.getCompound(i);
+            int top=143+(i-first)*25;
+            wrap(g,Component.literal(row.getString("Role")+" · "+BlockPos.of(row.getLong("Work")).toShortString()),top,1,GREEN);
+            var reason=row.getString("State");
+            String shortText=font.width(reason)<=280?reason:font.plainSubstrByWidth(reason,268)+"…";
+            g.drawString(font,shortText,x+12,y+top+10,INK,false);
+            if (!reason.equals(shortText) && mx>=x+10 && mx<=x+294 && my>=y+top && my<y+top+23)
+                g.renderTooltip(font,font.split(Component.literal(reason),210),mx,my);
+        }
+    }
+}

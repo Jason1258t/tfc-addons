@@ -18,6 +18,27 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 public final class SupperCommand {
     private SupperCommand() {}
 
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void inspect(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer owner) || !owner.isShiftKeyDown()
+                || event.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND
+                || !owner.getMainHandItem().isEmpty() || !owner.getOffhandItem().isEmpty()
+                || event.getUseBlock()==net.neoforged.neoforge.common.util.TriState.FALSE) return;
+        var level=owner.serverLevel();
+        var store=event.getPos();
+        if (!level.hasChunkAt(store) || !(level.getBlockEntity(store) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)) return;
+        var title=chest.getPersistentData().getCompound(PrivateEmployment.KEY);
+        if (!title.hasUUID("Town") || !PrivateEmployment.marker(title.getUUID("Town"),owner.getUUID(),store.asLong()).equals(title)) return;
+        try {
+            var text=SupperMenu.at(owner,store);
+            owner.sendSystemMessage(text);
+        } catch (IllegalArgumentException|IllegalStateException denied) {
+            owner.sendSystemMessage(Component.literal("Кухня · "+denied.getMessage()));
+        }
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        event.setCanceled(true);
+    }
+
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var root=Commands.literal("frontier-supper");
         root.then(Commands.literal("menu").executes(c->{
