@@ -1,0 +1,20 @@
+tfc:scraping/paper [tfc:scraping] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: minecraft:paper «Бумага»
+вход: tfc:unrefined_paper «Грубая бумага»
+раскладка (как в JEI): Выскабливание ножом
+  вход: tfc:unrefined_paper; #c:tools/knife (инструмент)
+  выход: minecraft:paper
+JSON (data/tfc/recipe/scraping/paper.json):
+{
+ "type": "tfc:scraping",
+ "ingredient": {
+  "item": "tfc:unrefined_paper"
+ },
+ "input_texture": "tfc:block/unrefined_paper",
+ "output_texture": "tfc:block/paper",
+ "result": {
+  "count": 1,
+  "id": "minecraft:paper"
+ }
+}

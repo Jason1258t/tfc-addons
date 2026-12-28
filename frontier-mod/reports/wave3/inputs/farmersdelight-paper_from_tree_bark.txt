@@ -1,0 +1,24 @@
+farmersdelight:paper_from_tree_bark [minecraft:crafting_shapeless] — работает
+источник: FarmersDelight-1.21.1-1.3.2
+выход: minecraft:paper «Бумага»
+вход: farmersdelight:tree_bark «Кора дерева»
+JSON (data/farmersdelight/recipe/paper_from_tree_bark.json):
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "farmersdelight:tree_bark"
+  },
+  {
+   "item": "farmersdelight:tree_bark"
+  },
+  {
+   "item": "farmersdelight:tree_bark"
+  }
+ ],
+ "result": {
+  "count": 1,
+  "id": "minecraft:paper"
+ }
+}

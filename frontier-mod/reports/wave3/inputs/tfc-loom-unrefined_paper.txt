@@ -1,0 +1,22 @@
+tfc:loom/unrefined_paper [tfc:loom] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:unrefined_paper «Грубая бумага»
+вход: tfc:soaked_papyrus_strip «Пропитанная полоска папируса»
+раскладка (как в JEI): Ткацкий станок [tfc:wood/loom/oak]
+  вход: tfc:soaked_papyrus_strip (×4)
+  выход: tfc:unrefined_paper
+  условия: шагов 8
+JSON (data/tfc/recipe/loom/unrefined_paper.json):
+{
+ "type": "tfc:loom",
+ "ingredient": {
+  "count": 4,
+  "item": "tfc:soaked_papyrus_strip"
+ },
+ "result": {
+  "count": 1,
+  "id": "tfc:unrefined_paper"
+ },
+ "steps": 8,
+ "texture": "tfc:block/unrefined_paper"
+}
