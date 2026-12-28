@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import static frontier.Territory.require;
@@ -182,8 +182,9 @@ public final class YardLand {
             if (!store && state.hasBlockEntity())
                 conflicts.add(new Conflict(p,expected==null?"Посторонний объект":
                         "Проверьте сундук галереи, его содержимое, замок и отметки владельца",null));
-            if (state.getBlock() instanceof BedBlock || FieldGround.kind(state,"crop")
-                    || FieldGround.kind(state,"farmland") || FieldGround.kind(state,"rock/aqueduct"))
+            // A bed, field or workshop can appear since the last survey even without a block entity.
+            if (!state.hasBlockEntity() && (LandSurvey.hint(state)!=null
+                    || state.getBlock() instanceof CropBlock || FieldGround.kind(state,"crop")))
                 conflicts.add(new Conflict(p,"Занятая клетка хозяйства",null));
         }
         return new Report(false,extension.size(),id,conflicts);
