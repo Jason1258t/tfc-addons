@@ -95,15 +95,17 @@ public final class WarehouseInspectionProbe {
         set(p.above(),saved.get(p.above()));
         good(0,0,0);
     }
-    private void assemble() {
+    private void assemble(boolean exercise) {
         var log=block("log",Map.of("axis","y","branch_direction","none"));
         var plank=block("planks",Map.of());
         var box=block("chest",Map.of("facing",front.getSerializedName(),"waterlogged","false","type","single"));
         for (int d:new int[]{0,4}) for (int x:new int[]{0,4}) set(at(x,0,d),log);
         good(8,25,2);
-        set(corner,block("log",Map.of("axis","x","branch_direction","none")));
-        denied(corner);
-        set(corner,log);
+        if (exercise) {
+            set(corner,block("log",Map.of("axis","x","branch_direction","none")));
+            denied(corner);
+            set(corner,log);
+        }
         for (int d:new int[]{0,4}) for (int x:new int[]{0,4}) for (int y=1;y<=2;y++) set(at(x,y,d),log);
         for (int d=0;d<5;d++) for (int x=0;x<5;x++) set(at(x,3,d),plank);
         good(0,0,2);
@@ -111,6 +113,7 @@ public final class WarehouseInspectionProbe {
         good(0,0,1);
         set(at(3,0,3),box);
         good(0,0,0);
+        if (!exercise) return;
         chest(at(1,0,3),box);
         chest(at(3,0,3),box);
         for (var p:new BlockPos[]{at(2,-2,2),at(0,-1,0),at(2,-1,-2)}) {
@@ -132,6 +135,15 @@ public final class WarehouseInspectionProbe {
         good(0,0,0);
     }
 
+    /** Install a clean geometry fixture for the actual employee. Never used as evidence of manual placement. */
+    static void build(ServerPlayer actor,BlockPos core,UUID booking,String wood) {
+        var probe=new WarehouseInspectionProbe(actor,core,booking,wood);
+        probe.good(12,25,2);
+        for (var cell:WarehousePlan.layout(probe.corner,probe.front))
+            probe.saved.put(cell.pos(),probe.level.getBlockState(cell.pos()));
+        probe.assemble(false);
+    }
+
     /** Requires a signed but completely unbuilt canopy in a fresh test world. */
     public static void check(ServerPlayer actor,BlockPos core,UUID booking,String wood) {
         var probe=new WarehouseInspectionProbe(actor,core,booking,wood);
@@ -144,7 +156,7 @@ public final class WarehouseInspectionProbe {
         } catch (IllegalArgumentException expected) { /* signed species is fixed */ }
         for (var cell:WarehousePlan.layout(probe.corner,probe.front))
             probe.saved.put(cell.pos(),probe.level.getBlockState(cell.pos()));
-        try {probe.assemble();}
+        try {probe.assemble(true);}
         finally {
             probe.saved.forEach((p,state)->{
                 if (probe.level.getBlockState(p)!=state) probe.set(p,state);
