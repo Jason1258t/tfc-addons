@@ -78,8 +78,17 @@ public final class DevelopmentT2 {
         var vacancy=SettlementService.vacancy(c,"artisan",BED,WORK);
         worker=SettlementService.invite(c,vacancy.id());
         SettlementService.hire(c,worker);
+        require(LandDevelopment.preview(c,worker,LOW,HIGH).status().contains("сверх обеспечения зарплат"),
+                "expected wage reserve, got "+LandDevelopment.preview(c,worker,LOW,HIGH));
         denied("wages",()->LandDevelopment.start(c,CANCEL,worker,LOW,HIGH));
         chest(CITY).setItem(0,item(SPUR).copyWithCount(4));
+        var stick=chest(WORK).getItem(0);
+        var named=stick.copy();
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal("Личная рейка"));
+        chest(WORK).setItem(0,named);
+        denied("named stick",()->LandDevelopment.start(c,CANCEL,worker,LOW,HIGH));
+        require(SettlementService.balance(c)==68 && LandDevelopment.reserved(c)==0,"paid for named stick");
+        chest(WORK).setItem(0,stick);
         denied("too large",()->LandDevelopment.start(c,CANCEL,worker,LOW,HIGH.offset(100,0,100)));
         var quote=LandDevelopment.preview(c,worker,HIGH,LOW);
         require(quote.area()==25 && quote.budget()==4 && SettlementService.balance(c)==68

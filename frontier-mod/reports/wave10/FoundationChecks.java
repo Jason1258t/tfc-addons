@@ -10,6 +10,19 @@ public final class FoundationChecks {
         if (!ok) throw new AssertionError();
     }
     public static void main(String[] args) {
+        var stick=new CompoundTag();
+        var components=new CompoundTag();
+        var heat=new CompoundTag();
+        stick.putString("id","minecraft:stick");
+        stick.put("components",components);
+        components.put("tfc:heat",heat);
+        check(SurveyFunds.coldStick(stick));
+        heat.putFloat("temperature",300f);
+        check(!SurveyFunds.coldStick(stick));
+        heat.remove("temperature");
+        components.putString("minecraft:custom_name","name");
+        check(!SurveyFunds.coldStick(stick));
+        System.out.println("PASS ordinary TFC stick accepted, hot and renamed sticks rejected");
         for (int mask=0;mask<64;mask++) {
             var facts=new YardGrowth.Conditions((mask&1)+1,(mask&2)!=0,(mask&4)!=0,(mask&8)!=0,
                     (mask&16)!=0,(mask&32)!=0);

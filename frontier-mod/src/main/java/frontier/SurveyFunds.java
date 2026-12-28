@@ -46,8 +46,21 @@ final class SurveyFunds {
         box.getPersistentData().remove(key);
         box.setChanged();
     }
+    // The pinned TFC profile adds an empty heat component even to a brand-new vanilla stick.
+    // Never strip a custom name, other data or a non-empty temperature record on return.
+    static boolean coldStick(net.minecraft.nbt.CompoundTag image) {
+        var patch=image.getCompound("components");
+        return "minecraft:stick".equals(image.getString("id")) && patch.size()==1
+                && patch.contains("tfc:heat",net.minecraft.nbt.Tag.TAG_COMPOUND)
+                && patch.getCompound("tfc:heat").isEmpty();
+    }
+    private static boolean rod(ChestBlockEntity work) {
+        var stack=work.getItem(0);
+        return plain(stack,Items.STICK) || stack.is(Items.STICK)
+                && stack.save(work.getLevel().registryAccess()) instanceof net.minecraft.nbt.CompoundTag n && coldStick(n);
+    }
     private static void supplies(ChestBlockEntity work) {
-        require(plain(work.getItem(0),Items.STICK) && plain(work.getItem(1),Items.PAPER),
+        require(rod(work) && plain(work.getItem(1),Items.PAPER),
                 "В рабочем сундуке нужны палка и лист бумаги в первых двух ячейках");
     }
 
@@ -136,7 +149,9 @@ final class SurveyFunds {
     }
     static void deposit(Context c,SurveyOrder j) {
         var work=verifiedWork(c,j);
-        require(fits(work.getItem(0),Items.STICK) && (j.visited!=0 || fits(work.getItem(1),Items.PAPER)),
+        var current=work.getItem(0);
+        require((current.isEmpty() || rod(work) && current.getCount()<current.getMaxStackSize())
+                        && (j.visited!=0 || fits(work.getItem(1),Items.PAPER)),
                 "Освободите рабочие ячейки для возврата рейки и бумаги");
         restore(work,0,Items.STICK,1);
         if (j.visited==0) restore(work,1,Items.PAPER,1);
