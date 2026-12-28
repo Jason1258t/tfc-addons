@@ -50,7 +50,7 @@ def audit(root):
     previous=None
     lunch=None
     for step in ('sow','harvest','pay','eat'):
-        folder=root/'evidence'/step
+        folder=root[step] if isinstance(root,dict) else root/'evidence'/step
         world=folder/'world'
         boxes=storage(world)
         text=(folder/'rcon.txt').read_text()
@@ -87,6 +87,10 @@ def audit(root):
             print('PASS harvest',parcel,'36 protected cells, home',count(farm,cabbage),'seeds',count(farm,seed),'date',date)
             continue
         assert not data(world,'irrigation')['Sites']
+        assert boxes[16,4]['id']=='minecraft:chest'
+        assert 'FrontierPrivate' in boxes[16,4]['NeoForgeData']
+        assert any(p['Use']=='STORAGE' and ((1616<<38)|(1604<<12)|200) in set(map(int,p['Cells']))
+                   for p in data(world,'territory')['Parcels'])
         town,=data(world,'settlement_roster')['Towns']
         account,=town['PrivateAccounts']
         assert account['Paid']==6 and account['Owed']==0
@@ -121,4 +125,9 @@ def audit(root):
 if __name__=='__main__':
     if not __debug__:
         raise RuntimeError('Run without -O')
-    audit(Path(sys.argv[1]))
+    if len(sys.argv)==2:
+        audit(Path(sys.argv[1]))
+    else:
+        assert len(sys.argv)==5
+        audit(dict(zip(('sow','harvest','pay','eat'),
+                   [Path.home()/'.cache/tfc-plans/stand-queue'/job for job in sys.argv[1:]])))

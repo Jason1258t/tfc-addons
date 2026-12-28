@@ -1,0 +1,39 @@
+20261228-153132-b38c
+> frontier-f6-test continue
+FRONTIER F6 RUNNING continue
+
+> frontier-f6-test report
+FRONTIER F6 PASS order=00000000-0000-0007-0000-000000000005 farmer=129fac23-0b08-46e3-aacd-f25ea946a843 harvested=12 seeds=12 food=93 home=92 ground=0 carrying=0 motion=0 market=1 price=3 item={components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/cabbage"} mode=continue step=0 ticks=90
+
+> frontier-w8-test restart
+ASSERTFAIL Wave 8 java.lang.IllegalArgumentException: установка не разрешена
+
+> frontier-k3-test harvest
+K3 harvest
+
+> frontier-k3-test report
+FRONTIER K3 PAID source=harvest refusedAt=5 paid=6 balance=0 till=6 soup=1 bowls=0 walk=1.950658392715867 worker=3476e66b-9f64-4a60-abf3-8c22e1292ecf order=00000000-0000-0005-0000-000000000003 meal=00000000-0000-0006-0000-000000000004 receipt=00000000-0000-0008-0000-000000000003 city=64 farmer=3 sourceDate=7056000 ingredientDate=7056000 stage=walking ticks=2361
+
+> frontier-f6-test release
+FRONTIER F6 RELEASED
+
+20261228-160038-a394
+> frontier-f6-test continue
+FRONTIER F6 RUNNING continue
+
+> frontier-f6-test report
+ASSERTFAIL F6 java.lang.IllegalArgumentException: Проверьте рынок, ставку и доступ к фермеру у сундука. mode=continue step=0 ticks=90
+
+> frontier-w8-test restart
+ASSERTFAIL Wave 8 java.lang.IllegalArgumentException: settlement requires nearby owner/operator and actual core
+
+> frontier-w8-test move
+ASSERTFAIL Wave 8 java.lang.IllegalArgumentException: settlement requires nearby owner/operator and actual core
+
+> frontier-k3-test harvest
+K3 harvest
+
+> frontier-k3-test report
+ASSERTFAIL K3 java.lang.IllegalArgumentException: Проверьте рынок, ставку и доступ к фермеру у сундука. stage=provision ticks=90
+
+> frontier-f6-test release

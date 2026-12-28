@@ -48,7 +48,10 @@ def verify_case(name, evidence):
         restart = line(evidence['pay'], 'W8 LAND restart PASS')
         same('parcel farmer beds stopped blocked lost', stop, restart)
         same('farmer', end, stop)
-        assert 'beds=12 stopped=true blocked=true lost=0 relocated=true hand=blocked' in restart
+        assert 'beds=12 stopped=true blocked=true lost=0 hand=blocked' in restart
+        assert value(stop,'hand')=='blocked'
+        move=line(evidence['pay'], 'W8 MOVE PASS')
+        assert value(move,'relocated')=='true' and value(move,'spent')=='1'
         pay = line(evidence['pay'], 'K3 PAID source=harvest')
         eat = line(evidence['eat'], 'K3 PASS')
         same('worker receipt city farmer paid balance till soup', pay, eat)
@@ -106,5 +109,6 @@ def record(folder):
     print(name, prev, result['git']['commit'], 'PASS')
 
 
-for folder_name in sys.argv[1:]:
-    record(cache/folder_name)
+if __name__=='__main__':
+    for folder_name in sys.argv[1:]:
+        record(cache/folder_name)
