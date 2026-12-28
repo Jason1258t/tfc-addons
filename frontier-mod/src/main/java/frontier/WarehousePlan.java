@@ -62,7 +62,7 @@ public final class WarehousePlan {
         return List.copyOf(cells);
     }
 
-    private static Context access(ServerPlayer actor,BlockPos core) {
+    static Context access(ServerPlayer actor,BlockPos core) {
         var l=actor.serverLevel();
         var roster=SettlementRoster.get(l);
         roster.mutable();

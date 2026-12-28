@@ -39,7 +39,7 @@ final class LandPlans {
         }
         if (q.action()==LandBook.Action.BOOK) {
             WarehousePlan.reserve(actor,core,a,front);
-            return "Площадка и въезд забронированы. Материалы не списаны";
+            return "Бронь создана без списаний. Примерьте склад повторно для осмотра";
         }
         var result=WarehousePlan.preview(actor,core,a,front);
         var footprint=new LinkedHashSet<Long>();
@@ -56,15 +56,16 @@ final class LandPlans {
         out.putLong("Spot",issue.pos().asLong());
         if (issue.owner()!=null) out.putUUID("Holder",issue.owner());
         var booking=at(actor,core,a);
-        if (booking!=null && !booking.touched()) {
+        if (same(booking,a,front))
+            return WarehouseCard.inspect(actor,core,booking,out);
+        if (booking!=null) {
             var overlap=Territory.get(actor.serverLevel()).at(issue.pos());
-            if (same(booking,a,front)) out.putUUID("Booking",booking.id());
-            else if (overlap!=null && booking.id().equals(overlap.id())) {
+            if (overlap!=null && booking.id().equals(overlap.id())) {
                 var arrow=switch (booking.front()) {
                     case NORTH -> "↑"; case EAST -> "→"; case SOUTH -> "↓"; case WEST -> "←";
                     default -> throw new IllegalStateException("Нет фасада склада");
                 };
-                return "Здесь ваша бронь. Для снятия выберите угол "+booking.corner().toShortString()+" и вход "+arrow;
+                return "Здесь ваша бронь. Для осмотра выберите угол "+booking.corner().toShortString()+" и вход "+arrow;
             }
         }
         return issue.pos().toShortString()+" · "+issue.part()+" · "+issue.use();

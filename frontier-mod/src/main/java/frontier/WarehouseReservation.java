@@ -50,9 +50,13 @@ final class WarehouseReservation {
     boolean started() { return touched; }
     void touch() { touched=true; }
 
+    boolean matches(int index,CompoundTag state) {
+        return palette.get(Byte.toUnsignedInt(indices[index])).equals(state);
+    }
+
     boolean same(List<CompoundTag> now) {
         if (now.size()!=indices.length) return false;
-        for (int i=0;i<indices.length;i++) if (!palette.get(Byte.toUnsignedInt(indices[i])).equals(now.get(i))) return false;
+        for (int i=0;i<indices.length;i++) if (!matches(i,now.get(i))) return false;
         return true;
     }
 
