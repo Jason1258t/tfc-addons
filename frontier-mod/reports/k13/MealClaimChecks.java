@@ -29,6 +29,63 @@ import net.minecraft.world.item.component.CustomData;
 public final class MealClaimChecks {
     static final UUID TILL=id(100), MEAL=id(101), NEW=id(102);
 
+    static void checkDismissal(LunchLedger ledger,boolean outstanding,boolean allowed) {
+        var book=LunchLedger.read(ledger.write());
+        check(book.outstanding()==outstanding && !book.claims().isEmpty()==outstanding);
+        if (allowed) {
+            book.requireDismissal();
+            MealClaims.requireCookDismissal(book,id->true);
+        } else {
+            deny(book::requireDismissal);
+            deny(()->MealClaims.requireCookDismissal(book,id->true));
+        }
+        MealClaims.requireCookDismissal(book,id->false);
+    }
+
+    /** Automatic departures still archive the unmet claim after detailed contracts age out. */
+    static void emergency() {
+        var payroll=new SettlementPayroll();
+        long core=CORE.asLong();
+        payroll.open(core,ARTISAN,0);
+        payroll.settle(core,ARTISAN,1,6,2,6L);
+        var account=payroll.account(ARTISAN);
+        var book=LunchLedger.EMPTY.begin(TICKET,ORDER,2,6,6,true);
+        payroll.updateLunch(account,payroll.wallet(ARTISAN),0,book);
+        book=book.advance(Phase.PAYING,new CompoundTag());
+        payroll.updateLunch(account,payroll.wallet(ARTISAN),0,book);
+        var dish=new CompoundTag();
+        dish.putString("id","minecraft:mushroom_stew");
+        book=book.advance(Phase.PAID,dish);
+        payroll.updateLunch(account,payroll.wallet(ARTISAN),0,book);
+        book=book.spoiled(TILL,0);
+        payroll.updateLunch(account,payroll.wallet(ARTISAN),0,book);
+        checkDismissal(book,true,false);
+        payroll.reason(core,ARTISAN,SettlementPayroll.Reason.DIED);
+        payroll.releaseOne(core,ARTISAN);
+        check(payroll.account(ARTISAN).status()==SettlementPayroll.Status.CLOSED);
+        for (int i=0;i<SettlementPayroll.MAX_CLOSED_PER_TOWN;i++) {
+            payroll.open(core,id(500+i),0);
+            payroll.releaseOne(core,id(500+i));
+        }
+        var restored=SettlementPayroll.load(payroll.save(new CompoundTag(),null),null);
+        check(!restored.quarantined() && restored.used(ARTISAN) && restored.account(ARTISAN)==null);
+        check(restored.wallet(ARTISAN).lunches().equals(book) && restored.claimed(TICKET));
+
+        // A later paid meal or a settled second claim may not hide the first debt.
+        var again=book.begin(NEW,MEAL,24000,6,6,true).advance(Phase.PAYING,new CompoundTag()).advance(Phase.PAID,dish);
+        var two=again.spoiled(TILL,0);
+        check(two.claims().size()==2);
+        var one=two.refund(NEW);
+        checkDismissal(one,true,false);
+        deny(()->MealClaims.requireCookDismissal(one,ORDER::equals));
+        MealClaims.requireCookDismissal(one,MEAL::equals);
+        checkDismissal(one.refund(TICKET),false,true);
+        var later=again.advance(Phase.EATING,new CompoundTag()).advance(Phase.EATEN,new CompoundTag())
+                .advance(Phase.DONE,new CompoundTag());
+        checkDismissal(later,true,false);
+        checkDismissal(later.refund(TICKET),false,true);
+    }
+
     static void municipal() {
         var payroll=new SettlementPayroll();
         payroll.open(CORE.asLong(),ARTISAN,0);
@@ -125,6 +182,22 @@ public final class MealClaimChecks {
         deny(()->twice.lunches().begin(id(300),id(301),24000,6,0,true,TICKET));
         deny(()->twice.lunches().refund(NEW));
         check(twice.lunch(twice.lunches().refund(TICKET)).balance()==6);
+        checkDismissal(paid.lunches(),false,false);
+        checkDismissal(debt.lunches(),true,false);
+        checkDismissal(reimbursed.lunches(),false,true);
+        checkDismissal(booking.lunches(),true,false);
+        checkDismissal(booking.lunches().cancel(),true,false);
+        checkDismissal(hold.lunches(),true,false);
+        checkDismissal(issued.lunches(),false,false);
+        checkDismissal(done.lunches(),false,true);
+        checkDismissal(twice.lunches(),true,false);
+        checkDismissal(twice.lunches().refund(TICKET),false,true);
+        deny(()->debt.transition(PrivatePayroll.State.RETIRING));
+        deny(()->twice.transition(PrivatePayroll.State.RETIRING));
+        check(done.transition(PrivatePayroll.State.RETIRING).balance()==0);
+        check(reimbursed.transition(PrivatePayroll.State.RETIRING).balance()==6);
+        emergency();
+        System.out.println("K14 MODEL PASS dismissal=blocked cook=matched archived=preserved refund=release replacement=release");
         var restored=KitchenJob.load(job.save(new CompoundTag(),lookup),lookup);
         restored.checkLunchHistory(TOWN,KEEPER,Account.read(done.write()).lunches(),true);
         deny(()->restored.checkLunchHistory(TOWN,KEEPER,debt.lunches(),true));
