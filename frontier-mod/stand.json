@@ -137,7 +137,13 @@
          "expect":["FRONTIER T2 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"cancel","kind":"server","world":"seed","save":true,
          "cmd":["frontier-t2-test cancel","sleep 120","frontier-t2-test report"],
-         "expect":["FRONTIER T2 CANCEL PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T2 CANCEL PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"meal","kind":"server","world":"resume","save":true,
+         "cmd":["frontier-k5-test start","sleep 190","frontier-k5-test report"],
+         "expect":["FRONTIER K5 PAID"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"eat","kind":"server","world":"meal","save":true,
+         "cmd":["frontier-k5-test resume","sleep 25","frontier-k5-test report"],
+         "expect":["FRONTIER K5 RESUMED"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-t3": {

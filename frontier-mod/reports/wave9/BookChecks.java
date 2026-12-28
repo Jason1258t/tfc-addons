@@ -44,6 +44,28 @@ public final class BookChecks {
                 && site.version()==2 && site.reviewed() && site.use()==LandSurvey.Use.MILL,"old annotation");
         System.out.println("PASS wave8 saved field 36/36 protected, no new orders, manual MILL v2 intact");
     }
+    private static void oldSurvey(Path root) throws Exception {
+        var image=read(root,"20261228-184152-c98e","territory");
+        check("minecraft:overworld".equals(image.getString("Dimension")) && image.getInt("ExpeditionFormat")==1,
+                "expected old stand survey");
+        var copy=image.copy();
+        copy.putString("Dimension","offline");
+        var map=Territory.load(null,copy);
+        var id=new UUID(9,2);
+        for (int i=0;i<3;i++) {
+            check(!map.quarantined() && map.history().size()==2 && map.outstanding().size()==1,"expedition count");
+            var old=map.survey(id);
+            check(old.worker.equals(UUID.fromString("2d04345b-7c17-4160-b6b0-571414e4d25f"))
+                    && old.perCorner() && old.phase==SurveyOrder.Phase.BLOCKED && !old.kit
+                    && old.held()==4 && old.visited==0 && map.area(old.town)==512
+                    && map.earnings(old.town,old.worker)==0 && map.survey(new UUID(9,1)).held()==0,
+                    "changed old reservation");
+            var next=map.save(new CompoundTag(),null);
+            check(next.getInt("ExpeditionFormat")==2,"migration version");
+            map=Territory.load(null,next);
+        }
+        System.out.println("PASS archived T2 v1 -> v2 reload x3, original NPC, 512 blocks, 4 held, no new income");
+    }
     public static void main(String[] args) throws Exception {
         var empty=new Territory(null);
         var id=new UUID(11,21);
@@ -107,5 +129,6 @@ public final class BookChecks {
             System.out.println("PASS land book "+LandBook.Action.values().length+" actions and "+cells.length+" cells");
         } finally { buf.release(); }
         oldWorld(Path.of(args[0]));
+        oldSurvey(Path.of(args[0]));
     }
 }

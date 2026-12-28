@@ -91,6 +91,7 @@ final class LandLedger {
             }
         } catch (IllegalArgumentException|IllegalStateException ex) {
             YardLand.discard(player);
+            out.remove("GalleryToken");out.remove("Gallery");out.putBoolean("Success",false);
             var reason=String.valueOf(ex.getMessage());
             out.putString("Error",reason.substring(0,Math.min(reason.length(),384)));
         }
