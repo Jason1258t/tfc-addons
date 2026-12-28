@@ -58,6 +58,16 @@ level-seed=314159
 spawn-protection=0
 END
 shasum -a 256 mods/frontier-*.jar > evidence.txt
+if [[ "${FRONTIER_WAVE5:-}" == 1 ]]; then
+    for step in pickup delivery; do
+        java -Dfrontier.wave5="$step" -Xms384m -Xmx2700m -XX:ActiveProcessorCount=3 \
+            @libraries/net/neoforged/neoforge/21.1.251/unix_args.txt nogui > "$step.log" 2>&1 || { tail -30 "$step.log"; exit 1; }
+        grep 'Wave5 ' "$step.log" | tee -a evidence.txt
+        grep -q "Wave5 PASS $step " "$step.log"
+        grep -q 'All dimensions are saved' "$step.log"
+    done
+    exit 0
+fi
 if [[ "${FRONTIER_WAVE4_FARM:-}" == 1 ]]; then
     for step in sale reload; do
         java -Dfrontier.wave4.farm="$step" -Xms512m -Xmx3G -XX:ActiveProcessorCount=4 \

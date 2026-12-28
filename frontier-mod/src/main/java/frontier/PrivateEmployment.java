@@ -247,6 +247,7 @@ public final class PrivateEmployment {
     public static boolean dismiss(Context c,UUID npc) {
         var a=account(c,npc);
         if (a.state()==State.CLOSED) return true;
+        require(!CourierJob.pending(c.level(),npc),"Сначала завершите доставку или верните груз.");
         if (a.state()==State.ACTIVE)
             a=c.roster().updatePrivate(c.town(),a,a.transition(State.RETIRING));
         require(a.state()==State.RETIRING,"житель ещё не подтверждён");

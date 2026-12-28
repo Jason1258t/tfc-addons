@@ -286,6 +286,8 @@ public final class SettlementService {
         var r=c.town.resident(npc);
         if (r==null) throw new IllegalArgumentException("unknown resident");
         if (SettlementPayroll.get(c.level).held(c.town.core())) throw new IllegalStateException("payroll held");
+        if (c.town.vacancy(r.vacancy()).role().equals("warehouse_keeper") && CourierJob.pending(c.level,npc))
+            throw new IllegalStateException("Сначала завершите доставку или верните груз.");
         if (r.phase()!=SettlementRoster.Phase.RETIRING) leaving(c.level,c.town,r,SettlementPayroll.Reason.DISMISSED);
         return retire(c.level,c.roster,c.town,npc);
     }

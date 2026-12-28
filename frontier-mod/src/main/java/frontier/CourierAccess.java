@@ -35,7 +35,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
     }
 
     static boolean privateCanWork(ServerLevel level, UUID npc, UUID employer) {
-        return false; // C4 integration point. Never infer payment from a PRIVATE registration.
+        return PrivateEmployment.canWork(level,npc,employer);
     }
 
     static Binding employment(SettlementRoster.Town town, SettlementPayroll payroll, UUID owner,
