@@ -78,6 +78,12 @@ final class CourierOrder {
     Phase phase() { return phase; }
     boolean pending() { return phase != Phase.DONE && phase != Phase.CANCELLED; }
     boolean moving() { return pending() && phase != Phase.HELD; }
+    // A loaded cart stays in the keeper's care through the meal break. No new trip starts then.
+    boolean onDuty(ResidentRoutinePolicy.Activity activity) {
+        return moving() && (activity == ResidentRoutinePolicy.Activity.WORK
+                || activity == ResidentRoutinePolicy.Activity.FOOD && freight != null
+                && (phase == Phase.CARRYING || phase == Phase.RETURNING));
+    }
     BlockPos target() { return phase == Phase.CARRYING ? b.receiver() : b.source(); }
 
     CourierJob.View view(UUID actor) {

@@ -36,14 +36,11 @@ public final class CourierJob extends SettlementData {
         return get(level, "frontier_courier", () -> new CourierJob(level.registryAccess()), CourierJob::load);
     }
 
-    private static boolean work(ServerLevel level) {
-        return ResidentRoutinePolicy.get().phase(level.getDayTime()).activity() == ResidentRoutinePolicy.Activity.WORK;
-    }
-
     public static boolean active(ServerLevel level, UUID worker) {
         var job = book(level);
         var order = job.open.get(worker);
-        return !job.quarantined() && order != null && order.moving() && work(level);
+        return !job.quarantined() && order != null
+                && order.onDuty(ResidentRoutinePolicy.get().phase(level.getDayTime()).activity());
     }
 
     public static boolean pending(ServerLevel level, UUID worker) {
@@ -216,7 +213,14 @@ public final class CourierJob extends SettlementData {
 
     private void advance(ServerLevel level, CourierOrder o) {
         if (!o.moving()) return;
-        if (!work(level)) {
+        // The temporary horse goal is not serialized. Restore it even before the employer reconnects.
+        var team = o.freight == null ? null : o.freight.secure(level, o);
+        if (o.freight != null && team == null) {
+            o.walk.stop();
+            o.reason = "Проверьте лошадь, повозку и сцепку";
+            return;
+        }
+        if (!o.onDuty(ResidentRoutinePolicy.get().phase(level.getDayTime()).activity())) {
             o.walk.stop();
             o.reason = "Вне рабочего времени";
             return;
@@ -239,7 +243,7 @@ public final class CourierJob extends SettlementData {
         if (o.freight != null) {
             var before = o.phase();
             try {
-                o.freight.advance(owner, o, access, source, receiver);
+                o.freight.advance(owner, o, access, source, receiver, team);
             } finally {
                 if (before != o.phase()) setDirty();
                 if (!o.pending()) open.remove(o.b.worker(), o);
