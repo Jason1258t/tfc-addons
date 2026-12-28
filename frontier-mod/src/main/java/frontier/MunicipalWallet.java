@@ -26,7 +26,8 @@ record MunicipalWallet(long wageFloor, long surveyFloor, long surveySpent, Lunch
         LunchLedger expected;
         if (next.phase()==LunchLedger.Phase.WALKING) {
             var r=next.receipts().getLast();
-            expected=lunches.begin(r.id(),r.meal(),r.window(),r.price(),proof.balance());
+            expected=lunches.phase()==LunchLedger.Phase.WALKING ? lunches.defer(r.window())
+                    : lunches.begin(r.id(),r.meal(),r.window(),r.price(),proof.balance(),r.reserved());
         } else if (lunches.phase()==LunchLedger.Phase.WALKING && next.phase()==LunchLedger.Phase.DONE) {
             expected=lunches.cancel();
         } else {

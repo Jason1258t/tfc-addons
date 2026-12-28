@@ -142,7 +142,7 @@ public final class KeeperLunch {
         return t!=null && t.lunchWalks.containsKey(worker) && !CourierJob.pending(level,worker);
     }
 
-    private static void stop(Town t,UUID worker) {
+    static void stop(Town t,UUID worker) {
         var walk=t.lunchWalks.remove(worker);
         if (walk!=null) walk.stop();
     }
@@ -166,7 +166,8 @@ public final class KeeperLunch {
         var spur=BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("numismatics:spur")).orElseThrow();
         bag.setItem(0,new ItemStack(spur,r.price()));
         var customer=new FarmStore.Port(bag,new CompoundTag(),()->{});
-        var result=counter.transact(customer,a.npc(),r.id(),false,()->phase(a,Phase.PAYING,new CompoundTag()));
+        var result=Restaurant.payWorker(level,counter,customer,a.npc(),r.id(),
+                ()->phase(a,Phase.PAYING,new CompoundTag()));
         var dish=bag.getItem(0);
         if (!result.equals("OK") || !tagged(dish,r.id()) || bag.countItem(spur)!=0)
             throw new IllegalStateException("Нужна сверка покупки");
@@ -224,7 +225,7 @@ public final class KeeperLunch {
     private static void step(ServerLevel level,Town t,Diner a) {
         var book=a.lunches();
         var r=book.receipts().getLast();
-        if (book.phase()==Phase.WALKING && window(level)!=r.window()) {
+        if (book.phase()==Phase.WALKING && !r.reserved() && window(level)!=r.window()) {
             stop(t,a.npc());
             a.replace(book.cancel());
             return;
@@ -234,7 +235,20 @@ public final class KeeperLunch {
             stop(t,a.npc());
             return;
         }
+        if (r.reserved() && book.phase()==Phase.WALKING) {
+            var phase=MunicipalLunch.waiting(owner,a.npc(),r);
+            if (!phase.equals("WALKING")) {
+                stop(t,a.npc());
+                if (phase.equals("CANCELLED")) a.replace(book.cancel());
+                return;
+            }
+            long window=window(level);
+            if (window>r.window()) a.replace(book.defer(window));
+        }
         var counter=Restaurant.counter(owner,r.meal(),true,false);
+        if (r.reserved()!=(counter.binding().reservation()!=null)
+                || r.reserved() && !Supper.matchesWorker(owner,r.meal(),a.npc(),r.id()))
+            throw new IllegalArgumentException("Сверьте именной билет работника");
         var access=a.approach(owner,counter);
         var mob=access.mob();
         var target=counter.binding().store();
