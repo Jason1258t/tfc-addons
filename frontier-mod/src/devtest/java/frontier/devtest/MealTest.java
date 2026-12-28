@@ -1,6 +1,9 @@
 package frontier.devtest;
 
 import frontier.*;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -180,8 +183,25 @@ public final class MealTest {
         return true;
     }
 
+    private static boolean stand, delivered;
+    private static String result;
+    @SubscribeEvent public static void commands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("frontier-k2-test").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("start").executes(c -> {
+                    require(result==null && STEP==null && ticks==0,"fresh world required");
+                    stand=true;
+                    result="RUNNING";
+                    c.getSource().sendSuccess(()->Component.literal("K2 started"),true);
+                    return 1;
+                }))
+                .then(Commands.literal("report").executes(c -> {
+                    c.getSource().sendSuccess(()->Component.literal(result+" phase="+phase+" ticks="+ticks+" "+last),true);
+                    return 1;
+                })));
+    }
+
     @SubscribeEvent public static void post(ServerTickEvent.Post event) {
-        if (STEP==null || ticks<0) return;
+        if ((!stand && STEP==null) || ticks<0) return;
         level=event.getServer().overworld();
         try {
             if (++ticks==1)
@@ -189,13 +209,25 @@ public final class MealTest {
             if (ticks<90) return;
             if (ticks==90) start();
             require(ticks<5500,"timeout "+STEP+" phase="+phase);
-            if (!(STEP.equals("provision")?provision():serve())) return;
+            if (stand) {
+                if (!delivered) {
+                    if (!provision()) return;
+                    delivered=true;
+                    phase=1;
+                    previous=null;
+                }
+                if (!serve()) return;
+                result="FRONTIER K2 PASS "+RestaurantK2.check(owner,MEAL,TARGET)+" elapsed="+ticks;
+            } else if (!(STEP.equals("provision")?provision():serve())) return;
         } catch(Throwable failure) {
+            result="ASSERTFAIL "+failure;
             trace("FAIL "+STEP+" phase="+phase+" "+failure);
             failure.printStackTrace();
         }
         ticks=-1;
         level.players().remove(owner);
-        event.getServer().halt(false);
+        if (stand) {
+            for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,false);
+        } else event.getServer().halt(false);
     }
 }
