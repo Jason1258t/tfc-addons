@@ -54,7 +54,7 @@ final class SupperMenu {
         var source=Supper.source(owner,order);
         if (source==null) return Component.empty();
         return switch (Supper.remainder(owner,source)) {
-            case "FRESH" -> Component.literal("\nВ котелке ещё одна порция. Срок свежести идёт с варки.");
+            case "FRESH" -> Component.literal("\nВ котелке ещё одна порция. Срок свежести прежний.");
             case "CLAIMED" -> Component.literal("\nОстаток в котелке уже заказан.");
             case "ROTTEN" -> {
                 var text=Component.literal("\nСуп в котелке испортился.");
@@ -130,6 +130,11 @@ final class SupperMenu {
         var core=BlockPos.of(town.core());
         var active=KitchenJob.activeOrder(owner,town.id(),store);
         var out=Component.literal("Овощной суп · "+Supper.EACH+" spur за порцию при получении");
+        for (var bill:Restaurant.previousBowls(owner,store)) {
+            out.append("\nЗаказ …"+bill.meal().toString().substring(28));
+            out.append(click("Вернуть миску №"+bill.portion(),
+                    "/frontier-restaurant return "+bill.meal()+" "+bill.receipt()));
+        }
         if (active!=null) return out.append(actions(owner,Supper.status(owner,active)));
         UUID shown=null;
         for (var b:KitchenJob.latest(level,owner.getUUID(),town.id(),core)) {
@@ -162,7 +167,8 @@ final class SupperMenu {
                 try {
                     if (MunicipalLunch.pending(level,worker)) continue;
                     var wallet=MunicipalLunch.wallet(owner,worker);
-                    out.append("\nРемесленник "+worker.toString().substring(0,8)+" · "+wallet.balance()+" spur");
+                    out.append("\nРемесленник "+worker.toString().substring(0,8)+" · место "
+                            +BlockPos.of(job.work()).toShortString()+" · "+wallet.balance()+" spur");
                     if (wallet.balance()>=Supper.EACH)
                         out.append(click("Заказать за "+Supper.EACH+" из кошелька",
                                 "/frontier-supper worker "+args+worker+" "+Supper.EACH));

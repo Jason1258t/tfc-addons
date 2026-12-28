@@ -25,7 +25,8 @@ public final class RestaurantK2 {
         throw new AssertionError("K2 expected refusal");
     }
 
-    private static final class Diner extends FakePlayer {
+    static final class Diner extends FakePlayer {
+        Diner(ServerLevel level,GameProfile profile) { super(level,profile); }
         Diner(ServerLevel level,int n,BlockPos store) {
             super(level,new GameProfile(new UUID(72,n),"FrontierDiner"+n));
             setPos(Vec3.atBottomCenterOf(store.south()));

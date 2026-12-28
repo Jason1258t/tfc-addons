@@ -25,14 +25,14 @@ public final class SingleK7Test {
     private static UUID cook;
     private static int clock;
     private static long created;
-    private static boolean boiled;
+    private static boolean boiled,secondTray;
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-k7-test").requires(s->s.hasPermission(4));
-        for (String action:new String[]{"start","resume","expired"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"start","resume","expired","late"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
-            if (SettlementRoster.get(level).towns().isEmpty()!=action.equals("start")) return 0;
+            if (SettlementRoster.get(level).towns().isEmpty()!= (action.equals("start") || action.equals("late"))) return 0;
             mode=action;
             result="RUNNING";
             return 1;
@@ -114,9 +114,11 @@ public final class SingleK7Test {
 
     private static void run() throws Exception {
         if (clock<90) return;
-        boolean first=mode.equals("start");
+        boolean late=mode.equals("late");
+        boolean first=mode.equals("start") || late && !secondTray;
         if (clock==90) {
-            owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
+            var profile=new GameProfile(OWNER,"FrontierBoss");
+            owner=late?new RestaurantK2.Diner(level,profile):FakePlayerFactory.get(level,profile);
             level.players().add(owner);
             if (first) {
                 StandCalendar.set(level,1200);
@@ -164,10 +166,33 @@ public final class SingleK7Test {
             denied(()->Supper.discardRemainder(owner,FIRST));
             collect(FIRST,6);
             require(output().getCount()==1 && date(output())==created,"first issue took both");
+            if (late) {
+                chest(TARGET).setItem(19,item(BOWL));
+                require(order(NEXT).phase().equals("PICKUP"),"second order while customer eats");
+                secondTray=true;
+                return;
+            }
             result="FIRST order="+id+" date="+created+" served=1 till=6 pot=1 bowls=0";
         } else {
             require(output().isEmpty() && !Supper.status(owner,NEXT).first().equals(Supper.status(owner,FIRST).first()),
                     "second ticket");
+            if (late) {
+                var receipt=Supper.status(owner,FIRST).first();
+                denied(()->Restaurant.returnBowl(owner,FIRST,receipt));
+                require(Restaurant.previousBowls(owner,TARGET).isEmpty(),"before finishing soup");
+                ((RestaurantK2.Diner)owner).eatSoup(item(SOUP).getItem(),item(BOWL).getItem());
+                String command="/frontier-restaurant return "+FIRST+" "+receipt;
+                require(SupperK6Test.menuActions().contains(command),"missing previous bowl");
+                collect(NEXT,12);
+                var second=Restaurant.menu(owner,NEXT);
+                require("OK".equals(Restaurant.returnBowl(owner,FIRST,receipt))
+                        && "REPLAY".equals(Restaurant.returnBowl(owner,FIRST,receipt))
+                        && second.equals(Restaurant.menu(owner,NEXT))
+                        && !SupperK6Test.menuActions().contains(command) && stock(BOWL)==1 && stock(SPUR)==12
+                        && owner.getInventory().countItem(item(BOWL).getItem())==0,"late return changed tray or cash");
+                result="LATE returned=1 till=12 replay=stable";
+                return;
+            }
             collect(NEXT,12);
             require(Supper.remainder(owner,FIRST).equals("USED"),"remainder still available");
             result="RESUMED order="+id+" date="+created+" served=2 till=12 pot=0 replay=stable";
@@ -178,7 +203,7 @@ public final class SingleK7Test {
         if (!result.equals("RUNNING")) return;
         try {
             if (++clock==1) for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,true);
-            require(clock<(mode.equals("start")?3500:500),"timeout "+mode);
+            require(clock<(mode.equals("late")?4000:mode.equals("start")?3500:500),"timeout "+mode);
             run();
             if (result.equals("RUNNING")) return;
         } catch (Throwable failure) {

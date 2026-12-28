@@ -55,6 +55,33 @@
     }
   },
   "chains": {
+    "frontier-t8": {
+      "steps": [
+        {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t8-test seed","sleep 95","frontier-t8-test report"],
+         "expect":["FRONTIER T8 SEED PASS","late=covered"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"seed","save":true,
+         "cmd":["frontier-t8-test resume","sleep 20","frontier-t8-test report"],
+         "expect":["FRONTIER T8 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f9": {
+      "steps": [
+        {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f9-test start","sleep 24","frontier-f9-test report"],
+         "expect":["FRONTIER F9 START PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"expire","kind":"server","world":"start","save":true,
+         "cmd":["frontier-f9-test expire","sleep 24","frontier-f9-test report"],
+         "expect":["FRONTIER F9 EXPIRE PASS","nativeRot=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-k9": {
+      "steps": [
+        {"name":"late","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-k7-test late","sleep 210","frontier-k7-test report"],
+         "expect":["FRONTIER K7 LATE returned=1 till=12 replay=stable"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-k7": {
       "steps": [
         {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
