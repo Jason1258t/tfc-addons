@@ -73,7 +73,7 @@ public final class LandCommand {
         }
     }
 
-    private static String found(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b) {
+    static String found(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b) {
         var c=SettlementService.context(actor,core,true);
         require(c.town().owner().equals(actor.getUUID()) && actor.isAlive() && actor.mayBuild(),
                 "Нужен владелец поселения");
