@@ -94,9 +94,12 @@ final class MealClaims {
         var level=owner.serverLevel();
         var b=KitchenJob.completed(level,claim.meal());
         var a=KitchenAccess.check(level,b,owner,true);
-        if (a==null || !a.store().canOpen(owner) || !(KitchenJob.superseded(level,b)
+        boolean superseded=KitchenJob.superseded(level,b);
+        if (a==null || !a.store().canOpen(owner) || !(superseded
                 ? KitchenJob.sameCounter(level,b,a) : KitchenJob.witnessed(level,b,a)))
             throw new IllegalStateException("Сверьте прежний прилавок");
+        if (!superseded) Restaurant.till(level,b,a.store()).inspect(item->KitchenReadiness.detached(level,item));
+        SettlementJournal.get(level).requireMealPayment(a.store().getPersistentData().getCompound(RestaurantCounter.KEY));
         var book=guest.lunches();
         var original=book.receipts().stream().filter(r->r.id().equals(claim.id())).findFirst().orElseThrow();
         verify(level,a.store(),guest.npc(),original);
@@ -152,6 +155,8 @@ final class MealClaims {
                 .orElseThrow(()->new IllegalStateException("Нет исходной покупки"));
         var original=KitchenJob.completed(level,previous.meal());
         if (!original.sameKitchen(sale.binding()) || previous.refunded() || !previous.spoiled()
+                || previous.reserved()!=(original.reservation()!=null)
+                || previous.reserved() && !Supper.matchesWorker(owner,previous.meal(),guest.npc(),previous.id(),guest.privatePayer())
                 || MealRefund.locked(level,previous.id()))
             throw new IllegalStateException("Проверьте долг за порцию");
         verify(level,sale.store(),guest.npc(),previous);

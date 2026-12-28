@@ -104,7 +104,8 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
         if (phase!=Phase.WALKING || !receipts.getLast().reserved() || window<=receipts.getLast().window())
             throw new IllegalArgumentException("Перенос возможен только на следующий перерыв до оплаты");
         var next=new ArrayList<>(receipts);
-        next.add(next.removeLast().at(window));
+        var last=next.removeLast();
+        next.add(last.at(window));
         return new LunchLedger(next,phase,cargo);
     }
 
@@ -150,13 +151,15 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
         } else if (phase==Phase.WALKING && next.phase()==Phase.DONE) {
             expected=cancel();
         } else if ((phase==Phase.PAID || phase==Phase.EATING) && next.phase()==Phase.DONE) {
+            if (next.receipts().isEmpty()) throw new IllegalArgumentException("Нет возвращённого билета");
             var r=next.receipts().getLast();
             expected=spoiled(r.till(),r.portion());
         } else if (phase==Phase.DONE && next.phase()==Phase.DONE) {
-            var id=next.receipts().stream().filter(Receipt::refunded).filter(r->receipts.stream()
-                    .anyMatch(old->old.id().equals(r.id()) && !old.refunded())).findFirst()
-                    .orElseThrow(()->new IllegalArgumentException("Не найден возврат")).id();
-            expected=refund(id);
+            if (next.receipts().size()!=receipts.size()) throw new IllegalArgumentException("Изменены билеты");
+            int i=0;
+            while (i<receipts.size() && next.receipts().get(i).equals(receipts.get(i))) i++;
+            if (i==receipts.size()) throw new IllegalArgumentException("Не найден возврат");
+            expected=refund(receipts.get(i).id());
         } else {
             expected=advance(next.phase(),next.cargo());
         }
