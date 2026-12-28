@@ -49,6 +49,9 @@ final class WarehouseCard {
                     .mapToLong(cell->BlockPalette.at(plan.corner,cell.pos()).asLong()).toArray());
         if (complete) WarehouseCanopy.describe(actor,plan.corner,plan.front,card);
         out.put("Warehouse",card);
+        // Show only actionable differences on the owner's drawing, not the 174 cells of the title itself.
+        out.putLongArray("Overlaps",faults.keySet().stream().mapToLong(p->p.atY(0).asLong()).distinct().toArray());
+        out.remove("Spot");
         if (!plan.started() && complete && faults.isEmpty()) out.putUUID("Booking",booking.id());
         return faults.isEmpty()?"Площадка забронирована. Откройте карточку навеса"
                 :"Осмотрите площадку. Требуют проверки "+faults.size()+" клеток";
