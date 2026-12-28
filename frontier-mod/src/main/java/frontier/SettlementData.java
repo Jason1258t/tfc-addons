@@ -21,6 +21,20 @@ import org.slf4j.LoggerFactory;
 abstract class SettlementData extends SavedData {
     static final int SCHEMA = 1;
     private CompoundTag original;
+    SettlementJournal journal;
+    long generation;
+
+    final void changed() {
+        setDirty();
+        if (journal != null) journal.changed();
+    }
+
+    final void generation(CompoundTag root) {
+        if (root.contains("Generation")) {
+            generation = number(root, "Generation");
+            if (generation <= 0) throw new IllegalArgumentException("invalid settlement generation");
+        }
+    }
 
     // DimensionDataStorage.get also returns null after an I/O/decompression error.
     // Only a positively absent path permits a new registry.
@@ -53,7 +67,7 @@ abstract class SettlementData extends SavedData {
         return data;
     }
 
-    private static Path path(ServerLevel level, String name) {
+    static Path path(ServerLevel level, String name) {
         return DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT))
                 .resolve("data").resolve(name + ".dat");
     }
@@ -98,6 +112,7 @@ abstract class SettlementData extends SavedData {
         if (quarantined()) return original.copy();
         root.putInt("Schema", SCHEMA);
         root.putBoolean("Quarantined", false);
+        if (generation != 0) root.putLong("Generation", generation);
         return encode(root);
     }
 
