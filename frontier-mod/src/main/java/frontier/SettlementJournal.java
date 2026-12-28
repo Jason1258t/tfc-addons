@@ -46,6 +46,8 @@ final class SettlementJournal {
                 throw new IOException("missing settlement journal");
             else for (long core:book.cores()) if (roster.town(core)==null)
                 throw new IOException("missing town for payroll "+core);
+            for (var town:roster.towns()) for (var person:town.settlers())
+                if (book.used(person.npc())) throw new IOException("non-municipal resident in payroll");
         } catch (IOException | RuntimeException bad) {
             roster=diskRoster;
             book=diskBook;

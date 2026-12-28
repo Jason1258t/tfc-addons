@@ -44,7 +44,13 @@ public final class SettlementPayroll extends SettlementData {
 
     /** The hiring day is already settled: the first wage is due on the next game day. */
     public void open(long core,UUID npc,long settledDay){
-        mutable();if(used(npc)||settledDay<-1)throw new IllegalArgumentException("payroll account already exists");
+        mutable();
+        if (journal!=null) {
+            var town=journal.roster.townOf(npc);
+            if (town!=null && (town.core()!=core || town.settler(npc)!=null))
+                throw new IllegalArgumentException("not a municipal worker");
+        }
+        if(used(npc)||settledDay<-1)throw new IllegalArgumentException("payroll account already exists");
         if(accounts.values().stream().filter(a->a.core==core&&a.status==Status.OPEN).count()>=SettlementRoster.RECORD_LIMIT)
             throw new IllegalStateException("payroll snapshot limit");
         if(accounts.size()>=MAX_ACCOUNTS)throw new IllegalStateException("payroll ledger limit");
@@ -53,8 +59,10 @@ public final class SettlementPayroll extends SettlementData {
     }
     /** One settlement per game day and resident. paidDue is the value already debited from the treasury for this day. */
     public Outcome settle(long core,UUID npc,long day,long wage,int maxUnpaid,@Nullable Long paidDue){
-        mutable();Account a=accounts.get(npc);Book b=book(core);
-        if(b.held||a==null||a.core!=core||a.status==Status.CLOSED||day<=a.settledDay)return Outcome.SKIPPED;
+        mutable();Account a=accounts.get(npc);
+        if(a==null||a.core!=core||a.status==Status.CLOSED||day<=a.settledDay)return Outcome.SKIPPED;
+        Book b=book(core);
+        if(b.held)return Outcome.SKIPPED;
         if(wage<=0||maxUnpaid<1||day<0)throw new IllegalArgumentException("payroll policy");
         long rev=b.rev+1;Account next;Outcome outcome;
         if(paidDue!=null){

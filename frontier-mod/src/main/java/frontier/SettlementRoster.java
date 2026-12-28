@@ -1,5 +1,8 @@
 package frontier;
 import java.util.*;
+import frontier.SettlementResidency.Form;
+import frontier.SettlementResidency.Person;
+import frontier.SettlementResidency.Stage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -17,8 +20,10 @@ public final class SettlementRoster extends SettlementData {
     private final Map<Long,Town> towns=new LinkedHashMap<>();
     private final Map<UUID,Town> byId=new HashMap<>(), byNpc=new HashMap<>();
     private final Set<Long> claims=new HashSet<>();
-    private final Set<UUID> vacancyIds=new HashSet<>();
+    private final Set<UUID> vacancyIds=new HashSet<>(), privatePayers=new HashSet<>();
     private int cursor;
+    // Only the first non-municipal reservation upgrades a C2 roster. Old readers reject schema 2.
+    private boolean census;
     public enum Phase { PENDING, INVITED, HIRED, RETIRING }
     public record Vacancy(UUID id,String role,long bed,long work,String workBlock){}
     public record Resident(UUID npc,UUID vacancy,Phase phase,long missingSince,long invitedAt){}
@@ -28,6 +33,8 @@ public final class SettlementRoster extends SettlementData {
         private final Set<Long> homes=new LinkedHashSet<>();
         private final Map<UUID,Vacancy> vacancies=new LinkedHashMap<>();
         private final Map<UUID,Resident> residents=new LinkedHashMap<>();
+        private final Map<UUID,Person> settlers=new LinkedHashMap<>();
+        final SettlementImmigration immigration=new SettlementImmigration();
         private final Map<Long,UUID> bedReservations=new HashMap<>();
         private final Map<UUID,UUID> occupants=new HashMap<>();
         // Transient like the original timer, scoped to this town and discarded with the vacancy.
@@ -44,7 +51,30 @@ public final class SettlementRoster extends SettlementData {
         public boolean freeHome(long bed){return homes.contains(bed)&&!bedReservations.containsKey(bed);}
         public long core(){return core;} public UUID owner(){return owner;} public Long treasury(){return treasury;}
         public Set<Long> homes(){return Set.copyOf(homes);} public List<Vacancy> vacancies(){return List.copyOf(vacancies.values());}
+        /** Compatibility view for C2, routines and municipal work only. */
         public List<Resident> residents(){return List.copyOf(residents.values());}
+        public @Nullable Person independent(UUID npc) {
+            var p=settlers.get(npc);
+            return p!=null && p.form()==Form.INDEPENDENT && p.stage()==Stage.SETTLED ? p : null;
+        }
+        public @Nullable Person residence(UUID npc) {
+            var employee=resident(npc);
+            if (employee!=null && employee.phase()==Phase.HIRED) return SettlementResidency.municipal(this,employee);
+            var p=settlers.get(npc);
+            return p!=null && p.stage()==Stage.SETTLED ? p : null;
+        }
+        public List<Person> residences() {
+            List<Person> all=new ArrayList<>();
+            for (var r:residents.values()) if (r.phase()==Phase.HIRED) all.add(SettlementResidency.municipal(this,r));
+            for (var p:settlers.values()) if (p.stage()==Stage.SETTLED) all.add(p);
+            return List.copyOf(all);
+        }
+        public boolean municipal(UUID npc,UUID vacancy) {
+            var r=resident(npc);
+            return r!=null && r.phase()==Phase.HIRED && r.vacancy().equals(vacancy);
+        }
+        List<Person> settlers() { return List.copyOf(settlers.values()); }
+        Person settler(UUID npc) { return settlers.get(npc); }
         public Vacancy vacancy(UUID id){return vacancies.get(id);} public Resident resident(UUID id){return residents.get(id);}
     }
     public static SettlementRoster get(ServerLevel level) {
@@ -66,7 +96,7 @@ public final class SettlementRoster extends SettlementData {
         return register(core,owner,UUID.randomUUID());
     }
     private Town register(long core,UUID owner,UUID id) {
-        if(byId.containsKey(id)||!claims.add(core))throw new IllegalArgumentException("duplicate town or anchor");
+        if(byId.containsKey(id)||privatePayers.contains(id)||!claims.add(core))throw new IllegalArgumentException("duplicate town or anchor");
         Town t=new Town(core,owner,id);
         towns.put(core,t);
         byId.put(id,t);
@@ -87,7 +117,7 @@ public final class SettlementRoster extends SettlementData {
     }
     public void removeHome(Town t,long bed) {
         mutable();own(t);
-        if(t.bedReservations.containsKey(bed))throw new IllegalArgumentException("bed reserved by vacancy; move/close first");
+        if(t.bedReservations.containsKey(bed))throw new IllegalArgumentException("bed reserved by a vacancy or household");
         if(t.homes.remove(bed)){claims.remove(bed);changed();}
     }
     public void treasury(Town t,long pos) {
@@ -100,7 +130,7 @@ public final class SettlementRoster extends SettlementData {
     }
     public Vacancy addVacancy(Town t,String role,long bed,long work,String workBlock,long balance) {
         mutable();own(t);
-        if(t.vacancies.size()>=MAX_VACANCIES)throw new IllegalArgumentException("vacancy capacity reached");
+        if(t.vacancies.size()+t.settlers.size()>=MAX_VACANCIES)throw new IllegalArgumentException("vacancy capacity reached");
         if(t.treasury==null||balance<required(t.vacancies.size()+1))throw new IllegalArgumentException("insufficient physical treasury for all vacancies");
         Vacancy v=new Vacancy(UUID.randomUUID(),role,bed,work,workBlock);
         registerVacancy(t,v);
@@ -141,12 +171,78 @@ public final class SettlementRoster extends SettlementData {
         return r;
     }
     private void registerResident(Town t,Resident r) {
-        if(r.npc==null||knownNpc(r.npc)||(journal!=null&&journal.book.used(r.npc))||!t.vacancies.containsKey(r.vacancy)||t.occupants.containsKey(r.vacancy)
+        if(r.npc==null||knownNpc(r.npc)||privatePayers.contains(r.npc)||(journal!=null&&journal.book.used(r.npc))||!t.vacancies.containsKey(r.vacancy)||t.occupants.containsKey(r.vacancy)
                 ||r.missingSince< -1||r.invitedAt<0)throw new IllegalArgumentException("invalid or duplicate resident");
         t.residents.put(r.npc,r);
         t.occupants.put(r.vacancy,r.npc);
         byNpc.put(r.npc,t);
     }
+    /** The caller authorizes this exact plot. A durable reservation precedes any external import. */
+    Person approveFarm(Town t,UUID npc,long bed,long work,String block,long tick) {
+        return admit(t,new Person(npc,bed,work,block,tick,"farmer",Form.INDEPENDENT,Stage.APPROVED,null));
+    }
+
+    /** Storage boundary only. There is deliberately no command to sign or pay a private contract yet. */
+    Person registerPrivate(Town t,Person person) {
+        if (person.form()!=Form.PRIVATE) throw new IllegalArgumentException("private contract required");
+        return admit(t,person);
+    }
+
+    private Person admit(Town t,Person person) {
+        mutable();
+        own(t);
+        if (t.vacancies.size()+t.settlers.size()>=MAX_HOMES || journal!=null && journal.book.used(person.npc()))
+            throw new IllegalArgumentException("occupied contract or housing limit");
+        registerSettler(t,person);
+        census=true;
+        changed();
+        return person;
+    }
+
+    private void registerSettler(Town t,Person p) {
+        near(t.core,p.work());
+        if (p.form()==Form.MUNICIPAL || knownNpc(p.npc()) || privatePayers.contains(p.npc())
+                || !t.freeHome(p.bed()) || claimed(p.work()))
+            throw new IllegalArgumentException("место, участок или житель уже заняты");
+        if (p.form()==Form.PRIVATE) {
+            long chest=p.contract().privateChest();
+            near(t.core,chest);
+            if (byId.containsKey(p.contract().employer()) || knownNpc(p.contract().employer())
+                    || p.contract().employer().equals(p.npc())
+                    || chest==p.work() || claimed(chest))
+                throw new IllegalArgumentException("invalid private treasury");
+            privatePayers.add(p.contract().employer());
+            claims.add(chest);
+        }
+        claims.add(p.work());
+        t.bedReservations.put(p.bed(),p.npc());
+        t.settlers.put(p.npc(),p);
+        byNpc.put(p.npc(),t);
+    }
+
+    Person advance(Town t,Person expected,Stage next,long tick) {
+        mutable();
+        own(t);
+        if (t.settler(expected.npc())!=expected) throw new IllegalStateException("stale farm admission");
+        var updated=expected.advance(next,tick);
+        t.settlers.put(updated.npc(),updated);
+        changed();
+        return updated;
+    }
+
+    void cancelFarm(Town t,UUID npc) {
+        mutable();
+        own(t);
+        var p=t.settler(npc);
+        if (p==null || p.stage()!=Stage.APPROVED) throw new IllegalArgumentException("отменить можно только до начала переезда");
+        t.immigration.forget(npc);
+        t.settlers.remove(npc);
+        t.bedReservations.remove(p.bed());
+        claims.remove(p.work());
+        byNpc.remove(npc);
+        changed();
+    }
+
     public boolean knownNpc(UUID npc){return byNpc.containsKey(npc);}
     public void transition(Town t,UUID npc,Phase expected,Phase next){mutable();own(t);Resident r=t.residents.get(npc);if(r==null||r.phase!=expected||!((expected==Phase.PENDING&&next==Phase.INVITED)||(expected==Phase.INVITED&&next==Phase.HIRED)||next==Phase.RETIRING))throw new IllegalArgumentException("invalid resident transition");t.residents.put(npc,new Resident(npc,r.vacancy,next,r.missingSince,r.invitedAt));changed();}
     public void missing(Town t,UUID npc,long since){mutable();own(t);Resident r=t.residents.get(npc);if(r==null||since < -1)throw new IllegalArgumentException("resident missing");if(r.missingSince!=since){t.residents.put(npc,new Resident(npc,r.vacancy,r.phase,since,r.invitedAt));changed();}}
@@ -169,10 +265,31 @@ public final class SettlementRoster extends SettlementData {
     private boolean claimed(long pos){return claims.contains(pos);}
     private static void near(long core,long pos){BlockPos c=BlockPos.of(core),p=BlockPos.of(pos);if(Math.abs((long)c.getX()-p.getX())>64||Math.abs((long)c.getZ()-p.getZ())>64||Math.abs((long)c.getY()-p.getY())>32)throw new IllegalArgumentException("outside settlement range");}
     @Override CompoundTag encode(CompoundTag root){
+        if (census) root.putInt("Schema",2);
         ListTag all=new ListTag();
         for(Town t:towns.values()){CompoundTag row=new CompoundTag();row.putUUID("TownId",t.id);row.putLong("Core",t.core);row.putUUID("Owner",t.owner);if(t.treasury!=null)row.putLong("Treasury",t.treasury);row.putLongArray("Homes",t.homes.stream().mapToLong(Long::longValue).toArray());ListTag vacancies=new ListTag();
             for(Vacancy v:t.vacancies.values()){CompoundTag n=new CompoundTag();n.putUUID("Id",v.id);n.putString("Role",v.role);n.putLong("Bed",v.bed);n.putLong("Work",v.work);n.putString("Block",v.workBlock);vacancies.add(n);}row.put("Vacancies",vacancies);ListTag residents=new ListTag();
-            for(Resident r:t.residents.values()){CompoundTag n=new CompoundTag();n.putUUID("Npc",r.npc);n.putUUID("Vacancy",r.vacancy);n.putString("Phase",r.phase.name());n.putLong("MissingSince",r.missingSince);n.putLong("InvitedAt",r.invitedAt);residents.add(n);}row.put("Residents",residents);all.add(row);}
+            for (Resident r:t.residents.values()) {
+                CompoundTag n=new CompoundTag();
+                n.putUUID("Npc",r.npc);
+                n.putUUID("Vacancy",r.vacancy);
+                n.putString("Phase",r.phase.name());
+                n.putLong("MissingSince",r.missingSince);
+                n.putLong("InvitedAt",r.invitedAt);
+                if (census) {
+                    n.putString("Form",Form.MUNICIPAL.name());
+                    n.putUUID("Employer",t.id);
+                }
+                residents.add(n);
+            }
+            row.put("Residents",residents);
+            if (census) {
+                ListTag people=new ListTag();
+                for (var p:t.settlers.values()) people.add(SettlementResidency.write(p));
+                row.put("Settlers",people);
+            }
+            all.add(row);
+        }
         root.put("Towns",all);return root;
     }
     public static SettlementRoster load(CompoundTag root,HolderLookup.Provider lookup) {
@@ -182,7 +299,11 @@ public final class SettlementRoster extends SettlementData {
     static SettlementRoster decode(CompoundTag root,String dimension) {
         var out=new SettlementRoster();
         try {
-            header(root);
+            out.census=root.contains("Schema",Tag.TAG_INT) && root.getInt("Schema")==2;
+            if (out.census) {
+                if (!root.contains("Quarantined",Tag.TAG_BYTE) || root.getBoolean("Quarantined"))
+                    throw new IllegalArgumentException("invalid census header");
+            } else header(root);
             out.generation(root);
             boolean legacy=!root.contains("Schema");
             for(Tag entry:rows(root,"Towns",MAX_TOWNS)) {
@@ -204,9 +325,21 @@ public final class SettlementRoster extends SettlementData {
                 }
                 for(Tag item:rows(row,"Residents",RECORD_LIMIT)) {
                     var n=(CompoundTag)item;
+                    if (out.census) {
+                        if (!Form.MUNICIPAL.name().equals(n.getString("Form")) || !n.hasUUID("Employer")
+                                || !id.equals(n.getUUID("Employer")))
+                            throw new IllegalArgumentException("invalid municipal employer");
+                    } else if (n.contains("Form") || n.contains("Employer"))
+                        throw new IllegalArgumentException("unversioned municipal employer");
+                    if (n.contains("PrivateChest") || n.contains("LotOwner") || n.contains("Contract"))
+                        throw new IllegalArgumentException("conflicting municipal identity");
                     out.registerResident(town,new Resident(n.getUUID("Npc"),n.getUUID("Vacancy"),
                             Phase.valueOf(n.getString("Phase")),number(n,"MissingSince"),number(n,"InvitedAt")));
                 }
+                if (out.census) {
+                    for (Tag item:rows(row,"Settlers",RECORD_LIMIT))
+                        out.registerSettler(town,SettlementResidency.read((CompoundTag)item));
+                } else if (row.contains("Settlers")) throw new IllegalArgumentException("unversioned census");
             }
         } catch(RuntimeException invalid) {
             out=new SettlementRoster();
