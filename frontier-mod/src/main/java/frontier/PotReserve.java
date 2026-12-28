@@ -112,10 +112,8 @@ public final class PotReserve {
         var image=(CompoundTag)original.save(level.registryAccess());
         long date=CourierFood.date(image);
         require(date>=0);
-        if (firstBowl!=null) {
-            portion(firstBowl);
-            require(image.equals(KitchenReadiness.detached(level,firstBowl).save(level.registryAccess())));
-        }
+        portion(firstBowl);
+        require(image.equals(KitchenReadiness.detached(level,firstBowl).save(level.registryAccess())));
         var seal=UUID.randomUUID();
         var tag=receipt(level,b,seal,image);
         soup.set(DataComponents.CUSTOM_DATA,seal(seal,b.order(),date));
@@ -123,10 +121,6 @@ public final class PotReserve {
         a.pot().setChanged();
         a.store().setChanged();
         return new State(b.order(),date,false);
-    }
-
-    static State mark(ServerLevel level,Binding b,KitchenAccess a) {
-        return mark(level,b,a,null);
     }
 
     private static State verify(ServerLevel level,Binding b,CompoundTag receipt,ItemStack soup) {
@@ -186,7 +180,7 @@ public final class PotReserve {
         var bowl=cargo.removeFirst();
         try {
             player.setItemInHand(hand,bowl);
-            permitted.set(new Use(player,a.pot(),bowl));
+            permitted.set(new Use(player,a.pot(),player.getMainHandItem()));
             player.gameMode.useItemOn(player,level,player.getMainHandItem(),hand,hit);
         } finally {
             permitted.remove();
@@ -205,6 +199,7 @@ public final class PotReserve {
         require(DairyTfc.read(a.pot(),"getOutput")==null && state.equals(verify(level,b,tag,item)));
         item.remove(DataComponents.CUSTOM_DATA);
         a.store().getPersistentData().remove(KEY);
+        require(!item.has(DataComponents.CUSTOM_DATA) && !present(a));
         a.pot().setChanged();
         a.store().setChanged();
         return true;
