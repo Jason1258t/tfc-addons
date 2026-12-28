@@ -149,8 +149,12 @@ public final class KitchenJob extends SettlementData {
     }
 
     static Binding ownedBinding(ServerPlayer actor,UUID order) {
-        var job=get(actor.serverLevel());
-        job.owned(actor.getUUID(),order);
+        return ownedBinding(actor.serverLevel(),actor.getUUID(),order);
+    }
+
+    static Binding ownedBinding(ServerLevel level,UUID owner,UUID order) {
+        var job=get(level);
+        job.owned(owner,order);
         var receipt=job.closed.get(order);
         return receipt==null ? job.binding : receipt.binding();
     }
