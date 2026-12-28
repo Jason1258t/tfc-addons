@@ -22,23 +22,46 @@ final class KitchenVessel {
     private static final String TFC="net.dries007.tfc.common.";
     private KitchenVessel() {}
 
-    private record Choice(ItemStack vessel,int slot,long expires) {}
+    private record Choice(int chestSlot,int innerSlot,long expires) {
+        boolean packed() { return innerSlot>=0; }
+    }
+
+    /** A local basket compares current storage deadlines, before extraction changes the age of a portion. */
+    static ItemStack ingredient(FarmInventory image,int size,String id,BiPredicate<ItemStack,String> valid) {
+        return choose(image,size,id,valid,true);
+    }
+
+    /** Vessel-only callers such as Restaurant.needs have already accounted for loose food. */
+    static ItemStack take(FarmInventory image,int size,String id,BiPredicate<ItemStack,String> valid) {
+        return choose(image,size,id,valid,false);
+    }
 
     /** Only for a detached image of an authorized local kitchen. A preview must discard this image. */
-    static ItemStack take(FarmInventory image,int size,String id,BiPredicate<ItemStack,String> valid) {
+    private static ItemStack choose(FarmInventory image,int size,String id,BiPredicate<ItemStack,String> valid,
+                                    boolean includeLoose) {
         if (!"tfc:food/carrot".equals(id) && !"tfc:food/cabbage".equals(id)) return ItemStack.EMPTY;
         try {
             var choices=new ArrayList<Choice>();
             for (int i=0;i<size;i++) {
                 var stack=image.get(i);
+                if (includeLoose && KitchenTfc.is(stack,id)) {
+                    long expires=Access.INSTANCE.expiry(stack);
+                    if (expires>=0) choices.add(new Choice(i,-1,expires));
+                    continue;
+                }
                 if (stack.getCount()!=1 || !stack.is(FIRED)
                         || !stack.getItem().getClass().getName().equals(TFC+"items.VesselItem")) continue;
-                scan(stack,id,choices);
+                scan(i,stack,id,choices);
             }
-            // Stable ties retain the chest and inner slot order. Re-scan the image after each withdrawal.
-            choices.sort(Comparator.comparingLong(Choice::expires));
+            // Loose food wins a tie. Within each storage type the sort retains chest and inner slot order.
+            choices.sort(Comparator.comparingLong(Choice::expires).thenComparing(Choice::packed));
             for (var choice:choices) {
-                var result=extract(choice.vessel,choice.slot,id,valid);
+                var source=image.get(choice.chestSlot);
+                if (!choice.packed()) {
+                    if (valid.test(source,id)) return image.takeGoods(choice.chestSlot,1);
+                    continue;
+                }
+                var result=extract(source,choice.innerSlot,id,valid);
                 if (!result.isEmpty()) return result;
             }
             return ItemStack.EMPTY;
@@ -47,7 +70,7 @@ final class KitchenVessel {
         }
     }
 
-    private static void scan(ItemStack source,String id,List<Choice> choices) throws ReflectiveOperationException {
+    private static void scan(int index,ItemStack source,String id,List<Choice> choices) throws ReflectiveOperationException {
         var api=Access.INSTANCE;
         if (!api.plain(source,api.vessel) || !(api.get.invoke(null,source.copy()) instanceof IItemHandler inv)
                 || inv.getSlots()!=4 || !(boolean)api.inventory.invoke(inv)) return;
@@ -56,11 +79,11 @@ final class KitchenVessel {
             var food=inv.getStackInSlot(slot);
             if (food.isEmpty()) continue;
             // A changed vessel will be encoded in full. Do not normalize other stale or marked contents.
-            if (!api.plain(food,api.food)) return;
+            if (!api.plain(food,api.food) || !api.preserved(food)) return;
             long expires=api.expiry(food);
             if (expires<0 || !inv.isItemValid(slot,food)
                     || food.getCount()>Math.min(food.getMaxStackSize(),inv.getSlotLimit(slot))) return;
-            if (KitchenTfc.is(food,id)) candidates.add(new Choice(source,slot,expires));
+            if (KitchenTfc.is(food,id)) candidates.add(new Choice(index,slot,expires));
         }
         choices.addAll(candidates);
     }
@@ -140,8 +163,9 @@ final class KitchenVessel {
 
         long expiry(ItemStack stack) throws ReflectiveOperationException {
             Object value=stack.get(food);
+            if (value==null) return -1;
             long date=created.getLong(value);
-            if (date<0 || !preserved(stack)) return -1;
+            if (date<0) return -1;
             float scale=(float)modifier.invoke(value);
             if (!(scale>0) || (boolean)rotten.invoke(null,date,scale)) return -1;
             // IFood.getRottenDate uses this lifetime, but its creation-date getter sanitizes the shared stack.
