@@ -1,6 +1,7 @@
 package frontier;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -14,8 +15,17 @@ import net.minecraft.nbt.ListTag;
  */
 record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
     enum Phase { WALKING, PAYING, PAID, EATING, EATEN, DONE }
-    record Receipt(UUID id, UUID meal, long window, int price, boolean reserved) {
+    record Receipt(UUID id, UUID meal, long window, int price, boolean reserved,
+                   UUID replacementFor,UUID till,int portion,boolean refunded) {
         Receipt(UUID id,UUID meal,long window,int price) { this(id,meal,window,price,false); }
+        Receipt(UUID id,UUID meal,long window,int price,boolean reserved) {
+            this(id,meal,window,price,reserved,null,null,-1,false);
+        }
+        boolean spoiled() { return till!=null; }
+        int charge() { return replacementFor==null ? price : 0; }
+        Receipt at(long next) {
+            return new Receipt(id,meal,next,price,reserved,replacementFor,till,portion,refunded);
+        }
     }
     static final int LIMIT=1024;
     static final String FULL="У работника заполнен журнал обедов ("+LIMIT+" чека)";
@@ -27,22 +37,46 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
         if (receipts.size()>LIMIT || receipts.isEmpty() && phase!=Phase.DONE ||
                 (phase==Phase.PAID)==cargo.isEmpty()) throw new IllegalArgumentException("invalid lunch state");
         var ids=new HashSet<UUID>();
-        long previous=-1;
+        var debts=new HashMap<UUID,Receipt>();
+        Receipt previous=null;
         for (var r:receipts) {
-            if (r.price()!=RestaurantCounter.PRICE || r.window()<=previous || !ids.add(r.id()))
+            var original=debts.remove(r.replacementFor());
+            if (r.price()!=RestaurantCounter.PRICE || r.window()<0 || !ids.add(r.id())
+                    || previous!=null && (r.window()<previous.window()
+                        || r.window()==previous.window() && (original==null || !previous.spoiled()))
+                    || (r.spoiled() ? r.portion()<0 || r.portion()>(r.reserved()?0:1) : r.portion()!=-1 || r.refunded())
+                    || r.replacementFor()!=null && (!r.reserved() || original==null || r.refunded()
+                        || r.spoiled() && !r.till().equals(original.till())))
                 throw new IllegalArgumentException("invalid lunch receipt");
-            previous=r.window();
+            if (r.spoiled() && r.replacementFor()==null) debts.put(r.id(),r);
+            if (original!=null && original.refunded() && !r.spoiled())
+                throw new IllegalArgumentException("paid and replaced");
+            previous=r;
         }
+        if (phase!=Phase.DONE && previous.spoiled()) throw new IllegalArgumentException("returned active dish");
     }
 
     @Override public CompoundTag cargo() { return cargo.copy(); }
 
     boolean pending() { return phase!=Phase.DONE; }
 
-    long spent() {
+    long gross() {
         long total=0;
-        for (var receipt:receipts) total+=receipt.price();
-        return phase==Phase.WALKING ? total-receipts.getLast().price() : total;
+        for (var receipt:receipts) total+=receipt.charge();
+        return phase==Phase.WALKING ? total-receipts.getLast().charge() : total;
+    }
+
+    long refunds() {
+        long total=0;
+        for (var receipt:receipts) if (receipt.refunded()) total+=receipt.price();
+        return total;
+    }
+
+    long spent() { return gross()-refunds(); }
+
+    Receipt replacement(UUID original) {
+        for (var r:receipts) if (original.equals(r.replacementFor())) return r;
+        return null;
     }
 
     LunchLedger begin(UUID id,UUID meal,long window,int price,long available) {
@@ -50,13 +84,18 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
     }
 
     LunchLedger begin(UUID id,UUID meal,long window,int price,long available,boolean reserved) {
+        return begin(id,meal,window,price,available,reserved,null);
+    }
+
+    LunchLedger begin(UUID id,UUID meal,long window,int price,long available,boolean reserved,UUID replacementFor) {
         if (pending()) throw new IllegalArgumentException("У работника уже есть заказ");
         if (receipts.size()>=LIMIT) throw new IllegalStateException(FULL);
-        if (available<price) throw new IllegalArgumentException("Не хватает заработка на обед");
-        if (!receipts.isEmpty() && receipts.getLast().window()>=window)
+        if (replacementFor==null && available<price) throw new IllegalArgumentException("Не хватает заработка на обед");
+        if (!receipts.isEmpty() && receipts.getLast().window()>=window
+                && !(replacementFor!=null && receipts.getLast().spoiled() && receipts.getLast().window()==window))
             throw new IllegalArgumentException("Работник уже обедал в этот перерыв");
         var next=new ArrayList<>(receipts);
-        next.add(new Receipt(id,meal,window,price,reserved));
+        next.add(new Receipt(id,meal,window,price,reserved,replacementFor,null,-1,false));
         return new LunchLedger(next,Phase.WALKING,new CompoundTag());
     }
 
@@ -65,14 +104,35 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
         if (phase!=Phase.WALKING || !receipts.getLast().reserved() || window<=receipts.getLast().window())
             throw new IllegalArgumentException("Перенос возможен только на следующий перерыв до оплаты");
         var next=new ArrayList<>(receipts);
-        var r=next.removeLast();
-        next.add(new Receipt(r.id(),r.meal(),window,r.price(),true));
+        next.add(next.removeLast().at(window));
         return new LunchLedger(next,phase,cargo);
     }
 
     LunchLedger cancel() {
         if (phase!=Phase.WALKING) throw new IllegalStateException("Покупка уже начата");
         return new LunchLedger(receipts.subList(0,receipts.size()-1),Phase.DONE,new CompoundTag());
+    }
+
+    LunchLedger spoiled(UUID till,int portion) {
+        if (till==null || phase!=Phase.PAID && phase!=Phase.EATING)
+            throw new IllegalStateException("Нет оплаченной порции");
+        var next=new ArrayList<>(receipts);
+        var r=next.removeLast();
+        next.add(new Receipt(r.id(),r.meal(),r.window(),r.price(),r.reserved(),r.replacementFor(),till,portion,false));
+        return new LunchLedger(next,Phase.DONE,new CompoundTag());
+    }
+
+    LunchLedger refund(UUID original) {
+        if (pending()) throw new IllegalStateException("Дождитесь окончания обеда");
+        var next=new ArrayList<>(receipts);
+        for (int i=0;i<next.size();i++) {
+            var r=next.get(i);
+            if (r.id().equals(original) && r.spoiled() && r.replacementFor()==null && !r.refunded()) {
+                next.set(i,new Receipt(r.id(),r.meal(),r.window(),r.price(),r.reserved(),null,r.till(),r.portion(),true));
+                return new LunchLedger(next,Phase.DONE,cargo);
+            }
+        }
+        throw new IllegalArgumentException("Нет неоплаченного требования");
     }
 
     LunchLedger advance(Phase next,CompoundTag item) {
@@ -83,12 +143,20 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
     /** Both payers accept the same state transitions but keep separate receipts and balances. */
     void requireTransition(LunchLedger next,long available) {
         LunchLedger expected;
-        if (next.phase()==LunchLedger.Phase.WALKING) {
+        if (next.phase()==Phase.WALKING) {
             var r=next.receipts().getLast();
-            expected=phase()==LunchLedger.Phase.WALKING ? defer(r.window())
-                    : begin(r.id(),r.meal(),r.window(),r.price(),available,r.reserved());
-        } else if (phase()==LunchLedger.Phase.WALKING && next.phase()==LunchLedger.Phase.DONE) {
+            expected=phase()==Phase.WALKING ? defer(r.window())
+                    : begin(r.id(),r.meal(),r.window(),r.price(),available,r.reserved(),r.replacementFor());
+        } else if (phase==Phase.WALKING && next.phase()==Phase.DONE) {
             expected=cancel();
+        } else if ((phase==Phase.PAID || phase==Phase.EATING) && next.phase()==Phase.DONE) {
+            var r=next.receipts().getLast();
+            expected=spoiled(r.till(),r.portion());
+        } else if (phase==Phase.DONE && next.phase()==Phase.DONE) {
+            var id=next.receipts().stream().filter(Receipt::refunded).filter(r->receipts.stream()
+                    .anyMatch(old->old.id().equals(r.id()) && !old.refunded())).findFirst()
+                    .orElseThrow(()->new IllegalArgumentException("Не найден возврат")).id();
+            expected=refund(id);
         } else {
             expected=advance(next.phase(),next.cargo());
         }
@@ -105,6 +173,12 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
             row.putLong("Window",r.window());
             row.putInt("Price",r.price());
             if (r.reserved()) row.putBoolean("Reserved",true);
+            if (r.replacementFor()!=null) row.putUUID("ReplacementFor",r.replacementFor());
+            if (r.spoiled()) {
+                row.putUUID("SpoiledAt",r.till());
+                row.putInt("Portion",r.portion());
+            }
+            if (r.refunded()) row.putBoolean("Refunded",true);
             rows.add(row);
         }
         tag.put("Receipts",rows);
@@ -117,7 +191,9 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
         var entries=new ArrayList<Receipt>();
         for (var item:SettlementData.rows(tag,"Receipts",LIMIT)) {
             var n=(CompoundTag)item;
-            entries.add(new Receipt(n.getUUID("Receipt"),n.getUUID("Meal"),SettlementData.number(n,"Window"),n.getInt("Price"),n.getBoolean("Reserved")));
+            entries.add(new Receipt(n.getUUID("Receipt"),n.getUUID("Meal"),SettlementData.number(n,"Window"),
+                    n.getInt("Price"),n.getBoolean("Reserved"),n.hasUUID("ReplacementFor")?n.getUUID("ReplacementFor"):null,
+                    n.hasUUID("SpoiledAt")?n.getUUID("SpoiledAt"):null,n.contains("Portion")?n.getInt("Portion"):-1,n.getBoolean("Refunded")));
         }
         var result=new LunchLedger(entries,Phase.valueOf(tag.getString("Phase")),tag.getCompound("Dish"));
         if (!result.write().equals(tag)) throw new IllegalArgumentException("invalid lunch ledger");

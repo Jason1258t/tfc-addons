@@ -10,12 +10,15 @@ public final class Supper {
     public static final int EACH=RestaurantCounter.PRICE, TOTAL=2*EACH;
     public record View(UUID order,String phase,int prepared,int sold,int discarded,UUID first,UUID second,String reason) {}
     record Ticket(UUID buyer,UUID receipt) {}
-    record Reservation(Ticket first, Ticket second, int price,boolean worker,boolean keeper) {
+    record Reservation(Ticket first, Ticket second, int price,boolean worker,boolean keeper,UUID replacementFor) {
+        Reservation(Ticket first,Ticket second,int price,boolean worker,boolean keeper) {
+            this(first,second,price,worker,keeper,null);
+        }
         Reservation(Ticket first,Ticket second,int price,boolean worker) { this(first,second,price,worker,false); }
         Reservation(Ticket first,Ticket second,int price) { this(first,second,price,false); }
 
         Reservation {
-            if (price!=EACH || keeper && !worker || second!=null && (worker || first.receipt().equals(second.receipt())))
+            if (price!=EACH || replacementFor!=null && (!worker || replacementFor.equals(first.receipt())) || keeper && !worker || second!=null && (worker || first.receipt().equals(second.receipt())))
                 throw new IllegalArgumentException("Проверьте цену и номера двух порций");
         }
 
@@ -38,6 +41,7 @@ public final class Supper {
             if (second==null) tag.putBoolean("Single",true);
             if (worker) tag.putBoolean("Worker",true);
             if (keeper) tag.putBoolean("Keeper",true);
+            if (replacementFor!=null) tag.putUUID("ReplacementFor",replacementFor);
             for (int i=0;i<count();i++) {
                 tag.putUUID("Buyer"+i,at(i).buyer());
                 tag.putUUID("Receipt"+i,at(i).receipt());
@@ -48,7 +52,8 @@ public final class Supper {
         static Reservation read(CompoundTag n) {
             var r=new Reservation(new Ticket(n.getUUID("Buyer0"),n.getUUID("Receipt0")),
                     n.getBoolean("Single") ? null : new Ticket(n.getUUID("Buyer1"),n.getUUID("Receipt1")),
-                    n.getInt("Price"),n.getBoolean("Worker"),n.getBoolean("Keeper"));
+                    n.getInt("Price"),n.getBoolean("Worker"),n.getBoolean("Keeper"),
+                    n.hasUUID("ReplacementFor") ? n.getUUID("ReplacementFor") : null);
             if (!r.write().equals(n)) throw new IllegalArgumentException("Неверная запись заказа");
             return r;
         }

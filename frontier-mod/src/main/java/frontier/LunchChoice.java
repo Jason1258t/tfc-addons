@@ -44,6 +44,11 @@ final class LunchChoice {
     }
 
     static Candidate find(ServerPlayer owner,Town town,UUID worker,Function<ChestBlockEntity,CourierAccess> access) {
+        return find(owner,town,worker,access,null);
+    }
+
+    static Candidate find(ServerPlayer owner,Town town,UUID worker,Function<ChestBlockEntity,CourierAccess> access,
+                          MealClaims.Claim claim) {
         var level=owner.serverLevel();
         var core=BlockPos.of(town.core());
         var diner=level.getEntity(worker);
@@ -51,6 +56,7 @@ final class LunchChoice {
         var options=new ArrayList<Candidate>();
         for (var counter:DiningRoom.list(level,town.id())) {
             var store=counter.store();
+            if (claim!=null && (!claim.cook().equals(counter.cook()) || !claim.store().equals(store))) continue;
             if (level.getChunkSource().getChunkNow(store.getX()>>4,store.getZ()>>4)==null) continue;
             boolean refill=Supper.reserveAt(owner,core,counter.cook(),store)!=null;
             options.add(new Candidate(counter.cook(),store,refill));
