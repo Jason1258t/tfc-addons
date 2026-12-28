@@ -1,0 +1,257 @@
+package frontier.client;
+
+import frontier.FactoriaCoreMenu;
+import frontier.LandBook;
+import frontier.LandSurvey;
+import java.util.UUID;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+import static frontier.LandBook.*;
+import static frontier.LandBook.Action.*;
+
+/** The game keeps the original core menu open. A map pixel is a block at the displayed Y. */
+public final class LandBookScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
+    private static final int PAPER=0xffeadbb5, INK=0xff312e26, WIDTH=312, HEIGHT=230, TILE=7;
+    private static final int[] COLORS={0xff474c43,0xff81985e,0xffffcd64,0xffc28c54,0xffbd5750,
+            0xffc497bc,0xff9273a5,0xff755044,0xffdbac65,0xffb0acaa,0xffd5bd52,0xff449ac0,
+            0xffba6841,0xffc1baa3,0xff98603e,0xff916884,0xff8a8283};
+    private final FactoriaCoreScreen parent;
+    private final FactoriaCoreMenu menu;
+    private int x,y,tab,staff,use;
+    private CompoundTag view=new CompoundTag(), seen, selection=new CompoundTag(), quote;
+    private BlockPos center,a,b;
+    private boolean waiting;
+    private int timer;
+    private Action confirm;
+    private String message="";
+    private boolean failed;
+    private static net.minecraft.network.chat.MutableComponent tr(String key,Object... values) {
+        return Component.translatable("frontier.land."+key,values);
+    }
+    public LandBookScreen(FactoriaCoreScreen parent) {
+        super(tr("title"));
+        this.parent=parent;
+        this.menu=parent.getMenu();
+        center=menu.corePos().below();
+        seen=menu.landPage();
+    }
+    @Override public FactoriaCoreMenu getMenu(){return menu;}
+    @Override public boolean isPauseScreen(){return false;}
+    @Override public void onClose(){minecraft.setScreen(parent);}
+    @Override protected void init(){
+        x=(width-WIDTH)/2;
+        y=(height-HEIGHT)/2;
+        buttons();
+        if (!waiting) request(READ);
+    }
+    private void resetSelection(){
+        selection=new CompoundTag();quote=null;confirm=null;message="";failed=false;
+    }
+    private int gx(){return x+8;}
+    private int gy(){return y+29;}
+    private BlockPos pos(double mx,double my) {
+        if (mx<gx() || my<gy() || mx>=gx()+SIDE*TILE || my>=gy()+SIDE*TILE) return null;
+        return center.offset((int)(mx-gx())/TILE-R,0,(int)(my-gy())/TILE-R);
+    }
+    @Override public boolean mouseClicked(double mx,double my,int key) {
+        BlockPos p=pos(mx,my);
+        if (!waiting && p!=null && key<=1) {
+            if (key==1) b=p; else a=p;
+            confirm=null;quote=null;message="";failed=false;
+            if (!selection.hasUUID("Finding") || tab!=1) selection=new CompoundTag();
+            buttons();return true;
+        }
+        return super.mouseClicked(mx,my,key);
+    }
+    private CompoundTag worker(){
+        var people=view.getList("Staff",Tag.TAG_COMPOUND);
+        return people.isEmpty()?new CompoundTag():people.getCompound(Math.floorMod(staff,people.size()));
+    }
+    private void request(Action action) {
+        if (waiting) return;
+        UUID id=NONE;
+        long version=selection.getLong("Version");
+        int choice=use;
+        if (action==REVISE) id=selection.getUUID("Finding");
+        if (action==RECONCILE) id=selection.getUUID("OldOrder");
+        if (action==DEMOLISH || action==FINISH || action==CANCEL) id=selection.getUUID("Parcel");
+        if (action==QUOTE || action==START) {
+            id=worker().getUUID("Id");
+            if (action==START) { version=quote.getInt("Added");choice=quote.getInt("Budget"); }
+        }
+        if (action==ABORT || action==PAUSE || action==RESUME || action==APPROVE) id=view.getUUID("Project");
+        confirm=null;
+        waiting=true;
+        timer=0;
+        PacketDistributor.sendToServer(new LandBook.Request(menu.containerId,action,center,
+                a==null?center:a,b==null?center:b,id,version,choice));
+        buttons();
+    }
+    @Override public void tick(){
+        if (minecraft.player==null || minecraft.player.containerMenu!=menu) { minecraft.setScreen(null);return; }
+        var result=menu.landPage();
+        if (result==seen) {
+            if (waiting && ++timer>=100) {
+                waiting=false;message=tr("timeout").getString();failed=true;buttons();
+            }
+            return;
+        }
+        seen=result;waiting=false;
+        if (result==null) return;
+        failed=result.contains("Error");
+        message=result.getString(failed?"Error":"Message");
+        quote=null;
+        if (!failed) {
+            view=result;
+            if (a==null) {a=BlockPos.of(view.getLong("ProposedA")); b=BlockPos.of(view.getLong("ProposedB"));}
+            if (result.getString("Action").equals("INSPECT")) {
+                selection=result;tab=1;
+                if (selection.hasUUID("Finding")) {
+                    a=BlockPos.of(selection.getLong("First"));b=BlockPos.of(selection.getLong("Last"));
+                    use=selection.getInt("Use");
+                }
+            } else if (result.contains("Budget")) quote=result;
+            else if (!result.getString("Action").equals("READ")) selection=new CompoundTag();
+        }
+        buttons();
+    }
+    private void move(int dx,int dy,int dz){
+        center=center.offset(dx,dy,dz);
+        request(READ);
+    }
+    private Button btn(int left,int top,int w,Component label,Runnable task) {
+        var button=addRenderableWidget(Button.builder(label,v->task.run()).bounds(x+left,y+top,w,17).build());
+        button.active=!waiting;
+        return button;
+    }
+    private void act(int row,String name,Action action,boolean ask) {
+        boolean second=confirm==action;
+        btn(164,96+row*19,139,tr(second?"confirm":name),()->{
+            if (ask && !second) { confirm=action;message=tr(name).getString()+"?";failed=false;buttons(); }
+            else request(action);
+        });
+    }
+    private void buttons() {
+        clearWidgets();
+        btn(7,6,47,tr("back"),this::onClose).active=true;
+        btn(248,6,57,tr("refresh"),()->request(READ));
+        String[] moves={"←","↑","↓","→","Y−","Y+"};
+        int[][] delta={{-8,0,0},{0,0,-8},{0,0,8},{8,0,0},{0,-1,0},{0,1,0}};
+        for (int i=0;i<6;i++) {
+            var d=delta[i];
+            btn(8+25*i,180,23,Component.literal(moves[i]),()->move(d[0],d[1],d[2]));
+        }
+        if (a==null) return;
+        for (int i=0;i<3;i++) {
+            int target=i;
+            var button=btn(164+47*i,29,45,tr("tab"+i),()->{tab=target;resetSelection();buttons();});
+            if (tab==i) button.active=false;
+        }
+        if (tab==0) {
+            if (view.getInt("Area")==0) act(0,"found",FOUND,true);
+            else { act(0,"inspect",INSPECT,false);act(1,"scan",SCAN,false);act(2,"road",ROAD,true); }
+            btn(164,153,139,tr("home"),()->{
+                resetSelection();a=BlockPos.of(view.getLong("ProposedA"));b=BlockPos.of(view.getLong("ProposedB"));
+                center=menu.corePos().below();request(READ);
+            });
+        } else if (tab==1) {
+            act(0,"inspect",INSPECT,false);
+            if (selection.hasUUID("Finding")) {
+                btn(164,115,139,tr("use"+use),()->{use=(use+1)%LandSurvey.Use.values().length;confirm=null;buttons();});
+                act(2,"revise",REVISE,true);
+                act(3,"store",STORE,true);
+            } else if (selection.getBoolean("Field")) {
+                if (selection.hasUUID("Decree")) {
+                    act(1,"finish",FINISH,true);act(2,"cancel",CANCEL,true);
+                } else act(1,"demolish",DEMOLISH,true);
+            } else if (selection.hasUUID("OldOrder")) act(1,"reconcile",RECONCILE,true);
+            else act(1,"store",STORE,true);
+        } else if (view.hasUUID("Project")) {
+            switch (view.getString("Phase")) {
+                case "READY" -> act(0,"approve",APPROVE,true);
+                case "PAUSED","BLOCKED" -> act(0,"resume",RESUME,false);
+                case "WALKING" -> act(0,"pause",PAUSE,false);
+            }
+            if (!view.getString("Phase").equals("CANCELLED")) act(1,"abort",ABORT,true);
+            btn(164,134,139,tr("show"),()->{
+                a=BlockPos.of(view.getLong("Low"));b=BlockPos.of(view.getLong("High"));
+                center=a.above();request(READ);
+            });
+        } else if (worker().hasUUID("Id")) {
+            btn(164,96,139,tr("worker",worker().getUUID("Id").toString().substring(0,6)),()->{
+                staff++;quote=null;confirm=null;message="";buttons();
+            });
+            act(1,"quote",QUOTE,false);
+            if (quote!=null) act(2,"fund",START,true);
+        }
+    }
+    private void print(GuiGraphics g,Component text,int top,int color) {
+        g.drawString(font,font.plainSubstrByWidth(text.getString(),139),x+164,y+top,color,false);
+    }
+    private static boolean between(int n,int a,int b){return n>=Math.min(a,b) && n<=Math.max(a,b);}
+    private void drawMap(GuiGraphics g) {
+        var cells=view.getByteArray("Cells");
+        if (cells.length!=SIDE*SIDE || view.getLong("Center")!=center.asLong()) return;
+        var low=BlockPos.of(view.getLong("Low"));var high=BlockPos.of(view.getLong("High"));
+        for (int i=0;i<cells.length;i++) {
+            int px=gx()+i%SIDE*TILE, py=gy()+i/SIDE*TILE;
+            var p=center.offset(i%SIDE-R,0,i/SIDE-R);
+            int color=COLORS[cells[i]];
+            if (view.hasUUID("Project") && between(p.getX(),low.getX(),high.getX())
+                    && between(p.getZ(),low.getZ(),high.getZ())) color=0xffc89053;
+            g.fill(px,py,px+TILE-1,py+TILE-1,color);
+            if (a==null || !between(p.getX(),a.getX(),b.getX()) || !between(p.getZ(),a.getZ(),b.getZ())) continue;
+            if (p.getX()==Math.min(a.getX(),b.getX())) g.fill(px,py,px+1,py+TILE,-1);
+            if (p.getX()==Math.max(a.getX(),b.getX())) g.fill(px+5,py,px+6,py+TILE,-1);
+            if (p.getZ()==Math.min(a.getZ(),b.getZ())) g.fill(px,py,px+TILE,py+1,-1);
+            if (p.getZ()==Math.max(a.getZ(),b.getZ())) g.fill(px,py+5,px+TILE,py+6,-1);
+            if ((p.getX()==a.getX() && p.getZ()==a.getZ()) || (p.getX()==b.getX() && p.getZ()==b.getZ()))
+                g.fill(px+1,py+1,px+5,py+5,0xfffef5cb);
+        }
+    }
+    @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
+        super.renderBackground(g,mx,my,dt);
+        g.fill(x-2,y-2,x+WIDTH+2,y+HEIGHT+2,0xff412c21);
+        g.fill(x,y,x+WIDTH,y+HEIGHT,PAPER);
+        g.fill(x+2,y+2,x+WIDTH-2,y+25,0xff394638);
+        g.fill(x+6,y+27,x+156,y+177,0xff312e26);
+        g.fill(x+6,y+200,x+306,y+224,0xffdac79e);
+        drawMap(g);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+        super.render(g,mx,my,dt);
+        g.drawCenteredString(font,tr("title"),x+154,y+10,0xffffe8ba);
+        if (a!=null) {
+            int area=view.getInt("Area"),limit=view.getInt("Limit"),reserved=view.getInt("Reserved");
+            print(g,tr("area",area,limit,reserved),51,INK);
+            print(g,Component.literal("A  "+a.toShortString()),63,INK);
+            print(g,Component.literal("B  "+b.toShortString()),74,INK);
+            long count=(1L+Math.abs(a.getX()-b.getX()))*(1L+Math.abs(a.getZ()-b.getZ()));
+            print(g,tr("selected",count,center.getY()),85,0xff655537);
+            if (tab==2 && view.hasUUID("Project")) {
+                print(g,tr("progress",view.getInt("Visited"),view.getInt("Held")),157,INK);
+                print(g,Component.literal(view.getString("Status")),168,INK);
+            } else if (tab==2 && quote!=null) print(g,tr("cost",quote.getInt("Added"),quote.getInt("Budget")),157,INK);
+            else if (tab==2 && !worker().hasUUID("Id")) {
+                g.drawWordWrap(font,tr("hire"),x+164,y+102,139,INK);
+            } else if (tab==2) print(g,Component.literal(BlockPos.of(worker().getLong("Work")).toShortString()),159,INK);
+            print(g,tr("free",limit-area-reserved),184,INK);
+        }
+        var p=pos(mx,my);
+        var text=waiting?tr("waiting"):message.isEmpty()?tr("hint"):Component.literal(message);
+        var lines=font.split(text,293);
+        for (int i=0;i<Math.min(lines.size(),2);i++)
+            g.drawString(font,lines.get(i),x+10,y+203+10*i,failed?0xff862823:INK,false);
+        if (p!=null && !waiting && view.getByteArray("Cells").length==SIDE*SIDE) {
+            int i=(p.getZ()-center.getZ()+R)*SIDE+p.getX()-center.getX()+R;
+            g.renderTooltip(font,tr("cell"+view.getByteArray("Cells")[i]).append(" · "+p.toShortString()),mx,my);
+        }
+    }
+}

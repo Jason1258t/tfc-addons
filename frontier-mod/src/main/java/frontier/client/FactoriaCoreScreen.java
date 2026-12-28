@@ -29,6 +29,7 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
     private final FactoriaCoreMenu menu;
     private @Nullable Button refreshButton;
     private @Nullable Button clearZoneButton;
+    private @Nullable Button landsButton;
 
     public FactoriaCoreScreen(FactoriaCoreMenu menu, Inventory inventory, Component title) {
         super(title);
@@ -46,7 +47,9 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
         int left = (width - IMAGE_WIDTH) / 2;
         int top = (height - IMAGE_HEIGHT) / 2;
         refreshButton = addRenderableWidget(Button.builder(Component.translatable("frontier.gui.button.refresh"),
-                button -> click(FactoriaCoreMenu.ACTION_REFRESH)).bounds(left + 8, top + 128, 160, 20).build());
+                button -> click(FactoriaCoreMenu.ACTION_REFRESH)).bounds(left + 8, top + 128, 105, 20).build());
+        landsButton = addRenderableWidget(Button.builder(Component.translatable("frontier.land.open"),
+                button -> minecraft.setScreen(new LandBookScreen(this))).bounds(left+115,top+128,53,20).build());
         clearZoneButton = addRenderableWidget(Button.builder(Component.translatable("frontier.gui.button.clear_zone"),
                 button -> click(FactoriaCoreMenu.ACTION_CLEAR_ZONE)).bounds(left + 8, top + 154, 160, 20).build());
     }
@@ -79,6 +82,7 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         FactoriaCoreBlockEntity core = clientCore();
         if (refreshButton != null) refreshButton.active = core != null && menu.accessGranted();
+        if (landsButton != null) landsButton.active = core != null && core.marketZone()!=null && menu.accessGranted();
         if (clearZoneButton != null) clearZoneButton.active = core != null && menu.accessGranted() && core.marketZone() != null;
         super.render(graphics, mouseX, mouseY, partialTick);
         int left = (width - IMAGE_WIDTH) / 2;

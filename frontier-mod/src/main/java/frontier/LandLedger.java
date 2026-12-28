@@ -1,0 +1,172 @@
+package frontier;
+
+import frontier.LandBook.Request;
+import frontier.SettlementService.Context;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.server.level.ServerPlayer;
+
+import static frontier.LandBook.*;
+import static frontier.Territory.require;
+
+/** One signed-in owner's view of a layer. Selection is never a grant of rights. */
+final class LandLedger {
+    private LandLedger() {}
+    static CompoundTag page(ServerPlayer player,BlockPos core,Request q) {
+        var out=new CompoundTag();
+        out.putString("Action",q.action().name());
+        try {
+            var c=SettlementService.context(player,core,true);
+            require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
+            require(c.level().isInWorldBounds(q.center()) && c.level().isInWorldBounds(q.first())
+                    && c.level().isInWorldBounds(q.last()),"Координаты вне мира");
+            var land=Territory.get(c.level());
+            var town=c.town().id();
+            var survey=LandSurvey.get(c.level());
+            var message=apply(c,core,q,out);
+            out.putBoolean("Success",true);
+            out.putString("Message",message);
+            out.putInt("Area",land.area(town));
+            out.putInt("Limit",LandDevelopment.limit(c));
+            out.putInt("Reserved",LandDevelopment.reserved(c));
+            out.putLong("Center",q.center().asLong());
+            var z=c.core().marketZone();
+            out.putLong("ProposedA",new BlockPos(Math.min(core.getX()-9,z.minX()),core.getY()-1,Math.min(core.getZ()-9,z.minZ())).asLong());
+            out.putLong("ProposedB",new BlockPos(Math.max(core.getX()+9,z.maxX()),core.getY()-1,Math.max(core.getZ()+9,z.maxZ())).asLong());
+            var cells=new byte[SIDE*SIDE];
+            for (int i=0;i<cells.length;i++) {
+                var p=q.center().offset(i%SIDE-R,0,i/SIDE-R);
+                boolean owned=land.inside(town,p);
+                int color=owned ? 1 : 0;
+                if (owned) {
+                    var parcel=land.at(p);
+                    var finding=survey.at(p);
+                    if (parcel!=null) color=switch (parcel.state()) {
+                        case RESERVED -> 3;
+                        case CLEARING -> 4;
+                        case ACTIVE -> 10+parcel.kind().ordinal();
+                    };
+                    else if (finding!=null) color=finding.reviewed()?6:5;
+                    else if (c.roster().claimed(p.asLong())) color=7;
+                }
+                if (p.getX()>=z.minX() && p.getX()<=z.maxX() && p.getZ()>=z.minZ() && p.getZ()<=z.maxZ()
+                        && color<=1) color=8;
+                if (p.getX()==core.getX() && p.getZ()==core.getZ()) color=2;
+                cells[i]=(byte)color;
+            }
+            out.putByteArray("Cells",cells);
+            var people=new ListTag();
+            for (var r:c.town().residents()) {
+                var v=c.town().vacancy(r.vacancy());
+                if (v!=null && r.phase()==SettlementRoster.Phase.HIRED && v.role().equals("artisan")) {
+                    var person=new CompoundTag();
+                    person.putUUID("Id",r.npc());
+                    person.putLong("Work",v.work());
+                    person.putInt("Earned",LandDevelopment.earnings(c,r.npc()));
+                    people.add(person);
+                }
+            }
+            out.put("Staff",people);
+            for (var job:Territory.get(c.level()).outstanding()) if (job.town.equals(town)) {
+                out.putUUID("Project",job.id);
+                out.putString("Phase",job.phase.name());
+                out.putString("Status",job.status);
+                out.putInt("Visited",job.visited);out.putInt("Held",job.held());
+                out.putLong("Low",job.low.asLong());out.putLong("High",job.high.asLong());
+            }
+        } catch (IllegalArgumentException|IllegalStateException ex) {
+            var reason=String.valueOf(ex.getMessage());
+            out.putString("Error",reason.substring(0,Math.min(reason.length(),384)));
+        }
+        return out;
+    }
+
+    private static String apply(Context c,BlockPos core,Request q,CompoundTag out) {
+        var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
+        var land=Territory.get(c.level());
+        return switch (q.action()) {
+            case READ -> "";
+            case INSPECT -> {
+                require(land.inside(c.town().id(),a),"Точка за границей");
+                var f=LandSurvey.get(c.level()).at(a);
+                var p=land.at(a);
+                if (p==null) for (var old:LandReview.pending(player,core)) if (old.beds().contains(a)
+                        || old.beds().contains(a.below()) || old.beds().contains(a.above())) {
+                    out.putUUID("OldOrder",old.order()); out.putUUID("Farmer",old.farmer());
+                    yield "Прежнее поле · "+old.beds().size()+" грядок";
+                }
+                if (f!=null && f.town().equals(c.town().id())) {
+                    out.putUUID("Finding",f.id());out.putLong("Version",f.version());
+                    out.putInt("Use",f.use().ordinal());
+                    out.putLong("First",f.low().asLong());out.putLong("Last",f.high().asLong());
+                    yield f.reviewed()?"Контур уже уточнён":"Проверьте границы и назначение";
+                }
+                if (p!=null && p.town().equals(c.town().id())) {
+                    out.putUUID("Parcel",p.id());out.putLong("Version",p.version());
+                    if (p.order()!=null) out.putUUID("Decree",p.order());
+                    out.putBoolean("Field",p.kind()==Territory.Kind.FIELD);
+                    yield p.kind().label+" · "+p.cells().size()+" · "+p.owner().toString().substring(0,8);
+                }
+                yield c.roster().claimed(a.asLong())?"Рабочая точка поселения":"Участок не зарегистрирован";
+            }
+            case FOUND -> LandCommand.found(player,core,a,b);
+            case SCAN -> "Новых объектов · "+LandSurvey.scan(c,a,b,false).size();
+            case REVISE -> {
+                var uses=LandSurvey.Use.values();
+                require(q.choice()>=0 && q.choice()<uses.length,"Неизвестное назначение");
+                LandSurvey.revise(c,id,q.revision(),a,b,uses[q.choice()]);
+                yield "Контур сохранён. Права не изменены";
+            }
+            case ROAD -> { LandReview.road(player,core,a,b); yield "Общий проход защищён"; }
+            case STORE -> { LandReview.warehouse(player,core,a); yield "Склад сверен"; }
+            case RECONCILE -> {
+                var old=LandReview.pending(player,core).stream().filter(s->s.order().equals(id)).findFirst()
+                        .orElseThrow(()->new IllegalArgumentException("Поручение изменилось"));
+                LandReview.reconcile(player,core,old.farmer(),id);
+                yield "Поле сверено";
+            }
+            case DEMOLISH,CANCEL,FINISH -> {
+                var p=land.at(a);
+                require(p!=null && p.id().equals(id) && p.version()==q.revision()
+                        && p.town().equals(c.town().id()),"Перечитайте карточку поля");
+                if (q.action()==Action.DEMOLISH) {
+                    LandCommand.demolish(player,core,id);
+                    yield "Указ подписан. Расчистите поле вручную";
+                }
+                require(p.order()!=null,"Нет действующего указа");
+                if (q.action()==Action.CANCEL) {
+                    LandCommand.cancel(player,core,p.order());yield "Указ отменён";
+                }
+                LandCommand.finish(player,core,p.order());yield "Поле освобождено";
+            }
+            case QUOTE,START -> {
+                var r=c.town().resident(id);
+                require(r!=null && c.town().vacancy(r.vacancy())!=null,"Выберите землемера");
+                int y=BlockPos.of(c.town().vacancy(r.vacancy()).work()).getY();
+                var low=new BlockPos(Math.min(a.getX(),b.getX()),y-1,Math.min(a.getZ(),b.getZ()));
+                var high=new BlockPos(Math.max(a.getX(),b.getX()),y+2,Math.max(a.getZ(),b.getZ()));
+                var v=LandDevelopment.preview(c,id,low,high);
+                if (q.action()==Action.QUOTE) {
+                    out.putInt("Budget",v.budget());out.putInt("Added",v.area());
+                    yield v.status();
+                }
+                require(v.budget()==q.choice() && v.area()==q.revision(),"Смета изменилась");
+                LandDevelopment.start(c,UUID.randomUUID(),id,low,high);
+                yield "Выезд заказан";
+            }
+            case PAUSE,RESUME,APPROVE,ABORT -> {
+                var j=land.survey(id);
+                require(j!=null && j.town.equals(c.town().id()),"Проект недоступен");
+                var v=switch (q.action()) {
+                    case PAUSE -> LandDevelopment.pause(c,id);
+                    case RESUME -> LandDevelopment.resume(c,id);
+                    case APPROVE -> LandDevelopment.approve(c,id);
+                    default -> LandDevelopment.cancel(c,id);
+                };
+                yield v.status();
+            }
+        };
+    }
+}

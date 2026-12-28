@@ -17,6 +17,16 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
     public static final int ACTION_CLEAR_ZONE = 1;
     private final BlockPos corePos;
     private int syncedAccess;
+    private net.minecraft.nbt.CompoundTag landPage;
+    private long nextMapTick;
+    private int requests;
+
+    public net.minecraft.nbt.CompoundTag landPage() { return landPage; }
+    void receiveLandPage(net.minecraft.nbt.CompoundTag page) { landPage=page; }
+    boolean allowMapRequest(long tick) {
+        if (tick>=nextMapTick) { nextMapTick=tick+20; requests=0; }
+        return ++requests<=16;
+    }
 
     public FactoriaCoreMenu(int containerId, Inventory inventory, BlockPos corePos) {
         super(Frontier.FACTORIA_CORE_MENU.get(), containerId);

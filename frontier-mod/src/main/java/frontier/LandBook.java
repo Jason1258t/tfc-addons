@@ -1,0 +1,61 @@
+package frontier;
+
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+/** The server takes the core and the dimension from the open menu. No world data comes from the client. */
+@EventBusSubscriber(modid=Frontier.MOD_ID,bus=EventBusSubscriber.Bus.MOD)
+public final class LandBook {
+    public static final int R=10, SIDE=2*R+1;
+    public static final UUID NONE=new UUID(0,0);
+    public enum Action {
+        READ, INSPECT, FOUND, SCAN, REVISE, QUOTE, START, PAUSE, RESUME, APPROVE, ABORT,
+        ROAD, STORE, RECONCILE, DEMOLISH, CANCEL, FINISH
+    }
+    private LandBook() {}
+    public record Request(int menu,Action action,BlockPos center,BlockPos first,BlockPos last,
+                          UUID id,long revision,int choice) implements CustomPacketPayload {
+        static final Type<Request> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Frontier.MOD_ID,"land_request"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Request> CODEC=new StreamCodec<>() {
+            public Request decode(RegistryFriendlyByteBuf b) {
+                return new Request(b.readVarInt(),b.readEnum(Action.class),b.readBlockPos(),b.readBlockPos(),
+                        b.readBlockPos(),b.readUUID(),b.readLong(),b.readVarInt());
+            }
+            public void encode(RegistryFriendlyByteBuf b,Request q) {
+                b.writeVarInt(q.menu); b.writeEnum(q.action); b.writeBlockPos(q.center);
+                b.writeBlockPos(q.first); b.writeBlockPos(q.last); b.writeUUID(q.id);
+                b.writeLong(q.revision); b.writeVarInt(q.choice);
+            }
+        };
+        @Override public Type<Request> type(){return TYPE;}
+    }
+    record Page(int menu,CompoundTag data) implements CustomPacketPayload {
+        static final Type<Page> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Frontier.MOD_ID,"land_page"));
+        static final StreamCodec<RegistryFriendlyByteBuf,Page> CODEC=StreamCodec.composite(
+                ByteBufCodecs.VAR_INT,Page::menu,ByteBufCodecs.COMPOUND_TAG,Page::data,Page::new);
+        @Override public Type<Page> type(){return TYPE;}
+    }
+    @SubscribeEvent public static void register(RegisterPayloadHandlersEvent e) {
+        var registrar=e.registrar("1");
+        registrar.playToServer(Request.TYPE,Request.CODEC,(q,ctx)->{
+            if (!(ctx.player() instanceof ServerPlayer player)
+                    || !(player.containerMenu instanceof FactoriaCoreMenu m) || m.containerId!=q.menu
+                    || !m.stillValid(player) || !m.allowMapRequest(player.serverLevel().getGameTime())) return;
+            ctx.reply(new Page(q.menu,LandLedger.page(player,m.corePos(),q)));
+        });
+        registrar.playToClient(Page.TYPE,Page.CODEC,(reply,ctx)->{
+            if (ctx.player().containerMenu instanceof FactoriaCoreMenu m && m.containerId==reply.menu)
+                m.receiveLandPage(reply.data);
+        });
+    }
+}

@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-land-book": {"shots":["proposal","found","corrected"],"timeout":1800},
     "frontier-d1-print": {"shots": ["window"]},
     "frontier-d1-routes": {"shots": ["files","book"]},
     "frontier-d0-gallery": {"shots": ["i-market","i-yard","i-top","i-counter","i-roof","i-snow","i-snow-roof","i-thaw","ii-market","ii-yard","ii-top","ii-counter","ii-roof","ii-snow","ii-snow-roof","ii-thaw","iii-market","iii-yard","iii-top","iii-counter","iii-roof","iii-snow","iii-snow-roof","iii-thaw","broken","repaired"]},
@@ -54,6 +55,39 @@
     }
   },
   "chains": {
+    "frontier-t2": {
+      "steps": [
+        {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t2-test seed","sleep 60","frontier-t2-test report"],
+         "expect":["FRONTIER T2 SEED PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"seed","save":true,
+         "cmd":["frontier-t2-test resume","sleep 120","frontier-t2-test report"],
+         "expect":["FRONTIER T2 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-t3": {
+      "steps": [
+        {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t3-test seed","sleep 65","frontier-t3-test report"],
+         "expect":["FRONTIER T3 SEED PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"seed","save":true,
+         "cmd":["frontier-t3-test resume","sleep 65","frontier-t3-test report"],
+         "expect":["FRONTIER T3 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-l4": {
+      "steps": [
+        {"name":"loaded","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-l4-test start","sleep 55","frontier-l4-test report"],
+         "expect":["FRONTIER L4 LOADED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"deliver","kind":"server","world":"loaded","save":true,
+         "cmd":["frontier-l4-test deliver","sleep 45","frontier-l4-test report"],
+         "expect":["FRONTIER L4 DELIVERED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"return","kind":"server","world":"loaded","save":true,
+         "cmd":["frontier-l4-test return","sleep 45","frontier-l4-test report"],
+         "expect":["FRONTIER L4 RETURNED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-f6-tools": {
       "steps": [
         {"name":"tools","kind":"server","levelType":"minecraft:flat",
