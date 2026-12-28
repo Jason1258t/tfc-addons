@@ -123,6 +123,22 @@ public final class LandSurvey extends SettlementData {
         if (!matches.isEmpty()) changed();
         return id;
     }
+    UUID handoverYard(YardLand.Permit permit,Territory land) {
+        mutable();
+        permit.found.forEach((p,f)->{
+            if (at(p)!=f || !YardLand.automatic(f,permit.town,p))
+                throw new IllegalArgumentException("Изменилась находка · "+p.toShortString());
+        });
+        UUID id=land.registerYard(permit);
+        // All selected annotations were automatic, one exact chest per finding.
+        permit.found.forEach((p,f)->{
+            occupied.remove(p.asLong());
+            findings.remove(f.id);
+        });
+        if (!permit.found.isEmpty()) changed();
+        return id;
+    }
+
     private void index(Finding f,Finding previous) {
         if (previous==null && (findings.size()>=MAX_FINDINGS || findings.containsKey(f.id)))
             throw new IllegalArgumentException("Карта заполнена или объект уже есть");

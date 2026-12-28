@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -28,6 +29,8 @@ public final class Territory extends SettlementData {
     private final Map<UUID,Integer> areas=new HashMap<>();
     private final Map<UUID,Parcel> parcels=new LinkedHashMap<>();
     private final Map<UUID,WarehouseReservation> warehouses=new LinkedHashMap<>();
+    private final Map<UUID,TradePost.Layout> yards=new LinkedHashMap<>();
+    private final Map<Long,UUID> yardBooks=new HashMap<>();
     private final Map<Long,UUID> occupied=new HashMap<>();
     private final Map<UUID,UUID> orders=new HashMap<>();
     private final ServerLevel level;
@@ -235,6 +238,10 @@ public final class Territory extends SettlementData {
     }
 
     private void check(UUID town,Collection<BlockPos> cells,UUID existing,LandReview review) {
+        check(town,cells,existing,review,null);
+    }
+
+    private void check(UUID town,Collection<BlockPos> cells,UUID existing,LandReview review,YardLand.Permit yard) {
         mutable();
         var errors=new ArrayList<String>();
         for (var pos:cells) {
@@ -246,7 +253,7 @@ public final class Territory extends SettlementData {
                 errors.add(pos.toShortString()+" "+p.kind.label+" "+p.id+" владелец "+p.owner);
         }
         if (!errors.isEmpty()) throw new IllegalArgumentException("Занята или недоступна земля: "+String.join(" · ",errors));
-        if (level!=null) TerritoryGuard.check(level,cells,existing==null?null:parcel(existing),review);
+        if (level!=null) TerritoryGuard.check(level,cells,existing==null?null:parcel(existing),review,yard);
     }
 
     private void capacity(int count,int cells) {
@@ -268,6 +275,32 @@ public final class Territory extends SettlementData {
         check(town,cells,null);
         capacity(1,cells.size());
         var p=fresh(town,owner,owner,kind,cells,State.RESERVED);
+        insert(p);
+        return p.id;
+    }
+
+    UUID yard(BlockPos book) { mutable(); return yardBooks.get(book.asLong()); }
+    TradePost.Layout yardLayout(UUID id) { mutable(); return yards.get(id); }
+
+    private void indexYard(Parcel parcel,TradePost.Layout layout) {
+        require(layout.front().getAxis()!=Direction.Axis.Y && parcel.state==State.ACTIVE
+                && parcel.kind==Kind.BUILDING && parcel.owner.equals(parcel.operator)
+                && parcel.delegate==null && parcel.version==1 && yards.size()<SettlementRoster.MAX_TOWNS
+                && parcel.cells.equals(Set.copyOf(YardInspection.extension(layout))),
+                "Неверная разметка торгового двора");
+        long book=layout.at(2,1,1).asLong();
+        require(!yardBooks.containsKey(book) && yards.keySet().stream().noneMatch(id->parcels.get(id).town.equals(parcel.town)),
+                "Двор уже зарегистрирован");
+        yardBooks.put(book,parcel.id);
+        yards.put(parcel.id,layout);
+    }
+
+    UUID registerYard(YardLand.Permit permit) {
+        var cells=volume(YardInspection.extension(permit.layout));
+        check(permit.town,cells,null,null,permit);
+        capacity(1,cells.size());
+        var p=fresh(permit.town,permit.owner,permit.owner,Kind.BUILDING,cells,State.ACTIVE);
+        indexYard(p,permit.layout);
         insert(p);
         return p.id;
     }
@@ -469,6 +502,14 @@ public final class Territory extends SettlementData {
             tag.putLong("Version",p.version);
             tag.putLongArray("Cells",p.cells.stream().mapToLong(BlockPos::asLong).sorted().toArray());
             if (warehouses.containsKey(p.id)) tag.put("Warehouse",warehouses.get(p.id).save());
+            var yard=yards.get(p.id);
+            if (yard!=null) {
+                var extension=new CompoundTag();
+                extension.putInt("Revision",TradePost.REVISION);
+                extension.putLong("Anchor",yard.anchor().asLong());
+                extension.putString("Front",yard.front().name());
+                tag.put("Yard",extension);
+            }
             if (p.delegate!=null) tag.putUUID("Delegate",p.delegate);
             if (p.order!=null) {
                 tag.putUUID("Order",p.order);
@@ -515,6 +556,13 @@ public final class Territory extends SettlementData {
                 data.insert(p);
                 if (tag.contains("Warehouse"))
                     data.warehouses.put(p.id,WarehouseReservation.load(tag.getCompound("Warehouse"),p));
+                if (tag.contains("Yard")) {
+                    var yard=tag.getCompound("Yard");
+                    require(yard.contains("Revision",Tag.TAG_INT) && yard.getInt("Revision")==TradePost.REVISION,
+                            "Неизвестная редакция двора");
+                    data.indexYard(p,new TradePost.Layout(BlockPos.of(number(yard,"Anchor")),
+                            Direction.valueOf(yard.getString("Front"))));
+                }
             }
             if (root.contains("ExpeditionFormat") || root.contains("Expeditions")) {
                 require(root.contains("ExpeditionFormat",Tag.TAG_INT) && root.getInt("ExpeditionFormat")==1,
