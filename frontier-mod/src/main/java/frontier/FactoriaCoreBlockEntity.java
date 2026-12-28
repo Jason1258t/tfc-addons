@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -66,6 +68,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     private @Nullable MarketZone marketZone;
     private List<ActiveNpc> activeNpcs = List.of();
     private long turnover;
+    private final SaleHistory sales = new SaleHistory();
     private record OfferKey(UUID npc, int slot) {}
     private final Map<OfferKey, TradeAccounting.OfferReceipt> receipts = new HashMap<>();
     private long nextTraderAt;
@@ -76,6 +79,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     public @Nullable MarketZone marketZone() { return marketZone; }
     public List<ActiveNpc> activeNpcs() { return activeNpcs; }
     public long turnover() { return turnover; }
+    public Set<String> soldCategories() { return sales.categories(); }
     public long nextTraderAt() { return nextTraderAt; }
     public long nextGuestAt() { return nextGuestAt; }
     public long manualTraderReadyAt() { return manualTraderReadyAt; }
@@ -168,13 +172,15 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     }
 
     /** Учитывает одну подтверждённую сделку; насыщается на Long.MAX_VALUE без переполнения. */
-    boolean recordCompletedDeal(UUID npc, int slot, UUID action, int uses) {
+    boolean recordCompletedDeal(UUID npc, int slot, UUID action, int uses, List<MerchantOffer> offers) {
         requireServer();
-        if (slot < 0 || slot >= TradeAccounting.MAX_OFFERS || activeNpcs.stream().noneMatch(v -> v.uuid().equals(npc))) return false;
+        var visitor = activeNpcs.stream().filter(v -> v.uuid().equals(npc)).findFirst().orElse(null);
+        if (slot < 0 || slot >= TradeAccounting.MAX_OFFERS || visitor == null) return false;
         OfferKey key = new OfferKey(npc, slot);
         if (!TradeAccounting.acceptsUse(receipts.get(key), action, uses)) return false;
         receipts.put(key, new TradeAccounting.OfferReceipt(action, uses));
         turnover = MarketRules.nextCompletedDeals(turnover);
+        sales.completed(npc, visitor.role(), slot, action, uses, offers);
         changed();
         return true;
     }
@@ -229,6 +235,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         for (ActiveNpc npc : activeNpcs) npcs.add(npc.save());
         tag.put("ActiveNpcs", npcs);
         tag.putLong("Turnover", turnover);
+        sales.save(tag, worldPosition.asLong(), owner);
         ListTag observed = new ListTag();
         receipts.forEach((key, receipt) -> {
             CompoundTag row = new CompoundTag();
@@ -282,6 +289,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         }
         activeNpcs = List.copyOf(loadedNpcs);
         turnover = Math.max(0, tag.getLong("Turnover"));
+        sales.load(tag, worldPosition.asLong(), owner);
         receipts.clear();
         ListTag observed = tag.getList("TradeReceipts", Tag.TAG_COMPOUND);
         for (int i = 0; i < observed.size() && i < MarketRules.MAX_ACTIVE_NPCS * TradeAccounting.MAX_OFFERS; i++) {

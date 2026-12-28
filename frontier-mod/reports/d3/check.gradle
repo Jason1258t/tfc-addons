@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('d3/classes')
+        tasks.register('compileSaleChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/d3/SaleChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('saleChecks', JavaExec) {
+            dependsOn tasks.named('compileSaleChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.SaleChecks'
+        }
+    }
+}
