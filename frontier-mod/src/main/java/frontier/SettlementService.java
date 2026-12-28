@@ -55,7 +55,7 @@ public final class SettlementService {
     }
 
     /** Settlement access is independent of offer tiers for a verified post. Never fall back on past sales for a damaged post. */
-    private static boolean hiringOpen(FactoriaCoreBlockEntity core) {
+    static boolean hiringOpen(FactoriaCoreBlockEntity core) {
         if (core.marketZone()==null || !core.isFormed()) return false;
         return core.postLayout()==null ? MarketRules.tradeLevel(core.turnover())>=3 : core.isActivePost();
     }
@@ -135,7 +135,7 @@ public final class SettlementService {
             throw new IllegalArgumentException("требуется согласие владельца с доступом к кровати и участку");
     }
 
-    private static ChestBlockEntity farmChest(ServerLevel level,BlockPos pos,@Nullable ServerPlayer actor) {
+    static ChestBlockEntity farmChest(ServerLevel level,BlockPos pos,@Nullable ServerPlayer actor) {
         var chest=singleChest(level,actor,pos);
         if (chest==null || !level.getBlockState(pos).is(Blocks.CHEST) || ChestBlock.isChestBlockedAt(level,pos)
                 || chest.saveCustomOnly(level.registryAccess()).contains("Lock"))

@@ -1,0 +1,165 @@
+package frontier;
+
+import frontier.FarmAccess.Site;
+import frontier.FarmAccess.Terms;
+import frontier.FarmMarket.Action;
+import frontier.FarmMarket.Request;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import org.jetbrains.annotations.Nullable;
+
+/** A single pilot product. Slot zero is the farmer's explicit surplus input, other slots are private. */
+@EventBusSubscriber(modid=Frontier.MOD_ID)
+public final class FreeFarmCounter {
+    private static final String TAX = "FrontierIndependentTaxBps";
+    private static final Terms TERMS = new Terms(0,0,6,3);
+    private FreeFarmCounter() {}
+    public record Offer(UUID lot, ItemStack item, int available, long price) {}
+
+    public static void rate(ServerPlayer owner, BlockPos pos, int bps) {
+        if (bps<0 || bps>10000 || !owner.mayBuild() || !owner.serverLevel().mayInteract(owner,pos)
+                || !unclaimed(owner.serverLevel(),pos))
+            throw new IllegalArgumentException("Проверьте права на факторию и размер налога.");
+        var c=SettlementService.context(owner,pos,true);
+        if (!owner.getUUID().equals(c.core().owner()))
+            throw new IllegalArgumentException("Ставку устанавливает владелец фактории.");
+        var data=c.core().getPersistentData();
+        if (data.contains(TAX)) throw new IllegalArgumentException("Ставка для этого поста уже задана.");
+        data.putInt(TAX,bps);
+        c.core().setChanged();
+    }
+
+    private static boolean product(ItemStack stack) {
+        return !stack.isEmpty() && stack.getComponentsPatch().isEmpty()
+            && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("tfc:seeds/cabbage");
+    }
+
+    // Public, unclaimed pilot only. Never infer permission on a protected plot from the farmer's role.
+    private static boolean unclaimed(ServerLevel level,BlockPos... positions) {
+        if (!ModList.get().isLoaded("ftbchunks")) return true;
+        try {
+            String prefix="dev.ftb.mods.ftbchunks.api.";
+            Object api=Class.forName(prefix+"FTBChunksAPI").getMethod("api").invoke(null);
+            var type=Class.forName(prefix+"FTBChunksAPI$API");
+            if (!(boolean)type.getMethod("isManagerLoaded").invoke(api)) return false;
+            Object manager=type.getMethod("getManager").invoke(api);
+            var key=Class.forName("dev.ftb.mods.ftblibrary.math.ChunkDimPos");
+            var getter=Class.forName(prefix+"ClaimedChunkManager").getMethod("getChunk",key);
+            for (var pos:positions)
+                if (getter.invoke(manager,key.getConstructor(Level.class,BlockPos.class).newInstance(level,pos))!=null)
+                    return false;
+            return true;
+        } catch (ReflectiveOperationException | LinkageError incompatible) {
+            return false;
+        }
+    }
+
+    private static @Nullable Site site(ServerLevel level, @Nullable ServerPlayer buyer, UUID npc) {
+        var roster=SettlementRoster.get(level);
+        var town=roster.townOf(npc);
+        if (roster.quarantined() || town==null || town.resident(npc)!=null) return null;
+        var person=town.independent(npc);
+        if (person==null || !npc.equals(person.lotOwner())) return null;
+        var work=BlockPos.of(person.work());
+        var core=BlockPos.of(town.core());
+        if (!level.hasChunkAt(core) || !level.hasChunkAt(work) || !level.getWorldBorder().isWithinBounds(work)
+                || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
+                || !town.owner().equals(be.owner()) || !SettlementService.hiringOpen(be)) return null;
+        var data=be.getPersistentData();
+        if (!data.contains(TAX,Tag.TAG_INT) || data.getInt(TAX)<0 || data.getInt(TAX)>10000) return null;
+        if (buyer!=null && (buyer.level()!=level || !buyer.isAlive() || buyer.isSpectator()
+                || buyer.distanceToSqr(Vec3.atCenterOf(work))>36 || !level.mayInteract(buyer,work))) return null;
+        var entity=level.getEntity(npc);
+        if (entity==null || !entity.isAlive() || entity.isRemoved() || entity.distanceToSqr(Vec3.atCenterOf(work))>36
+                || !unclaimed(level,core,work,entity.blockPosition())) return null;
+        var found=EasyNpcBridge.find(npc,level);
+        var identity=new VisitorIdentity(npc,town.owner(),level.dimension().location().toString(),core);
+        if (!found.ok() || found.handle()==null || !EasyNpcBridge.owned(identity,level,found.handle())
+                || EasyNpcBridge.entity(found.handle())!=entity) return null;
+        try {
+            var chest=SettlementService.farmChest(level,work,null);
+            if (!SettlementImmigration.owns(chest.getPersistentData(),npc)) return null;
+        } catch (IllegalArgumentException unavailable) {
+            return null;
+        }
+        var cash=town.treasury()==null ? null : BlockPos.of(town.treasury());
+        return new Site(town.id(),entity,work,cash,level.getGameTime()/24000L,data.getInt(TAX),TERMS);
+    }
+
+    private static @Nullable Site authorize(ServerLevel level,@Nullable ServerPlayer player,Request q) {
+        Site s=site(level,player,q.farmer());
+        if (s==null) return null;
+        return switch (q.action()) {
+            case STOCK -> player==null && product(((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0)) ? s : null;
+            // Only our STOCK can introduce a product. F2 rechecks lot, quantity and terms or replays the receipt.
+            case BUY -> player!=null && q.unitSpur()==TERMS.unitSpur() ? s : null;
+            case CLOSE -> {
+                if (player!=null) yield null;
+                if (s.treasury()!=null) {
+                    var book=SettlementPayroll.get(level);
+                    if (book.quarantined() || book.held(SettlementRoster.get(level).town(s.town()).core())
+                            || !unclaimed(level,s.treasury())) yield null;
+                }
+                yield s;
+            }
+            default -> null;
+        };
+    }
+
+    public static Offer offer(ServerPlayer player, UUID npc) {
+        var level=player.serverLevel();
+        var s=site(level,player,npc);
+        if (s==null) throw new IllegalArgumentException("Проверьте рынок, ставку и доступ к фермеру у сундука.");
+        var v=FarmMarket.view(level,npc);
+        if (v==null || v.lot()==null || !product(v.stock()) || v.period()!=s.period()
+                || v.rateBps()!=s.rateBps() || v.available(TERMS)==0)
+            throw new IllegalArgumentException("У фермера сейчас нет предложения.");
+        return new Offer(v.lot(),v.stock().copyWithCount(1),v.available(TERMS),TERMS.unitSpur());
+    }
+
+    public static FarmMarket.Result buy(ServerPlayer player,UUID farmer,UUID lot,int count,UUID id) {
+        return FarmMarket.execute(player.serverLevel(),player,FreeFarmCounter::authorize,
+                new Request(id,farmer,Action.BUY,lot,count,TERMS.unitSpur(),-1));
+    }
+
+    @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime()%20!=0) return;
+        var roster=SettlementRoster.get(level);
+        if (roster.quarantined()) return;
+        var towns=roster.towns();
+        if (towns.isEmpty()) return;
+        long turn=level.getGameTime()/20;
+        var town=towns.get((int)(turn%towns.size()));
+        var farmers=town.residences().stream().filter(p->town.independent(p.npc())!=null).toList();
+        if (farmers.isEmpty()) return;
+        var npc=farmers.get((int)((turn/towns.size())%farmers.size())).npc();
+        var s=site(level,null,npc);
+        if (s==null) return;
+        FarmMarket.View view;
+        try {
+            view=FarmMarket.view(level,npc);
+        } catch (IllegalStateException held) {
+            return; // Offer inspection reports the reason. Never re-stock a disputed lot.
+        }
+        if (view!=null && view.period()<s.period()) {
+            FarmMarket.execute(level,null,FreeFarmCounter::authorize,
+                    new Request(view.closeId(),npc,Action.CLOSE,null,0,0,-1));
+        } else if ((view==null || view.stock().isEmpty())
+                && product(((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0))) {
+            FarmMarket.execute(level,null,FreeFarmCounter::authorize,
+                    new Request(UUID.randomUUID(),npc,Action.STOCK,null,0,0,-1));
+        }
+    }
+}

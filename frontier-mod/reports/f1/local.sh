@@ -1,5 +1,5 @@
 #!/bin/bash
-# Invoke via wave3 heavy.py only. Each run creates a private server. Dairy uses three JVMs, the printer uses one.
+# Invoke via wave3 heavy.py only. Each run creates a private server. Dairy uses three JVMs, the farm two, the printer one.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
@@ -58,6 +58,16 @@ level-seed=314159
 spawn-protection=0
 END
 shasum -a 256 mods/frontier-*.jar > evidence.txt
+if [[ "${FRONTIER_WAVE4_FARM:-}" == 1 ]]; then
+    for step in sale reload; do
+        java -Dfrontier.wave4.farm="$step" -Xms512m -Xmx3G -XX:ActiveProcessorCount=4 \
+            @libraries/net/neoforged/neoforge/21.1.251/unix_args.txt nogui > "$step.log" 2>&1 || { tail -30 "$step.log"; exit 1; }
+        grep 'Wave4 ' "$step.log" | tee -a evidence.txt
+        grep -q "Wave4 PASS $step " "$step.log"
+        grep -q 'All dimensions are saved' "$step.log"
+    done
+    exit 0
+fi
 if [[ "${FRONTIER_WAVE3_KEEP:-}" == 1 ]]; then
     shasum -a 256 schematics/uploaded/frontier_d1/keep.nbt keep.json >>evidence.txt
     java -Dfrontier.wave3.keep=true -Xms512m -Xmx3G -XX:ActiveProcessorCount=4 \
