@@ -40,6 +40,8 @@
 
 ## Основание
 
+В [журнале стенда от 28 декабря](../wave13/k6-first.txt) подтверждены проверка F7 и совпадение рецепта `kubejs:crafting/fridge_upgrade` с результатом `tfcsbu:fridge_upgrade` в RecipeManager. Для этого опыта взят именно `tfc:ceramic/unfired_large_vessel`. Действие установленного улучшения на еду не проверялось. Отрицательный итог запуска относится к следующему шагу кухни.
+
 Локальный MCP `tfc-pack-read` через `scripts/mcp/server-read.mjs` использован для `class_find`, `class_info`, `bytecode` и `mixins`. Проверены `Vessel`, `VesselItem$1`, `VesselComponent`, `ItemComponent`, `ItemStackHooks`, `FoodComponent`, `FoodCapability`, `HeatComponent`, `CellarDetector`, `CellarSpace`, `CellarInventoryHelper`, `LargeVesselBlockEntityMixin` и `FridgeUpgradeLogic`. Сверены теги JAR, `config/tfc-server.toml`, `config/firmalifehardcore-server.toml`, `config/tfcsbu-common.toml` и KubeJS из локального снимка пака.
 
 | JAR снимка | SHA-256 |

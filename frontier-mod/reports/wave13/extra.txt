@@ -1,0 +1,28 @@
+396ba95 · JDK 21 · offline
+8b0ff7cdb078160d6ddc753ea6f6a961cbc9d9389f79eec4abd93ccd0969bd1e  build/libs/frontier-0.1.0-beta.1-devtest.jar
+395a0ab499968d86e7bf174a1598a113eaaf7811b1aae1e6a80f10a07ce8ef53  build/libs/frontier-0.1.0-beta.1.jar
+-I reports/t3/check.gradle landReviewChecks
+FRONTIER T3 OFFLINE PASS assertions=20
+BUILD SUCCESSFUL in 6s
+9 actionable tasks: 5 executed, 4 up-to-date
+jar devtestJar
+BUILD SUCCESSFUL in 3s
+7 actionable tasks: 2 executed, 5 up-to-date
+-I reports/k7/check.gradle singleMealChecks
+K7 FIRST one ticket one payment till=6
+K7 PASS buyerChanged=true portions=2 till=12 held=blocked cancellation=preserved replay=stable
+BUILD SUCCESSFUL in 10s
+10 actionable tasks: 7 executed, 3 up-to-date
+-I reports/k9/check.gradle bowlChecks -I reports/k2/check.gradle restaurantChecks -I reports/k6/check.gradle supperChecks -I reports/k8/check.gradle workerOrderChecks
+K9 SOLD till=6 next=DONE
+K9 SOLD till=6 next=CANCELLED
+K9 PASS next=DONE archivedReturn=1 replay=blocked duplicateSale=blocked
+K9 PASS next=CANCELLED archivedReturn=1 replay=blocked duplicateSale=blocked
+PASS JVM1 altered portion, no money, no change, full bag, 8 minus 2, named dish and chest NBT
+PASS JVM2 foreign and repeat, no bowl before eating, no phantom bowl, two returned, revenue 12 + initial 2
+PASS stale chunk with fresh UUID, pending transfer and missing stamp denied
+K6 FIRST address=2 sold=1 till=6 reserved=1
+K6 PASS sold=2 till=12 outstanding=0 replay=stable
+FRONTIER K8 MODEL PASS assertions=35 spent=6 foreign=blocked deferred=24000
+BUILD SUCCESSFUL in 19s
+18 actionable tasks: 13 executed, 5 up-to-date
