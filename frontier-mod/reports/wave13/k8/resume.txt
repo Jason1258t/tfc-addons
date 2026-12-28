@@ -1,0 +1,15 @@
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-37146e79.jar, frontier-0.1.0-beta.1-devtest-e03f613f.jar
+свои sha256: frontier-0.1.0-beta.1-37146e79.jar 37146e791d69bc21c1345f3cdc5eedb0c14b477a34afff5af902161b9c5f6f09; frontier-0.1.0-beta.1-devtest-e03f613f.jar e03f613fe19090dbac5b9de4c3ab13de5b0fc2086ae27a136cafd400e302a79b
+сервер загрузился за 108 с
+мир: копия 20261228-200528-243f
+мир сохранён: /home/master/tfc-stand/queue/jobs/20261228-200537-8c07/standalone/legacy/world
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-200537-8c07/standalone/results
+> frontier-k8-test resume
+FRONTIER K8 resume
+
+> frontier-k8-test report
+FRONTIER K8 RESUMED tick=215 worker=90062956-63e6-4a1c-b513-346af3d58ec2 ticket=7a3b8266-f277-4de0-bbbc-48acf2bf67a4 walk=16.714887499470617 eatingTicks=32 sold=1 wallet=0 treasury=122 till=6 bowls=1 pot=FRESH replay=stable
