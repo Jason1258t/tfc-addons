@@ -1,5 +1,7 @@
 {
   "scenes": {
+    "frontier-canopy": {"shots":["map","bill","obstruction"],"timeout":1800},
+    "frontier-canopy-layout": {"shots":["map_small","bill_small","map_wide","bill_wide"],"timeout":1800},
     "frontier-finding-map": {"shots":["trace","upper","split"],"timeout":1800},
     "frontier-field-hands": {"shots":["offhand","beside"],"timeout":1800},
     "frontier-land-book": {"shots":["proposal","found","corrected","conflicts"],"timeout":1800},
@@ -62,6 +64,51 @@
         {"name":"shelf","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-f10-test start","sleep 28","frontier-f10-test report"],
          "expect":["FRONTIER F10 PASS","owner=visible guest=denied foreign=hidden otherSession=hidden"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-t11": {
+      "steps": [
+        {"name":"card","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t11-test start","sleep 24","frontier-t11-test report"],
+         "expect":["FRONTIER T11 PASS turns=4 cells=174","neighbor=intact stale=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-t12": {
+      "steps": [
+        {"name":"visit","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t12-test start","sleep 75","frontier-t12-test report"],
+         "expect":["FRONTIER T12 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f11": {
+      "steps": [
+        {"name":"stock","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f11-test start","sleep 75","frontier-f11-test report"],
+         "expect":["FRONTIER F11 PASS stage=IGNITE","native=exact"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f12": {
+      "steps": [
+        {"name":"basket","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f12-test full","sleep 220","frontier-f12-test report"],
+         "expect":["FRONTIER F12 PASS stage=REFILL","oneBowl=true ordered=1 served=1 pot=1 pair=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f13": {
+      "steps": [
+        {"name":"shelf","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f13-test start","sleep 24","frontier-f13-test report"],
+         "expect":["FRONTIER F13 PASS start","paper=ok command=ok private=visible"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"shelf","save":true,
+         "cmd":["frontier-f13-test resume","sleep 24","frontier-f13-test report"],
+         "expect":["FRONTIER F13 PASS resume","old=hidden paper=ok tier=2"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f14": {
+      "steps": [
+        {"name":"expiry","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f14-test full","sleep 205","frontier-f14-test report"],
+         "expect":["FRONTIER F14 PASS stage=DONE"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-t9": {

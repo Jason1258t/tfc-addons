@@ -147,6 +147,14 @@ public final class DiningChecks {
         test(land.inspections().isEmpty() && land.warehouses(TOWN,OWNER).isEmpty()
                 && land.at(STORE).version()==2 && land.at(STORE).state()==Territory.State.ACTIVE
                 && cells.stream().allMatch(c->land.at(c.pos()).id().equals(id)));
+        var after=land.save(new CompoundTag(),null);
+        var certificate=Territory.load(null,after.copy()).certificate(id);
+        test(certificate.inspector().equals(id(8)) && certificate.vacancy().equals(JOB));
+        test(certificate.wood().equals("oak") && certificate.bins().equals(java.util.List.of(
+                STORE.east().south(3),STORE.east(3).south(3))));
+        after.getList("Parcels",Tag.TAG_COMPOUND).getCompound(0).getCompound("Canopy")
+                .putLong("Corner",STORE.above().asLong());
+        test(Territory.load(null,after).quarantined());
         test(LunchChoice.eligible("builder","minecraft:chest"));
         for (int paid:new int[]{0,6,63,64}) {
             var wages=new SettlementPayroll.Account(id(8),25,2,0,0,paid,0,1,1,SettlementPayroll.Status.OPEN,

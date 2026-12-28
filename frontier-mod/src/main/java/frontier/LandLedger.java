@@ -151,6 +151,13 @@ final class LandLedger {
                 if (p!=null && p.town().equals(c.town().id())) {
                     out.putUUID("Parcel",p.id());out.putLong("Version",p.version());
                     if (p.order()!=null) out.putUUID("Decree",p.order());
+                    var certificate=land.certificate(p.id());
+                    if (certificate!=null && p.owner().equals(player.getUUID())) {
+                        var bins=certificate.bins();
+                        out.putUUID("Inspector",certificate.inspector());
+                        out.putLongArray("Bins",bins.stream().mapToLong(BlockPos::asLong).toArray());
+                        yield "Навес принят · сундуки "+bins.getFirst().toShortString()+" и "+bins.getLast().toShortString();
+                    }
                     out.putBoolean("Field",p.kind()==Territory.Kind.FIELD);
                     yield p.kind().label+" · "+p.cells().size()+" · "+p.owner().toString().substring(0,8);
                 }

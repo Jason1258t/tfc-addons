@@ -30,6 +30,8 @@ public final class Territory extends SettlementData {
     private final Map<UUID,Parcel> parcels=new LinkedHashMap<>();
     private final Map<UUID,WarehouseReservation> warehouses=new LinkedHashMap<>();
     private final Map<UUID,WarehouseVisit.Call> inspections=new LinkedHashMap<>();
+    private final Map<UUID,WarehouseCertificate> acceptedWarehouses=new LinkedHashMap<>();
+    WarehouseCertificate certificate(UUID id) { mutable(); return acceptedWarehouses.get(id); }
 
     Collection<WarehouseVisit.Call> inspections() { mutable(); return List.copyOf(inspections.values()); }
     boolean inspecting(UUID worker) { mutable(); return inspections.containsKey(worker); }
@@ -424,8 +426,11 @@ public final class Territory extends SettlementData {
         var p=parcel(id);
         check(town,p.cells,id);
         var accepted=p.change(State.ACTIVE,null,null,null);
+        var certificate=new WarehouseCertificate(plan.corner,plan.front,wood,call.worker(),call.job());
+        certificate.validate(accepted);
         inspections.remove(call.worker());
         warehouses.remove(id);
+        acceptedWarehouses.put(id,certificate);
         insert(accepted);
     }
 
@@ -449,6 +454,7 @@ public final class Territory extends SettlementData {
         remove(p);
     }
     private void remove(Parcel p) {
+        acceptedWarehouses.remove(p.id);
         parcels.remove(p.id);
         for (var pos:p.cells) occupied.remove(pos.asLong(),p.id);
         if (p.order!=null) orders.remove(p.order,p.id);
@@ -584,6 +590,7 @@ public final class Territory extends SettlementData {
             tag.putLong("Version",p.version);
             tag.putLongArray("Cells",p.cells.stream().mapToLong(BlockPos::asLong).sorted().toArray());
             if (warehouses.containsKey(p.id)) tag.put("Warehouse",warehouses.get(p.id).save());
+            if (acceptedWarehouses.containsKey(p.id)) tag.put("Canopy",acceptedWarehouses.get(p.id).save());
             var yard=yards.get(p.id);
             if (yard!=null) {
                 var extension=new CompoundTag();
@@ -643,6 +650,8 @@ public final class Territory extends SettlementData {
                 data.insert(p);
                 if (tag.contains("Warehouse"))
                     data.warehouses.put(p.id,WarehouseReservation.load(tag.getCompound("Warehouse"),p));
+                if (tag.contains("Canopy"))
+                    data.acceptedWarehouses.put(p.id,WarehouseCertificate.load(tag.getCompound("Canopy"),p));
                 if (tag.contains("Yard")) {
                     var yard=tag.getCompound("Yard");
                     require(yard.contains("Revision",Tag.TAG_INT) && yard.getInt("Revision")==TradePost.REVISION,
