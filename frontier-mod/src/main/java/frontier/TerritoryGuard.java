@@ -12,6 +12,14 @@ import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.Container;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -150,6 +158,23 @@ public final class TerritoryGuard {
         }
     }
 
+    /** Check the placed state, not the current hand. One use can change several blocks.
+     * Keep tilling, mulch, irrigation and soil repair independent of an allow-list of farm tools. */
+    private static boolean conflictsWithField(ServerLevel level,Territory.Parcel field,BlockPos pos,BlockState state) {
+        var block=state.getBlock();
+        if (state.isAir() || block instanceof CropBlock || state.is(BlockTags.CROPS)
+                || FieldGround.kind(state,"crop") || state.is(Blocks.FARMLAND) || FieldGround.kind(state,"farmland"))
+            return false;
+        // A container or part of a building may also be sunk into an excavated bed or its subsoil.
+        if (block instanceof ShulkerBoxBlock || block instanceof EnderChestBlock || state.is(Blocks.HOPPER)
+                || block instanceof BedBlock || block instanceof DoorBlock
+                || state.hasBlockEntity() && level.getBlockEntity(pos) instanceof Container) return true;
+        // Known structural obstructions in the planting layer. A stone foundation under the soil is valid.
+        return field.cells().contains(pos.below()) && !field.cells().contains(pos.above())
+                && (state.is(BlockTags.WALLS) || state.is(BlockTags.PLANKS) || state.is(BlockTags.STONE_BRICKS)
+                    || state.is(Blocks.STONE) || state.is(Blocks.COBBLESTONE));
+    }
+
     private static void placed(ServerPlayer actor,BlockPos pos) {
         var l=actor.serverLevel();
         var state=l.getBlockState(pos);
@@ -168,6 +193,8 @@ public final class TerritoryGuard {
                 || parcel.kind()==Kind.FIELD && parcel.state()==State.ACTIVE && actor instanceof FakePlayer
                     && FieldWork.adapterId(parcel.operator()).equals(actor.getUUID())),
                 "Проход или чужой участок · "+pos.toShortString());
+        if (parcel!=null && parcel.kind()==Kind.FIELD)
+            require(!conflictsWithField(l,parcel,pos,state),"Здесь поле. Для стройки нужен отдельный указ и расчистка");
         var found=LandSurvey.get(l).at(pos);
         require(found==null || found.use()!=LandSurvey.Use.ROAD,"Общий проход · "+pos.toShortString());
     }
