@@ -74,7 +74,7 @@ public final class DairyServerTest {
     private static void require(boolean good, String message) { if (!good) throw new AssertionError(message); }
     private static void reject(String name, Runnable operation) {
         try { operation.run(); } catch (IllegalArgumentException expected) {
-            System.out.println("F1 reject "+name+" phase="+job.phase()+" uses="+uses(cow));
+            System.out.println("F1 reject "+name+" phase="+job.phase()+(cow==null?"":" uses="+uses(cow)));
             return;
         }
         throw new AssertionError(name);
@@ -86,28 +86,43 @@ public final class DairyServerTest {
         set(calendar,"skipForwardBy",long.class,Math.floorMod(1500L-daytime,24000L));
         for (var p : BlockPos.betweenClosed(BASE.below(),BASE.offset(31,-1,15)))
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
-        for (int x=-1;x<=1;x++) for (int z=-1;z<=1;z++) {
-            level.setBlock(CORE.offset(x,-1,z),Frontier.FACTORIA_FRAME.get().defaultBlockState(),2);
-            level.setBlock(CORE.offset(x,1,z),Frontier.FACTORIA_ROOF.get().defaultBlockState(),2);
-            if (x*z!=0) level.setBlock(CORE.offset(x,0,z),Frontier.FACTORIA_FRAME.get().defaultBlockState(),2);
+        if (Wave3Post.ENABLED) {
+            Wave3Post.seed(level,owner,CORE);
+        } else {
+            for (int x=-1;x<=1;x++) for (int z=-1;z<=1;z++) {
+                level.setBlock(CORE.offset(x,-1,z),Frontier.FACTORIA_FRAME.get().defaultBlockState(),2);
+                level.setBlock(CORE.offset(x,1,z),Frontier.FACTORIA_ROOF.get().defaultBlockState(),2);
+                if (x*z!=0) level.setBlock(CORE.offset(x,0,z),Frontier.FACTORIA_FRAME.get().defaultBlockState(),2);
+            }
+            level.setBlock(CORE,Frontier.FACTORIA_CORE.get().defaultBlockState(),3);
+            var core=(FactoriaCoreBlockEntity)level.getBlockEntity(CORE);
+            core.setOwnerOnPlacement(owner);
+            require(core.refresh(),"formed");
         }
-        level.setBlock(CORE,Frontier.FACTORIA_CORE.get().defaultBlockState(),3);
-        var core=(FactoriaCoreBlockEntity)level.getBlockEntity(CORE);
-        core.setOwnerOnPlacement(owner);
-        require(core.refresh(),"formed");
-        var cash=CORE.offset(4,-1,0);
+        var cash=CORE.offset(Wave3Post.ENABLED?6:4,-1,0);
         level.setBlock(cash,Blocks.CHEST.defaultBlockState(),3);
-        ((ChestBlockEntity)level.getBlockEntity(cash)).setItem(0,item("numismatics:cog").copyWithCount(4));
+        var treasury=(ChestBlockEntity)level.getBlockEntity(cash);
+        if (!Wave3Post.ENABLED) treasury.setItem(0,item("numismatics:cog").copyWithCount(4));
         var foot=BASE.offset(2,0,4);
         var bed=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
         level.setBlock(foot,bed.setValue(BedBlock.PART,BedPart.FOOT),2);
         level.setBlock(foot.east(),bed.setValue(BedBlock.PART,BedPart.HEAD),2);
         level.setBlock(WORK,Blocks.CHEST.defaultBlockState(),3);
         level.setBlock(BARREL,BuiltInRegistries.BLOCK.get(ResourceLocation.parse("tfc:wood/barrel/oak")).defaultBlockState(),3);
-        SettlementRoster.get(level).ensure(CORE.asLong(),OWNER);
-        var context=SettlementService.context(owner,CORE,false);
+        if (!Wave3Post.ENABLED) SettlementRoster.get(level).ensure(CORE.asLong(),OWNER);
+        var context=SettlementService.context(owner,CORE,Wave3Post.ENABLED);
         SettlementService.bindTreasury(context,cash);
         SettlementService.registerHome(context,foot);
+        if (Wave3Post.ENABLED) {
+            // Actual denominations of five early sales, withhold one spur for the negative control.
+            treasury.setItem(0,item("numismatics:sprocket").copyWithCount(2));
+            treasury.setItem(1,item("numismatics:bevel"));
+            treasury.setItem(2,item("numismatics:spur").copyWithCount(23));
+            require(SettlementService.balance(context)==63,"funds before vacancy");
+            reject("63 spur",()->SettlementService.vacancy(context,"husbandry",foot,WORK));
+            treasury.setItem(2,item("numismatics:spur").copyWithCount(24));
+            require(SettlementService.balance(context)==64,"funds at vacancy");
+        }
         var v=SettlementService.vacancy(context,"husbandry",foot,WORK);
         UUID worker=SettlementService.invite(context,v.id());
         SettlementService.hire(context,worker);
@@ -206,6 +221,7 @@ public final class DairyServerTest {
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierF1"));
         owner.setPos(Vec3.atBottomCenterOf(CORE.north(3)));
         if (STEP.equals("milk")) seed();
+        if (Wave3Post.ENABLED) Wave3Post.verify(owner,CORE);
         require(!job.quarantined() && job.phase()==switch(STEP){case "milk"->PICKUP; case "pour"->POUR; default->RETURN;},"entry "+job.phase());
         cow=level.getEntity(job.animal());
         npc=level.getEntity(job.worker());
@@ -275,7 +291,8 @@ public final class DairyServerTest {
             if(blocked==135){
                 require(phase==POUR && bucket(job.cargo(),true) && ResidentRoutineData.get(level).observation(job.worker()).state()==ResidentRoutinePolicy.State.PAUSED,"payroll held");
                 trace("settlement held");
-                require(SettlementPayroll.get(level).resolve(CORE.asLong()),"release test hold");
+                SettlementService.resolvePayroll(SettlementService.context(owner,CORE,Wave3Post.ENABLED));
+                require(!SettlementPayroll.get(level).held(CORE.asLong()),"release test hold");
             }
             if(pours==1)require(phase==POUR && bucket(job.cargo(),true) && tank().getFluidInTank(0).isEmpty(),"cancelled pour");
             if(phase!=RETURN)return false;
@@ -322,7 +339,7 @@ public final class DairyServerTest {
                 level.setChunkForced(100,100,true);
                 level.setChunkForced(101,100,true);
             }
-            if(tick<40)return;
+            if(tick<(Wave3Post.ENABLED ? 90 : 40))return;
             if(!started)start();
             require(tick<800,"timeout");
             if(!observe())return;

@@ -51,9 +51,15 @@ level-seed=314159
 spawn-protection=0
 END
 shasum -a 256 mods/frontier-*.jar > evidence.txt
+post=false
+if [[ "${FRONTIER_WAVE3_POST:-}" == 1 ]]; then post=true; fi
 for step in milk pour return; do
-    java -Dfrontier.f1.disposable="$step" -Xms512m -Xmx3G -XX:ActiveProcessorCount=4 \
+    java -Dfrontier.wave3.post="$post" -Dfrontier.f1.disposable="$step" -Xms512m -Xmx3G -XX:ActiveProcessorCount=4 \
         @libraries/net/neoforged/neoforge/21.1.251/unix_args.txt nogui > "$step.log" 2>&1 || { tail -50 "$step.log"; exit 1; }
+    if [[ "$post" == true ]]; then
+        grep 'Wave3 ' "$step.log" | tee -a evidence.txt
+        grep -q 'Wave3 PASS post=' "$step.log"
+    fi
     grep 'F1 ' "$step.log" | tee -a evidence.txt
     grep -q "F1 PASS $step " "$step.log"
     grep -q 'All dimensions are saved' "$step.log"
