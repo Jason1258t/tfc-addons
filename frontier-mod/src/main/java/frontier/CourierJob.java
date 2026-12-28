@@ -31,7 +31,7 @@ public final class CourierJob extends SettlementData {
 
     CourierJob(HolderLookup.Provider lookup) { this.lookup = lookup; }
 
-    private static CourierJob book(ServerLevel level) {
+    static CourierJob book(ServerLevel level) {
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Нужен серверный поток");
         return get(level, "frontier_courier", () -> new CourierJob(level.registryAccess()), CourierJob::load);
     }
@@ -103,7 +103,7 @@ public final class CourierJob extends SettlementData {
         return o.view(owner);
     }
 
-    private void index(CourierOrder o) {
+    private void checkCapacity(CourierOrder o) {
         if (orders.size() >= MAX_ORDERS || orders.containsKey(o.id))
             throw new IllegalStateException("Журнал заполнен или UUID занят");
         if (o.pending()) {
@@ -114,8 +114,12 @@ public final class CourierJob extends SettlementData {
                     if (other.b.source().equals(pos) || other.b.receiver().equals(pos))
                         throw new IllegalStateException("Склад занят другой доставкой");
             }
-            open.put(o.b.worker(), o);
         }
+    }
+
+    private void index(CourierOrder o) {
+        checkCapacity(o);
+        if (o.pending()) open.put(o.b.worker(), o);
         orders.put(o.id, o);
     }
 
@@ -128,7 +132,31 @@ public final class CourierJob extends SettlementData {
             throw new IllegalArgumentException("Чужая или неподтверждённая метка склада");
     }
 
+    // A replay never reruns seller selection or touches the buyer inventory.
+    View supply(UUID buyer, BlockPos core, UUID id, UUID worker, BlockPos receiver, int count, String item,
+                long ceiling, java.util.function.Supplier<View> create) {
+        available();
+        var old = orders.get(id);
+        if (old != null) {
+            var view = replay(buyer, core, id, worker, receiver, count);
+            if (old.purchase == null || !old.purchase.item().equals(item) || old.purchase.ceiling() != ceiling)
+                throw new IllegalArgumentException("UUID уже назначен другому заказу");
+            return view;
+        }
+        busy = true;
+        try {
+            return create.get();
+        } finally {
+            busy = false;
+        }
+    }
+
     View reserve(UUID id, Binding b, int count, Port source, Port receiver) {
+        return reserve(id, b, count, source, receiver, null, null);
+    }
+
+    View reserve(UUID id, Binding b, int count, Port source, Port receiver,
+                 SupplyOrder.Purchase purchase, Runnable deposit) {
         mutable();
         if (source.items() == receiver.items() || source.data() == receiver.data())
             throw new IllegalArgumentException("Для доставки нужны разные склады");
@@ -136,6 +164,11 @@ public final class CourierJob extends SettlementData {
         reusable(receiver, b.owner(), b.receiver());
         var o = new CourierOrder(id, b, count);
         if (!o.sameChests(source, receiver)) throw new IllegalStateException("Склад выгружен");
+        checkCapacity(o);
+        if (purchase != null) {
+            o.purchase = purchase;
+            deposit.run();
+        }
         o.reserve(source, lookup);
         index(o);
         setDirty();

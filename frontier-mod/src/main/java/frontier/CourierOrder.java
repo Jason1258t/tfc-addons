@@ -59,6 +59,7 @@ final class CourierOrder {
     final UUID id;
     final Binding b;
     final int count;
+    SupplyOrder.Purchase purchase;
     private Tag reserved;
     private ItemStack cargo = ItemStack.EMPTY;
     private Phase phase;
@@ -172,6 +173,11 @@ final class CourierOrder {
     }
 
     private int space(Container dest, boolean back, HolderLookup.Provider lookup) {
+        return space(dest, back, cargo, lookup);
+    }
+
+    static int space(Container dest, boolean back, ItemStack cargo, HolderLookup.Provider lookup) {
+        int count = cargo.getCount();
         for (int i = 0; i < (back ? 1 : dest.getContainerSize()); i++) {
             var stack = dest.getItem(i);
             if (stack.getCount() + count > dest.getMaxStackSize(cargo)
@@ -196,6 +202,7 @@ final class CourierOrder {
         n.putLong("Receiver", b.receiver().asLong());
         n.putInt("Count", count);
         n.putString("Phase", phase.name());
+        if (purchase != null) n.put("Supply", purchase.write());
         if (reserved != null) n.put("Reserved", reserved.copy());
         if (!cargo.isEmpty()) n.put("Cargo", cargo.save(lookup));
         return n;
@@ -209,6 +216,11 @@ final class CourierOrder {
                 n.getUUID("Job"), BlockPos.of(n.getLong("Source")), BlockPos.of(n.getLong("Receiver")));
         var o = new CourierOrder(n.getUUID("Order"), b, n.getInt("Count"));
         o.phase = Phase.valueOf(n.getString("Phase"));
+        if (n.contains("Supply")) {
+            o.purchase = SupplyOrder.Purchase.read(n.getCompound("Supply"));
+            if (b.form() != SettlementResidency.Form.PRIVATE || o.purchase.farmer().equals(b.worker()))
+                throw new IllegalArgumentException("invalid supplier");
+        }
         if (n.contains("Reserved")) {
             o.reserved = n.get("Reserved").copy();
             var stack = ItemStack.parse(lookup, o.reserved).orElseThrow();
@@ -221,6 +233,12 @@ final class CourierOrder {
                 || (o.phase == Phase.CARRYING || o.phase == Phase.RETURNING) != !o.cargo.isEmpty()
                 || !o.cargo.isEmpty() && (o.cargo.getCount() != o.count || o.cargo.getMaxStackSize() < o.count))
             throw new IllegalArgumentException("invalid cargo state");
+        if (o.purchase != null) {
+            for (String key : new String[]{"Cargo", "Reserved"}) {
+                if (n.contains(key) && !o.purchase.item().equals(n.getCompound(key).getString("id")))
+                    throw new IllegalArgumentException("wrong supply item");
+            }
+        }
         if (!n.equals(o.write(lookup))) throw new IllegalArgumentException("invalid courier order");
         return o;
     }
