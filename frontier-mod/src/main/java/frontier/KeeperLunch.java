@@ -101,6 +101,11 @@ public final class KeeperLunch {
         return account!=null && account.lunches().pending();
     }
 
+    public static UUID latest(ServerPlayer owner,UUID worker) {
+        var receipts=owned(owner,worker).lunches().receipts();
+        return receipts.isEmpty() ? null : receipts.getLast().meal();
+    }
+
     public static boolean privateOrder(ServerPlayer owner,UUID order) {
         var seats=KitchenJob.ownedBinding(owner,order).reservation();
         return seats!=null && seats.keeper();
