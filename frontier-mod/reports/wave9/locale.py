@@ -6,7 +6,7 @@ root = Path(__file__).resolve().parents[2] / "src/main"
 screen = (root / "java/frontier/client/LandBookScreen.java").read_text()
 names = set(re.findall(r'(?:tr\(|act\(\d+,)"(\w+)"', screen))
 names.update(["open", "confirm"])
-for stem, count in (("cell", 17), ("use", 9), ("tab", 3)):
+for stem, count in (("cell", 17), ("use", 9), ("tab", 4)):
     names.discard(stem)
     names.update(stem + str(i) for i in range(count))
 def catalog(locale):

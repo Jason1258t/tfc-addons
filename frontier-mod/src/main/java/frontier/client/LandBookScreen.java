@@ -24,7 +24,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             0xffba6841,0xffc1baa3,0xff98603e,0xff916884,0xff8a8283};
     private final FactoriaCoreScreen parent;
     private final FactoriaCoreMenu menu;
-    private int x,y,tab,staff,use;
+    private int x,y,tab,staff,use,facing;
     private CompoundTag view=new CompoundTag(), seen, selection=new CompoundTag(), quote;
     private BlockPos center,a,b;
     private boolean waiting;
@@ -79,6 +79,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         UUID id=NONE;
         long version=selection.getLong("Version");
         int choice=use;
+        if (action==PLAN || action==BOOK || action==WITHDRAW) {
+            choice=facing;
+            version=selection.contains("Issue")?selection.getInt("Issue")+1L:0;
+            if (action==WITHDRAW) id=selection.getUUID("Booking");
+        }
         if (action==REVISE) id=selection.getUUID("Finding");
         if (action==RECONCILE) id=selection.getUUID("OldOrder");
         if (action==DEMOLISH || action==FINISH || action==CANCEL) id=selection.getUUID("Parcel");
@@ -117,7 +122,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                     a=BlockPos.of(selection.getLong("First"));b=BlockPos.of(selection.getLong("Last"));
                     use=selection.getInt("Use");
                 }
-            } else if (result.contains("Budget")) quote=result;
+            } else if (result.contains("Footprint")) selection=result;
+            else if (result.contains("Budget")) quote=result;
             else if (!result.getString("Action").equals("READ")) selection=new CompoundTag();
         }
         buttons();
@@ -149,10 +155,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             btn(8+25*i,180,23,Component.literal(moves[i]),()->move(d[0],d[1],d[2]));
         }
         if (a==null) return;
-        for (int i=0;i<3;i++) {
+        for (int i=0;i<4;i++) {
             int target=i;
-            var button=btn(164+47*i,29,45,tr("tab"+i),()->{tab=target;resetSelection();buttons();});
-            if (tab==i) button.active=false;
+            var button=btn(164+35*i,29,34,tr("tab"+i),()->{tab=target;resetSelection();buttons();});
+            if (tab==i || (i>0 && (!view.getBoolean("Working") || view.getInt("Area")==0))) button.active=false;
         }
         if (tab==0) {
             if (view.getInt("Area")==0) {
@@ -161,7 +167,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                         && a.asLong()==view.getLong("CornerA") && b.asLong()==view.getLong("CornerB"))
                     act(1,"found",FOUND,true);
             }
-            else { act(0,"inspect",INSPECT,false);act(1,"scan",SCAN,false);act(2,"road",ROAD,true); }
+            else if (view.getBoolean("Working")) { act(0,"inspect",INSPECT,false);act(1,"scan",SCAN,false);act(2,"road",ROAD,true); }
             btn(164,153,139,tr("home"),()->{
                 resetSelection();a=BlockPos.of(view.getLong("ProposedA"));b=BlockPos.of(view.getLong("ProposedB"));
                 center=menu.corePos().below();request(READ);
@@ -179,6 +185,18 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 } else act(1,"demolish",DEMOLISH,true);
             } else if (selection.hasUUID("OldOrder")) act(1,"reconcile",RECONCILE,true);
             else act(1,"store",STORE,true);
+        } else if (tab==3) {
+            btn(164,96,139,tr("front",new String[]{"↑","→","↓","←"}[facing]),()->{
+                facing=(facing+1)%4;resetSelection();buttons();
+            });
+            act(1,"plan",PLAN,false);
+            if (selection.contains("Footprint")) {
+                if (selection.getInt("Issues")==0) act(2,"book",BOOK,true);
+                else {
+                    if (selection.getInt("Issues")>1) act(2,"next",PLAN,false);
+                    if (selection.hasUUID("Booking")) act(3,"withdraw",WITHDRAW,true);
+                }
+            }
         } else if (view.hasUUID("Project")) {
             switch (view.getString("Phase")) {
                 case "READY" -> act(0,"approve",APPROVE,true);
@@ -213,6 +231,18 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if (view.hasUUID("Project") && between(p.getX(),low.getX(),high.getX())
                     && between(p.getZ(),low.getZ(),high.getZ())) color=0xffc89053;
             g.fill(px,py,px+TILE-1,py+TILE-1,color);
+            if (tab==3) {
+                var column=p.atY(0).asLong();
+                if (selection.contains("Spot") && BlockPos.of(selection.getLong("Spot")).atY(0).equals(p.atY(0)))
+                    g.fill(px-1,py-1,px+7,py+7,0xffffffff);
+                if (marked("Footprint",column)) g.fill(px+1,py+1,px+5,py+5,0xffe6ecdc);
+                if (marked("Overlaps",column)) {
+                    g.fill(px,py,px+6,py+6,0xffa83321);
+                    g.fill(px+2,py+1,px+4,py+5,-1);
+                }
+                if (a!=null && p.atY(0).equals(a.atY(0))) g.fill(px,py,px+6,py+2,0xffffda4b);
+                continue;
+            }
             if (a==null || !between(p.getX(),a.getX(),b.getX()) || !between(p.getZ(),a.getZ(),b.getZ())) continue;
             if (p.getX()==Math.min(a.getX(),b.getX())) g.fill(px,py,px+1,py+TILE,-1);
             if (p.getX()==Math.max(a.getX(),b.getX())) g.fill(px+5,py,px+6,py+TILE,-1);
@@ -221,6 +251,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if ((p.getX()==a.getX() && p.getZ()==a.getZ()) || (p.getX()==b.getX() && p.getZ()==b.getZ()))
                 g.fill(px+1,py+1,px+5,py+5,0xfffef5cb);
         }
+    }
+    private boolean marked(String key,long column) {
+        for (long value:selection.getLongArray(key)) if (value==column) return true;
+        return false;
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
@@ -238,9 +272,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             int area=view.getInt("Area"),limit=view.getInt("Limit"),reserved=view.getInt("Reserved");
             print(g,tr("area",area,limit,reserved),51,INK);
             print(g,Component.literal("A  "+a.toShortString()),63,INK);
-            print(g,Component.literal("B  "+b.toShortString()),74,INK);
+            print(g,tab==3?tr("warehouse"):Component.literal("B  "+b.toShortString()),74,INK);
             long count=(1L+Math.abs(a.getX()-b.getX()))*(1L+Math.abs(a.getZ()-b.getZ()));
-            print(g,tr("selected",count,center.getY()),85,0xff655537);
+            print(g,tab==3?tr("floor",center.getY()):tr("selected",count,center.getY()),85,0xff655537);
+            if (tab==3 && selection.contains("Issue")) {
+                print(g,tr("issue",selection.getInt("Issue")+1,selection.getInt("Issues")),173,0xff862823);
+                print(g,tr("holder",selection.hasUUID("Holder")?selection.getUUID("Holder").toString().substring(0,8):"—"),184,INK);
+            }
             if (tab==2 && view.hasUUID("Project")) {
                 print(g,tr("progress",view.getInt("Visited"),view.getInt("Held")),157,INK);
                 print(g,Component.literal(view.getString("Status")),168,INK);
@@ -251,10 +289,12 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             else if (tab==2 && !worker().hasUUID("Id")) {
                 g.drawWordWrap(font,tr("hire"),x+164,y+102,139,INK);
             } else if (tab==2) print(g,Component.literal(BlockPos.of(worker().getLong("Work")).toShortString()),159,INK);
-            print(g,tr("free",limit-area-reserved),184,INK);
+            if (tab!=3 || !selection.contains("Issue")) print(g,tr("free",limit-area-reserved),184,INK);
         }
         var p=pos(mx,my);
         var text=waiting?tr("waiting"):message.isEmpty()?tr("hint"):Component.literal(message);
+        if (!waiting && message.isEmpty() && tab==3) text=tr("plan_hint");
+        if (!waiting && message.isEmpty() && view.getInt("Area")>0 && !view.getBoolean("Working")) text=tr("finish_post");
         var lines=font.split(text,293);
         for (int i=0;i<Math.min(lines.size(),2);i++)
             g.drawString(font,lines.get(i),x+10,y+203+10*i,failed?0xff862823:INK,false);

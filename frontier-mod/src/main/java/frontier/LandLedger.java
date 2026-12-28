@@ -121,6 +121,7 @@ final class LandLedger {
                 yield c.roster().claimed(a.asLong())?"Рабочая точка поселения":"Участок не зарегистрирован";
             }
             case FOUND -> LandCommand.found(player,core,a,b);
+            case PLAN,BOOK,WITHDRAW -> LandPlans.warehouse(player,core,q,out);
             case PREVIEW -> {
                 out.putLong("CornerA",a.asLong());out.putLong("CornerB",b.asLong());
                 yield LandCommand.firstBoundary(player,core,a,b,false);
