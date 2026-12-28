@@ -1,0 +1,188 @@
+package frontier;
+
+import frontier.FieldAccess.Plot;
+import frontier.FieldLedger.Job;
+import frontier.FieldLedger.Phase;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+
+/** The detached jobs below simulate outcomes of the existing F3 driver, never a Minecraft world. */
+public final class FarmPlanChecks {
+    static HolderLookup.Provider lookup;
+    static final UUID ID = new UUID(6,1), FARMER = new UUID(6,2), OTHER = new UUID(6,3);
+    static final BlockPos A = new BlockPos(1619,199,1604), B = A.east(3), WORK = new BlockPos(1607,200,1604);
+    static final List<BlockPos> BOTH = List.of(A, B);
+
+    static Plot plot(UUID order, UUID npc, BlockPos soil) {
+        return new Plot(order, new UUID(6,4), new UUID(6,5), npc,
+                new BlockPos(1606,201,1611), WORK, soil, true);
+    }
+
+    static void check(boolean value, String test) {
+        if (!value) throw new AssertionError(test);
+    }
+
+    static void refuse(Runnable call) {
+        try { call.run(); } catch (IllegalArgumentException expected) { return; }
+        throw new AssertionError("unexpected plan accepted");
+    }
+
+    static ChestBlockEntity chest() {
+        var c = new ChestBlockEntity(WORK, Blocks.CHEST.defaultBlockState());
+        c.getPersistentData().putUUID("FrontierFarmOwner", FARMER);
+        return c;
+    }
+
+    static void limits() {
+        var p = plot(ID,FARMER,A);
+        var book = new FieldLedger(lookup);
+        var square = FarmPlan.rectangle(B.south(), A);
+        check(square.size() == 8 && square.getFirst().equals(A) && square.getLast().equals(B.south()), "rectangle");
+        refuse(() -> FarmPlan.rectangle(A, A.east(8)));
+        refuse(() -> FarmPlan.rectangle(A, A.above()));
+        refuse(() -> FarmPlan.rectangle(A, new BlockPos(Integer.MIN_VALUE,199,Integer.MIN_VALUE)));
+        refuse(() -> book.accept(p, List.of(A,A), 2));
+        refuse(() -> book.accept(p, List.of(B,A), 2));
+        refuse(() -> book.accept(p, BOTH, 0));
+        refuse(() -> book.accept(p, BOTH, 17));
+        check(book.jobs.isEmpty(), "no partial reservation");
+        var root = book.accept(p, square, 16);
+        check(book.accept(p,square,16) == root, "idempotent");
+        refuse(() -> book.accept(p,square,15));
+        refuse(() -> book.accept(p));
+        refuse(() -> book.accept(plot(OTHER,OTHER,B.south())));
+        refuse(() -> book.accept(plot(ID,OTHER,B.south(2))));
+        check(book.jobs.size()==1, "exclusive plot");
+        for (int i=0; i<128; i++) {
+            var j = root.plan.next();
+            j.crop = FieldCrop.CABBAGE;
+            j.phase = j.deposited();
+            check(root.plan.view().completed()==i+1, "progress");
+        }
+        check(!root.plan.runnable() && root.plan.done(), "finite plan");
+        System.out.println("PASS limits, rectangle, duplicate UUID, secondary plot exclusivity, 8 x 16 complete");
+    }
+
+    static void save(Path path) throws Exception {
+        var book = new FieldLedger(lookup);
+        var a = book.accept(plot(ID,FARMER,A), BOTH, 2);
+        var plan = a.plan;
+        var b = plan.beds.getLast();
+        var c = chest();
+        a.stamp(c, Phase.SCOUT);
+        check(plan.next()==a && a.matches(c.getPersistentData()) && b.matches(c.getPersistentData()), "initial");
+        a.status="CLIMATE";
+        check(plan.next()==b, "dry bed yields");
+        b.status="MOVING";
+        check(plan.next()==b, "walk retained");
+        b.status="NO_SEED";
+        check(plan.next()==a, "missing seed yields");
+        b.phase=Phase.RESTOCK;
+        check(plan.next()==b, "return unused seed first");
+        b.phase=Phase.PICKUP;
+        check(plan.next()==b, "pickup retained");
+        b.phase=Phase.RETURN;
+        check(plan.next()==b, "cargo retained");
+        b.phase=Phase.HELD;
+        check(!plan.runnable(), "uncertain cargo freezes work");
+        b.crop=FieldCrop.CABBAGE;
+        b.stamp(c,Phase.GROW);
+        b.status="GROWING";
+        check(FieldCrop.choose(true,plan.growing(FieldCrop.CABBAGE),true,plan.growing(FieldCrop.CARROT))
+                ==FieldCrop.CARROT,"growing stock tie");
+        a.crop=FieldCrop.CARROT;
+        a.stamp(c,Phase.GROW);
+        var stale=c.getPersistentData().copy();
+        a.stamp(c,a.deposited());
+        check(a.cycle==2 && a.crop==null && a.age==-1 && plan.view().completed()==1 && !plan.done(),"second cycle reset");
+        a.crop=FieldCrop.CARROT;
+        a.stamp(c,Phase.GROW);
+        check(!a.matches(stale) && a.matches(c.getPersistentData()), "same phase stale cycle");
+        check(b.phase==Phase.GROW && b.cycle==1 && plan.growing(FieldCrop.CARROT)==1, "one bed unchanged");
+        var root = new CompoundTag();
+        root.put("Ledger", book.save(new CompoundTag(),lookup));
+        root.put("Chest", c.saveCustomOnly(lookup));
+        NbtIo.writeCompressed(root,path);
+        System.out.println("PASS JVM1 dry and seedless yield, single route, cargo, holds, crop mix, stale receipt, cycles 2+1 saved");
+    }
+
+    static void reload(Path path) throws Exception {
+        var root = NbtIo.readCompressed(path,NbtAccounter.unlimitedHeap());
+        var tag = root.getCompound("Ledger");
+        var book = FieldLedger.load(tag,lookup);
+        var c = chest();
+        c.loadCustomOnly(root.getCompound("Chest"), lookup);
+        var a = book.accept(plot(ID,FARMER,A), BOTH, 2);
+        var plan = a.plan;
+        var b = plan.beds.getLast();
+        check(!book.quarantined() && a.matches(c.getPersistentData()) && b.matches(c.getPersistentData()),"restart");
+        check(a.cycle==2 && b.cycle==1 && b.plot.soil().equals(B) && a.crop==FieldCrop.CARROT && b.crop==FieldCrop.CABBAGE,
+                "independent growth");
+        a.stamp(c,a.deposited());
+        check(!plan.done() && plan.next()==b && plan.view().completed()==2, "first bed done");
+        refuse(() -> book.accept(plot(OTHER,OTHER,A)));
+        b.stamp(c,b.deposited());
+        check(!plan.done() && plan.next()==b && plan.view().completed()==3,"last cycle pending");
+        b.crop=FieldCrop.CARROT;
+        b.stamp(c,b.deposited());
+        check(plan.view().done() && plan.view().completed()==4 && !plan.runnable(),"finite");
+        check(book.accept(plot(ID,FARMER,A),BOTH,2)==a && plan.done(),"completed replay");
+        var next=book.accept(plot(OTHER,FARMER,B));
+        check(next.plan.receipt().equals("SCOUT") && next.plan.beds.size()==1,"legacy cycle after plan");
+        next.crop=FieldCrop.CARROT;
+        next.phase=Phase.DONE;
+        refuse(() -> book.accept(plot(ID,FARMER,A),BOTH,2));
+        var legacy = FieldLedger.load(book.save(new CompoundTag(),lookup),lookup);
+        check(!legacy.quarantined() && legacy.jobs.get(FARMER).plan.done(), "standalone F3 persisted");
+        System.out.println("PASS JVM2 chest and ledger, independent beds, replay, 4/4, released plots, retired UUID and F3 handoff");
+        for (int i=0;i<8;i++) {
+            var bad=tag.copy();
+            var job=bad.getList("Jobs",10).getCompound(0);
+            var child=job.getList("OtherBeds",10).getCompound(0);
+            switch (i) {
+                case 0 -> job.remove("Cycles");
+                case 1 -> child.putInt("Cycle",3);
+                case 2 -> child.putLong("Soil",A.asLong());
+                case 3 -> child.putUUID("Owner",OTHER);
+                case 4 -> child.putString("Phase","DONE");
+                case 5 -> job.putInt("Cycles",17);
+                case 6 -> child.putInt("Cycles",2);
+                case 7 -> child.remove("Cycle");
+            }
+            var invalid=FieldLedger.load(bad,lookup);
+            check(invalid.quarantined() && bad.equals(invalid.save(new CompoundTag(),lookup)),"quarantine "+i);
+        }
+        var x = new Job(plot(ID,FARMER,A));
+        var y = new Job(plot(ID,FARMER,B));
+        for (var j : List.of(x,y)) {
+            j.phase = Phase.HELD;
+            j.cargo.add(new ItemStack(Items.WHEAT_SEEDS));
+        }
+        refuse(() -> new FarmPlan(List.of(x,y),2));
+        System.out.println("PASS 8 malformed plan snapshots quarantined and retained, two simultaneous loads rejected");
+    }
+
+    public static void main(String[] args) throws Exception {
+        SharedConstants.tryDetectVersion();
+        net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
+        Bootstrap.bootStrap();
+        lookup = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        if ("farmPlanSave".equals(args[0])) { limits(); save(Path.of(args[1])); }
+        else reload(Path.of(args[1]));
+    }
+}
