@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "vat-uv": { "shots": ["panels", "windows"] },
     "metallurgy": { "shots": ["jei", "emi"] },
     "destroy-extras": {
       "shots": ["formed-front", "formed-back", "formed-top", "formed-side-left", "formed-side-right"]
@@ -54,6 +55,48 @@
     }
   },
   "chains": {
+    "vat-window": {
+      "note": "#1232: монтаж лампы на чане под крышей, УФ и M3",
+      "steps": [
+        {
+          "name": "window",
+          "kind": "server",
+          "cmd": [
+            "forceload add 10 11",
+            "sleep 3",
+            "destroyextratest m3window",
+            "sleep 2",
+            "destroyextratest uvmount",
+            "destroyextratest uvpower 0",
+            "destroyextratest m3prepare hcl_panel",
+            "sleep 3",
+            "destroyextratest m3assert hcl_panel_dark",
+            "setblock 14 -60 9 air",
+            "sleep 2",
+            "destroyextratest uvpower 100",
+            "sleep 18",
+            "destroyextratest m3assert hcl_panel",
+            "setblock 14 -60 9 minecraft:redstone_block",
+            "destroyextratest uvpower 0",
+            "setblock 14 -60 9 air",
+            "destroyextratest uvpower 100",
+            "setblock 13 -60 9 air",
+            "destroyextratest uvpower 0"
+          ],
+          "failFast": true,
+          "failOn": [
+            "DESTROYEXTRATEST FAIL"
+          ],
+          "expect": [
+            "PASS recipe, six mounts",
+            "roof=true UVPower=100",
+            "без UV синтез HCl не идёт",
+            "UV запускает синтез HCl"
+          ],
+          "timeout": 1400
+        }
+      ]
+    },
     "metallurgy-products": {
       "note": "M13 без затравки, промывка, кирпич, 20 партий на коксе IE и извлечение из формы TFC",
       "steps": [

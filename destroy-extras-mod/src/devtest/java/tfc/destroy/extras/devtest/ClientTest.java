@@ -25,6 +25,8 @@ import tfc.destroy.extras.DestroyExtras;
 import tfc.destroy.extras.compat.ponder.DestroyExtrasPonder;
 import tfc.destroy.extras.electrolyzer.MembraneElectrolyzerBlock;
 import tfc.stand.scene.Scene;
+import tfc.destroy.extras.uv.VatUvLampBlock;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Автоматический клиентский прогон JEI, EMI/Jemi и Ponder с настоящими экранами и скриншотами, собранная машина на
@@ -37,6 +39,11 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("vat-uv".equals(requested)) {
+            scene = new Scene("vat-uv");
+            NeoForge.EVENT_BUS.addListener(this::screen);
+            return;
+        }
         if ("metallurgy".equals(requested)) {
             scene = new Scene("metallurgy");
             scene.ticks(600).client("JEI металлургия", () -> {
@@ -221,6 +228,33 @@ public final class ClientTest {
         });
     }
 
+    private void uvPanels() {
+        var lamp = DestroyExtras.UV_LAMP.get();
+        scene.server("Окна с накладными лампами", c -> {
+            for (int x : new int[]{-1, 1}) {
+                c.set(c.at(x, 0, 0), Blocks.CUT_COPPER.defaultBlockState());
+                c.set(c.at(x, 1, 0), Blocks.GLASS.defaultBlockState());
+                c.set(c.at(x, 1, 1), lamp.defaultBlockState());
+                c.set(c.at(x, 2, 0), lamp.defaultBlockState().setValue(VatUvLampBlock.FACING, Direction.DOWN));
+            }
+            c.set(c.at(1, 0, 1), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        });
+        scene.until("Клиент видит обе лампы", 600, () -> {
+            var on = mc().level.getBlockState(scene.origin().offset(-1, 1, 1));
+            var off = mc().level.getBlockState(scene.origin().offset(1, 1, 1));
+            return on.is(lamp) && on.getValue(VatUvLampBlock.LIT) && off.is(lamp) && !off.getValue(VatUvLampBlock.LIT);
+        });
+        scene.client("Модели лампы", () -> {
+            var missing = mc().getModelManager().getMissingModel();
+            for (var state : lamp.getStateDefinition().getPossibleStates()) {
+                check(state.toString(), mc().getBlockRenderer().getBlockModel(state) != missing);
+            }
+            check("Предмет УФ-лампы", mc().getItemRenderer().getModel(new ItemStack(lamp), mc().level, mc().player, 0) != missing);
+        });
+        scene.gui(false).camera(0, 1.3, 0.75, 4.1, 165, 21).shot("panels");
+        scene.camera(0, 1.2, 0.3, 3.6, 8, 4).shot("windows");
+    }
+
     private void hardwareArt() {
         var blocks = List.of(
             DestroyExtras.METALLURGY_BLOCK.get().defaultBlockState(),
@@ -387,6 +421,7 @@ public final class ClientTest {
         if (!(event.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen) || started) return;
         started = true;
         if ("gas-hardware-art".equals(Scene.requested())) hardwareArt();
+        if ("vat-uv".equals(Scene.requested())) uvPanels();
         scene.start();
     }
 

@@ -1,0 +1,7 @@
+{
+  "parent": "destroy_extras:block/vat_uv_lamp",
+  "textures": {
+    "tube": "minecraft:block/black_concrete",
+    "lamp": "minecraft:block/gray_concrete"
+  }
+}

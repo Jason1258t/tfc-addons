@@ -1,4 +1,7 @@
 {
+  "block.destroy_extras.vat_uv_lamp": "Vat UV Panel",
+  "tooltip.destroy_extras.vat_uv_lamp.mount": "Sneak and place directly on a clear vat window.",
+  "tooltip.destroy_extras.vat_uv_lamp.control": "Shines inward. A redstone signal switches it off.",
   "jei.destroy_extras.metallurgy.rating": "%s V · %s A · %s ticks",
   "jei.destroy_extras.metallurgy.keep": "Retained",
   "block.destroy_extras.membrane_electrolyzer": "Electrolyzer Membrane Cell",

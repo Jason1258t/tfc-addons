@@ -1,4 +1,7 @@
 {
+  "block.destroy_extras.vat_uv_lamp": "Накладная УФ-лампа для чана",
+  "tooltip.destroy_extras.vat_uv_lamp.mount": "Shift + ПКМ по прозрачному стеклу чана снаружи.",
+  "tooltip.destroy_extras.vat_uv_lamp.control": "Светит внутрь. Сигнал красного камня отключает лампу.",
   "jei.destroy_extras.metallurgy.rating": "%s В · %s А · %s тиков",
   "jei.destroy_extras.metallurgy.keep": "Сохраняется",
   "block.destroy_extras.membrane_electrolyzer": "Мембранная ячейка электролизёра",

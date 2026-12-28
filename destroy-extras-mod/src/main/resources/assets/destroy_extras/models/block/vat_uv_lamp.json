@@ -1,0 +1,27 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "case": "destroy_extras:block/machines/processor_case",
+    "rim": "minecraft:block/cut_copper",
+    "dark": "minecraft:block/polished_deepslate",
+    "tube": "destroy:block/blacklight",
+    "lamp": "minecraft:block/amethyst_block",
+    "particle": "#case"
+  },
+  "elements": [
+    {"name": "reflector", "from": [2, 3, 2], "to": [14, 13, 4], "faces": {"north": {"texture": "#case", "uv": [0, 0, 16, 16]}, "south": {"texture": "#case", "uv": [0, 0, 16, 16]}, "west": {"texture": "#case", "uv": [0, 0, 16, 16]}, "east": {"texture": "#case", "uv": [0, 0, 16, 16]}, "up": {"texture": "#case", "uv": [0, 0, 16, 16]}, "down": {"texture": "#case", "uv": [0, 0, 16, 16]}}},
+    {"name": "copper bracket", "from": [1, 2, 0], "to": [3, 14, 4], "faces": {"north": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "south": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "west": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "east": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "up": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "down": {"texture": "#rim", "uv": [1, 1, 6, 14]}}},
+    {"name": "bolt", "from": [1.5, 3, 4], "to": [2.5, 4, 4.5], "faces": {"north": {"texture": "#dark"}, "south": {"texture": "#dark"}, "west": {"texture": "#dark"}, "east": {"texture": "#dark"}, "up": {"texture": "#dark"}, "down": {"texture": "#dark"}}},
+    {"name": "bolt", "from": [1.5, 11, 4], "to": [2.5, 12, 4.5], "faces": {"north": {"texture": "#dark"}, "south": {"texture": "#dark"}, "west": {"texture": "#dark"}, "east": {"texture": "#dark"}, "up": {"texture": "#dark"}, "down": {"texture": "#dark"}}},
+    {"name": "copper bracket", "from": [13, 2, 0], "to": [15, 14, 4], "faces": {"north": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "south": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "west": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "east": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "up": {"texture": "#rim", "uv": [1, 1, 6, 14]}, "down": {"texture": "#rim", "uv": [1, 1, 6, 14]}}},
+    {"name": "bolt", "from": [13.5, 3, 4], "to": [14.5, 4, 4.5], "faces": {"north": {"texture": "#dark"}, "south": {"texture": "#dark"}, "west": {"texture": "#dark"}, "east": {"texture": "#dark"}, "up": {"texture": "#dark"}, "down": {"texture": "#dark"}}},
+    {"name": "bolt", "from": [13.5, 11, 4], "to": [14.5, 12, 4.5], "faces": {"north": {"texture": "#dark"}, "south": {"texture": "#dark"}, "west": {"texture": "#dark"}, "east": {"texture": "#dark"}, "up": {"texture": "#dark"}, "down": {"texture": "#dark"}}},
+    {"name": "UV tube", "from": [3, 4, 0.25], "to": [13, 6, 2], "faces": {"north": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "south": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "west": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "east": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "up": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "down": {"texture": "#tube", "uv": [0, 0, 12, 1]}}},
+    {"name": "UV tube", "from": [3, 7, 0.25], "to": [13, 9, 2], "faces": {"north": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "south": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "west": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "east": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "up": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "down": {"texture": "#tube", "uv": [0, 0, 12, 1]}}},
+    {"name": "UV tube", "from": [3, 10, 0.25], "to": [13, 12, 2], "faces": {"north": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "south": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "west": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "east": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "up": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "down": {"texture": "#tube", "uv": [0, 0, 12, 1]}}},
+    {"name": "inspection slot", "from": [4, 5, 4], "to": [12, 11, 4.5], "faces": {"north": {"texture": "#dark"}, "south": {"texture": "#dark"}, "west": {"texture": "#dark"}, "east": {"texture": "#dark"}, "up": {"texture": "#dark"}, "down": {"texture": "#dark"}}},
+    {"name": "indicator", "from": [5, 6, 4.5], "to": [11, 7, 5], "faces": {"north": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "south": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "west": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "east": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "up": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "down": {"texture": "#tube", "uv": [0, 0, 12, 1]}}},
+    {"name": "indicator", "from": [5, 9, 4.5], "to": [11, 10, 5], "faces": {"north": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "south": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "west": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "east": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "up": {"texture": "#tube", "uv": [0, 0, 12, 1]}, "down": {"texture": "#tube", "uv": [0, 0, 12, 1]}}},
+    {"name": "pilot", "from": [7, 7, 4.5], "to": [9, 9, 5], "faces": {"north": {"texture": "#lamp", "uv": [6, 5, 10, 9]}, "south": {"texture": "#lamp", "uv": [6, 5, 10, 9]}, "west": {"texture": "#lamp", "uv": [6, 5, 10, 9]}, "east": {"texture": "#lamp", "uv": [6, 5, 10, 9]}, "up": {"texture": "#lamp", "uv": [6, 5, 10, 9]}, "down": {"texture": "#lamp", "uv": [6, 5, 10, 9]}}}
+  ]
+}

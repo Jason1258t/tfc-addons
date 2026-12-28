@@ -43,6 +43,7 @@ import tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlock;
 import tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlockEntity;
 import tfc.destroy.extras.recipe.ExtrasRecipeTypes;
 import tfc.destroy.extras.heat.VatElectricHeat;
+import tfc.destroy.extras.uv.VatUvLampBlock;
 import tfc.destroy.extras.fluids.FluidInterfaceBlock;
 import tfc.destroy.extras.fluids.FluidInterfaceBlockEntity;
 import tfc.destroy.extras.fluids.IdentifiedFluids;
@@ -86,6 +87,19 @@ public final class DestroyExtras {
         type.setValue(new MenuType<>((id, inventory) -> ElectrolyzerMenu.makeClient(type.getValue(), id, inventory), FeatureFlags.VANILLA_SET));
         return type.getValue();
     });
+    public static final DeferredBlock<VatUvLampBlock> UV_LAMP = BLOCKS.register("vat_uv_lamp",
+        () -> new VatUvLampBlock(BlockBehaviour.Properties.of().strength(1.5F).noOcclusion()
+            .sound(net.minecraft.world.level.block.SoundType.COPPER)
+            .lightLevel(state -> state.getValue(VatUvLampBlock.LIT) ? 5 : 0)));
+    public static final DeferredItem<BlockItem> UV_LAMP_ITEM = ITEMS.register("vat_uv_lamp",
+        () -> new BlockItem(UV_LAMP.get(), new Item.Properties()) {
+            @Override
+            public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+                super.appendHoverText(stack, context, tooltip, flag);
+                tooltip.add(Component.translatable("tooltip.destroy_extras.vat_uv_lamp.mount"));
+                tooltip.add(Component.translatable("tooltip.destroy_extras.vat_uv_lamp.control"));
+            }
+        });
     public static final DeferredBlock<EtchingBathBlock> ETCHING_BATH_BLOCK = BLOCKS.register("etching_bath",
         () -> new EtchingBathBlock(BlockBehaviour.Properties.of().strength(3.0f).requiresCorrectToolForDrops().noOcclusion()));
     public static final DeferredItem<BlockItem> ETCHING_BATH_ITEM = ITEMS.register("etching_bath",

@@ -178,7 +178,11 @@ public final class DestroyExtrasTest {
                 .then(Commands.argument("damage", IntegerArgumentType.integer(0, 64))
                     .executes(ctx -> membrane(ctx, IntegerArgumentType.getInteger(ctx, "damage")))))
             .then(Commands.literal("report").executes(ctx -> reportState(ctx.getSource())))
-            .then(Commands.literal("m3build").executes(ctx -> m3build(ctx.getSource())))
+            .then(Commands.literal("m3build").executes(ctx -> m3build(ctx.getSource(), false)))
+            .then(Commands.literal("m3window").executes(ctx -> m3build(ctx.getSource(), true)))
+            .then(Commands.literal("uvmount").executes(ctx -> VatUvTest.mount(ctx.getSource(), VAT)))
+            .then(Commands.literal("uvpower").then(Commands.argument("expected", IntegerArgumentType.integer(0))
+                .executes(ctx -> VatUvTest.power(ctx.getSource(), VAT, IntegerArgumentType.getInteger(ctx, "expected")))))
             .then(Commands.literal("m3prepare").then(Commands.argument("case", StringArgumentType.word())
                 .executes(ctx -> m3prepare(ctx, StringArgumentType.getString(ctx, "case")))))
             .then(Commands.literal("m3assert").then(Commands.argument("case", StringArgumentType.word())
@@ -395,19 +399,25 @@ public final class DestroyExtrasTest {
         return report(ctx);
     }
 
-    private static int m3build(CommandSourceStack source) {
+    private static int m3build(CommandSourceStack source, boolean window) {
         ServerLevel level = source.getLevel();
         for (BlockPos pos : BlockPos.betweenClosed(VAT.offset(-2, -2, -4), VAT.offset(2, 2, 0))) {
             boolean inside = Math.abs(pos.getX() - VAT.getX()) <= 1 && Math.abs(pos.getY() - VAT.getY()) <= 1
                 && pos.getZ() >= VAT.getZ() - 3 && pos.getZ() < VAT.getZ();
             place(level, pos, inside ? Blocks.AIR.defaultBlockState() : Blocks.NETHERITE_BLOCK.defaultBlockState());
         }
+        if (window) {
+            place(level, VAT.north(2).east(2), DestroyBlocks.BOROSILICATE_GLASS.getDefaultState());
+            for (BlockPos roof : BlockPos.betweenClosed(VAT.offset(-4, 4, -6), VAT.offset(4, 4, 2))) {
+                place(level, roof, Blocks.STONE.defaultBlockState());
+            }
+        }
         place(level, VAT, DestroyBlocks.VAT_CONTROLLER.getDefaultState().setValue(VatControllerBlock.FACING, Direction.SOUTH));
         VatControllerBlockEntity vat = vat(level);
         if (vat.getVatOptional().isEmpty()) vat.tryMakeVat();
         vatThermostat = false;
         reset();
-        check(source, vat.getVatOptional().isPresent(), "штатный Vat 3×3×3 сформирован из незеритовых блоков");
+        check(source, vat.getVatOptional().isPresent(), "штатный Vat 3×3×3 сформирован");
         check(source, vat.getVatOptional().map(v -> v.getCapacity()).orElse(0) == 27000,
             "ёмкость штатного Vat — 27000 мБ");
         check(source, petrolpark.mc.destroy.chemistry.legacy.LegacyReaction.REACTIONS
@@ -417,16 +427,20 @@ public final class DestroyExtrasTest {
         return report(source);
     }
 
+    // The test window has a lower pressure limit than the original all-netherite M3 rig.
+    private static final double WINDOW_FEED = 1000.0;
+
     private static int m3prepare(CommandContext<CommandSourceStack> ctx, String testCase) {
         VatControllerBlockEntity vat = vat(ctx.getSource().getLevel());
-        vatThermostat = testCase.equals("hcl");
+        vatThermostat = testCase.equals("hcl") || testCase.equals("hcl_panel");
         switch (testCase) {
-            case "hcl", "hcl_no_uv" -> {
+            case "hcl", "hcl_no_uv", "hcl_panel" -> {
                 FluidStack[] products = recipe(ctx.getSource().getLevel()).products();
                 LegacyMixture hydrogen = mixture(products[0]);
                 LegacyMixture chlorine = mixture(products[1]);
+                double portion = testCase.equals("hcl_panel") ? WINDOW_FEED : 5400.0;
                 LegacyMixture feed = LegacyMixture.mix(Map.of(
-                    hydrogen, 5400.0, chlorine, 5400.0, new LegacyMixture(), 16200.0));
+                    hydrogen, portion, chlorine, portion, new LegacyMixture(), 27000.0 - 2 * portion));
                 feed.heat((298.15F - feed.getTemperature()) * feed.getVolumetricHeatCapacity());
                 vat.getGasTank().setFluid(MixtureFluid.of(27000, feed));
                 if (testCase.equals("hcl")) vat.changeUVPower(1.0F);
@@ -473,19 +487,21 @@ public final class DestroyExtrasTest {
                 pure(DestroyMolecules.HYDROCHLORIC_ACID, 25), pure(DestroyMolecules.WATER, 250));
         }
         switch (testCase) {
-            case "hcl" -> {
+            case "hcl", "hcl_panel" -> {
+                double initial = testCase.equals("hcl_panel") ? WINDOW_FEED : 5400.0;
                 double acid = moles(gas, DestroyMolecules.HYDROCHLORIC_ACID);
                 check(ctx, acid > 1.0, "UV запускает синтез HCl в штатном Vat");
-                check(ctx, close(5400 - moles(gas, DestroyMolecules.HYDROGEN), acid / 2, 1.0)
-                    && close(5400 - moles(gas, DestroyMolecules.CHLORINE), acid / 2, 1.0),
+                check(ctx, close(initial - moles(gas, DestroyMolecules.HYDROGEN), acid / 2, 1.0)
+                    && close(initial - moles(gas, DestroyMolecules.CHLORINE), acid / 2, 1.0),
                     "на 2 HCl расходуются ровно 1 H₂ и 1 Cl₂");
                 check(ctx, close(moles(gas, DestroyMolecules.HYDROGEN), moles(gas, DestroyMolecules.CHLORINE), 0.01),
                     "остатки H₂ и Cl₂ сохраняют исходное соотношение 1:1");
                 check(ctx, gas.getAmount() > 0 && liquid.isEmpty(), "HCl остаётся в штатном газовом выходе");
             }
-            case "hcl_no_uv" -> {
-                check(ctx, close(moles(gas, DestroyMolecules.HYDROGEN), 5400, 0.01)
-                    && close(moles(gas, DestroyMolecules.CHLORINE), 5400, 0.01),
+            case "hcl_no_uv", "hcl_panel_dark" -> {
+                double initial = testCase.equals("hcl_panel_dark") ? WINDOW_FEED : 5400.0;
+                check(ctx, close(moles(gas, DestroyMolecules.HYDROGEN), initial, 0.01)
+                    && close(moles(gas, DestroyMolecules.CHLORINE), initial, 0.01),
                     "без UV исходные H₂ и Cl₂ сохранены");
                 check(ctx, moles(gas, DestroyMolecules.HYDROCHLORIC_ACID) < 0.001,
                     "без UV синтез HCl не идёт");
@@ -517,7 +533,7 @@ public final class DestroyExtrasTest {
             }
             default -> check(ctx, false, "неизвестный сценарий M3 " + testCase);
         }
-        ctx.getSource().sendSystemMessage(Component.literal("M3 gas=" + gas.getAmount() + " мБ, liquid="
+        ctx.getSource().sendSystemMessage(Component.literal("M3 pressure=" + vat.getPressure() + " gas=" + gas.getAmount() + " мБ, liquid="
             + liquid.getAmount() + " мБ, T=" + (gas.isEmpty() ? 0 : mixture(gas).getTemperature())
             + ", H2=" + moles(gas, DestroyMolecules.HYDROGEN) + ", Cl2=" + moles(gas, DestroyMolecules.CHLORINE)
             + ", HCl(g/l)=" + moles(gas, DestroyMolecules.HYDROCHLORIC_ACID) + "/"

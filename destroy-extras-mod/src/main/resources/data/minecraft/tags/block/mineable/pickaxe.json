@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "destroy_extras:vat_uv_lamp",
     "destroy_extras:membrane_electrolyzer",
     "destroy_extras:electrolyzer",
     "destroy_extras:etching_bath",

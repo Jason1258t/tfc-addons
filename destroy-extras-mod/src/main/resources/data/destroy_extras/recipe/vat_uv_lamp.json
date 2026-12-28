@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "destroy:blacklight"
+    },
+    {
+      "tag": "c:plates/copper"
+    },
+    {
+      "item": "create:electron_tube"
+    }
+  ],
+  "result": {
+    "id": "destroy_extras:vat_uv_lamp",
+    "count": 1
+  }
+}

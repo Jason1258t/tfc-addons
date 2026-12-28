@@ -1,0 +1,10 @@
+{
+  "parent": "destroy_extras:block/vat_uv_lamp",
+  "display": {
+    "gui": {
+      "rotation": [20, 205, 0],
+      "translation": [-2, 2, 0],
+      "scale": [0.86, 0.86, 0.86]
+    }
+  }
+}
