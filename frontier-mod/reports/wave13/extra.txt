@@ -26,3 +26,37 @@ K6 PASS sold=2 till=12 outstanding=0 replay=stable
 FRONTIER K8 MODEL PASS assertions=35 spent=6 foreign=blocked deferred=24000
 BUILD SUCCESSFUL in 19s
 18 actionable tasks: 13 executed, 5 up-to-date
+
+cc0da11 · JDK 21 · offline
+1da16c401f6b6bdebabae5b03221d38075a934f3b1fbb9c6c03536cfe70d3e4a  build/libs/frontier-0.1.0-beta.1-devtest.jar
+cca0c58882666a8d9db2dfe0f2e0f752d7108c5f6febfec948d2a8c957fe3b3c  build/libs/frontier-0.1.0-beta.1.jar
+jar devtestJar -I reports/k9/check.gradle bowlChecks -I reports/k7/check.gradle singleMealChecks -I reports/k4/check.gradle readinessChecks -I reports/k8/check.gradle workerOrderChecks
+K9 SOLD till=6 next=DONE
+K9 SOLD till=6 next=CANCELLED
+K9 PASS next=DONE archivedReturn=1 replay=blocked duplicateSale=blocked
+K9 PASS next=CANCELLED archivedReturn=1 replay=blocked duplicateSale=blocked
+K7 FIRST one ticket one payment till=6
+K7 PASS buyerChanged=true portions=2 till=12 held=blocked cancellation=preserved replay=stable
+PASS K4 explicit title, nine conflicts blocked, old and local kitchen receipts
+PASS K4 sale 6, remaining 1, 20 read-only reports, replay, stale store, missing file and changed plate rejected
+FRONTIER K8 MODEL PASS assertions=35 spent=6 foreign=blocked deferred=24000
+BUILD SUCCESSFUL in 19s
+17 actionable tasks: 14 executed, 3 up-to-date
+
+7b149d9 · JDK 21 · offline
+1da16c401f6b6bdebabae5b03221d38075a934f3b1fbb9c6c03536cfe70d3e4a  build/libs/frontier-0.1.0-beta.1-devtest.jar
+1bc6a5117aa1a4abd523304141fee45f8823b7298a4260d3471193677d07ec4a  build/libs/frontier-0.1.0-beta.1.jar
+./gradlew --offline --max-workers=1 -I reports/t1/check.gradle -I reports/t2/check.gradle -I reports/t3/check.gradle -I reports/l1/check.gradle -I reports/l2/check.gradle -I reports/l3/check.gradle -I reports/l4/check.gradle -I reports/k3/check.gradle -I reports/f6/check.gradle territoryChecks developmentChecks landReviewChecks courierChecks supplyChecks freightChecks freightRestartChecks lunchChecks stripChecks jar devtestJar -I reports/t4/check.gradle -I reports/d2/check.gradle -I reports/l5/check.gradle -I reports/wave9/check.gradle -I reports/wave10/check.gradle warehouseChecks yardChecks spoilageChecks bookChecks foundationChecks -I reports/t5/check.gradle -I reports/d3/check.gradle -I reports/k1/check.gradle -I reports/k2/check.gradle -I reports/k4/check.gradle yardLandChecks saleChecks kitchenChecks restaurantChecks readinessChecks -I reports/k5/check.gradle municipalLunchChecks -I reports/a1/check.gradle advanceChecks -I reports/k6/check.gradle supperChecks -I reports/k7/check.gradle singleMealChecks -I reports/k8/check.gradle workerOrderChecks -I reports/k9/check.gradle bowlChecks
+FRONTIER T1 OFFLINE PASS assertions=518 randomUnions=400 corrupt=8
+FRONTIER T2 OFFLINE PASS assertions=241
+FRONTIER T3 OFFLINE PASS assertions=26
+FRONTIER T4 OFFLINE SAVE PASS assertions=51
+FRONTIER T4 OFFLINE PASS assertions=15
+FRONTIER T5 OFFLINE PASS turns=4 assertions=1312
+K6 PASS sold=2 till=12 outstanding=0 replay=stable
+K7 PASS buyerChanged=true portions=2 till=12 held=blocked cancellation=preserved replay=stable
+FRONTIER K8 MODEL PASS assertions=35 spent=6 foreign=blocked deferred=24000
+K9 PASS next=DONE archivedReturn=1 replay=blocked duplicateSale=blocked
+K9 PASS next=CANCELLED archivedReturn=1 replay=blocked duplicateSale=blocked
+BUILD SUCCESSFUL in 1m 7s
+67 actionable tasks: 56 executed, 11 up-to-date
