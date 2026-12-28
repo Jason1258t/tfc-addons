@@ -209,6 +209,8 @@ public final class SupperK6Test {
         pantry.setItem(13,item("tfc:wood/log/oak"));
         pantry.setItem(14,item(BOWL).copyWithCount(2));
         verify(0);
+        require(!Supper.discardable(owner,MEAL,1) && !Supper.discardable(owner,MEAL,2),"fresh write-off offered");
+        refuse(()->Supper.discard(owner,MEAL,1));
         var other=FakePlayerFactory.get(level,new GameProfile(new UUID(12,63),"OtherBoss"));
         refuse(()->Supper.collect(other,MEAL,2,6));
         refuse(()->Supper.collect(owner,MEAL,2,5));
@@ -226,8 +228,10 @@ public final class SupperK6Test {
 
     private static void expire() throws Exception {
         var pantry=chest(TARGET);
-        ItemStack dish=ItemStack.EMPTY;
-        for (int i=0;i<27;i++) if (pantry.getItem(i).is(item(SOUP).getItem())) dish=pantry.getItem(i);
+        int slot=-1;
+        for (int i=0;i<27;i++) if (pantry.getItem(i).is(item(SOUP).getItem())) slot=i;
+        require(slot>=0,"remaining serving");
+        var dish=pantry.getItem(slot);
         var food=Class.forName("net.dries007.tfc.common.component.food.FoodCapability").getMethod("get",ItemStack.class).invoke(null,dish);
         var end=(long)Class.forName("net.dries007.tfc.common.component.food.IFood").getMethod("getRottenDate").invoke(food);
         var calendar=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
@@ -239,8 +243,38 @@ public final class SupperK6Test {
         refuse(()->Supper.collect(owner,MEAL,1,6));
         require(owner.getInventory().countItem(item(SPUR).getItem())==6 && pantry.countItem(item(SPUR).getItem())==6
                 && pantry.countItem(item(SOUP).getItem())==1 && Restaurant.menu(owner,MEAL).available()==0,"rotten order");
+        var other=FakePlayerFactory.get(level,new GameProfile(new UUID(12,63),"OtherBoss"));
+        other.setPos(owner.position());
+        require(Supper.discardable(owner,MEAL,1) && !Supper.discardable(owner,MEAL,2)
+                && !Supper.discardable(other,MEAL,1),"write-off rights or expiry");
+        refuse(()->Supper.discard(other,MEAL,1));
+        refuse(()->Supper.discard(owner,MEAL,2));
+        var changed=dish.copy();
+        changed.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal("Другая миска"));
+        pantry.setItem(slot,changed);
+        require(!Supper.discardable(owner,MEAL,1),"changed stack");
+        refuse(()->Supper.discard(owner,MEAL,1));
+        pantry.setItem(slot,dish);
+        var before=dish.save(level.registryAccess()).copy();
+        require(Supper.discard(owner,MEAL,1).equals("OK") && Supper.discard(owner,MEAL,1).equals("REPLAY")
+                && !Supper.discardable(owner,MEAL,1),"write-off replay");
+        refuse(()->Supper.collect(owner,MEAL,1,6));
+        var state=Supper.status(owner,MEAL);
+        require(state.discarded()==1 && state.sold()==1 && KitchenJob.discarded(level,MEAL)==1
+                && Supper.collect(owner,MEAL,2,6).equals("REPLAY") && pantry.getItem(slot)==dish
+                && before.equals(dish.save(level.registryAccess())) && pantry.countItem(item(SPUR).getItem())==6
+                && owner.getInventory().countItem(item(SPUR).getItem())==6,"write-off changed goods or money");
+        // Advance only placed ingredients in the first batch. Keep every stale item in its original slot.
+        require(pantry.getItem(21).isEmpty() && pantry.getItem(22).isEmpty(),"restock slots");
+        pantry.setItem(21,item(FOOD));
+        pantry.setItem(22,item(CARROT).copyWithCount(2));
+        var next=read();
+        require(next.ready() && next.sold()==1,"reservation not released "+next);
+        require(order(AGAIN).phase().equals("PICKUP") && Supper.cancel(owner,AGAIN).phase().equals("CANCELLED")
+                && pantry.getItem(slot)==dish && before.equals(dish.save(level.registryAccess()))
+                && read().ready() && read().sold()==1,"replacement reset service or removed spoiled dish");
         result="EXPIRED";
-        log("sold=1 rotten=1 retained=6 till=6");
+        log("sold=1 rotten=1 retained=6 till=6 discarded=1 unchanged=true replay=stable next=ready");
     }
 
     private static void run() throws Exception {
