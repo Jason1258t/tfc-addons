@@ -70,7 +70,7 @@ public final class CellarF10 {
         return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("firmalife:"+id)).orElseThrow().defaultBlockState();
     }
 
-    private static void build(ServerLevel level,BlockPos center) throws ReflectiveOperationException {
+    static void build(ServerLevel level,BlockPos center,CellarF9Probe probe) throws ReflectiveOperationException {
         var wall=block("sealed_bricks");
         var door=block("sealed_brick_door");
         var shelf=block("wood/food_shelf/oak");
@@ -85,7 +85,6 @@ public final class CellarF10 {
             require(level.setBlock(p,state,FLAGS),"shell "+p);
         }
         require(level.setBlock(center.north(),shelf,FLAGS) && probe.detected(center),"missing cellar "+center);
-        probe.dirty(center.north()); // Only the devtest requests discovery of its setBlock fixture.
     }
 
     private static void seed(ServerLevel level) throws ReflectiveOperationException {
@@ -96,11 +95,12 @@ public final class CellarF10 {
         fixture.invoke(null,level);
         owner=(ServerPlayer)actor.invoke(null,level);
         probe=new CellarF9Probe(level);
-        build(level,ROOM);
-        build(level,EDGE); // Both shelves inside. The second room's south wall lies outside the town.
+        build(level,ROOM,probe);
+        build(level,EDGE,probe); // Both shelves inside. The second room's south wall lies outside the town.
+        hidden(owner); // Discover through the same permission checks as the player's command.
     }
 
-    private static BlockHitResult aim(ServerPlayer actor,BlockPos center) {
+    static BlockHitResult aim(ServerPlayer actor,BlockPos center) {
         actor.setPos(Vec3.atBottomCenterOf(center));
         actor.setYRot(180);
         actor.setXRot(42);
@@ -132,14 +132,14 @@ public final class CellarF10 {
         return s;
     }
 
-    private static void interact(ServerPlayer actor,ItemStack held) {
+    static void interact(ServerPlayer actor,ItemStack held) {
         var hit=aim(actor,ROOM);
         actor.setItemInHand(InteractionHand.MAIN_HAND,held);
         var result=actor.gameMode.useItemOn(actor,actor.serverLevel(),held,InteractionHand.MAIN_HAND,hit);
         require(result.consumesAction(),"shelf rejected physical interaction "+result);
     }
 
-    private static byte[] raw(ServerLevel level,ItemStack stack) {
+    static byte[] raw(ServerLevel level,ItemStack stack) {
         var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),level.registryAccess(),ConnectionType.NEOFORGE);
         try {
             ItemStack.STREAM_CODEC.encode(buf,stack);
@@ -209,7 +209,7 @@ public final class CellarF10 {
             if (++ticks==1) for (int x=114;x<=116;x++) for (int z=113;z<=115;z++)
                 if (level.setChunkForced(x,z,true)) tickets.add(new ChunkPos(x,z));
             if (ticks==100) seed(level);
-            if (ticks>=150 && placed==0 && probe.tracked(ROOM.north()) && probe.tracked(EDGE.north())
+            if (ticks>=150 && placed==0 && probe.tracked(ROOM.north())
                     && probe.climate(level.getBlockEntity(ROOM.north())) && probe.tier(level.getBlockEntity(ROOM.north()))>0)
                 deposit(level);
             if (placed>0 && ticks>=placed+2) verify(level);
