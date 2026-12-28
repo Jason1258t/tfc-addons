@@ -44,7 +44,8 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
                               UUID worker, BlockPos receiver) {
         var person = town.residence(worker);
         if (person == null || person.contract() == null || !"warehouse_keeper".equals(person.profession())
-                || !"minecraft:chest".equals(person.workBlock())) return null;
+                || !("minecraft:chest".equals(person.workBlock()) || person.form()==Form.MUNICIPAL
+                    && person.workBlock().startsWith("tfc:wood/chest/"))) return null;
         UUID job;
         if (person.form() == Form.MUNICIPAL) {
             var resident = town.resident(worker);
@@ -104,11 +105,26 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
         if (!permitted(level, actor, positions)
                 || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
                 || !b.founder.equals(be.owner()) || !SettlementService.hiringOpen(be)) return null;
-        var source = chest(level, actor, b.source);
-        var receiver = chest(level, actor, dest);
+        ChestBlockEntity source,receiver;
+        try {
+            source=endpoint(level,actor,b,b.source);
+            receiver=endpoint(level,actor,b,dest);
+        } catch (IllegalStateException|IllegalArgumentException denied) { return null; }
         if (source == null || receiver == null || source == receiver || PrivateEmployment.marked(receiver)
                 || b.form == Form.MUNICIPAL && PrivateEmployment.marked(source)) return null;
         return TerritoryGuard.stores(actor,b,false) ? new CourierAccess(b, mob, source, receiver) : null;
+    }
+
+    private static ChestBlockEntity endpoint(ServerLevel level,ServerPlayer actor,Binding b,BlockPos pos) {
+        // A replaced TFC work chest must not fall through to a vanilla endpoint or vice versa.
+        if (pos.equals(b.source) && b.form==Form.MUNICIPAL) {
+            var job=SettlementRoster.get(level).town(b.town).vacancy(b.job);
+            if (job==null || !job.workBlock().equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                    .getKey(level.getBlockState(pos).getBlock()).toString())) return null;
+        }
+        if (WarehouseSupply.at(level,pos)!=null)
+            return b.form==Form.MUNICIPAL?WarehouseSupply.connected(actor,b.town,pos):null;
+        return chest(level,actor,pos);
     }
 
     private static ChestBlockEntity chest(ServerLevel level, ServerPlayer actor, BlockPos pos) {

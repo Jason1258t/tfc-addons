@@ -32,6 +32,15 @@ public final class Territory extends SettlementData {
     private final Map<UUID,WarehouseVisit.Call> inspections=new LinkedHashMap<>();
     private final Map<UUID,WarehouseCertificate> acceptedWarehouses=new LinkedHashMap<>();
     WarehouseCertificate certificate(UUID id) { mutable(); return acceptedWarehouses.get(id); }
+    void changeBin(UUID town,UUID owner,UUID id,WarehouseCertificate seen,int index,UUID seal,boolean enabled) {
+        var p=parcel(id);
+        require(p.owner.equals(owner) && p.town.equals(town) && seen!=null && certificate(id)==seen,
+                "Откройте свежий акт своего склада");
+        seen.validate(p);
+        var next=seen.update(index,seal,enabled);
+        acceptedWarehouses.put(id,next);
+        changed();
+    }
 
     Collection<WarehouseVisit.Call> inspections() { mutable(); return List.copyOf(inspections.values()); }
     boolean inspecting(UUID worker) { mutable(); return inspections.containsKey(worker); }
@@ -428,6 +437,7 @@ public final class Territory extends SettlementData {
         var accepted=p.change(State.ACTIVE,null,null,null);
         var certificate=new WarehouseCertificate(plan.corner,plan.front,wood,call.worker(),call.job());
         certificate.validate(accepted);
+        if (level!=null) certificate=WarehouseSupply.identify(level,certificate);
         inspections.remove(call.worker());
         warehouses.remove(id);
         acceptedWarehouses.put(id,certificate);
