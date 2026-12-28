@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileSingleMealChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k7/SingleMealChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k7/classes')
+        }
+        def file = layout.buildDirectory.file('k7/singleMeal-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['singleMealSeed', 'singleMealChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileSingleMealChecks')
+                if (name == 'singleMealChecks') dependsOn tasks.named('singleMealSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k7/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.SingleMealChecks'
+                args(name == 'singleMealSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}
