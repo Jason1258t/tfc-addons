@@ -128,6 +128,20 @@ public final class KitchenJob extends SettlementData {
         return state!=null && state.order().equals(b.order());
     }
 
+    /** A torn save can retain the kitchen reservation without its matching personal row. */
+    static boolean hasReplacement(ServerLevel level,UUID original) {
+        var job=get(level);
+        job.available();
+        if (job.binding!=null && job.binding.reservation()!=null
+                && original.equals(job.binding.reservation().replacementFor())) return true;
+        for (var r:job.closed.values()) {
+            var b=r.binding();
+            if (r.phase()==Phase.DONE && b.reservation()!=null && original.equals(b.reservation().replacementFor())
+                    && job.discarded.getOrDefault(b.order(),0)==0) return true;
+        }
+        return false;
+    }
+
     static boolean known(ServerLevel level,UUID order) {
         var job=get(level);
         job.available();
@@ -153,15 +167,17 @@ public final class KitchenJob extends SettlementData {
     void checkLunchHistory(UUID town,UUID worker,LunchLedger book,boolean keeper) {
         available();
         if (binding!=null) throw new IllegalStateException("Повар занят");
-        var paid=new java.util.HashMap<UUID,UUID>();
-        for (var r:book.receipts()) if (r.reserved()) paid.put(r.meal(),r.id());
+        var paid=new java.util.HashMap<UUID,LunchLedger.Receipt>();
+        for (var r:book.receipts()) if (r.reserved()) paid.put(r.meal(),r);
         for (var entry:closed.values()) {
             var b=entry.binding();
             var seats=b.reservation();
             if (entry.phase()!=Phase.DONE || seats==null || !seats.worker() || !b.town().equals(town)
                     || !seats.first().buyer().equals(worker) || discarded.getOrDefault(b.order(),0)!=0) continue;
-            if (seats.keeper()!=keeper || issued.getOrDefault(b.order(),0)!=1
-                    || !seats.first().receipt().equals(paid.remove(b.order())))
+            var r=paid.remove(b.order());
+            if (seats.keeper()!=keeper || issued.getOrDefault(b.order(),0)!=1 || r==null
+                    || !java.util.Objects.equals(seats.replacementFor(),r.replacementFor())
+                    || !seats.first().receipt().equals(r.id()))
                 throw new IllegalStateException("Сверьте прежнюю бронь кухни и расходы работника");
         }
         if (!paid.isEmpty()) throw new IllegalStateException("Не найдена прежняя покупка работника");
@@ -414,6 +430,7 @@ public final class KitchenJob extends SettlementData {
             if (local!=old.local() || (seats==null)!=(old.reservation()==null)) throw new IllegalArgumentException("Другой способ снабжения");
             if (seats!=null && (seats.worker()!=old.reservation().worker()
                     || seats.keeper()!=old.reservation().keeper() || seats.count()!=old.count()
+                    || !java.util.Objects.equals(seats.replacementFor(),old.reservation().replacementFor())
                     || !seats.first().buyer().equals(old.reservation().first().buyer())
                     || seats.worker() && !seats.first().receipt().equals(old.reservation().first().receipt())))
                 throw new IllegalArgumentException("Для этого заказа назначен другой покупатель или число порций");
@@ -427,8 +444,14 @@ public final class KitchenJob extends SettlementData {
         if (role==null) throw new IllegalArgumentException("Нужен повар по городскому договору");
         if (seats!=null && seats.worker()) {
             var diner=town.resident(seats.first().buyer());
+            if (seats.replacementFor()!=null) {
+                var debt=MealClaims.require(owner,seats.first().buyer(),seats.replacementFor());
+                if (!autonomous || !debt.replaceable() || debt.keeper()!=seats.keeper() || !debt.cook().equals(cook)
+                        || !debt.store().equals(store) || MealRefund.locked(level,debt.id()))
+                    throw new IllegalStateException("Нет требования к этому прилавку");
+            }
             if (seats.keeper()) {
-                if (!autonomous || diner!=null || !KeeperLunch.eligible(level,town,seats.first().buyer()))
+                if (!autonomous || diner!=null || !KeeperLunch.eligible(level,town,seats.first().buyer(),seats.replacementFor()!=null))
                     throw new IllegalArgumentException("Проверьте частный договор и занятость кладовщика");
             } else if (diner==null || diner.phase()!=SettlementRoster.Phase.HIRED || diner.missingSince()!=-1)
                 throw new IllegalArgumentException("Нет действующего договора получателя обеда");

@@ -9,7 +9,7 @@ record MunicipalWallet(long wageFloor, long surveyFloor, long surveySpent, Lunch
 
     MunicipalWallet {
         if (wageFloor<0 || surveyFloor<0 || wageFloor>Long.MAX_VALUE-surveyFloor
-                || surveySpent<0 || surveySpent>surveyFloor || surveySpent>lunches.spent()
+                || surveySpent<0 || surveySpent>surveyFloor || surveySpent>lunches.gross()
                 || lunches.spent()-surveySpent>wageFloor)
             throw new IllegalArgumentException("Некорректная выписка работника");
     }
@@ -18,14 +18,14 @@ record MunicipalWallet(long wageFloor, long surveyFloor, long surveySpent, Lunch
         if (wage==null || wage.status()!=SettlementPayroll.Status.OPEN || wage.reason()!=SettlementPayroll.Reason.NONE
                 || wage.paidTotal()<wageFloor || surveys<surveyFloor || wage.paidTotal()>Long.MAX_VALUE-surveys)
             throw new IllegalStateException("Сверьте договор, ведомость и оплату обходов");
-        return new MunicipalLunch.Wallet(wage.paidTotal(),wage.owed(),surveys,lunches.spent()-surveySpent,surveySpent);
+        return new MunicipalLunch.Wallet(wage.paidTotal(),wage.owed(),surveys,lunches.gross()-surveySpent,surveySpent,lunches.refunds());
     }
 
     MunicipalWallet update(SettlementPayroll.Account wage,int surveys,LunchLedger next) {
         var proof=view(wage,surveys);
         lunches.requireTransition(next,proof.balance());
-        long charge=next.spent()-lunches.spent();
-        if (charge<0 || charge>proof.balance() || charge!=(next.phase()==LunchLedger.Phase.PAYING ? RestaurantCounter.PRICE : 0))
+        long charge=next.gross()-lunches.gross();
+        if (charge<0 || charge>proof.balance() || charge!=(next.phase()==LunchLedger.Phase.PAYING ? next.receipts().getLast().charge() : 0))
             throw new IllegalStateException("Проверьте сумму покупки");
         // Spend the unspent part of earned fees first. Future surveys cannot refinance an old meal.
         return new MunicipalWallet(proof.wages(),surveys,surveySpent+Math.min(charge,surveys-surveySpent),next);

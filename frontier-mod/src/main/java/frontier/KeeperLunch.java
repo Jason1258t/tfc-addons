@@ -86,8 +86,8 @@ public final class KeeperLunch {
             for (var r:book.receipts()) if (r.id().equals(id)) {
                 if (!actor.getUUID().equals(a.employer())) throw new IllegalArgumentException("Чужая квитанция");
                 var phase=r==book.receipts().getLast() ? book.phase() : Phase.DONE;
-                return new View(a.npc(),r.meal(),id,phase.name(),a.paid(),a.balance(),
-                        phase==Phase.EATEN || phase==Phase.DONE);
+                return new View(a.npc(),r.meal(),id,r.spoiled()?"SPOILED":phase.name(),a.paid(),a.balance(),
+                        !r.spoiled() && (phase==Phase.EATEN || phase==Phase.DONE));
             }
         }
         return null;
@@ -115,7 +115,7 @@ public final class KeeperLunch {
         return seats!=null && seats.keeper();
     }
 
-    private static Diner owned(ServerPlayer owner,UUID worker) {
+    static Diner owned(ServerPlayer owner,UUID worker) {
         var level=owner.serverLevel();
         if (!level.getServer().isSameThread() || owner.isSpectator() || !owner.isAlive() || !owner.mayBuild())
             throw new IllegalArgumentException("Нужен владелец");
@@ -131,8 +131,12 @@ public final class KeeperLunch {
     }
 
     static boolean eligible(ServerLevel level,Town town,UUID worker) {
+        return eligible(level,town,worker,false);
+    }
+
+    static boolean eligible(ServerLevel level,Town town,UUID worker,boolean replacement) {
         var a=town.privateAccounts.get(worker);
-        return a!=null && a.available() && a.balance()>=Supper.EACH && !a.lunches().pending()
+        return a!=null && a.available() && (replacement || a.balance()>=Supper.EACH) && !a.lunches().pending()
                 && a.employer().equals(town.owner()) && a.person().equals(town.residence(worker))
                 && !SettlementPayroll.get(level).used(worker) && !CourierJob.pending(level,worker);
     }
@@ -255,12 +259,12 @@ public final class KeeperLunch {
     private static void buy(ServerLevel level,Diner a,Receipt r,Restaurant.Counter sale) {
         requirePayment(a.lunches(),r,window(level));
         var counter=sale.till();
-        if (a.balance()<r.price() || r.price()!=counter.menu().price() || counter.menu().available()<1)
+        if (a.balance()<r.charge() || r.price()!=counter.menu().price() || counter.menu().available()<1)
             throw new IllegalArgumentException("Нет денег или порций");
         SettlementJournal.get(level).requireMealPayment(sale.store().getPersistentData().getCompound(RestaurantCounter.KEY));
         var bag=new SimpleContainer(36);
         var spur=BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("numismatics:spur")).orElseThrow();
-        bag.setItem(0,new ItemStack(spur,r.price()));
+        if (r.charge()>0) bag.setItem(0,new ItemStack(spur,r.charge()));
         var customer=new FarmStore.Port(bag,new CompoundTag(),()->{});
         var result=Restaurant.payWorker(level,counter,customer,a.npc(),r.id(),
                 ()->phase(a,Phase.PAYING,new CompoundTag()));
@@ -270,18 +274,60 @@ public final class KeeperLunch {
         phase(a,Phase.PAID,(CompoundTag)dish.save(level.registryAccess()));
     }
 
-    private static void eat(ServerLevel level,Diner a,Receipt r,Mob mob) {
+    private static void eat(ServerLevel level,Diner a,Receipt r,CourierAccess access,Restaurant.Counter sale) {
+        var mob=access.mob();
         if (mob.isUsingItem()) return;
         var hand=InteractionHand.MAIN_HAND;
-        if (a.lunches().phase()==Phase.PAID) {
-            if (!mob.getMainHandItem().isEmpty()) return;
-            var dish=ItemStack.parse(level.registryAccess(),a.lunches().cargo()).orElseThrow(()->new IllegalStateException("Нет порции"));
-            if (!tagged(dish,r.id()) || !KitchenTfc.fresh(dish)) throw new IllegalStateException("Проверьте порцию");
+        boolean packed=a.lunches().phase()==Phase.PAID;
+        if (packed && !mob.getMainHandItem().isEmpty()) return;
+        var dish=packed ? ItemStack.parse(level.registryAccess(),a.lunches().cargo())
+                .orElseThrow(()->new IllegalStateException("Нет порции")) : mob.getMainHandItem();
+        if (!tagged(dish,r.id())) throw new IllegalStateException("Проверьте порцию");
+        boolean spoiled=KitchenTfc.rottenSoup(KitchenReadiness.detached(level,dish));
+        var counter=sale.till();
+        int i=counter.verifyServing(a.npc(),r.id(),dish,item->KitchenReadiness.detached(level,item),
+                KitchenTfc::rottenSoup,spoiled);
+        if (spoiled) {
+            var walk=a.town().lunchWalks.computeIfAbsent(a.npc(),k->new CourierWalk());
+            var target=sale.binding().store();
+            var front=target.relative(sale.store().getBlockState().getValue(ChestBlock.FACING));
+            if (!walk.arrived(level,access,target,front)) return;
+            stop(a.town(),a.npc());
+            counter.inspect(item->KitchenReadiness.detached(level,item));
+            var previous=MealClaims.till(sale.store());
+            var till=previous==null ? UUID.randomUUID() : previous;
+            var returned=a.lunches().spoiled(till,i);
+            counter.returnSpoiled(a.npc(),r.id(),i,till,dish,()->{
+                if (!packed) mob.setItemInHand(hand,ItemStack.EMPTY);
+                a.replace(returned);
+            });
+            return;
+        }
+        if (!KitchenTfc.fresh(dish)) throw new IllegalStateException("Не подтверждена свежесть блюда");
+        if (packed) {
             phase(a,Phase.EATING,new CompoundTag());
             mob.setItemInHand(hand,dish);
         }
-        var current=mob.getMainHandItem();
-        if (tagged(current,r.id()) && KitchenTfc.fresh(current)) mob.startUsingItem(hand);
+        mob.startUsingItem(hand);
+    }
+
+    // In this NeoForge build cancelling alone returns -1 to updateUsingItem, which
+    // can still run completeUsingItem. Clear the use state, retaining the actual item.
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void beforeBite(LivingEntityUseItemEvent.Tick event) {
+        if (!(event.getEntity() instanceof Mob mob) || !(mob.level() instanceof ServerLevel level)
+                || !KitchenTfc.is(event.getItem(),KitchenTfc.SOUP)) return;
+        var data=event.getItem().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        if (!data.hasUUID(RestaurantCounter.BILL)) return;
+        var t=SettlementRoster.get(level).townOf(mob.getUUID());
+        if (t==null) return;
+        var account=t.privateAccounts.get(mob.getUUID());
+        var book=account==null ? SettlementPayroll.get(level).wallet(mob.getUUID()).lunches() : account.lunches();
+        if (book.phase()!=Phase.EATING || !tagged(event.getItem(),book.receipts().getLast().id())) return;
+        if (!KitchenTfc.fresh(KitchenReadiness.detached(level,event.getItem()))) {
+            mob.stopUsingItem();
+            event.setCanceled(true);
+        }
     }
 
     /** TFC's ForgeEventHandler.onItemUseFinish replaces exhausted soup with the actual ceramic bowl. */
@@ -296,7 +342,8 @@ public final class KeeperLunch {
         Diner a=privateAccount!=null ? keeper(level,t,privateAccount) : MunicipalLunch.active(level,t,mob.getUUID());
         if (a==null || a.lunches().phase()!=Phase.EATING || !tagged(event.getItem(),a.lunches().receipts().getLast().id())) return;
         try {
-            phase(a,Phase.EATEN,new CompoundTag());
+            if (KitchenTfc.fresh(KitchenReadiness.detached(level,event.getItem())))
+                phase(a,Phase.EATEN,new CompoundTag());
         } catch (IllegalStateException|IllegalArgumentException held) {
             // The real bowl is still delivered by TFC. Never fabricate another dish on a split save.
             org.slf4j.LoggerFactory.getLogger(KeeperLunch.class).warn("Lunch held for {}",a.npc(),held);
@@ -358,11 +405,12 @@ public final class KeeperLunch {
             var front=target.relative(counter.store().getBlockState().getValue(ChestBlock.FACING));
             if (!walk.arrived(level,access,target,front)) return;
             stop(t,a.npc());
+            MealClaims.checkIssue(owner,a,r,counter);
             buy(level,a,r,counter);
             return;
         }
         if (!counter.till().outstanding(r.id(),a.npc())) return;
-        if (book.phase()==Phase.PAID || book.phase()==Phase.EATING) eat(level,a,r,mob);
+        if (book.phase()==Phase.PAID || book.phase()==Phase.EATING) eat(level,a,r,access,counter);
         else if (book.phase()==Phase.EATEN) {
             var walk=t.lunchWalks.computeIfAbsent(a.npc(),k->new CourierWalk());
             if (!walk.arrived(level,access,target)) return;

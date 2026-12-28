@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /** A single reservation, never a shared wallet. Only the authenticated diner can replace its own ledger. */
 record WorkerMeal(UUID meal,UUID receipt,String phase) {
-    private static long bookingWindow(ServerLevel level) {
+    static long bookingWindow(ServerLevel level) {
         var phase=ResidentRoutinePolicy.get().phase(level.getDayTime());
         if (phase.activity()!=ResidentRoutinePolicy.Activity.FOOD && phase.activity()!=ResidentRoutinePolicy.Activity.WORK)
             throw new IllegalArgumentException("Оформите заказ в рабочее время или в перерыв на еду");
@@ -53,7 +53,7 @@ record WorkerMeal(UUID meal,UUID receipt,String phase) {
         else {
             var book=guest.lunches();
             var step=r==book.receipts().getLast() ? book.phase() : Phase.DONE;
-            phase=step==Phase.WALKING ? waiting(owner,guest,r) : step.name();
+            phase=r.spoiled()?"SPOILED":step==Phase.WALKING ? waiting(owner,guest,r) : step.name();
         }
         return new WorkerMeal(b.order(),job.first(),phase);
     }
@@ -94,6 +94,11 @@ record WorkerMeal(UUID meal,UUID receipt,String phase) {
 
     static WorkerMeal place(ServerPlayer owner,Diner guest,BlockPos core,UUID order,UUID cook,
                               BlockPos store,int price,boolean autonomous) {
+        return place(owner,guest,core,order,cook,store,price,autonomous,null);
+    }
+
+    static WorkerMeal place(ServerPlayer owner,Diner guest,BlockPos core,UUID order,UUID cook,
+                            BlockPos store,int price,boolean autonomous,UUID replacementFor) {
         var worker=guest.npc();
         var level=owner.serverLevel();
         if (price!=RestaurantCounter.PRICE || !BlockPos.of(guest.town().core()).equals(core))
@@ -102,7 +107,8 @@ record WorkerMeal(UUID meal,UUID receipt,String phase) {
         UUID id;
         if (known) {
             var b=binding(owner,guest,order);
-            if (!b.cook().equals(cook) || !b.store().equals(store))
+            if (!b.cook().equals(cook) || !b.store().equals(store)
+                    || !java.util.Objects.equals(replacementFor,b.reservation().replacementFor()))
                 throw new IllegalArgumentException("Проверьте повара и адрес заказа");
             var job=Supper.status(owner,order);
             if (ticket(guest,order)!=null || cancelled(job) || job.sold()!=0) return state(owner,guest,b);
@@ -116,12 +122,15 @@ record WorkerMeal(UUID meal,UUID receipt,String phase) {
         if (KeeperLunch.find(owner,id)!=null || SettlementPayroll.get(level).claimed(id))
             throw new IllegalArgumentException("Номер покупки занят");
         SettlementJournal.get(level).requireMealBooking();
-        var next=guest.lunches().begin(id,order,bookingWindow(level),price,guest.balance(),true);
+        var next=guest.lunches().begin(id,order,bookingWindow(level),price,guest.balance(),true,replacementFor);
         if (!level.hasChunkAt(store) || !(level.getBlockEntity(store) instanceof ChestBlockEntity chest))
             throw new IllegalArgumentException("Прилавок недоступен");
         guest.access(owner,guest.town().id(),store,chest);
         if (!known) {
-            if (guest.privatePayer()) {
+            if (replacementFor!=null) {
+                var seats=new Supper.Reservation(new Supper.Ticket(worker,id),null,price,true,guest.privatePayer(),replacementFor);
+                KitchenJob.chosen(owner,core,order,cook,store,seats);
+            } else if (guest.privatePayer()) {
                 if (!autonomous) throw new IllegalArgumentException("Частный кладовщик выбирает обед сам");
                 Supper.forKeeper(owner,core,order,cook,store,worker,id);
             } else Supper.forWorker(owner,core,order,cook,store,worker,id,price,autonomous);

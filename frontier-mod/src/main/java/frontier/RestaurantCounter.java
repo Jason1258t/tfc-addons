@@ -326,6 +326,60 @@ final class RestaurantCounter {
         return i>=0 && !plates.getCompound(i).getBoolean("Returned");
     }
 
+    /** The paid plate and its entire original TFC payload must agree, not just BILL. */
+    int verifyServing(UUID buyer,UUID id,ItemStack dish,Function<ItemStack,ItemStack> detach,
+                      Predicate<ItemStack> rotten,boolean expired) {
+        int i=prior(id,buyer);
+        if (i<0 || !outstanding(id,buyer) || dish.getCount()!=1)
+            throw new IllegalStateException("Нет выданной порции");
+        var expected=ItemStack.parse(lookup,plates.getCompound(i).getCompound("Expected").copy()).orElseThrow(
+                ()->new IllegalStateException("Нет эталона порции"));
+        var actual=detach.apply(dish);
+        label(expected,id);
+        if (expected.getCount()!=1 || rotten.test(expected)!=expired || rotten.test(actual)!=expired
+                || !ItemStack.matches(expected,actual) || !expected.save(lookup).equals(actual.save(lookup)))
+            throw new IllegalStateException("Сверьте состав, свежесть и чек выданной порции");
+        return i;
+    }
+
+    private void label(ItemStack dish,UUID id) {
+        CustomData.update(DataComponents.CUSTOM_DATA,dish,tag->{
+            if (reservation!=null) tag.remove(PORTION);
+            tag.putUUID(BILL,id);
+        });
+    }
+
+    /** The actual spoiled meal, including the TFC bowl, goes back as one item. */
+    void returnSpoiled(UUID buyer,UUID id,int i,UUID till,ItemStack dish,Runnable release) {
+        if (tray!=pantry.data().get(KEY) || !tray.getBoolean("Open") || tray.contains("Pending")
+                || prior(id,buyer)!=i || !outstanding(id,buyer) || pantry.data().contains(MealClaims.proof(id)))
+            throw new IllegalStateException("Нет подлежащей возврату порции");
+        int slot=0;
+        var store=pantry.container();
+        while (slot<store.getContainerSize() && (!store.getItem(slot).isEmpty() || !store.canPlaceItem(slot,dish))) slot++;
+        if (slot>=store.getContainerSize()) throw new IllegalArgumentException("Освободите место для испорченной порции");
+        verify(journal.resolve(meal+"-"+i+".sale"),buyer+" "+id);
+        verify(journal.resolve(meal+"-"+i+".return"),null);
+        claim(journal,meal,i,buyer,id,".spoiled-"+till);
+        claim(journal,meal,i,buyer,id,".return");
+        tray.putUUID("Pending",id);
+        pantry.dirty().run();
+        release.run();
+        store.setItem(slot,dish);
+        pantry.data().putUUID(MealClaims.TILL,till);
+        pantry.data().putUUID(MealClaims.proof(id),meal);
+        plates.getCompound(i).putBoolean("Returned",true);
+        tray.remove("Pending");
+        pantry.dirty().run();
+    }
+
+    static void verifiedReturn(Path journal,UUID meal,int i,UUID buyer,UUID id,UUID till) {
+        String signature=buyer+" "+id;
+        verify(journal.resolve(meal+"-"+i+".sale"),signature);
+        verify(journal.resolve(meal+"-"+i+".return"),signature);
+        verify(journal.resolve(meal+"-"+i+".spoiled-"+till),signature);
+    }
+
     String transact(Port customer, UUID buyer, UUID id, boolean returning, Runnable checkpoint) {
         if (tray!=pantry.data().get(KEY) || !tray.getBoolean("Open") || tray.contains("Pending")
                 || customer.container()==pantry.container()
@@ -352,11 +406,8 @@ final class RestaurantCounter {
                 till.put(bag.takeGoods(first(bag,bowl),1),0,n);
             } else {
                 var dish=till.takeGoods(slot(i),1);
-                CustomData.update(DataComponents.CUSTOM_DATA,dish,tag->{
-                    if (reservation!=null) tag.remove(PORTION);
-                    tag.putUUID(BILL,id);
-                });
-                bag.pay(0,till,0,PRICE,true);
+                label(dish,id);
+                if (reservation==null || reservation.replacementFor()==null) bag.pay(0,till,0,PRICE,true);
                 bag.put(dish,0,36);
             }
         } catch (FarmMarket.Refusal refused) {

@@ -11,8 +11,11 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /** Municipal workers spend their own paid wages and earned field fees at the local counter. */
 public final class MunicipalLunch {
-    public record Wallet(long wages,long owed,long surveys,long wageSpent,long surveySpent) {
-        public long balance() { return wages+surveys-wageSpent-surveySpent; }
+    public record Wallet(long wages,long owed,long surveys,long wageSpent,long surveySpent,long refunds) {
+        public Wallet(long wages,long owed,long surveys,long wageSpent,long surveySpent) {
+            this(wages,owed,surveys,wageSpent,surveySpent,0);
+        }
+        public long balance() { return wages+surveys-wageSpent-surveySpent+refunds; }
     }
     public record View(UUID worker,UUID meal,UUID receipt,String phase,Wallet wallet) {}
     private MunicipalLunch() {}
@@ -24,6 +27,8 @@ public final class MunicipalLunch {
     static KeeperLunch.Diner active(ServerLevel level,Town town,UUID worker) {
         return pending(level,worker) ? new Guest(level,town,worker) : null;
     }
+
+    static KeeperLunch.Diner diner(ServerPlayer owner,UUID worker) { return owned(owner,worker); }
 
     private static Guest owned(ServerPlayer owner,UUID worker) {
         var level=owner.serverLevel();
@@ -52,7 +57,7 @@ public final class MunicipalLunch {
         for (var r:book.receipts()) if (r.id().equals(receipt)) {
             if (r.reserved() || !r.meal().equals(meal)) throw new IllegalArgumentException("Другой заказ");
             var phase=r==book.receipts().getLast() ? book.phase() : Phase.DONE;
-            return new View(worker,meal,receipt,phase.name(),guest.view());
+            return new View(worker,meal,receipt,r.spoiled()?"SPOILED":phase.name(),guest.view());
         }
         if (KeeperLunch.find(owner,receipt)!=null || guest.payroll.claimed(receipt))
             throw new IllegalArgumentException("Номер покупки занят");
