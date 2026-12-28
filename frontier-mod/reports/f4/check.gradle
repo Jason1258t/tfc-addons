@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f4/classes')
+        tasks.register('compileFarmPlanChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f4/FarmPlanChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        def state = layout.buildDirectory.file('f4/' + UUID.randomUUID() + '.nbt').get().asFile
+        ['farmPlanSave','farmPlanChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileFarmPlanChecks')
+                if (name == 'farmPlanChecks') dependsOn tasks.named('farmPlanSave')
+                maxHeapSize = "384m"
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.FarmPlanChecks'
+                args(name, state.absolutePath)
+            }
+        }
+    }
+}
