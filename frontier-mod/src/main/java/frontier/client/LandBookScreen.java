@@ -92,6 +92,12 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         return editing() && view.hasUUID("Focus") && view.getUUID("Focus").equals(selection.getUUID("Finding"))
                 && view.getLong("FocusVersion")==selection.getLong("Version") && view.getLong("Center")==center.asLong();
     }
+    void submitWarehouse(CompoundTag card) {
+        if (waiting || tab!=3 || selection!=menu.landPage() || card!=selection.getCompound("Warehouse")
+                || a==null || a.asLong()!=card.getLong("Corner") || !card.hasUUID("Id")
+                || card.getLong("Signature")==0 || card.getBoolean("Signed") && !card.getBoolean("Ready")) return;
+        request(card.getBoolean("Signed")?ACCEPT_CANOPY:PERMIT_CANOPY);
+    }
     private void request(Action action) {
         if (waiting) return;
         if (action==READ && tab==3 && selection.contains("Warehouse")) resetSelection();
@@ -107,6 +113,12 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             choice=facing;
             version=selection.contains("Issue")?selection.getInt("Issue")+1L:0;
             if (action==WITHDRAW) id=selection.getUUID("Booking");
+        }
+        if (action==PERMIT_CANOPY || action==ACCEPT_CANOPY) {
+            var card=selection.getCompound("Warehouse");
+            choice=facing;
+            id=card.getUUID("Id");
+            version=card.getLong("Signature");
         }
         if (action==REVISE) id=selection.getUUID("Finding");
         if (action==WALLET) id=worker().getUUID("Id");
