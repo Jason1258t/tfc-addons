@@ -30,6 +30,54 @@ public final class Territory extends SettlementData {
     private final Map<Long,UUID> occupied=new HashMap<>();
     private final Map<UUID,UUID> orders=new HashMap<>();
     private final ServerLevel level;
+    private static final int MAX_SURVEYS=4096;
+    private final Map<UUID,SurveyOrder> surveys=new LinkedHashMap<>();
+    private final Map<UUID,SurveyOrder> activeSurveys=new LinkedHashMap<>();
+
+    SurveyOrder survey(UUID id) { mutable(); return surveys.get(id); }
+    Collection<SurveyOrder> history() { mutable(); return surveys.values(); }
+    Collection<SurveyOrder> outstanding() { mutable(); return activeSurveys.values(); }
+    boolean holds(UUID town) { mutable(); return activeSurveys.containsKey(town); }
+    void book(SurveyOrder job,int limit) {
+        mutable();
+        require(surveys.size()<MAX_SURVEYS && !surveys.containsKey(job.id),"Номер освоения уже использован или книга заполнена");
+        require(bounded(job.town),"Неизвестная территория");
+        if (job.live()) {
+            require(previewExpand(job.town,job.low,job.high,limit)-area(job.town)==job.area,"Площадь проекта изменилась");
+        }
+        if (job.live() || job.kit) {
+            require(!holds(job.town) && activeSurveys.values().stream().noneMatch(o->o.worker.equals(job.worker)),
+                    "У поселения или землемера есть незавершённое освоение");
+            activeSurveys.put(job.town,job);
+        }
+        surveys.put(job.id,job);
+        changed();
+    }
+    void updated(SurveyOrder job) {
+        require(survey(job.id)==job,"Неизвестная заявка");
+        if (!job.live() && !job.kit) activeSurveys.remove(job.town,job);
+        changed();
+    }
+    private void checkSurvey(UUID town,Region region,UUID approving) {
+        for (var order:activeSurveys.values()) {
+            if (!order.live() || order.id.equals(approving)) continue;
+            require(!new Region(order.low,order.high).overlaps(region),"Бронь площади другого проекта");
+            require(!order.town.equals(town),"Дождитесь завершения предыдущего обследования");
+        }
+    }
+
+    void expand(UUID town,BlockPos first,BlockPos last,int limit,UUID approving) {
+        var order=survey(approving);
+        require(order!=null && order.phase==SurveyOrder.Phase.READY && order.town.equals(town)
+                && order.low.equals(first) && order.high.equals(last),"Нужна проверенная заявка");
+        Region r=new Region(first,last);
+        checkSurvey(town,r,approving);
+        require(extendedArea(town,r,limit)-area(town)==order.area,"Изменилась площадь");
+        addRegion(town,r,limit);
+        order.phase=SurveyOrder.Phase.APPROVED;
+        order.status="Граница утверждена";
+        updated(order);
+    }
 
     public enum Kind {
         FIELD("поле"), WATER("водозабор"), STORAGE("склад"), ROAD("дорога"),
@@ -112,15 +160,19 @@ public final class Territory extends SettlementData {
 
     public void found(UUID town,BlockPos first,BlockPos last) {
         require(!bounded(town),"Первая граница уже утверждена");
+        checkSurvey(town,new Region(first,last),null);
         addRegion(town,new Region(first,last),FIRST_LIMIT);
     }
     public int previewExpand(UUID town,BlockPos first,BlockPos last,int limit) {
         require(bounded(town),"Сначала утвердите первую границу");
+        checkSurvey(town,new Region(first,last),null);
         return extendedArea(town,new Region(first,last),limit);
     }
     /** Called only after the external survey, consent and financing checks have passed. */
     public void expand(UUID town,BlockPos first,BlockPos last,int limit) {
         require(bounded(town),"Сначала утвердите первую границу");
+        require(level==null,"Нужен оплаченный выезд землемера");
+        checkSurvey(town,new Region(first,last),null);
         addRegion(town,new Region(first,last),limit);
     }
     public void expand(UUID town,BlockPos first,BlockPos last) {
@@ -321,6 +373,10 @@ public final class Territory extends SettlementData {
             }
             objects.add(tag);
         }
+        var projects=new ListTag();
+        for (var order:surveys.values()) projects.add(order.save());
+        root.put("Expeditions",projects);
+        root.putInt("ExpeditionFormat",1);
         root.put("Regions",regions);
         root.put("Parcels",objects);
         return root;
@@ -354,6 +410,11 @@ public final class Territory extends SettlementData {
                 for (var pos:p.cells)
                     require(data.inside(p.town,pos) && data.at(pos)==null,"Конфликт сохранённых земель");
                 data.insert(p);
+            }
+            if (root.contains("ExpeditionFormat") || root.contains("Expeditions")) {
+                require(root.contains("ExpeditionFormat",Tag.TAG_INT) && root.getInt("ExpeditionFormat")==1,
+                        "Неподдерживаемая версия проектов освоения");
+                for (var raw:rows(root,"Expeditions",MAX_SURVEYS)) data.book(SurveyOrder.load((CompoundTag)raw),MAX_AREA);
             }
             data.setDirty(false);
         } catch (RuntimeException bad) { data.quarantine(root,bad); }
