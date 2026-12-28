@@ -70,7 +70,7 @@ public final class Restaurant {
         var till=till(level,b,a.store());
         if (b.reservation()!=null) {
             till.inspect(item->KitchenReadiness.detached(level,item));
-            if (till.soldMask()!=KitchenJob.issued(level,meal))
+            if (till.soldMask()!=KitchenJob.issued(level,meal) || till.discardedMask()!=KitchenJob.discarded(level,meal))
                 throw new IllegalStateException("Сверьте заказ и кассу");
         }
         return new Counter(b,a.store(),till);

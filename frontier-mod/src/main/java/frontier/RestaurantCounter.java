@@ -22,6 +22,7 @@ final class RestaurantCounter {
     static final String KEY="FrontierKitchenTray";
     static final String BILL="FrontierMeal";
     static final int PRICE=6;
+    private static final String PORTION="FrontierKitchenPortion";
     private final UUID meal;
     private final Port pantry;
     private final CompoundTag tray;
@@ -31,6 +32,13 @@ final class RestaurantCounter {
     private final Predicate<ItemStack> fresh, bowl;
     private final Path journal;
     private final Supper.Reservation reservation;
+
+    static void identify(ItemStack serving,Supper.Ticket ticket) {
+        CustomData.update(DataComponents.CUSTOM_DATA,serving,n->{
+            if (n.contains(PORTION) || n.contains(BILL)) throw new IllegalStateException("У блюда уже есть квитанция");
+            n.putUUID(PORTION,ticket.receipt());
+        });
+    }
 
     static void prepare(CompoundTag data, UUID meal, ListTag changes) {
         prepare(data,meal,changes,null);
@@ -85,6 +93,9 @@ final class RestaurantCounter {
                     || row.contains("Receipt")!=row.hasUUID("Receipt") || row.hasUUID("Receipt")!=row.hasUUID("Buyer")
                     || row.contains("Returned") && !row.hasUUID("Buyer"))
                 throw new IllegalStateException("Неверная квитанция прилавка");
+            if (row.contains("Discarded") && (reservation==null || row.hasUUID("Receipt") || !row.hasUUID("Discarded")
+                    || !reservation.at(i).receipt().equals(row.getUUID("Discarded"))))
+                throw new IllegalStateException("Проверьте списание порции");
             if (reservation!=null && row.hasUUID("Receipt")
                     && reservation.index(row.getUUID("Buyer"),row.getUUID("Receipt"))!=i)
                 throw new IllegalStateException("Перепутаны квитанции порций");
@@ -93,6 +104,10 @@ final class RestaurantCounter {
 
     int soldMask() {
         return (plates.getCompound(0).hasUUID("Receipt") ? 1 : 0) | (plates.getCompound(1).hasUUID("Receipt") ? 2 : 0);
+    }
+
+    int discardedMask() {
+        return (plates.getCompound(0).hasUUID("Discarded") ? 1 : 0) | (plates.getCompound(1).hasUUID("Discarded") ? 2 : 0);
     }
 
     private int slot(int i) {
@@ -105,7 +120,7 @@ final class RestaurantCounter {
 
     private boolean available(int i) {
         var plate=plates.getCompound(i);
-        if (plate.hasUUID("Receipt")) return false;
+        if (plate.hasUUID("Receipt") || plate.hasUUID("Discarded")) return false;
         var item=pantry.container().getItem(slot(i));
         return item.getCount()==1 && plate.get("Expected").equals(item.save(lookup)) && fresh.test(item);
     }
@@ -155,7 +170,12 @@ final class RestaurantCounter {
             }
             verify(journal.resolve(meal+"-"+i+".sale"),signature);
             verify(journal.resolve(meal+"-"+i+".return"),back ? signature : null);
-            if (!paid) {
+            boolean discarded=plate.hasUUID("Discarded");
+            if (reservation!=null) {
+                var ticket=reservation.at(i);
+                verify(journal.resolve(meal+"-"+i+".discard"),discarded ? ticket.buyer()+" "+ticket.receipt() : null);
+            }
+            if (!paid && !discarded) {
                 var item=pantry.container().getItem(slot(i));
                 if (item.getCount()!=1) continue;
                 var copy=detach.apply(item);
@@ -165,11 +185,45 @@ final class RestaurantCounter {
         return new Restaurant.Menu(stock,PRICE,sold,returned);
     }
 
-    static void confirmed(Path folder,UUID order,Supper.Reservation seats) {
+    static void confirmed(Path folder,UUID order,Supper.Reservation seats,int sales,int waste) {
+        if ((sales|waste)!=3 || (sales&waste)!=0) throw new IllegalStateException("Проверьте прежнюю выдачу");
         for (int i=0;i<2;i++) {
             var ticket=seats.at(i);
-            verify(folder.resolve(order+"-"+i+".sale"),ticket.buyer()+" "+ticket.receipt());
+            String signature=ticket.buyer()+" "+ticket.receipt();
+            boolean paid=(sales&(1<<i))!=0;
+            verify(folder.resolve(order+"-"+i+".sale"),paid ? signature : null);
+            verify(folder.resolve(order+"-"+i+".discard"),paid ? null : signature);
         }
+    }
+
+    boolean discardable(int index,Function<ItemStack,ItemStack> detach,Predicate<ItemStack> rotten) {
+        if (reservation==null || index<0 || index>1) return false;
+        var plate=plates.getCompound(index);
+        if (plate.hasUUID("Receipt") || plate.hasUUID("Discarded")) return false;
+        var stack=pantry.container().getItem(slot(index));
+        if (stack.getCount()!=1) return false;
+        var actual=detach.apply(stack);
+        var tag=actual.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        if (!tag.hasUUID(PORTION) || !reservation.at(index).receipt().equals(tag.getUUID(PORTION)) || tag.contains(BILL))
+            return false;
+        var expected=ItemStack.parse(lookup,plate.getCompound("Expected").copy()).orElse(ItemStack.EMPTY);
+        // TFC can canonicalize naturally expired dates to -4. Apply the same API to both detached
+        // images and compare all components, including the ticket. A premature forced rot is not proof.
+        return expected.getCount()==1 && rotten.test(expected) && rotten.test(actual)
+                && ItemStack.matches(expected,actual) && expected.save(lookup).equals(actual.save(lookup));
+    }
+
+    String discard(int index,Function<ItemStack,ItemStack> detach,Predicate<ItemStack> rotten) {
+        if (reservation==null) throw new IllegalArgumentException("Это не заказ на двоих");
+        var ticket=reservation.at(index);
+        inspect(detach);
+        var plate=plates.getCompound(index);
+        if (plate.hasUUID("Discarded")) return "REPLAY";
+        if (!discardable(index,detach,rotten)) throw new IllegalArgumentException("Не подтверждена порча заказанной порции");
+        claim(journal,meal,index,ticket.buyer(),ticket.receipt(),".discard");
+        plate.putUUID("Discarded",ticket.receipt());
+        pantry.dirty().run();
+        return "OK";
     }
 
     private static void verify(Path file,String signature) {
@@ -243,7 +297,10 @@ final class RestaurantCounter {
                 till.put(bag.takeGoods(first(bag,bowl),1),0,n);
             } else {
                 var dish=till.takeGoods(slot(i),1);
-                CustomData.update(DataComponents.CUSTOM_DATA,dish,tag->tag.putUUID(BILL,id));
+                CustomData.update(DataComponents.CUSTOM_DATA,dish,tag->{
+                    if (reservation!=null) tag.remove(PORTION);
+                    tag.putUUID(BILL,id);
+                });
                 bag.pay(0,till,0,PRICE,true);
                 bag.put(dish,0,36);
             }
@@ -255,7 +312,7 @@ final class RestaurantCounter {
         var b=bag.changes(customer.container(),lookup);
         var plate=plates.getCompound(i);
         // Durable fence per physical serving and operation. Never retry a split player/chunk save.
-        claim(journal,meal,i,buyer,id,returning);
+        claim(journal,meal,i,buyer,id,returning ? ".return" : ".sale");
         checkpoint.run();
         tray.putUUID("Pending",id);
         pantry.dirty().run();
@@ -278,10 +335,10 @@ final class RestaurantCounter {
         return "OK";
     }
 
-    private static void claim(Path folder, UUID meal, int index, UUID buyer, UUID id, boolean returning) {
+    private static void claim(Path folder, UUID meal, int index, UUID buyer, UUID id, String action) {
         try {
             Files.createDirectories(folder);
-            String filename=meal+"-"+index+(returning ? ".return" : ".sale");
+            String filename=meal+"-"+index+action;
             Files.writeString(folder.resolve(filename),buyer+" "+id,StandardOpenOption.CREATE_NEW,
                     StandardOpenOption.WRITE,StandardOpenOption.SYNC);
         } catch (IOException failure) {

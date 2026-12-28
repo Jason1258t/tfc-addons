@@ -89,14 +89,14 @@ public final class KitchenReadiness {
             if (!order.store().equals(store) || !order.cook().equals(cook) || !order.vacancy().equals(role.id())
                     || !order.pot().equals(b.pot())) continue;
             int mask=KitchenJob.issued(level,order.order());
+            int waste=KitchenJob.discarded(level,order.order());
             if (KitchenJob.superseded(level,order)) {
-                if (mask!=3) throw new IllegalStateException("Проверьте прежнюю выдачу");
-                RestaurantCounter.confirmed(Restaurant.journal(level),order.order(),order.reservation());
+                RestaurantCounter.confirmed(Restaurant.journal(level),order.order(),order.reservation(),mask,waste);
             } else {
                 if (!KitchenJob.witnessed(level,order,a)) throw new IllegalStateException("Проверка прилавка");
                 var till=Restaurant.till(level,order,a.store());
                 till.inspect(item->detached(level,item));
-                if (mask!=till.soldMask()) throw new IllegalStateException("Сверьте выдачу");
+                if (mask!=till.soldMask() || waste!=till.discardedMask()) throw new IllegalStateException("Сверьте выдачу");
             }
             if (mask==0) continue;
             meal=order.order();

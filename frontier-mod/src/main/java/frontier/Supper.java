@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 /** One explicit two-serving order. Each ticket pays for one actual TFC bowl on collection. */
 public final class Supper {
     public static final int EACH=RestaurantCounter.PRICE, TOTAL=2*EACH;
-    public record View(UUID order,String phase,int prepared,int sold,UUID first,UUID second,String reason) {}
+    public record View(UUID order,String phase,int prepared,int sold,int discarded,UUID first,UUID second,String reason) {}
     record Ticket(UUID buyer,UUID receipt) {}
     record Reservation(Ticket first, Ticket second, int price) {
         Reservation {
@@ -66,7 +66,7 @@ public final class Supper {
         var b=KitchenJob.ordered(owner,order);
         var seats=b.reservation();
         return new View(order,job.phase(),job.served(),Integer.bitCount(KitchenJob.issued(owner.serverLevel(),order)),
-                seats.first().receipt(),seats.second().receipt(),job.reason());
+                Integer.bitCount(KitchenJob.discarded(owner.serverLevel(),order)),seats.first().receipt(),seats.second().receipt(),job.reason());
     }
 
     public static View cancel(ServerPlayer owner,UUID order) {
@@ -74,6 +74,27 @@ public final class Supper {
         KitchenJob.ordered(owner,order);
         KitchenJob.cancel(owner,order);
         return status(owner,order);
+    }
+
+    public static boolean discardable(ServerPlayer owner,UUID order,int portion) {
+        try {
+            player(owner);
+            var counter=Restaurant.counter(owner,order,true,true);
+            return counter.till().discardable(portion-1,s->KitchenReadiness.detached(owner.serverLevel(),s),KitchenTfc::rottenSoup);
+        } catch (IllegalArgumentException|IllegalStateException unavailable) {
+            return false;
+        }
+    }
+
+    public static String discard(ServerPlayer owner,UUID order,int portion) {
+        player(owner);
+        var level=owner.serverLevel();
+        var counter=Restaurant.counter(owner,order,true,true);
+        var till=counter.till();
+        int before=till.discardedMask();
+        var result=till.discard(portion-1,s->KitchenReadiness.detached(level,s),KitchenTfc::rottenSoup);
+        if ("OK".equals(result)) KitchenJob.recordDiscard(level,counter.binding(),before,till.discardedMask());
+        return result;
     }
 
     public static String collect(ServerPlayer buyer,UUID order,int portion,int price) {

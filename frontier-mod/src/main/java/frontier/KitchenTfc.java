@@ -47,6 +47,18 @@ final class KitchenTfc {
         }
     }
 
+    /** Call only on a detached stack. TFC sanitizes an expired creation date to -4 in place. */
+    static boolean rottenSoup(ItemStack stack) {
+        if (stack.getCount()!=1 || !is(stack,SOUP)) return false;
+        try {
+            var api=Class.forName(TFC+"component.food.FoodCapability");
+            var food=api.getMethod("get",ItemStack.class).invoke(null,stack);
+            return food!=null && (boolean)Class.forName(TFC+"component.food.IFood").getMethod("isRotten").invoke(food);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Не удалось подтвердить порчу TFC",e);
+        }
+    }
+
     static boolean ready(BlockEntity pot) {
         var inv = (IItemHandler) DairyTfc.read(pot,"getInventory");
         if (inv.getSlots()!=9 || lit(pot) || DairyTfc.read(pot,"getOutput")!=null) return false;

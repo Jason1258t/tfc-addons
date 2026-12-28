@@ -92,6 +92,7 @@ public final class SupperChecks {
         check(ready.deliver(c,data));
         var counter=till(c,file,SEATS,true);
         var original=c.saveCustomOnly(lookup).copy();
+        writeOff(file.resolveSibling(file.getFileName()+".waste"),original,ready.save(new CompoundTag(),lookup));
         var actor=diner(6);
         deny(()->till(c,file,null,true));
         deny(()->counter.transact(actor,OTHER,B,false));
@@ -116,6 +117,43 @@ public final class SupperChecks {
         System.out.println("K6 FIRST address=2 sold=1 till=6 reserved=1");
     }
 
+    static void writeOff(Path file,CompoundTag original,CompoundTag book) {
+        var c=chest();
+        c.loadCustomOnly(original.copy(),lookup);
+        var job=KitchenJob.load(book,lookup);
+        var counter=till(c,file,SEATS,true);
+        deny(()->counter.discard(0,ItemStack::copy,s->false));
+        var buyer=diner(6);
+        check(counter.transact(buyer,OWNER,B,false).equals("OK"));
+        job.recordSale(ACTIVE,0,2);
+        deny(()->counter.discard(1,ItemStack::copy,s->true));
+        var actual=c.getItem(0);
+        var different=actual.copy();
+        different.set(DataComponents.CUSTOM_NAME,Component.literal("substitution"));
+        c.setItem(0,different);
+        deny(()->counter.discard(0,ItemStack::copy,s->true));
+        c.setItem(0,actual);
+        check(counter.discard(0,ItemStack::copy,s->true).equals("OK") && c.getItem(0)==actual);
+        check(counter.discard(0,ItemStack::copy,s->true).equals("REPLAY"));
+        job.resolveTicket(ACTIVE,0,counter.discardedMask(),true);
+        deny(()->job.recordSale(ACTIVE,2,3));
+        deny(()->job.resolveTicket(ACTIVE,1,3,true));
+        deny(()->counter.transact(diner(6),OWNER,A,false));
+        check(counter.soldMask()==2 && counter.discardedMask()==1 && counter.menu().available()==0
+                && c.countItem(Items.EMERALD)==6 && c.countItem(Items.MUSHROOM_STEW)==1);
+        RestaurantCounter.confirmed(file.resolveSibling(file.getFileName()+".guard"),ORDER,SEATS,2,1);
+        var restored=KitchenJob.load(job.save(new CompoundTag(),lookup),lookup);
+        check(!restored.quarantined());
+        var invalid=job.save(new CompoundTag(),lookup);
+        invalid.getList("Orders",Tag.TAG_COMPOUND).getCompound(1).putInt("Discarded",3);
+        check(KitchenJob.load(invalid,lookup).quarantined());
+        restored.begin(LEGACY,c.getPersistentData());
+        check(c.getItem(0)==actual);
+        var stale=chest();
+        stale.loadCustomOnly(original.copy(),lookup);
+        deny(()->till(stale,file,SEATS,true).inspect(ItemStack::copy));
+    }
+
     static void resume(Path file) throws Exception {
         var root=NbtIo.readCompressed(file,NbtAccounter.unlimitedHeap());
         var c=chest();
@@ -137,7 +175,7 @@ public final class SupperChecks {
         check(actor.container().getItem(0).getHoverName().getString().equals("one")
                 && counter.transact(actor,OWNER,A,false).equals("REPLAY")
                 && c.countItem(Items.EMERALD)==12 && c.countItem(Items.MUSHROOM_STEW)==0 && counter.soldMask()==3);
-        RestaurantCounter.confirmed(file.resolveSibling(file.getFileName()+".guard"),ORDER,SEATS);
+        RestaurantCounter.confirmed(file.resolveSibling(file.getFileName()+".guard"),ORDER,SEATS,3,0);
         ready.begin(LEGACY,c.getPersistentData());
         var saved=ready.save(new CompoundTag(),lookup);
         check(!KitchenJob.load(saved,lookup).quarantined());
