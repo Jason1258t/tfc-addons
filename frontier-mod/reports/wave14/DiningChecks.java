@@ -64,6 +64,25 @@ public final class DiningChecks {
         test(ResidentDining.need(done,1,12)==Need.FED);
         test(ResidentDining.need(done,3,6)==Need.HUNGRY);
         test(ResidentDining.need(done,3,5)==Need.SHORT);
+        var m=new frontier.materials.Materials(java.util.List.of(
+                new frontier.materials.Materials.Group("wood","beam",java.util.List.of("frame"),"logs",java.util.List.of("tfc:wood/log/oak","tfc:wood/log/maple"),java.util.List.of()),
+                new frontier.materials.Materials.Group("wood","planks",java.util.List.of("roof"),"roof",java.util.List.of("tfc:wood/planks/oak","tfc:wood/planks/maple"),java.util.List.of()),
+                new frontier.materials.Materials.Group("wood","chest",java.util.List.of("storage"),"bins",java.util.List.of("tfc:wood/chest/oak","tfc:wood/chest/maple"),java.util.List.of())
+        ),(tag,id)->true);
+        var pack=java.util.Map.of("tfc:wood/log/maple",12,"tfc:wood/planks/maple",25,"tfc:wood/chest/maple",1);
+        var woods=java.util.List.of("oak","maple");
+        test(WarehouseCanopy.choose(woods,pack,"").equals("maple"));
+        test(WarehouseCanopy.choose(woods,pack,"tfc:wood/log/oak").equals("oak"));
+        refuse(()->WarehouseCanopy.choose(woods,pack,"tfc:wood/log/unknown"));
+        for (var dir:net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var plan=WarehouseCanopy.plan(m,STORE,dir,"maple",pack,java.util.Map.of());
+            test(plan.layout().size()==39 && plan.shortage(pack).equals(java.util.Map.of("tfc:wood/chest/maple",1)));
+            var cells=WarehousePlan.layout(STORE,dir).stream().map(WarehousePlan.Cell::pos).toList();
+            for (var placed:plan.layout()) {
+                var p=frontier.materials.BlockPalette.at(STORE,placed.cell().pos());
+                test(cells.contains(p) && !p.equals(WarehousePlan.at(STORE,dir,2,0,0)));
+            }
+        }
         var routine=ResidentRoutinePolicy.get();
         for (long tick:new long[]{0,999,1000,5499,5500,6499,24000,29499})
             test(routine.acceptsMeal(routine.phase(tick)));

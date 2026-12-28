@@ -134,6 +134,9 @@ final class SupperMenu {
         var core=BlockPos.of(town.core());
         var active=KitchenJob.activeOrder(owner,town.id(),store);
         var out=Component.literal("Овощной суп · "+Supper.EACH+" spur за порцию при получении");
+        int remaining=KitchenJob.remainingOrders(level);
+        if (remaining<100) out.append(remaining==0?"\nЖурнал кухни заполнен. Новые заказы недоступны."
+                :"\nВ журнале осталось мест для заказов · "+remaining);
         var registered=DiningRoom.registered(level,store);
         if (registered!=null && registered.town().equals(town.id())) {
             boolean open=DiningRoom.open(level,town.id(),registered.cook(),store);
@@ -190,8 +193,10 @@ final class SupperMenu {
                         +r.npc()+" "+coords(store)+" "+DiningRoom.revision(level)));
             String args=coords(core)+" "+UUID.randomUUID()+" "+r.npc()+" "+coords(store)+" ";
             out.append(click("Заказать одну за "+Supper.EACH+" spur","/frontier-supper single "+args+Supper.EACH));
-            if (KitchenReadiness.canPreparePair(owner,core,r.npc(),store))
+            var pair=KitchenReadiness.orders(owner,core,r.npc(),store,2);
+            if (pair.canPrepare() && pair.route())
                 out.append(click("На двоих за "+Supper.TOTAL+" spur","/frontier-supper order "+args+Supper.TOTAL));
+            else if (source==null) out.append("\nНа двоих · "+pair.reason());
             return out;
         }
         return out.append("\n"+(problem==null?"Наймите повара у котелка":problem));
