@@ -51,11 +51,11 @@ public final class TradePost {
         }
     }
 
-    private record Symbol(String id,Map<String,String> state) {}
+    record Symbol(String id,Map<String,String> state) {}
     private record Drawing(int revision,String[][] layers,Map<String,Symbol> blocks) {}
-    private record Cell(int x,int y,int z,String key,Set<BlockState> allowed) {}
+    record Cell(int x,int y,int z,String key,Set<BlockState> allowed) {}
     private static final Map<ServerLevel,Map<Direction,List<Cell>>> CACHE = new WeakHashMap<>();
-    @SubscribeEvent public static synchronized void tags(TagsUpdatedEvent event) { CACHE.clear(); }
+    @SubscribeEvent public static synchronized void tags(TagsUpdatedEvent event) { CACHE.clear(); YardPlan.invalidate(); }
 
     // Same-module immutable geometry. Effective pack tags can narrow the audited D0 groups.
     private static synchronized List<Cell> cells(ServerLevel level, Direction front) {
@@ -65,13 +65,7 @@ public final class TradePost {
                 "/data/frontier/construction/post.json")),StandardCharsets.UTF_8)) {
             var drawing=new Gson().fromJson(reader,Drawing.class);
             var matrix=BlockPalette.load(level);
-            var rotation=switch(front) {
-                case SOUTH -> Rotation.NONE;
-                case WEST -> Rotation.CLOCKWISE_90;
-                case NORTH -> Rotation.CLOCKWISE_180;
-                case EAST -> Rotation.COUNTERCLOCKWISE_90;
-                default -> throw new IllegalArgumentException();
-            };
+            var rotation=rotation(front);
             var variants=new HashMap<String,Set<BlockState>>();
             var result=new ArrayList<Cell>();
             for(int y=0;y<6;y++) for(int z=0;z<7;z++) for(int x=0;x<7;x++) {
@@ -100,7 +94,17 @@ public final class TradePost {
         return cache.get(front);
     }
 
-    private static Set<BlockState> allowed(Materials matrix,Symbol symbol,String role,Rotation rotation) {
+    static Rotation rotation(Direction front) {
+        return switch(front) {
+            case SOUTH -> Rotation.NONE;
+            case WEST -> Rotation.CLOCKWISE_90;
+            case NORTH -> Rotation.CLOCKWISE_180;
+            case EAST -> Rotation.COUNTERCLOCKWISE_90;
+            default -> throw new IllegalArgumentException();
+        };
+    }
+
+    static Set<BlockState> allowed(Materials matrix,Symbol symbol,String role,Rotation rotation) {
         var group=matrix.group(symbol.id);
         Set<BlockState> states=new HashSet<>();
         if (!group.roles().contains(role)) return states;
@@ -142,7 +146,7 @@ public final class TradePost {
         {2,0},{3,0},{4,0},{5,0},{5,1},{5,2},{5,3},{5,4},{5,5},{5,6},
         {2,2},{3,2},{4,2},{2,3},{1,3}
     };
-    private static boolean clear(ServerLevel level,BlockPos feet,boolean door) {
+    static boolean clear(ServerLevel level,BlockPos feet,boolean door) {
         if (!level.getBlockState(feet.below()).isFaceSturdy(level,feet.below(),Direction.UP)) return false;
         for(var p:List.of(feet,feet.above())) {
             var state=level.getBlockState(p);
@@ -157,7 +161,7 @@ public final class TradePost {
         return true;
     }
 
-    private static boolean matches(ServerLevel level,BlockPos pos,Cell cell,BlockState actual) {
+    static boolean matches(ServerLevel level,BlockPos pos,Cell cell,BlockState actual) {
         if (actual.getBlock() instanceof DoorBlock)
             actual=actual.setValue(DoorBlock.OPEN,false).setValue(DoorBlock.POWERED,false);
         if (actual.is(Frontier.FACTORIA_CORE.get())) actual=actual.setValue(FactoriaCoreBlock.FORMED,false);
