@@ -212,12 +212,17 @@ public final class D1PostTest {
             var menu=new MerchantMenu(17,owner.getInventory(),merchant);
             merchant.setTradingPlayer(owner);
             menu.setSelectionHint(index);
-            var fiber=item("tfc:jute_fiber");
-            var grid=CraftingInput.of(2,2,List.of(fiber,ItemStack.EMPTY,ItemStack.EMPTY,fiber.copy()));
-            var recipe=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).orElseThrow();
-            var rope=recipe.value().assemble(grid,level.registryAccess());
-            check(rope.is(offer.getCostA().getItem()) && rope.getCount()==2,"jute -> rope");
-            rope.grow(recipe.value().assemble(grid,level.registryAccess()).getCount());
+            var fiber=item("tfc:jute_fiber").copyWithCount(4);
+            var rope=ItemStack.EMPTY;
+            for (int batch=0;batch<2;batch++) {
+                var grid=CraftingInput.of(2,2,List.of(fiber.split(1),ItemStack.EMPTY,ItemStack.EMPTY,fiber.split(1)));
+                var recipe=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).orElseThrow();
+                var result=recipe.value().assemble(grid,level.registryAccess());
+                check(result.is(offer.getCostA().getItem()) && result.getCount()==2,"jute -> rope");
+                if (rope.isEmpty()) rope=result;
+                else rope.grow(result.getCount());
+            }
+            check(fiber.isEmpty() && rope.getCount()==4,"fiber debit");
             menu.getSlot(0).set(rope);
             menu.slotsChanged(menu.getSlot(0).container);
             var output=menu.quickMoveStack(owner,2);
@@ -226,7 +231,15 @@ public final class D1PostTest {
             merchant.setTradingPlayer(null);
         }
         check(be.turnover()==1 && offer.getUses()==1 && be.saveCustomOnly(level.registryAccess()).getList("TradeReceipts",10).size()==1,"one real receipt");
-        return "turns=4 stages=3 keep=169/167 stock=7 trader="+guest.uuid()+" rope=4 bevel=1 turnover="+be.turnover()+" uses="+offer.getUses();
+        String report="turns=4 stages=3 keep=169/167 stock=7 trader="+guest.uuid()+" rope=4 bevel=1 turnover="+be.turnover()+" uses="+offer.getUses();
+        if (restart) {
+            var cooldown=be.manualTraderReadyAt();
+            damage(p(3,5,2),Blocks.AIR.defaultBlockState());
+            verify();
+            check(be.turnover()==1 && be.manualTraderReadyAt()==cooldown && cooldown>0,"accounting after damage");
+            report+=" repairedAfterTrade=true";
+        }
+        return report;
     }
 
     private String run(String step) throws Exception {

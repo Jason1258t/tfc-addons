@@ -3,6 +3,11 @@ package frontier.devtest;
 import frontier.*;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
@@ -109,24 +114,36 @@ public final class D1Routes {
             StandCalendar.set(c.level(),6000);
             c.level().setWeatherParameters(12000,0,false,false);
             site=new D0Site(scene,c,0,c.at(-12,78,10));
+            var book=site.p(2,1,1);
+            var stack=new ItemStack(Frontier.CORE_ITEM.get());
+            c.player().setYRot(180);
+            c.player().setItemInHand(InteractionHand.MAIN_HAND,stack);
+            var hit=new BlockHitResult(Vec3.atCenterOf(book),Direction.UP,book,false);
+            scene.check("D1 route owner placement",Frontier.CORE_ITEM.get().place(
+                    new BlockPlaceContext(c.player(),InteractionHand.MAIN_HAND,stack,hit)).consumesAction());
+            site.prior.put(D0Project.rotate(2,1,1,0),c.level().getBlockState(book));
         }).camera(-6,81,3,14,-38,30);
         for (String stage : List.of("I","II","III")) {
             scene.server("пристройка "+stage,c->site.extend(stage)).ticks(65);
-            scene.server("сверка "+stage,c->site.snapshot("after",true));
+            scene.server("сверка "+stage,c->{
+                site.snapshot("after",true);
+                var core=(FactoriaCoreBlockEntity)c.level().getBlockEntity(site.p(2,1,1));
+                scene.check("D1 route active "+stage,core.isActivePost() && c.player().getUUID().equals(core.owner()));
+            });
         }
         scene.server("гость",c->{
             id=new VisitorIdentity(UUID.randomUUID(),c.player().getUUID(),c.level().dimension().location().toString(),site.p(2,1,1));
             var preset=ResourceLocation.parse(VisitorRules.presetId(VisitorRules.ROLE_GUEST));
             var handle=EasyNpcBridge.spawn(preset,c.level(),Vec3.atBottomCenterOf(point("clerk")),id).orElseThrow();
             npc=(Mob)c.level().getEntity(handle.uuid());
-            site.note("D1 npc="+npc.getUUID()+" dimensions="+npc.getDimensions(npc.getPose())+" goals="+npc.goalSelector.getAvailableGoals());
+            site.note("D1 npc="+npc.getUUID()+" dimensions="+npc.getDimensions(npc.getPose())+" goals="+npc.goalSelector.getAvailableGoals().stream().map(g->g.getGoal().getClass().getSimpleName()).toList());
         });
         walk(scene,"intake",true,false);
         scene.server("открыть",c->site.doors(true));
         for (int pass=0;pass<2;pass++) {
             for (String key : List.of("cash","stock","intake","bin11","files","bin11","intake","stock","cash","clerk")) {
                 walk(scene,key,false,false);
-                if (pass==0 && key.equals("files")) scene.camera(-2,79.8,8,1.9,90,6).shot("files");
+                if (pass==0 && key.equals("files")) scene.camera(-2.7,80.1,8,2.4,0,9).ticks(8).shot("files").camera(-6,81,3,14,-38,30);
                 if (pass==0 && key.equals("clerk")) scene.camera(-10,79.6,9,2.4,180,5).shot("book");
             }
         }
