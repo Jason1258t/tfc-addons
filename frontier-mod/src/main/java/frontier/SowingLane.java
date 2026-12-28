@@ -108,6 +108,7 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
                 mask|=1L<<(row*3+x+1);
             }
             var weather=FieldCrop.measure(l,p);
+            if (weather!=null && !Earthworks.allows(l,farmer,p,weather.hydration())) return new Survey(0,"HYDRATION");
             if (weather==null || !FieldCrop.CABBAGE.suitable(l,p,weather)) return new Survey(0,"CLIMATE");
         }
         return new Survey(mask,null);

@@ -79,11 +79,21 @@ final class FieldGround {
         return s.getFluidState().isEmpty() && !s.hasBlockEntity() && s.isCollisionShapeFullBlock(l,p);
     }
 
-    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int actual, int cut, int fill) {
+    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int cut, int fill) {
         String summary() {
-            return String.format(java.util.Locale.ROOT,
-                    "%.2f → %.2f%% · снять %d, досыпать %d, заменить %d · продлить акведук %s",
-                    (double)actual/cells.size(),plan.mean(),cut,fill,plan.edits()-(plan.water()?2:0),plan.water()?"да":"нет");
+            int low=100,high=0,afterLow=100,afterHigh=0;
+            int[] need=new int[3];
+            for (int i=0;i<cells.size();i++) {
+                var cell=cells.get(i);
+                var next=plan.layers().get(i);
+                int h=cell.moisture(next,plan.water());
+                low=Math.min(low,cell.actual()); high=Math.max(high,cell.actual());
+                afterLow=Math.min(afterLow,h); afterHigh=Math.max(afterHigh,h);
+                if (cell.current()!=next) need[next.ordinal()]++;
+            }
+            return low+"–"+high+"% → "+afterLow+"–"+afterHigh+"% · снять "+cut+", досыпать "+fill
+                    +" · подслой · песок или гравий "+need[Layer.DRAIN.ordinal()]+", земля "+need[Layer.SOIL.ordinal()]
+                    +", глина "+need[Layer.CLAY.ordinal()]+" · продлить акведук "+(plan.water()?"да":"нет");
         }
     }
 
@@ -95,7 +105,7 @@ final class FieldGround {
             var b=material(stack);
             if (supply(b)) stock[layer(b).ordinal()]+=stack.getCount();
         }
-        int cut=0,fill=0,actual=0;
+        int cut=0,fill=0;
         try {
             var type=Class.forName("net.dries007.tfc.common.blocks.soil.FarmlandBlock");
             var instant=type.getMethod("getInstantHydration",Level.class,BlockPos.class);
@@ -117,7 +127,6 @@ final class FieldGround {
                 boolean w=(boolean)wet.invoke(null,l,p);
                 int h=(int)instant.invoke(null,l,p);
                 if (layer(sub).moisture(r,w)!=h) throw new IllegalStateException("Изменилась модель TFC");
-                actual+=h;
                 cells.add(new WaterPlan.Cell(r,layer(sub),w,reach,terrain(sub) && solid(l,p.below(2))));
             }
         } catch (ReflectiveOperationException | LinkageError failure) {
@@ -127,8 +136,17 @@ final class FieldGround {
         boolean place=outlet!=null && l.isEmptyBlock(outlet) && l.isEmptyBlock(outlet.above())
                 && solid(l,outlet.below()) && channel(chest)>=0 && feed(l,outlet);
         var plan=WaterPlan.solve(cells,low,high,stock,place);
-        if (plan==null) throw new IllegalStateException("Средняя "+(double)actual/cells.size()
-                +"% вне диапазона. Проверьте подслой, запасы и подвод воды");
-        return new Survey(cells,plan,actual,cut,fill);
+        if (plan==null) {
+            int bad=0;
+            String first="";
+            for (int i=0;i<cells.size();i++) {
+                int h=cells.get(i).actual();
+                if (WaterPlan.within(h,low,high)) continue;
+                if (bad++==0) first=beds.get(i).toShortString()+" · "+h+"%";
+            }
+            throw new IllegalStateException("Вне границ "+low+"–"+high+"% · "+bad+" из "+beds.size()
+                    +". Первая грядка "+first+". Проверьте подслой, запасы и подвод воды");
+        }
+        return new Survey(cells,plan,cut,fill);
     }
 }

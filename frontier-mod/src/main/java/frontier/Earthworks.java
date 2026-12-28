@@ -45,7 +45,11 @@ public final class Earthworks extends SettlementData {
             this.min=min;
             this.max=max;
             this.outlet=outlet;
-            beds=FarmPlan.rectangle(p.soil(),end);
+            long width=1+Math.abs((long)p.soil().getX()-end.getX());
+            long depth=1+Math.abs((long)p.soil().getZ()-end.getZ());
+            if (p.soil().getY()!=end.getY() || width*depth>WaterPlan.LIMIT)
+                throw new IllegalArgumentException("Для подготовки нужно 1–36 клеток на одной высоте");
+            beds=BlockPos.betweenClosedStream(p.soil(),end).map(BlockPos::immutable).toList();
             if (min<0 || max>100 || min>max || outlet!=null && (outlet.getY()!=end.getY() || beds.contains(outlet)
                     || beds.stream().noneMatch(b->b.distManhattan(outlet)<=4)))
                 throw new IllegalArgumentException("Нужны границы 0–100 и водозабор рядом с полем на той же высоте");
@@ -76,11 +80,14 @@ public final class Earthworks extends SettlementData {
             return a;
         }
         boolean approach(ServerLevel l,FieldAccess a,BlockPos p) {
+            return approach(l,a,p,p);
+        }
+        boolean approach(ServerLevel l,FieldAccess a,BlockPos p,BlockPos target) {
             if (walk==null || !walk.plot.soil().equals(p)) {
                 stop();
                 walk=new FieldLedger.Job(plot.at(p));
             }
-            if (walk.route.approach(l,walk,a.npc(),p)) return true;
+            if (walk.route.approach(l,walk,a.npc(),target)) return true;
             status=walk.status;
             return false;
         }
@@ -93,7 +100,7 @@ public final class Earthworks extends SettlementData {
             var plan=s.plan();
             for (var p:beds) {
                 if (!l.isEmptyBlock(p.above())) {
-                    if (approach(l,a,p) && !l.destroyBlock(p.above(),true,a.npc()))
+                    if (approach(l,a,p,p.above()) && !l.destroyBlock(p.above(),true,a.npc()))
                         throw new IllegalStateException("Невозможно снять землю");
                     return;
                 }
@@ -202,14 +209,36 @@ public final class Earthworks extends SettlementData {
             data.changed();
             return "Обслуживание прекращено";
         }
-        return site.min+"–"+site.max+"% · "+site.status;
+        String bounds=site.min+"–"+site.max+"% · ";
+        if (!site.ready) return bounds+site.status;
+        site.access(owner);
+        int low=100,high=0;
+        for (var p:site.beds) {
+            try {
+                var cell=FieldCrop.measure(owner.serverLevel(),p);
+                if (cell==null) return bounds+"Нужна пашня "+p.toShortString();
+                if (!WaterPlan.within(cell.hydration(),site.min,site.max))
+                    return bounds+"Вне границ "+p.toShortString()+" · "+cell.hydration()+"%";
+                low=Math.min(low,cell.hydration());
+                high=Math.max(high,cell.hydration());
+            } catch (ReflectiveOperationException | LinkageError incompatible) {
+                throw new IllegalStateException("Нет данных TFC",incompatible);
+            }
+        }
+        return bounds+"Готово · "+site.beds.size()+" из "+site.beds.size()+" · "+low+"–"+high+"%";
+    }
+
+    static boolean allows(ServerLevel level,UUID farmer,BlockPos pos,int moisture) {
+        var data=book(level);
+        if (data.quarantined()) return false;
+        var s=data.sites.get(farmer);
+        return s==null || !s.beds.contains(pos) || WaterPlan.within(moisture,s.min,s.max);
     }
 
     static boolean blocks(ServerLevel l,UUID farmer,java.util.function.Predicate<BlockPos> inArea) {
         var data=book(l);
         return data.quarantined() || data.sites.values().stream().anyMatch(s->
-                !s.ready && s.plot.farmer().equals(farmer) || (!s.ready || !s.plot.farmer().equals(farmer))
-                        && s.area.stream().anyMatch(inArea));
+                s.plot.farmer().equals(farmer) ? !s.ready : s.area.stream().anyMatch(inArea));
     }
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
@@ -221,6 +250,7 @@ public final class Earthworks extends SettlementData {
         if (s.ready && Math.floorMod(l.getGameTime()/20/n,60)!=0) return;
         var owner=l.players().stream().filter(o->s.plot.owner().equals(o.getUUID())).findFirst().orElse(null);
         if (owner==null || s.occupied(l)) { s.stop(); return; }
+        if (s.ready && s.beds.stream().anyMatch(p -> !l.hasChunkAt(p) || !l.isEmptyBlock(p.above()))) return;
         boolean before=s.ready;
         data.stepping=true;
         try {
@@ -228,8 +258,8 @@ public final class Earthworks extends SettlementData {
             s.advance(owner);
         } catch (RuntimeException | LinkageError ex) {
             s.stop();
-            s.ready=before;
-            s.status=ex.getMessage();
+            s.ready=false;
+            s.status=ex.getMessage()==null?"Проверьте доступ и состояние участка":ex.getMessage();
         } finally {
             if (s.ready!=before) data.changed();
             data.stepping=false;

@@ -58,9 +58,8 @@ public final class WaterTest {
         require(measure(SOIL)==base/2,"sand");
         level.setBlock(SOIL.below(),Blocks.GRAVEL.defaultBlockState(),3);
         require(measure(SOIL)==base/2,"gravel");
-        int target=Math.min(100,base+40)+Math.min(100,measure(END)+40);
-        low=target/2;
-        high=(target+1)/2;
+        low=Math.min(100,Math.min(base,measure(END))+40);
+        high=Math.min(100,Math.max(base,measure(END))+40);
         level.setBlock(OUT,Blocks.AIR.defaultBlockState(),3);
         place(OUT.south(),CHANNEL);
         level.setBlock(OUT.south(2),Blocks.WATER.defaultBlockState(),3);
@@ -95,14 +94,27 @@ public final class WaterTest {
                     +" outlet="+level.getBlockState(OUT)+" npc="+level.getEntity(farmer).position());
         }
         if (!state.contains("Готово")) return false;
-        int sum=measure(SOIL)+measure(END);
+        int first=measure(SOIL),second=measure(END);
         var c=chest(FARM);
-        require(sum>=2*low && sum<=2*high && !level.getFluidState(OUT).isEmpty()
+        require(first>=low && first<=high && second>=low && second<=high && !level.getFluidState(OUT).isEmpty()
                 && !level.isEmptyBlock(OUT.above()) && !level.isEmptyBlock(END) && level.isEmptyBlock(SOIL.above())
                 && c.getItem(2).isEmpty() && c.getItem(3).getDamageValue()==2
                 && c.getItem(4).isEmpty() && c.getItem(5).isEmpty(),"real tally "+c.saveCustomOnly(level.registryAccess()));
+        // Change just one bed while the standing instruction still says READY.
+        level.setBlock(END.below(),Blocks.GRAVEL.defaultBlockState(),3);
+        int dry=measure(END);
+        require(dry<low,"fixture needs a dry cell");
+        try {
+            FieldWork.assign(owner,CORE,farmer,END,FIELD);
+            throw new AssertionError("outlier accepted for planting");
+        } catch (IllegalArgumentException expected) { require(expected.getMessage().contains("Влажность"),"wrong guard "+expected); }
         Earthworks.status(owner,CORE,farmer,true);
-        outcome="FRONTIER WATER PASS mean="+sum/2.0+" preview="+preview+" elapsed="+ticks;
+        int average=(first+dry)/2;
+        try {
+            Earthworks.plan(owner,CORE,farmer,SOIL,END,average,average+1,null,false);
+            throw new AssertionError("average masked outliers");
+        } catch (IllegalStateException expected) { require(expected.getMessage().contains("2 из 2"),"missing diagnostics "+expected); }
+        outcome="FRONTIER WATER PASS first="+first+" second="+second+" dry="+dry+" outliers=blocked preview="+preview+" elapsed="+ticks;
         return true;
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {

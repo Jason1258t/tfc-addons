@@ -1,9 +1,12 @@
 package frontier;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
-/** Enumerate at most 3^8 recipes twice. All percentages are TFC integers, the mean is never rounded for acceptance. */
+/** Every bed must be in range. Match deficient beds to actual units of stock, allowing reassignment. */
 final class WaterPlan {
+    static final int LIMIT = 36;
     enum Layer {
         DRAIN, SOIL, CLAY;
         int moisture(int rain, boolean wet) {
@@ -16,52 +19,59 @@ final class WaterPlan {
         }
     }
 
-    record Cell(int rain, Layer current, boolean wet, boolean inReach, boolean editable) {}
-    record Design(List<Layer> layers, boolean water, int sum, int edits) {
-        double mean() { return (double)sum / layers.size(); }
+    record Cell(int rain, Layer current, boolean wet, boolean inReach, boolean editable) {
+        int moisture(Layer layer, boolean channel) {
+            return layer.moisture(rain,wet || channel && inReach);
+        }
+        int actual() { return moisture(current,false); }
     }
+    record Design(List<Layer> layers, boolean water, int edits) {}
 
-    private final List<Cell> cells;
-    private final int low, high;
-    private final int[] stock;
-    private final Layer[] choice;
-    private Design best;
-
-    private WaterPlan(List<Cell> cells, int min, int max, int[] stock) {
-        if (min < 0 || min > max || max > 100 || cells.isEmpty() || cells.size() > 8)
-            throw new IllegalArgumentException("Проверьте площадь поля и границы влажности от 0 до 100");
-        this.cells = cells;
-        low = min * cells.size();
-        high = max * cells.size();
-        this.stock = stock.clone();
-        choice = new Layer[cells.size()];
+    static boolean within(int value,int min,int max) {
+        return value>=min && value<=max;
     }
 
     static Design solve(List<Cell> cells, int min, int max, int[] stock, boolean allowWater) {
-        var p = new WaterPlan(cells, min, max, stock);
-        p.visit(0, 0, 0, false);
-        if (allowWater) p.visit(0, 0, 2, true);
-        return p.best;
+        if (min < 0 || min > max || max > 100 || cells.isEmpty() || cells.size() > LIMIT)
+            throw new IllegalArgumentException("Проверьте площадь поля и границы влажности от 0 до 100");
+        var dry=match(cells,min,max,stock,false);
+        if (!allowWater || dry!=null && dry.edits()<=2) return dry;
+        var fed=match(cells,min,max,stock,true);
+        return dry==null || fed!=null && fed.edits()<dry.edits() ? fed : dry;
     }
 
-    private void visit(int i, int sum, int cost, boolean water) {
-        if (sum > high || sum + 100 * (cells.size() - i) < low || best != null && cost >= best.edits) return;
-        if (i == cells.size()) {
-            best = new Design(List.of(choice), water, sum, cost);
-            return;
+    private static Design match(List<Cell> cells,int min,int max,int[] stock,boolean water) {
+        var units=new ArrayList<Layer>();
+        for (var layer:Layer.values())
+            for (int j=0;j<Math.min(cells.size(),stock[layer.ordinal()]);j++) units.add(layer);
+        int[] usedBy=new int[units.size()];
+        Arrays.fill(usedBy,-1);
+        var chosen=new Layer[cells.size()];
+        int cost=water?2:0;
+        for (int i=0;i<cells.size();i++) {
+            var c=cells.get(i);
+            if (within(c.moisture(c.current,water),min,max)) {
+                chosen[i]=c.current;
+                continue;
+            }
+            if (!c.editable || !allocate(i,cells,min,max,water,units,usedBy,new boolean[units.size()])) return null;
+            cost++;
         }
-        var c = cells.get(i);
-        boolean wet = c.wet || water && c.inReach;
-        choice[i] = c.current;
-        visit(i+1, sum+c.current.moisture(c.rain, wet), cost, water);
-        if (!c.editable) return;
-        for (var layer : Layer.values()) {
-            int slot = layer.ordinal();
-            if (layer == c.current || stock[slot] <= 0) continue;
-            stock[slot]--;
-            choice[i] = layer;
-            visit(i+1, sum+layer.moisture(c.rain, wet), cost+1, water);
-            stock[slot]++;
+        for (int j=0;j<usedBy.length;j++) if (usedBy[j]>=0) chosen[usedBy[j]]=units.get(j);
+        return new Design(List.of(chosen),water,cost);
+    }
+
+    // Re-route an earlier assignment if a later bed needs the only remaining compatible material.
+    private static boolean allocate(int i,List<Cell> cells,int min,int max,boolean water,
+                                    List<Layer> units,int[] usedBy,boolean[] visited) {
+        for (int j=0;j<usedBy.length;j++) {
+            if (visited[j] || !within(cells.get(i).moisture(units.get(j),water),min,max)) continue;
+            visited[j]=true;
+            if (usedBy[j]<0 || allocate(usedBy[j],cells,min,max,water,units,usedBy,visited)) {
+                usedBy[j]=i;
+                return true;
+            }
         }
+        return false;
     }
 }

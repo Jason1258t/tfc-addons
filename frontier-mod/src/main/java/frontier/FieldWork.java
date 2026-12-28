@@ -92,8 +92,11 @@ public final class FieldWork {
             if (!level.getBlockState(bed.plant()).isAir() || !level.hasChunksAt(soil.offset(-4,-1,-4), soil.offset(4,1,4)))
                 throw new IllegalArgumentException("Нужна свободная загруженная грядка " + soil.toShortString());
             try {
-                if (FieldCrop.measure(level, soil) == null)
+                var weather = FieldCrop.measure(level, soil);
+                if (weather == null)
                     throw new IllegalArgumentException("Нужна пашня TFC " + soil.toShortString());
+                if (!Earthworks.allows(level,farmer,soil,weather.hydration()))
+                    throw new IllegalArgumentException("Влажность "+weather.hydration()+"% вне границ на "+soil.toShortString());
             } catch (ReflectiveOperationException | LinkageError incompatible) {
                 throw new IllegalStateException("Недоступны данные TFC", incompatible);
             }
@@ -159,7 +162,9 @@ public final class FieldWork {
         if (w == null) { pause(j, a, "SOIL"); return; }
         j.hydration = w.hydration();
         j.temperature = w.temperature();
+        boolean inRange = Earthworks.allows(level,p.farmer(),p.soil(),w.hydration());
         if (j.phase == Phase.SCOUT || j.phase == Phase.FETCH || j.phase == Phase.PLANT) {
+            if (!inRange) { pause(j,a,"HYDRATION"); return; }
             if (!level.getBlockState(p.plant()).isAir()) { pause(j, a, "OCCUPIED"); return; }
             if (j.phase == Phase.PLANT) {
                 if (!j.crop.suitable(level, p.soil(), w)) { pause(j, a, "CLIMATE"); return; }
@@ -184,7 +189,7 @@ public final class FieldWork {
         if (stage == null || !j.samePlant(level)) { hold(j); j.status = "CROP_MISSING"; return; }
         j.age = stage.age();
         if (!stage.mature()) {
-            j.status = j.crop.suitable(level, p.soil(), w) ? "GROWING" : "CLIMATE";
+            j.status = !inRange ? "HYDRATION" : j.crop.suitable(level, p.soil(), w) ? "GROWING" : "CLIMATE";
             return;
         }
         if (!level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) {
