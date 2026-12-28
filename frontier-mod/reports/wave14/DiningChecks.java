@@ -21,7 +21,7 @@ public final class DiningChecks {
         try { op.run(); } catch (IllegalStateException|IllegalArgumentException denied) {checked++;return;}
         throw new AssertionError("Unexpected change at "+checked);
     }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         var c=new Counter(TOWN,OWNER,COOK,JOB,POT,STORE,SEAL);
         var rooms=new DiningRoom();
         var original=rooms.save(new CompoundTag(),null);
@@ -88,6 +88,37 @@ public final class DiningChecks {
             test(routine.acceptsMeal(routine.phase(tick)));
         for (long tick:new long[]{6500,6700,9499,9500,10500,11001,23999,30500})
             test(!routine.acceptsMeal(routine.phase(tick)));
+        refunds();
         System.out.println("FRONTIER DINING PASS checks="+checked+" stale=blocked paid=6 nextDay=hungry reload=fed");
+    }
+    private static void refunds() throws Exception {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(),java.util.List.of(),java.util.List.of(),java.util.List.of(),java.util.Map.of());
+        net.minecraft.server.Bootstrap.bootStrap();
+        var lookup=net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(net.minecraft.core.registries.BuiltInRegistries.REGISTRY);
+        var chest=new net.minecraft.world.SimpleContainer(5);
+        var coins=net.minecraft.world.item.Items.EMERALD;
+        var big=net.minecraft.world.item.Items.DIAMOND;
+        java.util.function.ToIntFunction<net.minecraft.world.item.ItemStack> money=s->s.is(coins)?5:s.is(big)?4:-1;
+        var seller=new FarmStore.Port(chest,new CompoundTag(),chest::setChanged);
+        var receipt=new RefundJournal(java.nio.file.Files.createTempDirectory("frontier-payback"),id(200));
+        var credited=new java.util.concurrent.atomic.AtomicInteger();
+        var signature="same till, sale and original customer";
+        Runnable credit=()->credited.addAndGet(6);
+        chest.setItem(0,new net.minecraft.world.item.ItemStack(coins,5));
+        chest.setItem(1,new net.minecraft.world.item.ItemStack(big,2));
+        test(!RefundTill.settle(receipt,signature,seller,lookup,money,credit));
+        test(receipt.locked() && !receipt.held() && credited.get()==0 && chest.countItem(coins)==5);
+        chest.setItem(3,new net.minecraft.world.item.ItemStack(coins,4));
+        refuse(()->RefundTill.settle(receipt,"another buyer",seller,lookup,money,credit));
+        var loaded=new RefundJournal(receipt.folder(),receipt.receipt());
+        test(RefundTill.settle(loaded,signature,seller,lookup,money,credit));
+        test(chest.countItem(coins)==3 && chest.countItem(big)==2 && credited.get()==6 && loaded.held());
+        refuse(()->RefundTill.settle(loaded,signature,seller,lookup,money,credit));
+        var split=new RefundJournal(receipt.folder(),id(201));
+        chest.setItem(0,new net.minecraft.world.item.ItemStack(coins,6));
+        refuse(()->RefundTill.settle(split,signature,seller,lookup,money,()->{throw new IllegalStateException("before credit");}));
+        refuse(()->RefundTill.settle(split,signature,seller,lookup,money,credit));
+        test(chest.countItem(coins)==3 && chest.countItem(big)==2 && credited.get()==6 && split.held());
     }
 }
