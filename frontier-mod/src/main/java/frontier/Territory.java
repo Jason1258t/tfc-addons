@@ -1,0 +1,362 @@
+package frontier;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+
+/**
+ * One dimension, one server-thread writer. Boundaries are a union of XZ rectangles.
+ * Parcels occupy exact XYZ cells, including otherwise empty access and crop space.
+ * Work orders may refer to a parcel but never own its lifetime.
+ */
+public final class Territory extends SettlementData {
+    public static final int FIRST_LIMIT=4096, SECOND_LIMIT=16384, MAX_AREA=65536, MAX_CELLS=16384;
+    private static final int MAX_REGIONS=64, MAX_PARCELS=16384, TOTAL_CELLS=524288;
+    private final Map<UUID,List<Region>> borders=new LinkedHashMap<>();
+    private final Map<UUID,Integer> areas=new HashMap<>();
+    private final Map<UUID,Parcel> parcels=new LinkedHashMap<>();
+    private final Map<Long,UUID> occupied=new HashMap<>();
+    private final Map<UUID,UUID> orders=new HashMap<>();
+    private final ServerLevel level;
+
+    public enum Kind {
+        FIELD("поле"), WATER("водозабор"), STORAGE("склад"), ROAD("дорога"),
+        BUILDING("постройка"), PRIVATE("личный участок"), UNKNOWN("неопознанный объект");
+        public final String label;
+        Kind(String label) { this.label=label; }
+    }
+    public enum State { RESERVED, ACTIVE, CLEARING }
+    public record Parcel(UUID id, UUID town, UUID owner, UUID operator, Kind kind, Set<BlockPos> cells,
+                         long version, State state, UUID delegate, UUID order, UUID signer) {
+        public Parcel {
+            Objects.requireNonNull(id);
+            Objects.requireNonNull(town);
+            Objects.requireNonNull(owner);
+            Objects.requireNonNull(operator);
+            Objects.requireNonNull(kind);
+            Objects.requireNonNull(state);
+            cells=Set.copyOf(cells);
+            require(!cells.isEmpty() && cells.size()<=MAX_CELLS && version>0, "Некорректный участок");
+            require((order!=null)==(state==State.CLEARING) && (signer!=null)==(order!=null)
+                    && (order==null || kind==Kind.FIELD), "Некорректный указ");
+        }
+        Parcel change(State next,UUID proxy,UUID decree,UUID actor) {
+            return new Parcel(id,town,owner,operator,kind,cells,Math.incrementExact(version),next,proxy,decree,actor);
+        }
+        boolean authorized(UUID actor) { return owner.equals(actor) || actor.equals(delegate); }
+    }
+
+    private record Region(int x1,int z1,int x2,int z2) {
+        Region {
+            require(x1<=x2 && z1<=z2 && x1>=-30000000 && x2<30000000 && z1>=-30000000 && z2<30000000
+                    && (1L+x2-x1)*(1L+z2-z1)<=MAX_AREA,"Слишком большая территория");
+        }
+        Region(BlockPos a,BlockPos b) {
+            this(Math.min(a.getX(),b.getX()),Math.min(a.getZ(),b.getZ()),
+                    Math.max(a.getX(),b.getX()),Math.max(a.getZ(),b.getZ()));
+        }
+        boolean has(int x,int z) { return x>=x1 && x<=x2 && z>=z1 && z<=z2; }
+        boolean overlaps(Region r) { return x1<=r.x2 && r.x1<=x2 && z1<=r.z2 && r.z1<=z2; }
+    }
+
+    Territory(ServerLevel level) { this.level=level; }
+
+    public static Territory get(ServerLevel level) {
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("Нужен серверный поток");
+        return get(level,"frontier_territory",()->new Territory(level),(tag,lookup)->load(level,tag));
+    }
+
+    static void require(boolean valid,String message) {
+        if (!valid) throw new IllegalArgumentException(message);
+    }
+
+    public boolean bounded(UUID town) { mutable(); return borders.containsKey(town); }
+    public int area(UUID town) { mutable(); return areas.getOrDefault(town,0); }
+    public boolean inside(UUID town,BlockPos pos) {
+        mutable();
+        return within(town,pos.getX(),pos.getZ());
+    }
+    private boolean within(UUID town,int x,int z) {
+        for (var r:borders.getOrDefault(town,List.of())) if (r.has(x,z)) return true;
+        return false;
+    }
+
+    private int extendedArea(UUID town,Region r,int limit) {
+        Objects.requireNonNull(town);
+        int size=area(town);
+        require(limit>0 && limit<=MAX_AREA && size<limit,"Исчерпана доступная площадь");
+        require(bounded(town) || borders.size()<SettlementRoster.MAX_TOWNS,"Слишком много поселений");
+        require(borders.getOrDefault(town,List.of()).size()<MAX_REGIONS,"Слишком много контуров");
+        for (var entry:borders.entrySet())
+            if (!town.equals(entry.getKey()))
+                for (var other:entry.getValue())
+                    require(!other.overlaps(r),"Пересечение с владением "+entry.getKey());
+        int next=size;
+        for (int x=r.x1;x<=r.x2;x++) for (int z=r.z1;z<=r.z2;z++)
+            if (!within(town,x,z)) require(++next<=limit,"Недостаточно доступной площади");
+        require(next>size,"Контур уже входит во владения");
+        return next;
+    }
+
+    public void found(UUID town,BlockPos first,BlockPos last) {
+        require(!bounded(town),"Первая граница уже утверждена");
+        addRegion(town,new Region(first,last),FIRST_LIMIT);
+    }
+    public int previewExpand(UUID town,BlockPos first,BlockPos last,int limit) {
+        require(bounded(town),"Сначала утвердите первую границу");
+        return extendedArea(town,new Region(first,last),limit);
+    }
+    /** Called only after the external survey, consent and financing checks have passed. */
+    public void expand(UUID town,BlockPos first,BlockPos last,int limit) {
+        require(bounded(town),"Сначала утвердите первую границу");
+        addRegion(town,new Region(first,last),limit);
+    }
+    public void expand(UUID town,BlockPos first,BlockPos last) {
+        expand(town,first,last,FIRST_LIMIT);
+    }
+    private void addRegion(UUID town,Region r,int limit) {
+        int next=extendedArea(town,r,limit);
+        borders.computeIfAbsent(town,key->new ArrayList<>()).add(r);
+        areas.put(town,next);
+        changed();
+    }
+
+    public Parcel at(BlockPos pos) { mutable(); return parcels.get(occupied.get(pos.asLong())); }
+    public Parcel parcel(UUID id) {
+        mutable();
+        var p=parcels.get(id);
+        require(p!=null,"Участок не найден");
+        return p;
+    }
+    Parcel order(UUID id) {
+        mutable();
+        var p=parcel(orders.get(id));
+        require(id.equals(p.order),"Нужен действующий указ");
+        return p;
+    }
+
+    private static Set<BlockPos> volume(Collection<BlockPos> source) {
+        require(!source.isEmpty() && source.size()<=MAX_CELLS,"Недопустимый объём объекта");
+        var cells=new LinkedHashSet<BlockPos>();
+        for (var pos:source) {
+            require(BlockPos.of(pos.asLong()).equals(pos),"Координаты вне мира");
+            cells.add(pos.immutable());
+        }
+        return cells;
+    }
+
+    /** Preview and commit use the same spatial check. Ignore only the object's own existing cells. */
+    private void check(UUID town,Collection<BlockPos> cells,UUID existing) {
+        mutable();
+        var errors=new ArrayList<String>();
+        for (var pos:cells) {
+            if (!inside(town,pos)) errors.add(pos.toShortString()+" вне границы");
+            if (level!=null && (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                    || !level.hasChunkAt(pos))) errors.add(pos.toShortString()+" недоступно");
+            var p=at(pos);
+            if (p!=null && !p.id.equals(existing))
+                errors.add(pos.toShortString()+" "+p.kind.label+" "+p.id+" владелец "+p.owner);
+        }
+        if (!errors.isEmpty()) throw new IllegalArgumentException("Занята или недоступна земля: "+String.join(" · ",errors));
+        // TerritoryGuard.check(level, town, cells);
+    }
+
+    private void capacity(int count,int cells) {
+        require(parcels.size()+count<=MAX_PARCELS && occupied.size()+cells<=TOTAL_CELLS,"Карта участков заполнена");
+    }
+    private Parcel fresh(UUID town,UUID owner,UUID operator,Kind kind,Set<BlockPos> cells,State state) {
+        return new Parcel(UUID.randomUUID(),town,owner,operator,kind,cells,1,state,null,null,null);
+    }
+    private void insert(Parcel p) {
+        parcels.put(p.id,p);
+        for (var pos:p.cells) occupied.put(pos.asLong(),p.id);
+        if (p.order!=null) orders.put(p.order,p.id);
+        changed();
+    }
+
+    /** A project reserves every planned cell, including foundation, loading bay and clearances. */
+    public UUID reserve(UUID town,UUID owner,Kind kind,Collection<BlockPos> positions) {
+        var cells=volume(positions);
+        check(town,cells,null);
+        capacity(1,cells.size());
+        var p=fresh(town,owner,owner,kind,cells,State.RESERVED);
+        insert(p);
+        return p.id;
+    }
+
+    public void activate(UUID id,UUID actor) {
+        var p=parcel(id);
+        require(p.state==State.RESERVED && p.owner.equals(actor),"Нет права принять проект");
+        check(p.town,p.cells,id);
+        insert(p.change(State.ACTIVE,null,null,null));
+    }
+    /** Only the project manager may cancel a reservation once it proved no work has begun. */
+    void cancelUnstarted(UUID id,UUID actor) {
+        var p=parcel(id);
+        require(p.state==State.RESERVED && p.owner.equals(actor),"Бронь недоступна");
+        remove(p);
+    }
+    private void remove(Parcel p) {
+        parcels.remove(p.id);
+        for (var pos:p.cells) occupied.remove(pos.asLong(),p.id);
+        if (p.order!=null) orders.remove(p.order,p.id);
+        changed();
+    }
+
+    public UUID register(UUID town,UUID owner,Kind kind,Collection<BlockPos> positions,boolean apply) {
+        var cells=volume(positions);
+        check(town,cells,null);
+        capacity(1,cells.size());
+        if (!apply) return null;
+        var p=fresh(town,owner,owner,kind,cells,State.ACTIVE);
+        insert(p);
+        return p.id;
+    }
+
+    private static Set<BlockPos> columns(Collection<BlockPos> anchors) {
+        require(!anchors.isEmpty() && anchors.size()<=MAX_CELLS/3,"Нужны клетки участка");
+        var positions=new ArrayList<BlockPos>();
+        for (var p:anchors) {
+            positions.add(p.below()); positions.add(p); positions.add(p.above());
+        }
+        return volume(positions);
+    }
+    private Parcel reuse(UUID town,UUID owner,UUID operator,Kind kind,Set<BlockPos> cells) {
+        var p=at(cells.iterator().next());
+        boolean same=p!=null && p.town.equals(town) && p.kind==kind && p.state==State.ACTIVE
+                && p.owner.equals(owner) && p.operator.equals(operator) && p.cells.containsAll(cells);
+        check(town,cells,same?p.id:null);
+        return same?p:null;
+    }
+
+    /** A single existing chest may be opened under a valid contract, but never over another reservation. */
+    public UUID chest(UUID town,UUID owner,BlockPos pos,boolean apply) {
+        var cells=columns(List.of(pos));
+        var storage=reuse(town,owner,owner,Kind.STORAGE,cells);
+        if (storage!=null) return storage.id;
+        return register(town,owner,Kind.STORAGE,cells,apply);
+    }
+
+    /** All requested beds must be free or belong to one active plot. Water has an independent title. */
+    public UUID field(UUID town,UUID owner,UUID farmer,Collection<BlockPos> soils,BlockPos outlet,boolean apply) {
+        var cells=columns(soils);
+        var field=reuse(town,owner,farmer,Kind.FIELD,cells);
+        Set<BlockPos> water=outlet==null?Set.of():columns(List.of(outlet));
+        require(java.util.Collections.disjoint(water,cells),"Водозабор внутри грядки");
+        boolean addWater=outlet!=null && reuse(town,owner,owner,Kind.WATER,water)==null;
+        capacity((field==null?1:0)+(addWater?1:0),(field==null?cells.size():0)+(addWater?water.size():0));
+        if (apply) {
+            if (field==null) {
+                field=fresh(town,owner,farmer,Kind.FIELD,cells,State.ACTIVE);
+                insert(field);
+            }
+            if (addWater) insert(fresh(town,owner,owner,Kind.WATER,water,State.ACTIVE));
+        }
+        return field==null?null:field.id;
+    }
+
+    void delegate(UUID id,UUID owner,UUID proxy) {
+        var p=parcel(id);
+        require(p.kind==Kind.FIELD && owner.equals(p.owner) && !owner.equals(proxy),"Только собственник может назначить представителя");
+        require(p.state==State.ACTIVE || p.state==State.CLEARING && proxy==null,"Участок недоступен для делегирования");
+        insert(p.change(p.state,proxy,p.order,p.signer));
+    }
+    UUID begin(UUID id,UUID actor) {
+        var p=parcel(id);
+        require(p.kind==Kind.FIELD && p.state==State.ACTIVE && p.authorized(actor),"Нет права снести это поле");
+        check(p.town,p.cells,p.id);
+        var order=UUID.randomUUID();
+        insert(p.change(State.CLEARING,p.delegate,order,actor));
+        return order;
+    }
+    void cancel(UUID decree,UUID actor) {
+        var p=order(decree);
+        require(p.owner.equals(actor) || actor.equals(p.signer) && p.authorized(actor),"Нет права отменить указ");
+        orders.remove(decree);
+        insert(p.change(State.ACTIVE,p.delegate,null,null));
+    }
+    /** Caller must verify work ledgers, live world and permissions immediately before this commit. */
+    void release(UUID decree,UUID actor) {
+        var p=order(decree);
+        require(actor.equals(p.signer) && p.authorized(actor),"Подпись указа недействительна");
+        check(p.town,p.cells,p.id);
+        remove(p);
+    }
+
+    @Override CompoundTag encode(CompoundTag root) {
+        root.putString("Dimension",dimension());
+        var regions=new ListTag();
+        borders.forEach((town,list)->{
+            for (Region r:list) {
+                var tag=new CompoundTag();
+                tag.putUUID("Town",town);
+                tag.putIntArray("Extent",new int[]{r.x1,r.z1,r.x2,r.z2});
+                regions.add(tag);
+            }
+        });
+        var objects=new ListTag();
+        for (var p:parcels.values()) {
+            var tag=new CompoundTag();
+            tag.putUUID("Id",p.id); tag.putUUID("Town",p.town);
+            tag.putUUID("Owner",p.owner); tag.putUUID("Operator",p.operator);
+            tag.putString("Use",p.kind.name()); tag.putString("State",p.state.name());
+            tag.putLong("Version",p.version);
+            tag.putLongArray("Cells",p.cells.stream().mapToLong(BlockPos::asLong).sorted().toArray());
+            if (p.delegate!=null) tag.putUUID("Delegate",p.delegate);
+            if (p.order!=null) {
+                tag.putUUID("Order",p.order);
+                tag.putUUID("Signer",p.signer);
+            }
+            objects.add(tag);
+        }
+        root.put("Regions",regions);
+        root.put("Parcels",objects);
+        return root;
+    }
+
+    private String dimension() { return level==null?"offline":level.dimension().location().toString(); }
+    private static UUID optional(CompoundTag tag,String key) { return tag.contains(key)?tag.getUUID(key):null; }
+
+    static Territory load(ServerLevel level,CompoundTag root) {
+        var data=new Territory(level);
+        try {
+            header(root);
+            require(root.contains("Schema",Tag.TAG_INT) && data.dimension().equals(root.getString("Dimension")),"Чужая карта");
+            for (var raw:rows(root,"Regions",SettlementRoster.MAX_TOWNS*MAX_REGIONS)) {
+                var tag=(CompoundTag)raw;
+                var town=tag.getUUID("Town");
+                var v=tag.getIntArray("Extent");
+                require(v.length==4,"Неполный контур");
+                data.addRegion(town,new Region(v[0],v[1],v[2],v[3]),data.bounded(town)?MAX_AREA:FIRST_LIMIT);
+            }
+            for (var raw:rows(root,"Parcels",MAX_PARCELS)) {
+                var tag=(CompoundTag)raw;
+                var positions=tag.getLongArray("Cells");
+                data.capacity(1,positions.length);
+                var set=new LinkedHashSet<BlockPos>();
+                for (long pos:positions) require(set.add(BlockPos.of(pos)),"Повтор клетки");
+                var p=new Parcel(tag.getUUID("Id"),tag.getUUID("Town"),tag.getUUID("Owner"),tag.getUUID("Operator"),
+                        Kind.valueOf(tag.getString("Use")),set,number(tag,"Version"),State.valueOf(tag.getString("State")),
+                        optional(tag,"Delegate"),optional(tag,"Order"),optional(tag,"Signer"));
+                require(!data.parcels.containsKey(p.id) && !data.orders.containsKey(p.order),"Повтор участка или указа");
+                for (var pos:p.cells)
+                    require(data.inside(p.town,pos) && data.at(pos)==null,"Конфликт сохранённых земель");
+                data.insert(p);
+            }
+            data.setDirty(false);
+        } catch (RuntimeException bad) { data.quarantine(root,bad); }
+        return data;
+    }
+}
