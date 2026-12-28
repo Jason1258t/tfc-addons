@@ -30,6 +30,11 @@ final class LunchChoice {
                 .getBytes(StandardCharsets.UTF_8));
     }
 
+    static UUID privateOrder(UUID town,UUID worker,long window) {
+        return UUID.nameUUIDFromBytes(("frontier:private-lunch/"+town+"/"+worker+"/"+window)
+                .getBytes(StandardCharsets.UTF_8));
+    }
+
     static Candidate select(List<Candidate> options,BlockPos start,Predicate<Candidate> ready) {
         var priority=Comparator.comparing(Candidate::refill).reversed()
                 .thenComparingInt(c->start.distManhattan(c.store()))

@@ -18,6 +18,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,17 +32,22 @@ public final class KeeperLunch {
     private KeeperLunch() {}
 
     interface Diner {
+        Town town();
+        boolean privatePayer();
         UUID npc();
         UUID employer();
         long balance();
         LunchLedger lunches();
         void replace(LunchLedger next);
+        CourierAccess access(ServerPlayer owner,UUID townId,BlockPos store,ChestBlockEntity chest);
         CourierAccess approach(ServerPlayer owner,Restaurant.Counter counter);
     }
 
     private static Diner keeper(ServerLevel level,Town town,Account initial) {
         return new Diner() {
             private Account account=initial;
+            public Town town() { return town; }
+            public boolean privatePayer() { return true; }
             public UUID npc() { return account.npc(); }
             public UUID employer() { return account.employer(); }
             public long balance() { return account.balance(); }
@@ -49,8 +55,13 @@ public final class KeeperLunch {
             public void replace(LunchLedger next) {
                 account=SettlementRoster.get(level).updatePrivate(town,account,account.lunch(next));
             }
+            public CourierAccess access(ServerPlayer owner,UUID townId,BlockPos store,ChestBlockEntity chest) {
+                if (!town.id().equals(townId) || !store.equals(chest.getBlockPos()))
+                    throw new IllegalArgumentException("Чужой прилавок");
+                return KeeperLunch.access(owner,town,account,chest,true);
+            }
             public CourierAccess approach(ServerPlayer owner,Restaurant.Counter counter) {
-                return access(owner,town,account,counter);
+                return KeeperLunch.access(owner,town,account,counter.store(),counter.binding().reservation()!=null);
             }
         };
     }
@@ -84,10 +95,69 @@ public final class KeeperLunch {
         return result;
     }
 
+    public static boolean pending(ServerLevel level,UUID worker) {
+        var town=SettlementRoster.get(level).townOf(worker);
+        var account=town==null ? null : town.privateAccounts.get(worker);
+        return account!=null && account.lunches().pending();
+    }
+
+    public static boolean privateOrder(ServerPlayer owner,UUID order) {
+        var seats=KitchenJob.ownedBinding(owner,order).reservation();
+        return seats!=null && seats.keeper();
+    }
+
+    private static Diner owned(ServerPlayer owner,UUID worker) {
+        var level=owner.serverLevel();
+        if (!level.getServer().isSameThread() || owner.isSpectator() || !owner.isAlive() || !owner.mayBuild())
+            throw new IllegalArgumentException("Нужен владелец");
+        var roster=SettlementRoster.get(level);
+        roster.mutable();
+        var town=roster.townOf(worker);
+        var a=town==null ? null : town.privateAccounts.get(worker);
+        if (a==null || !owner.getUUID().equals(a.employer()) || !a.person().equals(town.residence(worker))
+                || SettlementPayroll.get(level).used(worker)
+                || SettlementService.context(owner,BlockPos.of(town.core()),true).town()!=town)
+            throw new IllegalArgumentException("Нужен ваш частный кладовщик");
+        return keeper(level,town,a);
+    }
+
+    static boolean eligible(ServerLevel level,Town town,UUID worker) {
+        var a=town.privateAccounts.get(worker);
+        return a!=null && a.available() && a.balance()>=Supper.EACH && !a.lunches().pending()
+                && a.employer().equals(town.owner()) && a.person().equals(town.residence(worker))
+                && !SettlementPayroll.get(level).used(worker) && !CourierJob.pending(level,worker);
+    }
+
+    private static View view(Diner diner,WorkerMeal order) {
+        var a=diner.town().privateAccounts.get(diner.npc());
+        return new View(a.npc(),order.meal(),order.receipt(),order.phase(),a.paid(),a.balance(),
+                order.phase().equals("EATEN") || order.phase().equals("DONE"));
+    }
+
+    public static View choose(ServerPlayer owner,UUID worker) {
+        var diner=owned(owner,worker);
+        var level=owner.serverLevel();
+        if (CourierJob.pending(level,worker))
+            throw new IllegalArgumentException("Сначала завершите доставку или верните груз");
+        var account=diner.town().privateAccounts.get(worker);
+        if (!account.available()) throw new IllegalArgumentException("Проверьте договор и выплату заработка");
+        return view(diner,WorkerMeal.choose(owner,diner));
+    }
+
+    public static View reservedStatus(ServerPlayer owner,UUID worker,UUID order) {
+        var diner=owned(owner,worker);
+        return view(diner,WorkerMeal.status(owner,diner,order));
+    }
+
+    public static View cancel(ServerPlayer owner,UUID worker,UUID order) {
+        var diner=owned(owner,worker);
+        return view(diner,WorkerMeal.cancel(owner,diner,order));
+    }
+
     public static View request(ServerPlayer owner,UUID meal,UUID worker,UUID id) {
         var old=find(owner,id);
         if (old!=null) {
-            if (!old.worker().equals(worker) || !old.meal().equals(meal))
+            if (!old.worker().equals(worker) || !old.meal().equals(meal) || privateOrder(owner,meal))
                 throw new IllegalArgumentException("Номер использован для другого обеда");
             return old;
         }
@@ -108,21 +178,28 @@ public final class KeeperLunch {
         if (now<0 || !town.id().equals(counter.binding().town())
                 || menu.available()==0 || menu.price()!=RestaurantCounter.PRICE)
             throw new IllegalArgumentException("Нужны обеденный перерыв, свободный частный кладовщик и свежий суп");
-        access(owner,town,a,counter);
+        access(owner,town,a,counter.store(),false);
         var next=a.lunches().begin(id,meal,now,menu.price(),a.balance());
         roster.updatePrivate(town,a,a.lunch(next));
         return status(owner,id);
     }
 
-    private static CourierAccess access(ServerPlayer actor,Town town,Account a,Restaurant.Counter counter) {
+    private static CourierAccess access(ServerPlayer actor,Town town,Account a,ChestBlockEntity store,boolean reserved) {
         var level=actor.serverLevel();
-        var b=CourierAccess.employment(town,SettlementPayroll.get(level),actor.getUUID(),a.npc(),counter.binding().store());
-        if (b==null || !b.town().equals(counter.binding().town()) || !a.person().equals(town.residence(a.npc()))
+        var payroll=SettlementPayroll.get(level);
+        var b=CourierAccess.employment(town,payroll,actor.getUUID(),a.npc(),store.getBlockPos());
+        if (b==null || b.form()!=SettlementResidency.Form.PRIVATE || town.privateAccounts.get(a.npc())!=a
+                || !a.person().equals(town.residence(a.npc())) || !actor.getUUID().equals(a.employer())
+                || payroll.used(a.npc()) || CourierJob.pending(level,a.npc())
                 || !(PrivateEmployment.live(level,town,a) instanceof Mob mob) || level.getEntity(a.npc())!=mob
                 || mob.isPassenger() || !level.mayInteract(actor,mob.blockPosition())
                 || !CourierAccess.permitted(level,actor,new BlockPos[]{mob.blockPosition(),b.source(),b.receiver()}))
             throw new IllegalArgumentException("Проверьте кладовщика и доступ к прилавку");
-        return new CourierAccess(b,mob,SettlementService.farmChest(level,b.source(),actor),counter.store());
+        if (reserved) {
+            TerritoryGuard.site(actor,town.id(),b.source(),false);
+            TerritoryGuard.site(actor,town.id(),BlockPos.of(a.cash()),false);
+        }
+        return new CourierAccess(b,mob,SettlementService.farmChest(level,b.source(),actor),store);
     }
 
     static boolean serving(ServerLevel level,Town t,UUID meal) {
@@ -236,7 +313,7 @@ public final class KeeperLunch {
             return;
         }
         if (r.reserved() && book.phase()==Phase.WALKING) {
-            var phase=MunicipalLunch.waiting(owner,a.npc(),r);
+            var phase=WorkerMeal.waiting(owner,a,r);
             if (!phase.equals("WALKING")) {
                 stop(t,a.npc());
                 if (phase.equals("CANCELLED")) a.replace(book.cancel());
@@ -246,8 +323,8 @@ public final class KeeperLunch {
             if (window>r.window()) a.replace(book.defer(window));
         }
         var counter=Restaurant.counter(owner,r.meal(),true,false);
-        if (r.reserved()!=(counter.binding().reservation()!=null)
-                || r.reserved() && !Supper.matchesWorker(owner,r.meal(),a.npc(),r.id()))
+        if (!t.id().equals(counter.binding().town()) || r.reserved()!=(counter.binding().reservation()!=null)
+                || r.reserved() && !Supper.matchesWorker(owner,r.meal(),a.npc(),r.id(),a.privatePayer()))
             throw new IllegalArgumentException("Сверьте именной билет работника");
         var access=a.approach(owner,counter);
         var mob=access.mob();

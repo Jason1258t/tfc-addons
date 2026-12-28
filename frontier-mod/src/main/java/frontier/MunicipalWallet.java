@@ -23,17 +23,7 @@ record MunicipalWallet(long wageFloor, long surveyFloor, long surveySpent, Lunch
 
     MunicipalWallet update(SettlementPayroll.Account wage,int surveys,LunchLedger next) {
         var proof=view(wage,surveys);
-        LunchLedger expected;
-        if (next.phase()==LunchLedger.Phase.WALKING) {
-            var r=next.receipts().getLast();
-            expected=lunches.phase()==LunchLedger.Phase.WALKING ? lunches.defer(r.window())
-                    : lunches.begin(r.id(),r.meal(),r.window(),r.price(),proof.balance(),r.reserved());
-        } else if (lunches.phase()==LunchLedger.Phase.WALKING && next.phase()==LunchLedger.Phase.DONE) {
-            expected=lunches.cancel();
-        } else {
-            expected=lunches.advance(next.phase(),next.cargo());
-        }
-        if (!next.equals(expected)) throw new IllegalArgumentException("История покупок изменилась");
+        lunches.requireTransition(next,proof.balance());
         long charge=next.spent()-lunches.spent();
         if (charge<0 || charge>proof.balance() || charge!=(next.phase()==LunchLedger.Phase.PAYING ? RestaurantCounter.PRICE : 0))
             throw new IllegalStateException("Проверьте сумму покупки");

@@ -79,6 +79,21 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
         return new LunchLedger(receipts,next,item);
     }
 
+    /** Both payers accept the same state transitions but keep separate receipts and balances. */
+    void requireTransition(LunchLedger next,long available) {
+        LunchLedger expected;
+        if (next.phase()==LunchLedger.Phase.WALKING) {
+            var r=next.receipts().getLast();
+            expected=phase()==LunchLedger.Phase.WALKING ? defer(r.window())
+                    : begin(r.id(),r.meal(),r.window(),r.price(),available,r.reserved());
+        } else if (phase()==LunchLedger.Phase.WALKING && next.phase()==LunchLedger.Phase.DONE) {
+            expected=cancel();
+        } else {
+            expected=advance(next.phase(),next.cargo());
+        }
+        if (!next.equals(expected)) throw new IllegalArgumentException("История покупок изменилась");
+    }
+
     CompoundTag write() {
         var tag=new CompoundTag();
         var rows=new ListTag();

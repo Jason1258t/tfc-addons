@@ -132,11 +132,15 @@ public final class KitchenJob extends SettlementData {
     }
 
     /** Missing payroll evidence for an earlier kitchen reservation must not create another purchase. */
-    static void checkLunchHistory(ServerLevel level,UUID town,UUID worker,LunchLedger book) {
-        get(level).checkLunchHistory(town,worker,book);
+    static void checkLunchHistory(ServerLevel level,UUID town,UUID worker,LunchLedger book,boolean keeper) {
+        get(level).checkLunchHistory(town,worker,book,keeper);
     }
 
     void checkLunchHistory(UUID town,UUID worker,LunchLedger book) {
+        checkLunchHistory(town,worker,book,false);
+    }
+
+    void checkLunchHistory(UUID town,UUID worker,LunchLedger book,boolean keeper) {
         available();
         if (binding!=null) throw new IllegalStateException("Повар занят");
         var paid=new java.util.HashMap<UUID,UUID>();
@@ -146,7 +150,8 @@ public final class KitchenJob extends SettlementData {
             var seats=b.reservation();
             if (entry.phase()!=Phase.DONE || seats==null || !seats.worker() || !b.town().equals(town)
                     || !seats.first().buyer().equals(worker) || discarded.getOrDefault(b.order(),0)!=0) continue;
-            if (issued.getOrDefault(b.order(),0)!=1 || !seats.first().receipt().equals(paid.remove(b.order())))
+            if (seats.keeper()!=keeper || issued.getOrDefault(b.order(),0)!=1
+                    || !seats.first().receipt().equals(paid.remove(b.order())))
                 throw new IllegalStateException("Сверьте прежнюю бронь кухни и расходы работника");
         }
         if (!paid.isEmpty()) throw new IllegalStateException("Не найдена прежняя покупка работника");
@@ -397,7 +402,8 @@ public final class KitchenJob extends SettlementData {
         if (job.closed.containsKey(order) || job.binding!=null && job.binding.order().equals(order)) {
             var old=job.closed.containsKey(order) ? job.closed.get(order).binding() : job.binding;
             if (local!=old.local() || (seats==null)!=(old.reservation()==null)) throw new IllegalArgumentException("Другой способ снабжения");
-            if (seats!=null && (seats.worker()!=old.reservation().worker() || seats.count()!=old.count()
+            if (seats!=null && (seats.worker()!=old.reservation().worker()
+                    || seats.keeper()!=old.reservation().keeper() || seats.count()!=old.count()
                     || !seats.first().buyer().equals(old.reservation().first().buyer())
                     || seats.worker() && !seats.first().receipt().equals(old.reservation().first().receipt())))
                 throw new IllegalArgumentException("Для этого заказа назначен другой покупатель или число порций");
@@ -411,7 +417,10 @@ public final class KitchenJob extends SettlementData {
         if (role==null) throw new IllegalArgumentException("Нужен повар по городскому договору");
         if (seats!=null && seats.worker()) {
             var diner=town.resident(seats.first().buyer());
-            if (diner==null || diner.phase()!=SettlementRoster.Phase.HIRED || diner.missingSince()!=-1)
+            if (seats.keeper()) {
+                if (!autonomous || diner!=null || !KeeperLunch.eligible(level,town,seats.first().buyer()))
+                    throw new IllegalArgumentException("Проверьте частный договор и занятость кладовщика");
+            } else if (diner==null || diner.phase()!=SettlementRoster.Phase.HIRED || diner.missingSince()!=-1)
                 throw new IllegalArgumentException("Нет действующего договора получателя обеда");
             if (autonomous && !DiningRoom.open(level,town.id(),cook,store))
                 throw new IllegalArgumentException("Прилавок закрыт для новых заказов");

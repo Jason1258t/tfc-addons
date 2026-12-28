@@ -17,7 +17,10 @@ final class PrivatePayroll {
             this(person,state,last,worked,paid,owed,LunchLedger.EMPTY);
         }
         long balance() { return paid-lunches.spent(); }
-        Account lunch(LunchLedger next) { return new Account(person,state,last,worked,paid,owed,next); }
+        Account lunch(LunchLedger next) {
+            lunches.requireTransition(next,balance());
+            return new Account(person,state,last,worked,paid,owed,next);
+        }
         Account {
             if (person.form()!=Form.PRIVATE || !ROLE.equals(person.profession())
                     || !"minecraft:chest".equals(person.workBlock()) || last<person.since()
