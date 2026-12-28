@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "chain": "frontier-l3",
+  "main": {
+    "file": "frontier-0.1.0-beta.1-d19e553f.jar",
+    "sha256": "d19e553facd8d9444bdcc9f310575a8d7dc7a1cc38191c15402a4a9ad22f6a96"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-1794085e.jar",
+    "sha256": "1794085eb525e1649f33b2eb73082fc16fa5d87bb6f62478329e994da8d19690"
+  },
+  "git": {
+    "commit": "6f002102a445fcf99bacef2e5b970b1ca7219a85",
+    "dirty": 0
+  },
+  "judgedAt": "2026-12-28T09:48:57.458Z",
+  "step": {
+    "step": "l3",
+    "kind": "server",
+    "job": "20261228-094518-4ec3",
+    "checks": [
+      "✓ SHA256 frontier-0.1.0-beta.1-d19e553f.jar на стенде совпал",
+      "✓ SHA256 frontier-0.1.0-beta.1-devtest-1794085e.jar на стенде совпал",
+      "✓ прогон кончился штатно (done)",
+      "✓ сервер загрузился",
+      "✓ нет краш-отчёта",
+      "✓ сценарий RCON: пройден",
+      "✓ полный протокол RCON вернулся (rcon.txt, 300 симв.)",
+      "✓ в ответах RCON есть /FRONTIER L3 PASS/",
+      "✓ неожиданных строк отказа в журнале: 0"
+    ],
+    "ok": true,
+    "fails": []
+  }
+}
