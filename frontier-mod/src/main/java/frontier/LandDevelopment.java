@@ -220,6 +220,13 @@ public final class LandDevelopment {
         var id=SettlementService.identity(level,c.town(),j.worker);
         if (j.target!=null && !target.equals(j.target)) stop(level,c.town(),j);
         j.target=target;
+        // Easy NPC can cross the chest lid on the last step. observeRoutine removes
+        // its travel objective inside 1.5 blocks, which freezes a descending NPC
+        // before its feet reach the ground. Keep travel enabled until it lands.
+        if (!npc.onGround() && npc.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25) {
+            require(EasyNpcBridge.enableSurveyTravel(id,level,npc),"Не удалось продолжить спуск к цели");
+            return false;
+        }
         if (j.local!=null) {
             if (j.walker.get()==npc && j.local.canUse()
                     && npc.goalSelector.getAvailableGoals().stream().anyMatch(g->g.getGoal()==j.local)) {
