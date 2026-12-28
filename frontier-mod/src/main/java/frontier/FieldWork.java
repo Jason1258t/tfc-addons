@@ -48,40 +48,65 @@ public final class FieldWork {
         return start(owner, core, farmer, soil, order, true);
     }
 
+    public record PlanView(UUID order, int cycles, int completed, boolean done, List<View> plots) {}
+
+    public static @Nullable PlanView planView(ServerLevel level, UUID farmer) {
+        var book = FieldLedger.get(level);
+        book.mutable();
+        var job = book.jobs.get(farmer);
+        return job == null ? null : job.plan.view();
+    }
+
     private static View start(ServerPlayer owner, BlockPos core, UUID farmer, BlockPos soil, UUID order, boolean market) {
+        return plan(owner, core, farmer, List.of(soil), 1, market, order).plots().getFirst();
+    }
+
+    /** Number of complete harvests per bed. A seed return or a weather pause is not a harvest. */
+    public static PlanView plan(ServerPlayer owner, BlockPos core, UUID farmer, List<BlockPos> soils,
+                                int cycles, boolean market, UUID order) {
+        if (soils.isEmpty() || soils.size() > FarmPlan.MAX_PLOTS || cycles < 1 || cycles > FarmPlan.MAX_CYCLES)
+            throw new IllegalArgumentException("Допустимо 1–8 грядок и 1–16 циклов");
         var level = owner.serverLevel();
         var book = FieldLedger.get(level);
+        book.mutable();
         var town = SettlementService.context(owner, core, true).town();
         var resident = town.independent(farmer);
         if (resident == null || !owner.getUUID().equals(town.owner()) || order == null)
             throw new IllegalArgumentException("Нужны владелец и заселившийся самостоятельный фермер");
-        var p = new Plot(order, town.id(), town.owner(), farmer, core.immutable(), BlockPos.of(resident.work()), soil.immutable(), market);
+        var p = new Plot(order, town.id(), town.owner(), farmer, core.immutable(), BlockPos.of(resident.work()),
+                soils.getFirst().immutable(), market);
         var a = FieldAccess.check(level, p, owner);
         if (a == null || book.busy) throw new IllegalArgumentException("Нет доступа к хозяйству или участку");
         var old = book.jobs.get(farmer);
-        if (old != null && old.plot.equals(p)) return old.view();
+        if (old != null && old.plan.same(p, soils, cycles)) return old.plan.view();
         var data = a.chest().getPersistentData();
         if (old != null ? !old.matches(data) : data.contains("FrontierFieldOrder") || data.contains("FrontierFieldStep"))
             throw new IllegalStateException("Нет подтверждения прошлого цикла");
-        if (!level.getBlockState(p.plant()).isAir() || !level.hasChunksAt(soil.offset(-4,-1,-4), soil.offset(4,1,4)))
-            throw new IllegalArgumentException("Нужна свободная загруженная грядка");
-        try {
-            if (FieldCrop.measure(level, soil) == null) throw new IllegalArgumentException("Нужна пашня TFC");
-        } catch (ReflectiveOperationException | LinkageError incompatible) {
-            throw new IllegalStateException("Недоступны данные TFC", incompatible);
+        for (var soil : soils) {
+            var bed = p.at(soil);
+            if (!bed.equals(p) && FieldAccess.check(level, bed, owner) == null)
+                throw new IllegalArgumentException("Нет доступа к грядке " + soil.toShortString());
+            if (!level.getBlockState(bed.plant()).isAir() || !level.hasChunksAt(soil.offset(-4,-1,-4), soil.offset(4,1,4)))
+                throw new IllegalArgumentException("Нужна свободная загруженная грядка " + soil.toShortString());
+            try {
+                if (FieldCrop.measure(level, soil) == null)
+                    throw new IllegalArgumentException("Нужна пашня TFC " + soil.toShortString());
+            } catch (ReflectiveOperationException | LinkageError incompatible) {
+                throw new IllegalStateException("Недоступны данные TFC", incompatible);
+            }
         }
-        var job = book.accept(p);
+        var job = book.accept(p, soils, cycles);
         job.stamp(a.chest(), Phase.SCOUT);
-        return job.view();
+        return job.plan.view();
     }
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % 20 != 0) return;
         var book = FieldLedger.get(level);
         if (book.quarantined() || book.busy) return;
-        var active = book.jobs.values().stream().filter(Job::active).toList();
+        var active = book.jobs.values().stream().filter(j -> j.plan.runnable()).toList();
         if (active.isEmpty()) return;
-        var job = active.get(Math.floorMod(level.getGameTime() / 20, active.size()));
+        var job = active.get(Math.floorMod(level.getGameTime() / 20, active.size())).plan.next();
         book.busy = true;
         var before = job.view();
         try {
@@ -107,36 +132,42 @@ public final class FieldWork {
             if (j.route.approach(level, j, a.npc(), p.plant())) pickup(level, j, a);
             return;
         }
-        if (j.phase == Phase.RETURN) {
+        if (j.phase == Phase.RETURN || j.phase == Phase.RESTOCK) {
+            var task = j.phase;
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
             hold(j);
             if (!FieldCrop.deposit(chest, level.registryAccess(), j.cargo, p.market(), j.crop::seed, j.crop::food)) {
-                j.phase = Phase.RETURN;
+                j.phase = task;
                 j.status = "NO_SPACE";
                 return;
             }
             j.cargo.clear();
-            j.stamp(chest, Phase.DONE);
+            if (task == Phase.RESTOCK) {
+                j.crop = null;
+                j.stamp(chest, Phase.SCOUT);
+            } else {
+                j.stamp(chest, j.deposited());
+            }
             return;
         }
         if (!level.hasChunksAt(p.soil().offset(-4,-1,-4), p.soil().offset(4,1,4))) { j.status = "UNLOADED"; return; }
         if (j.phase == Phase.SCOUT && !j.route.approach(level, j, a.npc(), p.soil())) return;
         var w = FieldCrop.measure(level, p.soil());
-        if (w == null) { j.status = "SOIL"; return; }
+        if (w == null) { pause(j, a, "SOIL"); return; }
         j.hydration = w.hydration();
         j.temperature = w.temperature();
         if (j.phase == Phase.SCOUT || j.phase == Phase.FETCH || j.phase == Phase.PLANT) {
-            if (!level.getBlockState(p.plant()).isAir()) { j.status = "OCCUPIED"; return; }
+            if (!level.getBlockState(p.plant()).isAir()) { pause(j, a, "OCCUPIED"); return; }
             if (j.phase == Phase.PLANT) {
-                if (!j.crop.suitable(level, p.soil(), w)) { j.status = "CLIMATE"; return; }
+                if (!j.crop.suitable(level, p.soil(), w)) { pause(j, a, "CLIMATE"); return; }
                 if (j.route.approach(level, j, a.npc(), p.soil())) plant(level, j, a);
                 return;
             }
             var cabbage = FieldCrop.CABBAGE;
             var carrot = FieldCrop.CARROT;
             int c = cabbage.seedSlot(chest), r = carrot.seedSlot(chest);
-            j.crop = FieldCrop.choose(c >= 0 && cabbage.suitable(level, p.soil(), w), cabbage.stock(chest),
-                    r >= 0 && carrot.suitable(level, p.soil(), w), carrot.stock(chest));
+            j.crop = FieldCrop.choose(c >= 0 && cabbage.suitable(level, p.soil(), w), cabbage.stock(chest) + j.plan.growing(cabbage),
+                    r >= 0 && carrot.suitable(level, p.soil(), w), carrot.stock(chest) + j.plan.growing(carrot));
             if (j.crop == null) { j.status = c < 0 && r < 0 ? "NO_SEED" : "CLIMATE"; return; }
             if (j.phase == Phase.SCOUT) { j.stamp(chest, Phase.FETCH); return; }
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
@@ -160,6 +191,12 @@ public final class FieldWork {
         if (!FieldCrop.room(chest)) { j.status = "NO_SPACE"; return; }
         if (j.phase == Phase.GROW) { j.stamp(chest, Phase.HARVEST); return; }
         if (j.route.approach(level, j, a.npc(), p.plant())) harvest(level, j, a);
+    }
+
+    private static void pause(Job j, FieldAccess a, String status) {
+        // If a planted slot became unsuitable in transit, return the actual seed before taking another.
+        if (j.phase == Phase.PLANT && j.plan.grouped()) j.stamp(a.chest(), Phase.RESTOCK);
+        j.status = status;
     }
 
     private static void hold(Job j) {

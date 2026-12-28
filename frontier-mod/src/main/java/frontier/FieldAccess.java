@@ -12,6 +12,9 @@ import net.neoforged.fml.ModList;
 
 record FieldAccess(Mob npc, ChestBlockEntity chest) {
     record Plot(UUID order, UUID town, UUID owner, UUID farmer, BlockPos core, BlockPos work, BlockPos soil, boolean market) {
+        Plot at(BlockPos next) {
+            return new Plot(order, town, owner, farmer, core, work, next.immutable(), market);
+        }
         BlockPos plant() { return soil.above(); }
     }
 

@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /** The farmer keeps the actual cargo even during an unload or access failure. */
 final class FieldLedger extends SettlementData {
-    enum Phase { SCOUT, FETCH, PLANT, GROW, HARVEST, PICKUP, RETURN, DONE, HELD }
+    enum Phase { SCOUT, FETCH, PLANT, RESTOCK, GROW, HARVEST, PICKUP, RETURN, DONE, HELD }
     // Evidence only. A receipt can never be converted to an item; pickup must find the world entity.
     record Drop(UUID id, CompoundTag snapshot) {
         boolean matches(UUID actual, CompoundTag stack) { return id.equals(actual) && snapshot.equals(stack); }
@@ -27,6 +27,8 @@ final class FieldLedger extends SettlementData {
 
     static final class Job {
         final Plot plot;
+        FarmPlan plan;
+        int cycle = 1;
         final List<ItemStack> cargo = new ArrayList<>();
         final List<Drop> drops = new ArrayList<>();
         private java.lang.ref.WeakReference<net.minecraft.world.level.chunk.LevelChunk> chunk;
@@ -60,7 +62,19 @@ final class FieldLedger extends SettlementData {
         boolean matches(CompoundTag data) {
             return SettlementImmigration.owns(data, plot.farmer()) && data.hasUUID("FrontierFieldOrder")
                     && plot.order().equals(data.getUUID("FrontierFieldOrder"))
-                    && phase.name().equals(data.getString("FrontierFieldStep"));
+                    && plan.receipt().equals(data.getString("FrontierFieldStep"));
+        }
+
+        Phase deposited() {
+            if (cycle == plan.cycles) return Phase.DONE;
+            cycle++;
+            crop = null;
+            chunk = null;
+            planted = null;
+            hydration = age = -1;
+            temperature = 0;
+            seeds = food = 0;
+            return Phase.SCOUT;
         }
 
         void stamp(ChestBlockEntity chest, Phase next) {
@@ -68,7 +82,7 @@ final class FieldLedger extends SettlementData {
             status = next.name();
             var data = chest.getPersistentData();
             data.putUUID("FrontierFieldOrder", plot.order());
-            data.putString("FrontierFieldStep", next.name());
+            data.putString("FrontierFieldStep", plan.receipt());
             chest.setChanged();
         }
     }
@@ -85,55 +99,72 @@ final class FieldLedger extends SettlementData {
     }
 
     Job accept(Plot plot) {
+        return accept(plot, List.of(plot.soil()), 1);
+    }
+
+    Job accept(Plot plot, List<BlockPos> soils, int cycles) {
         mutable();
         var previous = jobs.get(plot.farmer());
-        if (previous != null && previous.plot.equals(plot)) return previous;
+        if (previous != null && previous.plan.same(plot, soils, cycles)) return previous;
+        var plan = FarmPlan.create(plot, soils, cycles);
         if (busy || retired.contains(plot.order()) || retired.size() >= 65536
-                || previous != null && previous.phase != Phase.DONE
+                || previous != null && !previous.plan.done()
                 || previous == null && jobs.size() >= 1024
                 || jobs.values().stream().anyMatch(j -> j.plot.order().equals(plot.order())
-                    || j.phase != Phase.DONE && j.plot.soil().equals(plot.soil())))
+                    || !j.plan.done() && j.plan.beds.stream().anyMatch(b -> soils.contains(b.plot.soil()))))
             throw new IllegalArgumentException("Участок, фермер или номер цикла уже занят");
         if (previous != null) retired.add(previous.plot.order());
-        var job = new Job(plot);
+        var job = plan.beds.getFirst();
         jobs.put(plot.farmer(), job);
         setDirty();
         return job;
     }
 
+    private CompoundTag writeJob(Job job) {
+        var p = job.plot;
+        var t = new CompoundTag();
+        t.putUUID("Order", p.order());
+        t.putUUID("Town", p.town());
+        t.putUUID("Owner", p.owner());
+        t.putUUID("Farmer", p.farmer());
+        t.putLong("Core", p.core().asLong());
+        t.putLong("Work", p.work().asLong());
+        t.putLong("Soil", p.soil().asLong());
+        t.putBoolean("Market", p.market());
+        t.putString("Phase", job.phase.name());
+        t.putString("Status", job.status);
+        if (job.crop != null) t.putString("Crop", job.crop.name());
+        t.putInt("Hydration", job.hydration);
+        t.putFloat("Temperature", job.temperature);
+        t.putInt("Age", job.age);
+        t.putInt("Seeds", job.seeds);
+        t.putInt("Food", job.food);
+        var cargo = new ListTag();
+        for (var item : job.cargo) cargo.add(item.save(lookup));
+        t.put("Cargo", cargo);
+        if (!job.drops.isEmpty()) {
+            var drops = new ListTag();
+            for (var drop : job.drops) {
+                var row = new CompoundTag();
+                row.putUUID("Entity", drop.id());
+                row.put("Snapshot", drop.snapshot().copy());
+                drops.add(row);
+            }
+            t.put("Drops", drops);
+        }
+        if (job.plan.grouped()) t.putInt("Cycle", job.cycle);
+        return t;
+    }
+
     @Override CompoundTag encode(CompoundTag root) {
         var list = new ListTag();
         for (var job : jobs.values()) {
-            var p = job.plot;
-            var t = new CompoundTag();
-            t.putUUID("Order", p.order());
-            t.putUUID("Town", p.town());
-            t.putUUID("Owner", p.owner());
-            t.putUUID("Farmer", p.farmer());
-            t.putLong("Core", p.core().asLong());
-            t.putLong("Work", p.work().asLong());
-            t.putLong("Soil", p.soil().asLong());
-            t.putBoolean("Market", p.market());
-            t.putString("Phase", job.phase.name());
-            t.putString("Status", job.status);
-            if (job.crop != null) t.putString("Crop", job.crop.name());
-            t.putInt("Hydration", job.hydration);
-            t.putFloat("Temperature", job.temperature);
-            t.putInt("Age", job.age);
-            t.putInt("Seeds", job.seeds);
-            t.putInt("Food", job.food);
-            var cargo = new ListTag();
-            for (var item : job.cargo) cargo.add(item.save(lookup));
-            t.put("Cargo", cargo);
-            if (!job.drops.isEmpty()) {
-                var drops = new ListTag();
-                for (var drop : job.drops) {
-                    var row = new CompoundTag();
-                    row.putUUID("Entity", drop.id());
-                    row.put("Snapshot", drop.snapshot().copy());
-                    drops.add(row);
-                }
-                t.put("Drops", drops);
+            var t = writeJob(job);
+            if (job.plan.grouped()) {
+                t.putInt("Cycles", job.plan.cycles);
+                var other = new ListTag();
+                for (int i = 1; i < job.plan.beds.size(); i++) other.add(writeJob(job.plan.beds.get(i)));
+                t.put("OtherBeds", other);
             }
             list.add(t);
         }
@@ -148,6 +179,50 @@ final class FieldLedger extends SettlementData {
         return root;
     }
 
+    private static Job readJob(CompoundTag t, HolderLookup.Provider lookup, boolean grouped) {
+        var p = new Plot(t.getUUID("Order"), t.getUUID("Town"), t.getUUID("Owner"), t.getUUID("Farmer"),
+                BlockPos.of(number(t,"Core")), BlockPos.of(number(t,"Work")), BlockPos.of(number(t,"Soil")), t.getBoolean("Market"));
+        var job = new Job(p);
+        job.phase = Phase.valueOf(t.getString("Phase"));
+        job.status = t.getString("Status");
+        if (t.contains("Crop")) job.crop = FieldCrop.valueOf(t.getString("Crop"));
+        job.hydration = t.getInt("Hydration");
+        job.temperature = t.getFloat("Temperature");
+        job.age = t.getInt("Age");
+        job.seeds = t.getInt("Seeds");
+        job.food = t.getInt("Food");
+        for (var item : rows(t, "Cargo", 64)) job.cargo.add(ItemStack.parse(lookup, item).orElseThrow());
+        if (t.contains("Drops")) {
+            var unique = new HashSet<UUID>();
+            for (var entry : rows(t, "Drops", 64)) {
+                var drop = (CompoundTag) entry;
+                var id = drop.getUUID("Entity");
+                var snapshot = drop.getCompound("Snapshot");
+                if (!unique.add(id) || snapshot.isEmpty()) throw new IllegalArgumentException("bad field drop");
+                job.drops.add(new Drop(id, snapshot.copy()));
+            }
+            if (job.phase != Phase.PICKUP && job.phase != Phase.HELD)
+                throw new IllegalArgumentException("unexpected field drop");
+        }
+        boolean valid = switch (job.phase) {
+            case PICKUP -> job.crop != null && job.cargo.isEmpty() && !job.drops.isEmpty();
+            case SCOUT, FETCH -> job.cargo.isEmpty();
+            case PLANT, RESTOCK -> job.crop != null && job.cargo.size() == 1 && job.cargo.getFirst().getCount() == 1
+                    && job.crop.seed(job.cargo.getFirst());
+            case RETURN -> job.crop != null && !job.cargo.isEmpty()
+                    && job.cargo.stream().allMatch(i -> job.crop.seed(i) || job.crop.food(i))
+                    && job.cargo.stream().filter(job.crop::seed).mapToInt(ItemStack::getCount).sum() == job.seeds
+                    && job.cargo.stream().filter(job.crop::food).mapToInt(ItemStack::getCount).sum() == job.food;
+            case GROW, HARVEST, DONE -> job.crop != null && job.cargo.isEmpty();
+            case HELD -> true;
+        };
+        if (!valid || !t.contains("Market", Tag.TAG_BYTE)
+                || grouped != t.contains("Cycle") || grouped && !t.contains("Cycle", Tag.TAG_INT))
+            throw new IllegalArgumentException("invalid field order");
+        if (grouped) job.cycle = t.getInt("Cycle");
+        return job;
+    }
+
     static FieldLedger load(CompoundTag root, HolderLookup.Provider lookup) {
         var book = new FieldLedger(lookup);
         try {
@@ -158,45 +233,25 @@ final class FieldLedger extends SettlementData {
             var plots = new HashSet<BlockPos>();
             for (var row : rows(root, "Jobs", 1024)) {
                 var t = (CompoundTag) row;
-                var p = new Plot(t.getUUID("Order"), t.getUUID("Town"), t.getUUID("Owner"), t.getUUID("Farmer"),
-                        BlockPos.of(number(t,"Core")), BlockPos.of(number(t,"Work")), BlockPos.of(number(t,"Soil")), t.getBoolean("Market"));
-                var job = new Job(p);
-                job.phase = Phase.valueOf(t.getString("Phase"));
-                job.status = t.getString("Status");
-                if (t.contains("Crop")) job.crop = FieldCrop.valueOf(t.getString("Crop"));
-                job.hydration = t.getInt("Hydration");
-                job.temperature = t.getFloat("Temperature");
-                job.age = t.getInt("Age");
-                job.seeds = t.getInt("Seeds");
-                job.food = t.getInt("Food");
-                for (var item : rows(t, "Cargo", 64)) job.cargo.add(ItemStack.parse(lookup, item).orElseThrow());
-                if (t.contains("Drops")) {
-                    var unique = new HashSet<UUID>();
-                    for (var entry : rows(t, "Drops", 64)) {
-                        var drop = (CompoundTag) entry;
-                        var id = drop.getUUID("Entity");
-                        var snapshot = drop.getCompound("Snapshot");
-                        if (!unique.add(id) || snapshot.isEmpty()) throw new IllegalArgumentException("bad field drop");
-                        job.drops.add(new Drop(id, snapshot.copy()));
+                boolean grouped = t.contains("Cycles");
+                var job = readJob(t, lookup, grouped);
+                var beds = new ArrayList<Job>();
+                beds.add(job);
+                if (grouped) {
+                    if (!t.contains("Cycles", Tag.TAG_INT)) throw new IllegalArgumentException("missing cycles");
+                    for (var entry : rows(t, "OtherBeds", FarmPlan.MAX_PLOTS - 1)) {
+                        var child = (CompoundTag) entry;
+                        if (child.contains("Cycles") || child.contains("OtherBeds"))
+                            throw new IllegalArgumentException("nested field plan");
+                        beds.add(readJob(child, lookup, true));
                     }
-                    if (job.phase != Phase.PICKUP && job.phase != Phase.HELD)
-                        throw new IllegalArgumentException("unexpected field drop");
-                }
-                boolean valid = switch (job.phase) {
-                    case PICKUP -> job.crop != null && job.cargo.isEmpty() && !job.drops.isEmpty();
-                    case SCOUT, FETCH -> job.cargo.isEmpty();
-                    case PLANT -> job.crop != null && job.cargo.size() == 1 && job.cargo.getFirst().getCount() == 1
-                            && job.crop.seed(job.cargo.getFirst());
-                    case RETURN -> job.crop != null && !job.cargo.isEmpty()
-                            && job.cargo.stream().allMatch(i -> job.crop.seed(i) || job.crop.food(i))
-                            && job.cargo.stream().filter(job.crop::seed).mapToInt(ItemStack::getCount).sum() == job.seeds
-                            && job.cargo.stream().filter(job.crop::food).mapToInt(ItemStack::getCount).sum() == job.food;
-                    case GROW, HARVEST, DONE -> job.crop != null && job.cargo.isEmpty();
-                    case HELD -> true;
-                };
-                if (!valid || !t.contains("Market", Tag.TAG_BYTE) || !ids.add(p.order())
-                        || job.phase != Phase.DONE && !plots.add(p.soil()) || book.jobs.put(p.farmer(), job) != null)
-                    throw new IllegalArgumentException("invalid field order");
+                } else if (t.contains("OtherBeds")) throw new IllegalArgumentException("missing plan header");
+                var plan = new FarmPlan(beds, grouped ? t.getInt("Cycles") : 1);
+                if (grouped != plan.grouped() || !ids.add(job.plot.order())
+                        || book.jobs.put(job.plot.farmer(), job) != null)
+                    throw new IllegalArgumentException("invalid field plan");
+                if (!plan.done()) for (var bed : beds)
+                    if (!plots.add(bed.plot.soil())) throw new IllegalArgumentException("duplicate plot");
             }
         } catch (RuntimeException error) {
             book.quarantine(root, error);
