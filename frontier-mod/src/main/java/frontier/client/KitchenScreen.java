@@ -106,6 +106,43 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         for (int i=0;i<Math.min(lines.size(),limit);i++)
             g.drawString(font,lines.get(i),x+12,y+at+i*10,color,false);
     }
+    private Component stage() {
+        int amount=page.getInt("OrderCount");
+        return switch(page.getString("OrderStage")) {
+            case "PICKUP" -> tr("kitchen_pickup",amount);
+            case "BOWL" -> tr("kitchen_bowl");
+            case "LOAD" -> tr("kitchen_load",amount);
+            case "REFILL" -> tr("kitchen_refill");
+            case "IGNITE" -> tr("kitchen_ignite",amount);
+            case "COOK" -> tr("kitchen_boil",amount);
+            case "POUR" -> tr("kitchen_pour");
+            case "RETURN" -> tr("kitchen_return",amount);
+            case "READY" -> tr("kitchen_serve",amount);
+            case "SERVED" -> tr("kitchen_served");
+            case "HELD" -> tr("kitchen_held");
+            default -> Component.empty();
+        };
+    }
+
+    private Component counter(GuiGraphics g,int mx,int my) {
+        var addresses=tr("kitchen_store",BlockPos.of(page.getLong("Store")).toShortString(),
+                BlockPos.of(page.getLong("Pot")).toShortString());
+        var step=stage();
+        boolean current=!step.getString().isBlank();
+        var note=Component.literal(page.getString(page.contains("OrderNote")?"OrderNote":"Reason"));
+        var shortAddress=font.width(addresses)<=280?addresses.getString()
+                :font.plainSubstrByWidth(addresses.getString(),268)+"…";
+        g.drawString(font,shortAddress,x+12,y+52,INK,false);
+        boolean held=page.getString("OrderStage").equals("HELD");
+        if (current) wrap(g,step,63,1,held?RED:GREEN);
+        int start=current?75:64,lines=current?2:3;
+        wrap(g,note,start,lines,page.getBoolean("Ready")?GREEN:RED);
+        if (mx>=x+10 && mx<=x+294) {
+            if (my>=y+52 && my<y+62 && font.width(addresses)>280) return addresses;
+            if (my>=y+start && my<y+start+lines*10 && font.split(note,280).size()>lines) return note;
+        }
+        return null;
+    }
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.render(g,mx,my,dt);
         g.drawCenteredString(font,page.getBoolean("Retired")?tr("kitchen_retired"):title,x+152,y+10,0xffffe8ba);
@@ -117,14 +154,10 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         int count=page.getInt("Count");
         var heading=count==0?tr("kitchen_empty"):tr("kitchen_counter",index+1,count,page.getInt("Price"));
         g.drawString(font,heading,x+152-font.width(heading)/2,y+36,GREEN,false);
+        Component tooltip=null;
         if (count==0) {
             wrap(g,page.getInt("Cooks")==0?tr("kitchen_hire"):tr("kitchen_start"),55,4,INK);
-        } else {
-            wrap(g,tr("kitchen_store",BlockPos.of(page.getLong("Store")).toShortString(),
-                    BlockPos.of(page.getLong("Pot")).toShortString()),52,2,INK);
-            wrap(g,Component.literal(page.getString("Reason")),69,3,
-                    page.getBoolean("Ready")?GREEN:RED);
-        }
+        } else tooltip=counter(g,mx,my);
         int returns=page.getInt("Returns");
         g.drawString(font,returns==0?tr("kitchen_people",size()):tr("kitchen_claims",returns,size()-returns),
                 x+12,y+123,INK,false);
@@ -138,7 +171,8 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
             String shortText=font.width(reason)<=280?reason:font.plainSubstrByWidth(reason,268)+"…";
             g.drawString(font,shortText,x+12,y+top+10,INK,false);
             if (!reason.equals(shortText) && mx>=x+10 && mx<=x+294 && my>=y+top && my<y+top+23)
-                g.renderTooltip(font,font.split(Component.literal(reason),210),mx,my);
+                tooltip=Component.literal(reason);
         }
+        if (tooltip!=null) g.renderTooltip(font,font.split(tooltip,210),mx,my);
     }
 }

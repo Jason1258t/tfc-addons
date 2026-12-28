@@ -37,6 +37,80 @@ final class KitchenBook {
         people.add(row);
     }
 
+    private static boolean sameCounter(SettlementService.Context c,DiningRoom.Counter point,KitchenAccess.Binding b) {
+        return b.owner().equals(c.actor().getUUID()) && b.town().equals(c.town().id())
+                && b.core().equals(c.core().getBlockPos()) && b.store().equals(point.store())
+                && b.cook().equals(point.cook()) && b.vacancy().equals(point.vacancy()) && b.pot().equals(point.pot());
+    }
+
+    private static String pause(SettlementService.Context c,KitchenAccess.Binding b,KitchenJob.View job) {
+        var phase=ResidentRoutinePolicy.get().phase(c.level().getDayTime());
+        if (job.phase().equals("HELD")) return job.reason();
+        if (KitchenAccess.check(c.level(),b,c.actor(),true)==null)
+            return "Проверьте повара, котелок и доступ к именной кухне";
+        if (phase.activity()!=ResidentRoutinePolicy.Activity.WORK
+                && !(b.single() && phase.activity()==ResidentRoutinePolicy.Activity.FOOD))
+            return b.single()?"Повар продолжит в рабочее время или в обед":"Повар продолжит в рабочее время";
+        var focus=job.phase().equals("PICKUP") || job.phase().equals("RETURN")?b.store():b.pot();
+        if (ResidentRoutines.adjacent(c.level(),focus)==null)
+            return focus.equals(b.store())?"Освободите подход к сундуку":"Освободите подход к котелку";
+        var observation=ResidentRoutineData.get(c.level()).observation(b.cook());
+        if (observation!=null && observation.core()==c.town().core() && observation.owner().equals(b.owner())
+                && phase.equals(observation.phase()) && observation.target()!=null
+                && BlockPos.of(observation.target()).distManhattan(focus)==1
+                && observation.state()==ResidentRoutinePolicy.State.UNREACHABLE)
+            return "Повар не может пройти. Проверьте двери и проходы";
+        return job.reason().equals("Идёт варка")?"":job.reason();
+    }
+
+    // Only the phase and the counter's own work are public. No customer, receipt or wallet on the wire.
+    private static void order(SettlementService.Context c,DiningRoom.Counter point,boolean open,CompoundTag out) {
+        var owner=c.actor();
+        var level=c.level();
+        try {
+            var id=KitchenJob.activeOrder(owner,point.town(),point.store());
+            if (id!=null) {
+                var b=KitchenJob.ordered(owner,id);
+                if (!sameCounter(c,point,b)) return;
+                var job=KitchenJob.status(owner,id);
+                var stage=job.phase();
+                if (stage.equals("COOK") && job.served()>0) stage="POUR";
+                if (b.fromPot()!=null) {
+                    if (stage.equals("PICKUP")) stage="BOWL";
+                    else if (stage.equals("LOAD")) stage="REFILL";
+                }
+                out.putString("OrderStage",stage);
+                out.putInt("OrderCount",b.count());
+                if (open) out.putString("OrderNote",pause(c,b,job));
+                return;
+            }
+            if (!open) return;
+            for (var b:KitchenJob.latest(level,owner.getUUID(),point.town(),c.core().getBlockPos())) {
+                if (b.reservation()==null || !sameCounter(c,point,b)) continue;
+                var job=Supper.status(owner,b.order());
+                int left=b.count()-job.sold()-job.discarded();
+                if (left==0) {
+                    if (job.sold()>0 && KeeperLunch.serving(level,c.town(),b.order()))
+                        out.putString("OrderStage","SERVED");
+                    return;
+                }
+                var a=KitchenAccess.check(level,b,owner,true);
+                if (a==null || !KitchenJob.witnessed(level,b,a)) return;
+                var counter=Restaurant.till(level,b,a.store());
+                var menu=counter.inspect(item->KitchenReadiness.detached(level,item));
+                if (counter.soldMask()!=KitchenJob.issued(level,b.order())
+                        || counter.discardedMask()!=KitchenJob.discarded(level,b.order())) return;
+                out.putInt("OrderCount",left);
+                out.putString("OrderStage","READY");
+                out.putString("OrderNote",menu.available()!=left?"Проверьте наличие и свежесть порций на прилавке":"");
+                return;
+            }
+        } catch (IllegalArgumentException|IllegalStateException unavailable) {
+            out.putString("OrderStage","HELD");
+            out.putString("OrderNote","Сверьте заказ и прилавок");
+        }
+    }
+
     static void page(SettlementService.Context c,LandBook.Request q,CompoundTag out) {
         var level=c.level();
         var owner=c.actor();
@@ -103,6 +177,7 @@ final class KitchenBook {
         out.putInt("Index",n);
         out.putLong("Store",store.asLong());
         out.putLong("Pot",point.pot().asLong());
+        boolean open=false;
         if (level.getChunkSource().getChunkNow(store.getX()>>4,store.getZ()>>4)==null) {
             out.putString("Reason","Подойдите к прилавку, чтобы загрузить участок");
         } else if (missing(c,point)) {
@@ -113,9 +188,11 @@ final class KitchenBook {
         } else if (!DiningRoom.open(level,town.id(),point.cook(),store)) {
             out.putString("Reason","Проверьте повара и именной сундук. Приём заказов приостановлен.");
         } else {
+            open=true;
             var state=KitchenReadiness.orders(owner,menu.corePos(),point.cook(),store);
             out.putBoolean("Ready",state.canPrepare() && state.route());
             out.putString("Reason",state.reason());
         }
+        order(c,point,open,out);
     }
 }
