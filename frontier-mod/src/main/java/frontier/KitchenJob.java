@@ -436,10 +436,8 @@ public final class KitchenJob extends SettlementData {
         if (reserve==null && (PotReserve.present(a) || !KitchenTfc.ready(a.pot()))) throw new IllegalArgumentException("Нужен незажжённый пустой котелок с ведром пресной воды");
         job.replaceable(level,a);
         if (seats!=null) {
-            var readiness=KitchenReadiness.orders(owner,core,cook,store);
+            var readiness=KitchenReadiness.orders(owner,core,cook,store,b.count());
             if (!readiness.canPrepare() || !readiness.route()) throw new IllegalArgumentException(readiness.reason());
-            if (!b.single() && !KitchenReadiness.canPreparePair(owner,core,cook,store))
-                throw new IllegalArgumentException("Для заказа на двоих нужны свободный котелок, полный набор и две миски");
         }
         var seen=new KitchenAccess.Witness();
         if (!seen.observe(level,a)) throw new IllegalArgumentException("Кухня недоступна");
@@ -622,9 +620,8 @@ public final class KitchenJob extends SettlementData {
                         if (pots.inspect(level,binding,a).rotten()) return waitFor("Испорченный остаток должен списать владелец");
                     } else if (!KitchenTfc.ready(a.pot())) return waitFor("Подготовьте котелок с ведром воды");
                     if (!collect(a.store(),data,(s,id)->KitchenTfc.is(s,id)
-                            && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(s))))
-                        return waitFor(binding.fromPot()!=null ? "Нужна обычная керамическая миска"
-                                : "Нужны две свежие моркови, капуста, дубовое полено и миски по числу порций");
+                            && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(KitchenReadiness.detached(level,s)))))
+                        return false;
                 }
                 case LOAD -> {
                     if (binding.fromPot()!=null) {
@@ -683,22 +680,25 @@ public final class KitchenJob extends SettlementData {
 
     // Plan the entire basket against a detached image before mutating a single real slot.
     boolean collect(Container store, CompoundTag data, BiPredicate<ItemStack,String> valid) {
-        if (phase!=Phase.PICKUP || !matches(data,binding,phase)) return false;
+        if (phase!=Phase.PICKUP || !matches(data,binding,phase)) return waitFor("Сверьте заказ и сундук кухни");
         int n=store.getContainerSize();
         var image=FarmInventory.copy(store,n,ignored->-1);
         var basket=basket(image,n,binding.local(),binding.count(),binding.fromPot()!=null,valid);
-        if (basket.isEmpty()) return false;
+        if (!basket.missing().isEmpty()) return waitFor(KitchenReadiness.shortage(basket.missing()));
         var changes=image.changes(store,lookup);
         hold();
         image.apply(store,changes,lookup);
-        cargo.addAll(basket);
+        cargo.addAll(basket.items());
         advance(data,Phase.LOAD);
         return true;
     }
 
-    static List<ItemStack> basket(FarmInventory image,int n,boolean local,int count,boolean refill,
-                                  BiPredicate<ItemStack,String> valid) {
+    record Basket(List<ItemStack> items,List<String> missing) {}
+
+    static Basket basket(FarmInventory image,int n,boolean local,int count,boolean refill,
+                         BiPredicate<ItemStack,String> valid) {
         var result=new ArrayList<ItemStack>();
+        var missing=new ArrayList<String>();
         var inputs=KitchenTfc.INPUTS.subList(refill ? 4 : 0,4+count);
         for (String id:inputs) {
             int i=0;
@@ -707,11 +707,12 @@ public final class KitchenJob extends SettlementData {
             ItemStack item;
             if (i<n) item=image.takeGoods(i,1);
             else if (local && id.startsWith("tfc:food/")) item=KitchenVessel.take(image,n,id,valid);
-            else return List.of();
-            if (item.getCount()!=1 || !valid.test(item,id)) return List.of();
-            result.add(item);
+            else item=ItemStack.EMPTY;
+            if (item.getCount()!=1 || !valid.test(item,id)) missing.add(id);
+            else result.add(item);
         }
-        return result;
+        // A partial plan is diagnostic only. Never hand off its items as a complete basket.
+        return missing.isEmpty()?new Basket(result,List.of()):new Basket(List.of(),missing);
     }
 
     boolean deliver(Container store, CompoundTag data) {

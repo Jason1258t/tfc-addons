@@ -3,8 +3,10 @@ package frontier;
 import io.netty.buffer.Unpooled;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.PriorityQueue;
+import java.util.StringJoiner;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,7 +52,8 @@ public final class KitchenReadiness {
         return pair.canPrepare() && pair.route();
     }
 
-    private static Orders orders(ServerPlayer owner,BlockPos core,UUID cook,BlockPos store,int count) {
+    public static Orders orders(ServerPlayer owner,BlockPos core,@Nullable UUID cook,@Nullable BlockPos store,int count) {
+        if (count!=1 && count!=2) return unavailable("Выберите одну или две порции");
         var level=owner.serverLevel();
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Нужен серверный поток");
         if ((cook==null)!=(store==null) || !loaded(level,core) || !owner.isAlive() || owner.isSpectator()
@@ -114,6 +117,9 @@ public final class KitchenReadiness {
         }
         boolean route=approach(level,core,store);
         String problem=preparation(level,town,b,a,count);
+        // A pair always required both checks, including the plain bowl in the single-serving check.
+        // Run the pair first so its missing quantities are not truncated to one serving.
+        if (problem==null && count==2) problem=preparation(level,town,b,a,1);
         String reason=problem!=null ? problem : !route ? "Проверьте путь от поста к прилавку"
                 : sold==0 ? "Кухня готова принять первый заказ" : "Выдача подтверждена, кухня готова к следующему заказу";
         return new Orders(sold>0,sold,problem==null,route,meal,cook,store,reason);
@@ -133,15 +139,31 @@ public final class KitchenReadiness {
             var image=FarmInventory.copy(copy,size,ignored->-1);
             var basket=KitchenJob.basket(image,size,true,count,refill,(s,id)->KitchenTfc.is(s,id)
                     && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(s)));
-            if (basket.isEmpty()) return refill ? "Нужна обычная керамическая миска"
-                    : "Нужны две свежие моркови, капуста, дубовое полено и миски по числу порций";
+            if (!basket.missing().isEmpty()) return shortage(basket.missing());
             int space=0;
             for (int i=0;i<size;i++) if (image.get(i).isEmpty()) space++;
             if (space<count) return "Освободите место для мисок";
-            return refill || KitchenTfc.recipe(level,a.pot(),basket) ? null : "Проверьте рецепт TFC и котелок";
+            return refill || KitchenTfc.recipe(level,a.pot(),basket.items()) ? null : "Проверьте рецепт TFC и котелок";
         } catch (IllegalStateException|IllegalArgumentException issue) {
             return issue.getMessage()==null ? "Сверьте кухню и квитанции" : issue.getMessage();
         }
+    }
+
+    static String shortage(List<String> missing) {
+        var amounts=new LinkedHashMap<String,Integer>();
+        for (String id:missing) amounts.merge(id,1,Integer::sum);
+        var text=new StringJoiner(", ","Донесите в сундук кухни · ","");
+        for (var entry:amounts.entrySet()) {
+            var name=switch (entry.getKey()) {
+                case "tfc:food/carrot" -> "свежая морковь";
+                case "tfc:food/cabbage" -> "свежая капуста";
+                case "tfc:wood/log/oak" -> "дубовое полено";
+                case KitchenTfc.BOWL -> "обычная керамическая миска";
+                default -> "припасы";
+            };
+            text.add(name+" ×"+entry.getValue());
+        }
+        return text.toString();
     }
 
     static net.minecraft.world.SimpleContainer pantryCopy(ServerLevel level,net.minecraft.world.Container store) {
