@@ -159,7 +159,8 @@ public final class SupperK6Test {
     private static void startOrder() throws Exception {
         var pantry=chest(TARGET);
         var offered=menuActions();
-        require(offered.size()==2 && offered.stream().anyMatch(s->s.startsWith("/frontier-supper order ")
+        require(offered.size()==3 && offered.stream().anyMatch(s->s.startsWith("/frontier-supper open "))
+                && offered.stream().anyMatch(s->s.startsWith("/frontier-supper order ")
                 && s.contains(cook.toString()) && s.endsWith(" 12")) && offered.stream().anyMatch(s->
                 s.startsWith("/frontier-supper single ") && s.contains(cook.toString()) && s.endsWith(" 6")),
                 "missing counter offer "+offered);

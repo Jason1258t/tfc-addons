@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-field-hands": {"shots":["offhand","beside"],"timeout":1800},
     "frontier-land-book": {"shots":["proposal","found","corrected","conflicts"],"timeout":1800},
     "frontier-d1-print": {"shots": ["window"]},
     "frontier-d1-routes": {"shots": ["files","book"]},
@@ -55,6 +56,19 @@
     }
   },
   "chains": {
+    "frontier-k10": {
+      "steps": [
+        {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-automeal-test start","sleep 205","frontier-automeal-test report"],
+         "expect":["FRONTIER AUTO WAITING","wallet=12 treasury=116 till=0 bowls=0 pot=FRESH"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"pickup","kind":"server","world":"start","save":true,
+         "cmd":["frontier-automeal-test pickup","sleep 40","frontier-automeal-test report"],
+         "expect":["FRONTIER AUTO EATEN","wallet=6 treasury=116 till=6 bowls=1 pot=FRESH"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"fed","kind":"server","world":"pickup","save":true,
+         "cmd":["frontier-automeal-test fed","sleep 40","frontier-automeal-test report"],
+         "expect":["FRONTIER AUTO FED","wallet=6 treasury=116 till=6 bowls=1 pot=FRESH"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-t8": {
       "steps": [
         {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,

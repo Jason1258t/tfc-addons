@@ -1,6 +1,7 @@
 package frontier;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -37,13 +38,12 @@ public final class SupperCommand {
                 .then(Commands.argument("cook",UuidArgument.uuid())
                 .then(Commands.argument("store",BlockPosArgument.blockPos())
                 .then(Commands.argument("total",IntegerArgumentType.integer(1)).executes(c->run(c,action))))))));
-        root.then(Commands.literal("worker")
-                .then(Commands.argument("core",BlockPosArgument.blockPos())
-                .then(Commands.argument("order",UuidArgument.uuid())
-                .then(Commands.argument("cook",UuidArgument.uuid())
-                .then(Commands.argument("store",BlockPosArgument.blockPos())
-                .then(Commands.argument("worker",UuidArgument.uuid())
-                .then(Commands.argument("price",IntegerArgumentType.integer(1)).executes(c->run(c,"worker")))))))));
+        for (String action:new String[]{"open","close"})
+            root.then(Commands.literal(action)
+                    .then(Commands.argument("town",UuidArgument.uuid())
+                    .then(Commands.argument("cook",UuidArgument.uuid())
+                    .then(Commands.argument("store",BlockPosArgument.blockPos())
+                    .then(Commands.argument("revision",LongArgumentType.longArg(0)).executes(c->service(c,action)))))));
         for (String action:new String[]{"track","withdraw"})
             root.then(Commands.literal(action).then(Commands.argument("order",UuidArgument.uuid())
                     .then(Commands.argument("worker",UuidArgument.uuid()).executes(c->run(c,action)))));
@@ -58,6 +58,24 @@ public final class SupperCommand {
         for (String action:new String[]{"status","cancel"})
             root.then(Commands.literal(action).then(Commands.argument("order",UuidArgument.uuid()).executes(c->run(c,action))));
         event.getDispatcher().register(root);
+    }
+
+    private static int service(CommandContext<CommandSourceStack> c,String action) {
+        var owner=c.getSource().getPlayer();
+        if (owner==null) return 0;
+        try {
+            var store=BlockPosArgument.getBlockPos(c,"store");
+            boolean start=action.equals("open");
+            DiningRoom.configure(owner,UuidArgument.getUuid(c,"town"),UuidArgument.getUuid(c,"cook"),
+                    store,LongArgumentType.getLong(c,"revision"),start);
+            c.getSource().sendSuccess(()->Component.literal(start
+                    ?"Прилавок открыт. Жители сами выбирают обед и платят при получении."
+                    :"Приём заказов жителей закрыт. Принятые заказы сохраняются."),false);
+            return 1;
+        } catch (IllegalStateException|IllegalArgumentException denied) {
+            c.getSource().sendFailure(Component.literal("Кухня · "+denied.getMessage()));
+            return 0;
+        }
     }
 
     static void requirePlayerAction(ServerPlayer owner,UUID id) {
@@ -79,13 +97,10 @@ public final class SupperCommand {
                         :"Остаток уже списан."),false);
                 return 1;
             }
-            if (action.equals("worker") || action.equals("track") || action.equals("withdraw")) {
+            if (action.equals("track") || action.equals("withdraw")) {
                 var worker=UuidArgument.getUuid(c,"worker");
-                if (action.equals("worker")) {
-                    MunicipalLunch.order(actor,BlockPosArgument.getBlockPos(c,"core"),id,worker,
-                            UuidArgument.getUuid(c,"cook"),BlockPosArgument.getBlockPos(c,"store"),
-                            IntegerArgumentType.getInteger(c,"price"));
-                } else if (action.equals("withdraw")) {
+                if (action.equals("withdraw")) {
+                    if (!Supper.discardable(actor,id,1)) throw new IllegalArgumentException("Для списания нужна испорченная порция");
                     MunicipalLunch.cancel(actor,worker,id);
                     c.getSource().sendSuccess(()->Component.literal("Заказ работника снят без оплаты."),false);
                     return 1;

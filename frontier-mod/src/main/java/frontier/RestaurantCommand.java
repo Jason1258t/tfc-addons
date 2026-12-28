@@ -28,12 +28,6 @@ public final class RestaurantCommand {
                     .then(Commands.argument("receipt",UuidArgument.uuid()).executes(c->run(c,action)))));
         root.then(Commands.literal("wallet").then(Commands.argument("worker",UuidArgument.uuid())
                 .executes(c->run(c,"wallet"))));
-        root.then(Commands.literal("artisan").then(Commands.argument("meal",UuidArgument.uuid())
-                .then(Commands.argument("worker",UuidArgument.uuid())
-                .then(Commands.argument("receipt",UuidArgument.uuid()).executes(c->run(c,"artisan"))))));
-        root.then(Commands.literal("keeper").then(Commands.argument("meal",UuidArgument.uuid())
-                .then(Commands.argument("keeper",UuidArgument.uuid())
-                .then(Commands.argument("receipt",UuidArgument.uuid()).executes(c->run(c,"keeper"))))));
         root.then(Commands.literal("restock")
                 .then(Commands.argument("meal",UuidArgument.uuid())
                 .then(Commands.argument("order",UuidArgument.uuid())
@@ -78,30 +72,6 @@ public final class RestaurantCommand {
                             +", дубовых поленьев × "+n.logs()+", мисок × "+n.bowls()+". Проверьте воду в котелке.");
                 }
                 case "wallet" -> Component.literal(wallet(MunicipalLunch.wallet(actor,UuidArgument.getUuid(c,"worker"))));
-                case "artisan","keeper" -> {
-                    var id=UuidArgument.getUuid(c,"receipt");
-                    String phase,summary,name;
-                    if (action.equals("artisan")) {
-                        var v=MunicipalLunch.request(actor,meal,UuidArgument.getUuid(c,"worker"),id);
-                        phase=v.phase();
-                        summary=wallet(v.wallet());
-                        name="Ремесленник";
-                    } else {
-                        var v=KeeperLunch.request(actor,meal,UuidArgument.getUuid(c,"keeper"),id);
-                        phase=v.phase();
-                        summary="заработано "+v.paid()+" spur · остаток "+v.balance()+" spur";
-                        name="Кладовщик";
-                    }
-                    String state=switch(phase) {
-                        case "WALKING" -> name+" идёт к прилавку";
-                        case "PAID" -> "Суп оплачен";
-                        case "EATING" -> name+" ест";
-                        case "EATEN" -> "Ожидается возврат миски";
-                        case "DONE" -> "Обед завершён, миска возвращена";
-                        default -> "Нужна сверка оплаты";
-                    };
-                    yield Component.literal(state+" · "+summary);
-                }
                 case "restock" -> {
                     var v=Restaurant.restock(actor,meal,UuidArgument.getUuid(c,"order"),UuidArgument.getUuid(c,"keeper"),
                             ResourceLocationArgument.getId(c,"item").toString(),IntegerArgumentType.getInteger(c,"ceiling"));

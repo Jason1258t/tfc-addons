@@ -74,7 +74,7 @@ public final class MunicipalK8Test {
         return MunicipalLunch.order(owner,CORE,id,worker,cook,TARGET,6);
     }
 
-    private static void setup() throws Exception {
+    static UUID setup() throws Exception {
         for (var p:BlockPos.betweenClosed(BASE.offset(0,-1,-3),BASE.offset(31,-1,15)))
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
         near(FARM);
@@ -111,6 +111,7 @@ public final class MunicipalK8Test {
         pantry.setItem(1,item(CARROT).copyWithCount(2));
         pantry.setItem(2,item("tfc:wood/log/oak"));
         pantry.setItem(3,item(BOWL));
+        return cook;
     }
 
     private static void place() throws Exception {

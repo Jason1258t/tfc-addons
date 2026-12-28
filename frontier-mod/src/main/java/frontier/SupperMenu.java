@@ -44,8 +44,8 @@ final class SupperMenu {
         var text=Component.literal("Работник "+employee.toString().substring(0,8)+" · "+message);
         if (!state.phase().equals("DONE") && !state.phase().equals("CANCELLED"))
             text.append(click("Проверить","/frontier-supper track "+order+" "+employee));
-        if (state.phase().equals("PICKUP") || Supper.discardable(owner,order,1))
-            text.append(click(state.phase().equals("PICKUP")?"Отменить":"Списать без оплаты",
+        if (Supper.discardable(owner,order,1))
+            text.append(click("Списать без оплаты",
                     "/frontier-supper withdraw "+order+" "+employee));
         return text;
     }
@@ -130,6 +130,25 @@ final class SupperMenu {
         var core=BlockPos.of(town.core());
         var active=KitchenJob.activeOrder(owner,town.id(),store);
         var out=Component.literal("Овощной суп · "+Supper.EACH+" spur за порцию при получении");
+        var registered=DiningRoom.registered(level,store);
+        if (registered!=null && registered.town().equals(town.id())) {
+            boolean open=DiningRoom.open(level,town.id(),registered.cook(),store);
+            out.append(open?"\nЗаказы жителей принимаются":"\nПроверьте назначение повара");
+            out.append(click("Закрыть для жителей","/frontier-supper close "+town.id()+" "
+                    +registered.cook()+" "+coords(store)+" "+DiningRoom.revision(level)));
+            for (var employee:town.residents()) {
+                var job=town.vacancy(employee.vacancy());
+                if (employee.phase()!=SettlementRoster.Phase.HIRED || job==null
+                        || !LunchChoice.eligible(job.role(),job.workBlock())) continue;
+                String role=job.role().equals("artisan")?"Ремесленник":"Винодел";
+                out.append("\n"+role+" · "+BlockPos.of(job.work()).toShortString()+" · ");
+                try {
+                    out.append(ResidentDining.report(owner,employee.npc()));
+                } catch (IllegalArgumentException|IllegalStateException unavailable) {
+                    out.append("проверьте договор и ведомость");
+                }
+            }
+        }
         for (var bill:Restaurant.previousBowls(owner,store)) {
             out.append("\nЗаказ …"+bill.meal().toString().substring(28));
             out.append(click("Вернуть миску №"+bill.portion(),
@@ -148,6 +167,7 @@ final class SupperMenu {
         for (var r:town.residents()) {
             var v=town.vacancy(r.vacancy());
             if (r.phase()!=SettlementRoster.Phase.HIRED || v==null || !v.role().equals("cook")) continue;
+            if (registered!=null && !registered.cook().equals(r.npc())) continue;
             var source=Supper.reserveAt(owner,core,r.npc(),store);
             if (source!=null && !source.equals(shown)) out.append(pot(owner,source));
             var kitchen=KitchenReadiness.orders(owner,core,r.npc(),store);
@@ -156,27 +176,13 @@ final class SupperMenu {
                 continue;
             }
             out.append("\nКотелок · "+BlockPos.of(v.work()).toShortString());
+            if (registered==null)
+                out.append(click("Открыть для жителей","/frontier-supper open "+town.id()+" "
+                        +r.npc()+" "+coords(store)+" "+DiningRoom.revision(level)));
             String args=coords(core)+" "+UUID.randomUUID()+" "+r.npc()+" "+coords(store)+" ";
             out.append(click("Заказать одну за "+Supper.EACH+" spur","/frontier-supper single "+args+Supper.EACH));
             if (KitchenReadiness.canPreparePair(owner,core,r.npc(),store))
                 out.append(click("На двоих за "+Supper.TOTAL+" spur","/frontier-supper order "+args+Supper.TOTAL));
-            for (var employee:town.residents()) {
-                var job=town.vacancy(employee.vacancy());
-                if (employee.phase()!=SettlementRoster.Phase.HIRED || job==null || !job.role().equals("artisan")) continue;
-                var worker=employee.npc();
-                try {
-                    if (MunicipalLunch.pending(level,worker)) continue;
-                    var wallet=MunicipalLunch.wallet(owner,worker);
-                    out.append("\nРемесленник "+worker.toString().substring(0,8)+" · место "
-                            +BlockPos.of(job.work()).toShortString()+" · "+wallet.balance()+" spur");
-                    if (wallet.balance()>=Supper.EACH)
-                        out.append(click("Заказать за "+Supper.EACH+" из кошелька",
-                                "/frontier-supper worker "+args+worker+" "+Supper.EACH));
-                    else out.append(" · не хватает средств");
-                } catch (IllegalArgumentException|IllegalStateException unavailable) {
-                    out.append("\nПроверьте договор работника "+worker.toString().substring(0,8));
-                }
-            }
             return out;
         }
         return out.append("\n"+(problem==null?"Наймите повара у котелка":problem));
