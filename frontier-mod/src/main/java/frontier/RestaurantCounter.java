@@ -1,0 +1,202 @@
+package frontier;
+
+import frontier.FarmStore.Port;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+
+/** A batch contains exactly the two K1 output slots. Stamps are comparison keys, never item sources. */
+final class RestaurantCounter {
+    static final String KEY="FrontierKitchenTray";
+    static final String BILL="FrontierMeal";
+    static final int PRICE=6;
+    private final UUID meal;
+    private final Port pantry;
+    private final CompoundTag tray;
+    private final ListTag plates;
+    private final HolderLookup.Provider lookup;
+    private final ToIntFunction<ItemStack> denomination;
+    private final Predicate<ItemStack> fresh, bowl;
+    private final Path journal;
+
+    static void prepare(CompoundTag data, UUID meal, ListTag changes) {
+        if (changes.size()!=2) throw new IllegalStateException("Должно быть две порции");
+        var tray=new CompoundTag();
+        var entries=new ListTag();
+        for (var entry:changes) {
+            var change=(CompoundTag)entry;
+            var plate=new CompoundTag();
+            plate.putInt("Slot",change.getInt("Slot"));
+            plate.put("Expected",change.getCompound("After").copy());
+            entries.add(plate);
+        }
+        tray.putUUID("Meal",meal);
+        tray.put("Plates",entries);
+        data.put(KEY,tray);
+    }
+
+    RestaurantCounter(UUID meal, Port pantry, HolderLookup.Provider lookup, Path journal,
+                      ToIntFunction<ItemStack> denomination, Predicate<ItemStack> fresh, Predicate<ItemStack> bowl) {
+        this.meal=meal;
+        this.pantry=pantry;
+        this.lookup=lookup;
+        this.denomination=denomination;
+        this.fresh=fresh;
+        this.bowl=bowl;
+        this.journal=journal;
+        tray=pantry.data().getCompound(KEY);
+        if (!tray.hasUUID("Meal") || !meal.equals(tray.getUUID("Meal")) || tray.contains("Pending"))
+            throw new IllegalStateException("Нет квитанции этой партии или требуется сверка");
+        plates=SettlementData.rows(tray,"Plates",2);
+        if (plates.size()!=2 || slot(0)==slot(1)) throw new IllegalStateException("Неверная партия");
+        for (int i=0;i<2;i++) {
+            var row=plates.getCompound(i);
+            if (!row.contains("Expected",Tag.TAG_COMPOUND)
+                    || row.contains("Receipt")!=row.hasUUID("Receipt") || row.hasUUID("Receipt")!=row.hasUUID("Buyer")
+                    || row.contains("Returned") && !row.hasUUID("Buyer"))
+                throw new IllegalStateException("Неверная квитанция прилавка");
+        }
+    }
+
+    private int slot(int i) {
+        var row=plates.getCompound(i);
+        int n=row.getInt("Slot");
+        if (!row.contains("Slot",Tag.TAG_INT) || n<0 || n>=pantry.container().getContainerSize())
+            throw new IllegalStateException("Неверная ячейка");
+        return n;
+    }
+
+    private boolean available(int i) {
+        var plate=plates.getCompound(i);
+        if (plate.hasUUID("Receipt")) return false;
+        var item=pantry.container().getItem(slot(i));
+        return item.getCount()==1 && plate.get("Expected").equals(item.save(lookup)) && fresh.test(item);
+    }
+
+    Restaurant.Menu open() {
+        if (!tray.getBoolean("Open")) {
+            if (!available(0) || !available(1)) throw new IllegalArgumentException("Нужны обе свежие порции этой партии");
+            tray.putBoolean("Open",true);
+            pantry.dirty().run();
+        }
+        return menu();
+    }
+
+    Restaurant.Menu menu() {
+        if (!tray.getBoolean("Open")) throw new IllegalStateException("Прилавок закрыт");
+        int stock=0,sold=0,returned=0;
+        for (int i=0;i<2;i++) {
+            if (available(i)) stock++;
+            var plate=plates.getCompound(i);
+            if (plate.hasUUID("Receipt")) sold++;
+            if (plate.getBoolean("Returned")) returned++;
+        }
+        return new Restaurant.Menu(stock,PRICE,sold,returned);
+    }
+
+    private static String key(UUID id) { return BILL+"_"+id; }
+
+    /** NeoForge's Finish event observes the original food. Only TFC supplies the actual bowl. */
+    static void eaten(CompoundTag persisted, ItemStack original) {
+        var tag=original.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        if (!tag.hasUUID(BILL)) return;
+        var receipt=persisted.getCompound(key(tag.getUUID(BILL)));
+        if (receipt.hasUUID("Meal")) receipt.putBoolean("Eaten",true);
+    }
+
+    private int prior(UUID receipt, UUID buyer) {
+        for (int i=0;i<2;i++) {
+            var row=plates.getCompound(i);
+            if (row.hasUUID("Receipt") && receipt.equals(row.getUUID("Receipt"))) {
+                if (!buyer.equals(row.getUUID("Buyer"))) throw new IllegalArgumentException("Чужая квитанция");
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int first(FarmInventory inventory, Predicate<ItemStack> accept) {
+        for (int i=0;i<36;i++) if (accept.test(inventory.get(i))) return i;
+        throw new IllegalArgumentException("Нет пустой керамической миски");
+    }
+
+    String transact(Port customer, UUID buyer, UUID id, boolean returning) {
+        if (!tray.getBoolean("Open") || tray.contains("Pending") || customer.container()==pantry.container()
+                || customer.container().getContainerSize()<36 || customer.data()==pantry.data())
+            throw new IllegalStateException("Проверьте прилавок и инвентарь");
+        int i=prior(id,buyer);
+        if (i>=0 && (!returning || plates.getCompound(i).getBoolean("Returned"))) return "REPLAY";
+        if (returning && i<0) throw new IllegalArgumentException("Не найдена покупка");
+        var bill=customer.data().getCompound(key(id));
+        if (returning) {
+            if (!bill.hasUUID("Meal") || !meal.equals(bill.getUUID("Meal")) || !bill.getBoolean("Eaten"))
+                throw new IllegalArgumentException("Сначала съешьте заказанный суп");
+        } else {
+            if (customer.data().contains(key(id))) throw new IllegalArgumentException("Номер покупки занят");
+            i=available(0) ? 0 : available(1) ? 1 : -1;
+            if (i<0) throw new IllegalArgumentException("Свежих порций нет");
+        }
+        int n=pantry.container().getContainerSize();
+        var till=FarmInventory.copy(pantry.container(),n,denomination);
+        var bag=FarmInventory.copy(customer.container(),36,denomination);
+        try {
+            if (returning) {
+                till.put(bag.takeGoods(first(bag,bowl),1),0,n);
+            } else {
+                var dish=till.takeGoods(slot(i),1);
+                CustomData.update(DataComponents.CUSTOM_DATA,dish,tag->tag.putUUID(BILL,id));
+                bag.pay(0,till,0,PRICE,true);
+                bag.put(dish,0,36);
+            }
+        } catch (FarmMarket.Refusal refused) {
+            throw new IllegalArgumentException("NO_CHANGE".equals(refused.getMessage())
+                    ? "Не хватает монет или сдачи" : "Нет места для еды, монет или миски");
+        }
+        var a=till.changes(pantry.container(),lookup);
+        var b=bag.changes(customer.container(),lookup);
+        var plate=plates.getCompound(i);
+        // Durable fence per physical serving and operation. Never retry a split player/chunk save.
+        claim(journal,meal,i,buyer,id,returning);
+        tray.putUUID("Pending",id);
+        pantry.dirty().run();
+        if (returning) {
+            bag.apply(customer.container(),b,lookup);
+            till.apply(pantry.container(),a,lookup);
+            customer.data().remove(key(id));
+            plate.putBoolean("Returned",true);
+        } else {
+            till.apply(pantry.container(),a,lookup);
+            bag.apply(customer.container(),b,lookup);
+            plate.putUUID("Receipt",id);
+            plate.putUUID("Buyer",buyer);
+            bill.putUUID("Meal",meal);
+            customer.data().put(key(id),bill);
+        }
+        customer.dirty().run();
+        tray.remove("Pending");
+        pantry.dirty().run();
+        return "OK";
+    }
+
+    private static void claim(Path folder, UUID meal, int index, UUID buyer, UUID id, boolean returning) {
+        try {
+            Files.createDirectories(folder);
+            String filename=meal+"-"+index+(returning ? ".return" : ".sale");
+            Files.writeString(folder.resolve(filename),buyer+" "+id,StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE,StandardOpenOption.SYNC);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Проверьте прежнюю квитанцию прилавка и сохранение",failure);
+        }
+    }
+}
