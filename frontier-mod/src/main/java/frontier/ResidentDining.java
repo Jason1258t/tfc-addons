@@ -109,9 +109,10 @@ public final class ResidentDining {
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime()%20!=0 || level.players().isEmpty()) return;
-        var phase=ResidentRoutinePolicy.get().phase(level.getDayTime());
+        var routine=ResidentRoutinePolicy.get();
+        var phase=routine.phase(level.getDayTime());
         boolean meal=phase.activity()==ResidentRoutinePolicy.Activity.FOOD;
-        if (!meal && phase.activity()!=ResidentRoutinePolicy.Activity.WORK) return;
+        if (!routine.acceptsMeal(phase)) return;
         var roster=SettlementRoster.get(level);
         if (roster.quarantined() || SettlementPayroll.get(level).quarantined()) return;
         var turns=TURNS.computeIfAbsent(level,unused->new Turns());

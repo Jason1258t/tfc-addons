@@ -175,7 +175,7 @@ public final class AutonomousMealTest {
                 if (mode.equals("pickup")) {
                     require(MunicipalLunch.status(owner,worker,order).phase().equals("WAITING"),"wrong resume phase");
                     StandCalendar.set(level,5500);
-                } else StandCalendar.set(level,6700);
+                } else StandCalendar.set(level,5700);
             }
             return;
         }

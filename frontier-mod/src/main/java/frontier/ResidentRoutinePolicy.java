@@ -11,6 +11,12 @@ public final class ResidentRoutinePolicy {
  public enum Food { UNCONFIGURED, UNKNOWN, EMPTY, AVAILABLE }
  public record Phase(Activity activity,int index,long day){}
  private record Window(Activity activity,int until){}
+ /** Do not start a new supper after the last meal break of the day. */
+ boolean acceptsMeal(Phase phase) {
+  if(phase.activity()==Activity.FOOD)return true;
+  return phase.activity()==Activity.WORK && phase.index()+1<windows.size()
+          && windows.get(phase.index()+1).activity()==Activity.FOOD;
+ }
  public record Retry(Phase phase,int requests,long nextAt) {
   public Retry {if(requests<0||nextAt<0)throw new IllegalArgumentException("invalid retry");}
  }

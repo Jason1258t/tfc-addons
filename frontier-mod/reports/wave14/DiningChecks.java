@@ -64,6 +64,11 @@ public final class DiningChecks {
         test(ResidentDining.need(done,1,12)==Need.FED);
         test(ResidentDining.need(done,3,6)==Need.HUNGRY);
         test(ResidentDining.need(done,3,5)==Need.SHORT);
+        var routine=ResidentRoutinePolicy.get();
+        for (long tick:new long[]{0,999,1000,5499,5500,6499,24000,29499})
+            test(routine.acceptsMeal(routine.phase(tick)));
+        for (long tick:new long[]{6500,6700,9499,9500,10500,11001,23999,30500})
+            test(!routine.acceptsMeal(routine.phase(tick)));
         System.out.println("FRONTIER DINING PASS checks="+checked+" stale=blocked paid=6 nextDay=hungry reload=fed");
     }
 }
