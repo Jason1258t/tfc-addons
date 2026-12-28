@@ -1,0 +1,97 @@
+45a1fb5 · JDK 21 · offline
+58d4ce2a27cce36eb96772b740f645be3684354a1e3705ce13bbd84da9b6babf  build/libs/frontier-0.1.0-beta.1-devtest.jar
+ed8a8be3dba4c2c9cd15653c79d88cb8e3ef6758601b8502a27f2c93595d477a  build/libs/frontier-0.1.0-beta.1.jar
+./gradlew --offline --max-workers=1 -I reports/t1/check.gradle -I reports/t2/check.gradle -I reports/t3/check.gradle -I reports/l1/check.gradle -I reports/l2/check.gradle -I reports/l3/check.gradle -I reports/l4/check.gradle -I reports/k3/check.gradle -I reports/f6/check.gradle territoryChecks developmentChecks landReviewChecks courierChecks supplyChecks freightChecks freightRestartChecks lunchChecks stripChecks jar devtestJar -I reports/t4/check.gradle -I reports/d2/check.gradle -I reports/l5/check.gradle -I reports/wave9/check.gradle -I reports/wave10/check.gradle warehouseChecks yardChecks spoilageChecks bookChecks foundationChecks -I reports/t5/check.gradle -I reports/d3/check.gradle -I reports/k1/check.gradle -I reports/k2/check.gradle -I reports/k4/check.gradle yardLandChecks saleChecks kitchenChecks restaurantChecks readinessChecks -I reports/k5/check.gradle municipalLunchChecks -I reports/a1/check.gradle advanceChecks -I reports/k6/check.gradle supperChecks
+FRONTIER T1 OFFLINE PASS assertions=518 randomUnions=400 corrupt=8
+FRONTIER T2 OFFLINE PASS assertions=241
+FRONTIER T3 OFFLINE PASS assertions=20
+PASS JVM 1: actual chest slot 0, persisted reservation, pickup, compressed order and chest NBT (2/4/0)
+PASS JVM 2: restored both chests and cargo, 100 missing arrivals and wrong endpoint, exact components, 20 DONE replays (2/0/4)
+PASS shortage, edited components, replacement source/receiver, stale pickup stamp, full receiver, exact merge 60+4
+PASS owner, conflicting UUID, second booking, foreign stamp, cancel before/after pickup, blocked return, physical return to slot 0
+PASS six malformed images, duplicate UUID, stale cargo against delivery receipt
+PASS interrupted write HELD
+PASS real C2 roster and payroll gates, C3 private employer binding, municipal/private treasuries, reserved farm and routine food protected
+PASS JVM1 F2->L2->L1: buyer 12 -> 6, seller 0 -> 6, city 0, stock 6 -> 4, reserved 2, one payment
+PASS JVM2 supply restored, receipt replay RESERVED/CARRYING/DONE, exact components, stale save, item/limit/count/owner and L1 collisions, corrupt product
+PASS deterministic price/UUID, stock, money, full inventory, occupied source, full or stamped target, funded retry, cancelled delivery keeps paid goods
+PASS changed components and permission loss after payment, goods retained by buyer, no second debit
+PASS JVM 1 private order, occupied cart and fallback on foot denied, 6/0/0 -> 2/4/0, exact stack, no Cargo in journal
+PASS JVM 2 restored, empty cart cannot recreate cargo, changed components and full receiver blocked, exact 60+4, 20 replays
+PASS saved return waits for source, 6/0/0 CANCELLED, dual cargo, wrong lane and lost manifest quarantined
+PASS L4 2079 positions, lengths 6..32, stop before obstacle and back away
+PASS L4 DONE during FOOD, occupied slot, replay x20, no second sale
+PASS L4 CANCELLED during FOOD, occupied slot, replay x20, no second sale
+PASS K3 C4 import, refusal, wage credit, once-only debit, K2 till, NBT reload, dish, bowl, next wage, retirement
+PASS marker via component codec without NeoForgeData, foreign data retained, rewrite denied
+PASS JVM1 all 22 strips, marker, replay, skipped and mixed 36-bed pickup saved
+PASS JVM2 pending pickup restored, no replant, skipped counted separately, 10 malformed plans isolated
+FRONTIER T4 OFFLINE SAVE PASS assertions=51
+FRONTIER T4 OFFLINE PASS assertions=15
+FRONTIER D2 OFFLINE PASS assertions=27091 turns=4 offsets=1024 keep=170 delta=398 work=13
+PASS L5 comparison limited to original nonnegative date -> -4, unchanged receipt, six tamper cases
+PASS L5 missing, repeated and wrong seals rejected, absent, empty and unrelated custom data round-trip
+PASS L5 reject sealed pickup and two invalid receipts, unchanged input, ordinary legacy shipment delivered
+PASS first boundary preview, 4096 free cells, overlapping owner blocked
+PASS gallery eight unique locations and token, reject duplicate, incomplete, conflict, registered
+PASS advance signature, hire, recipient, time and amount bounds
+PASS land book 26 actions and 441 cells
+PASS wave8 saved field 36/36 protected, no new orders, manual MILL v2 intact
+PASS archived T2 v1 -> v2 reload x3, original NPC, 512 blocks, 4 held, no new income
+PASS ordinary TFC stick accepted, hot and renamed sticks rejected
+PASS 64 yard growth combinations, all six conditions required
+PASS first post 4 x 294 cells, no partial border, wrong owner and turn, reload before and after acceptance
+PASS 100 previews without claims, stale owner denied, 4 rotations, market outside/foreign/over field denied
+FRONTIER T5 OFFLINE PASS turns=4 assertions=1312
+FRONTIER D3 OFFLINE PASS assertions=425 buybacks=6 categories=5
+PASS JVM1 same-chunk gate, owner, cook, duplicate, one bowl atomic refusal, snapshot PICKUP
+PASS JVM2 compressed job + real chest, six inputs once, stale marker, held items, custom components
+PASS full chest atomic refusal, two bowls, exact metadata, DONE and CANCELLED restart, retired UUID
+PASS quarantine and preserve invalid rows or duplicate IDs
+PASS municipal payroll, bed, store, cook accepted
+PASS JVM1 altered portion, no money, no change, full bag, 8 minus 2, named dish and chest NBT
+PASS JVM2 foreign and repeat, no bowl before eating, no phantom bowl, two returned, revenue 12 + initial 2
+PASS stale chunk with fresh UUID, pending transfer and missing stamp denied
+PASS K4 explicit title, nine conflicts blocked, old and local kitchen receipts
+PASS K4 sale 6, remaining 1, 20 read-only reports, replay, stale store, missing file and changed plate rejected
+K5 PASS wages=64 survey=4 surveySpent=4 wageSpent=2 balance=62 recovery=held replay=stable
+FRONTIER A1 MODEL PASS assertions=56
+K6 FIRST address=2 sold=1 till=6 reserved=1
+K6 PASS sold=2 till=12 outstanding=0 replay=stable
+BUILD SUCCESSFUL in 1m
+59 actionable tasks: 50 executed, 9 up-to-date
+bash reports/c1/check.sh regression
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 6s
+15 actionable tasks: 8 executed, 7 up-to-date
+PASS land book RU/EN 113 keys, including 113 screen keys
+
+MCP resources and render
+Проверка ресурсов: аддон ../Frontier-wave7-test/frontier-mod; namespace frontier
+проверено: блоков 4 (состояний 58), предметов 5, моделей 37, ключей перевода 63 (из кода 55), PartialModel 0, моделей из кода 0; классов 338, регистраций в коде 5
+
+✓ Ошибок нет.
+
+⚠ Предупреждения (1):
+• 7 моделей предметов без найденной регистрации и названия — проверены мягко (поломки — не ошибки): frontier:construction_table, frontier:job_board, frontier:market_stall_broker, frontier:market_stall_supplier, frontier:payroll_chest, frontier:stock_ledger, frontier:warehouse_rack
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-wave7-test/frontier-mod); вариант «facing=north,formed=false»
+модель: frontier:block/factoria_core (аддон ../Frontier-wave7-test/frontier-mod) → minecraft:block/orientable_with_bottom (Minecraft) → minecraft:block/cube (Minecraft) → minecraft:block/block (Minecraft)
+свойства в блокстейте: facing=north|south|west|east; formed=false|true
+  текстура frontier:block/factoria_core_top: аддон ../Frontier-wave7-test/frontier-mod
+  текстура frontier:block/factoria_core_front: аддон ../Frontier-wave7-test/frontier-mod
+  текстура frontier:block/factoria_core_side: аддон ../Frontier-wave7-test/frontier-mod
+вид: gui, 256×256, сглаживание 4×
