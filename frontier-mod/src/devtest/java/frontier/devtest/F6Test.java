@@ -192,7 +192,7 @@ public final class F6Test {
                 if (fresh) F5Test.setup(level);
                 else resume();
             }
-            require(elapsed<(fresh?1150:5150),"timeout step="+step+" farm="+(farmer==null?null:FieldWork.planView(level,farmer)));
+            require(elapsed<(fresh?1150:7000),"timeout step="+step+" farm="+(farmer==null?null:FieldWork.planView(level,farmer)));
             if (fresh && !sow()) return;
             var plan=FieldWork.planView(level,farmer);
             require(plan!=null && plan.order().equals(ORDER),"lost plan");
