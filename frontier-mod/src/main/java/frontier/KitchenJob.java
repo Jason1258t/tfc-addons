@@ -28,7 +28,7 @@ public final class KitchenJob extends SettlementData {
     private static final int LIMIT = 4096;
     private final HolderLookup.Provider lookup;
     private final LinkedHashMap<UUID,Receipt> closed = new LinkedHashMap<>();
-    private final java.util.Map<UUID,Integer> issued = new LinkedHashMap<>();
+    private final java.util.Map<UUID,Integer> issued = new LinkedHashMap<>(), discarded = new LinkedHashMap<>();
     private final ArrayList<ItemStack> cargo = new ArrayList<>();
     private Binding binding;
     private Phase phase;
@@ -122,18 +122,37 @@ public final class KitchenJob extends SettlementData {
         return job.issued.getOrDefault(order,0);
     }
 
+    public static int discarded(ServerLevel level,UUID order) {
+        var job=get(level);
+        job.available();
+        return job.discarded.getOrDefault(order,0);
+    }
+
+    private int resolved(UUID order) {
+        return issued.getOrDefault(order,0)|discarded.getOrDefault(order,0);
+    }
+
+    static void recordDiscard(ServerLevel level,Binding b,int previous,int next) {
+        get(level).resolveTicket(b,previous,next,true);
+    }
+
     static void recordSale(ServerLevel level,Binding b,int previous,int next) {
         get(level).recordSale(b,previous,next);
     }
 
     void recordSale(Binding b,int previous,int next) {
+        resolveTicket(b,previous,next,false);
+    }
+
+    void resolveTicket(Binding b,int previous,int next,boolean spoiled) {
         available();
+        var rows=spoiled ? discarded : issued;
         var done=closed.get(b.order());
         if (done==null || done.phase()!=Phase.DONE || !done.binding().equals(b) || b.reservation()==null
-                || issued.getOrDefault(b.order(),0)!=previous || (previous|next)!=next
-                || Integer.bitCount(previous^next)!=1 || next<1 || next>3)
+                || rows.getOrDefault(b.order(),0)!=previous || (previous|next)!=next
+                || Integer.bitCount(previous^next)!=1 || next<1 || next>3 || (resolved(b.order())&(previous^next))!=0)
             throw new IllegalStateException("Сверьте запись выдачи");
-        issued.put(b.order(),next);
+        rows.put(b.order(),next);
         setDirty();
     }
 
@@ -228,11 +247,12 @@ public final class KitchenJob extends SettlementData {
             var old=entry.binding();
             if (!old.store().equals(store)) continue;
             if (entry.phase()==Phase.DONE && old.reservation()!=null) {
-                if (!witnessed(level,old,a) || issued(level,old.order())!=3)
-                    throw new IllegalStateException("Сначала выдайте обе заказанные порции");
+                if (!witnessed(level,old,a) || resolved(old.order())!=3)
+                    throw new IllegalStateException("Выдайте обе порции или спишите испорченные");
                 var till=Restaurant.till(level,old,a.store());
                 till.inspect(item->KitchenReadiness.detached(level,item));
-                if (till.soldMask()!=3) throw new IllegalStateException("Сверьте выдачу обеих порций");
+                if (till.soldMask()!=issued(level,old.order()) || till.discardedMask()!=discarded(level,old.order()))
+                    throw new IllegalStateException("Сверьте выдачу и списание");
             }
             break;
         }
@@ -246,7 +266,7 @@ public final class KitchenJob extends SettlementData {
             var prior=stamp.hasUUID("Order") ? closed.get(stamp.getUUID("Order")) : null;
             if (prior==null || !prior.binding.owner().equals(owner) || !prior.binding.store().equals(store)
                     || prior.phase()==Phase.DONE && prior.binding().reservation()!=null
-                    && issued.getOrDefault(prior.binding().order(),0)!=3
+                    && resolved(prior.binding().order())!=3
                     || !matches(data,prior.binding,prior.phase))
                 throw new IllegalStateException("Не совпадает квитанция кухни");
         }
@@ -447,11 +467,13 @@ public final class KitchenJob extends SettlementData {
         if (phase!=Phase.RETURN || !matches(data,binding,phase)) return false;
         int n=store.getContainerSize();
         var image=FarmInventory.copy(store,n,ignored->-1);
-        int next=0;
+        int next=0,index=0;
         for (var serving:cargo) {
             while (next<n && (!image.get(next).isEmpty() || !store.canPlaceItem(next,serving))) next++;
             if (next==n) return false;
-            image.put(serving.copy(),next,next+1);
+            var prepared=serving.copy();
+            if (binding.reservation()!=null) RestaurantCounter.identify(prepared,binding.reservation().at(index++));
+            image.put(prepared,next,next+1);
             next++;
         }
         var changes=image.changes(store,lookup);
@@ -485,6 +507,8 @@ public final class KitchenJob extends SettlementData {
             var row=write(r.binding,r.phase);
             int mask=issued.getOrDefault(r.binding.order(),0);
             if (mask!=0) row.putInt("Issued",mask);
+            int waste=discarded.getOrDefault(r.binding.order(),0);
+            if (waste!=0) row.putInt("Discarded",waste);
             jobs.add(row);
         }
         if (binding!=null) {
@@ -535,6 +559,12 @@ public final class KitchenJob extends SettlementData {
                     if (mask<1 || mask>3 || b.reservation()==null || phase!=Phase.DONE)
                         throw new IllegalArgumentException("invalid kitchen sale");
                     job.issued.put(b.order(),mask);
+                }
+                if (t.contains("Discarded")) {
+                    int mask=t.getInt("Discarded");
+                    if (mask<1 || mask>3 || b.reservation()==null || phase!=Phase.DONE || (job.resolved(b.order())&mask)!=0)
+                        throw new IllegalArgumentException("invalid kitchen write-off");
+                    job.discarded.put(b.order(),mask);
                 }
                 if (job.binding!=null || job.closed.containsKey(b.order())) throw new IllegalArgumentException("duplicate order");
                 if (phase==Phase.DONE || phase==Phase.CANCELLED) job.closed.put(b.order(),new Receipt(b,phase));
