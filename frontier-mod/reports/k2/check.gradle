@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileRestaurantChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k2/RestaurantChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k2/classes')
+        }
+        def file = layout.buildDirectory.file('k2/restaurant-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['restaurantSeed', 'restaurantChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileRestaurantChecks')
+                if (name == 'restaurantChecks') dependsOn tasks.named('restaurantSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k2/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.RestaurantChecks'
+                args(name == 'restaurantSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}
