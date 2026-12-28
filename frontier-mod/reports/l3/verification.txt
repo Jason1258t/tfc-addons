@@ -1,0 +1,18 @@
+PASS JVM 1 private order, occupied cart and fallback on foot denied, 6/0/0 -> 2/4/0, exact stack, no Cargo in journal
+> Task :freightChecks
+PASS JVM 2 restored, empty cart cannot recreate cargo, changed components and full receiver blocked, exact 60+4, 20 replays
+PASS saved return waits for source, 6/0/0 CANCELLED, dual cargo, wrong lane and lost manifest quarantined
+PASS JVM 1: actual chest slot 0, persisted reservation, pickup, compressed order and chest NBT (2/4/0)
+> Task :courierChecks
+PASS JVM 2: restored both chests and cargo, 100 missing arrivals and wrong endpoint, exact components, 20 DONE replays (2/0/4)
+PASS shortage, edited components, replacement source/receiver, stale pickup stamp, full receiver, exact merge 60+4
+PASS owner, conflicting UUID, second booking, foreign stamp, cancel before/after pickup, blocked return, physical return to slot 0
+PASS six malformed images, duplicate UUID, stale cargo against delivery receipt
+PASS interrupted write HELD
+PASS real C2 roster and payroll gates, C3 private employer binding, municipal/private treasuries, reserved farm and routine food protected
+PASS JVM1 F2->L2->L1: buyer 12 -> 6, seller 0 -> 6, city 0, stock 6 -> 4, reserved 2, one payment
+> Task :supplyChecks
+PASS JVM2 supply restored, receipt replay RESERVED/CARRYING/DONE, exact components, stale save, item/limit/count/owner and L1 collisions, corrupt product
+PASS deterministic price/UUID, stock, money, full inventory, occupied source, full or stamped target, funded retry, cancelled delivery keeps paid goods
+PASS changed components and permission loss after payment, goods retained by buyer, no second debit
+BUILD SUCCESSFUL in 19s

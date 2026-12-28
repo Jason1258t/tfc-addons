@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileFreightChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/l1/CourierChecks.java'),
+                    project.file('reports/l3/FreightChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('l3/classes')
+        }
+        def root = layout.buildDirectory.dir('l3/launch-' + UUID.randomUUID()).get().asFile
+        ['freightSeed', 'freightChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileFreightChecks')
+                if (name == 'freightChecks') dependsOn tasks.named('freightSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('l3/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.FreightChecks'
+                args(name == 'freightSeed' ? 'seed' : 'reload', root.absolutePath)
+            }
+        }
+    }
+}
