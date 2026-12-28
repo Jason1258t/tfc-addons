@@ -26,6 +26,18 @@ public final class SettlementCommands {
             .then(Commands.literal("bed").then(Commands.argument("bed",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{SettlementService.registerHome(s,BlockPosArgument.getBlockPos(c,"bed"));return "Bed registered";}))))
             .then(Commands.literal("remove-bed").then(Commands.argument("bed",BlockPosArgument.blockPos()).executes(c->run(c,false,s->{SettlementService.removeHome(s,BlockPosArgument.getBlockPos(c,"bed"));return "Bed released";}))))
             .then(Commands.literal("treasury").then(Commands.argument("chest",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{SettlementService.bindTreasury(s,BlockPosArgument.getBlockPos(c,"chest"));return "Physical treasury bound";}))))
+            .then(Commands.literal("private-place").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{
+                PrivateEmployment.placeChest(s,BlockPosArgument.getBlockPos(c,"pos"));return "Именной сундук установлен";}))))
+            .then(Commands.literal("private-sign").then(Commands.argument("bed",BlockPosArgument.blockPos())
+                .then(Commands.argument("work",BlockPosArgument.blockPos()).then(Commands.argument("cash",BlockPosArgument.blockPos())
+                    .executes(c->run(c,true,s->"Кладовщик, 1 spur за 375 тиков работы: "+PrivateEmployment.sign(s,
+                        BlockPosArgument.getBlockPos(c,"bed"),BlockPosArgument.getBlockPos(c,"work"),BlockPosArgument.getBlockPos(c,"cash"))))))))
+            .then(Commands.literal("private-status").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,false,s->
+                PrivateEmployment.view(s,id(c,"npc")).toString()))))
+            .then(Commands.literal("private-repay").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,false,s->
+                PrivateEmployment.repay(s,id(c,"npc")).toString()))))
+            .then(Commands.literal("private-dismiss").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,false,s->
+                PrivateEmployment.dismiss(s,id(c,"npc"))?"Уход подтверждён":"Ожидание подтверждения ухода"))))
             .then(Commands.literal("farmstead").then(Commands.argument("bed",BlockPosArgument.blockPos())
                 .then(Commands.argument("chest",BlockPosArgument.blockPos()).executes(c->run(c,true,s->
                     "Хозяйство зарезервировано "+SettlementService.approveFarm(s,BlockPosArgument.getBlockPos(c,"bed"),BlockPosArgument.getBlockPos(c,"chest")))))))

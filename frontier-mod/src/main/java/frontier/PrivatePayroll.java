@@ -1,0 +1,84 @@
+package frontier;
+
+import frontier.SettlementResidency.Form;
+import frontier.SettlementResidency.Person;
+import frontier.SettlementRoster.Town;
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+
+/** One signed contract, one employee wallet. Only plain spurs enter this wallet, one per completed period. */
+final class PrivatePayroll {
+    static final int STEP=15, PERIOD=375, LIMIT=256;
+    static final String ROLE="warehouse_keeper";
+    enum State { ARRIVING, ACTIVE, RETIRING, CLOSED }
+
+    record Account(Person person, State state, long last, int worked, long paid, long owed) {
+        Account {
+            if (person.form()!=Form.PRIVATE || !ROLE.equals(person.profession())
+                    || !"minecraft:chest".equals(person.workBlock()) || last<person.since()
+                    || worked<0 || worked>=PERIOD || paid<0 || owed<0 || owed>1
+                    || owed>0 && worked!=0 || state==State.ARRIVING && (worked!=0 || paid!=0 || owed!=0)
+                    || paid>(last-person.since()-worked)/PERIOD-owed || last-person.since()<worked)
+                throw new IllegalArgumentException("invalid private account");
+        }
+
+        UUID npc() { return person.npc(); }
+        UUID employer() { return person.contract().employer(); }
+        long cash() { return person.contract().privateChest(); }
+        boolean available() { return state==State.ACTIVE && owed==0; }
+        boolean retainsCash() { return state!=State.CLOSED || owed!=0; }
+        Account transition(State next) {
+            if (state==State.CLOSED || next.ordinal()!=state.ordinal()+1)
+                throw new IllegalStateException("invalid contract transition");
+            return new Account(person,next,last,worked,paid,owed);
+        }
+        // Never bill a gap in observations, even after a game clock jump.
+        Account observe(long now,boolean onDuty) {
+            if (!available() || now<=last) return this;
+            long delta=now-last;
+            int ticks=worked+(onDuty && delta<=STEP ? (int)delta : 0);
+            if (ticks>=PERIOD) return new Account(person,state,now,0,paid,1);
+            return new Account(person,state,now,ticks,paid,0);
+        }
+        Account credit() {
+            if (owed!=1) throw new IllegalStateException("нет долга");
+            return new Account(person,state,last,worked,Math.incrementExact(paid),0);
+        }
+        CompoundTag write() {
+            var n=SettlementResidency.write(person);
+            var row=new CompoundTag();
+            row.put("Person",n);
+            row.putString("State",state.name());
+            row.putLong("Last",last);
+            row.putInt("Worked",worked);
+            row.putLong("Paid",paid);
+            row.putLong("Owed",owed);
+            return row;
+        }
+        static Account read(CompoundTag row) {
+            var a=new Account(SettlementResidency.read(row.getCompound("Person")),State.valueOf(row.getString("State")),
+                    row.getLong("Last"),row.getInt("Worked"),row.getLong("Paid"),row.getLong("Owed"));
+            if (!a.write().equals(row)) throw new IllegalArgumentException("invalid private ledger fields");
+            return a;
+        }
+    }
+
+    /** The receipt shares the chest's NBT with the coins. A newer receipt completes a torn journal write. */
+    interface Cash {
+        long receipt();
+        boolean debitOne(long nextReceipt);
+    }
+    static Account pay(SettlementRoster roster,Town town,Account a,Cash cash) {
+        roster.mutable();
+        if (roster.town(town.core())!=town || town.privateAccounts.get(a.npc())!=a)
+            throw new IllegalStateException("устаревший договор");
+        if (a.owed()==0) return a;
+        var next=a.credit();
+        long proof=cash.receipt();
+        if (proof==a.paid()) {
+            if (!cash.debitOne(next.paid())) return a;
+        } else if (proof!=next.paid()) throw new IllegalStateException("расхождение квитанции");
+        if (cash.receipt()!=next.paid()) throw new IllegalStateException("нет подтверждения оплаты");
+        return roster.updatePrivate(town,a,next);
+    }
+}

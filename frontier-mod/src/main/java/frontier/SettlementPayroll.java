@@ -47,7 +47,7 @@ public final class SettlementPayroll extends SettlementData {
         mutable();
         if (journal!=null) {
             var town=journal.roster.townOf(npc);
-            if (town!=null && (town.core()!=core || town.settler(npc)!=null))
+            if (journal.roster.privateId(npc) || town!=null && (town.core()!=core || town.settler(npc)!=null))
                 throw new IllegalArgumentException("not a municipal worker");
         }
         if(used(npc)||settledDay<-1)throw new IllegalArgumentException("payroll account already exists");
