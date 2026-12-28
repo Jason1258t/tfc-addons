@@ -1,0 +1,8 @@
+> frontiertest build
+FRONTIER FIRST STEPS PASS: рецепты, владелец, площадь, NPC, оборот, расписание, сформированность
+
+> frontierd1 seed
+FRONTIER D1 seed PASS candidate=book+planner owner=placement turns=4
+
+> frontierd1 settle
+FRONTIER D1 settle PASS turns=4 stages=3 keep=169/167 stock=7 trader=16816ee0-afc1-47a1-a946-a1b47df79422 rope=4 bevel=1 turnover=1 uses=1
