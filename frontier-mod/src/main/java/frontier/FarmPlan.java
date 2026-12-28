@@ -14,6 +14,7 @@ final class FarmPlan {
     static final int MAX_PLOTS = 8, MAX_CYCLES = 16;
     final List<Job> beds;
     final int cycles;
+    final boolean drilled;
     private int cursor;
 
     static List<BlockPos> rectangle(BlockPos from, BlockPos to) {
@@ -35,7 +36,14 @@ final class FarmPlan {
     }
 
     FarmPlan(List<Job> jobs, int cycles) {
-        if (jobs.isEmpty() || jobs.size() > MAX_PLOTS || cycles < 1 || cycles > MAX_CYCLES)
+        this(jobs, cycles, false);
+    }
+
+    FarmPlan(List<Job> jobs, int cycles, boolean drilled) {
+        this.drilled = drilled;
+        if (drilled) SownStrip.validate(jobs, cycles);
+        else if (jobs.isEmpty() || jobs.size() > MAX_PLOTS || cycles < 1 || cycles > MAX_CYCLES
+                || jobs.stream().anyMatch(j -> j.phase == Phase.SKIPPED))
             throw new IllegalArgumentException("Допустимо 1–8 грядок и 1–16 циклов");
         beds = List.copyOf(jobs);
         this.cycles = cycles;
@@ -57,7 +65,7 @@ final class FarmPlan {
                 && beds.stream().map(j -> j.plot.soil()).toList().equals(soils);
     }
 
-    boolean done() { return beds.stream().allMatch(j -> j.phase == Phase.DONE); }
+    boolean done() { return beds.stream().allMatch(j -> j.phase == Phase.DONE || j.phase == Phase.SKIPPED); }
     boolean runnable() { return !done() && beds.stream().noneMatch(j -> j.phase == Phase.HELD); }
     boolean grouped() { return beds.size() > 1 || cycles > 1; }
 
@@ -72,7 +80,7 @@ final class FarmPlan {
         if (!grouped()) return beds.getFirst().phase.name();
         var phases = new StringJoiner("/");
         for (var j : beds) phases.add(j.cycle + "." + j.phase.name());
-        return phases.toString();
+        return drilled ? "F5/" + phases : phases.toString();
     }
 
     static boolean carrying(Job j) {

@@ -24,8 +24,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /** Disposable overworld only. No injected plants, horse motion or item removals. */
 @EventBusSubscriber(modid="frontier_devtest")
 public final class F5Test {
-    private static final UUID ORDER=new UUID(7,5);
-    private static final BlockPos FIRST=SupplyTest.TARGET.offset(3,-1,-3);
+    static final UUID ORDER=new UUID(7,5);
+    static final BlockPos FIRST=SupplyTest.TARGET.offset(3,-1,-3);
     private static final Direction SOUTH=Direction.SOUTH;
     private static int ticks=-1;
     private static String outcome="FRONTIER F5 not started";
@@ -53,7 +53,7 @@ public final class F5Test {
         event.getDispatcher().register(cmd);
     }
 
-    private static void setup(ServerLevel l) throws Exception {
+    static void setup(ServerLevel l) throws Exception {
         SupplyTest.level=l;
         SupplyTest.start();
         // The two safety margins and planting strip span x=1626..1630 on the east edge of the platform.
@@ -97,7 +97,7 @@ public final class F5Test {
         }
         throw new AssertionError("accepted "+reason);
     }
-    private static void harness(ServerLevel l) throws Exception {
+    static void harness(ServerLevel l) throws Exception {
         var clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
         long now=(long)clock.getClass().getMethod("getTicks").invoke(clock);
         horse=(AbstractHorse)BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse("tfc:horse")).orElseThrow().create(l);
@@ -128,7 +128,7 @@ public final class F5Test {
         trace("assigned "+start+" horse="+horse.getUUID()+" drill="+drill.getUUID()+" farmer="+npcStart);
     }
 
-    private static boolean observe(ServerLevel l) {
+    static boolean observe(ServerLevel l) {
         var current=SowingJob.view(l,SupplyTest.farmer);
         var npc=l.getEntity(SupplyTest.farmer);
         if (!current.equals(last) || ticks%100==0) {
