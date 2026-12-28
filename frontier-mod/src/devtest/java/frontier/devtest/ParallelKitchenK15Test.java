@@ -5,6 +5,7 @@ import frontier.*;
 import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -13,6 +14,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
@@ -41,10 +43,10 @@ public final class ParallelKitchenK15Test {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-k15-test").requires(s->s.hasPermission(4));
-        for (String action:new String[]{"start","resume"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"start","resume","choice"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
-            if (SettlementRoster.get(level).towns().isEmpty()!=action.equals("start")) return 0;
+            if (SettlementRoster.get(level).towns().isEmpty()==action.equals("resume")) return 0;
             mode=action;
             result="RUNNING";
             c.getSource().sendSuccess(()->Component.literal("FRONTIER K15 "+mode),true);
@@ -103,6 +105,43 @@ public final class ParallelKitchenK15Test {
     }
 
     private static Supper.View player(UUID id) { return Supper.single(owner,CORE,id,secondCook,OTHER,6); }
+
+    // Single server turn on a fresh fixture. Remove temporary obstructions before ticking any entity.
+    private static void choice() {
+        var t=context().town().id();
+        MunicipalAdvance.issue(context(),worker,6);
+        DiningRoom.configure(owner,t,firstCook,TARGET,DiningRoom.revision(level),true);
+        DiningRoom.configure(owner,t,secondCook,OTHER,DiningRoom.revision(level),true);
+        var pos=level.getEntity(worker).blockPosition();
+        require(pos.distManhattan(OTHER)<pos.distManhattan(TARGET),"expected nearest B "+pos);
+        var front=TARGET.relative(chest(TARGET).getBlockState().getValue(ChestBlock.FACING));
+        require(level.getBlockState(front).isAir(),"front occupied");
+        for (var dir:Direction.Plane.HORIZONTAL)
+            require(level.getBlockState(POT.relative(dir)).isAir(),"pot approach occupied");
+        var stone=Blocks.STONE.defaultBlockState();
+        var air=Blocks.AIR.defaultBlockState();
+        require(player(CANCEL).phase().equals("PICKUP"),"busy B");
+        level.setBlock(front,stone,3);
+        denied(()->MunicipalLunch.choose(owner,worker));
+        require(!MunicipalLunch.pending(level,worker) && KitchenJob.remainingOrders(level)==8191,"busy or blocked");
+        require(Supper.cancel(owner,CANCEL).phase().equals("CANCELLED"),"cancel B");
+        for (var dir:Direction.Plane.HORIZONTAL) level.setBlock(POT.relative(dir),stone,3);
+        denied(()->MunicipalLunch.choose(owner,worker));
+        require(!MunicipalLunch.pending(level,worker) && KitchenJob.remainingOrders(level)==8191,"blocked stove");
+        level.setBlock(front,air,3);
+        var meal=MunicipalLunch.choose(owner,worker);
+        require(meal.phase().equals("PICKUP") && KitchenJob.status(owner,meal.meal()).cook().equals(firstCook),
+                "did not choose A "+meal);
+        for (var dir:Direction.Plane.HORIZONTAL) level.setBlock(POT.relative(dir),air,3);
+        require(KitchenReadiness.orders(owner,CORE,secondCook,OTHER).canPrepare()
+                && MunicipalLunch.choose(owner,worker).equals(meal) && meal.meal().equals(ResidentDining.latest(owner,worker))
+                && KitchenJob.remainingOrders(level)==8190 && meal.wallet().balance()==6
+                && stock(TARGET,SPUR)==0 && stock(OTHER,SPUR)==0 && SettlementService.balance(context())==186,
+                "changed ticket or early charge");
+        result="CHOICE";
+        trace("busy=skipped noApproach=skipped blockedPot=skipped selected=A sameTicket="+meal.receipt()
+                +" wallet=6 treasury=186 paid=0");
+    }
 
     private static void place() throws Exception {
         calendar();
@@ -219,7 +258,11 @@ public final class ParallelKitchenK15Test {
         if (clock==90) {
             owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
             level.players().add(owner);
-            if (mode.equals("start")) setup(); else load();
+            if (mode.equals("resume")) load(); else setup();
+            return;
+        }
+        if (mode.equals("choice")) {
+            if (clock>=155) choice();
             return;
         }
         if (mode.equals("start")) {

@@ -294,15 +294,35 @@ public final class KitchenReadiness {
                 if (stand(level,p)) open.add(p);
             }
         }
+        return path(level,core.getBlockPos(),store,open,true);
+    }
+
+    // Before reserving a worker's meal, check the exact cells ResidentRoutines will request.
+    // Reuse the loaded terrain probe. Only the routine can start real Easy NPC navigation.
+    static boolean cookRoute(ServerLevel level,BlockPos core,BlockPos cook,BlockPos store,BlockPos pot) {
+        var pickup=ResidentRoutines.adjacent(level,store);
+        var stove=ResidentRoutines.adjacent(level,pot);
+        if (pickup==null || stove==null || !stand(level,cook)) return false;
+        int range=ResidentRoutinePolicy.get().maxRouteDistance;
+        if (cook.distSqr(pickup)>(double)range*range || pickup.distSqr(stove)>(double)range*range) return false;
+        var open=new PriorityQueue<BlockPos>(Comparator.comparingInt(pickup::distManhattan));
+        open.add(cook);
+        if (!path(level,core,pickup,open,false)) return false;
+        open=new PriorityQueue<>(Comparator.comparingInt(stove::distManhattan));
+        open.add(pickup);
+        return path(level,core,stove,open,false);
+    }
+
+    private static boolean path(ServerLevel level,BlockPos core,BlockPos target,PriorityQueue<BlockPos> open,boolean adjacent) {
         var seen=new HashSet<>(open);
         while (!open.isEmpty() && seen.size()<4096) {
             var pos=open.remove();
-            if (pos.getY()==store.getY() && pos.distManhattan(store)==1) return true;
+            if (pos.getY()==target.getY() && pos.distManhattan(target)==(adjacent?1:0)) return true;
             for (var d:Direction.Plane.HORIZONTAL) {
                 var next=pos.relative(d);
                 for (int dy:List.of(0,-1,1)) {
                     var p=next.above(dy);
-                    if (seen.contains(p) || p.equals(store) || !p.closerThan(core.getBlockPos(),65)
+                    if (seen.contains(p) || adjacent && p.equals(target) || !p.closerThan(core,65)
                             || !stand(level,p) || !edge(level,pos,p,d)) continue;
                     seen.add(p);
                     open.add(p);
