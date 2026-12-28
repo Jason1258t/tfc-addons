@@ -62,7 +62,10 @@ public final class IrrigationW17 {
                 .getMethod("getInstantHydration",Level.class,BlockPos.class,long.class);
         plot(SOIL);
         plot(CONTROL);
-        for (var p:new BlockPos[]{SOIL,CONTROL}) level.setBlock(p.below(),Blocks.GRAVEL.defaultBlockState(),2);
+        for (var p:new BlockPos[]{SOIL,CONTROL}) {
+            level.setBlock(p.below(2),Blocks.STONE.defaultBlockState(),2);
+            level.setBlock(p.below(),Blocks.GRAVEL.defaultBlockState(),2);
+        }
         level.setBlock(OUT.below(),Blocks.STONE.defaultBlockState(),2);
         level.setBlock(TANK.below(),Blocks.STONE.defaultBlockState(),2);
         level.setBlock(TANK,BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("create:fluid_tank"))
@@ -87,6 +90,8 @@ public final class IrrigationW17 {
                 && seed.getCount()==1,"valve use");
     }
     private static void check() throws Exception {
+        require(level.getBlockState(SOIL.below()).is(Blocks.GRAVEL)
+                && level.getBlockState(CONTROL.below()).is(Blocks.GRAVEL),"lost drain layer");
         owner.setItemInHand(InteractionHand.MAIN_HAND,item("tfc:seeds/carrot"));
         require(tank().fill(new FluidStack(Fluids.WATER,1000),EXECUTE)==1000,"fill");
         turn(); turn();
@@ -99,6 +104,14 @@ public final class IrrigationW17 {
         var time=now();
         turn();
         require(remaining()==1000 && hydration(SOIL,time)==dry,"preview spent water");
+        near(FARM);
+        book.revoke(TANK,TANK);
+        turn();
+        require(remaining()==1000 && hydration(SOIL,time)==dry,"revoked after quote");
+        near(FARM);
+        book.reconnect(TANK);
+        turn();
+        require(remaining()==1000,"previous quote survived reconnection");
         turn();
         require(remaining()==975 && hydration(SOIL,time)==wet && hydration(CONTROL,time)==dry,
                 "water or climate balance "+remaining()+" "+hydration(SOIL,time)+" control="+hydration(CONTROL,time));

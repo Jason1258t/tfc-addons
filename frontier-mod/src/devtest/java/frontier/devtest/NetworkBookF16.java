@@ -101,6 +101,10 @@ final class NetworkBookF16 {
         var remember=StorageNetworks.class.getDeclaredMethod("remember",ServerLevel.class,BlockEntity.class,UUID.class);
         remember.setAccessible(true);
         remember.invoke(null,level,level.getBlockEntity(pos),OWNER);
+        reconnect(pos);
+    }
+
+    void reconnect(BlockPos pos) throws Exception {
         change(pos,pos,true);
         live(pos,pos);
     }
