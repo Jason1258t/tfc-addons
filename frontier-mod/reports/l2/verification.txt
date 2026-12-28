@@ -1,0 +1,6 @@
+PASS JVM1 F2->L2->L1: buyer 12 -> 6, seller 0 -> 6, city 0, stock 6 -> 4, reserved 2, one payment
+[12:20:53] [main/WARN] [frontier/]: CourierJob locked: java.lang.IllegalArgumentException: wrong supply item
+PASS JVM2 supply restored, receipt replay RESERVED/CARRYING/DONE, exact components, stale save, item/limit/count/owner and L1 collisions, corrupt product
+PASS deterministic price/UUID, stock, money, full inventory, occupied source, full or stamped target, funded retry, cancelled delivery keeps paid goods
+PASS changed components and permission loss after payment, goods retained by buyer, no second debit
+BUILD SUCCESSFUL in 13s

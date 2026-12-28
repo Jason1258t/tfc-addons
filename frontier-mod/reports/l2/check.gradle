@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileSupplyChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f2/FarmChecks.java'), project.file('reports/l1/CourierChecks.java'),
+                    project.file('reports/l2/SupplyChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('l2/classes')
+        }
+        def root = layout.buildDirectory.dir('l2/launch-' + UUID.randomUUID()).get().asFile
+        ['supplySeed', 'supplyChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileSupplyChecks')
+                if (name == 'supplyChecks') dependsOn tasks.named('supplySeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('l2/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.SupplyChecks'
+                args(name == 'supplySeed' ? 'seed' : 'reload', root.absolutePath)
+            }
+        }
+    }
+}
