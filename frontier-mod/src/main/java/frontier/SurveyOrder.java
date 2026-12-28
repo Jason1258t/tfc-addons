@@ -19,6 +19,9 @@ final class SurveyOrder {
     String status="Получить рейку и бумагу";
     // Navigation belongs to this process only. Positions and settled points survive reload.
     BlockPos target;
+    PostRoute local;
+    java.lang.ref.WeakReference<net.minecraft.world.entity.Mob> walker;
+    int approach;
     long retry;
 
     SurveyOrder(UUID id,UUID town,UUID owner,UUID worker,UUID vacancy,BlockPos till,BlockPos work,

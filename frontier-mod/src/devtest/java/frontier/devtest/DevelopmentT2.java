@@ -142,7 +142,12 @@ public final class DevelopmentT2 {
         var purse=owner.getInventory().getItem(7);
         require(purse.is(item(SPUR).getItem()) && purse.getCount()==9,"personal purse changed");
         if (scenario.equals("seed")) {
-            if (!j.phase().equals("BLOCKED") || !j.status().contains("Нет пути") || ++wait<20) return false;
+            var target=LandDevelopment.points(j).getFirst();
+            if (!j.phase().equals("BLOCKED") || !j.status().equals("Нет пути к точке "+target.toShortString())) {
+                wait=0;
+                return false;
+            }
+            if (++wait<20) return false;
             blocked(j);
             outcome="FRONTIER T2 SEED PASS worker="+worker+" held=4 paid=0 area=512 closed=true refund=4";
             return true;

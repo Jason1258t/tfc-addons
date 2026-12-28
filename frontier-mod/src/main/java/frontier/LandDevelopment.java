@@ -191,6 +191,13 @@ public final class LandDevelopment {
         return npc;
     }
     private static void stop(ServerLevel level,SettlementRoster.Town town,SurveyOrder j) {
+        if (j.local!=null) {
+            var mob=j.walker.get();
+            j.local.stop();
+            if (mob!=null) mob.goalSelector.removeGoal(j.local);
+            j.local=null;
+            j.walker=null;
+        }
         if (j.target!=null && town!=null)
             EasyNpcBridge.stopRoutine(SettlementService.identity(level,town,j.worker),level,j.target);
         j.target=null;
@@ -200,15 +207,48 @@ public final class LandDevelopment {
                 && l.isEmptyBlock(p) && l.isEmptyBlock(p.above())
                 && l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP);
     }
-    private static BlockPos workSpot(ServerLevel l,BlockPos work) {
-        for (var d:Direction.Plane.HORIZONTAL) if (clear(l,work.relative(d))) return work.relative(d);
-        throw new IllegalStateException("Нет прохода к рабочему сундуку");
+    private static BlockPos workSpot(ServerLevel l,SurveyOrder j) {
+        var sides=new ArrayList<BlockPos>();
+        for (var d:Direction.Plane.HORIZONTAL) if (clear(l,j.work.relative(d))) sides.add(j.work.relative(d));
+        require(!sides.isEmpty(),"Нет прохода к рабочему сундуку");
+        return sides.get(Math.floorMod(j.approach,sides.size()));
+    }
+
+    // Keep ordinary navigation on terrain. A short flat service walk is a fallback only.
+    private static boolean arrived(Context c,SurveyOrder j,Mob npc,BlockPos target,boolean atWork) {
+        var level=c.level();
+        var id=SettlementService.identity(level,c.town(),j.worker);
+        if (j.target!=null && !target.equals(j.target)) stop(level,c.town(),j);
+        j.target=target;
+        if (j.local!=null) {
+            if (j.walker.get()==npc && j.local.canUse()
+                    && npc.goalSelector.getAvailableGoals().stream().anyMatch(g->g.getGoal()==j.local)) {
+                return j.local.state()==PostRoute.State.WAITING
+                        && npc.distanceToSqr(Vec3.atBottomCenterOf(target))<.16;
+            }
+        } else {
+            var motion=EasyNpcBridge.observeRoutine(id,level,target);
+            if (motion==EasyNpcBridge.RoutineMotion.ARRIVED) return true;
+            if (motion==EasyNpcBridge.RoutineMotion.MOVING) return false;
+            var requested=EasyNpcBridge.requestRoutine(id,level,target,64);
+            if (requested==EasyNpcBridge.RoutineMotion.MOVING) return false;
+            var route=new PostRoute(level,npc,npc.blockPosition());
+            if (route.request(target,60) && EasyNpcBridge.enableSurveyTravel(id,level,npc)) {
+                j.walker=new java.lang.ref.WeakReference<>(npc);
+                j.local=route;
+                npc.goalSelector.addGoal(0,route);
+                return false;
+            }
+        }
+        if (atWork) j.approach++;
+        throw new IllegalStateException("Нет пути к точке "+target.toShortString());
     }
     private static void advance(Context c,SurveyOrder j) {
         var level=c.level();
         var npc=actor(c,j);
         boolean returning=j.kit && (j.visited==SurveyOrder.CORNERS || !j.live());
-        var target=!j.kit || returning?workSpot(level,j.work):points(view(j)).get(j.visited);
+        var atWork=!j.kit || returning;
+        var target=atWork?workSpot(level,j):points(view(j)).get(j.visited);
         require(clear(level,target) && level.mayInteract(c.actor(),target)
                 && CourierAccess.permitted(level,c.actor(),new BlockPos[]{target,npc.blockPosition()}),
                 "Недоступна точка "+target.toShortString());
@@ -216,14 +256,7 @@ public final class LandDevelopment {
             require(SettlementService.hiringOpen(c.core()),"Восстановите факторию");
             SurveyFunds.verifyTill(c,j);
         }
-        var id=SettlementService.identity(level,c.town(),j.worker);
-        if (j.target!=null && !target.equals(j.target)) stop(level,c.town(),j);
-        j.target=target;
-        var motion=EasyNpcBridge.observeRoutine(id,level,target);
-        if (motion!=EasyNpcBridge.RoutineMotion.ARRIVED) {
-            if (motion!=EasyNpcBridge.RoutineMotion.MOVING)
-                require(EasyNpcBridge.requestRoutine(id,level,target,64)==EasyNpcBridge.RoutineMotion.MOVING,
-                        "Нет пути к точке "+target.toShortString());
+        if (!arrived(c,j,npc,target,atWork)) {
             if (j.live()) j.phase=Phase.WALKING;
             j.status=(returning?"Возвращение ":"Переход ")+target.toShortString();
             return;

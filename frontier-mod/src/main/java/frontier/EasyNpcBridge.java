@@ -191,6 +191,16 @@ public final class EasyNpcBridge {
     }
 
     // Stationary job-seeker presets require an Easy NPC travel objective even for a custom MOVE goal.
+    static boolean enableSurveyTravel(VisitorIdentity id, ServerLevel level, net.minecraft.world.entity.Mob mob) {
+        try {
+            var agent=groundAgent(id,level);
+            return agent!=null && agent.mob==mob && hired(id,level) && LandDevelopment.pending(level,id.npc())
+                    && enableRoutine(agent);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            return false;
+        }
+    }
+
     static boolean enableCourierTravel(VisitorIdentity id, ServerLevel level, net.minecraft.world.entity.Mob mob) {
         try {
             var agent = groundAgent(id, level);
