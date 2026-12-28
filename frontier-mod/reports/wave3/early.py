@@ -66,3 +66,34 @@ assert visit(**goods,**{'wood/planks/oak':8})==wage
 assert visit(**goods,treated_hide=2)==wage+4
 assert 2*visit(**{'metal/ingot/copper':4})==wage
 print("PASS exact salt denomination, wage paths and per-visitor caps")
+# Reuse both audited D0 bills instead of counting layers a second time.
+def candidate(name):
+    return json.loads((root.parents[1]/'src/devtest/resources/d1'/(name+'.json')).read_text())
+def quantities(recipe):
+    return {entry.get('item',entry.get('tag')):''.join(recipe['pattern']).count(k) for k,entry in recipe['key'].items()}
+book=quantities(candidate('book'))
+planner=quantities(candidate('planner'))
+assert book=={'tfc:metal/ingot/copper':2,'tfc:rope':1,'minecraft:paper':1,'minecraft:planks':5}
+assert planner=={'minecraft:stick':1,'minecraft:paper':4}
+for file,wood in [('local','maple'),('reference','oak')]:
+    bill=json.loads((root.parent/'d0'/(file+'.json')).read_text())['stock']
+    def n(shape): return bill[f'tfc:wood/{shape}/{wood}']
+    # D0 cost.py verifies all batch sizes against TFC 4.2.9.
+    blocks=n('planks')+6*ceil(bill[f'tfc:wood/planks/{wood}_stairs']/8)+book['minecraft:planks']
+    lumber=blocks*4+8*n('chest')+6*n('door')
+    assert blocks==81 and lumber==352 and n('log')+ceil(lumber/8)==88
+    print(wood,'88 logs, 44 whole and 44 sawn. Book and planner: two cast ingots, five paper, one rope and one stick plus counted wood.')
+ingot=get('tfc-casting-copper_ingot')
+assert ingot['fluid']==dict(amount=100,fluid='tfc:metal/copper') and count(ingot)==1
+for color,plant in [('green','reindeer_lichen'),('blue','cornflower')]:
+    quern=get('tfc-quern-'+color+'_dye')
+    assert count(quern)==2 and {'item':'tfc:plant/'+plant} in quern['ingredient']
+    assert {'item':quern['result']['id']} in get('minecraft-cyan_dye')['ingredients']
+assert count(get('minecraft-cyan_dye'))==2
+print('PASS quern lichen + cornflower -> green and blue -> cyan. Two copper ingots require 200 mB.')
+knife=get('tfc-casting-copper_knife_blade')
+shears=get('tfc-welding-metal-shears-copper')
+assert knife['fluid']==dict(amount=100,fluid='tfc:metal/copper') and count(knife)==1
+assert shears['first_input']==shears['second_input']==dict(item=knife['result']['id'])
+assert shears['result']['id']=='tfc:metal/shears/copper'
+print('Copper shears from two blades require an additional 200 mB before welding.')
