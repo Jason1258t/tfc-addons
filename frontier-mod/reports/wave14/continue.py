@@ -8,9 +8,9 @@ if not __debug__:
     raise RuntimeError("Run without -O")
 base=Path(__file__).resolve().parents[2]
 mode=sys.argv[1]
-assert mode in ("grow","yard","keeper","return")
-series="d4" if mode in ("grow","yard") else "k11"
-initial=mode in ("grow","keeper")
+assert mode in ("grow","yard","keeper","return","paid","eating")
+series="d4" if mode in ("grow","yard") else "k13" if mode in ("paid","eating") else "k11"
+initial=mode in ("grow","keeper","paid","eating")
 build=base/"build/wave14"/series
 mods=sorted(build.glob('frontier*.jar'))
 assert len(mods)==2
@@ -28,6 +28,8 @@ else:
     seed="20261228-200528-243f"
     commands=["frontier-k11-test "+("start" if initial else "resume"),
               "sleep "+("195" if initial else "35"),"frontier-k11-test report"]
+    if series=="k13":
+        commands=["frontier-k13-test "+mode,"sleep 55","frontier-k13-test report"]
 original=Path.home()/'.cache/tfc-plans/addon-stand'/name
 v=json.loads((original/'verdict.json').read_text())
 assert any(s['ok'] and s['job']==seed for s in v['steps'])

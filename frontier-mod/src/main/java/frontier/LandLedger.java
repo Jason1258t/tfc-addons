@@ -159,6 +159,7 @@ final class LandLedger {
             case FOUND -> LandCommand.found(player,core,a,b);
             case YARD,UPGRADE -> YardGrowth.page(c,q,out);
             case PLAN,BOOK,WITHDRAW -> LandPlans.warehouse(player,core,q,out);
+            case PERMIT_CANOPY,ACCEPT_CANOPY -> WarehouseAgreement.act(c,core,q);
             case PREVIEW -> {
                 out.putLong("CornerA",a.asLong());out.putLong("CornerB",b.asLong());
                 yield LandCommand.firstBoundary(player,core,a,b,false);

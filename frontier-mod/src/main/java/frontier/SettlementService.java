@@ -111,6 +111,11 @@ public final class SettlementService {
     public static SettlementRoster.Vacancy vacancy(Context c,String role,BlockPos bed,BlockPos work){
         boolean warehouse="warehouse_keeper".equals(role);
         if (warehouse) TerritoryGuard.workplace(c,work);
+        if ("builder".equals(role)) {
+            if (!Territory.get(c.level).inside(c.town.id(),work))
+                throw new IllegalArgumentException("Рабочий сундук строителя нужен в поселении");
+            TerritoryGuard.storage(c.actor,c.town.id(),work,false);
+        }
         if ("cook".equals(role) && (!c.level.hasChunkAt(work)
                 || !"tfc:pot".equals(BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString())))
             throw new IllegalArgumentException("Для повара нужен установленный котелок TFC.");
@@ -316,6 +321,7 @@ public final class SettlementService {
         if (SettlementPayroll.get(c.level).held(c.town.core())) throw new IllegalStateException("payroll held");
         SettlementPayroll.get(c.level).wallet(npc).lunches().requireDismissal();
         if (LandDevelopment.pending(c.level,npc)) throw new IllegalStateException("Землемер ещё выполняет заказ");
+        if (WarehouseVisit.pending(c.level,npc)) throw new IllegalStateException("Строитель ещё принимает склад");
         if (c.town.vacancy(r.vacancy()).role().equals("cook")) {
             if (KitchenJob.pending(c.level,npc)) throw new IllegalStateException("Сначала завершите заказ на кухне.");
             MealClaims.requireCookDismissal(c.level,c.town,npc);

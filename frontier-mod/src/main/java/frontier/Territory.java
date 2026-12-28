@@ -29,6 +29,28 @@ public final class Territory extends SettlementData {
     private final Map<UUID,Integer> areas=new HashMap<>();
     private final Map<UUID,Parcel> parcels=new LinkedHashMap<>();
     private final Map<UUID,WarehouseReservation> warehouses=new LinkedHashMap<>();
+    private final Map<UUID,WarehouseVisit.Call> inspections=new LinkedHashMap<>();
+
+    Collection<WarehouseVisit.Call> inspections() { mutable(); return List.copyOf(inspections.values()); }
+    boolean inspecting(UUID worker) { mutable(); return inspections.containsKey(worker); }
+    WarehouseVisit.Call visit(UUID id) {
+        mutable();
+        return inspections.values().stream().filter(c->c.id().equals(id)).findFirst().orElse(null);
+    }
+
+    void dispatch(WarehouseVisit.Call call) {
+        var title=parcel(call.id());
+        var plan=warehouse(title.town,title.owner,call.id());
+        require(plan.wood()!=null && visit(call.id())==null && !inspecting(call.worker()),
+                "Вызов уже принят или смета отсутствует");
+        inspections.put(call.worker(),call);
+        changed();
+    }
+
+    void recall(WarehouseVisit.Call call) {
+        mutable();
+        if (inspections.remove(call.worker(),call)) changed();
+    }
     private final Map<UUID,TradePost.Layout> yards=new LinkedHashMap<>();
     private final Map<Long,UUID> yardBooks=new HashMap<>();
     private final Map<Long,UUID> occupied=new HashMap<>();
@@ -374,6 +396,7 @@ public final class Territory extends SettlementData {
 
     void cancelWarehouse(UUID town,UUID actor,UUID id,List<CompoundTag> now) {
         var plan=warehouse(town,actor,id);
+        require(plan.wood()==null,"По этой брони уже подписана смета");
         require(!plan.started(),"Работы уже начаты. Сохранена бронь всей площадки");
         if (!plan.same(now)) {
             touched(plan.corner);
@@ -383,6 +406,32 @@ public final class Territory extends SettlementData {
         check(town,p.cells,id);
         warehouses.remove(id);
         remove(p);
+    }
+
+    void signWarehouse(UUID town,UUID actor,UUID id,String wood,List<CompoundTag> now) {
+        var plan=warehouse(town,actor,id);
+        require(plan.same(now),"Площадка изменилась. Снова осмотрите склад");
+        check(town,parcel(id).cells,id);
+        plan.sign(wood);
+        changed();
+    }
+
+    void acceptWarehouse(UUID town,UUID actor,WarehouseVisit.Call call,String wood,WarehouseBuildInspection.Report report) {
+        var id=call.id();
+        require(visit(id)==call,"Строитель не назначен");
+        var plan=warehouse(town,actor,id);
+        require(plan.wood()!=null && plan.wood().equals(wood) && report.ready(),"Проверьте сборку навеса");
+        var p=parcel(id);
+        check(town,p.cells,id);
+        var accepted=p.change(State.ACTIVE,null,null,null);
+        inspections.remove(call.worker());
+        warehouses.remove(id);
+        insert(accepted);
+    }
+
+    WarehouseReservation signedWarehouse(Parcel p) {
+        var plan=warehouses.get(p.id);
+        return plan==null || plan.wood()==null ? null : plan;
     }
 
     public void activate(UUID id,UUID actor) {
@@ -556,6 +605,11 @@ public final class Territory extends SettlementData {
         root.putInt("ExpeditionFormat",2);
         root.put("Regions",regions);
         root.put("Parcels",objects);
+        if (!inspections.isEmpty()) {
+            var calls=new ListTag();
+            for (var call:inspections.values()) calls.add(call.save());
+            root.put("Inspections",calls);
+        }
         return root;
     }
 
@@ -597,6 +651,9 @@ public final class Territory extends SettlementData {
                             Direction.valueOf(yard.getString("Front"))));
                 }
             }
+            if (root.contains("Inspections"))
+                for (var raw:rows(root,"Inspections",MAX_PARCELS))
+                    data.dispatch(WarehouseVisit.Call.load((CompoundTag)raw));
             if (root.contains("ExpeditionFormat") || root.contains("Expeditions")) {
                 int format=root.getInt("ExpeditionFormat");
                 require(root.contains("ExpeditionFormat",Tag.TAG_INT) && (format==1 || format==2),

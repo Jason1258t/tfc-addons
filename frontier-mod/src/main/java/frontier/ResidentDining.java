@@ -78,7 +78,7 @@ public final class ResidentDining {
         var town=choice.town();
         var worker=choice.worker();
         if (level.getEntity(worker)==null || LandDevelopment.pending(level,worker)
-                || CourierJob.pending(level,worker)) return;
+                || WarehouseVisit.pending(level,worker) || CourierJob.pending(level,worker)) return;
         var core=BlockPos.of(town.core());
         var owner=level.players().stream().filter(p->town.owner().equals(p.getUUID())
                 && p.isAlive() && !p.isSpectator() && p.mayBuild() && p.distanceToSqr(Vec3.atCenterOf(core))<=4096)

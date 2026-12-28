@@ -37,9 +37,9 @@ public final class WarehouseBuildInspection {
         return inspect(c,booking,plan,wood);
     }
 
-    private static Map<BlockPos,Target> targets(Context c,WarehouseReservation plan,String wood) {
+    private static Map<BlockPos,Target> targets(ServerPlayer actor,WarehouseReservation plan,String wood) {
         require(wood!=null && wood.equals(plan.wood()),"Нужна подписанная смета на эту породу");
-        var matrix=BlockPalette.load(c.level());
+        var matrix=BlockPalette.load(actor.serverLevel());
         var result=new HashMap<BlockPos,Target>();
         var draft=WarehouseCanopy.plan(matrix,plan.corner,plan.front,wood,Map.of(),Map.of());
         for (var step:draft.layout()) {
@@ -52,14 +52,27 @@ public final class WarehouseBuildInspection {
         return result;
     }
 
-    private static boolean unassigned(Context c,BlockPos p,BlockState state) {
-        var l=c.level();
+    private static boolean unassigned(ServerPlayer actor,BlockPos p,BlockState state) {
+        var l=actor.serverLevel();
         // Never open a loot table or serialize a player's goods to test for a lock.
         return state.getBlock() instanceof ChestBlock block && state.getValue(ChestBlock.TYPE)==ChestType.SINGLE
                 && l.getBlockEntity(p) instanceof ChestBlockEntity chest && !chest.isRemoved()
                 && chest.getLootTable()==null && chest.getPersistentData().isEmpty() && chest.isEmpty()
-                && YardLand.unassigned(l,chest,false) && chest.canOpen(c.actor())
+                && YardLand.unassigned(l,chest,false) && chest.canOpen(actor)
                 && ChestBlock.getContainer(block,state,l,p,false)==chest;
+    }
+
+    static void placement(ServerPlayer actor,Territory.Parcel parcel,WarehouseReservation plan,BlockPos p) {
+        var level=actor.serverLevel();
+        require(parcel.owner().equals(actor.getUUID()) && actor.isAlive() && !actor.isSpectator() && actor.mayBuild()
+                && !(actor instanceof net.neoforged.neoforge.common.util.FakePlayer)
+                && level.mayInteract(actor,p) && CourierAccess.permitted(level,actor,new BlockPos[]{p}),
+                "Строить по смете может собственник");
+        TerritoryGuard.check(level,List.of(p),parcel,null);
+        var target=targets(actor,plan,plan.wood()).get(p);
+        require(target!=null && target.state()==level.getBlockState(p),"Сверьте место, направление и материал с чертежом");
+        if ("bins".equals(target.slot()))
+            require(unassigned(actor,p,target.state()),"Нужен пустой одиночный сундук без меток и замка");
     }
 
     private static void route(WarehouseSite site,WarehouseReservation plan,Set<BlockPos> clear) {
@@ -75,7 +88,7 @@ public final class WarehouseBuildInspection {
     static Report inspect(Context c,UUID id,WarehouseReservation plan,String wood) {
         var land=Territory.get(c.level());
         var cells=WarehousePlan.layout(plan.corner,plan.front);
-        var targets=targets(c,plan,wood);
+        var targets=targets(c.actor(),plan,wood);
         var site=WarehouseSite.claims(c,cells,id);
         var accessible=Set.copyOf(site.accessible(c,cells));
         var clear=new HashSet<BlockPos>();
@@ -95,7 +108,7 @@ public final class WarehouseBuildInspection {
                     case "posts" -> logs--;
                     case "cover" -> planks--;
                     case "bins" -> {
-                        if (accessible.contains(p.above()) && unassigned(c,p,state)) chests--;
+                        if (accessible.contains(p.above()) && unassigned(c.actor(),p,state)) chests--;
                         else site.add(p,"Нужен пустой доступный одиночный сундук без меток и замка",null);
                     }
                     default -> throw new IllegalStateException("Неизвестный узел навеса");

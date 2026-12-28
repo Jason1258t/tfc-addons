@@ -66,11 +66,7 @@ final class MealRefund {
     }
 
     static boolean outstanding(LunchLedger book) {
-        for (var r:book.receipts()) if (r.spoiled() && !r.refunded() && r.replacementFor()==null) {
-            var swap=book.replacement(r.id());
-            if (swap==null || swap.spoiled() || book.pending() && swap==book.receipts().getLast()) return true;
-        }
-        return false;
+        return book.outstanding();
     }
 
     static String describe(ServerLevel level,Claim c) {
@@ -87,9 +83,14 @@ final class MealRefund {
         for (var claim:MealClaims.list(owner,worker)) {
             require(town.id().equals(claim.town()) && worker.equals(claim.worker()),"Чужая заявка на возврат");
             if (MealClaims.pending(claim,level)) return true;
-            till(owner,claim);
             var guard=journal(level,claim.id());
             if (guard.held()) throw new IllegalStateException("Сверьте выплату из кассы ресторана");
+            try { till(owner,claim); }
+            catch (IllegalStateException|IllegalArgumentException unavailable) {
+                // A missing/unloaded till may not consume the resident's next meal window.
+                // No access, evidence or payment is inferred. Keep the claim for the next visit.
+                continue;
+            }
             if (claim.replaceable() && !guard.locked()
                     && DiningRoom.open(level,town.id(),claim.cook(),claim.store())) {
                 // A short queue is not a refusal. A missing ingredient or a closed counter is.

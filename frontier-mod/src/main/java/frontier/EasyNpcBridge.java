@@ -194,7 +194,8 @@ public final class EasyNpcBridge {
     static boolean enableSurveyTravel(VisitorIdentity id, ServerLevel level, net.minecraft.world.entity.Mob mob) {
         try {
             var agent=groundAgent(id,level);
-            return agent!=null && agent.mob==mob && hired(id,level) && LandDevelopment.pending(level,id.npc())
+            return agent!=null && agent.mob==mob && hired(id,level)
+                    && (LandDevelopment.pending(level,id.npc()) || WarehouseVisit.pending(level,id.npc()))
                     && enableRoutine(agent);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             return false;

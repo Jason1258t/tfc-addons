@@ -68,7 +68,7 @@ final class WarehouseCanopy {
                 : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
-    static void describe(ServerPlayer actor,BlockPos corner,Direction front,CompoundTag out) {
+    static void describe(ServerPlayer actor,BlockPos corner,Direction front,String fixed,CompoundTag out) {
         try {
             var matrix=BlockPalette.load(actor.serverLevel());
             var logs=matrix.group(LOG+"oak");
@@ -86,7 +86,8 @@ final class WarehouseCanopy {
             var sample=actor.getOffhandItem();
             var selected=plain(sample);
             if (!selected.isEmpty()) stock.merge(selected,sample.getCount(),Integer::sum);
-            var wood=choose(available,stock,selected);
+            var wood=fixed==null?choose(available,stock,selected):fixed;
+            Territory.require(available.contains(wood),"Порода недоступна в этой сборке");
             var plan=plan(matrix,corner,front,wood,stock,Map.of());
             for (var p:plan.layout()) {
                 var from=BlockPalette.state(p.cell().source());
@@ -97,10 +98,12 @@ final class WarehouseCanopy {
             out.putString("Wood",BlockPalette.block(LOG+wood).getName().getString());
             out.putString("WoodKey",BlockPalette.block(LOG+wood).getDescriptionId());
             out.putString("Bill","12 брёвен · 25 досок · 2 сундука");
-            out.putString("Shortage",need.isEmpty()?"Всё при себе · без списания":
+            out.putString("Shortage",fixed!=null?"Ведомость учитывает установленные блоки на площадке":
+                    need.isEmpty()?"Всё при себе · без списания":
                     "Не хватает · "+need.getOrDefault(LOG+wood,0)+" / "+need.getOrDefault(ROOF+wood,0)
                             +" / "+need.getOrDefault(BIN+wood,0));
             out.putString("Drawing",VERSION);
+            out.putString("WoodId",wood);
         } catch (IllegalArgumentException|IllegalStateException|NullPointerException unavailable) {
             out.putString("Bill","Сверьте образец бревна и палитру навеса");
         }

@@ -178,6 +178,15 @@ public final class TerritoryGuard {
     private static void placed(ServerPlayer actor,BlockPos pos) {
         var l=actor.serverLevel();
         var state=l.getBlockState(pos);
+        var land=Territory.get(l);
+        var parcel=land.at(pos);
+        if (parcel!=null && parcel.kind()==Kind.STORAGE && parcel.state()==State.RESERVED) {
+            var plan=land.signedWarehouse(parcel);
+            if (plan!=null) {
+                WarehouseBuildInspection.placement(actor,parcel,plan,pos);
+                return;
+            }
+        }
         if (state.getBlock() instanceof ChestBlock || state.getBlock() instanceof BarrelBlock) {
             placement(actor,pos);
             if (state.hasProperty(ChestBlock.TYPE) && state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE) {
@@ -188,7 +197,6 @@ public final class TerritoryGuard {
             return;
         }
         // Do not interfere with planting, irrigation, stalls or work on one's own land.
-        var parcel=Territory.get(l).at(pos);
         require(parcel==null || parcel.kind()!=Kind.ROAD && (parcel.owner().equals(actor.getUUID())
                 || parcel.kind()==Kind.FIELD && parcel.state()==State.ACTIVE && actor instanceof FakePlayer
                     && FieldWork.adapterId(parcel.operator()).equals(actor.getUUID())),

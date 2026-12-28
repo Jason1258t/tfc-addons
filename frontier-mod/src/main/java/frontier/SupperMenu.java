@@ -150,7 +150,7 @@ final class SupperMenu {
                 var job=town.vacancy(employee.vacancy());
                 if (employee.phase()!=SettlementRoster.Phase.HIRED || job==null
                         || !LunchChoice.eligible(job.role(),job.workBlock())) continue;
-                String role=job.role().equals("artisan")?"Ремесленник":"Винодел";
+                String role=SettlementRoles.get().labels().get(job.role());
                 out.append("\n"+role+" · "+BlockPos.of(job.work()).toShortString()+" · ");
                 try {
                     out.append(ResidentDining.report(owner,employee.npc()));

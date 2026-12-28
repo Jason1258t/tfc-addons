@@ -21,7 +21,7 @@ final class LunchChoice {
     private LunchChoice() {}
 
     static boolean eligible(String role,String work) {
-        return ("artisan".equals(role) || "winemaker".equals(role)) && "minecraft:chest".equals(work)
+        return ("artisan".equals(role) || "winemaker".equals(role) || "builder".equals(role)) && "minecraft:chest".equals(work)
                 && SettlementRoles.get().contains(role);
     }
 

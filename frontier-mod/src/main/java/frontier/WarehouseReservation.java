@@ -18,6 +18,14 @@ final class WarehouseReservation {
     private final List<CompoundTag> palette;
     private final byte[] indices;
     private boolean touched;
+    private String wood;
+
+    String wood() { return wood; }
+    void sign(String species) {
+        require(wood==null && !touched && species!=null && species.matches("[a-z][a-z0-9_]{0,47}"),
+                "Смета навеса недоступна");
+        wood=species;
+    }
 
     WarehouseReservation(BlockPos corner,Direction front,List<CompoundTag> before) {
         this.corner=corner.immutable();
@@ -66,6 +74,12 @@ final class WarehouseReservation {
         tag.putLong("Corner",corner.asLong());
         tag.putString("Front",front.name());
         tag.putBoolean("Touched",touched);
+        if (wood!=null) {
+            var agreement=new CompoundTag();
+            agreement.putString("Drawing",WarehouseCanopy.VERSION);
+            agreement.putString("Wood",wood);
+            tag.put("Agreement",agreement);
+        }
         var list=new ListTag();
         for (var entry:palette) list.add(entry.copy());
         tag.put("Palette",list);
@@ -88,6 +102,12 @@ final class WarehouseReservation {
         var result=new WarehouseReservation(BlockPos.of(SettlementData.number(tag,"Corner")),
                 Direction.valueOf(tag.getString("Front")),states);
         result.validate(p);
+        if (tag.contains("Agreement")) {
+            var agreement=tag.getCompound("Agreement");
+            require(agreement.size()==2 && WarehouseCanopy.VERSION.equals(agreement.getString("Drawing")),
+                    "Неизвестный чертёж склада");
+            result.sign(agreement.getString("Wood"));
+        }
         if (tag.getBoolean("Touched")) result.touch();
         return result;
     }

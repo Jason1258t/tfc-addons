@@ -73,7 +73,7 @@
   "frontier.land.shed_accept_check": "Вызвать строителя?",
   "frontier.land.shed_permit_check": "Подтвердите выбранную породу, схему и условия сметы.",
   "frontier.land.shed_unavailable": "Подпись недоступна. Проверьте проект и обновите осмотр.",
-  "frontier.land.shed_budget": "Смета и оплата работ ещё не утверждены.",
+  "frontier.land.shed_budget": "Свои материалы. Приёмка в смену строителя.",
   "frontier.land.shed_blocked": "Красным отмечены помехи и изменения. Найдите их и повторите осмотр.",
   "frontier.land.shed_pause": "На площадке были работы. Снятие брони приостановлено.",
   "frontier.land.shed_next": "Проверьте материалы. До утверждения сметы стройка не начнётся.",

@@ -56,7 +56,7 @@ public final class ResidentRoutines {
  @SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload event){if(event.getLevel() instanceof ServerLevel level)CURSORS.remove(level.dimension().location().toString());}
  private static void update(ServerLevel level,ResidentRoutineData data,SettlementRoster.Town town,SettlementRoster.Resident resident){
   if (CourierJob.active(level,resident.npc()) || LandDevelopment.pending(level,resident.npc())
-          || MunicipalLunch.pending(level,resident.npc())) return;
+          || WarehouseVisit.pending(level,resident.npc()) || MunicipalLunch.pending(level,resident.npc())) return;
   var policy=ResidentRoutinePolicy.get();var phase=policy.phase(level.getDayTime());long now=level.getGameTime();var old=data.observation(resident.npc());if(old!=null&&(!old.owner().equals(town.owner())||old.core()!=town.core()))return;
   var retry=policy.retry(phase,old==null?null:old.retry(),now);var id=new VisitorIdentity(resident.npc(),town.owner(),level.dimension().location().toString(),BlockPos.of(town.core()));BlockPos corePos=id.core();var places=data.places(town.core(),town.owner());Food food=food(level,places.food());State state;Long target=null;
   if(resident.phase()!=SettlementRoster.Phase.HIRED)state=State.PAUSED;

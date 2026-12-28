@@ -125,7 +125,7 @@ public final class MunicipalLunch {
             var v=r==null ? null : town.vacancy(r.vacancy());
             if (v==null || r.phase()!=SettlementRoster.Phase.HIRED || r.missingSince()!=-1
                     || !LunchChoice.eligible(v.role(),v.workBlock()))
-                throw new IllegalArgumentException("Нужен нанятый ремесленник или винокур с жильём и рабочим сундуком");
+                throw new IllegalArgumentException("Нужен ремесленник, строитель или винокур с жильём и рабочим сундуком");
             return v;
         }
 
@@ -166,8 +166,9 @@ public final class MunicipalLunch {
             var pos=BlockPos.of(v.work());
             if (!owner.getUUID().equals(employer()) || !townId.equals(town.id())
                     || !SettlementService.available(level,v) || LandDevelopment.pending(level,worker)
-                    || CourierJob.pending(level,worker) || !Territory.get(level).inside(town.id(),pos))
-                throw new IllegalArgumentException("Проверьте место работы и завершите выезд землемера");
+                    || WarehouseVisit.pending(level,worker) || CourierJob.pending(level,worker)
+                    || !Territory.get(level).inside(town.id(),pos))
+                throw new IllegalArgumentException("Проверьте место работы и завершите выезд");
             view();
             var id=SettlementService.identity(level,town,worker);
             var found=EasyNpcBridge.find(worker,level);
