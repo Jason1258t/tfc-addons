@@ -111,14 +111,15 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 || card.getLong("Signature")==0 || card.getBoolean("Signed") && !card.getBoolean("Ready")) return;
         request(card.getBoolean("Signed")?ACCEPT_CANOPY:PERMIT_CANOPY);
     }
-    void resumeSupply() {
+    void resumeSupply() {resumeInspection();}
+    void resumeInspection() {
         seen=menu.landPage();
         resetSelection();
         request(INSPECT);
     }
     private void request(Action action) {
         if (waiting) return;
-        if (action==READ && selection.contains("Supply")) resetSelection();
+        if (action==READ && (selection.contains("Supply") || selection.contains("FieldCare"))) resetSelection();
         if (action==READ && tab==3 && selection.contains("Warehouse")) resetSelection();
         UUID id=NONE;
         long version=selection.getLong("Version");
@@ -170,6 +171,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             }
             return;
         }
+        // An ESC during a forecast may leave its reply ahead of the map reinspection.
+        if (result!=null && FIELD_FORECAST.name().equals(result.getString("Action"))) {seen=result;return;}
         seen=result;waiting=false;
         if (result!=null && (CONNECT_NETWORK.name().equals(result.getString("Action"))
                 || DISCONNECT_NETWORK.name().equals(result.getString("Action")))) {
@@ -303,7 +306,16 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             } else if (selection.getBoolean("Field")) {
                 if (selection.hasUUID("Decree")) {
                     act(1,"finish",FINISH,true);act(2,"cancel",CANCEL,true);
-                } else act(1,"demolish",DEMOLISH,true);
+                } else {
+                    act(1,"demolish",DEMOLISH,true);
+                    if (selection==menu.landPage() && selection.hasUUID("Parcel")
+                            && selection.contains("FieldCare",Tag.TAG_COMPOUND))
+                        btn(164,134,139,tr("field_title"),()->{
+                            if (selection!=menu.landPage()) return;
+                            confirm=null;
+                            minecraft.setScreen(new FieldForecastScreen(this,center,selection));
+                        });
+                }
             } else if (selection.hasUUID("OldOrder")) act(1,"reconcile",RECONCILE,true);
             else act(1,"store",STORE,true);
             if (selection.contains("Supply",Tag.TAG_COMPOUND) && !selection.hasUUID("Finding") && !selection.getBoolean("Field"))
