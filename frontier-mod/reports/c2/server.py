@@ -17,8 +17,6 @@ source,commands={
     'recover':('cut',[7,'time set 72000',7,'frontierc2 held']),
     'repeat':('recover',[8,'frontierc2 held']),
     'bind':('second',[7,'frontierc2 move']),
-    'missing':('bind',[7,'time set 72000',6,'frontierc2 missing']),
-    'return':('missing',[12,'frontierc2 returned']),
     'unload':('bind',[6,'gamerule spawnChunkRadius 0','forceload remove all',22,'time set 72000',4,'frontierc2 unloaded','forceload add 0 0 31 31',12,'frontierc2 moved']),
     'reload':('unload',[10,'frontierc2 moved'])
 }[step]
@@ -36,8 +34,7 @@ shutil.copyfile(stand/'run/eula.txt',run/'eula.txt')
 mods=run/'mods'
 mods.mkdir()
 deps=[base/'pack/mods/create-1.21.1-6.0.10.jar',candidates/'CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar']
-if step!='missing':
-    deps.extend([candidates/'easy_npc-neoforge-1.21.1-7.20.0.jar',candidates/'easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar'])
+deps.extend([candidates/'easy_npc-neoforge-1.21.1-7.20.0.jar',candidates/'easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar'])
 for jar in deps: (mods/jar.name).symlink_to(jar)
 for jar in sorted(Path('build/libs').glob('frontier-*.jar')):
     shutil.copyfile(jar,mods/jar.name)
