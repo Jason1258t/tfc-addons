@@ -31,6 +31,13 @@ public final class LandCommand {
                 .then(Commands.argument("last",BlockPosArgument.blockPos()).executes(c->run(c,"found")))));
         core.then(Commands.literal("inspect").then(Commands.argument("pos",BlockPosArgument.blockPos())
                 .executes(c->run(c,"inspect"))));
+        core.then(Commands.literal("road").then(Commands.argument("first",BlockPosArgument.blockPos())
+                .then(Commands.argument("last",BlockPosArgument.blockPos()).executes(c->run(c,"road")))));
+        core.then(Commands.literal("warehouse").then(Commands.argument("pos",BlockPosArgument.blockPos())
+                .executes(c->run(c,"warehouse"))));
+        core.then(Commands.literal("pending").executes(c->run(c,"pending")));
+        core.then(Commands.literal("reconcile").then(Commands.argument("farmer",UuidArgument.uuid())
+                .then(Commands.argument("order",UuidArgument.uuid()).executes(c->run(c,"reconcile")))));
         core.then(Commands.literal("delegate").then(Commands.argument("id",UuidArgument.uuid())
                 .then(Commands.argument("player",UuidArgument.uuid()).executes(c->run(c,"delegate")))));
         for (String action:List.of("demolish","finish","cancel","revoke"))
@@ -49,6 +56,20 @@ public final class LandCommand {
                 result=found(actor,core,BlockPosArgument.getBlockPos(c,"first"),BlockPosArgument.getBlockPos(c,"last"));
             } else if (action.equals("inspect")) {
                 result=inspect(actor,core,BlockPosArgument.getBlockPos(c,"pos"));
+            } else if (action.equals("road")) {
+                result="Защищён общий проход "+LandReview.road(actor,core,BlockPosArgument.getBlockPos(c,"first"),
+                        BlockPosArgument.getBlockPos(c,"last"));
+            } else if (action.equals("warehouse")) {
+                result="Подтверждён прежний склад "+LandReview.warehouse(actor,core,BlockPosArgument.getBlockPos(c,"pos"));
+            } else if (action.equals("pending")) {
+                var sites=LandReview.pending(actor,core);
+                for (var s:sites) source.sendSuccess(()->Component.literal("Фермер "+s.farmer()+" · поручение "+s.order()
+                        +" · грядок "+s.beds().size()+" · "+s.beds().getFirst().toShortString()
+                        +(s.outlet()==null?"":" · водозабор "+s.outlet().toShortString())),false);
+                result="Поручений для сверки · "+sites.size();
+            } else if (action.equals("reconcile")) {
+                result="Подтверждено прежнее поле "+LandReview.reconcile(actor,core,UuidArgument.getUuid(c,"farmer"),
+                        UuidArgument.getUuid(c,"order"));
             } else {
                 UUID id=UuidArgument.getUuid(c,"id");
                 result=switch (action) {
@@ -73,7 +94,7 @@ public final class LandCommand {
         }
     }
 
-    private static String found(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b) {
+    static String found(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b) {
         var c=SettlementService.context(actor,core,true);
         require(c.town().owner().equals(actor.getUUID()) && actor.isAlive() && actor.mayBuild(),
                 "Нужен владелец поселения");

@@ -85,7 +85,13 @@ public final class SowingJob extends SettlementData {
                 return;
             }
             var access=p.access(owner);
-            if (access==null || !p.free(level) || p.field(level,false)==null) { pause(h,c,"ACCESS",false); return; }
+            if (access==null || !p.free(level)) { pause(h,c,"ACCESS",false); return; }
+            try {
+                if (p.field(level,false)==null) { pause(h,c,"LAND",false); return; }
+            } catch (IllegalArgumentException | IllegalStateException blocked) {
+                pause(h,c,"LAND",false);
+                return;
+            }
             if (!p.aligned(h,c)) { pause(h,c,"ALIGN",false); return; }
             var survey=p.survey(owner);
             if (survey.problem()!=null) { pause(h,c,survey.problem(),false); return; }
@@ -134,6 +140,11 @@ public final class SowingJob extends SettlementData {
     public static boolean reserved(ServerLevel level, BlockPos soil) {
         var b=book(level);
         return b.quarantined() || b.jobs.values().stream().anyMatch(r->r.active() && r.lane.covers(soil));
+    }
+    static void visitActive(ServerLevel level,java.util.function.Consumer<SowingLane> visitor) {
+        var data=book(level);
+        data.mutable();
+        for (var r:data.jobs.values()) if (r.active()) visitor.accept(r.lane);
     }
 
     static SowingLane completed(ServerLevel level, UUID order) {

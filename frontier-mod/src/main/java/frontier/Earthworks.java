@@ -194,6 +194,9 @@ public final class Earthworks extends SettlementData {
         land.field(t.id(),t.owner(),farmer,site.beds,outlet,false);
         var s=survey(l,a.chest(),site.beds,min,max,outlet);
         if (apply) {
+            var previous=data.sites.get(farmer);
+            if (previous!=null && land.field(t.id(),t.owner(),farmer,previous.beds,previous.outlet,false)==null)
+                throw new IllegalStateException("Сначала сверьте прежнее поручение по уходу");
             land.field(t.id(),t.owner(),farmer,site.beds,outlet,true);
             var old=data.sites.put(farmer,site);
             if (old!=null) old.stop();
@@ -214,7 +217,7 @@ public final class Earthworks extends SettlementData {
             data.changed();
             return "Обслуживание прекращено";
         }
-        String bounds=site.min+"–"+site.max+"% · ";
+        String bounds=site.plot.order()+" · "+site.min+"–"+site.max+"% · ";
         if (!site.ready) return bounds+site.status;
         site.access(owner);
         int low=100,high=0;
@@ -244,6 +247,12 @@ public final class Earthworks extends SettlementData {
         var data=book(l);
         return data.quarantined() || data.sites.values().stream().anyMatch(s->
                 s.plot.farmer().equals(farmer) ? !s.ready : s.area.stream().anyMatch(inArea));
+    }
+
+    static void visitSites(ServerLevel l,java.util.function.Consumer<LandReview.Site> visitor) {
+        var data=book(l);
+        data.mutable();
+        for (var s:data.sites.values()) visitor.accept(new LandReview.Site(s.plot,s.beds,s.outlet));
     }
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {

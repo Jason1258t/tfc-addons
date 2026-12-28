@@ -109,7 +109,7 @@ public final class SettlementService {
     private static List<Removal> removals(ChestBlockEntity chest,int[] plan){int[] left=plan.clone();List<Removal> out=new ArrayList<>();for(int i=0;i<chest.getContainerSize();i++){ItemStack stack=chest.getItem(i);int d=denomination(stack);if(d<0)continue;int count=Math.min(left[d],stack.getCount());if(count>0){left[d]-=count;out.add(new Removal(i,d,count));}}return out;}
     public static SettlementRoster.Vacancy vacancy(Context c,String role,BlockPos bed,BlockPos work){
         boolean warehouse="warehouse_keeper".equals(role);
-        if (warehouse) TerritoryGuard.storage(c.actor,c.town.id(),work,false);
+        if (warehouse) TerritoryGuard.workplace(c,work);
         if ("cook".equals(role) && (!c.level.hasChunkAt(work)
                 || !"tfc:pot".equals(BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString())))
             throw new IllegalArgumentException("Для повара нужен установленный котелок TFC.");
@@ -122,11 +122,13 @@ public final class SettlementService {
         if (land.chest(c.town.id(),c.actor.getUUID(),work,false)!=null)
             return c.roster.addVacancy(c.town,role,spot.asLong(),work.asLong(),block,funds);
         var reservation=land.reserve(c.town.id(),c.actor.getUUID(),Territory.Kind.STORAGE,List.of(work.below(),work,work.above()));
+        SettlementRoster.Vacancy v=null;
         try {
-            var v=c.roster.addVacancy(c.town,role,spot.asLong(),work.asLong(),block,funds);
+            v=c.roster.addVacancy(c.town,role,spot.asLong(),work.asLong(),block,funds);
             land.activate(reservation,c.actor.getUUID());
             return v;
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            if (v!=null) c.roster.closeVacancy(c.town,v.id());
             land.cancelUnstarted(reservation,c.actor.getUUID());
             throw ex;
         }

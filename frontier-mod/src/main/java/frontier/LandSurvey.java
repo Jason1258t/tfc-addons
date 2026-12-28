@@ -94,6 +94,35 @@ public final class LandSurvey extends SettlementData {
     private static Iterable<BlockPos> protectedCells(Finding f) {
         return f.reviewed?BlockPos.betweenClosed(f.low,f.high):f.traces;
     }
+
+    static boolean covered(Finding f, UUID town, Use use, Set<BlockPos> cells) {
+        if (!f.town.equals(town) || f.use!=use) return false;
+        for (var p:protectedCells(f)) if (!cells.contains(p)) return false;
+        return true;
+    }
+
+    // Both indexes remain intact throughout validation. Remove only annotations which
+    // were fully replaced by a title with the same purpose, inside this server-thread call.
+    UUID handover(LandReview review,Territory land) {
+        mutable();
+        var matches=new LinkedHashSet<Finding>();
+        for (var entry:review.parts().entrySet()) {
+            var cells=entry.getValue();
+            var use=Use.valueOf(entry.getKey().name());
+            for (var p:cells) {
+                var f=at(p);
+                if (f!=null && matches.add(f) && !covered(f,review.town(),use,cells))
+                    throw new IllegalArgumentException("Сначала уточните границы и назначение · "+f.describe());
+            }
+        }
+        UUID id=land.reconcile(review);
+        for (var f:matches) {
+            for (var p:protectedCells(f)) occupied.remove(p.asLong());
+            findings.remove(f.id);
+        }
+        if (!matches.isEmpty()) changed();
+        return id;
+    }
     private void index(Finding f,Finding previous) {
         if (previous==null && (findings.size()>=MAX_FINDINGS || findings.containsKey(f.id)))
             throw new IllegalArgumentException("Карта заполнена или объект уже есть");

@@ -125,8 +125,10 @@ public final class FieldWork {
         var land=Territory.get(level);
         var existing=land.field(p.town(),p.owner(),farmer,soils,null,false);
         if (lane!=null && existing==null) throw new IllegalArgumentException("Нужно сверить участок посева");
-        var job = lane == null ? book.accept(p, soils, cycles) : book.register(new FarmPlan(adopted, 1, true));
-        if (existing==null) land.field(p.town(),p.owner(),farmer,soils,null,true);
+        var plan = lane == null ? FarmPlan.create(p, soils, cycles) : new FarmPlan(adopted, 1, true);
+        var job = book.register(plan, () -> {
+            if (existing==null) land.field(p.town(),p.owner(),farmer,soils,null,true);
+        });
         job.stamp(a.chest(), job.phase);
         return job.plan.view();
     }
@@ -242,8 +244,12 @@ public final class FieldWork {
         j.status = "HELD";
     }
 
+    static UUID adapterId(UUID farmer) {
+        return UUID.nameUUIDFromBytes(("frontier:field/" + farmer).getBytes(StandardCharsets.UTF_8));
+    }
+
     static FakePlayer adapter(ServerLevel level, FieldAccess a, Plot p) {
-        UUID id = UUID.nameUUIDFromBytes(("frontier:field/" + p.farmer()).getBytes(StandardCharsets.UTF_8));
+        UUID id = adapterId(p.farmer());
         var player = new FakePlayer(level, new GameProfile(id, "FrontierField"));
         player.setPos(a.npc().position());
         if (player.getAbilities().instabuild || !player.getInventory().isEmpty() || !player.mayBuild()

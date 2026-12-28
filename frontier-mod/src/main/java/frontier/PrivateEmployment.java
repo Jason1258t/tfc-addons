@@ -96,7 +96,8 @@ public final class PrivateEmployment {
     public static void placeChest(Context c,BlockPos pos) {
         authorize(c,true);
         access(c,pos);
-        TerritoryGuard.storage(c.actor(),c.town().id(),pos,false);
+        TerritoryGuard.placement(c.actor(),pos);
+        TerritoryGuard.site(c.actor(),c.town().id(),pos,false);
         var level=c.level();
         var actor=c.actor();
         var hand=actor.getMainHandItem();

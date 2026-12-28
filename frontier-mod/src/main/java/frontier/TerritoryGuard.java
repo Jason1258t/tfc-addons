@@ -1,40 +1,101 @@
 package frontier;
 
+import frontier.Territory.Kind;
+import frontier.Territory.State;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import static frontier.Territory.require;
 
 /** Land use is additional to the real player's access and to the existing settlement contracts. */
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class TerritoryGuard {
     private TerritoryGuard() {}
 
-    static void check(ServerLevel level,Collection<BlockPos> cells,boolean newUse) {
+    private static boolean storeAnchor(ServerLevel l,Territory.Parcel existing,BlockPos pos) {
+        if (existing==null || existing.kind()!=Kind.STORAGE) return false;
+        var town=SettlementRoster.get(l).town(existing.town());
+        if (town==null || !town.owner().equals(existing.owner())) return false;
+        var state=l.getBlockState(pos);
+        if (state.is(Blocks.CHEST) && LandReview.warehouseAt(town,pos,"minecraft:chest")
+                || state.is(Blocks.BARREL) && LandReview.warehouseAt(town,pos,"minecraft:barrel")) return true;
+        if (!(l.getBlockEntity(pos) instanceof ChestBlockEntity chest)) return false;
+        return town.privateAccounts.values().stream().anyMatch(a->a.retainsCash()
+                && a.employer().equals(existing.owner()) && PrivateEmployment.bound(town,a,pos.asLong(),chest.getPersistentData()));
+    }
+
+    static void check(ServerLevel level,Collection<BlockPos> cells,Territory.Parcel existing,LandReview review) {
         var survey=LandSurvey.get(level);
         var roster=SettlementRoster.get(level);
         var stalls=MarketStallRegistry.get(level);
         var zones=MarketZoneRegistry.get(level);
-        if (roster.quarantined()) throw new IllegalStateException("Нет достоверной переписи");
+        roster.mutable();
+        boolean project=existing==null || existing.state()==State.RESERVED;
+        if (project) LandReview.protect(level,cells,review);
         for (var p:cells) {
             var f=survey.at(p);
-            if (f!=null) throw new IllegalArgumentException("Обнаруженный объект · "+p.toShortString()+" · "+f.describe());
-            if (newUse && (roster.claimed(p.asLong()) || stalls.claimAt(p)!=null))
+            if (f!=null && review==null)
+                throw new IllegalArgumentException("Обнаруженный объект · "+p.toShortString()+" · "+f.describe());
+            if (stalls.claimAt(p)!=null || roster.claimed(p.asLong())
+                    && !(review!=null && review.warehouseAt(p)) && !storeAnchor(level,existing,p))
                 throw new IllegalArgumentException("Занятая точка поселения · "+p.toShortString());
-            if (newUse && zones.protectedAt(p))
+            if (zones.protectedAt(p))
                 throw new IllegalArgumentException("Проход рынка · "+p.toShortString());
+            if (project && level.getBlockEntity(p) instanceof ChestBlockEntity chest) {
+                var data=chest.getPersistentData();
+                if (farm(data) || PrivateEmployment.marked(chest) && (review==null || !review.warehouseAt(p)))
+                    throw new IllegalArgumentException("Именной сундук · "+p.toShortString());
+            }
         }
     }
 
-    static void storage(ServerPlayer actor,UUID town,BlockPos pos,boolean apply) {
+    private static boolean farm(net.minecraft.nbt.CompoundTag data) {
+        return data.contains(SettlementImmigration.OWNER) || data.contains("FrontierFarmWork")
+                || data.contains("FrontierFieldOrder") || data.contains("FrontierDairyOrder");
+    }
+
+    static ChestBlockEntity warehouse(ServerPlayer actor,SettlementRoster.Town town,BlockPos pos) {
+        require(town!=null && actor.getUUID().equals(town.owner()),"Нужен собственник склада");
+        var chest=SettlementService.farmChest(actor.serverLevel(),pos,actor);
+        var data=chest.getPersistentData();
+        require(!farm(data) && (!PrivateEmployment.marked(chest) || PrivateEmployment.title(town,pos.asLong(),data)),
+                "Сундук принадлежит другому хозяйству");
+        return chest;
+    }
+
+    // Historical municipal vacancies also use barrels. They cannot serve as L1 endpoints.
+    static boolean barrel(ServerPlayer actor,SettlementRoster.Town town,BlockPos pos) {
+        var l=actor.serverLevel();
+        if (!l.hasChunkAt(pos) || !l.getBlockState(pos).is(Blocks.BARREL)) return false;
+        require(town!=null && actor.getUUID().equals(town.owner())
+                && l.getBlockEntity(pos) instanceof BarrelBlockEntity be && !be.isRemoved() && be.getLootTable()==null
+                && !be.components().has(DataComponents.LOCK) && !be.saveCustomOnly(l.registryAccess()).contains("Lock")
+                && !be.getPersistentData().contains(PrivateEmployment.KEY) && !farm(be.getPersistentData())
+                && be.canOpen(actor),"Нужна доступная бочка склада");
+        return true;
+    }
+
+    static void workplace(SettlementService.Context c,BlockPos pos) {
+        if (barrel(c.actor(),c.town(),pos)) site(c.actor(),c.town().id(),pos,false);
+        else storage(c.actor(),c.town().id(),pos,false);
+    }
+
+    static void site(ServerPlayer actor,UUID town,BlockPos pos,boolean apply) {
         var l=actor.serverLevel();
         for (var p:List.of(pos.below(),pos,pos.above())) {
             if (!l.hasChunkAt(p) || !l.mayInteract(actor,p) || SowingJob.reserved(l,p))
@@ -44,6 +105,13 @@ public final class TerritoryGuard {
             throw new IllegalArgumentException("Нет доступа к площадке склада");
         Territory.get(l).chest(town,actor.getUUID(),pos,apply);
     }
+
+    static void storage(ServerPlayer actor,UUID town,BlockPos pos,boolean apply) {
+        var level=actor.serverLevel();
+        warehouse(actor,SettlementRoster.get(level).town(town),pos);
+        site(actor,town,pos,apply);
+    }
+
     static boolean stores(ServerPlayer actor,CourierAccess.Binding b,boolean apply) {
         try {
             storage(actor,b.town(),b.source(),false);
@@ -57,21 +125,49 @@ public final class TerritoryGuard {
             throw new IllegalStateException("Требуется сверка поля · "+p.soil().toShortString());
     }
 
-    // Only storage blocks. Do not intercept planting, hoeing, harvesting, or the farmer's adapters.
-    @SubscribeEvent public static void place(BlockEvent.EntityPlaceEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer actor) || !(event.getLevel() instanceof ServerLevel l)) return;
-        var block=event.getPlacedBlock().getBlock();
-        if (!(block instanceof ChestBlock || block instanceof BarrelBlock)) return;
-        try {
-            for (var pos:List.of(event.getPos(),event.getPos().below(),event.getPos().above())) {
-                var claim=Territory.get(l).at(pos);
-                if (claim!=null && (claim.kind()!=Territory.Kind.STORAGE || !claim.owner().equals(actor.getUUID())
-                        || claim.state()!=Territory.State.ACTIVE) || SowingJob.reserved(l,pos))
-                    throw new IllegalArgumentException("Земля занята · "+pos.toShortString());
-                var found=LandSurvey.get(l).at(pos);
-                if (found!=null)
-                    throw new IllegalArgumentException("Обнаруженный объект · "+pos.toShortString()+" · "+found.use());
+    /** Validate storage placement, including the supporting block and access above the lid. */
+    public static void placement(ServerPlayer actor,BlockPos pos) {
+        var l=actor.serverLevel();
+        var land=Territory.get(l);
+        var cells=List.of(pos.below(),pos,pos.above());
+        require(l.hasChunkAt(pos),"Участок не загружен");
+        check(l,cells,null,null);
+        for (var p:cells) {
+            var claim=land.at(p);
+            require(claim==null || claim.kind()==Kind.STORAGE && claim.state()==State.ACTIVE
+                    && claim.owner().equals(actor.getUUID()) && claim.cells().containsAll(cells),
+                    "Земля занята · "+p.toShortString());
+        }
+    }
+
+    private static void placed(ServerPlayer actor,BlockPos pos) {
+        var l=actor.serverLevel();
+        var state=l.getBlockState(pos);
+        if (state.getBlock() instanceof ChestBlock || state.getBlock() instanceof BarrelBlock) {
+            placement(actor,pos);
+            if (state.hasProperty(ChestBlock.TYPE) && state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE) {
+                var other=pos.relative(ChestBlock.getConnectedDirection(state));
+                require(l.hasChunkAt(other) && Territory.get(l).at(other)==null,"Нельзя присоединить действующий склад");
+                placement(actor,other);
             }
+            return;
+        }
+        // Do not interfere with planting, irrigation, stalls or work on one's own land.
+        var parcel=Territory.get(l).at(pos);
+        require(parcel==null || parcel.kind()!=Kind.ROAD && (parcel.owner().equals(actor.getUUID())
+                || parcel.kind()==Kind.FIELD && parcel.state()==State.ACTIVE && actor instanceof FakePlayer
+                    && FieldWork.adapterId(parcel.operator()).equals(actor.getUUID())),
+                "Проход или чужой участок · "+pos.toShortString());
+        var found=LandSurvey.get(l).at(pos);
+        require(found==null || found.use()!=LandSurvey.Use.ROAD,"Общий проход · "+pos.toShortString());
+    }
+
+    @SubscribeEvent public static void place(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer actor) || event.getLevel()!=actor.serverLevel()) return;
+        try {
+            if (event instanceof BlockEvent.EntityMultiPlaceEvent multi) {
+                for (var snapshot:multi.getReplacedBlockSnapshots()) placed(actor,snapshot.getPos());
+            } else placed(actor,event.getPos());
         } catch (IllegalStateException|IllegalArgumentException denied) {
             event.setCanceled(true);
             actor.displayClientMessage(Component.literal(denied.getMessage()),true);
