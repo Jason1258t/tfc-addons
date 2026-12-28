@@ -146,10 +146,15 @@ public final class KeeperT16 {
         long moved=free();
         var head=HOME_A.east();
         var state=level.getBlockState(head);
+        var foot=level.getBlockState(HOME_A);
         var before=level.getBlockEntity(head);
+        // Removing the head can drop the foot via neighbour shape updates, even with flag 2.
+        // Recreate both halves without registering the same home a second time.
         level.setBlock(head,Blocks.AIR.defaultBlockState(),2);
+        level.setBlock(HOME_A,foot,2);
         level.setBlock(head,state,2);
-        require(level.getBlockEntity(head)!=before && SettlementService.bedHead(level,HOME_A).equals(head),
+        require(before!=null && level.getBlockEntity(head)!=null && level.getBlockEntity(head)!=before
+                && SettlementService.bedHead(level,HOME_A).equals(head),
                 "bed replacement control");
         page(KEEPER_OPEN,A,0,moved,CHANGED);
         long open=free();
