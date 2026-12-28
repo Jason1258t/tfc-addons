@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /** The farmer keeps the actual cargo even during an unload or access failure. */
 final class FieldLedger extends SettlementData {
-    enum Phase { SCOUT, FETCH, PLANT, RESTOCK, GROW, HARVEST, PICKUP, RETURN, DONE, HELD }
+    enum Phase { SCOUT, FETCH, PLANT, RESTOCK, GROW, HARVEST, PICKUP, RETURN, DONE, SKIPPED, HELD }
     // Evidence only. A receipt can never be converted to an item; pickup must find the world entity.
     record Drop(UUID id, CompoundTag snapshot) {
         boolean matches(UUID actual, CompoundTag stack) { return id.equals(actual) && snapshot.equals(stack); }
@@ -52,7 +52,7 @@ final class FieldLedger extends SettlementData {
         final FieldRoute route = new FieldRoute();
 
         Job(Plot plot) { this.plot = plot; }
-        boolean active() { return phase != Phase.DONE && phase != Phase.HELD; }
+        boolean active() { return phase != Phase.DONE && phase != Phase.SKIPPED && phase != Phase.HELD; }
 
         FieldWork.View view() {
             return new FieldWork.View(plot.order(), plot.soil(), phase.name(), status, crop == null ? "" : crop.id,
@@ -79,7 +79,7 @@ final class FieldLedger extends SettlementData {
 
         void stamp(ChestBlockEntity chest, Phase next) {
             phase = next;
-            status = next.name();
+            status = next == Phase.SKIPPED ? "CROP_MISSING" : next.name();
             var data = chest.getPersistentData();
             data.putUUID("FrontierFieldOrder", plot.order());
             data.putString("FrontierFieldStep", plan.receipt());
@@ -105,8 +105,15 @@ final class FieldLedger extends SettlementData {
     Job accept(Plot plot, List<BlockPos> soils, int cycles) {
         mutable();
         var previous = jobs.get(plot.farmer());
-        if (previous != null && previous.plan.same(plot, soils, cycles)) return previous;
-        var plan = FarmPlan.create(plot, soils, cycles);
+        if (previous != null && !previous.plan.drilled && previous.plan.same(plot, soils, cycles)) return previous;
+        return register(FarmPlan.create(plot, soils, cycles));
+    }
+
+    Job register(FarmPlan plan) {
+        mutable();
+        var plot = plan.beds.getFirst().plot;
+        var previous = jobs.get(plot.farmer());
+        var soils = plan.beds.stream().map(j -> j.plot.soil()).toList();
         if (busy || retired.contains(plot.order()) || retired.size() >= 65536
                 || previous != null && !previous.plan.done()
                 || previous == null && jobs.size() >= 1024
@@ -162,6 +169,7 @@ final class FieldLedger extends SettlementData {
             var t = writeJob(job);
             if (job.plan.grouped()) {
                 t.putInt("Cycles", job.plan.cycles);
+                if (job.plan.drilled) t.putBoolean("Drilled", true);
                 var other = new ListTag();
                 for (int i = 1; i < job.plan.beds.size(); i++) other.add(writeJob(job.plan.beds.get(i)));
                 t.put("OtherBeds", other);
@@ -213,7 +221,7 @@ final class FieldLedger extends SettlementData {
                     && job.cargo.stream().allMatch(i -> job.crop.seed(i) || job.crop.food(i))
                     && job.cargo.stream().filter(job.crop::seed).mapToInt(ItemStack::getCount).sum() == job.seeds
                     && job.cargo.stream().filter(job.crop::food).mapToInt(ItemStack::getCount).sum() == job.food;
-            case GROW, HARVEST, DONE -> job.crop != null && job.cargo.isEmpty();
+            case GROW, HARVEST, DONE, SKIPPED -> job.crop != null && job.cargo.isEmpty();
             case HELD -> true;
         };
         if (!valid || !t.contains("Market", Tag.TAG_BYTE)
@@ -234,19 +242,22 @@ final class FieldLedger extends SettlementData {
             for (var row : rows(root, "Jobs", 1024)) {
                 var t = (CompoundTag) row;
                 boolean grouped = t.contains("Cycles");
+                boolean drilled = t.contains("Drilled");
+                if (drilled && (!grouped || !t.contains("Drilled", Tag.TAG_BYTE) || t.getByte("Drilled") != 1))
+                    throw new IllegalArgumentException("invalid sowing flag");
                 var job = readJob(t, lookup, grouped);
                 var beds = new ArrayList<Job>();
                 beds.add(job);
                 if (grouped) {
                     if (!t.contains("Cycles", Tag.TAG_INT)) throw new IllegalArgumentException("missing cycles");
-                    for (var entry : rows(t, "OtherBeds", FarmPlan.MAX_PLOTS - 1)) {
+                    for (var entry : rows(t, "OtherBeds", (drilled ? SownStrip.MAX_BEDS : FarmPlan.MAX_PLOTS) - 1)) {
                         var child = (CompoundTag) entry;
-                        if (child.contains("Cycles") || child.contains("OtherBeds"))
+                        if (child.contains("Cycles") || child.contains("OtherBeds") || child.contains("Drilled"))
                             throw new IllegalArgumentException("nested field plan");
                         beds.add(readJob(child, lookup, true));
                     }
                 } else if (t.contains("OtherBeds")) throw new IllegalArgumentException("missing plan header");
-                var plan = new FarmPlan(beds, grouped ? t.getInt("Cycles") : 1);
+                var plan = new FarmPlan(beds, grouped ? t.getInt("Cycles") : 1, drilled);
                 if (grouped != plan.grouped() || !ids.add(job.plot.order())
                         || book.jobs.put(job.plot.farmer(), job) != null)
                     throw new IllegalArgumentException("invalid field plan");

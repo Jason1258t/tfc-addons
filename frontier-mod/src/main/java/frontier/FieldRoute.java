@@ -31,9 +31,16 @@ final class FieldRoute {
     boolean approach(ServerLevel level, FieldLedger.Job job, Mob mob, BlockPos target) {
         var point = Vec3.atCenterOf(target);
         double distance = mob.distanceToSqr(point);
-        if (distance <= 3.24) {
+        // A three-wide strip has no dry adjacent cell at its centre. Stop aligned on the side
+        // track before reaching over a planted row. Keep sight, drop reach and pickup checks.
+        boolean strip = job.plan != null && job.plan.drilled && target.equals(job.plot.plant());
+        int centre = strip ? job.plan.beds.get(1).plot.soil().getX() : 0;
+        boolean onTrack = strip && Math.abs(mob.getBlockX() - centre) == 2
+                && Math.abs(mob.getZ() - point.z) <= .2;
+        if (strip ? onTrack && distance <= 5.2 : distance <= 3.24) {
             var hit = level.clip(new ClipContext(mob.getEyePosition(), point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob));
-            if (reached(distance, hit.getType() == HitResult.Type.MISS || target.equals(hit.getBlockPos()), mob.onGround())) {
+            boolean visible = hit.getType() == HitResult.Type.MISS || target.equals(hit.getBlockPos());
+            if (strip ? visible && mob.onGround() : reached(distance, visible, mob.onGround())) {
                 stop();
                 return true;
             }
@@ -51,9 +58,11 @@ final class FieldRoute {
             return false;
         }
         var base = target.equals(job.plot.soil()) ? target.above() : target;
-        var dirs = Direction.Plane.HORIZONTAL.stream().toList();
+        var dirs = strip ? java.util.List.of(Direction.WEST, Direction.EAST) : Direction.Plane.HORIZONTAL.stream().toList();
         for (int i = 0; i < dirs.size(); i++) {
-            var feet = base.relative(dirs.get((attempt + i) % dirs.size()));
+            var dir = dirs.get((attempt + i) % dirs.size());
+            var feet = strip ? new BlockPos(centre + 2 * dir.getStepX(), base.getY(), base.getZ()) : base.relative(dir);
+            if (strip && Math.abs(feet.getX() - base.getX()) > 2) continue;
             if (!level.hasChunkAt(feet) || !level.getBlockState(feet).isAir() || !level.getBlockState(feet.above()).isAir()
                     || !level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)) continue;
             var walk = new PostRoute(level, mob, job.plot.work());

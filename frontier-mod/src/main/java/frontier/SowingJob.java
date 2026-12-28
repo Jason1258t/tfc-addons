@@ -89,7 +89,10 @@ public final class SowingJob extends SettlementData {
             if (!p.aligned(h,c)) { pause(h,c,"ALIGN",false); return; }
             var survey=p.survey(owner);
             if (survey.problem()!=null) { pause(h,c,survey.problem(),false); return; }
+            long previous=mask;
             if (!observe(survey.mask(),SowingLane.inventory(c))) { pause(h,c,"COUNT",true); return; }
+            // Only a new, balanced seed debit can mark a planting. Never re-mark a replacement.
+            SownStrip.mark(level,p,mask & ~previous);
             if (phase==Phase.PAUSED) {
                 if (!HorseTeam.claim(owner,id,h,c,new BlockPos(p.first().getX(),p.first().getY()+1,h.getBlockZ()))) {
                     status="HITCH";
@@ -131,6 +134,16 @@ public final class SowingJob extends SettlementData {
     public static boolean reserved(ServerLevel level, BlockPos soil) {
         var b=book(level);
         return b.quarantined() || b.jobs.values().stream().anyMatch(r->r.active() && r.lane.covers(soil));
+    }
+
+    static SowingLane completed(ServerLevel level, UUID order) {
+        var book=book(level);
+        book.mutable();
+        var run=book.jobs.get(order);
+        if (book.stepping || run==null || run.phase!=Phase.DONE || run.remaining!=0
+                || Long.bitCount(run.mask)!=run.lane.total())
+            throw new IllegalArgumentException("Нужен завершённый проход сеялки");
+        return run.lane;
     }
 
     static boolean permitted(ServerPlayer owner, UUID farmer, BlockPos first, Direction heading, int length) {

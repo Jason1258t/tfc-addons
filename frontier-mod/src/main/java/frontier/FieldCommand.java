@@ -19,6 +19,9 @@ public final class FieldCommand {
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var farmer = Commands.argument("farmer", UuidArgument.uuid());
         farmer.then(Commands.literal("status").executes(c -> run(c, "status")));
+        for (var mode : new String[]{"adopt", "adopt-market"})
+            farmer.then(Commands.literal(mode).then(Commands.argument("order", UuidArgument.uuid())
+                    .executes(c -> run(c, mode))));
         for (var mode : new String[]{"inspect", "stop"})
             farmer.then(Commands.literal(mode).executes(c -> irrigation(c, mode, false)));
         for (var mode : new String[]{"preview", "prepare"}) {
@@ -76,6 +79,8 @@ public final class FieldCommand {
                     throw new IllegalArgumentException("Нет доступа к участку");
                 plan = FieldWork.planView(owner.serverLevel(), farmer);
                 if (plan == null) throw new IllegalArgumentException("Нет назначенного участка");
+            } else if (mode.startsWith("adopt")) {
+                plan = FieldWork.adoptSowing(owner, core, farmer, UuidArgument.getUuid(c, "order"), mode.endsWith("market"));
             } else {
                 var soil = BlockPosArgument.getBlockPos(c, "soil");
                 var order = UuidArgument.getUuid(c, "order");
@@ -85,8 +90,9 @@ public final class FieldCommand {
                 plan = FieldWork.plan(owner, core, farmer, plots,
                         grouped ? IntegerArgumentType.getInteger(c, "cycles") : 1, mode.endsWith("market"), order);
             }
+            var skipped = plan.plots().stream().filter(v -> "SKIPPED".equals(v.phase())).count();
             source.sendSuccess(() -> Component.literal("Собрано " + plan.completed() + " из "
-                    + plan.plots().size() * plan.cycles() + " урожаев · " + plan.order()), false);
+                    + plan.plots().size() * plan.cycles() + " урожаев · пропущено " + skipped + " · " + plan.order()), false);
             for (var v : plan.plots())
                 source.sendSuccess(() -> Component.literal("Грядка " + v.soil().toShortString() + " · " + v.phase()
                         + " / " + v.status() + " · " + v.crop() + " · влажность " + v.hydration()

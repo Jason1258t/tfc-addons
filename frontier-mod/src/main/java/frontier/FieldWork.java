@@ -66,6 +66,18 @@ public final class FieldWork {
                                 int cycles, boolean market, UUID order) {
         if (soils.isEmpty() || soils.size() > FarmPlan.MAX_PLOTS || cycles < 1 || cycles > FarmPlan.MAX_CYCLES)
             throw new IllegalArgumentException("Допустимо 1–8 грядок и 1–16 циклов");
+        return begin(owner, core, farmer, soils, cycles, market, order, null);
+    }
+
+    public static PlanView adoptSowing(ServerPlayer owner, BlockPos core, UUID farmer, UUID order, boolean market) {
+        var lane = SowingJob.completed(owner.serverLevel(), order);
+        if (!lane.owner().equals(owner.getUUID()) || !lane.core().equals(core) || !lane.farmer().equals(farmer))
+            throw new IllegalArgumentException("Нет доступа к этому проходу сеялки");
+        return begin(owner, core, farmer, SownStrip.soils(lane), 1, market, order, lane);
+    }
+
+    private static PlanView begin(ServerPlayer owner, BlockPos core, UUID farmer, List<BlockPos> soils,
+                                  int cycles, boolean market, UUID order, @Nullable SowingLane lane) {
         var level = owner.serverLevel();
         var book = FieldLedger.get(level);
         book.mutable();
@@ -78,20 +90,29 @@ public final class FieldWork {
         var a = FieldAccess.check(level, p, owner);
         if (a == null || book.busy) throw new IllegalArgumentException("Нет доступа к хозяйству или участку");
         var old = book.jobs.get(farmer);
-        if (old != null && old.plan.same(p, soils, cycles)) return old.plan.view();
+        if (lane != null && (!p.town().equals(lane.town()) || !p.work().equals(lane.work())))
+            throw new IllegalArgumentException("Хозяйство изменилось после сева");
+        if (old != null && old.plan.drilled == (lane != null) && old.plan.same(p, soils, cycles)) return old.plan.view();
         if (Earthworks.blocks(level,farmer,soils::contains)) throw new IllegalStateException("Поле занято мелиорацией");
         if (SowingJob.busy(level, farmer) || soils.stream().anyMatch(pos -> SowingJob.reserved(level, pos)))
             throw new IllegalStateException("Фермер или участок заняты сеялкой");
         var data = a.chest().getPersistentData();
         if (old != null ? !old.matches(data) : data.contains("FrontierFieldOrder") || data.contains("FrontierFieldStep"))
             throw new IllegalStateException("Нет подтверждения прошлого цикла");
+        var adopted = new ArrayList<Job>();
         for (var soil : soils) {
             var bed = p.at(soil);
             if (!bed.equals(p) && FieldAccess.check(level, bed, owner) == null)
                 throw new IllegalArgumentException("Нет доступа к грядке " + soil.toShortString());
-            if (!level.getBlockState(bed.plant()).isAir() || !level.hasChunksAt(soil.offset(-4,-1,-4), soil.offset(4,1,4)))
-                throw new IllegalArgumentException("Нужна свободная загруженная грядка " + soil.toShortString());
+            if (!level.hasChunksAt(soil.offset(-4,-1,-4), soil.offset(4,1,4)))
+                throw new IllegalArgumentException("Нужна загруженная грядка " + soil.toShortString());
             try {
+                if (lane != null) {
+                    adopted.add(SownStrip.inspect(level, bed));
+                    continue;
+                }
+                if (!level.getBlockState(bed.plant()).isAir())
+                    throw new IllegalArgumentException("Нужна свободная грядка " + soil.toShortString());
                 var weather = FieldCrop.measure(level, soil);
                 if (weather == null)
                     throw new IllegalArgumentException("Нужна пашня TFC " + soil.toShortString());
@@ -102,10 +123,11 @@ public final class FieldWork {
             }
         }
         var land=Territory.get(level);
-        land.field(p.town(),p.owner(),farmer,soils,null,false);
-        var job = book.accept(p, soils, cycles);
-        land.field(p.town(),p.owner(),farmer,soils,null,true);
-        job.stamp(a.chest(), Phase.SCOUT);
+        var existing=land.field(p.town(),p.owner(),farmer,soils,null,false);
+        if (lane!=null && existing==null) throw new IllegalArgumentException("Нужно сверить участок посева");
+        var job = lane == null ? book.accept(p, soils, cycles) : book.register(new FarmPlan(adopted, 1, true));
+        if (existing==null) land.field(p.town(),p.owner(),farmer,soils,null,true);
+        job.stamp(a.chest(), job.phase);
         return job.plan.view();
     }
 
@@ -161,6 +183,10 @@ public final class FieldWork {
             return;
         }
         if (!level.hasChunksAt(p.soil().offset(-4,-1,-4), p.soil().offset(4,1,4))) { j.status = "UNLOADED"; return; }
+        if (j.plan.drilled && (!SownStrip.matches(level, p) || !j.samePlant(level))) {
+            j.stamp(chest, Phase.SKIPPED);
+            return;
+        }
         if (j.phase == Phase.SCOUT && !j.route.approach(level, j, a.npc(), p.soil())) return;
         var w = FieldCrop.measure(level, p.soil());
         if (w == null) { pause(j, a, "SOIL"); return; }
