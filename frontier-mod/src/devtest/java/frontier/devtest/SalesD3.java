@@ -45,7 +45,7 @@ public final class SalesD3 {
         event.getDispatcher().register(test);
     }
 
-    private static void take(MerchantMenu menu,Merchant merchant,ServerPlayer player,int slot) {
+    static void take(MerchantMenu menu,Merchant merchant,ServerPlayer player,int slot) {
         var offer=merchant.getOffers().get(slot);
         int uses=offer.getUses();
         menu.getSlot(0).set(ItemStack.EMPTY);

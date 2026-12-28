@@ -33,6 +33,8 @@ public final class KitchenK4Test {
     private static final UUID MEAL=new UUID(10,4), TICKET=new UUID(10,5);
     private static final String SOUP="tfc:food/vegetables_soup";
     private static final BlockPos POT=TARGET.north(4), HOUSE=TARGET.west(5), UNTITLED=TARGET.east(3);
+    // Keep the 15 x 15 extension of post I free for the separate growth test.
+    static final BlockPos TILL=BASE.offset(2,0,4);
     private static UUID cook;
     private static String mode, result="NOT_STARTED", info="";
     private static int clock, moved;
@@ -68,14 +70,15 @@ public final class KitchenK4Test {
     }
 
     private static void setup() throws Exception {
-        for (var p:BlockPos.betweenClosed(BASE.below(),BASE.offset(31,-1,15)))
+        for (var p:BlockPos.betweenClosed(BASE.offset(0,-1,-3),BASE.offset(31,-1,15)))
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
         near(FARM);
         Wave3Post.seed(level,owner,CORE);
-        Territory.get(level).found(context().town().id(),BASE,BASE.offset(31,0,15));
-        level.setBlock(CITY,Blocks.CHEST.defaultBlockState(),3);
-        chest(CITY).setItem(0,item(SPUR).copyWithCount(64));
-        SettlementService.bindTreasury(context(),CITY);
+        LandCommand.found(owner,CORE,BASE.north(3),BASE.offset(31,0,15));
+        context().core().setSchedule(level.getGameTime()+48000,level.getGameTime()+48000);
+        level.setBlock(TILL,Blocks.CHEST.defaultBlockState(),3);
+        chest(TILL).setItem(0,item(SPUR).copyWithCount(64));
+        SettlementService.bindTreasury(context(),TILL);
         bed(HOUSE);
         level.setBlock(POT.above(4),Blocks.STONE.defaultBlockState(),3);
         var block=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:pot")).orElseThrow();

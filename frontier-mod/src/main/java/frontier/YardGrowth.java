@@ -10,7 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import static frontier.Territory.require;
 
 /** The market offer tier and the physical settlement stage are independent. */
-final class YardGrowth {
+public final class YardGrowth {
     private YardGrowth() {}
     record Conditions(int groups,boolean paid,boolean reserve,boolean served,boolean food,boolean route) {
         List<String> missing() {
@@ -69,13 +69,20 @@ final class YardGrowth {
 
     private record Issue(BlockPos pos,String message,UUID owner) {}
 
+    public static UUID approve(net.minecraft.server.level.ServerPlayer player,BlockPos book) {
+        var c=LandFoundation.context(player,book);
+        require(c.roster().town(book.asLong())==c.town() && SettlementService.hiringOpen(c.core()),
+                "Нужен действующий пост и земли поселения");
+        return YardLand.approve(player,book,()->conditions(c).ready()
+                && SettlementService.checkEvidence(c.level(),c.town(),false));
+    }
+
     static String page(Context c,LandBook.Request q,CompoundTag out) {
         var book=BlockPos.of(c.town().core());
         require(c.roster().town(c.town().core())==c.town() && c.core().postLayout()!=null,
                 "Нужны пост I и утверждённые земли");
         if (q.action()==LandBook.Action.UPGRADE) {
-            YardLand.approve(c.actor(),book,()->conditions(c).ready()
-                    && SettlementService.checkEvidence(c.level(),c.town(),false));
+            approve(c.actor(),book);
             return "Двор II зарегистрирован. Проверьте доступную площадь";
         }
         var yard=YardInspection.inspect(c.actor(),book);

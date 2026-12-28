@@ -55,6 +55,16 @@
     }
   },
   "chains": {
+    "frontier-t5": {
+      "steps": [
+        {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t5-test seed","sleep 18","frontier-t5-test report"],
+         "expect":["FRONTIER T5 SEED PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"seed","save":true,
+         "cmd":["frontier-t5-test resume","sleep 18","frontier-t5-test report"],
+         "expect":["FRONTIER T5 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-d3": {
       "steps": [
         {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
@@ -72,7 +82,16 @@
          "expect":["FRONTIER K4 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"resume","kind":"server","world":"start","save":true,
          "cmd":["frontier-k4-test resume","sleep 20","frontier-k4-test report"],
-         "expect":["FRONTIER K4 RESUMED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER K4 RESUMED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"expired","kind":"server","world":"start","save":true,
+         "cmd":["frontier-k4-test expired","sleep 20","frontier-k4-test report"],
+         "expect":["FRONTIER K4 EXPIRED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"grow","kind":"server","world":"start","save":true,
+         "cmd":["frontier-d4-test grow","sleep 45","frontier-d4-test report"],
+         "expect":["FRONTIER D4 GROWN"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"yard","kind":"server","world":"grow","save":true,
+         "cmd":["frontier-d4-test resume","sleep 20","frontier-d4-test report"],
+         "expect":["FRONTIER D4 RESUMED"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-d2": {

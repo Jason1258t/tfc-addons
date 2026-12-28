@@ -57,7 +57,7 @@ public final class YardD2 {
         if (!good) throw new AssertionError(message);
     }
 
-    private static void install(ServerLevel level,BlockPos origin,List<Materials.Cell> cells,
+    static void install(ServerLevel level,BlockPos origin,List<Materials.Cell> cells,
                                 Map<String,String> replacements,Map<BlockPos,BlockState> prior) {
         for (var c:cells) {
             var p=BlockPalette.at(origin,c.pos());
