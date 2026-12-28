@@ -57,8 +57,12 @@ public final class ResidentDining {
         var level=owner.serverLevel();
         var funds=MunicipalLunch.wallet(owner,worker);
         var book=SettlementPayroll.get(level).wallet(worker).lunches();
+        return report(level,worker,book,funds.balance());
+    }
+
+    static String report(ServerLevel level,UUID worker,LunchLedger book,long balance) {
         var phase=ResidentRoutinePolicy.get().phase(level.getDayTime());
-        var need=need(book,phase.day(),funds.balance());
+        var need=need(book,phase.day(),balance);
         var state=explain(need);
         if (need==Need.HUNGRY) {
             var turns=TURNS.get(level);
@@ -67,23 +71,6 @@ public final class ResidentDining {
                 state+=" · "+note.reason();
         }
         return state;
-    }
-
-    // Only the existing public, unreserved K2 tray is available to private keepers.
-    private static void visitOpenTray(ServerPlayer owner,Town town,UUID worker) {
-        var level=owner.serverLevel();
-        var account=town.privateAccounts.get(worker);
-        if (account==null || !account.available() || account.lunches().pending()
-                || CourierJob.pending(level,worker)) return;
-        for (var b:KitchenJob.latest(level,owner.getUUID(),town.id(),BlockPos.of(town.core()))) {
-            if (b.reservation()!=null || !DiningRoom.open(level,town.id(),b.cook(),b.store())) continue;
-            try {
-                KeeperLunch.request(owner,b.order(),worker,UUID.randomUUID());
-                return;
-            } catch (IllegalArgumentException | IllegalStateException unavailable) {
-                if (town.privateAccounts.get(worker)!=account) return;
-            }
-        }
     }
 
     private static void decide(ServerLevel level,Choice choice,ResidentRoutinePolicy.Phase phase) {
@@ -103,7 +90,7 @@ public final class ResidentDining {
         } else {
             var account=town.privateAccounts.get(worker);
             if (account!=null && need(account.lunches(),phase.day(),account.balance())==Need.HUNGRY)
-                visitOpenTray(owner,town,worker);
+                KeeperLunch.choose(owner,worker);
         }
     }
 
@@ -111,7 +98,6 @@ public final class ResidentDining {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime()%20!=0 || level.players().isEmpty()) return;
         var routine=ResidentRoutinePolicy.get();
         var phase=routine.phase(level.getDayTime());
-        boolean meal=phase.activity()==ResidentRoutinePolicy.Activity.FOOD;
         if (!routine.acceptsMeal(phase)) return;
         var roster=SettlementRoster.get(level);
         if (roster.quarantined() || SettlementPayroll.get(level).quarantined()) return;
@@ -127,7 +113,7 @@ public final class ResidentDining {
                         && LunchChoice.eligible(job.role(),job.workBlock()))
                     workers.add(new Choice(town,r.npc(),true));
             }
-            if (meal) for (var account:town.privateAccounts.values())
+            for (var account:town.privateAccounts.values())
                 if (account.available()) workers.add(new Choice(town,account.npc(),false));
         }
         // At most one resident considers a route per second, with a five-second retry delay.

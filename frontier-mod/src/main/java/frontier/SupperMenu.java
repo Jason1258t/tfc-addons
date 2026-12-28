@@ -26,8 +26,10 @@ final class SupperMenu {
     static int size(Supper.View view) {return view.second()==null?1:2;}
 
     static Component worker(ServerPlayer owner,UUID employee,UUID order) {
-        var state=MunicipalLunch.status(owner,employee,order);
-        String message=switch(state.phase()) {
+        var phase=KeeperLunch.privateOrder(owner,order)
+                ? KeeperLunch.reservedStatus(owner,employee,order).phase()
+                : MunicipalLunch.status(owner,employee,order).phase();
+        String message=switch(phase) {
             case "PICKUP" -> "повар собирает продукты";
             case "LOAD","IGNITE","COOK" -> "повар готовит обед";
             case "RETURN" -> "повар несёт миску";
@@ -42,7 +44,7 @@ final class SupperMenu {
             default -> "проверьте заказ и кассу";
         };
         var text=Component.literal("Работник "+employee.toString().substring(0,8)+" · "+message);
-        if (!state.phase().equals("DONE") && !state.phase().equals("CANCELLED"))
+        if (!phase.equals("DONE") && !phase.equals("CANCELLED"))
             text.append(click("Проверить","/frontier-supper track "+order+" "+employee));
         if (Supper.discardable(owner,order,1))
             text.append(click("Списать без оплаты",
@@ -77,7 +79,9 @@ final class SupperMenu {
             var reservation=KitchenJob.ordered(owner,order).reservation();
             if (reservation.worker()) {
                 var buyer=reservation.first().buyer();
-                if (view.sold()+view.discarded()==0 || MunicipalLunch.pending(owner.serverLevel(),buyer))
+                boolean pending=reservation.keeper() ? KeeperLunch.pending(owner.serverLevel(),buyer)
+                        : MunicipalLunch.pending(owner.serverLevel(),buyer);
+                if (view.sold()+view.discarded()==0 || pending)
                     return out.append("\n").append(worker(owner,buyer,order));
                 return out;
             }
@@ -147,6 +151,11 @@ final class SupperMenu {
                 } catch (IllegalArgumentException|IllegalStateException unavailable) {
                     out.append("проверьте договор и ведомость");
                 }
+            }
+            for (var a:town.privateAccounts.values()) {
+                if (!a.employer().equals(owner.getUUID()) || (!a.available() && !a.lunches().pending())) continue;
+                out.append("\nЧастный кладовщик · "+BlockPos.of(a.person().work()).toShortString()+" · "
+                        +ResidentDining.report(level,a.npc(),a.lunches(),a.balance()));
             }
         }
         for (var bill:Restaurant.previousBowls(owner,store)) {

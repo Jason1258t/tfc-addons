@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-finding-map": {"shots":["trace","upper","split"],"timeout":1800},
     "frontier-field-hands": {"shots":["offhand","beside"],"timeout":1800},
     "frontier-land-book": {"shots":["proposal","found","corrected","conflicts"],"timeout":1800},
     "frontier-d1-print": {"shots": ["window"]},

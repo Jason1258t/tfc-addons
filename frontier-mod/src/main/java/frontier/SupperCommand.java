@@ -101,7 +101,8 @@ public final class SupperCommand {
                 var worker=UuidArgument.getUuid(c,"worker");
                 if (action.equals("withdraw")) {
                     if (!Supper.discardable(actor,id,1)) throw new IllegalArgumentException("Для списания нужна испорченная порция");
-                    MunicipalLunch.cancel(actor,worker,id);
+                    if (KeeperLunch.privateOrder(actor,id)) KeeperLunch.cancel(actor,worker,id);
+                    else MunicipalLunch.cancel(actor,worker,id);
                     c.getSource().sendSuccess(()->Component.literal("Заказ работника снят без оплаты."),false);
                     return 1;
                 }
