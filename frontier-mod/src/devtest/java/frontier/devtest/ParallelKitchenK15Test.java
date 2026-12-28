@@ -1,0 +1,252 @@
+package frontier.devtest;
+
+import com.mojang.authlib.GameProfile;
+import frontier.*;
+import java.util.UUID;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+
+import static frontier.devtest.SupplyTest.*;
+
+/** Disposable flat world. Save with two lit TFC pots, then serve a resident and a player on independent trays. */
+@EventBusSubscriber(modid="frontier_devtest")
+public final class ParallelKitchenK15Test {
+    private static final UUID FIRST=new UUID(15,1), SECOND=new UUID(15,2), CANCEL=new UUID(15,3),
+            REFILL=new UUID(15,4), CLASH=new UUID(15,5);
+    private static final BlockPos OTHER=TARGET.west(7), HOUSE=BASE.offset(17,0,13), POT=OTHER.north(4);
+    private static final String SOUP="tfc:food/vegetables_soup", BOWL="tfc:ceramic/bowl", CARROT="tfc:food/carrot";
+    private static String mode, result="IDLE",info="";
+    private static UUID firstCook,secondCook;
+    private static int clock,overlap,eating,refilling;
+    private static Vec3 left,right;
+    private static double leftWalk,rightWalk;
+
+    @SubscribeEvent public static void register(RegisterCommandsEvent event) {
+        var cmd=Commands.literal("frontier-k15-test").requires(s->s.hasPermission(4));
+        for (String action:new String[]{"start","resume"}) cmd.then(Commands.literal(action).executes(c->{
+            if (mode!=null) return 0;
+            level=c.getSource().getServer().overworld();
+            if (SettlementRoster.get(level).towns().isEmpty()!=action.equals("start")) return 0;
+            mode=action;
+            result="RUNNING";
+            c.getSource().sendSuccess(()->Component.literal("FRONTIER K15 "+mode),true);
+            return 1;
+        }));
+        event.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
+            c.getSource().sendSuccess(()->Component.literal("FRONTIER K15 "+result+" "+info),true);
+            return 1;
+        })));
+    }
+
+    private static void trace(String line) {
+        info="mode="+mode+" tick="+clock+" "+line;
+        System.out.println("FRONTIER K15 "+result+" "+info);
+    }
+
+    private static void denied(Runnable callback) {
+        try { callback.run(); } catch (IllegalArgumentException|IllegalStateException expected) { return; }
+        throw new AssertionError("unexpected transaction");
+    }
+
+    private static int stock(BlockPos pos,String id) { return chest(pos).countItem(item(id).getItem()); }
+
+    private static void calendar() throws Exception {
+        var time=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        time.getClass().getMethod("setCalendarTickRate",float.class).invoke(time,1f);
+        time.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(time,true);
+    }
+
+    private static void setup() throws Exception {
+        StandCalendar.set(level,1200);
+        firstCook=MunicipalK8Test.setup();
+        chest(KitchenK4Test.TILL).setItem(2,item(SPUR).copyWithCount(64));
+        bed(HOUSE);
+        level.setBlock(POT.above(4),Blocks.STONE.defaultBlockState(),3);
+        level.setBlock(POT,BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:pot")).orElseThrow().defaultBlockState(),3);
+        var pot=level.getBlockEntity(POT);
+        var tank=(IFluidHandler)pot.getClass().getMethod("getInventory").invoke(pot);
+        require(tank.fill(new FluidStack(Fluids.WATER,1000),IFluidHandler.FluidAction.EXECUTE)==1000,"fill second pot");
+        near(OTHER);
+        owner.getInventory().selected=7;
+        owner.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.CHEST));
+        PrivateEmployment.placeChest(context(),OTHER);
+        var c=context();
+        var job=SettlementService.vacancy(c,"cook",HOUSE,POT);
+        secondCook=SettlementService.invite(c,job.id());
+        SettlementService.hire(c,secondCook);
+        var pantry=chest(OTHER);
+        pantry.setItem(0,item(FOOD));
+        pantry.setItem(1,item(CARROT).copyWithCount(2));
+        pantry.setItem(2,item("tfc:wood/log/oak"));
+        pantry.setItem(3,item(BOWL));
+        pantry.setItem(4,item(BOWL));
+        near(TARGET.west(3));
+        require(SettlementService.balance(c)==192 && !firstCook.equals(secondCook),"two distinct cooks");
+    }
+
+    private static Supper.View player(UUID id) { return Supper.single(owner,CORE,id,secondCook,OTHER,6); }
+
+    private static void place() throws Exception {
+        calendar();
+        MunicipalAdvance.issue(context(),worker,6);
+        var meal=MunicipalLunch.order(owner,CORE,FIRST,worker,firstCook,TARGET,6);
+        require(meal.phase().equals("PICKUP"),"resident order "+meal);
+        require(KitchenReadiness.orders(owner,CORE,secondCook,OTHER).canPrepare(),"independent counter blocked");
+        denied(()->Supper.single(owner,CORE,CLASH,firstCook,OTHER,6));
+        denied(()->Supper.single(owner,CORE,CLASH,secondCook,TARGET,6));
+        denied(()->player(FIRST));
+        require(player(CANCEL).phase().equals("PICKUP"),"second pickup");
+        var stranger=FakePlayerFactory.get(level,new GameProfile(new UUID(15,8),"OtherOwner"));
+        stranger.setPos(owner.position());
+        denied(()->Supper.cancel(stranger,CANCEL));
+        var before=chest(TARGET).saveCustomOnly(level.registryAccess());
+        require(Supper.cancel(owner,CANCEL).phase().equals("CANCELLED") && meal.equals(MunicipalLunch.status(owner,worker,FIRST))
+                && before.equals(chest(TARGET).saveCustomOnly(level.registryAccess())),"cancel touched wrong counter");
+        var order=player(SECOND);
+        require(order.phase().equals("PICKUP") && order.equals(player(SECOND)) && !order.first().equals(meal.receipt())
+                && KitchenJob.remainingOrders(level)==8189 && SettlementService.balance(context())==186,"parallel reservations");
+        denied(()->KitchenJob.status(owner,CLASH));
+        left=level.getEntity(firstCook).position();
+        right=level.getEntity(secondCook).position();
+        trace("twoOrders=true cancelled=own-only ticketA="+meal.receipt()+" ticketB="+order.first());
+    }
+
+    private static void start(KitchenJob.View a,KitchenJob.View b) {
+        var p=level.getEntity(firstCook).position();
+        var q=level.getEntity(secondCook).position();
+        leftWalk+=left.distanceTo(p);
+        rightWalk+=right.distanceTo(q);
+        left=p;
+        right=q;
+        require(!a.phase().equals("DONE") && !b.phase().equals("DONE"),"missed concurrent cooking");
+        if (!a.phase().equals("COOK") || !b.phase().equals("COOK")) return;
+        require(level.getBlockState(TARGET.north(4)).getValue(BlockStateProperties.LIT)
+                && level.getBlockState(POT).getValue(BlockStateProperties.LIT),"unlit pot");
+        if (++overlap<20) return;
+        require(leftWalk>.2 && rightWalk>.2 && stock(TARGET,BOWL)==0 && stock(OTHER,BOWL)==1
+                && stock(TARGET,CARROT)==0 && stock(OTHER,CARROT)==0 && stock(TARGET,FOOD)==0 && stock(OTHER,FOOD)==0
+                && stock(TARGET,SPUR)==0 && stock(OTHER,SPUR)==0 && MunicipalLunch.wallet(owner,worker).balance()==6,
+                "wrong stock, payment or movement");
+        StandCalendar.set(level,(int)Math.floorMod(level.getDayTime(),24000L));
+        result="COOKING";
+        trace("bothLit=true overlap="+overlap+" cookA="+firstCook+" cookB="+secondCook+" walkA="+leftWalk
+                +" walkB="+rightWalk+" treasury=186 wallet=6");
+    }
+
+    private static void load() throws Exception {
+        near(TARGET.west(3));
+        var t=context().town();
+        for (var r:t.residents()) if (t.vacancy(r.vacancy()).role().equals("artisan")) worker=r.npc();
+        var a=KitchenJob.status(owner,FIRST);
+        var b=KitchenJob.status(owner,SECOND);
+        firstCook=a.cook();
+        secondCook=b.cook();
+        require(!firstCook.equals(secondCook) && a.phase().equals("COOK") && b.phase().equals("COOK")
+                && Supper.status(owner,CANCEL).phase().equals("CANCELLED") && KitchenJob.remainingOrders(level)==8189
+                && MunicipalLunch.pending(level,worker) && MunicipalLunch.wallet(owner,worker).balance()==6
+                && stock(TARGET,BOWL)==0 && stock(OTHER,BOWL)==1,"lost active run "+a+" "+b);
+        denied(()->Supper.cancel(owner,FIRST));
+        denied(()->Supper.cancel(owner,SECOND));
+        calendar();
+        trace("restored=COOK,COOK worker="+worker);
+    }
+
+    private static void collect(UUID order,int expected) {
+        require(owner.getInventory().getItem(3).isEmpty(),"occupied coin slot");
+        owner.getInventory().setItem(3,item(SPUR).copyWithCount(6));
+        require(Supper.collect(owner,order,1,6).equals("OK") && Supper.collect(owner,order,1,6).equals("REPLAY")
+                && stock(OTHER,SPUR)==expected && stock(OTHER,SOUP)==0
+                && owner.getInventory().countItem(item(SPUR).getItem())==0
+                && owner.getInventory().countItem(item(SOUP).getItem())==expected/6,"sale "+order);
+    }
+
+    private static void resume(KitchenJob.View a,KitchenJob.View b) throws Exception {
+        if (refilling==0) {
+            if (!a.phase().equals("DONE") || !b.phase().equals("DONE")) return;
+            require(a.served()==1 && b.served()==1 && stock(TARGET,SOUP)==1 && stock(OTHER,SOUP)==1
+                    && Supper.remainder(owner,FIRST).equals("FRESH") && Supper.remainder(owner,SECOND).equals("FRESH")
+                    && MunicipalLunch.status(owner,worker,FIRST).phase().equals("WAITING"),"two servings and two reserves");
+            denied(()->Supper.collect(owner,FIRST,1,6));
+            collect(SECOND,6);
+            require(player(REFILL).phase().equals("PICKUP") && SECOND.equals(Supper.source(owner,REFILL))
+                    && Supper.remainder(owner,SECOND).equals("CLAIMED") && Supper.remainder(owner,FIRST).equals("FRESH")
+                    && stock(TARGET,SPUR)==0 && MunicipalLunch.wallet(owner,worker).balance()==6,"wrong pot reservation");
+            StandCalendar.set(level,5500);
+            refilling=clock;
+            trace("refill=B resident=A treasury=186");
+            return;
+        }
+        var mob=(Mob)level.getEntity(worker);
+        if (mob.isUsingItem() && mob.getUseItem().is(item(SOUP).getItem())) eating++;
+        var ticket=MunicipalLunch.status(owner,worker,FIRST);
+        var refill=KitchenJob.status(owner,REFILL);
+        require(!refill.phase().equals("HELD") && !ticket.phase().equals("SPOILED"),"return or refill held");
+        if (!ticket.phase().equals("DONE") || !refill.phase().equals("DONE")) return;
+        collect(REFILL,12);
+        var menu=Restaurant.menu(owner,FIRST);
+        require(menu.sold()==1 && menu.returned()==1 && stock(TARGET,BOWL)==1 && stock(TARGET,SPUR)==6
+                && stock(TARGET,SOUP)==0 && stock(OTHER,BOWL)==0 && eating>0 && mob.getMainHandItem().isEmpty()
+                && ticket.wallet().balance()==0 && ticket.wallet().wageSpent()==6 && !MunicipalLunch.pending(level,worker)
+                && Supper.remainder(owner,FIRST).equals("FRESH") && Supper.remainder(owner,SECOND).equals("USED")
+                && Supper.status(owner,SECOND).sold()==1 && Supper.status(owner,REFILL).sold()==1
+                && KitchenJob.remainingOrders(level)==8188 && SettlementService.balance(context())==186
+                && SettlementPayroll.get(level).paidTotal(CORE.asLong())==6,"independent sales or bowls "+ticket);
+        result="PASS";
+        trace("restored=2 sameTown=true treasury=186 wallet=0 tillA=6 tillB=12 bowlA=1 bowlB=0 potA=FRESH potB=USED"
+                +" eating="+eating+" receipt="+ticket.receipt()+" playerMeals=2 replay=stable");
+    }
+
+    private static void run() throws Exception {
+        if (clock<90) return;
+        if (clock==90) {
+            owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
+            level.players().add(owner);
+            if (mode.equals("start")) setup(); else load();
+            return;
+        }
+        if (mode.equals("start")) {
+            if (clock<155) return;
+            if (clock==155) { place(); return; }
+        }
+        var a=KitchenJob.status(owner,FIRST);
+        var b=KitchenJob.status(owner,SECOND);
+        if (clock%150==0) trace("A="+a+" B="+b+" day="+level.getDayTime());
+        require(!a.phase().equals("HELD") && !b.phase().equals("HELD")
+                && a.cook().equals(firstCook) && b.cook().equals(secondCook),"wrong assignment "+a+" "+b);
+        if (mode.equals("start")) start(a,b); else resume(a,b);
+    }
+
+    @SubscribeEvent public static void post(ServerTickEvent.Post event) {
+        if (!result.equals("RUNNING")) return;
+        try {
+            if (++clock==1) for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,true);
+            require(clock<(mode.equals("start")?1150:3500),"timeout "+info);
+            run();
+            if (result.equals("RUNNING")) return;
+        } catch (Throwable failure) {
+            result="ASSERTFAIL";
+            trace(failure.toString());
+            failure.printStackTrace();
+        }
+        if (owner!=null) level.players().remove(owner);
+        for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,false);
+    }
+}
