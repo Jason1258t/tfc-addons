@@ -71,7 +71,29 @@ public final class SettlementService {
     public static void removeHome(Context c,BlockPos pos){ // broken registered head may be removed explicitly by its exact coordinate
         long key=c.town.homes().contains(pos.asLong())?pos.asLong():bedHead(c.level,pos).asLong();c.roster.removeHome(c.town,key);
     }
+    /** New claims must not strand a delivery. Existing contracts keep their payroll rules. */
+    private static boolean checkAssignment(ServerLevel level,BlockPos pos,boolean keeper) {
+        if (CourierJob.book(level).occupied(pos))
+            throw new IllegalStateException("Сначала завершите доставку или верните груз");
+        boolean canopy=WarehouseSupply.at(level,pos)!=null;
+        if (canopy && !keeper)
+            throw new IllegalArgumentException("Под принятым навесом можно назначить только кладовщика");
+        return canopy;
+    }
+
+    private static void verifyRecruitment(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Vacancy v,
+                                          @Nullable ServerPlayer actor) {
+        var work=BlockPos.of(v.work());
+        if (!checkAssignment(level,work,"warehouse_keeper".equals(v.role()))) return;
+        // Automatic applicants may be triggered by a passer-by. Only the owner can prove access.
+        if (actor==null) actor=level.getServer().getPlayerList().getPlayer(town.owner());
+        if (actor==null || actor.level()!=level || !actor.isAlive() || !actor.mayBuild() || actor.isSpectator())
+            throw new IllegalArgumentException("Для проверки склада нужен владелец с правом строительства");
+        WarehouseSupply.connected(actor,town.id(),work);
+    }
+
     public static void bindTreasury(Context c,BlockPos pos){
+        if (!java.util.Objects.equals(c.town.treasury(),pos.asLong())) checkAssignment(c.level,pos,false);
         long value=balance(c.level(),c.actor(),pos);if(value<SettlementRoster.required(c.town.vacancies().size()))throw new IllegalArgumentException("insufficient physical funds for existing vacancies");
         var j=SettlementJournal.get(c.level());
         var town=c.town();
@@ -110,6 +132,7 @@ public final class SettlementService {
     private static List<Removal> removals(ChestBlockEntity chest,int[] plan){int[] left=plan.clone();List<Removal> out=new ArrayList<>();for(int i=0;i<chest.getContainerSize();i++){ItemStack stack=chest.getItem(i);int d=denomination(stack);if(d<0)continue;int count=Math.min(left[d],stack.getCount());if(count>0){left[d]-=count;out.add(new Removal(i,d,count));}}return out;}
     public static SettlementRoster.Vacancy vacancy(Context c,String role,BlockPos bed,BlockPos work){
         boolean warehouse="warehouse_keeper".equals(role);
+        checkAssignment(c.level,work,warehouse);
         if (warehouse) TerritoryGuard.workplace(c,work);
         if ("builder".equals(role)) {
             if (!Territory.get(c.level).inside(c.town.id(),work))
@@ -283,14 +306,22 @@ public final class SettlementService {
         return text.toString();
     }
 
-    public static UUID invite(Context c,UUID vacancy){verifyVacancy(c,vacancy);return invite(c.level(),c.roster(),c.town(),vacancy);}
-    /** The one applicant path for the owner command and for automatic attraction; no nearby player is used as owner context. */
-    static UUID invite(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town,UUID vacancy){
+    public static UUID invite(Context c,UUID vacancy){
+        verifyVacancy(c,vacancy);
+        return invite(c.level(),c.roster(),c.town(),vacancy,c.actor());
+    }
+    /** The one applicant path for the owner command and for automatic attraction. */
+    static UUID invite(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town,UUID vacancy) {
+        return invite(level,roster,town,vacancy,null);
+    }
+    private static UUID invite(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town,UUID vacancy,
+                               @Nullable ServerPlayer actor){
         var v=town.vacancy(vacancy);if(v==null)throw new IllegalArgumentException("unknown vacancy");
         if(!EasyNpcBridge.availability().available()||level.getServer().getResourceManager().getResource(APPLICANT).isEmpty())throw new IllegalArgumentException("exact Easy NPC applicant unavailable");
         if(roster.inhabitant(town,vacancy)!=null)throw new IllegalArgumentException("vacancy already occupied");
         long funds=town.treasury()==null?0:balance(level,null,BlockPos.of(town.treasury()));if(funds<SettlementRoster.required(town.vacancies().size()))throw new IllegalArgumentException("insufficient physical treasury");
         verifyAnchors(level,v);
+        verifyRecruitment(level,town,v,actor);
         BlockPos cell=access(level,BlockPos.of(v.bed()));
         UUID uuid=UUID.randomUUID();var id=identity(level,town,uuid);if(roster.knownNpc(uuid)||!EasyNpcBridge.fresh(id,level))throw new IllegalArgumentException("cannot prove fresh applicant identity");
         roster.reserve(town,vacancy,uuid,funds,level.getGameTime());
@@ -300,6 +331,7 @@ public final class SettlementService {
     }
     public static void hire(Context c,UUID npc){
         var r=c.town.resident(npc);if(r==null||r.phase()!=SettlementRoster.Phase.INVITED)throw new IllegalArgumentException("real invited applicant required");var v=verifyVacancy(c,r.vacancy());
+        verifyRecruitment(c.level,c.town,v,c.actor);
         var id=identity(c.level,c.town,npc);var found=EasyNpcBridge.find(npc,c.level);if(!found.ok()||found.handle()==null||!EasyNpcBridge.owned(id,c.level,found.handle()))throw new IllegalArgumentException("applicant identity not confirmed");
         // A failed ledger admission must leave an applicant, never an unpaid HIRED record.
         var j=SettlementJournal.get(c.level());

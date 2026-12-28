@@ -12,6 +12,8 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -101,6 +103,22 @@ public final class WarehouseCommand {
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void broken(BlockEvent.BreakEvent event) {
-        if (event.getLevel() instanceof ServerLevel level) Territory.get(level).touched(event.getPos());
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var pos=event.getPos();
+        if (event.getState().getBlock() instanceof ChestBlock) {
+            boolean busy;
+            try { busy=CourierJob.book(level).occupied(pos); }
+            catch (IllegalStateException unavailable) {
+                // An unreadable journal must not freeze unrelated chests across the dimension.
+                busy=level.getBlockEntity(pos) instanceof ChestBlockEntity chest
+                        && chest.getPersistentData().contains(CourierOrder.KEY);
+            }
+            if (busy) {
+                event.setCanceled(true);
+                event.getPlayer().displayClientMessage(Component.literal("Сначала завершите доставку или верните груз"),true);
+                return;
+            }
+        }
+        Territory.get(level).touched(pos);
     }
 }
