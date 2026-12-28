@@ -27,6 +27,7 @@ public final class Territory extends SettlementData {
     private final Map<UUID,List<Region>> borders=new LinkedHashMap<>();
     private final Map<UUID,Integer> areas=new HashMap<>();
     private final Map<UUID,Parcel> parcels=new LinkedHashMap<>();
+    private final Map<UUID,WarehouseReservation> warehouses=new LinkedHashMap<>();
     private final Map<Long,UUID> occupied=new HashMap<>();
     private final Map<UUID,UUID> orders=new HashMap<>();
     private final ServerLevel level;
@@ -135,6 +136,11 @@ public final class Territory extends SettlementData {
     public boolean inside(UUID town,BlockPos pos) {
         mutable();
         return within(town,pos.getX(),pos.getZ());
+    }
+    UUID townAt(BlockPos pos) {
+        mutable();
+        for (var town:borders.keySet()) if (within(town,pos.getX(),pos.getZ())) return town;
+        return null;
     }
     private boolean within(UUID town,int x,int z) {
         for (var r:borders.getOrDefault(town,List.of())) if (r.has(x,z)) return true;
@@ -258,8 +264,56 @@ public final class Territory extends SettlementData {
         return p.id;
     }
 
+    UUID reserveWarehouse(UUID town,UUID actor,WarehouseReservation plan) {
+        var cells=WarehousePlan.layout(plan.corner,plan.front).stream().map(WarehousePlan.Cell::pos).toList();
+        UUID id=reserve(town,actor,Kind.STORAGE,cells);
+        warehouses.put(id,plan);
+        return id;
+    }
+
+    List<WarehousePlan.Booking> warehouses(UUID town,UUID actor) {
+        mutable();
+        var out=new ArrayList<WarehousePlan.Booking>();
+        warehouses.forEach((id,plan)->{
+            var p=parcel(id);
+            if (p.town.equals(town) && p.owner.equals(actor)) out.add(plan.view(id));
+        });
+        return List.copyOf(out);
+    }
+
+    WarehouseReservation warehouse(UUID town,UUID actor,UUID id) {
+        var p=parcel(id);
+        var plan=warehouses.get(id);
+        require(plan!=null && p.owner.equals(actor) && p.town.equals(town),"Недоступная бронь склада");
+        plan.validate(p);
+        return plan;
+    }
+
+    void touched(BlockPos pos) {
+        if (quarantined() || warehouses.isEmpty()) return;
+        var plan=warehouses.get(occupied.get(pos.asLong()));
+        if (plan!=null && !plan.started()) {
+            plan.touch();
+            changed();
+        }
+    }
+
+    void cancelWarehouse(UUID town,UUID actor,UUID id,List<CompoundTag> now) {
+        var plan=warehouse(town,actor,id);
+        require(!plan.started(),"Работы уже начаты. Сохранена бронь всей площадки");
+        if (!plan.same(now)) {
+            touched(plan.corner);
+            throw new IllegalArgumentException("Площадка изменилась. Нужна сверка");
+        }
+        var p=parcel(id);
+        check(town,p.cells,id);
+        warehouses.remove(id);
+        remove(p);
+    }
+
     public void activate(UUID id,UUID actor) {
         var p=parcel(id);
+        require(!warehouses.containsKey(id),"Проект склада требует приёмки строительства");
         require(p.state==State.RESERVED && p.owner.equals(actor),"Нет права принять проект");
         check(p.town,p.cells,id);
         insert(p.change(State.ACTIVE,null,null,null));
@@ -267,6 +321,7 @@ public final class Territory extends SettlementData {
     /** Only the project manager may cancel a reservation once it proved no work has begun. */
     void cancelUnstarted(UUID id,UUID actor) {
         var p=parcel(id);
+        require(!warehouses.containsKey(id),"Сначала сверьте площадку склада");
         require(p.state==State.RESERVED && p.owner.equals(actor),"Бронь недоступна");
         remove(p);
     }
@@ -405,6 +460,7 @@ public final class Territory extends SettlementData {
             tag.putString("Use",p.kind.name()); tag.putString("State",p.state.name());
             tag.putLong("Version",p.version);
             tag.putLongArray("Cells",p.cells.stream().mapToLong(BlockPos::asLong).sorted().toArray());
+            if (warehouses.containsKey(p.id)) tag.put("Warehouse",warehouses.get(p.id).save());
             if (p.delegate!=null) tag.putUUID("Delegate",p.delegate);
             if (p.order!=null) {
                 tag.putUUID("Order",p.order);
@@ -449,6 +505,8 @@ public final class Territory extends SettlementData {
                 for (var pos:p.cells)
                     require(data.inside(p.town,pos) && data.at(pos)==null,"Конфликт сохранённых земель");
                 data.insert(p);
+                if (tag.contains("Warehouse"))
+                    data.warehouses.put(p.id,WarehouseReservation.load(tag.getCompound("Warehouse"),p));
             }
             if (root.contains("ExpeditionFormat") || root.contains("Expeditions")) {
                 require(root.contains("ExpeditionFormat",Tag.TAG_INT) && root.getInt("ExpeditionFormat")==1,
