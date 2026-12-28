@@ -9,6 +9,9 @@ import frontier.Territory;
 import java.util.List;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -62,6 +65,9 @@ public final class WaveEightTest {
         var target=soil.above();
         near(target);
         denied(()->PrivateEmployment.placeChest(c,target));
+        // Exercise actual item placement without going through the Frontier chest command.
+        var hit=new BlockHitResult(Vec3.atBottomCenterOf(target),Direction.UP,soil,false);
+        owner.gameMode.useItemOn(owner,level,owner.getMainHandItem(),InteractionHand.MAIN_HAND,hit);
         denied(()->land.reserve(c.town().id(),OWNER,Territory.Kind.STORAGE,List.of(soil.below(),target)));
         require(owner.getMainHandItem().getCount()==1 && level.isEmptyBlock(target)
                 && field.equals(land.at(soil)) && SettlementService.balance(c)==0,"changed field or paid on denial");
@@ -75,6 +81,6 @@ public final class WaveEightTest {
         owner.getInventory().selected=selected;
         near(FARM);
         return "FRONTIER W8 LAND "+action+" PASS parcel="+field.id()+" farmer="+farmer
-                +" beds=12 stopped=true blocked=true lost=0 relocated="+action.equals("restart");
+                +" beds=12 stopped=true blocked=true lost=0 relocated="+action.equals("restart")+" hand=blocked";
     }
 }

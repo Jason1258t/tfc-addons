@@ -6,6 +6,10 @@ import frontier.FieldLedger.Phase;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 
@@ -16,14 +20,27 @@ final class SownStrip {
 
     private SownStrip() {}
 
+    // TFCBlockEntity overrides saveAdditional/loadAdditional without delegating to NeoForge.
+    // The final BlockEntity component codec still travels with this particular plant.
+    static CompoundTag marker(BlockEntity plant) {
+        return plant.components().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+    }
+
+    static void stamp(BlockEntity plant, java.util.UUID order) {
+        var data=marker(plant);
+        if (data.contains(MARK)) throw new IllegalStateException("Посадка уже имеет метку");
+        data.putUUID(MARK,order);
+        plant.setComponents(DataComponentMap.builder().addAll(plant.components())
+                .set(DataComponents.CUSTOM_DATA,CustomData.of(data)).build());
+        plant.setChanged();
+    }
+
     static void mark(ServerLevel level, SowingLane lane, long additions) {
         while (additions != 0) {
             int i = Long.numberOfTrailingZeros(additions);
             var plant = level.getBlockEntity(lane.soil(i % 3 - 1, i / 3).above());
-            if (plant == null || plant.getPersistentData().contains(MARK))
-                throw new IllegalStateException("Нет новой посадки для передачи");
-            plant.getPersistentData().putUUID(MARK, lane.order());
-            plant.setChanged();
+            if (plant == null) throw new IllegalStateException("Нет новой посадки для передачи");
+            stamp(plant,lane.order());
             additions &= additions - 1;
         }
     }
@@ -34,7 +51,7 @@ final class SownStrip {
 
     static boolean matches(ServerLevel level, Plot p) {
         var plant = level.getBlockEntity(p.plant());
-        return plant != null && matches(p, plant.getPersistentData());
+        return plant != null && matches(p, marker(plant));
     }
 
     static List<BlockPos> soils(SowingLane lane) {

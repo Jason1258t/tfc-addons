@@ -91,8 +91,8 @@
          "expect":["FRONTIER F6 PASS","FRONTIER W8 LAND stop PASS","FRONTIER F6 RELEASED"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"pay","kind":"server","world":"harvest","save":true,
          "cmd":["frontier-f6-test continue","sleep 15","frontier-f6-test report","frontier-w8-test restart","frontier-k3-test harvest","sleep 190","frontier-k3-test report","frontier-f6-test release"],
-         "expect":["FRONTIER F6 PASS","FRONTIER W8 LAND restart PASS","FRONTIER K3 PAID source=harvest"],"failOn":["ASSERTFAIL"],"timeout":1800},
-        {"name":"eat","kind":"server","world":"pay",
+         "expect":["FRONTIER F6 PASS","FRONTIER W8 LAND restart PASS","hand=blocked","FRONTIER K3 PAID source=harvest"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"eat","kind":"server","world":"pay","save":true,
          "cmd":["frontier-k3-test resume","sleep 25","frontier-k3-test report"],
          "expect":["FRONTIER K3 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]

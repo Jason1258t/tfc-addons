@@ -68,6 +68,23 @@ public final class StripChecks {
         denied(() -> book.register(create(Direction.SOUTH,12)));
         denied(() -> book.accept(root.plot));
         var chest = new ChestBlockEntity(WORK,Blocks.CHEST.defaultBlockState());
+        var previous = new CompoundTag();
+        previous.putInt("other",7);
+        chest.setComponents(net.minecraft.core.component.DataComponentMap.builder()
+                .set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    net.minecraft.world.item.component.CustomData.of(previous)).build());
+        SownStrip.stamp(chest,ORDER);
+        var saved=chest.saveWithoutMetadata(lookup);
+        saved.remove("NeoForgeData");
+        var restored=new ChestBlockEntity(WORK,Blocks.CHEST.defaultBlockState());
+        restored.loadWithComponents(saved,lookup);
+        var checkMarker=SownStrip.marker(restored);
+        check(checkMarker.getInt("other")==7 && SownStrip.matches(root.plot,checkMarker),"component reload");
+        try {
+            SownStrip.stamp(restored,UUID.randomUUID());
+            throw new AssertionError("stamp replaced");
+        } catch (IllegalStateException expected) { /* cannot relabel a plant */ }
+        System.out.println("PASS marker via component codec without NeoForgeData, foreign data retained, rewrite denied");
         chest.getPersistentData().putUUID("FrontierFarmOwner",FARMER);
         root.stamp(chest,Phase.SKIPPED);
         var stale = chest.getPersistentData().copy();

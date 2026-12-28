@@ -138,6 +138,11 @@ public final class F6Test {
             } else {
                 require(v.phase().equals("GROW") && level.getBlockState(v.soil().above()).is(crop)
                         && level.getBlockEntity(v.soil().above())!=null,"premature harvest "+v);
+                var plant=level.getBlockEntity(v.soil().above());
+                var tag=plant.saveWithoutMetadata(level.registryAccess()).getCompound("components")
+                        .getCompound("minecraft:custom_data");
+                require(tag.hasUUID("FrontierDrillOrder") && ORDER.equals(tag.getUUID("FrontierDrillOrder")),
+                        "missing persisted marker "+v.soil());
             }
         }
     }
