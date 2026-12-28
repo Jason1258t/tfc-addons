@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -41,9 +42,13 @@ public final class CellarShelf {
                 .equals("com.eerussianguy.firmalife.common.blockentities.FoodShelfBlockEntity");
     }
 
+    static boolean supported(Level level,BlockPos pos) {
+        return level.hasChunkAt(pos) && level.getBlockState(pos).getBlock().getClass().getName()
+                .equals("com.eerussianguy.firmalife.common.blocks.FoodShelfBlock");
+    }
+
     static BlockEntity at(ServerLevel level,BlockPos pos) {
-        if (!level.hasChunkAt(pos) || !level.getBlockState(pos).getBlock().getClass().getName()
-                .equals("com.eerussianguy.firmalife.common.blocks.FoodShelfBlock")) return null;
+        if (!supported(level,pos)) return null;
         var be=level.getBlockEntity(pos);
         return isShelf(be)?be:null;
     }
@@ -106,9 +111,11 @@ public final class CellarShelf {
                     || !deposit.held.isEmpty() || !deposit.actor.getItemInHand(deposit.hand).isEmpty()) continue;
             try {
                 var stack=slot(shelf);
-                if (deposit.content.equals(identity(level,shelf,stack)))
+                if (deposit.content.equals(identity(level,shelf,stack))) {
                     known.put(shelf,new Witness(new WeakReference<>(deposit.actor),deposit.town,
                             new WeakReference<>(stack),deposit.content));
+                    deposit.actor.displayClientMessage(Component.literal(CellarCommand.HINT),true);
+                }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
                 known.remove(shelf);
             }
