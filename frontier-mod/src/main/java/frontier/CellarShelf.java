@@ -27,8 +27,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class CellarShelf {
     private static final String TFC="net.dries007.tfc.";
-    private static final String HIDDEN="Запас скрыт. Лично положите свою партию на пустую полку и повторите осмотр. "
-            +"После выгрузки полки или смены партии нужна новая закладка";
+    private static final String HIDDEN="Запас скрыт. Лично положите свою партию без меток на пустую полку и повторите осмотр. "
+            +"После нового входа, выгрузки полки или смены партии нужна новая закладка";
     private static final Map<BlockEntity,Deposit> pending=new WeakHashMap<>();
     private static final Map<BlockEntity,Witness> known=new WeakHashMap<>();
     private record Deposit(ServerPlayer actor,UUID town,InteractionHand hand,ItemStack held,CompoundTag content) {}
@@ -131,7 +131,15 @@ public final class CellarShelf {
         var calendar=Class.forName(TFC+"util.calendar.ICalendar");
         long remaining=(long)type.getMethod("getRottenDate").invoke(food)-(long)calendar.getMethod("getTicks").invoke(clock);
         if (remaining<=0) return line.append("срок не определён");
-        var left=(Component)calendar.getMethod("getTimeDelta",long.class).invoke(clock,remaining);
+        // ICalendar.getTimeDelta reads TFCConfig.CLIENT for intervals of a day or more.
+        // Use the server calendar's tick rate and units, including custom day lengths.
+        long ticks=(long)calendar.getMethod("getFixedCalendarTicksFromTick",long.class).invoke(clock,remaining);
+        long day=calendar.getField("CALENDAR_TICKS_IN_DAY").getInt(null);
+        long hour=calendar.getField("CALENDAR_TICKS_IN_HOUR").getInt(null);
+        if (ticks<=0 || day<=0 || hour<=0) return line.append("срок по календарю не определён");
+        long minutes=ticks%hour*60/hour;
+        var left=ticks>=day ? ticks/day+" дн. "+ticks%day/hour+" ч."
+                : ticks>=hour ? ticks/hour+" ч. "+minutes+" мин." : minutes>0 ? minutes+" мин." : "меньше минуты";
         var trait=shelf.getClass().getMethod("getFoodTrait").invoke(shelf);
         boolean stored=(boolean)api.getMethod("hasTrait",ItemStack.class,Holder.class).invoke(null,copy,trait);
         return line.append("до порчи ").append(left)
