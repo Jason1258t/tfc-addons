@@ -67,6 +67,8 @@
   "frontier.land.paid_bonus": "Надбавка · %s spur",
   "frontier.land.old_bonus": "Старый расчёт за угол",
   "frontier.land.full_bonus": "Надбавка за полный обход",
+  "frontier.land.wallet": "Выписка работника",
+  "frontier.land.wallet_summary": "Выплаты %s + выезды %s − обеды %s. Долг города %s. Остаток %s spur. Суп %s.",
   "frontier.land.tab2": "Выезд",
   "frontier.land.use0": "Поле",
   "frontier.land.use1": "Склад",

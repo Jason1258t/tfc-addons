@@ -67,6 +67,8 @@
   "frontier.land.paid_bonus": "Bonus · %s spur",
   "frontier.land.old_bonus": "Legacy pay per corner",
   "frontier.land.full_bonus": "Bonus for a full tour",
+  "frontier.land.wallet": "Worker statement",
+  "frontier.land.wallet_summary": "Wages %s + tours %s − meals %s. Unpaid %s. Balance %s spur. Soup %s.",
   "frontier.land.tab2": "Trip",
   "frontier.land.use0": "Field",
   "frontier.land.use1": "Storage",

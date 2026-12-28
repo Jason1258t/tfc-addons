@@ -164,6 +164,18 @@ final class LandLedger {
                 }
                 LandCommand.finish(player,core,p.order());yield "Поле освобождено";
             }
+            case WALLET -> {
+                require(c.town().resident(id)!=null,"Выберите сотрудника этого поселения");
+                var w=MunicipalLunch.wallet(player,id);
+                out.putUUID("Account",id);
+                out.putLong("Wages",w.wages());
+                out.putLong("Bonus",w.surveys());
+                out.putLong("Spent",w.wageSpent()+w.surveySpent());
+                out.putLong("Owed",w.owed());
+                out.putLong("Balance",w.balance());
+                out.putInt("Price",RestaurantCounter.PRICE);
+                yield "";
+            }
             case QUOTE,START -> {
                 var r=c.town().resident(id);
                 require(r!=null && c.town().vacancy(r.vacancy())!=null,"Выберите землемера");

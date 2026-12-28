@@ -101,6 +101,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if (action==WITHDRAW) id=selection.getUUID("Booking");
         }
         if (action==REVISE) id=selection.getUUID("Finding");
+        if (action==WALLET) id=worker().getUUID("Id");
         if (action==RECONCILE) id=selection.getUUID("OldOrder");
         if (action==DEMOLISH || action==FINISH || action==CANCEL) id=selection.getUUID("Parcel");
         if (action==QUOTE || action==START) {
@@ -147,6 +148,12 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 selection=new CompoundTag();tab=0;
             }
             else if (result.contains("Budget")) quote=result;
+            else if (result.hasUUID("Account")) {
+                var people=view.getList("Staff",Tag.TAG_COMPOUND);
+                for (int i=0;i<people.size();i++) if (result.getUUID("Account").equals(people.getCompound(i).getUUID("Id"))) staff=i;
+                message=tr("wallet_summary",view.getLong("Wages"),view.getLong("Bonus"),view.getLong("Spent"),
+                        view.getLong("Owed"),view.getLong("Balance"),view.getInt("Price")).getString();
+            }
             else if (!result.getString("Action").equals("READ")) selection=new CompoundTag();
         }
         buttons();
@@ -259,6 +266,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             });
             act(1,"quote",QUOTE,false);
             if (quote!=null) act(2,"fund",START,true);
+            else act(2,"wallet",WALLET,false);
         }
     }
     private void withYard() {
