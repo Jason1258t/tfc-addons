@@ -74,6 +74,33 @@ final class CourierOrder {
     // The original TFC date survives sanitization and remains on the closed receipt.
     private long packedDate = CourierFood.NONE;
     private boolean returnedRotten;
+    private CompoundTag pantry;
+
+    // A closed ordinary delivery needs no receipt. Only fresh municipal produce is eligible for handoff.
+    private void delivered(Port receiver,int slot,Tag after) {
+        receiver.mark(id,"Delivered");
+        if (b.form()!=SettlementResidency.Form.MUNICIPAL || packedDate<0 || !(after instanceof CompoundTag image)) return;
+        pantry=KitchenLot.proof(receiver,slot,count,packedDate,image);
+        if (pantry!=null) {
+            receiver.data().getCompound(KEY).put(KitchenLot.KEY,pantry.copy());
+            receiver.items().setChanged();
+        }
+    }
+
+    KitchenLot lot(Port receiver) {
+        if (phase!=Phase.DONE || pantry==null || !receiver.matches(id,"Delivered")
+                || !(receiver.items() instanceof ChestBlockEntity chest) || !b.receiver().equals(chest.getBlockPos()))
+            throw new IllegalStateException("Нет новой поставки овощей для приёмки");
+        var result=KitchenLot.check(receiver,pantry,count,packedDate);
+        if (!to.matches(receiver)) throw new IllegalStateException("Сундук кладовой изменился");
+        return result;
+    }
+
+    void claim(Port receiver,KitchenLot expected) {
+        if (!expected.equals(lot(receiver))) throw new IllegalStateException("Партия изменилась");
+        pantry=null;
+        receiver.mark(id,"Receiving");
+    }
     String reason = "";
     final CourierWalk walk = new CourierWalk();
 
@@ -235,7 +262,8 @@ final class CourierOrder {
             phase = Phase.CARRYING;
         } else {
             returnedRotten = back && CourierFood.date(expected) == CourierFood.ROTTEN;
-            (back ? source : receiver).mark(id, back ? "Returned" : "Delivered");
+            if (back) source.mark(id,"Returned");
+            else delivered(receiver,slot,expected);
             reserved = null;
             phase = back ? Phase.CANCELLED : Phase.DONE;
         }
@@ -311,7 +339,8 @@ final class CourierOrder {
             }
             if (!cargo.isEmpty()) return;
             returnedRotten = back && CourierFood.date(expected) == CourierFood.ROTTEN;
-            dest.mark(id, back ? "Returned" : "Delivered");
+            if (back) dest.mark(id,"Returned");
+            else delivered(dest,slot,expected);
             phase = back ? Phase.CANCELLED : Phase.DONE;
         }
         reason = "";
@@ -352,6 +381,7 @@ final class CourierOrder {
         n.putString("Phase", phase.name());
         if (packedDate >= 0) n.putLong("PackedDate", packedDate);
         if (returnedRotten) n.putBoolean("ReturnedRotten", true);
+        if (pantry!=null) n.put(KitchenLot.KEY,pantry.copy());
         if (purchase != null) n.put("Supply", purchase.write());
         if (freight != null) n.put("Freight", freight.write());
         if (reserved != null) n.put(freight != null && phase != Phase.RESERVED ? "Manifest" : "Reserved", reserved.copy());
@@ -371,6 +401,12 @@ final class CourierOrder {
         o.returnedRotten = n.getBoolean("ReturnedRotten");
         if (o.returnedRotten && o.phase != Phase.CANCELLED || o.packedDate >= 0 && o.phase == Phase.RESERVED)
             throw new IllegalArgumentException("unexpected food receipt");
+        if (n.contains(KitchenLot.KEY)) {
+            if (o.phase!=Phase.DONE || b.form()!=SettlementResidency.Form.MUNICIPAL
+                    || !KitchenLot.valid(n.getCompound(KitchenLot.KEY),o.count,o.packedDate))
+                throw new IllegalArgumentException("invalid pantry receipt");
+            o.pantry=n.getCompound(KitchenLot.KEY).copy();
+        }
         if (n.contains("Supply")) {
             o.purchase = SupplyOrder.Purchase.read(n.getCompound("Supply"));
             if (b.form() != SettlementResidency.Form.PRIVATE || o.purchase.farmer().equals(b.worker()))

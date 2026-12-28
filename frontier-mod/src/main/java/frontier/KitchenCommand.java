@@ -1,6 +1,10 @@
 package frontier;
 
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.UuidArgument;
@@ -26,7 +30,37 @@ public final class KitchenCommand {
                 .then(Commands.argument("cook",UuidArgument.uuid())
                 .then(Commands.argument("store",BlockPosArgument.blockPos())
                 .executes(c->run(c,action)))))));
+        root.then(Commands.literal("receive")
+                .then(Commands.argument("pantry",BlockPosArgument.blockPos())
+                .then(Commands.argument("counter",BlockPosArgument.blockPos())
+                    .executes(c->receive(c,false))
+                    .then(Commands.literal("confirm").then(Commands.argument("token",LongArgumentType.longArg())
+                            .executes(c->receive(c,true)))))));
         event.getDispatcher().register(root);
+    }
+
+    private static String coords(BlockPos p) {return p.getX()+" "+p.getY()+" "+p.getZ();}
+
+    private static int receive(CommandContext<CommandSourceStack> c,boolean confirm) {
+        var owner=c.getSource().getPlayer();
+        if (owner==null) return 0;
+        var from=BlockPosArgument.getBlockPos(c,"pantry");
+        var counter=BlockPosArgument.getBlockPos(c,"counter");
+        try {
+            var offer=confirm?KitchenPantry.accept(owner,from,counter,LongArgumentType.getLong(c,"token"))
+                    :KitchenPantry.inspect(owner,from,counter);
+            var text=Component.literal(offer.item()+" ×"+offer.count()+" · дата TFC "+offer.date()
+                    +" · кладовая "+from.toShortString()+" → кухня "+counter.toShortString());
+            if (confirm) text.append(" · принято. Для варки нужен заказ.");
+            else text.append(Component.literal(" [Принять на кухню]").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
+                    .withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
+                            "/frontier-kitchen receive "+coords(from)+" "+coords(counter)+" confirm "+offer.token()))));
+            c.getSource().sendSuccess(()->text,false);
+            return 1;
+        } catch (IllegalArgumentException|IllegalStateException issue) {
+            c.getSource().sendFailure(Component.literal("Поставка недоступна. "+issue.getMessage()));
+            return 0;
+        }
     }
 
     private static int run(CommandContext<CommandSourceStack> c, String action) {
