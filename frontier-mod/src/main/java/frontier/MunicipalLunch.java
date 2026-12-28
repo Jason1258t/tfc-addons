@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
-/** A municipal artisan can use a paid wage and earned field fees at the same local counter as K3. */
+/** Municipal workers spend their own paid wages and earned field fees at the local counter. */
 public final class MunicipalLunch {
     public record Wallet(long wages,long owed,long surveys,long wageSpent,long surveySpent) {
         public long balance() { return wages+surveys-wageSpent-surveySpent; }
@@ -34,9 +34,9 @@ public final class MunicipalLunch {
         var town=roster.townOf(worker);
         if (town==null || !town.owner().equals(owner.getUUID())
                 || SettlementService.context(owner,BlockPos.of(town.core()),true).town()!=town)
-            throw new IllegalArgumentException("Нужен ваш муниципальный ремесленник");
+            throw new IllegalArgumentException("Нужен ваш муниципальный работник");
         var guest=new Guest(level,town,worker);
-        guest.artisan();
+        guest.workplace();
         guest.verify();
         return guest;
     }
@@ -120,9 +120,42 @@ public final class MunicipalLunch {
         return state(owner,guest,binding(owner,guest,order));
     }
 
+    /** Called by resident hunger policy only. The caller cannot specify an order, seller, price or purse. */
+    public static View choose(ServerPlayer owner,UUID worker) {
+        var guest=owned(owner,worker);
+        var level=owner.serverLevel();
+        var town=guest.town;
+        var book=guest.lunches();
+        long window=bookingWindow(level);
+        if (book.pending()) {
+            var r=book.receipts().getLast();
+            if (!r.reserved()) throw new IllegalStateException("Дождитесь окончания обеда");
+            return state(owner,guest,binding(owner,guest,r.meal()));
+        }
+        var order=LunchChoice.order(town.id(),worker,window);
+        var core=BlockPos.of(town.core());
+        if (KitchenJob.known(level,order)) {
+            var original=binding(owner,guest,order);
+            return place(owner,guest,core,order,original.cook(),original.store(),Supper.EACH,true);
+        }
+        if (ticket(guest,order)!=null) throw new IllegalStateException("Сверьте билет с журналом кухни");
+        if (guest.balance()<Supper.EACH) throw new IllegalArgumentException("Не хватает заработка на обед");
+        if (book.receipts().size()>=LunchLedger.LIMIT || !book.receipts().isEmpty()
+                && book.receipts().getLast().window()>=window)
+            throw new IllegalArgumentException("Проверьте журнал и время последнего обеда");
+        KitchenJob.checkLunchHistory(level,town.id(),worker,book);
+        var counter=LunchChoice.find(owner,town,worker,chest->guest.access(owner,town.id(),chest.getBlockPos(),chest));
+        return place(owner,guest,core,order,counter.cook(),counter.store(),Supper.EACH,true);
+    }
+
     /** Reserve exactly one serving. No charge until the NPC arrives at the counter. */
     public static View order(ServerPlayer owner,BlockPos core,UUID order,UUID worker,UUID cook,BlockPos store,int price) {
-        var guest=owned(owner,worker);
+        return place(owner,owned(owner,worker),core,order,cook,store,price,false);
+    }
+
+    private static View place(ServerPlayer owner,Guest guest,BlockPos core,UUID order,UUID cook,
+                              BlockPos store,int price,boolean autonomous) {
+        var worker=guest.npc();
         var level=owner.serverLevel();
         if (price!=RestaurantCounter.PRICE || !BlockPos.of(guest.town.core()).equals(core))
             throw new IllegalArgumentException("Проверьте поселение и цену одного обеда");
@@ -147,7 +180,7 @@ public final class MunicipalLunch {
         if (!level.hasChunkAt(store) || !(level.getBlockEntity(store) instanceof ChestBlockEntity chest))
             throw new IllegalArgumentException("Прилавок недоступен");
         guest.access(owner,guest.town.id(),store,chest);
-        if (!known) Supper.forWorker(owner,core,order,cook,store,worker,id,price);
+        if (!known) Supper.forWorker(owner,core,order,cook,store,worker,id,price,autonomous);
         var b=binding(owner,guest,order);
         if (!b.reservation().first().receipt().equals(id)) throw new IllegalStateException("Проверьте билет кухни");
         guest.replace(next);
@@ -194,12 +227,12 @@ public final class MunicipalLunch {
         public UUID employer() { return town.owner(); }
         public LunchLedger lunches() { return wallet.lunches(); }
 
-        private SettlementRoster.Vacancy artisan() {
+        private SettlementRoster.Vacancy workplace() {
             var r=town.resident(worker);
             var v=r==null ? null : town.vacancy(r.vacancy());
             if (v==null || r.phase()!=SettlementRoster.Phase.HIRED || r.missingSince()!=-1
-                    || !v.role().equals("artisan") || !v.workBlock().equals("minecraft:chest"))
-                throw new IllegalArgumentException("Нужен нанятый муниципальный ремесленник с жильём");
+                    || !LunchChoice.eligible(v.role(),v.workBlock()))
+                throw new IllegalArgumentException("Нужен нанятый ремесленник или винокур с жильём и рабочим сундуком");
             return v;
         }
 
@@ -236,7 +269,7 @@ public final class MunicipalLunch {
         }
 
         private CourierAccess access(ServerPlayer owner,UUID townId,BlockPos store,ChestBlockEntity chest) {
-            var v=artisan();
+            var v=workplace();
             var pos=BlockPos.of(v.work());
             if (!owner.getUUID().equals(employer()) || !townId.equals(town.id())
                     || !SettlementService.available(level,v) || LandDevelopment.pending(level,worker)
@@ -248,7 +281,7 @@ public final class MunicipalLunch {
             if (!found.ok() || found.handle()==null || !EasyNpcBridge.owned(id,level,found.handle())
                     || !(EasyNpcBridge.entity(found.handle()) instanceof Mob mob) || !mob.isAlive()
                     || mob.isRemoved() || level.getEntity(worker)!=mob || mob.isPassenger())
-                throw new IllegalArgumentException("Ремесленник недоступен");
+                throw new IllegalArgumentException("Работник недоступен");
             var b=new CourierAccess.Binding(town.id(),employer(),BlockPos.of(town.core()),employer(),worker,
                     SettlementResidency.Form.MUNICIPAL,v.id(),pos,store);
             var source=SettlementService.farmChest(level,pos,owner);

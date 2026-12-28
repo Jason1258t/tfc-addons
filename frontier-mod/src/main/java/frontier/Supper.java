@@ -78,9 +78,15 @@ public final class Supper {
     // K8 verifies the contract and purse before assigning a municipal meal.
     static View forWorker(ServerPlayer owner,BlockPos core,UUID order,UUID cook,BlockPos store,
                           UUID worker,UUID receipt,int price) {
+        return forWorker(owner,core,order,cook,store,worker,receipt,price,false);
+    }
+
+    static View forWorker(ServerPlayer owner,BlockPos core,UUID order,UUID cook,BlockPos store,
+                          UUID worker,UUID receipt,int price,boolean autonomous) {
         player(owner);
         var seats=new Reservation(new Ticket(worker,receipt),null,price,true);
-        KitchenJob.reserved(owner,core,order,cook,store,seats);
+        if (autonomous) KitchenJob.chosen(owner,core,order,cook,store,seats);
+        else KitchenJob.reserved(owner,core,order,cook,store,seats);
         return status(owner,order);
     }
 
