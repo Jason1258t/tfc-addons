@@ -17,6 +17,18 @@ public final class SupperCommand {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var root=Commands.literal("frontier-supper");
+        root.then(Commands.literal("menu").executes(c->{
+            var actor=c.getSource().getPlayer();
+            if (actor==null) return 0;
+            try {
+                var text=SupperMenu.look(actor);
+                c.getSource().sendSuccess(()->text,false);
+                return 1;
+            } catch (IllegalArgumentException|IllegalStateException refused) {
+                c.getSource().sendFailure(Component.literal("Кухня · "+refused.getMessage()));
+                return 0;
+            }
+        }));
         root.then(Commands.literal("order")
                 .then(Commands.argument("core",BlockPosArgument.blockPos())
                 .then(Commands.argument("order",UuidArgument.uuid())
@@ -39,8 +51,10 @@ public final class SupperCommand {
             if (action.equals("collect")) {
                 int slot=IntegerArgumentType.getInteger(c,"portion");
                 var answer=Supper.collect(actor,id,slot,IntegerArgumentType.getInteger(c,"price"));
-                c.getSource().sendSuccess(()->Component.literal("Порция "+slot+
-                        ("OK".equals(answer)?" выдана за 6 spur":" уже выдана")),false);
+                var text=Component.literal("Порция "+slot+
+                        ("OK".equals(answer)?" выдана за "+Supper.EACH+" spur":" уже выдана"));
+                text.append(SupperMenu.actions(actor,Supper.status(actor,id)));
+                c.getSource().sendSuccess(()->text,false);
                 return 1;
             }
             var v=switch(action) {
@@ -58,8 +72,10 @@ public final class SupperCommand {
                 case CANCELLED -> "отменён";
                 case HELD -> "нужна сверка";
             };
-            c.getSource().sendSuccess(()->Component.literal("Заказ "+id+" · "+stage+" · получено "+v.sold()
-                    +"/2 · по 6 spur при выдаче · квитанции 1 и 2 — "+v.first()+", "+v.second()+" "+v.reason()),false);
+            var text=Component.literal("Овощной суп · "+stage+" · получено "+v.sold()
+                    +"/2 · по "+Supper.EACH+" spur при выдаче "+v.reason());
+            text.append(SupperMenu.actions(actor,v));
+            c.getSource().sendSuccess(()->text,false);
             return 1;
         } catch (IllegalStateException|IllegalArgumentException denied) {
             c.getSource().sendFailure(Component.literal("Кухня · "+denied.getMessage()));

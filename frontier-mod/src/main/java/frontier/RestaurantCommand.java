@@ -61,6 +61,11 @@ public final class RestaurantCommand {
         try {
             Component message=switch (action) {
                 case "open","menu" -> {
+                    if (KitchenJob.completed(actor.serverLevel(),meal).reservation()!=null) {
+                        var status=Supper.status(actor,meal);
+                        yield Component.literal("Именной заказ · получено "+status.sold()+"/2")
+                                .append(SupperMenu.actions(actor,status));
+                    }
                     var v=action.equals("open") ? Restaurant.open(actor,meal) : Restaurant.menu(actor,meal);
                     var text=Component.literal("Овощной суп · "+v.price()+" spur за миску · осталось "+v.available()
                             +" · продано "+v.sold()+" · возвращено мисок "+v.returned());

@@ -99,6 +99,14 @@ public final class KitchenJob extends SettlementData {
                 && (seen==null || seen.matches(level,access));
     }
 
+    static UUID activeOrder(ServerPlayer actor,UUID town,BlockPos store) {
+        var job=get(actor.serverLevel());
+        job.available();
+        var b=job.binding;
+        return b!=null && b.reservation()!=null && b.town().equals(town) && b.owner().equals(actor.getUUID())
+                && b.store().equals(store)?b.order():null;
+    }
+
     static Binding ordered(ServerPlayer actor,UUID order) {
         var job=get(actor.serverLevel());
         job.owned(actor.getUUID(),order);
