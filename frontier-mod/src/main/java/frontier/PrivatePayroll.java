@@ -17,7 +17,7 @@ final class PrivatePayroll {
             if (person.form()!=Form.PRIVATE || !ROLE.equals(person.profession())
                     || !"minecraft:chest".equals(person.workBlock()) || last<person.since()
                     || worked<0 || worked>=PERIOD || paid<0 || owed<0 || owed>1
-                    || owed>0 && worked!=0 || state==State.ARRIVING && (worked!=0 || paid!=0 || owed!=0)
+                    || owed>0 && worked>=STEP || state==State.ARRIVING && (worked!=0 || paid!=0 || owed!=0)
                     || paid>(last-person.since()-worked)/PERIOD-owed || last-person.since()<worked)
                 throw new IllegalArgumentException("invalid private account");
         }
@@ -37,7 +37,7 @@ final class PrivatePayroll {
             if (!available() || now<=last) return this;
             long delta=now-last;
             int ticks=worked+(onDuty && delta<=STEP ? (int)delta : 0);
-            if (ticks>=PERIOD) return new Account(person,state,now,0,paid,1);
+            if (ticks>=PERIOD) return new Account(person,state,now,ticks-PERIOD,paid,1);
             return new Account(person,state,now,ticks,paid,0);
         }
         Account credit() {
