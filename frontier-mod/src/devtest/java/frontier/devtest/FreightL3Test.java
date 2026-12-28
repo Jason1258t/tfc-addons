@@ -24,7 +24,7 @@ import static frontier.devtest.SupplyTest.*;
 /** Disposable stand world only. No NPC or vehicle position is written after spawning. */
 @EventBusSubscriber(modid="frontier_devtest")
 public final class FreightL3Test {
-    private static final BlockPos WORK=BASE.offset(14,0,7), BOX=BASE.offset(15,0,10), DOCK=WORK.north(3);
+    static final BlockPos WORK=BASE.offset(14,0,7), BOX=BASE.offset(15,0,10), DOCK=WORK.north(3);
     private static String result="NOT_STARTED", info="";
     private static int clock, stage, loaded, moving, walking;
     private static AbstractHorse horse;
@@ -56,22 +56,23 @@ public final class FreightL3Test {
         System.out.println("FRONTIER L3 "+result+" "+info);
     }
 
-    private static void spawn() throws Exception {
+    record Rig(AbstractHorse horse, Entity cart) {}
+
+    static Rig spawn() throws Exception {
         var time=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
         var now=(long)time.getClass().getMethod("getTicks").invoke(time);
-        horse=(AbstractHorse)BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse("tfc:horse")).orElseThrow().create(level);
+        var horse=(AbstractHorse)BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse("tfc:horse")).orElseThrow().create(level);
         horse.getClass().getMethod("setBirthTick",long.class).invoke(horse,now-10000000L);
         horse.getClass().getMethod("setFamiliarity",float.class).invoke(horse,0.5f);
         horse.setPos(Vec3.atBottomCenterOf(DOCK.east(2)));
-        cart=BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse("tfcastikorcarts:supply_cart/maple")).orElseThrow().create(level);
+        var cart=BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse("tfcastikorcarts:supply_cart/maple")).orElseThrow().create(level);
         cart.setPos(Vec3.atBottomCenterOf(DOCK));
         require(level.addFreshEntity(horse) && level.addFreshEntity(cart),"spawn failed");
         require(((Container)cart).getContainerSize()==45,"unexpected cart slots");
-        axle=cart.position();
-        keeper=level.getEntity(worker).position();
+        return new Rig(horse,cart);
     }
 
-    private static void hire() {
+    static void hire() {
         for (var p:new BlockPos[]{WORK,BOX}) {
             near(p);
             owner.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.CHEST));
@@ -112,7 +113,11 @@ public final class FreightL3Test {
                     && owner.getInventory().countItem(item(SPUR).getItem())==0,"F2 sale");
             manifest=image(chest(WORK).getItem(0));
             require(manifest.contains("creation_date") && manifest.contains(FOOD),"dated stack "+manifest);
-            spawn();
+            var rig=spawn();
+            horse=rig.horse();
+            cart=rig.cart();
+            axle=cart.position();
+            keeper=level.getEntity(worker).position();
             owner.setPos(1613.5,200,1609.5);
             require(hitch().phase()==CourierJob.Phase.RESERVED && hitch().phase()==CourierJob.Phase.RESERVED
                     && HorseTeam.attached(horse,cart),"hitch");
