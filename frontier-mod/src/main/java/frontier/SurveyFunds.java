@@ -148,6 +148,7 @@ final class SurveyFunds {
         return stack.isEmpty() || plain(stack,item) && stack.getCount()<stack.getMaxStackSize();
     }
     static void deposit(Context c,SurveyOrder j) {
+        require(j.canReturn(),"Обход ещё продолжается или рейка уже сдана");
         var work=verifiedWork(c,j);
         var current=work.getItem(0);
         require((current.isEmpty() || rod(work) && current.getCount()<current.getMaxStackSize())
@@ -157,6 +158,6 @@ final class SurveyFunds {
         if (j.visited==0) restore(work,1,Items.PAPER,1);
         clear(work,CARRIED);
         clear(work,TOOLS);
-        j.kit=false;
+        j.returned();
     }
 }

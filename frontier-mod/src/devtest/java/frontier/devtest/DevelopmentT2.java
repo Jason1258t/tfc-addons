@@ -30,7 +30,7 @@ public final class DevelopmentT2 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var test=Commands.literal("frontier-t2-test").requires(src->src.hasPermission(2));
-        for (String action:List.of("seed","resume","cancel")) test.then(Commands.literal(action).executes(c->{
+        for (String action:List.of("seed","resume","cancel","cancel-return","cancel-ready")) test.then(Commands.literal(action).executes(c->{
             if (scenario!=null || ticks!=0) return 0;
             scenario=action;
             outcome="T2 START "+action;
@@ -156,26 +156,32 @@ public final class DevelopmentT2 {
         if (npc==null) return false;
         if (previous!=null && previous.distanceToSqr(npc.position())>0.0001) walked++;
         previous=npc.position();
+        var land=Territory.get(level);
+        var town=c.town().id();
+        require(land.earnings(town,worker)==j.paid() && LandDevelopment.earnings(c,worker)==j.paid(),"earnings "+j);
         if (j.phase().equals("CANCELLED")) {
-            if (chest(WORK).countItem(Items.STICK)==0) return false;
-            var land=Territory.get(level);
-            require(scenario.equals("cancel") && walked>10 && j.held()==0 && j.paid()==1
-                    && LandDevelopment.earnings(c,worker)==1 && LandDevelopment.reserved(c)==0
-                    && land.area(c.town().id())==512 && !land.inside(c.town().id(),FOUND)
+            int paid=scenario.equals("cancel-ready")?4:0;
+            int visited=scenario.equals("cancel")?1:4;
+            require(walked>10 && j.held()==0 && j.paid()==paid && j.visited()==visited
+                    && LandDevelopment.reserved(c)==0 && land.area(town)==512 && !land.inside(town,FOUND)
                     && LandSurvey.get(level).at(FOUND)==null && chest(FOUND).countItem(Items.STICK)==7
-                    && chest(WORK).countItem(Items.STICK)==1 && chest(WORK).countItem(Items.PAPER)==1
-                    && SettlementService.balance(c)==67,"partial cancellation "+j);
+                    && SettlementService.balance(c)==68-paid,"cancelled expedition "+j);
+            if (chest(WORK).countItem(Items.STICK)==0) return false;
+            require(chest(WORK).countItem(Items.STICK)==1 && chest(WORK).countItem(Items.PAPER)==1,"tool return");
             denied("cancelled approval",()->LandDevelopment.approve(c,MAIN));
-            outcome="FRONTIER T2 CANCEL PASS worker="+worker+" steps="+walked+" paid=1 refund=3 treasury=67 area=512";
+            outcome="FRONTIER T2 CANCEL PASS worker="+worker+" steps="+walked+" visited="+visited
+                    +" paid="+paid+" refund="+(4-paid)+" treasury="+(68-paid)+" area=512 scenario="+scenario;
             return true;
         }
-        require(j.paid()==j.visited() && j.held()+j.paid()==4 && LandDevelopment.earnings(c,worker)==j.paid(),"receipts "+j);
+        boolean ready=j.phase().equals("READY");
+        require(j.paid()==(ready?4:0) && j.held()+j.paid()==4 && SettlementService.balance(c)==64,
+                "allowance before physical return "+j);
         if (phase==0 && j.visited()==1) {
             LandDevelopment.pause(c,MAIN);
             phase=1;
         }
         if (phase==1) {
-            require(j.visited()==1 && j.held()==3,"progress during pause");
+            require(j.visited()==1 && j.held()==4 && j.paid()==0,"progress during pause");
             if (++wait<30) return false;
             if (scenario.equals("cancel")) {
                 LandDevelopment.cancel(c,MAIN);
@@ -186,12 +192,21 @@ public final class DevelopmentT2 {
             LandDevelopment.resume(c,MAIN);
             phase=2;
         }
-        if (!j.phase().equals("READY")) return false;
-        var land=Territory.get(level);
-        var town=c.town().id();
+        if (scenario.equals("cancel-return") && j.visited()==4) {
+            require(!ready && chest(WORK).countItem(Items.STICK)==0,"missed return journey");
+            LandDevelopment.cancel(c,MAIN);
+            LandDevelopment.cancel(c,MAIN);
+            return false;
+        }
+        if (!ready) return false;
         require(phase==2 && walked>10 && land.area(town)==512 && !land.inside(town,FOUND)
                 && LandSurvey.get(level).at(FOUND)==null && chest(WORK).countItem(Items.STICK)==1
                 && chest(WORK).countItem(Items.PAPER)==1 && LandDevelopment.reserved(c)==25,"premature title "+j);
+        if (scenario.equals("cancel-ready")) {
+            LandDevelopment.cancel(c,MAIN);
+            LandDevelopment.cancel(c,MAIN);
+            return false;
+        }
         LandDevelopment.approve(c,MAIN);
         LandDevelopment.approve(c,MAIN);
         denied("cancel approved",()->LandDevelopment.cancel(c,MAIN));

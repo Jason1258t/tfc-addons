@@ -40,6 +40,12 @@ public final class Territory extends SettlementData {
 
     SurveyOrder survey(UUID id) { mutable(); return surveys.get(id); }
     Collection<SurveyOrder> history() { mutable(); return surveys.values(); }
+    /** Lifetime gross survey earnings in this dimension, before wallet spending. At most MAX_SURVEYS * 4. */
+    public int earnings(UUID town,UUID worker) {
+        mutable();
+        return surveys.values().stream().filter(j->j.town.equals(town) && j.worker.equals(worker))
+                .mapToInt(SurveyOrder::paid).sum();
+    }
     Collection<SurveyOrder> outstanding() { mutable(); return activeSurveys.values(); }
     boolean holds(UUID town) { mutable(); return activeSurveys.containsKey(town); }
     void book(SurveyOrder job,int limit) {
@@ -547,7 +553,7 @@ public final class Territory extends SettlementData {
         var projects=new ListTag();
         for (var order:surveys.values()) projects.add(order.save());
         root.put("Expeditions",projects);
-        root.putInt("ExpeditionFormat",1);
+        root.putInt("ExpeditionFormat",2);
         root.put("Regions",regions);
         root.put("Parcels",objects);
         return root;
@@ -592,9 +598,11 @@ public final class Territory extends SettlementData {
                 }
             }
             if (root.contains("ExpeditionFormat") || root.contains("Expeditions")) {
-                require(root.contains("ExpeditionFormat",Tag.TAG_INT) && root.getInt("ExpeditionFormat")==1,
+                int format=root.getInt("ExpeditionFormat");
+                require(root.contains("ExpeditionFormat",Tag.TAG_INT) && (format==1 || format==2),
                         "Неподдерживаемая версия проектов освоения");
-                for (var raw:rows(root,"Expeditions",MAX_SURVEYS)) data.book(SurveyOrder.load((CompoundTag)raw),MAX_AREA);
+                for (var raw:rows(root,"Expeditions",MAX_SURVEYS))
+                    data.book(SurveyOrder.load((CompoundTag)raw,format),MAX_AREA);
             }
             data.setDirty(false);
         } catch (RuntimeException bad) { data.quarantine(root,bad); }
