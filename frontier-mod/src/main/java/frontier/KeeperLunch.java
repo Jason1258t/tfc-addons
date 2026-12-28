@@ -67,7 +67,11 @@ public final class KeeperLunch {
     }
 
     static long window(ServerLevel level) {
-        var p=ResidentRoutinePolicy.get().phase(level.getDayTime());
+        return mealWindow(level.getDayTime());
+    }
+
+    static long mealWindow(long dayTime) {
+        var p=ResidentRoutinePolicy.get().phase(dayTime);
         return p.activity()==ResidentRoutinePolicy.Activity.FOOD ? p.day()*24000+p.index() : -1;
     }
 
@@ -184,6 +188,7 @@ public final class KeeperLunch {
                 || menu.available()==0 || menu.price()!=RestaurantCounter.PRICE)
             throw new IllegalArgumentException("Нужны обеденный перерыв, свободный частный кладовщик и свежий суп");
         access(owner,town,a,counter.store(),false);
+        SettlementJournal.get(level).requireMealBooking();
         var next=a.lunches().begin(id,meal,now,menu.price(),a.balance());
         roster.updatePrivate(town,a,a.lunch(next));
         return status(owner,id);
@@ -239,11 +244,20 @@ public final class KeeperLunch {
                 && n.getUUID(RestaurantCounter.BILL).equals(receipt);
     }
 
+    static void requirePayment(LunchLedger book,Receipt receipt,long currentWindow) {
+        if (book.phase()!=Phase.WALKING || currentWindow<0 || currentWindow!=receipt.window()
+                || !book.receipts().getLast().equals(receipt))
+            throw new IllegalStateException("Сверьте билет и время обеденного перерыва");
+    }
+
     // Only the detached image is filled from the wallet. Before any real inventory is changed
     // transact() commits the corresponding hold to SettlementJournal. A split save stays held.
-    private static void buy(ServerLevel level,Diner a,Receipt r,RestaurantCounter counter) {
+    private static void buy(ServerLevel level,Diner a,Receipt r,Restaurant.Counter sale) {
+        requirePayment(a.lunches(),r,window(level));
+        var counter=sale.till();
         if (a.balance()<r.price() || r.price()!=counter.menu().price() || counter.menu().available()<1)
             throw new IllegalArgumentException("Нет денег или порций");
+        SettlementJournal.get(level).requireMealPayment(sale.store().getPersistentData().getCompound(RestaurantCounter.KEY));
         var bag=new SimpleContainer(36);
         var spur=BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("numismatics:spur")).orElseThrow();
         bag.setItem(0,new ItemStack(spur,r.price()));
@@ -325,7 +339,11 @@ public final class KeeperLunch {
                 return;
             }
             long window=window(level);
-            if (window>r.window()) a.replace(book.defer(window));
+            if (window>r.window()) {
+                a.replace(book.defer(window));
+                book=a.lunches();
+                r=book.receipts().getLast();
+            }
         }
         var counter=Restaurant.counter(owner,r.meal(),true,false);
         if (!t.id().equals(counter.binding().town()) || r.reserved()!=(counter.binding().reservation()!=null)
@@ -340,7 +358,7 @@ public final class KeeperLunch {
             var front=target.relative(counter.store().getBlockState().getValue(ChestBlock.FACING));
             if (!walk.arrived(level,access,target,front)) return;
             stop(t,a.npc());
-            buy(level,a,r,counter.till());
+            buy(level,a,r,counter);
             return;
         }
         if (!counter.till().outstanding(r.id(),a.npc())) return;

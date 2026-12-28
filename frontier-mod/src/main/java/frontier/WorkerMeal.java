@@ -83,8 +83,9 @@ record WorkerMeal(UUID meal,UUID receipt,String phase) {
         }
         if (ticket(guest,order)!=null) throw new IllegalStateException("Сверьте билет с журналом кухни");
         if (guest.balance()<Supper.EACH) throw new IllegalArgumentException("Не хватает заработка на обед");
-        if (book.receipts().size()>=LunchLedger.LIMIT || !book.receipts().isEmpty()
-                && book.receipts().getLast().window()>=window)
+        if (book.receipts().size()>=LunchLedger.LIMIT) throw new IllegalStateException(LunchLedger.FULL);
+        if (KitchenJob.remainingOrders(level)==0) throw new IllegalStateException(KitchenJob.FULL);
+        if (!book.receipts().isEmpty() && book.receipts().getLast().window()>=window)
             throw new IllegalArgumentException("Проверьте журнал и время последнего обеда");
         KitchenJob.checkLunchHistory(level,town.id(),worker,book,guest.privatePayer());
         var counter=LunchChoice.find(owner,town,worker,chest->guest.access(owner,town.id(),chest.getBlockPos(),chest));
@@ -114,6 +115,7 @@ record WorkerMeal(UUID meal,UUID receipt,String phase) {
         }
         if (KeeperLunch.find(owner,id)!=null || SettlementPayroll.get(level).claimed(id))
             throw new IllegalArgumentException("Номер покупки занят");
+        SettlementJournal.get(level).requireMealBooking();
         var next=guest.lunches().begin(id,order,bookingWindow(level),price,guest.balance(),true);
         if (!level.hasChunkAt(store) || !(level.getBlockEntity(store) instanceof ChestBlockEntity chest))
             throw new IllegalArgumentException("Прилавок недоступен");

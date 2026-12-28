@@ -25,7 +25,8 @@ public final class KitchenJob extends SettlementData {
     public record View(UUID order, UUID cook, String phase, int served, String reason) {}
     private record Receipt(Binding binding, Phase phase) {}
     private static final String KEY = "FrontierKitchen";
-    private static final int LIMIT = 4096;
+    private static final int LIMIT = 8192;
+    static final String FULL="Журнал кухни заполнен ("+LIMIT+" заказа). Новые заказы недоступны";
     private final HolderLookup.Provider lookup;
     private final LinkedHashMap<UUID,Receipt> closed = new LinkedHashMap<>();
     private final java.util.Map<UUID,Integer> issued = new LinkedHashMap<>(), discarded = new LinkedHashMap<>();
@@ -48,6 +49,15 @@ public final class KitchenJob extends SettlementData {
     private void available() {
         mutable();
         if (busy) throw new IllegalStateException("Повар занят");
+    }
+
+    public static int remainingOrders(ServerLevel level) {
+        return get(level).remainingOrders();
+    }
+
+    int remainingOrders() {
+        available();
+        return LIMIT-closed.size()-(binding==null ? 0 : 1);
     }
 
     private static View view(Binding b, Phase phase, int served, String reason) {
@@ -217,8 +227,8 @@ public final class KitchenJob extends SettlementData {
 
     static boolean free(ServerLevel level,KitchenAccess a,UUID owner) {
         var job=get(level);
-        job.available();
-        if (job.binding!=null || job.closed.size()>=LIMIT) return false;
+        if (job.remainingOrders()==0) throw new IllegalStateException(FULL);
+        if (job.binding!=null) return false;
         job.replaceable(level,a);
         job.validatePrevious(a.store().getPersistentData(),a.store().getBlockPos(),owner);
         return true;
@@ -486,9 +496,9 @@ public final class KitchenJob extends SettlementData {
     }
 
     void begin(Binding b, CompoundTag data) {
-        available();
-        if (binding!=null || closed.size()>=LIMIT || closed.containsKey(b.order()))
-            throw new IllegalStateException("Кухня занята, номер использован или журнал заполнен");
+        if (remainingOrders()==0) throw new IllegalStateException(FULL);
+        if (binding!=null || closed.containsKey(b.order()))
+            throw new IllegalStateException("Кухня занята или номер уже использован");
         validatePrevious(data,b.store(),b.owner());
         if (b.reservation()!=null) for (var entry:closed.values()) {
             var old=entry.binding().reservation();
