@@ -155,10 +155,10 @@ public final class FieldWork {
 
     private static void step(ServerLevel level, Job j) throws ReflectiveOperationException {
         var p = j.plot;
-        TerritoryGuard.active(p,level);
         var owner = level.players().stream().filter(o -> p.owner().equals(o.getUUID())).findFirst().orElse(null);
         var a = FieldAccess.check(level, p, owner);
         if (a == null || !j.matches(a.chest().getPersistentData())) { j.status = "ACCESS"; return; }
+        TerritoryGuard.active(p,level);
         var chest = a.chest();
         if (j.phase == Phase.PICKUP) {
             if (j.route.approach(level, j, a.npc(), p.plant())) pickup(level, j, a);
