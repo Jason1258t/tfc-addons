@@ -51,8 +51,13 @@ public final class SettlementPayroll extends SettlementData {
         mutable();
         if (accounts.get(a.npc())!=a || held(a.core()) || wallet(a.npc())!=before)
             throw new IllegalStateException("Сверьте последнюю ведомость работника");
-        if (next.phase()==LunchLedger.Phase.WALKING && claimed(next.receipts().getLast().id()))
-            throw new IllegalArgumentException("Номер покупки занят");
+        if (next.phase()==LunchLedger.Phase.WALKING) {
+            var id=next.receipts().getLast().id();
+            var prior=before.lunches();
+            boolean same=prior.phase()==LunchLedger.Phase.WALKING && prior.receipts().getLast().reserved()
+                    && prior.receipts().getLast().id().equals(id);
+            if (!same && claimed(id)) throw new IllegalArgumentException("Номер покупки занят");
+        }
         wallets.put(a.npc(),before.update(a,surveys,next));
         changed();
     }
