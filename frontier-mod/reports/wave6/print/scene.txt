@@ -1,0 +1,30 @@
+[28Dec2026 09:21:52.820] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP мир открыт, экранов загрузки нет
+[28Dec2026 09:21:56.667] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP встроенный сервер догнал клиент
+[28Dec2026 09:22:13.901] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP площадка у точки появления
+[28Dec2026 09:22:14.055] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP площадка у клиента
+[28Dec2026 09:22:14.430] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP интерфейс скрыт
+[28Dec2026 09:22:14.438] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP печать вокруг книги
+[28Dec2026 09:22:14.553] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK D1 placement
+[28Dec2026 09:22:14.593] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE NOTE D1 stock={minecraft:cyan_wool=3, minecraft:white_wool=2, tfc:rock/cobble/andesite=34, tfc:wood/chest/maple=2, tfc:wood/door/maple=2, tfc:wood/log/maple=44, tfc:wood/planks/maple=52, tfc:wood/planks/maple_stairs=28} owner=a22d9686-aa5a-3990-b93e-0c51d05b68bc
+[28Dec2026 09:22:14.909] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP камера на 0.0 32.0 0.0
+[28Dec2026 09:22:15.848] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP камера: загрузка вида
+[28Dec2026 09:22:16.627] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP печать
+[28Dec2026 09:22:41.949] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP пауза 100
+[28Dec2026 09:22:46.938] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP проверить книгу
+[28Dec2026 09:22:46.941] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE NOTE D1 stopped=null powder=3 stockEmpty=true
+[28Dec2026 09:22:46.941] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK D1 keep
+[28Dec2026 09:22:47.100] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP камера на -1.0 31.7 0.0
+[28Dec2026 09:22:47.186] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP камера: загрузка вида
+[28Dec2026 09:22:47.498] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE NOTE D1 spawned=32d3407a-0ecf-4981-8f07-72116486d2c5 at=(20995.5, 105.0, -11626.5) target=BlockPos{x=20995, y=105, z=-11629}
+[28Dec2026 09:22:48.193] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP пауза 95
+[28Dec2026 09:22:53.039] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP кадр window
+[28Dec2026 09:22:53.431] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP переход с рынка
+[28Dec2026 09:22:53.431] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE NOTE D1 customer hold=112 npc=32d3407a-0ecf-4981-8f07-72116486d2c5
+[28Dec2026 09:22:53.432] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK D1 scheduled arrival
+[28Dec2026 09:22:53.437] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP пауза 45
+[28Dec2026 09:22:55.728] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP перепад
+[28Dec2026 09:22:55.730] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE NOTE D1 lower spawn=c749e90b-68ff-4392-8512-5bad6360684e at=(21001.5, 104.0, -11626.5)
+[28Dec2026 09:22:55.731] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK D1 different floor ordinary spawn
+[28Dec2026 09:22:55.790] [Server thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE OK D1 unowned
+[28Dec2026 09:22:56.003] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP пауза 15
+[28Dec2026 09:22:56.675] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE END PASS frontier-d1-print
