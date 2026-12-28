@@ -105,7 +105,7 @@ final class RestaurantCounter {
         return new Restaurant.Menu(stock,PRICE,sold,returned);
     }
 
-    private static String key(UUID id) { return BILL+"_"+id; }
+    static String key(UUID id) { return BILL+"_"+id; }
 
     /** NeoForge's Finish event observes the original food. Only TFC supplies the actual bowl. */
     static void eaten(CompoundTag persisted, ItemStack original) {
@@ -132,6 +132,15 @@ final class RestaurantCounter {
     }
 
     String transact(Port customer, UUID buyer, UUID id, boolean returning) {
+        return transact(customer,buyer,id,returning,()->{});
+    }
+
+    boolean outstanding(UUID id,UUID buyer) {
+        int i=prior(id,buyer);
+        return i>=0 && !plates.getCompound(i).getBoolean("Returned");
+    }
+
+    String transact(Port customer, UUID buyer, UUID id, boolean returning, Runnable checkpoint) {
         if (!tray.getBoolean("Open") || tray.contains("Pending") || customer.container()==pantry.container()
                 || customer.container().getContainerSize()<36 || customer.data()==pantry.data())
             throw new IllegalStateException("Проверьте прилавок и инвентарь");
@@ -168,6 +177,7 @@ final class RestaurantCounter {
         var plate=plates.getCompound(i);
         // Durable fence per physical serving and operation. Never retry a split player/chunk save.
         claim(journal,meal,i,buyer,id,returning);
+        checkpoint.run();
         tray.putUUID("Pending",id);
         pantry.dirty().run();
         if (returning) {

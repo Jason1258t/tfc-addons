@@ -96,6 +96,9 @@ public final class KitchenJob extends SettlementData {
         if (!KitchenTfc.ready(a.pot())) throw new IllegalArgumentException("Нужен незажжённый пустой котелок с ведром пресной воды");
         var seen=new KitchenAccess.Witness();
         if (!seen.observe(level,a)) throw new IllegalArgumentException("Кухня недоступна");
+        var tray=a.store().getPersistentData().getCompound(RestaurantCounter.KEY);
+        if (tray.hasUUID("Meal") && KeeperLunch.serving(town,tray.getUUID("Meal")))
+            throw new IllegalStateException("Дождитесь возврата миски кладовщиком");
         job.begin(b,a.store().getPersistentData());
         job.witness=seen;
         a.store().setChanged();

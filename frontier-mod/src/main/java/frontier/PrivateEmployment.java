@@ -213,7 +213,7 @@ public final class PrivateEmployment {
         }
     }
 
-    private static @Nullable Entity live(ServerLevel level,Town town,Account a) {
+    static @Nullable Entity live(ServerLevel level,Town town,Account a) {
         var core=BlockPos.of(town.core());
         var head=BlockPos.of(a.person().bed());
         if (!level.hasChunkAt(core) || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
@@ -250,7 +250,7 @@ public final class PrivateEmployment {
         if (roster.quarantined() || town==null) return false;
         var a=town.privateAccounts.get(npc);
         try {
-            return a!=null && a.available() && a.employer().equals(employer) && a.person().equals(town.residence(npc))
+            return a!=null && a.available() && !a.lunches().pending() && a.employer().equals(employer) && a.person().equals(town.residence(npc))
                     && live(level,town,a)!=null;
         } catch (IllegalArgumentException unavailable) { return false; }
     }
@@ -270,8 +270,8 @@ public final class PrivateEmployment {
                 if (new Box(c.level(),c.town(),a).receipt()!=a.paid()) state="HELD";
             } catch (IllegalArgumentException unavailable) { state="HELD"; }
         }
-        // The wallet holds only spurs. No withdrawals or purchases exist in this slice.
-        return new View(a.paid(),a.owed(),a.paid(),a.worked(),state);
+        if (a.lunches().phase()==LunchLedger.Phase.PAYING) state="HELD";
+        return new View(a.paid(),a.owed(),a.balance(),a.worked(),state);
     }
 
     private static void settle(ServerLevel level,Town town,Account a) {
@@ -291,6 +291,7 @@ public final class PrivateEmployment {
     public static boolean dismiss(Context c,UUID npc) {
         var a=account(c,npc);
         if (a.state()==State.CLOSED) return true;
+        require(!a.lunches().pending(),"Сначала завершите обед и верните миску.");
         require(!CourierJob.pending(c.level(),npc),"Сначала завершите доставку или верните груз.");
         if (a.state()==State.ACTIVE)
             a=c.roster().updatePrivate(c.town(),a,a.transition(State.RETIRING));

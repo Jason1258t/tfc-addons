@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 public final class Restaurant {
     public record Menu(int available, int price, int sold, int returned) {}
     public record Needs(int carrots, int cabbage, int bowls, int logs) {}
-    private record Counter(KitchenAccess.Binding binding, ChestBlockEntity store, RestaurantCounter till) {}
+    record Counter(KitchenAccess.Binding binding, ChestBlockEntity store, RestaurantCounter till) {}
     private Restaurant() {}
 
     private static int denomination(ItemStack stack) {
@@ -53,7 +53,7 @@ public final class Restaurant {
             RestaurantCounter.eaten(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG),event.getItem());
     }
 
-    private static Counter counter(ServerPlayer actor, UUID meal, boolean ownerOnly, boolean nearby) {
+    static Counter counter(ServerPlayer actor, UUID meal, boolean ownerOnly, boolean nearby) {
         var level=actor.serverLevel();
         var b=KitchenJob.completed(level,meal);
         if (!actor.isAlive() || actor.isSpectator() || !actor.mayBuild()

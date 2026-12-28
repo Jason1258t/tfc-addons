@@ -38,6 +38,7 @@ public final class SettlementRoster extends SettlementData {
         private final Map<UUID,Resident> residents=new LinkedHashMap<>();
         private final Map<UUID,Person> settlers=new LinkedHashMap<>();
         final Map<UUID,Account> privateAccounts=new LinkedHashMap<>();
+        final Map<UUID,CourierWalk> lunchWalks=new HashMap<>(); // Transient pathfinding only.
         final SettlementImmigration immigration=new SettlementImmigration();
         private final Map<Long,UUID> bedReservations=new HashMap<>();
         private final Map<UUID,UUID> occupants=new HashMap<>();

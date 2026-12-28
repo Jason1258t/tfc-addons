@@ -26,6 +26,9 @@ public final class RestaurantCommand {
         for (String action:new String[]{"buy","return"})
             root.then(Commands.literal(action).then(Commands.argument("meal",UuidArgument.uuid())
                     .then(Commands.argument("receipt",UuidArgument.uuid()).executes(c->run(c,action)))));
+        root.then(Commands.literal("keeper").then(Commands.argument("meal",UuidArgument.uuid())
+                .then(Commands.argument("keeper",UuidArgument.uuid())
+                .then(Commands.argument("receipt",UuidArgument.uuid()).executes(c->run(c,"keeper"))))));
         root.then(Commands.literal("restock")
                 .then(Commands.argument("meal",UuidArgument.uuid())
                 .then(Commands.argument("order",UuidArgument.uuid())
@@ -58,6 +61,18 @@ public final class RestaurantCommand {
                     var n=Restaurant.needs(actor,meal);
                     yield Component.literal("Для новой партии не хватает моркови × "+n.carrots()+", капусты × "+n.cabbage()
                             +", дубовых поленьев × "+n.logs()+", мисок × "+n.bowls()+". Проверьте воду в котелке.");
+                }
+                case "keeper" -> {
+                    var v=KeeperLunch.request(actor,meal,UuidArgument.getUuid(c,"keeper"),UuidArgument.getUuid(c,"receipt"));
+                    String state=switch(v.phase()) {
+                        case "WALKING" -> "Кладовщик идёт к прилавку";
+                        case "PAID" -> "Суп оплачен";
+                        case "EATING" -> "Кладовщик ест";
+                        case "EATEN" -> "Ожидается возврат миски";
+                        case "DONE" -> "Обед завершён, миска возвращена";
+                        default -> "Нужна сверка оплаты";
+                    };
+                    yield Component.literal(state+" · заработано "+v.paid()+" spur · остаток "+v.balance()+" spur");
                 }
                 case "restock" -> {
                     var v=Restaurant.restock(actor,meal,UuidArgument.getUuid(c,"order"),UuidArgument.getUuid(c,"keeper"),

@@ -12,10 +12,16 @@ final class PrivatePayroll {
     static final String ROLE="warehouse_keeper";
     enum State { ARRIVING, ACTIVE, RETIRING, CLOSED }
 
-    record Account(Person person, State state, long last, int worked, long paid, long owed) {
+    record Account(Person person, State state, long last, int worked, long paid, long owed, LunchLedger lunches) {
+        Account(Person person, State state, long last, int worked, long paid, long owed) {
+            this(person,state,last,worked,paid,owed,LunchLedger.EMPTY);
+        }
+        long balance() { return paid-lunches.spent(); }
+        Account lunch(LunchLedger next) { return new Account(person,state,last,worked,paid,owed,next); }
         Account {
             if (person.form()!=Form.PRIVATE || !ROLE.equals(person.profession())
                     || !"minecraft:chest".equals(person.workBlock()) || last<person.since()
+                    || paid<lunches.spent() || lunches.pending() && state!=State.ACTIVE
                     || worked<0 || worked>=PERIOD || paid<0 || owed<0 || owed>1
                     || owed>0 && worked>=STEP || state==State.ARRIVING && (worked!=0 || paid!=0 || owed!=0)
                     || paid>(last-person.since()-worked)/PERIOD-owed || last-person.since()<worked)
@@ -30,19 +36,19 @@ final class PrivatePayroll {
         Account transition(State next) {
             if (state==State.CLOSED || next.ordinal()!=state.ordinal()+1)
                 throw new IllegalStateException("invalid contract transition");
-            return new Account(person,next,last,worked,paid,owed);
+            return new Account(person,next,last,worked,paid,owed,lunches);
         }
         // Never bill a gap in observations, even after a game clock jump.
         Account observe(long now,boolean onDuty) {
             if (!available() || now<=last) return this;
             long delta=now-last;
             int ticks=worked+(onDuty && delta<=STEP ? (int)delta : 0);
-            if (ticks>=PERIOD) return new Account(person,state,now,ticks-PERIOD,paid,1);
-            return new Account(person,state,now,ticks,paid,0);
+            if (ticks>=PERIOD) return new Account(person,state,now,ticks-PERIOD,paid,1,lunches);
+            return new Account(person,state,now,ticks,paid,0,lunches);
         }
         Account credit() {
             if (owed!=1) throw new IllegalStateException("нет долга");
-            return new Account(person,state,last,worked,Math.incrementExact(paid),0);
+            return new Account(person,state,last,worked,Math.incrementExact(paid),0,lunches);
         }
         CompoundTag write() {
             var n=SettlementResidency.write(person);
@@ -53,11 +59,13 @@ final class PrivatePayroll {
             row.putInt("Worked",worked);
             row.putLong("Paid",paid);
             row.putLong("Owed",owed);
+            if (!lunches.receipts().isEmpty()) row.put("Lunches",lunches.write());
             return row;
         }
         static Account read(CompoundTag row) {
             var a=new Account(SettlementResidency.read(row.getCompound("Person")),State.valueOf(row.getString("State")),
-                    row.getLong("Last"),row.getInt("Worked"),row.getLong("Paid"),row.getLong("Owed"));
+                    row.getLong("Last"),row.getInt("Worked"),row.getLong("Paid"),row.getLong("Owed"),
+                    row.contains("Lunches") ? LunchLedger.read(row.getCompound("Lunches")) : LunchLedger.EMPTY);
             if (!a.write().equals(row)) throw new IllegalArgumentException("invalid private ledger fields");
             return a;
         }
