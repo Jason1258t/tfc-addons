@@ -165,7 +165,8 @@ public final class SettlementService {
     static ChestBlockEntity farmChest(ServerLevel level,BlockPos pos,@Nullable ServerPlayer actor) {
         var chest=singleChest(level,actor,pos);
         if (chest==null || !level.getBlockState(pos).is(Blocks.CHEST) || ChestBlock.isChestBlockedAt(level,pos)
-                || chest.saveCustomOnly(level.registryAccess()).contains("Lock"))
+                // Read the live lock without serializing every supply (including perishable vessel contents).
+                || chest.collectComponents().has(DataComponents.LOCK))
             throw new IllegalArgumentException("нужен доступный одиночный minecraft:chest");
         return chest;
     }
