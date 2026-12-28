@@ -14,7 +14,9 @@ import net.minecraft.nbt.ListTag;
  */
 record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
     enum Phase { WALKING, PAYING, PAID, EATING, EATEN, DONE }
-    record Receipt(UUID id, UUID meal, long window, int price) {}
+    record Receipt(UUID id, UUID meal, long window, int price, boolean reserved) {
+        Receipt(UUID id,UUID meal,long window,int price) { this(id,meal,window,price,false); }
+    }
     static final int LIMIT=256;
     static final LunchLedger EMPTY=new LunchLedger(List.of(),Phase.DONE,new CompoundTag());
 
@@ -43,14 +45,28 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
     }
 
     LunchLedger begin(UUID id,UUID meal,long window,int price,long available) {
+        return begin(id,meal,window,price,available,false);
+    }
+
+    LunchLedger begin(UUID id,UUID meal,long window,int price,long available,boolean reserved) {
         if (pending()) throw new IllegalArgumentException("У работника уже есть заказ");
         if (receipts.size()>=LIMIT) throw new IllegalStateException("Журнал заказов заполнен");
         if (available<price) throw new IllegalArgumentException("Не хватает заработка на обед");
         if (!receipts.isEmpty() && receipts.getLast().window()>=window)
             throw new IllegalArgumentException("Работник уже обедал в этот перерыв");
         var next=new ArrayList<>(receipts);
-        next.add(new Receipt(id,meal,window,price));
+        next.add(new Receipt(id,meal,window,price,reserved));
         return new LunchLedger(next,Phase.WALKING,new CompoundTag());
+    }
+
+    /** A pre-order belongs to the break during which it is actually collected. */
+    LunchLedger defer(long window) {
+        if (phase!=Phase.WALKING || !receipts.getLast().reserved() || window<=receipts.getLast().window())
+            throw new IllegalArgumentException("Перенос возможен только на следующий перерыв до оплаты");
+        var next=new ArrayList<>(receipts);
+        var r=next.removeLast();
+        next.add(new Receipt(r.id(),r.meal(),window,r.price(),true));
+        return new LunchLedger(next,phase,cargo);
     }
 
     LunchLedger cancel() {
@@ -72,6 +88,7 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
             row.putUUID("Meal",r.meal());
             row.putLong("Window",r.window());
             row.putInt("Price",r.price());
+            if (r.reserved()) row.putBoolean("Reserved",true);
             rows.add(row);
         }
         tag.put("Receipts",rows);
@@ -84,7 +101,7 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
         var entries=new ArrayList<Receipt>();
         for (var item:SettlementData.rows(tag,"Receipts",LIMIT)) {
             var n=(CompoundTag)item;
-            entries.add(new Receipt(n.getUUID("Receipt"),n.getUUID("Meal"),SettlementData.number(n,"Window"),n.getInt("Price")));
+            entries.add(new Receipt(n.getUUID("Receipt"),n.getUUID("Meal"),SettlementData.number(n,"Window"),n.getInt("Price"),n.getBoolean("Reserved")));
         }
         var result=new LunchLedger(entries,Phase.valueOf(tag.getString("Phase")),tag.getCompound("Dish"));
         if (!result.write().equals(tag)) throw new IllegalArgumentException("invalid lunch ledger");
