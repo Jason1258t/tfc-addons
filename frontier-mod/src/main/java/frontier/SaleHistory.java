@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.component.DataComponentPredicate;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -53,7 +54,12 @@ final class SaleHistory {
             return actual.getUses()==uses && actual.getMaxUses()==expected.getMaxUses()
                     && actual.getItemCostB().isEmpty() && actual.getCostB().isEmpty()
                     && cost.item().equals(wanted.item()) && cost.count()==wanted.count()
-                    && cost.components().equals(wanted.components())
+                    // Easy NPC 7.20 TradingUtils.getItemCost rebuilds a predicate from
+                    // the item's added components (e.g. TFC heat on a new copper ingot).
+                    // Derive the only alternate form from the catalogue, never the offered stack.
+                    && (cost.components().equals(wanted.components())
+                        || cost.components().equals(DataComponentPredicate.allOf(
+                                expected.getBaseCostA().getComponentsPatch().split().added())))
                     && ItemStack.matches(actual.getBaseCostA(),expected.getBaseCostA())
                     && ItemStack.matches(actual.getCostA(),expected.getCostA())
                     && ItemStack.matches(actual.getResult(),expected.getResult());

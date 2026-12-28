@@ -136,7 +136,10 @@ public final class GrowthD4 {
         try {
             SalesD3.take(menu,merchant,owner,0);
             near(CORE);
-            require(core.soldCategories().equals(Set.of("metal")),"metal");
+            require(core.soldCategories().equals(Set.of("metal")),"metal turnover="+core.turnover()
+                    +" cost="+merchant.getOffers().getFirst().getItemCostA().components()
+                    +" expected="+MarketCatalog.bundled().plan(npc.role(),0).createOffers().getFirst()
+                            .getBaseCostA().getComponentsPatch().split().added());
             denied();
             near(npc.stallPos());
             SalesD3.take(menu,merchant,owner,1);
