@@ -19,10 +19,29 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /** The farmer keeps the actual cargo even during an unload or access failure. */
 final class FieldLedger extends SettlementData {
-    enum Phase { SCOUT, FETCH, PLANT, GROW, HARVEST, RETURN, DONE, HELD }
+    enum Phase { SCOUT, FETCH, PLANT, GROW, HARVEST, PICKUP, RETURN, DONE, HELD }
+    // Evidence only. A receipt can never be converted to an item; pickup must find the world entity.
+    record Drop(UUID id, CompoundTag snapshot) {
+        boolean matches(UUID actual, CompoundTag stack) { return id.equals(actual) && snapshot.equals(stack); }
+    }
+
     static final class Job {
         final Plot plot;
         final List<ItemStack> cargo = new ArrayList<>();
+        final List<Drop> drops = new ArrayList<>();
+        private java.lang.ref.WeakReference<net.minecraft.world.level.chunk.LevelChunk> chunk;
+        private java.lang.ref.WeakReference<net.minecraft.world.level.block.entity.BlockEntity> planted;
+
+        boolean samePlant(ServerLevel level) {
+            var pos = plot.plant();
+            var now = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            var be = level.getBlockEntity(pos);
+            if (now == null || be == null) return false;
+            if (chunk != null && chunk.get() == now) return planted.get() == be;
+            chunk = new java.lang.ref.WeakReference<>(now);
+            planted = new java.lang.ref.WeakReference<>(be);
+            return true;
+        }
         Phase phase = Phase.SCOUT;
         FieldCrop crop;
         String status = "READY";
@@ -106,6 +125,16 @@ final class FieldLedger extends SettlementData {
             var cargo = new ListTag();
             for (var item : job.cargo) cargo.add(item.save(lookup));
             t.put("Cargo", cargo);
+            if (!job.drops.isEmpty()) {
+                var drops = new ListTag();
+                for (var drop : job.drops) {
+                    var row = new CompoundTag();
+                    row.putUUID("Entity", drop.id());
+                    row.put("Snapshot", drop.snapshot().copy());
+                    drops.add(row);
+                }
+                t.put("Drops", drops);
+            }
             list.add(t);
         }
         root.put("Jobs", list);
@@ -141,7 +170,20 @@ final class FieldLedger extends SettlementData {
                 job.seeds = t.getInt("Seeds");
                 job.food = t.getInt("Food");
                 for (var item : rows(t, "Cargo", 64)) job.cargo.add(ItemStack.parse(lookup, item).orElseThrow());
+                if (t.contains("Drops")) {
+                    var unique = new HashSet<UUID>();
+                    for (var entry : rows(t, "Drops", 64)) {
+                        var drop = (CompoundTag) entry;
+                        var id = drop.getUUID("Entity");
+                        var snapshot = drop.getCompound("Snapshot");
+                        if (!unique.add(id) || snapshot.isEmpty()) throw new IllegalArgumentException("bad field drop");
+                        job.drops.add(new Drop(id, snapshot.copy()));
+                    }
+                    if (job.phase != Phase.PICKUP && job.phase != Phase.HELD)
+                        throw new IllegalArgumentException("unexpected field drop");
+                }
                 boolean valid = switch (job.phase) {
+                    case PICKUP -> job.crop != null && job.cargo.isEmpty() && !job.drops.isEmpty();
                     case SCOUT, FETCH -> job.cargo.isEmpty();
                     case PLANT -> job.crop != null && job.cargo.size() == 1 && job.cargo.getFirst().getCount() == 1
                             && job.crop.seed(job.cargo.getFirst());

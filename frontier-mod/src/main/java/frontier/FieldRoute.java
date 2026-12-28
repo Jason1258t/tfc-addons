@@ -30,10 +30,13 @@ final class FieldRoute {
 
     boolean approach(ServerLevel level, FieldLedger.Job job, Mob mob, BlockPos target) {
         var point = Vec3.atCenterOf(target);
-        var hit = level.clip(new ClipContext(mob.getEyePosition(), point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob));
-        if (reached(mob.distanceToSqr(point), hit.getType() == HitResult.Type.MISS || target.equals(hit.getBlockPos()), mob.onGround())) {
-            stop();
-            return true;
+        double distance = mob.distanceToSqr(point);
+        if (distance <= 3.24) {
+            var hit = level.clip(new ClipContext(mob.getEyePosition(), point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob));
+            if (reached(distance, hit.getType() == HitResult.Type.MISS || target.equals(hit.getBlockPos()), mob.onGround())) {
+                stop();
+                return true;
+            }
         }
         var goal = route.get();
         if (goal != null && actor.get() == mob && target.equals(destination) && goal.canUse()) {

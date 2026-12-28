@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -102,6 +103,10 @@ public final class FieldWork {
         var a = FieldAccess.check(level, p, owner);
         if (a == null || !j.matches(a.chest().getPersistentData())) { j.status = "ACCESS"; return; }
         var chest = a.chest();
+        if (j.phase == Phase.PICKUP) {
+            if (j.route.approach(level, j, a.npc(), p.plant())) pickup(level, j, a);
+            return;
+        }
         if (j.phase == Phase.RETURN) {
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
             hold(j);
@@ -142,10 +147,14 @@ public final class FieldWork {
             return;
         }
         var stage = j.crop.stage(level, p.plant());
-        if (stage == null) { j.status = "CROP_MISSING"; return; }
+        if (stage == null || !j.samePlant(level)) { hold(j); j.status = "CROP_MISSING"; return; }
         j.age = stage.age();
         if (!stage.mature()) {
             j.status = j.crop.suitable(level, p.soil(), w) ? "GROWING" : "CLIMATE";
+            return;
+        }
+        if (!level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) {
+            j.status = "DROPS_DISABLED";
             return;
         }
         if (!FieldCrop.room(chest)) { j.status = "NO_SPACE"; return; }
@@ -190,7 +199,7 @@ public final class FieldWork {
             recover(actor, j);
         }
         var stage = j.crop.stage(level, pos.above());
-        if (j.cargo.isEmpty() && stage != null && stage.age() == 0) {
+        if (j.cargo.isEmpty() && stage != null && stage.age() == 0 && j.samePlant(level)) {
             j.age = stage.age();
             j.stamp(a.chest(), Phase.GROW);
         } else if (level.getBlockState(pos.above()).isAir() && j.cargo.size() == 1 && ItemStack.matches(before, j.cargo.getFirst())) {
@@ -234,17 +243,45 @@ public final class FieldWork {
         if (!broken || !level.getBlockState(pos).isAir() || c.events.size() != 1 || !j.cargo.isEmpty()) return;
         var event = c.events.getFirst();
         if (event.isCanceled() || event.getState() != state || event.getBlockEntity() != be) return;
+        if (event.getDrops().isEmpty() || event.getDrops().size() > 64) return;
+        for (ItemEntity item : event.getDrops()) {
+            if (level.getEntity(item.getUUID()) != item || !item.isAlive() || item.distanceToSqr(actor) > 9
+                    || j.drops.stream().anyMatch(d -> d.id().equals(item.getUUID()))
+                    || !(j.crop.seed(item.getItem()) || j.crop.food(item.getItem()))) return;
+            j.drops.add(new FieldLedger.Drop(item.getUUID(), (CompoundTag) item.getItem().save(level.registryAccess())));
+        }
+        j.stamp(a.chest(), Phase.PICKUP);
+    }
+
+    // Wait for the world's pickup delay. Never override ownership, cancellation or a merged/replaced stack.
+    private static void pickup(ServerLevel level, Job j, FieldAccess a) {
+        var actor = adapter(level, a, j.plot);
+        if (actor == null) { j.status = "ACCESS"; return; }
+        var pending = new ArrayList<ItemEntity>();
+        for (var drop : j.drops) {
+            if (!(level.getEntity(drop.id()) instanceof ItemEntity item) || !item.isAlive()
+                    || item.distanceToSqr(actor) > 9 || item.getItem().isEmpty()
+                    || !drop.matches(item.getUUID(), (CompoundTag) item.getItem().save(level.registryAccess()))) {
+                hold(j);
+                j.status = "DROP_CHANGED";
+                return;
+            }
+            if (!a.npc().hasLineOfSight(item) || item.hasPickUpDelay() || item.getTarget() != null && !item.getTarget().equals(actor.getUUID())) {
+                j.status = "WAIT_PICKUP";
+                return;
+            }
+            pending.add(item);
+        }
+        hold(j);
         try {
-            for (ItemEntity item : event.getDrops()) {
-                if (level.getEntity(item.getUUID()) != item || !item.isAlive() || item.distanceToSqr(actor) > 9
-                        || !(j.crop.seed(item.getItem()) || j.crop.food(item.getItem()))) return;
-                item.setNoPickUpDelay();
+            for (var item : pending) {
                 item.playerTouch(actor);
                 if (!item.isRemoved()) return;
             }
         } finally {
             recover(actor, j);
         }
+        j.drops.clear();
         if (j.cargo.isEmpty() || !j.cargo.stream().allMatch(i -> j.crop.seed(i) || j.crop.food(i))) return;
         j.seeds = j.cargo.stream().filter(j.crop::seed).mapToInt(ItemStack::getCount).sum();
         j.food = j.cargo.stream().filter(j.crop::food).mapToInt(ItemStack::getCount).sum();
