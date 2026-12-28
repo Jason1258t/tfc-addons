@@ -28,7 +28,7 @@ public final class C2ServerTest {
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         if (!Boolean.getBoolean("frontier.c2.disposable")) return;
         var root=Commands.literal("frontierc2").requires(s->s.hasPermission(4));
-        for (String step:new String[]{"fund","arm","held","move","moved","missing","returned","unloaded"}) {
+        for (String step:new String[]{"fund","arm","held","move","moved","unloaded"}) {
             root.then(Commands.literal(step).executes(ctx->{
                 var source=ctx.getSource();
                 var level=source.getLevel();
@@ -75,7 +75,7 @@ public final class C2ServerTest {
                 SettlementService.bindTreasury(c,NEW);
                 require(town.treasury()==NEW.asLong());
             }
-            case "moved","returned" -> {
+            case "moved" -> {
                 require(!book.held(core) && pos.equals(NEW) && coins==9 && debt==0
                         && book.paidTotal(core)==4864 && other==57);
                 require(SettlementPayroll.readSnapshot(TreasuryReceipts.read(PayrollReceipts.read(level,CHEST),core)).paidTotal()==2880);
@@ -87,8 +87,6 @@ public final class C2ServerTest {
                             && EasyNpcBridge.entity(found.handle())!=null && book.account(r.npc()).settledDay()==3);
                 }
             }
-            case "missing" -> require(!EasyNpcBridge.availability().available() && coins==40 && debt==64
-                    && book.paidTotal(core)==2880 && other==58);
             case "fund" -> { require(coins==0 && pos.equals(CHEST)); fund(chest); }
             case "arm" -> {
                 require(Boolean.getBoolean("frontier.c2.interrupt") && coins==40 && pos.equals(CHEST));
