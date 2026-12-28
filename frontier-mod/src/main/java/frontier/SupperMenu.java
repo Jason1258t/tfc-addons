@@ -31,11 +31,18 @@ final class SupperMenu {
         if (!view.phase().equals("DONE"))
             return out.append(click("Проверить заказ","/frontier-supper status "+order));
         int mask=KitchenJob.issued(owner.serverLevel(),order);
+        int spoiled=KitchenJob.discarded(owner.serverLevel(),order);
         var receipts=owner.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         for (int i=0;i<2;i++) {
             var id=i==0?view.first():view.second();
-            if ((mask & (1<<i))==0) out.append(click("Забрать №"+(i+1)+" за "+Supper.EACH+" spur",
-                    "/frontier-supper collect "+order+" "+(i+1)+" "+Supper.EACH));
+            if ((spoiled & (1<<i))!=0) continue;
+            if ((mask & (1<<i))==0) {
+                if (Supper.discardable(owner,order,i+1))
+                    out.append(click("Списать испорченную №"+(i+1)+" без оплаты",
+                            "/frontier-supper discard "+order+" "+(i+1)+" confirm"));
+                else out.append(click("Забрать №"+(i+1)+" за "+Supper.EACH+" spur",
+                        "/frontier-supper collect "+order+" "+(i+1)+" "+Supper.EACH));
+            }
             else if (receipts.getCompound(RestaurantCounter.key(id)).getBoolean("Eaten"))
                 out.append(click("Вернуть миску №"+(i+1),"/frontier-restaurant return "+order+" "+id));
         }
@@ -73,7 +80,7 @@ final class SupperMenu {
             if (!b.store().equals(store) || b.reservation()==null) continue;
             var view=Supper.status(owner,b.order());
             out.append(actions(owner,view));
-            if (view.sold()<2) return out;
+            if (view.sold()+view.discarded()<2) return out;
         }
         String problem=null;
         for (var r:town.residents()) {

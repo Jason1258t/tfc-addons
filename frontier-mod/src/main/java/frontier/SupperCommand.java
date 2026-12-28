@@ -38,6 +38,9 @@ public final class SupperCommand {
         root.then(Commands.literal("collect").then(Commands.argument("order",UuidArgument.uuid())
                 .then(Commands.argument("portion",IntegerArgumentType.integer(1,2))
                 .then(Commands.argument("price",IntegerArgumentType.integer(1)).executes(c->run(c,"collect"))))));
+        root.then(Commands.literal("discard").then(Commands.argument("order",UuidArgument.uuid())
+                .then(Commands.argument("portion",IntegerArgumentType.integer(1,2))
+                .then(Commands.literal("confirm").executes(c->run(c,"discard"))))));
         for (String action:new String[]{"status","cancel"})
             root.then(Commands.literal(action).then(Commands.argument("order",UuidArgument.uuid()).executes(c->run(c,action))));
         event.getDispatcher().register(root);
@@ -48,6 +51,13 @@ public final class SupperCommand {
         if (actor==null) return 0;
         var id=UuidArgument.getUuid(c,"order");
         try {
+            if (action.equals("discard")) {
+                int portion=IntegerArgumentType.getInteger(c,"portion");
+                var result=Supper.discard(actor,id,portion);
+                c.getSource().sendSuccess(()->Component.literal("Порция №"+portion+("OK".equals(result)
+                        ?" списана без оплаты. Испорченная еда осталась в сундуке.":" уже списана.")),false);
+                return 1;
+            }
             if (action.equals("collect")) {
                 int slot=IntegerArgumentType.getInteger(c,"portion");
                 var answer=Supper.collect(actor,id,slot,IntegerArgumentType.getInteger(c,"price"));
@@ -73,7 +83,7 @@ public final class SupperCommand {
                 case HELD -> "нужна сверка";
             };
             var text=Component.literal("Овощной суп · "+stage+" · получено "+v.sold()
-                    +"/2 · по "+Supper.EACH+" spur при выдаче "+v.reason());
+                    +"/2 · списано "+v.discarded()+" · по "+Supper.EACH+" spur при выдаче "+v.reason());
             text.append(SupperMenu.actions(actor,v));
             c.getSource().sendSuccess(()->text,false);
             return 1;
