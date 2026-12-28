@@ -23,7 +23,7 @@ import static frontier.devtest.SupplyTest.*;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class MealTest {
     private static final String STEP=System.getProperty("frontier.wave6");
-    private static final UUID MEAL=new UUID(6,4);
+    static final UUID MEAL=new UUID(6,4);
     private static final BlockPos POT=BASE.offset(25,0,12), COOK_HOME=BASE.offset(20,0,12);
     private static final List<BlockPos> PLOTS=List.of(SOIL,SOIL.east());
     private static final String CARROT="tfc:food/carrot", LOG="tfc:wood/log/oak",
@@ -42,7 +42,7 @@ public final class MealTest {
         return SupplyOrder.request(owner,CORE,number,worker,TARGET,FOOD,1,ceiling);
     }
 
-    private static boolean provision() throws Exception {
+    static boolean provision(int wages) throws Exception {
         if (phase==0) {
             if (context().town().independent(farmer)==null) return false;
             for (var soil:PLOTS) plot(soil);
@@ -75,22 +75,31 @@ public final class MealTest {
             require(view.free()==1 && chest(FARM).countItem(item(SEED).getItem())==2,"seed reserve "+view);
             trace("field farmer="+farmer+" plots=2 sowings="+sowings+" completed="+plan.completed()
                     +" seeds=2 foodAtHome="+chest(FARM).countItem(item(FOOD).getItem())+" offered=1");
-            hireKeeper(12);
-            owner.setPos(1610.75,200,1607.75);
-            owner.getInventory().setItem(3,item(SPUR).copyWithCount(3));
-            cargo=FreeFarmCounter.offer(owner,farmer).item().copy();
-            reject(()->request(new UUID(6,8),2),"price ceiling");
-            require(owner.getInventory().countItem(item(SPUR).getItem())==3 && chest(SOURCE).isEmpty()
-                    && FarmMarket.view(level,farmer).balance()==0,"charged on refusal");
-            require(request(ORDER,3).phase()==CourierJob.Phase.RESERVED,"reserve");
-            require(request(ORDER,3).phase()==CourierJob.Phase.RESERVED,"replay");
-            require(ItemStack.matches(cargo,chest(SOURCE).getItem(0)) && chest(TARGET).isEmpty()
-                    && owner.getInventory().countItem(item(SPUR).getItem())==0
-                    && owner.getInventory().countItem(cargo.getItem())==0
-                    && FarmMarket.view(level,farmer).balance()==3,"receipt and source");
-            trace("sale refusedAt=2 paid=3 replay=RESERVED item="+tag(cargo));
-            phase=2;
+            return dispatch(wages);
         }
+        return pickup();
+    }
+
+    static boolean dispatch(int wages) {
+        hireKeeper(wages);
+        owner.setPos(1610.75,200,1607.75);
+        owner.getInventory().setItem(3,item(SPUR).copyWithCount(3));
+        cargo=FreeFarmCounter.offer(owner,farmer).item().copy();
+        reject(()->request(new UUID(6,8),2),"price ceiling");
+        require(owner.getInventory().countItem(item(SPUR).getItem())==3 && chest(SOURCE).isEmpty()
+                && FarmMarket.view(level,farmer).balance()==0,"charged on refusal");
+        require(request(ORDER,3).phase()==CourierJob.Phase.RESERVED,"reserve");
+        require(request(ORDER,3).phase()==CourierJob.Phase.RESERVED,"replay");
+        require(ItemStack.matches(cargo,chest(SOURCE).getItem(0)) && chest(TARGET).isEmpty()
+                && owner.getInventory().countItem(item(SPUR).getItem())==0
+                && owner.getInventory().countItem(cargo.getItem())==0
+                && FarmMarket.view(level,farmer).balance()==3,"receipt and source");
+        trace("sale refusedAt=2 paid=3 replay=RESERVED item="+tag(cargo));
+        phase=2;
+        return pickup();
+    }
+
+    static boolean pickup() {
         var job=CourierJob.status(owner,ORDER);
         if (job.phase()==CourierJob.Phase.RESERVED) return false;
         require(job.phase()==CourierJob.Phase.CARRYING && ItemStack.matches(cargo,job.cargo())
@@ -128,7 +137,7 @@ public final class MealTest {
         trace("kitchen cook="+cook+" cabbage=1 carrots=2 bowls=2 oak=1 water=1000");
     }
 
-    private static boolean serve() throws Exception {
+    static boolean serve() throws Exception {
         if (phase==0) {
             var plan=FieldWork.planView(level,farmer);
             require(plan.done() && plan.completed()==4 && plan.plots().size()==2,"plan after restart");
@@ -211,14 +220,14 @@ public final class MealTest {
             require(ticks<5500,"timeout "+STEP+" phase="+phase);
             if (stand) {
                 if (!delivered) {
-                    if (!provision()) return;
+                    if (!provision(12)) return;
                     delivered=true;
                     phase=1;
                     previous=null;
                 }
                 if (!serve()) return;
                 result="FRONTIER K2 PASS "+RestaurantK2.check(owner,MEAL,TARGET)+" elapsed="+ticks;
-            } else if (!(STEP.equals("provision")?provision():serve())) return;
+            } else if (!(STEP.equals("provision")?provision(12):serve())) return;
         } catch(Throwable failure) {
             result="ASSERTFAIL "+failure;
             trace("FAIL "+STEP+" phase="+phase+" "+failure);

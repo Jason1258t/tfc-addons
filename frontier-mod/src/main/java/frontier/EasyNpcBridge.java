@@ -178,7 +178,7 @@ public final class EasyNpcBridge {
                 var person = town.residence(id.npc());
                 if (person == null || person.form() != SettlementResidency.Form.PRIVATE
                         || !"warehouse_keeper".equals(person.profession())
-                        || !CourierJob.active(level, id.npc())) return false;
+                        || !keeperTravelling(level, id.npc())) return false;
             }
             return ownedLive(api, id, level, raw);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
@@ -186,11 +186,15 @@ public final class EasyNpcBridge {
         }
     }
 
+    private static boolean keeperTravelling(ServerLevel level, UUID npc) {
+        return CourierJob.active(level,npc) || KeeperLunch.walking(level,npc);
+    }
+
     // Stationary job-seeker presets require an Easy NPC travel objective even for a custom MOVE goal.
     static boolean enableCourierTravel(VisitorIdentity id, ServerLevel level, net.minecraft.world.entity.Mob mob) {
         try {
             var agent = groundAgent(id, level);
-            return agent != null && agent.mob == mob && CourierJob.active(level, id.npc()) && enableRoutine(agent);
+            return agent != null && agent.mob == mob && keeperTravelling(level, id.npc()) && enableRoutine(agent);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             return false;
         }
