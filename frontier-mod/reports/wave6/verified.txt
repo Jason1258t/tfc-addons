@@ -1,0 +1,108 @@
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 12s
+PASS PREPARED       R0 B0 x2 paid=0 owed=64 cog=4 HELD=true
+PASS PARTIAL_STACK  R0 B0 x2 paid=0 owed=64 cog=3 HELD=true
+PASS STACK          R0 B0 x2 paid=0 owed=64 cog=2 HELD=true
+PASS BOOK           R0 B0 x2 paid=0 owed=64 cog=2 HELD=true
+PASS RECEIPT        R0 B0 x2 paid=128 owed=0 cog=2 HELD=false
+PASS COMMIT         R0 B0 x2 paid=128 owed=0 cog=2 HELD=false
+PASS COMMIT         R1 B0 x2 paid=128 owed=0 cog=2 HELD=false
+PASS COMMIT         R0 B1 x2 paid=128 owed=0 cog=2 HELD=false
+PASS COMMIT         R1 B1 x2 paid=128 owed=0 cog=2 HELD=false
+PASS STALE_CHUNK    R0 B0 x2 paid=128 owed=0 cog=4 HELD=true
+PASS STALE_CHUNK    R1 B0 x2 paid=128 owed=0 cog=4 HELD=true
+PASS STALE_CHUNK    R0 B1 x2 paid=128 owed=0 cog=4 HELD=true
+PASS STALE_CHUNK    R1 B1 x2 paid=128 owed=0 cog=4 HELD=true
+PASS BAD_CHUNK      R0 B0 x2 paid=128 owed=0 cog=2 HELD=true
+PASS BAD_CHUNK      R1 B0 x2 paid=128 owed=0 cog=2 HELD=true
+PASS BAD_CHUNK      R0 B1 x2 paid=128 owed=0 cog=2 HELD=true
+PASS BAD_CHUNK      R1 B1 x2 paid=128 owed=0 cog=2 HELD=true
+PASS hire cut=0 x2 last bed reserved
+PASS hire cut=1 x2 last bed reserved
+PASS hire cut=2 x2 last bed reserved
+PASS hire cut=3 x2 last bed reserved
+PASS hire cut=4 x2 last bed reserved
+PASS eviction after 32 CLOSED x2 replay blocked, paid=64 writtenOff=64
+PASS checksum, truncation and missing journal x2 preserved
+PASS import legacy x2 town=7cda8b42-5b27-36e1-87d1-86fc68f4d7b2 residents=1 paid=256 writtenOff=256
+PASS import combined x2 town=a6b42c26-0728-305e-8ab5-388bdd831882 residents=1 paid=320 writtenOff=256
+PASS import seed x2 town=99c63b02-a796-36ba-94f7-5ca00d255495 residents=16 paid=1024 writtenOff=0
+PASS import seed x2 town=4126e706-7c2a-36be-a0c1-71740466420b residents=1 paid=64 writtenOff=0
+PASS import second x2 town=99c63b02-a796-36ba-94f7-5ca00d255495 residents=30 paid=2880 writtenOff=0
+PASS import second x2 town=4126e706-7c2a-36be-a0c1-71740466420b residents=1 paid=128 writtenOff=0
+PASS rebind previous chunk unavailable -> confirmed x2
+PASS rebind previous chunk unavailable -> stale HELD x2
+PASS orphan account x2 owed=64 writtenOff=0 HELD
+PASS last bed same tick x2 winner=00000000-0000-0002-0000-000000000002 rejected=00000000-0000-0003-0000-000000000003
+PASS last bed same tick x2 winner=00000000-0000-0003-0000-000000000003 rejected=00000000-0000-0002-0000-000000000002
+PASS manual exact post-image after sticky HELD x2 paid=128 owed=0 cog=2
+PASS failed intent write x2 no slot changes
+C2 MATRIX PASS
+C3 PASS consent, foreign/missing marker, interest, interrupted import x2, UUID recovery x2, 30 days without payroll
+C3 PASS last bed and work in both orders, cancellation, stale claim, other town, treasury and move conflicts
+C3 PASS C2 municipal migration, private payer+chest, 3 forms, foreign contract denial, 8 corruptions quarantined
+C3 PASS failed journal before spawn, confirmed single recovery, payroll conflict quarantined
+C3 PASS delayed neighbour, market owner marker distinct from lot owner, existing HELD preserved
+C4 PASS seed: ARRIVING restart, no treasury, 360 restart, 375 paid 1, 750 debt 1, repeated tick and renamed coin
+PASS L1 cannot deliver to a dismissed C4 employee's outstanding cash box
+C4 PASS second JVM: restored debt, RETIRING restart, CLOSED restart, free bed/work, stale and foreign boxes refused, one repayment, no municipal charge
+C4 PASS coexistence: no conversions or shared anchors, no preloaded chest, private debt repaid while municipal debt=64, independent unpaid, invalid NBT held
+C4 PASS interruption: future receipt rejected, matching newer receipt credited once, older chunk never debited twice, gap skipped
+PASS stock=18 personal=8 promised=4 reserved=6 buyer=-96 seeds=16 farmer=72 tax=8 total=192 replay=stable
+PASS reserve/cancel, refund=6 with component match, carry=6000 -> loss -16 -> carry=6000 -> tax=1 carry=0
+PASS exact change unavailable -> physical change=6, tax DUE=1 twice -> funded -> paid once
+PASS C3 explicit owner required before STOCK, no implicit claim, foreign owner HELD before and after acceptance
+PASS consent, no space, wrong lot/owner, stale chest/player, corrupt journal, interrupted transfer -> HELD
+PASS missing treasury zero tax OK, positive tax DUE, full treasury DUE, cleared slot paid once
+PASS recall old lot once, reserve/full chest pauses, seeds and components intact, new stock independent
+PASS first JVM saved STOCK, BUY, CLOSE, endpoint NBT
+PASS second JVM replayed STOCK, BUY, CLOSE, unchanged journal, buyer goods=1 farmer=9 tax=1, replaced treasury HELD
+PASS JVM1: active plot exclusive, idempotent permission, GROW saved
+PASS JVM2: restart, owner, stale chest, wall and distance gates, DONE replay, retired UUID, HELD components, corrupt input quarantined
+PASS inventory: atomic refusal, market 1+7, occupied slots, components, no phantom goods
+PASS TFC climate: ClimateRange[minHydration=10, maxHydration=65, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] / ClimateRange[minHydration=15, maxHydration=85, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] + stock, seeds, maturity
+PASS JVM 1: actual chest slot 0, persisted reservation, pickup, compressed order and chest NBT (2/4/0)
+PASS JVM 2: restored both chests and cargo, 100 missing arrivals and wrong endpoint, exact components, 20 DONE replays (2/0/4)
+PASS shortage, edited components, replacement source/receiver, stale pickup stamp, full receiver, exact merge 60+4
+PASS owner, conflicting UUID, second booking, foreign stamp, cancel before/after pickup, blocked return, physical return to slot 0
+PASS six malformed images, duplicate UUID, stale cargo against delivery receipt
+PASS interrupted write HELD
+PASS real C2 roster and payroll gates, C3 private employer binding, municipal/private treasuries, reserved farm and routine food protected
+PASS limits, rectangle, duplicate UUID, secondary plot exclusivity, 8 x 16 complete
+PASS JVM1 dry and seedless yield, single route, cargo, holds, crop mix, stale receipt, cycles 2+1 saved
+PASS JVM2 chest and ledger, independent beds, replay, 4/4, released plots, retired UUID and F3 handoff
+PASS 8 malformed plan snapshots quarantined and retained, two simultaneous loads rejected
+PASS JVM1 F2->L2->L1: buyer 12 -> 6, seller 0 -> 6, city 0, stock 6 -> 4, reserved 2, one payment
+PASS JVM2 supply restored, receipt replay RESERVED/CARRYING/DONE, exact components, stale save, item/limit/count/owner and L1 collisions, corrupt product
+PASS deterministic price/UUID, stock, money, full inventory, occupied source, full or stamped target, funded retry, cancelled delivery keeps paid goods
+PASS changed components and permission loss after payment, goods retained by buyer, no second debit
+PASS JVM1 same-chunk gate, owner, cook, duplicate, one bowl atomic refusal, snapshot PICKUP
+PASS JVM2 compressed job + real chest, six inputs once, stale marker, held items, custom components
+PASS full chest atomic refusal, two bowls, exact metadata, DONE and CANCELLED restart, retired UUID
+PASS quarantine and preserve invalid rows or duplicate IDs
+PASS municipal payroll, bed, store, cook accepted
+BUILD SUCCESSFUL in 1m 8s
+PASS two beds x two cycles, seeds=2, private cargo=1, supply price=3, pantry empty
+PASS delivery and soup DONE, two servings with ceramic bowls, private pay 5
+PASS same seller, keeper, order, lot and dated cabbage across restart, cook motion 60 elapsed 1880
+Проверка ресурсов: аддон ../Frontier-wave6-test/frontier-mod; namespace frontier
+проверено: блоков 4 (состояний 58), предметов 5, моделей 37, ключей перевода 60 (из кода 52), PartialModel 0, моделей из кода 0; классов 222, регистраций в коде 5
+
+✓ Ошибок нет.
+
+⚠ Предупреждения (1):
+• 7 моделей предметов без найденной регистрации и названия — проверены мягко (поломки — не ошибки): frontier:construction_table, frontier:job_board, frontier:market_stall_broker, frontier:market_stall_supplier, frontier:payroll_chest, frontier:stock_ledger, frontier:warehouse_rack

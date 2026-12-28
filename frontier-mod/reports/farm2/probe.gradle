@@ -1,0 +1,17 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileCartProbe',JavaCompile) {
+            dependsOn tasks.named('devtestClasses')
+            source(project.file('reports/farm2/CartProbe.java'))
+            classpath=sourceSets.devtest.runtimeClasspath
+            destinationDirectory=layout.buildDirectory.dir('cart-probe/classes')
+        }
+        tasks.register('cartProbeJar',Jar) {
+            dependsOn tasks.named('compileCartProbe')
+            destinationDirectory=layout.buildDirectory.dir('cart-probe')
+            archiveClassifier='devtest'
+            from sourceSets.devtest.output
+            from layout.buildDirectory.dir('cart-probe/classes')
+        }
+    }
+}

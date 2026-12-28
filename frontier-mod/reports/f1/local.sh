@@ -36,6 +36,8 @@ if [[ "${FRONTIER_WAVE3_KEEP:-}" == 1 ]]; then
     mkdir -p "$D/schematics/uploaded/frontier_d1"
     cp reports/d1/keep.nbt "$D/schematics/uploaded/frontier_d1/"
     cp reports/d1/keep.json "$D/"
+elif [[ "${FRONTIER_CART_PROBE:-}" == 1 ]]; then
+    cp build/libs/frontier-0.1.0-beta.1.jar build/cart-probe/*-devtest.jar "$D/mods/"
 else
     cp build/libs/frontier-0.1.0-beta.1{,-devtest}.jar "$D/mods/"
 fi
@@ -58,6 +60,14 @@ level-seed=314159
 spawn-protection=0
 END
 shasum -a 256 mods/frontier-*.jar > evidence.txt
+if [[ "${FRONTIER_CART_PROBE:-}" == 1 ]]; then
+    java -Dfrontier.cartProbe=true -Xms384m -Xmx2500m -XX:ActiveProcessorCount=3 \
+        @libraries/net/neoforged/neoforge/21.1.251/unix_args.txt nogui > cart.log 2>&1 || { tail -30 cart.log; exit 1; }
+    grep 'FarmII ' cart.log | tee -a evidence.txt
+    grep -q 'FarmII COMPLETE' cart.log
+    grep -q 'All dimensions are saved' cart.log
+    exit 0
+fi
 if [[ "${FRONTIER_WAVE6:-}" == 1 ]]; then
     for step in provision serve; do
         java -Dfrontier.wave6="$step" -Xms384m -Xmx2700m -XX:ActiveProcessorCount=3 \
