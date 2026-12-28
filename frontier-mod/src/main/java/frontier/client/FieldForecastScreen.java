@@ -63,8 +63,13 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
     }
     @Override public void tick() {
         if (minecraft.player==null || minecraft.player.containerMenu!=getMenu()) {minecraft.setScreen(null);return;}
-        if (!waiting) return;
         var result=getMenu().landPage();
+        if (!waiting) {
+            if (!failed && result!=seen) {
+                failed=true;message=tr("field_changed");buttons();
+            }
+            return;
+        }
         if (result==null || result==seen || !FIELD_FORECAST.name().equals(result.getString("Action"))) {
             if (++ticks<100) return;
             message=tr("timeout");failed=true;
@@ -77,6 +82,7 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
                 || result.getString("Forecast").isBlank()) {
             message=tr("field_changed");failed=true;
         } else {
+            seen=result;
             care=result.getCompound("FieldCare");
             message=Component.literal(result.getString("Forecast"));failed=false;
         }
@@ -85,12 +91,20 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
     private void button(int left,int top,int width,Component text,Runnable task,boolean active) {
         addRenderableWidget(Button.builder(text,b->task.run()).bounds(x+left,y+top,width,18).build()).active=active;
     }
+    private boolean canLocate() {
+        return !waiting && !failed && seen!=null && seen==getMenu().landPage()
+                && care.contains("Pos",Tag.TAG_LONG) && care.getLong("Pos")==pos.asLong()
+                && care.getString("Reason").isBlank() && care.contains("Outlet",Tag.TAG_LONG);
+    }
     private void buttons() {
         clearWidgets();
         button(7,6,49,tr("back"),this::onClose,true);
         button(245,6,60,tr("refresh"),()->request(choice),!waiting);
-        button(10,58,144,tr("field_cabbage"),()->request(0),!waiting && choice!=0);
-        button(158,58,144,tr("field_carrot"),()->request(1),!waiting && choice!=1);
+        button(10,58,82,tr("field_cabbage"),()->request(0),!waiting && choice!=0);
+        button(96,58,82,tr("field_carrot"),()->request(1),!waiting && choice!=1);
+        button(182,58,120,tr("field_map"),()->{
+            if (canLocate()) parent.showFieldOutlet(BlockPos.of(care.getLong("Outlet")));
+        },canLocate());
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
