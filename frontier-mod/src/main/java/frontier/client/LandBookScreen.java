@@ -186,6 +186,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             return;
         }
         btn(7,6,47,tr("back"),this::onClose).active=true;
+        if (view.getBoolean("Working"))
+            btn(55,6,44,tr("advance"),()->minecraft.setScreen(new AdvanceScreen(this)));
         btn(248,6,57,tr("refresh"),()->request(READ));
         String[] moves={"←","↑","↓","→","Y−","Y+"};
         int[][] delta={{-8,0,0},{0,0,-8},{0,0,8},{8,0,0},{0,-1,0},{0,1,0}};
@@ -196,7 +198,9 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (a==null) return;
         for (int i=0;i<4;i++) {
             int target=i;
-            var button=btn(164+35*i,29,34,tr("tab"+i),()->{tab=target;resetSelection();buttons();});
+            int left=switch (i) {case 0->164;case 1->199;case 2->239;default->274;};
+            int width=i==1?39:i==3?29:34;
+            var button=btn(left,29,width,tr("tab"+i),()->{tab=target;resetSelection();buttons();});
             if (tab==i || (i>0 && (!view.getBoolean("Working") || view.getInt("Area")==0))) button.active=false;
         }
         if (tab==0) {

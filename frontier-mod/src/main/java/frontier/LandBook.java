@@ -20,7 +20,8 @@ public final class LandBook {
     public static final UUID NONE=new UUID(0,0);
     public enum Action {
         READ, INSPECT, FOUND, SCAN, REVISE, QUOTE, START, PAUSE, RESUME, APPROVE, ABORT,
-        ROAD, STORE, RECONCILE, DEMOLISH, CANCEL, FINISH, PREVIEW, PLAN, BOOK, WITHDRAW, YARD, UPGRADE, WALLET
+        ROAD, STORE, RECONCILE, DEMOLISH, CANCEL, FINISH, PREVIEW, PLAN, BOOK, WITHDRAW, YARD, UPGRADE, WALLET,
+        ADVANCE_REVIEW, ADVANCE
     }
     private LandBook() {}
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */

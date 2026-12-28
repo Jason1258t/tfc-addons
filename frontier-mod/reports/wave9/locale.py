@@ -4,6 +4,9 @@ import json
 import re
 root = Path(__file__).resolve().parents[2] / "src/main"
 screen = (root / "java/frontier/client/LandBookScreen.java").read_text()
+advance = root / "java/frontier/client/AdvanceScreen.java"
+if advance.exists():
+    screen += advance.read_text()
 names = set(re.findall(r'(?:tr\(|act\(\d+,)"(\w+)"', screen))
 names.update(["open", "confirm"])
 for stem, count in (("cell", 17), ("use", 9), ("tab", 4)):

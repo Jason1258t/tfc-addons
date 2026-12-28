@@ -102,6 +102,7 @@ final class LandLedger {
         var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
         var land=Territory.get(c.level());
         return switch (q.action()) {
+            case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case READ -> "";
             case INSPECT -> {
                 require(land.inside(c.town().id(),a),"Точка за границей");

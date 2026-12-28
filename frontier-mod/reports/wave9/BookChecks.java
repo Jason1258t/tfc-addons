@@ -126,6 +126,24 @@ public final class BookChecks {
             received.putBoolean("Registered",true);
             check(LandBook.galleryToken(received).equals(LandBook.NONE),"already approved");
             System.out.println("PASS gallery eight unique locations and token, reject duplicate, incomplete, conflict, registered");
+            var hire=new SettlementRoster.Resident(UUID.randomUUID(),UUID.randomUUID(),SettlementRoster.Phase.HIRED,-1,50);
+            var offer=new AdvanceBook.Offer(hire.npc(),hire.vacancy(),50,-8,1200,64);
+            for (int n:new int[]{Integer.MIN_VALUE,-1,0,1,2,6,63,64,65,Integer.MAX_VALUE}) {
+                var request=new LandBook.Request(1,LandBook.Action.ADVANCE,a,a,b,hire.npc(),-8,n);
+                check(offer.matches(request,hire,1199)==(n>=1 && n<=64),"amount "+n);
+                check(!offer.matches(request,hire,1200),"expiry");
+                check(!offer.matches(request,null,1100),"missing worker");
+                check(!offer.matches(request,new SettlementRoster.Resident(hire.npc(),hire.vacancy(),hire.phase(),-1,51),1100),"rehire");
+                check(!offer.matches(request,new SettlementRoster.Resident(hire.npc(),UUID.randomUUID(),hire.phase(),-1,50),1100),"other job");
+                check(!offer.matches(request,new SettlementRoster.Resident(hire.npc(),hire.vacancy(),SettlementRoster.Phase.RETIRING,-1,50),1100),"retired");
+            }
+            for (var action:java.util.List.of(LandBook.Action.ADVANCE,LandBook.Action.ADVANCE_REVIEW))
+                for (long nonce:new long[]{-8,0,42}) for (UUID person:java.util.List.of(hire.npc(),UUID.randomUUID())) {
+                    var q=new LandBook.Request(1,action,a,a,b,person,nonce,2);
+                    check(offer.matches(q,hire,100)==(action==LandBook.Action.ADVANCE && nonce==-8
+                            && person.equals(hire.npc())),"unsigned or wrong employee");
+                }
+            System.out.println("PASS advance signature, hire, recipient, time and amount bounds");
             System.out.println("PASS land book "+LandBook.Action.values().length+" actions and "+cells.length+" cells");
         } finally { buf.release(); }
         oldWorld(Path.of(args[0]));
