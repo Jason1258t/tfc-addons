@@ -1,0 +1,275 @@
+package frontier;
+
+import frontier.FieldAccess.Plot;
+import static frontier.FieldGround.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.neoforged.neoforge.common.ItemAbilities;
+import net.minecraft.world.item.ItemStack;
+
+import net.minecraft.world.item.context.UseOnContext;
+
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+
+/** One standing instruction per farmer. Re-survey real terrain after each operation, including after reload. */
+@EventBusSubscriber(modid=Frontier.MOD_ID)
+public final class Earthworks extends SettlementData {
+    private final Map<UUID,Site> sites=new LinkedHashMap<>();
+    private boolean stepping;
+    private static Earthworks book(ServerLevel level) {
+        return get(level,"frontier_irrigation",Earthworks::new,(tag,lookup)->load(tag));
+    }
+
+    private static final class Site {
+        final Plot plot;
+        final BlockPos end,outlet;
+        final List<BlockPos> beds,area;
+        final int min,max;
+        FieldLedger.Job walk;
+        boolean ready;
+        String status="Осмотр";
+        Site(Plot p,BlockPos end,int min,int max,BlockPos outlet) {
+            plot=p;
+            this.end=end;
+            this.min=min;
+            this.max=max;
+            this.outlet=outlet;
+            beds=FarmPlan.rectangle(p.soil(),end);
+            if (min<0 || max>100 || min>max || outlet!=null && (outlet.getY()!=end.getY() || beds.contains(outlet)
+                    || beds.stream().noneMatch(b->b.distManhattan(outlet)<=4)))
+                throw new IllegalArgumentException("Нужны границы 0–100 и водозабор рядом с полем на той же высоте");
+            area=new ArrayList<>(beds);
+            if (outlet!=null) area.add(outlet);
+        }
+        void stop() {
+            if (walk!=null) walk.route.stop();
+            walk=null;
+        }
+        boolean occupied(ServerLevel l) {
+            var fields=FieldLedger.get(l);
+            return fields.quarantined() || fields.busy || fields.jobs.values().stream().anyMatch(j -> !j.plan.done()
+                    && (j.plot.farmer().equals(plot.farmer()) || j.plan.beds.stream().anyMatch(b->area.contains(b.plot.soil()))))
+                    || SowingJob.busy(l,plot.farmer()) || area.stream().anyMatch(p->SowingJob.reserved(l,p));
+        }
+        FieldAccess access(ServerPlayer actor) {
+            var l=actor.serverLevel();
+            FieldAccess a=null;
+            for (var p:area) {
+                a=FieldAccess.check(l,plot.at(p),actor);
+                if (a==null || !l.hasChunksAt(p.offset(-4,-2,-4),p.offset(4,2,4))
+                        || !l.mayInteract(actor,p.below()) || !l.isInWorldBounds(p.below(2))
+                        || !l.isInWorldBounds(p.above(2))
+                        || !CourierAccess.permitted(l,actor,new BlockPos[]{p.below(),p,p.above()}))
+                    throw new IllegalArgumentException("Нет доступа к участку "+p.toShortString());
+            }
+            return a;
+        }
+        boolean approach(ServerLevel l,FieldAccess a,BlockPos p) {
+            if (walk==null || !walk.plot.soil().equals(p)) {
+                stop();
+                walk=new FieldLedger.Job(plot.at(p));
+            }
+            if (walk.route.approach(l,walk,a.npc(),p)) return true;
+            status=walk.status;
+            return false;
+        }
+        void advance(ServerPlayer owner) {
+            var l=owner.serverLevel();
+            var a=access(owner);
+            var chest=a.chest();
+            var s=survey(l,chest,beds,min,max,outlet);
+            status=s.summary();
+            var plan=s.plan();
+            for (var p:beds) {
+                if (!l.isEmptyBlock(p.above())) {
+                    if (approach(l,a,p) && !l.destroyBlock(p.above(),true,a.npc()))
+                        throw new IllegalStateException("Невозможно снять землю");
+                    return;
+                }
+                if (l.isEmptyBlock(p)) {
+                    if (approach(l,a,p)) replace(l,a,p,WaterPlan.Layer.SOIL);
+                    return;
+                }
+            }
+            if (plan.water() || outlet!=null && fresh(l,outlet) && l.isEmptyBlock(outlet.above()) && lid(chest)>=0) {
+                if (!approach(l,a,outlet)) return;
+                var target=plan.water()?outlet:outlet.above();
+                if (!l.getEntities(null,new AABB(target)).isEmpty()) throw new IllegalStateException("Водозабор занят");
+                if (plan.water()) {
+                    useTool(l,a,outlet.below(),channel(chest));
+                    if (!kind(l.getBlockState(outlet),"rock/aqueduct")) throw new IllegalStateException("Проверьте канал");
+                } else {
+                    int cover=lid(chest);
+                    if (!l.setBlockAndUpdate(target,material(chest.getItem(cover))))
+                        throw new IllegalStateException("Закройте водозабор плитой");
+                    chest.removeItem(cover,1);
+                    chest.setChanged();
+                }
+                return;
+            }
+            for (int i=0;i<beds.size();i++) {
+                var wanted=plan.layers().get(i);
+                if (wanted==s.cells().get(i).current()) continue;
+                var p=beds.get(i);
+                if (approach(l,a,p)) replace(l,a,p.below(),wanted);
+                return;
+            }
+            for (var p:beds) if (!kind(l.getBlockState(p),"farmland")) {
+                int tool=slot(chest,stack -> !stack.isEmpty() && stack.canPerformAction(ItemAbilities.HOE_TILL));
+                if (tool<0) throw new IllegalStateException("Нужна мотыга");
+                if (!approach(l,a,p)) return;
+                useTool(l,a,p,tool);
+                if (!kind(l.getBlockState(p),"farmland")) throw new IllegalStateException("Проверьте мотыгу и почву");
+                return;
+            }
+            stop();
+            ready=true;
+            status="Готово · "+s.summary();
+        }
+
+        private void useTool(ServerLevel l,FieldAccess a,BlockPos p,int tool) {
+            var chest=a.chest();
+            var actor=FieldWork.adapter(l,a,plot.at(p));
+            if (actor==null) throw new IllegalStateException("Нет доступа для вспашки");
+            actor.setItemInHand(InteractionHand.MAIN_HAND,chest.removeItem(tool,1));
+            try {
+                var hit=new BlockHitResult(Vec3.atCenterOf(p).add(0,.5,0),Direction.UP,p,false);
+                actor.getMainHandItem().useOn(new UseOnContext(actor,InteractionHand.MAIN_HAND,hit));
+            } finally {
+                chest.setItem(tool,actor.getMainHandItem());
+                actor.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+                chest.setChanged();
+            }
+        }
+
+        private void replace(ServerLevel l,FieldAccess a,BlockPos p,WaterPlan.Layer wanted) {
+            var chest=a.chest();
+            int i=slot(chest,stack -> supply(material(stack)) && layer(material(stack))==wanted);
+            if (i<0) throw new IllegalStateException("Закончился грунт");
+            var old=l.getBlockState(p);
+            if (old.isAir() && !l.getEntities(null,new AABB(p)).isEmpty())
+                throw new IllegalStateException("Место отсыпки занято");
+            if (!l.setBlockAndUpdate(p,material(chest.getItem(i)))) throw new IllegalStateException("Замена невозможна");
+            chest.removeItem(i,1);
+            chest.setChanged();
+            if (!old.isAir()) net.minecraft.world.level.block.Block.dropResources(old,l,p);
+        }
+    }
+
+    public static String plan(ServerPlayer owner,BlockPos core,UUID farmer,BlockPos first,BlockPos end,
+                              int min,int max,BlockPos outlet,boolean apply) {
+        var l=owner.serverLevel();
+        var data=book(l);
+        data.mutable();
+        var t=SettlementService.context(owner,core,true).town();
+        var person=t.independent(farmer);
+        if (person==null || !t.owner().equals(owner.getUUID())) throw new IllegalArgumentException("Нужен свой фермер");
+        var p=new Plot(UUID.randomUUID(),t.id(),t.owner(),farmer,core.immutable(),BlockPos.of(person.work()),first.immutable(),false);
+        var site=new Site(p,end.immutable(),min,max,outlet==null?null:outlet.immutable());
+        var a=site.access(owner);
+        if (data.stepping || site.occupied(l) || data.sites.size()>=1024 && !data.sites.containsKey(farmer)
+                || data.sites.values().stream().anyMatch(s->!s.plot.farmer().equals(farmer) && !Collections.disjoint(s.area,site.area)))
+            throw new IllegalArgumentException("Участок или фермер заняты");
+        var s=survey(l,a.chest(),site.beds,min,max,outlet);
+        if (apply) {
+            var old=data.sites.put(farmer,site);
+            if (old!=null) old.stop();
+            data.changed();
+        }
+        return s.summary();
+    }
+
+    public static String status(ServerPlayer owner,BlockPos core,UUID farmer,boolean cancel) {
+        var data=book(owner.serverLevel());
+        data.mutable();
+        var site=data.sites.get(farmer);
+        if (data.stepping || site==null || !site.plot.owner().equals(owner.getUUID()) || !site.plot.core().equals(core))
+            throw new IllegalArgumentException("Нет такого поручения");
+        if (cancel) {
+            data.sites.remove(farmer);
+            site.stop();
+            data.changed();
+            return "Обслуживание прекращено";
+        }
+        return site.min+"–"+site.max+"% · "+site.status;
+    }
+
+    static boolean blocks(ServerLevel l,UUID farmer,java.util.function.Predicate<BlockPos> inArea) {
+        var data=book(l);
+        return data.quarantined() || data.sites.values().stream().anyMatch(s->
+                !s.ready && s.plot.farmer().equals(farmer) || (!s.ready || !s.plot.farmer().equals(farmer))
+                        && s.area.stream().anyMatch(inArea));
+    }
+
+    @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel l) || l.getGameTime()%20!=0) return;
+        var data=book(l);
+        if (data.quarantined() || data.stepping || data.sites.isEmpty()) return;
+        int n=data.sites.size();
+        var s=data.sites.values().stream().skip(Math.floorMod(l.getGameTime()/20,n)).findFirst().orElseThrow();
+        if (s.ready && Math.floorMod(l.getGameTime()/20/n,60)!=0) return;
+        var owner=l.players().stream().filter(o->s.plot.owner().equals(o.getUUID())).findFirst().orElse(null);
+        if (owner==null || s.occupied(l)) { s.stop(); return; }
+        boolean before=s.ready;
+        data.stepping=true;
+        try {
+            s.ready=false;
+            s.advance(owner);
+        } catch (RuntimeException | LinkageError ex) {
+            s.stop();
+            s.ready=before;
+            s.status=ex.getMessage();
+        } finally {
+            if (s.ready!=before) data.changed();
+            data.stepping=false;
+        }
+    }
+
+    @Override CompoundTag encode(CompoundTag root) {
+        var rows=new ListTag();
+        for (var site:sites.values()) {
+            var p=site.plot;
+            var r=new CompoundTag();
+            r.putUUID("Order",p.order()); r.putUUID("Farmer",p.farmer());
+            r.putUUID("Owner",p.owner()); r.putUUID("Town",p.town());
+            r.putLong("Core",p.core().asLong()); r.putLong("Work",p.work().asLong());
+            r.putLong("First",p.soil().asLong()); r.putLong("End",site.end.asLong());
+            if (site.outlet!=null) r.putLong("Outlet",site.outlet.asLong());
+            r.putInt("Min",site.min); r.putInt("Max",site.max); r.putBoolean("Ready",site.ready);
+            rows.add(r);
+        }
+        root.put("Sites",rows);
+        return root;
+    }
+
+    static Earthworks load(CompoundTag root) {
+        var data=new Earthworks();
+        try {
+            header(root);
+            for (var entry:rows(root,"Sites",1024)) {
+                var r=(CompoundTag)entry;
+                var p=new Plot(r.getUUID("Order"),r.getUUID("Town"),r.getUUID("Owner"),r.getUUID("Farmer"),
+                        BlockPos.of(number(r,"Core")),BlockPos.of(number(r,"Work")),BlockPos.of(number(r,"First")),false);
+                if (!r.contains("Min",3) || !r.contains("Max",3) || !r.contains("Ready",1))
+                    throw new IllegalArgumentException("Missing bounds");
+                var s=new Site(p,BlockPos.of(number(r,"End")),r.getInt("Min"),r.getInt("Max"),
+                        r.contains("Outlet")?BlockPos.of(number(r,"Outlet")):null);
+                s.ready=r.getBoolean("Ready");
+                if (data.sites.values().stream().anyMatch(o -> !Collections.disjoint(o.area,s.area))
+                        || data.sites.putIfAbsent(p.farmer(),s)!=null) throw new IllegalArgumentException("Duplicate site");
+            }
+        } catch (RuntimeException bad) { data.quarantine(root,bad); }
+        return data;
+    }
+}

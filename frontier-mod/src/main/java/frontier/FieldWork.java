@@ -79,6 +79,7 @@ public final class FieldWork {
         if (a == null || book.busy) throw new IllegalArgumentException("Нет доступа к хозяйству или участку");
         var old = book.jobs.get(farmer);
         if (old != null && old.plan.same(p, soils, cycles)) return old.plan.view();
+        if (Earthworks.blocks(level,farmer,soils::contains)) throw new IllegalStateException("Поле занято мелиорацией");
         if (SowingJob.busy(level, farmer) || soils.stream().anyMatch(pos -> SowingJob.reserved(level, pos)))
             throw new IllegalStateException("Фермер или участок заняты сеялкой");
         var data = a.chest().getPersistentData();
@@ -206,7 +207,7 @@ public final class FieldWork {
         j.status = "HELD";
     }
 
-    private static FakePlayer adapter(ServerLevel level, FieldAccess a, Plot p) {
+    static FakePlayer adapter(ServerLevel level, FieldAccess a, Plot p) {
         UUID id = UUID.nameUUIDFromBytes(("frontier:field/" + p.farmer()).getBytes(StandardCharsets.UTF_8));
         var player = new FakePlayer(level, new GameProfile(id, "FrontierField"));
         player.setPos(a.npc().position());

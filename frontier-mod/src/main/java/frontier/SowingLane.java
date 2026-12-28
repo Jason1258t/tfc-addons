@@ -43,7 +43,7 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
 
     boolean free(ServerLevel level) {
         var ledger=FieldLedger.get(level);
-        return !ledger.quarantined() && ledger.jobs.values().stream().noneMatch(j -> !j.plan.done()
+        return !Earthworks.blocks(level,farmer,this::covers) && !ledger.quarantined() && ledger.jobs.values().stream().noneMatch(j -> !j.plan.done()
                 && (farmer.equals(j.plot.farmer()) || j.plan.beds.stream().anyMatch(b -> covers(b.plot.soil()))));
     }
 

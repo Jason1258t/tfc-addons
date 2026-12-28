@@ -19,6 +19,16 @@ public final class FieldCommand {
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var farmer = Commands.argument("farmer", UuidArgument.uuid());
         farmer.then(Commands.literal("status").executes(c -> run(c, "status")));
+        for (var mode : new String[]{"inspect", "stop"})
+            farmer.then(Commands.literal(mode).executes(c -> irrigation(c, mode, false)));
+        for (var mode : new String[]{"preview", "prepare"}) {
+            var max = Commands.argument("max", IntegerArgumentType.integer(0,100))
+                    .executes(c -> irrigation(c, mode, false))
+                    .then(Commands.argument("outlet", BlockPosArgument.blockPos()).executes(c -> irrigation(c, mode, true)));
+            farmer.then(Commands.literal(mode).then(Commands.argument("soil", BlockPosArgument.blockPos())
+                    .then(Commands.argument("end", BlockPosArgument.blockPos())
+                    .then(Commands.argument("min", IntegerArgumentType.integer(0,100)).then(max)))));
+        }
         for (var mode : new String[]{"assign", "market"})
             farmer.then(Commands.literal(mode).then(Commands.argument("soil", BlockPosArgument.blockPos())
                     .then(Commands.argument("order", UuidArgument.uuid()).executes(c -> run(c, mode)))));
@@ -30,6 +40,27 @@ public final class FieldCommand {
         }
         event.getDispatcher().register(Commands.literal("frontier-field")
                 .then(Commands.argument("core", BlockPosArgument.blockPos()).then(farmer)));
+    }
+
+    private static int irrigation(CommandContext<CommandSourceStack> c, String mode, boolean water) throws CommandSyntaxException {
+        var source = c.getSource();
+        var owner = source.getPlayerOrException();
+        var core = BlockPosArgument.getBlockPos(c,"core");
+        var farmer = UuidArgument.getUuid(c,"farmer");
+        try {
+            var text = switch (mode) {
+                case "inspect","stop" -> Earthworks.status(owner,core,farmer,mode.equals("stop"));
+                default -> Earthworks.plan(owner,core,farmer,BlockPosArgument.getBlockPos(c,"soil"),
+                        BlockPosArgument.getBlockPos(c,"end"),IntegerArgumentType.getInteger(c,"min"),
+                        IntegerArgumentType.getInteger(c,"max"),water?BlockPosArgument.getBlockPos(c,"outlet"):null,
+                        mode.equals("prepare"));
+            };
+            source.sendSuccess(() -> Component.literal(text),false);
+            return 1;
+        } catch (IllegalArgumentException | IllegalStateException denied) {
+            source.sendFailure(Component.literal("Поле недоступно. "+denied.getMessage()));
+            return 0;
+        }
     }
 
     private static int run(CommandContext<CommandSourceStack> c, String mode) throws CommandSyntaxException {

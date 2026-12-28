@@ -1,0 +1,134 @@
+package frontier;
+
+import frontier.WaterPlan.Layer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Only bare soil and an explicitly authorised, contained outlet. Never dig through stone to reach a target. */
+final class FieldGround {
+    private static final TagKey<Block> CLAY = tag("increases_soil_hydration"), DRAIN = tag("decreases_soil_hydration");
+    private static TagKey<Block> tag(String name) {
+        return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("tfc", name));
+    }
+    static Layer layer(BlockState b) {
+        return b.is(CLAY) ? Layer.CLAY : b.is(DRAIN) ? Layer.DRAIN : Layer.SOIL;
+    }
+    static boolean kind(BlockState b, String path) {
+        var id = BuiltInRegistries.BLOCK.getKey(b.getBlock());
+        return id.getNamespace().equals("tfc") && id.getPath().startsWith(path+"/");
+    }
+    static boolean dirt(BlockState b) { return kind(b,"dirt"); }
+    static boolean terrain(BlockState b) {
+        return dirt(b) || kind(b,"grass") || b.is(Blocks.DIRT) || b.is(Blocks.CLAY)
+                || b.is(Blocks.GRAVEL) || b.is(Blocks.SAND) || b.is(Blocks.RED_SAND)
+                || kind(b,"sand") || kind(b,"rock/gravel") || kind(b,"clay");
+    }
+    static BlockState material(ItemStack s) {
+        if (s.isEmpty() || !(s.getItem() instanceof BlockItem item) || !s.getComponentsPatch().isEmpty())
+            return Blocks.AIR.defaultBlockState();
+        return item.getBlock().defaultBlockState();
+    }
+    static boolean supply(BlockState b) {
+        return terrain(b) && (layer(b)!=Layer.SOIL || dirt(b));
+    }
+    static int slot(Container chest, Predicate<ItemStack> accepts) {
+        for (int i=2;i<chest.getContainerSize();i++) if (accepts.test(chest.getItem(i))) return i;
+        return -1;
+    }
+    private static final TagKey<Fluid> FRESH=TagKey.create(Registries.FLUID,ResourceLocation.parse("tfc:hydrating"));
+    static boolean fresh(ServerLevel level,BlockPos pos) {
+        var fluid=level.getFluidState(pos);
+        return fluid.is(FRESH) && fluid.isSource();
+    }
+    static boolean feed(ServerLevel level,BlockPos pos) {
+        int adjacent=0;
+        boolean water=false;
+        for (var d:Direction.Plane.HORIZONTAL) {
+            var next=pos.relative(d);
+            if (!kind(level.getBlockState(next),"rock/aqueduct")) continue;
+            adjacent++;
+            water|=fresh(level,next) || fresh(level,next.relative(d));
+        }
+        return adjacent==1 && water;
+    }
+    static int channel(Container chest) {
+        return slot(chest,s -> kind(material(s),"rock/aqueduct"));
+    }
+    static int lid(Container chest) {
+        return slot(chest,s -> material(s).getBlock() instanceof SlabBlock && !material(s).hasBlockEntity());
+    }
+    static boolean solid(ServerLevel l, BlockPos p) {
+        var s=l.getBlockState(p);
+        return s.getFluidState().isEmpty() && !s.hasBlockEntity() && s.isCollisionShapeFullBlock(l,p);
+    }
+
+    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int actual, int cut, int fill) {
+        String summary() {
+            return String.format(java.util.Locale.ROOT,
+                    "%.2f → %.2f%% · снять %d, досыпать %d, заменить %d · продлить акведук %s",
+                    (double)actual/cells.size(),plan.mean(),cut,fill,plan.edits()-(plan.water()?2:0),plan.water()?"да":"нет");
+        }
+    }
+
+    static Survey survey(ServerLevel l, Container chest, List<BlockPos> beds, int low, int high, BlockPos outlet) {
+        var cells=new ArrayList<WaterPlan.Cell>();
+        int[] stock=new int[3];
+        for (int i=2;i<chest.getContainerSize();i++) {
+            var stack=chest.getItem(i);
+            var b=material(stack);
+            if (supply(b)) stock[layer(b).ordinal()]+=stack.getCount();
+        }
+        int cut=0,fill=0,actual=0;
+        try {
+            var type=Class.forName("net.dries007.tfc.common.blocks.soil.FarmlandBlock");
+            var instant=type.getMethod("getInstantHydration",Level.class,BlockPos.class);
+            var rain=type.getMethod("getInstantRainHydration",Level.class,BlockPos.class);
+            var wet=type.getMethod("isSourceBlockPresent",Level.class,BlockPos.class);
+            for (var p:beds) {
+                var top=l.getBlockState(p);
+                var above=l.getBlockState(p.above());
+                var sub=l.getBlockState(p.below());
+                boolean farm=type.isInstance(top.getBlock());
+                if (!(top.isAir() || dirt(top) || kind(top,"grass") || farm)
+                        || (!above.isAir() && (farm || top.isAir() || !dirt(above)))
+                        || !l.isEmptyBlock(p.above(2)) || !solid(l,p.below()))
+                    throw new IllegalArgumentException("Занята грядка или нет опоры "+p.toShortString());
+                if (!above.isAir()) cut++;
+                if (top.isAir()) fill++;
+                boolean reach=outlet!=null && Math.max(Math.abs(outlet.getX()-p.getX()),Math.abs(outlet.getZ()-p.getZ()))<=4;
+                int r=(int)rain.invoke(null,l,p);
+                boolean w=(boolean)wet.invoke(null,l,p);
+                int h=(int)instant.invoke(null,l,p);
+                if (layer(sub).moisture(r,w)!=h) throw new IllegalStateException("Изменилась модель TFC");
+                actual+=h;
+                cells.add(new WaterPlan.Cell(r,layer(sub),w,reach,terrain(sub) && solid(l,p.below(2))));
+            }
+        } catch (ReflectiveOperationException | LinkageError failure) {
+            throw new IllegalStateException("Недоступен расчёт влажности TFC",failure);
+        }
+        if ((stock[Layer.SOIL.ordinal()]-=fill)<0) throw new IllegalStateException("Для выравнивания нужна земля TFC");
+        boolean place=outlet!=null && l.isEmptyBlock(outlet) && l.isEmptyBlock(outlet.above())
+                && solid(l,outlet.below()) && channel(chest)>=0 && feed(l,outlet);
+        var plan=WaterPlan.solve(cells,low,high,stock,place);
+        if (plan==null) throw new IllegalStateException("Средняя "+(double)actual/cells.size()
+                +"% вне диапазона. Проверьте подслой, запасы и подвод воды");
+        return new Survey(cells,plan,actual,cut,fill);
+    }
+}
