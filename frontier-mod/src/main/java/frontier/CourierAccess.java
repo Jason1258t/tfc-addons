@@ -84,6 +84,18 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
     }
 
     static CourierAccess resolve(ServerLevel level, ServerPlayer actor, BlockPos core, UUID worker, BlockPos dest) {
+        return resolve(level,actor,core,worker,dest,false);
+    }
+
+    static CourierAccess returning(ServerLevel level, ServerPlayer actor, CourierOrder o) {
+        if (!o.canReturnDirectly()) return null;
+        var b=o.b;
+        var a=resolve(level,actor,b.core(),b.worker(),b.receiver(),true);
+        return a!=null && a.binding.equals(b) && o.confirmed(new CourierOrder.Port(a.source),null) ? a : null;
+    }
+
+    private static CourierAccess resolve(ServerLevel level, ServerPlayer actor, BlockPos core, UUID worker,
+                                         BlockPos dest, boolean sourceOnly) {
         if (actor == null || actor.level() != level || !actor.isAlive() || actor.isSpectator() || !actor.mayBuild()
                 || actor.distanceToSqr(Vec3.atCenterOf(core)) > 4096) return null;
         var roster = SettlementRoster.get(level);
@@ -97,7 +109,8 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
         if (!found.ok() || found.handle() == null || !EasyNpcBridge.owned(id, level, found.handle())
                 || !(EasyNpcBridge.entity(found.handle()) instanceof Mob mob) || !mob.isAlive()
                 || mob.isRemoved() || level.getEntity(worker) != mob || mob.isPassenger()) return null;
-        BlockPos[] positions = {core, b.source, dest, mob.blockPosition()};
+        BlockPos[] positions = sourceOnly ? new BlockPos[]{core,b.source,mob.blockPosition()}
+                : new BlockPos[]{core,b.source,dest,mob.blockPosition()};
         for (var pos : positions)
             if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                     || level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null
@@ -108,6 +121,11 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
         ChestBlockEntity source,receiver;
         try {
             source=endpoint(level,actor,b,b.source);
+            if (sourceOnly) {
+                if (b.form!=Form.MUNICIPAL || source==null || PrivateEmployment.marked(source)) return null;
+                if (WarehouseSupply.at(level,b.source)==null) TerritoryGuard.storage(actor,b.town,b.source,false);
+                return new CourierAccess(b,mob,source,null);
+            }
             receiver=endpoint(level,actor,b,dest);
         } catch (IllegalStateException|IllegalArgumentException denied) { return null; }
         if (source == null || receiver == null || source == receiver || PrivateEmployment.marked(receiver)

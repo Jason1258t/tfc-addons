@@ -252,14 +252,15 @@ public final class CourierJob extends SettlementData {
         }
         var b = o.b;
         var owner = level.players().stream().filter(p -> b.owner().equals(p.getUUID())).findFirst().orElse(null);
-        var access = CourierAccess.resolve(level, owner, b.core(), b.worker(), b.receiver());
+        var access = CourierAccess.returning(level,owner,o);
+        if (access==null) access=CourierAccess.resolve(level, owner, b.core(), b.worker(), b.receiver());
         if (access == null || !access.binding().equals(b)) {
             o.walk.stop();
             o.reason = "Проверьте владельца, наём, загрузку и доступ к складам";
             return;
         }
         var source = new Port(access.source());
-        var receiver = new Port(access.receiver());
+        var receiver = access.receiver()==null ? null : new Port(access.receiver());
         if (!o.confirmed(source, receiver)) {
             o.walk.stop();
             o.reason = "Изменилась метка склада, нужна сверка";

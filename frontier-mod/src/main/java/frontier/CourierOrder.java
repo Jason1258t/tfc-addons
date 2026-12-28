@@ -52,6 +52,13 @@ final class CourierOrder {
     }
 
     private final Witness from = new Witness(), to = new Witness();
+    // This witness exists only between a verified physical pickup and the first write.
+    // It is deliberately lost on reload: the receiver's file may then be ahead of the order.
+    private WeakReference<Container> pickupSource;
+    boolean canReturnDirectly() {
+        return phase==Phase.RETURNING && freight==null && purchase==null && !cargo.isEmpty()
+                && b.form()==SettlementResidency.Form.MUNICIPAL && pickupSource!=null && pickupSource.get()!=null;
+    }
     boolean sameChests(Port source, Port receiver) {
         return from.matches(source) && to.matches(receiver);
     }
@@ -114,6 +121,8 @@ final class CourierOrder {
     }
 
     boolean confirmed(Port source, Port receiver) {
+        if (receiver==null) return canReturnDirectly() && pickupSource.get()==source.items
+                && source.matches(id,"Taken") && from.matches(source);
         return source.matches(id, phase == Phase.RESERVED ? "Reserved" : "Taken") && receiver.matches(id, "Open")
                 && sameChests(source, receiver);
     }
@@ -278,6 +287,7 @@ final class CourierOrder {
             source.mark(id, "Taken");
             packedDate = CourierFood.date(reserved);
             reserved = null;
+            pickupSource=new WeakReference<>(source.items);
             phase = Phase.CARRYING;
         } else {
             boolean back = phase == Phase.RETURNING;
@@ -291,6 +301,7 @@ final class CourierOrder {
             ItemStack merged = cargo.copyWithCount(total);
             Tag expected = merged.save(lookup);
             phase = Phase.HELD;
+            pickupSource=null;
             reason = "Требуется сверка приёмки";
             try {
                 dest.items.setItem(slot, merged);

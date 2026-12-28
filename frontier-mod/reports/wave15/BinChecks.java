@@ -125,6 +125,18 @@ public final class BinChecks {
         f.visit(DEST); f.reload();
         test(!f.book.occupied(WORK) && !f.book.occupied(DEST));
         test(f.book.inbound(TOWN,OWNER,DEST).phase()==CourierJob.Phase.DONE);
+        var lost=new Scene();
+        lost.reserve(); lost.visit(WORK);
+        test(!lost.o().confirmed(lost.source,null));
+        lost.book.cancelOwned(OWNER,ORDER);
+        test(lost.o().confirmed(lost.source,null));
+        var copied=read(WORK,save(lost.source));
+        test(!lost.o().confirmed(copied,null));
+        var restarted=CourierJob.load(lost.image(),lookup).owned(OWNER,ORDER);
+        test(!restarted.confirmed(lost.source,null));
+        lost.book.visit(lost.o(),lost.source,null,WORK);
+        lost.counts(6,0,0);
+        test(!lost.o().canReturnDirectly() && lost.o().phase()==CourierJob.Phase.CANCELLED);
         var restricted=new SimpleContainer(18) {
             @Override public boolean canPlaceItem(int slot,ItemStack stack) {return slot==17;}
         };
