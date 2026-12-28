@@ -3,6 +3,7 @@ package frontier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -59,6 +60,44 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
     @Override public CompoundTag cargo() { return cargo.copy(); }
 
     boolean pending() { return phase!=Phase.DONE; }
+
+    record ClaimRow(Receipt original,Receipt replacement) {}
+
+    private boolean open(Receipt r) {
+        return r.spoiled() && r.replacementFor()==null && !r.refunded();
+    }
+
+    private boolean replaced(Receipt r) {
+        return r.replacementFor()!=null && !r.spoiled()
+                && !(r==receipts.getLast() && (phase==Phase.WALKING || phase==Phase.PAYING));
+    }
+
+    /** One validated replacement per original. Count in one pass, without allocating per tick. */
+    public boolean outstanding() {
+        int count=0;
+        for (var r:receipts) {
+            if (open(r)) count++;
+            else if (replaced(r)) count--;
+        }
+        return count>0;
+    }
+
+    List<ClaimRow> claims() {
+        if (receipts.isEmpty()) return List.of();
+        var due=new LinkedHashMap<UUID,ClaimRow>();
+        for (var r:receipts) {
+            if (open(r)) due.put(r.id(),new ClaimRow(r,null));
+            else if (replaced(r)) due.remove(r.replacementFor());
+            else if (r.replacementFor()!=null) due.computeIfPresent(r.replacementFor(),
+                    (id,prior)->new ClaimRow(prior.original(),r));
+        }
+        return List.copyOf(due.values());
+    }
+
+    void requireDismissal() {
+        if (pending()) throw new IllegalArgumentException("Сначала завершите обед и верните миску.");
+        if (outstanding()) throw new IllegalArgumentException("До увольнения выдайте замену или верните работнику деньги за обед.");
+    }
 
     long gross() {
         long total=0;

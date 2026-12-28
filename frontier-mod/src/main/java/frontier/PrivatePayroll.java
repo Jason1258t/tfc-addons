@@ -39,6 +39,7 @@ final class PrivatePayroll {
         Account transition(State next) {
             if (state==State.CLOSED || next.ordinal()!=state.ordinal()+1)
                 throw new IllegalStateException("invalid contract transition");
+            if (next==State.RETIRING) lunches.requireDismissal();
             return new Account(person,next,last,worked,paid,owed,lunches);
         }
         // Never bill a gap in observations, even after a game clock jump.

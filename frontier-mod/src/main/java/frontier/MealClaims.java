@@ -5,6 +5,7 @@ import frontier.LunchLedger.Receipt;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -53,12 +54,9 @@ final class MealClaims {
     private static List<Claim> claims(ServerPlayer owner,UUID town,UUID worker,boolean keeper,LunchLedger book) {
         var result=new ArrayList<Claim>();
         var level=owner.serverLevel();
-        for (var r:book.receipts()) {
-            if (!r.spoiled() || r.refunded() || r.replacementFor()!=null) continue;
-            var other=book.replacement(r.id());
-            boolean waiting=other!=null && other==book.receipts().getLast()
-                    && (book.phase()==LunchLedger.Phase.WALKING || book.phase()==LunchLedger.Phase.PAYING);
-            if (other!=null && !other.spoiled() && !waiting) continue;
+        for (var row:book.claims()) {
+            var r=row.original();
+            var other=row.replacement();
             var b=KitchenJob.completed(level,r.meal());
             if (!b.owner().equals(owner.getUUID()) || !b.town().equals(town) || r.reserved()!=(b.reservation()!=null)
                     || r.reserved() && !Supper.matchesWorker(owner,r.meal(),worker,r.id(),keeper))
@@ -67,6 +65,26 @@ final class MealClaims {
                     other==null && b.local()));
         }
         return List.copyOf(result);
+    }
+
+    static void requireCookDismissal(ServerLevel level,SettlementRoster.Town town,UUID cook) {
+        Predicate<UUID> served=meal->{
+            var b=KitchenJob.ownedBinding(level,town.owner(),meal);
+            if (!town.id().equals(b.town())) throw new IllegalStateException("Сверьте поселение и билет повара");
+            return cook.equals(b.cook());
+        };
+        var pay=SettlementPayroll.get(level);
+        for (var r:town.residents()) if (r.phase()==SettlementRoster.Phase.HIRED)
+            requireCookDismissal(pay.wallet(r.npc()).lunches(),served);
+        for (var a:town.privateAccounts.values()) if (a.state()==PrivatePayroll.State.ACTIVE)
+            requireCookDismissal(a.lunches(),served);
+    }
+
+    static void requireCookDismissal(LunchLedger book,Predicate<UUID> served) {
+        if (book.pending() && served.test(book.receipts().getLast().meal()))
+            throw new IllegalArgumentException("Сначала дождитесь возврата миски этому повару.");
+        for (var row:book.claims()) if (served.test(row.original().meal()))
+            throw new IllegalArgumentException("До увольнения повара рассчитайтесь с работником за испорченный обед.");
     }
 
     static boolean pending(Claim claim,ServerLevel level) {
