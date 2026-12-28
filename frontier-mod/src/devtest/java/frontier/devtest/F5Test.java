@@ -25,7 +25,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class F5Test {
     private static final UUID ORDER=new UUID(7,5);
-    private static final BlockPos FIRST=SupplyTest.BASE.offset(21,-1,4);
+    private static final BlockPos FIRST=SupplyTest.TARGET.offset(3,-1,-3);
     private static final Direction SOUTH=Direction.SOUTH;
     private static int ticks=-1;
     private static String outcome="FRONTIER F5 not started";
@@ -56,7 +56,8 @@ public final class F5Test {
     private static void setup(ServerLevel l) throws Exception {
         SupplyTest.level=l;
         SupplyTest.start();
-        // The shared fixture includes a real warehouse at (1625,200,1607). Keep it intact.
+        // The two safety margins and planting strip span x=1626..1630 on the east edge of the platform.
+        // Leave the warehouse at x=1625 and the legacy control pavilion at x=1620..1622 intact.
         for (var p:BlockPos.betweenClosed(FIRST.offset(-2,1,-3),FIRST.offset(2,1,7)))
             check(l.isEmptyBlock(p),"fixture overlaps "+p+" "+l.getBlockState(p));
         StandCalendar.set(l,3000);
