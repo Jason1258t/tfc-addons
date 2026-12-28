@@ -313,6 +313,7 @@ public final class SettlementService {
         var r=c.town.resident(npc);
         if (r==null) throw new IllegalArgumentException("unknown resident");
         if (SettlementPayroll.get(c.level).held(c.town.core())) throw new IllegalStateException("payroll held");
+        if (MunicipalLunch.pending(c.level,npc)) throw new IllegalStateException("Сначала завершите обед");
         if (LandDevelopment.pending(c.level,npc)) throw new IllegalStateException("Землемер ещё выполняет заказ");
         if (c.town.vacancy(r.vacancy()).role().equals("cook") && KitchenJob.pending(c.level,npc))
             throw new IllegalStateException("Сначала завершите заказ на кухне.");
