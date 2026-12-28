@@ -1,0 +1,12 @@
+План B-1/I/0 7694c4f2c9728dc86a028c1f6701778d973f4078d997259e4de01b95cd8af713
+minecraft:cyan_wool                        нужно    3   есть    3
+minecraft:white_wool                       нужно    2   есть    2
+tfc:rock/cobble/andesite                   нужно   34   есть   34
+tfc:wood/chest/maple                       нужно    2   есть    2
+tfc:wood/door/maple                        нужно    2   есть    2
+tfc:wood/log/maple                         нужно   44   есть   44
+tfc:wood/planks/maple                      нужно   52   есть   52
+tfc:wood/planks/maple_stairs               нужно   28   есть   28
+Не хватает {}
+Начало относительно якоря (0, 0, -6) клеток 169 файл build/d1/keep/7694c4f2c9728dc86a028c1f6701778d973f4078d997259e4de01b95cd8af713.nbt
+SHA-256 NBT b9c65d767da1277f9d76694d2b592a59d6e6b7bef27345a71abf806490e078ad
