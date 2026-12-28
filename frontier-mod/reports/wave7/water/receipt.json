@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "chain": "frontier-water",
+  "main": {
+    "file": "frontier-0.1.0-beta.1-d500f12b.jar",
+    "sha256": "d500f12b9fcf7a4349fd454fc49ba0051a766791ba97121c6c8bd8946922270a"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-0b6c77c3.jar",
+    "sha256": "0b6c77c3cb3eefe41a45b046dd4f7956dfe4de2dddfad904b2c15e02c174e3a3"
+  },
+  "git": {
+    "commit": "6fba98eb0f297cea81eb2d4f67b3b703f367435e",
+    "dirty": 0
+  },
+  "judgedAt": "2026-12-28T14:33:05.806Z",
+  "step": {
+    "step": "water",
+    "kind": "server",
+    "job": "20261228-095802-a881",
+    "checks": [
+      "✓ SHA256 frontier-0.1.0-beta.1-d500f12b.jar на стенде совпал",
+      "✓ SHA256 frontier-0.1.0-beta.1-devtest-0b6c77c3.jar на стенде совпал",
+      "✓ прогон кончился штатно (done)",
+      "✓ сервер загрузился",
+      "✓ нет краш-отчёта",
+      "✓ сценарий RCON: пройден",
+      "✓ полный протокол RCON вернулся (rcon.txt, 306 симв.)",
+      "✓ в ответах RCON есть /FRONTIER WATER PASS/",
+      "✓ неожиданных строк отказа в журнале: 0"
+    ],
+    "ok": true,
+    "fails": []
+  }
+}

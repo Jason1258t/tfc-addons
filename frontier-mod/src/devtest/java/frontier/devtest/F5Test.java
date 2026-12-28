@@ -25,7 +25,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class F5Test {
     private static final UUID ORDER=new UUID(7,5);
-    private static final BlockPos FIRST=new BlockPos(1626,199,1604);
+    private static final BlockPos FIRST=SupplyTest.BASE.offset(21,-1,4);
     private static final Direction SOUTH=Direction.SOUTH;
     private static int ticks=-1;
     private static String outcome="FRONTIER F5 not started";
@@ -56,6 +56,9 @@ public final class F5Test {
     private static void setup(ServerLevel l) throws Exception {
         SupplyTest.level=l;
         SupplyTest.start();
+        // The shared fixture includes a real warehouse at (1625,200,1607). Keep it intact.
+        for (var p:BlockPos.betweenClosed(FIRST.offset(-2,1,-3),FIRST.offset(2,1,7)))
+            check(l.isEmptyBlock(p),"fixture overlaps "+p+" "+l.getBlockState(p));
         StandCalendar.set(l,3000);
         var soil=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:farmland/mollisol")).orElseThrow();
         for (var p:BlockPos.betweenClosed(FIRST.offset(-3,-1,-3),FIRST.offset(3,-1,7)))
@@ -84,8 +87,9 @@ public final class F5Test {
         return SowingJob.assign(SupplyTest.owner,SupplyTest.CORE,SupplyTest.farmer,ORDER,horse.getUUID(),
                 drill.getUUID(),FIRST,SOUTH,4);
     }
-    private static void refuse(String reason) {
+    private static void refuse(String reason,String expected) {
         try { assign(); } catch (IllegalArgumentException denied) {
+            check(denied.getMessage().contains(expected),"unexpected refusal for "+reason+": "+denied);
             check(!HorseTeam.attached(horse,drill),"reservation leaked");
             trace("refused "+reason+" "+denied.getMessage());
             return;
@@ -106,12 +110,17 @@ public final class F5Test {
         npcStart=l.getEntity(SupplyTest.farmer).position();
         var container=(Container)drill;
         container.setItem(0,SupplyTest.item(SupplyTest.SEED).copyWithCount(11));
-        refuse("11/12");
+        refuse("11/12","семена");
         container.setItem(0,SupplyTest.item(SupplyTest.SEED).copyWithCount(12));
         var barrier=FIRST.south().east(2).above();
         l.setBlock(barrier,Blocks.STONE.defaultBlockState(),3);
-        refuse("obstruction");
+        refuse("obstruction","MARGIN");
         l.setBlock(barrier,Blocks.AIR.defaultBlockState(),3);
+        var occupied=FIRST.south(3).west().above();
+        l.setBlock(occupied,Blocks.CHEST.defaultBlockState(),3);
+        refuse("occupied bed","OCCUPIED");
+        check(l.getBlockState(occupied).is(Blocks.CHEST),"overwrote a chest");
+        l.setBlock(occupied,Blocks.AIR.defaultBlockState(),3);
         var start=assign();
         check(start.equals(assign()) && start.remaining()==12 && HorseTeam.attached(horse,drill)
                 && SowingJob.busy(l,SupplyTest.farmer) && SowingJob.reserved(l,FIRST.east()),"initial "+start);
@@ -137,7 +146,7 @@ public final class F5Test {
         }
         double walked=npc.position().distanceTo(npcStart);
         double drawn=drill.getZ()-FIRST.getZ()+1.5;
-        check(plants==12 && ((Container)drill).isEmpty() && current.planted()==12 && current.remaining()==0
+        check(l.getBlockState(SupplyTest.TARGET).is(Blocks.CHEST) && plants==12 && ((Container)drill).isEmpty() && current.planted()==12 && current.remaining()==0
                 && current.equals(assign()) && walked>5 && drawn>4.5 && !HorseTeam.attached(horse,drill)
                 && !SowingJob.busy(l,SupplyTest.farmer) && !SowingJob.reserved(l,FIRST),"end "+current);
         outcome="FRONTIER F5 PASS planted=12 seeds=0 outside=0 replay=true released=true npc="+walked+" drill="+drawn;
