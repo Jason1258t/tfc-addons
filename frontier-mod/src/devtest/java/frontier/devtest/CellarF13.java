@@ -93,6 +93,49 @@ public final class CellarF13 {
                 && !text.contains("до порчи") && !text.contains("испорчено");
     }
 
+    // Exercise the same detector preflight at the edge of the loaded area without ordering a chunk.
+    private static void unloaded(ServerLevel level) throws Exception {
+        var chunks=level.getChunkSource();
+        int x=SHELF.getX()>>4,z=SHELF.getZ()>>4;
+        while (chunks.getChunkNow(x,z)!=null && x<(SHELF.getX()>>4)+64) x++;
+        require(chunks.getChunkNow(x-1,z)!=null && chunks.getChunkNow(x,z)==null,"no unloaded edge");
+        var check=Class.forName("frontier.CellarCommand").getDeclaredMethod("loaded",ServerLevel.class,BlockPos.class);
+        check.setAccessible(true);
+        try {
+            check.invoke(null,level,new BlockPos(16*x-1,SHELF.getY(),SHELF.getZ()));
+            throw new IllegalStateException("accepted unloaded edge");
+        } catch (java.lang.reflect.InvocationTargetException denied) {
+            require(denied.getCause() instanceof IllegalArgumentException bad && bad.getMessage().contains("чанков")
+                    && chunks.getChunkNow(x,z)==null,"loaded neighbor "+denied.getCause());
+        }
+    }
+
+    // Keep the receiver and room intact. Even another valid interior cell cannot replace the climate seed.
+    private static void mismatch(ServerLevel level) throws Exception {
+        var space=probe.query(SHELF);
+        var field=space.getClass().getField("seedPos");
+        var seed=(BlockPos)field.get(space);
+        require(seed.equals(SHELF.west()) && probe.query(ROOM)==space,"unexpected native seed "+seed);
+        var shelf=level.getBlockEntity(SHELF);
+        var stack=probe.shelfItem(shelf);
+        var before=CellarF10.raw(level,stack);
+        var absent=ROOM.offset(16384,0,16384);
+        var chunks=level.getChunkSource();
+        int x=absent.getX()>>4,z=absent.getZ()>>4;
+        require(chunks.getChunkNow(x,z)==null,"unexpected remote chunk");
+        try {
+            for (var wrong:List.of(ROOM,SHELF,absent)) {
+                field.set(space,wrong);
+                var refusal=owner.paper(ROOM);
+                require(refusal.contains("Контур погреба") && !refusal.contains("°C") && !refusal.contains("до порчи")
+                        && !refusal.contains("испорчено") && probe.query(SHELF)==space && wrong.equals(field.get(space))
+                        && chunks.getChunkNow(x,z)==null && stack==probe.shelfItem(shelf)
+                        && Arrays.equals(before,CellarF10.raw(level,stack)),"seed mismatch "+wrong+" "+refusal);
+            }
+        } finally { field.set(space,seed); }
+        System.out.println("FRONTIER F13 SEED actual="+seed+" interior=denied receiver=denied unloaded=denied stock=unchanged");
+    }
+
     private static void unauthorized(ServerLevel level) throws Exception {
         var guest=new Reader(level,new UUID(15,13),"CellarVisitor");
         boolean tracked=probe.tracked(SHELF);
@@ -134,6 +177,7 @@ public final class CellarF13 {
         var stack=probe.shelfItem(shelf);
         var before=CellarF10.raw(level,stack);
         require(owner.hint!=null && owner.hint.contains("бумагой"),"missing deposit hint");
+        mismatch(level);
         var text=owner.paper(ROOM);
         require(text.contains("до порчи") && !text.contains("распознала") && text.equals(owner.command())
                 && probe.shelfItem(shelf)==stack && Arrays.equals(before,CellarF10.raw(level,stack)),"repeat "+text);
@@ -164,6 +208,7 @@ public final class CellarF13 {
         var current=probe.shelf(shelf);
         var restored=probe.shelfItem(shelf);
         var bytes=CellarF10.raw(level,restored);
+        mismatch(level);
         var repeated=owner.paper(ROOM);
         require(hidden(repeated) && !repeated.contains("распознала") && repeated.equals(owner.command())
                 && restored==probe.shelfItem(shelf) && Arrays.equals(bytes,CellarF10.raw(level,restored)),"repeat "+repeated);
@@ -180,6 +225,7 @@ public final class CellarF13 {
             if (ticks==120) {
                 owner=new Reader(level,new UUID(11,5),"YardLandOwner");
                 probe=new CellarF9Probe(level);
+                unloaded(level);
                 if (mode.equals("start")) start(level); else resume(level);
             }
             if (ticks==123 && mode.equals("start")) save(level);

@@ -34,6 +34,7 @@ public final class CellarCommand {
     static final String HINT="Осмотр полки · Shift + ПКМ с обычной бумагой в основной руке. Вторую руку освободите";
     private static final String AIM="Подойдите к полке для еды Firmalife и наведите на неё прицел. "+HINT;
     private static final String DENIED="Нужен доступ владельца ко всему помещению внутри границы поселения";
+    private static final String CHANGED="Контур погреба изменился или не загружен. Проверьте замкнутость и повторите осмотр";
     private static final String UNAVAILABLE="Не удалось проверить погреб. Проверьте загрузку и совместимость Firmalife";
     private CellarCommand() {}
 
@@ -138,14 +139,15 @@ public final class CellarCommand {
         catch (IllegalArgumentException busy) { throw new IllegalArgumentException(DENIED); }
     }
 
-    private record Room(Set<BlockPos> inside,Set<BlockPos> walls,Set<BlockPos> shelves,Set<BlockPos> obstacles,
+    private record Room(BlockPos seed,Set<BlockPos> inside,Set<BlockPos> walls,Set<BlockPos> shelves,Set<BlockPos> obstacles,
                         Set<BlockPos> greenhouse,float resistance,float canopy) {
         @SuppressWarnings("unchecked")
         private static Set<BlockPos> positions(Object room,String name) throws ReflectiveOperationException {
             return Set.copyOf((Set<BlockPos>)room.getClass().getField(name).get(room));
         }
         static Room read(Object room) throws ReflectiveOperationException {
-            return new Room(positions(room,"interiorPositions"),positions(room,"wallPositions"),
+            return new Room((BlockPos)room.getClass().getField("seedPos").get(room),
+                    positions(room,"interiorPositions"),positions(room,"wallPositions"),
                     positions(room,"cellarReceiverPositions"),positions(room,"obstaclePositions"),
                     positions(room,"greenhouseReceiverPositions"),room.getClass().getField("avgResistance").getFloat(room),
                     room.getClass().getField("canopyRatio").getFloat(room));
@@ -174,6 +176,19 @@ public final class CellarCommand {
                         "Дождитесь загрузки соседних чанков и повторите осмотр погреба");
     }
 
+    // Firmalife chooses its climate seed from interior air, separately from the receiver positions.
+    // Re-detect from that seed and compare the full room, including the detector's choice of seed.
+    private static void verify(ServerLevel level,Room room) throws ReflectiveOperationException {
+        require(room.seed!=null && room.inside.contains(room.seed),CHANGED);
+        loaded(level,room.seed);
+        var scan=Class.forName(HARD+"util.CellarDetector").getMethod("detectFromSeed",Level.class,BlockPos.class)
+                .invoke(null,level,room.seed);
+        var live=scan.getClass().getField("space").get(scan);
+        require(!scan.getClass().getField("interrupted").getBoolean(scan) && live!=null
+                && live.getClass().getField("valid").getBoolean(live) && room.equals(Room.read(live)),CHANGED);
+        require(!(boolean)live.getClass().getMethod("isGreenhouse").invoke(live),"Распознана теплица, а не погреб");
+    }
+
     private static Object discover(Context c,BlockPos p,Object tracker,Method query) throws ReflectiveOperationException {
         var level=c.level();
         loaded(level,p);
@@ -185,8 +200,7 @@ public final class CellarCommand {
         var candidate=rooms.getFirst();
         var room=Room.read(candidate);
         var cells=room.cells();
-        require(cells.size()<=Territory.MAX_CELLS && room.shelves.contains(p)
-                && p.equals(candidate.getClass().getField("seedPos").get(candidate)),DENIED);
+        require(cells.size()<=Territory.MAX_CELLS && room.shelves.contains(p),DENIED);
         access(c,cells);
         require(!(boolean)candidate.getClass().getMethod("isGreenhouse").invoke(candidate)
                 && room.greenhouse.isEmpty(),"Отделите погреб от теплицы");
@@ -197,6 +211,7 @@ public final class CellarCommand {
             require(query.invoke(tracker,cell)==null && (room.walls.contains(cell) || !(boolean)wall.invoke(tracker,cell)),
                     "Контур пересекается с учтённым помещением. Проверьте перегородки");
         }
+        verify(level,room);
         tracker.getClass().getMethod("forceRecalc",BlockPos.class,ServerLevel.class).invoke(tracker,p,level);
         var restored=query.invoke(tracker,p);
         require(restored!=null && room.equals(Room.read(restored)),
@@ -217,18 +232,9 @@ public final class CellarCommand {
                 "Погреб пока не распознан. Проверьте пол, стены, дверь и перекрытие");
         var room=Room.read(current);
         var cells=room.cells();
-        var seed=(BlockPos)current.getClass().getField("seedPos").get(current);
-        require(cells.size()<=Territory.MAX_CELLS && room.shelves.contains(p) && cells.contains(seed),DENIED);
+        require(cells.size()<=Territory.MAX_CELLS && room.shelves.contains(p) && CellarShelf.at(level,p)==shelf,DENIED);
         access(c,cells);
-        loaded(level,seed);
-        // Use the tracker's own seed: Firmalife samples the outdoor climate at that exact position.
-        // detectFromSeed builds a temporary result without scheduling a rescan or broadcasting effects.
-        var scan=Class.forName(HARD+"util.CellarDetector").getMethod("detectFromSeed",Level.class,BlockPos.class)
-                .invoke(null,level,seed);
-        var live=scan.getClass().getField("space").get(scan);
-        require(!scan.getClass().getField("interrupted").getBoolean(scan) && live!=null && room.equals(Room.read(live)),
-                "Контур погреба изменился или не загружен. Проверьте замкнутость и повторите осмотр");
-        require(!(boolean)live.getClass().getMethod("isGreenhouse").invoke(live),"Распознана теплица, а не погреб");
+        verify(level,room);
         float temp=(float)current.getClass().getMethod("getEffectiveTemperature",Level.class).invoke(current,level);
         require(Float.isFinite(temp),UNAVAILABLE);
         boolean active=(boolean)shelf.getClass().getMethod("isClimateValid").invoke(shelf);
