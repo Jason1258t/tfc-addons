@@ -32,6 +32,7 @@ public final class KitchenJob extends SettlementData {
     private Binding binding;
     private Phase phase;
     private KitchenAccess.Witness witness = new KitchenAccess.Witness();
+    private final java.util.Map<UUID,KitchenAccess.Witness> counters = new LinkedHashMap<>();
     private boolean busy;
     private String reason = "";
 
@@ -59,6 +60,20 @@ public final class KitchenJob extends SettlementData {
         if (binding==null || !binding.owner().equals(owner) || !binding.order().equals(order))
             throw new IllegalArgumentException("Нет доступа к заказу");
         return view(binding,phase,served(),phase==Phase.HELD ? "Нужна сверка сохранения кухни" : reason);
+    }
+
+    static Binding completed(ServerLevel level, UUID meal) {
+        var job=get(level);
+        job.available();
+        var receipt=job.closed.get(meal);
+        if (receipt==null || receipt.phase()!=Phase.DONE) throw new IllegalArgumentException("Партия ещё не готова");
+        return receipt.binding();
+    }
+
+    static boolean current(ServerLevel level, Binding batch, KitchenAccess access) {
+        var job=get(level);
+        return job.matches(access.store().getPersistentData(),batch,Phase.DONE)
+                && job.counters.computeIfAbsent(batch.order(),ignored->new KitchenAccess.Witness()).observe(level,access);
     }
 
     public static View status(ServerPlayer owner, UUID order) {
@@ -99,6 +114,7 @@ public final class KitchenJob extends SettlementData {
                 throw new IllegalStateException("Не совпадает квитанция кухни");
         }
         binding=b;
+        data.remove(RestaurantCounter.KEY);
         advance(data,Phase.PICKUP);
     }
 
@@ -159,6 +175,7 @@ public final class KitchenJob extends SettlementData {
         phase=next;
         data.put(KEY,marker(binding,next));
         if (phase==Phase.DONE || phase==Phase.CANCELLED) {
+            if (phase==Phase.DONE) counters.put(binding.order(),witness);
             closed.put(binding.order(),new Receipt(binding,phase));
             binding=null;
             phase=null;
@@ -285,6 +302,7 @@ public final class KitchenJob extends SettlementData {
         var changes=image.changes(store,lookup);
         hold();
         image.apply(store,changes,lookup);
+        RestaurantCounter.prepare(data,binding.order(),changes);
         cargo.clear();
         advance(data,Phase.DONE);
         return true;

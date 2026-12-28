@@ -1,0 +1,122 @@
+package frontier;
+
+import frontier.FarmStore.Port;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+
+/** Owner offers a completed batch. Customers trade at its actual counter, never against a virtual balance. */
+@EventBusSubscriber(modid=Frontier.MOD_ID)
+public final class Restaurant {
+    public record Menu(int available, int price, int sold, int returned) {}
+    public record Needs(int carrots, int cabbage, int bowls, int logs) {}
+    private record Counter(KitchenAccess.Binding binding, ChestBlockEntity store, RestaurantCounter till) {}
+    private Restaurant() {}
+
+    private static int denomination(ItemStack stack) {
+        int d=PayrollPlan.denomination(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        return d>=0 && !stack.getComponentsPatch().isEmpty() ? -2 : d;
+    }
+
+    private static boolean bowl(ItemStack stack) {
+        return KitchenTfc.is(stack,KitchenTfc.BOWL) && stack.getComponentsPatch().isEmpty();
+    }
+
+    private static Port customer(ServerPlayer actor) {
+        var tag=actor.getPersistentData();
+        var key=Player.PERSISTED_NBT_TAG;
+        if (tag.contains(key) && !tag.contains(key,Tag.TAG_COMPOUND))
+            throw new IllegalStateException("Нет доступа к квитанциям покупателя");
+        var data=tag.getCompound(key);
+        return new Port(actor.getInventory(),data,()->{
+            tag.put(key,data);
+            actor.getInventory().setChanged();
+            actor.containerMenu.broadcastChanges();
+        });
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void consumed(LivingEntityUseItemEvent.Finish event) {
+        if (event.getEntity() instanceof ServerPlayer player && !player.getAbilities().instabuild
+                && KitchenTfc.is(event.getItem(),KitchenTfc.SOUP) && bowl(event.getResultStack()))
+            RestaurantCounter.eaten(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG),event.getItem());
+    }
+
+    private static Counter counter(ServerPlayer actor, UUID meal, boolean ownerOnly, boolean nearby) {
+        var level=actor.serverLevel();
+        var b=KitchenJob.completed(level,meal);
+        if (!actor.isAlive() || actor.isSpectator() || !actor.mayBuild()
+                || ownerOnly && !actor.getUUID().equals(b.owner())
+                || nearby && actor.distanceToSqr(Vec3.atCenterOf(b.store()))>36)
+            throw new IllegalArgumentException("Проверьте права и расстояние до прилавка");
+        var owner=actor.getUUID().equals(b.owner()) ? actor
+                : level.players().stream().filter(p->p.getUUID().equals(b.owner())).findFirst().orElse(null);
+        var a=KitchenAccess.check(level,b,owner);
+        if (a==null || !KitchenJob.current(level,b,a)
+                || !level.mayInteract(actor,b.store()) || !a.store().canOpen(actor)
+                || !CourierAccess.permitted(level,actor,new BlockPos[]{b.store()}))
+            throw new IllegalArgumentException("Нет доступа к этой партии, повару или складу");
+        var pantry=new Port(a.store(),a.store().getPersistentData(),a.store()::setChanged);
+        var folder=SettlementData.path(level,"frontier_kitchen").resolveSibling("frontier_restaurant");
+        var till=new RestaurantCounter(meal,pantry,level.registryAccess(),folder,Restaurant::denomination,
+                stack->KitchenTfc.is(stack,KitchenTfc.SOUP) && KitchenTfc.fresh(stack),Restaurant::bowl);
+        return new Counter(b,a.store(),till);
+    }
+
+    public static Menu open(ServerPlayer owner, UUID meal) {
+        return counter(owner,meal,true,true).till.open();
+    }
+
+    public static Menu menu(ServerPlayer actor, UUID meal) {
+        return counter(actor,meal,false,true).till.menu();
+    }
+
+    public static String buy(ServerPlayer buyer, UUID meal, UUID receipt) {
+        return counter(buyer,meal,false,true).till.transact(customer(buyer),buyer.getUUID(),receipt,false);
+    }
+
+    public static String returnBowl(ServerPlayer buyer, UUID meal, UUID receipt) {
+        return counter(buyer,meal,false,true).till.transact(customer(buyer),buyer.getUUID(),receipt,true);
+    }
+
+    private static Needs need(ChestBlockEntity store) {
+        int carrots=2,cabbage=1,bowls=2,logs=1;
+        for (int i=0;i<store.getContainerSize();i++) {
+            var s=store.getItem(i);
+            if (KitchenTfc.is(s,"tfc:food/carrot") && KitchenTfc.fresh(s)) carrots-=s.getCount();
+            else if (KitchenTfc.is(s,"tfc:food/cabbage") && KitchenTfc.fresh(s)) cabbage-=s.getCount();
+            else if (bowl(s)) bowls-=s.getCount();
+            else if (KitchenTfc.is(s,"tfc:wood/log/oak")) logs-=s.getCount();
+        }
+        return new Needs(Math.max(0,carrots),Math.max(0,cabbage),Math.max(0,bowls),Math.max(0,logs));
+    }
+
+    public static Needs needs(ServerPlayer owner, UUID meal) {
+        return need(counter(owner,meal,true,true).store);
+    }
+
+    /** The owner must be physically present at the L2 purchase. The restaurant cannot debit the town. */
+    public static CourierJob.View restock(ServerPlayer owner, UUID meal, UUID order, UUID keeper,
+                                          String item, int ceiling) {
+        var counter=counter(owner,meal,true,false);
+        var needs=need(counter.store);
+        int requested=switch (item) {
+            case "tfc:food/carrot" -> needs.carrots;
+            case "tfc:food/cabbage" -> needs.cabbage;
+            default -> throw new IllegalArgumentException("В этой партии нужны капуста и морковь");
+        };
+        if (requested<1) throw new IllegalArgumentException("Этого продукта достаточно");
+        return SupplyOrder.request(owner,counter.binding.core(),order,keeper,counter.binding.store(),item,1,ceiling);
+    }
+}
