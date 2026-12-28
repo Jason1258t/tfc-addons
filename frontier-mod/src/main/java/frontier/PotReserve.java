@@ -39,14 +39,14 @@ public final class PotReserve {
         if (!valid) throw new IllegalStateException("Сверьте котелок, остаток супа и квитанцию кухни");
     }
 
-    private static boolean present(ServerLevel level,BlockPos pos,BlockEntity actual) {
+    private static boolean loaded(ServerLevel level,BlockPos pos,BlockEntity actual) {
         return level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)!=null
                 && !actual.isRemoved() && level.getBlockEntity(pos)==actual;
     }
 
     private static void bound(ServerLevel level,Binding b,KitchenAccess a) {
         require(level.getServer().isSameThread() && b.local() && b.cook().equals(a.npc().getUUID())
-                && present(level,b.pot(),a.pot()) && present(level,b.store(),a.store())
+                && loaded(level,b.pot(),a.pot()) && loaded(level,b.store(),a.store())
                 && KitchenAccess.titled(b,a.store().getPersistentData()));
     }
 
@@ -54,6 +54,12 @@ public final class PotReserve {
         var result=DairyTfc.read(pot,"getOutput");
         if (result==null || !result.getClass().getName().equals(OUTPUT)) return ItemStack.EMPTY;
         return (ItemStack)DairyTfc.read(result,"stack");
+    }
+
+    /** A single surviving half also blocks a new batch, even when a kitchen journal is missing. */
+    static boolean present(KitchenAccess a) {
+        return a.store().getPersistentData().contains(KEY)
+                || output(a.pot()).getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains(KEY);
     }
 
     private static boolean plain(ItemStack bowl) {
@@ -83,9 +89,15 @@ public final class PotReserve {
         return tag;
     }
 
-    private static CustomData seal(UUID id) {
+    // TFCBlockEntity.saveAdditional/loadAdditional omit vanilla super calls in 4.2.9.
+    // Only the real output stack survives pot reload. The full receipt belongs to the vanilla chest.
+    private static CustomData seal(UUID id,UUID order,long date) {
+        var link=new CompoundTag();
+        link.putUUID("Seal",id);
+        link.putUUID("Order",order);
+        link.putLong("Created",date);
         var data=new CompoundTag();
-        data.putUUID(KEY,id);
+        data.put(KEY,link);
         return CustomData.of(data);
     }
 
@@ -94,8 +106,7 @@ public final class PotReserve {
         bound(level,b,a);
         var soup=output(a.pot());
         portion(soup);
-        require(!soup.has(DataComponents.CUSTOM_DATA) && !a.pot().getPersistentData().contains(KEY)
-                && !a.store().getPersistentData().contains(KEY));
+        require(!soup.has(DataComponents.CUSTOM_DATA) && !a.store().getPersistentData().contains(KEY));
         var original=KitchenReadiness.detached(level,soup);
         require(CourierFood.inspect(original,CourierFood.NONE)==CourierFood.State.FRESH);
         var image=(CompoundTag)original.save(level.registryAccess());
@@ -107,9 +118,8 @@ public final class PotReserve {
         }
         var seal=UUID.randomUUID();
         var tag=receipt(level,b,seal,image);
-        soup.set(DataComponents.CUSTOM_DATA,seal(seal));
-        a.pot().getPersistentData().put(KEY,tag);
-        a.store().getPersistentData().put(KEY,tag.copy());
+        soup.set(DataComponents.CUSTOM_DATA,seal(seal,b.order(),date));
+        a.store().getPersistentData().put(KEY,tag);
         a.pot().setChanged();
         a.store().setChanged();
         return new State(b.order(),date,false);
@@ -126,7 +136,7 @@ public final class PotReserve {
         var original=receipt.getCompound("Original");
         long date=CourierFood.date(original);
         require(date>=0 && receipt.equals(receipt(level,b,id,original))
-                && seal(id).equals(soup.get(DataComponents.CUSTOM_DATA)));
+                && seal(id,b.order(),date).equals(soup.get(DataComponents.CUSTOM_DATA)));
         // The stream codec preserves the raw date. Let TFC age two detached images, including ingredients.
         var expected=ItemStack.parse(level.registryAccess(),original.copy()).orElse(ItemStack.EMPTY);
         var actual=KitchenReadiness.detached(level,soup);
@@ -140,16 +150,13 @@ public final class PotReserve {
 
     static State inspect(ServerLevel level,Binding b,KitchenAccess a) {
         bound(level,b,a);
-        var pot=a.pot().getPersistentData();
         var store=a.store().getPersistentData();
         var soup=output(a.pot());
-        if (!pot.contains(KEY) && !store.contains(KEY)) {
+        if (!store.contains(KEY)) {
             require(!soup.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains(KEY));
             return null;
         }
-        var tag=pot.getCompound(KEY);
-        require(tag.equals(store.get(KEY)));
-        return verify(level,b,tag,soup);
+        return verify(level,b,store.getCompound(KEY),soup);
     }
 
     static boolean serve(ServerLevel level,Binding b,KitchenAccess a,ArrayList<ItemStack> cargo,boolean spoiled) {
@@ -168,7 +175,7 @@ public final class PotReserve {
                     && !owner.isSpectator() && owner.mayBuild() && owner.distanceToSqr(center)<=25
                     && level.mayInteract(owner,b.pot()) && CourierAccess.permitted(level,owner,new BlockPos[]{b.pot()}));
         } else require(a.npc().isAlive() && a.npc().distanceToSqr(center)<=9);
-        var tag=a.pot().getPersistentData().getCompound(KEY).copy();
+        var tag=a.store().getPersistentData().getCompound(KEY).copy();
         var who=owner==null ? "cook/"+b.cook() : "discard/"+b.owner();
         var id=UUID.nameUUIDFromBytes(("frontier:"+who).getBytes(StandardCharsets.UTF_8));
         var player=new FakePlayer(level,new GameProfile(id,"FrontierCook"));
@@ -189,8 +196,7 @@ public final class PotReserve {
             a.pot().setChanged();
         }
         bound(level,b,a);
-        require(cargo.size()==1 && tag.equals(a.pot().getPersistentData().get(KEY))
-                && tag.equals(a.store().getPersistentData().get(KEY)));
+        require(cargo.size()==1 && tag.equals(a.store().getPersistentData().get(KEY)));
         var item=cargo.getFirst();
         if (plain(item)) {
             require(state.equals(inspect(level,b,a)));
@@ -198,7 +204,6 @@ public final class PotReserve {
         }
         require(DairyTfc.read(a.pot(),"getOutput")==null && state.equals(verify(level,b,tag,item)));
         item.remove(DataComponents.CUSTOM_DATA);
-        a.pot().getPersistentData().remove(KEY);
         a.store().getPersistentData().remove(KEY);
         a.pot().setChanged();
         a.store().setChanged();
@@ -210,8 +215,7 @@ public final class PotReserve {
         var pot=level.getBlockEntity(pos);
         if (pot==null || !pot.getClass().getName().equals("net.dries007.tfc.common.blockentities.PotBlockEntity"))
             return null;
-        return pot.getPersistentData().contains(KEY)
-                || output(pot).getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains(KEY) ? pot : null;
+        return output(pot).getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains(KEY) ? pot : null;
     }
 
     @SubscribeEvent public static void interact(PlayerInteractEvent.RightClickBlock event) {

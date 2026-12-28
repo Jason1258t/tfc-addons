@@ -33,8 +33,8 @@ final class PotReserveF8 {
         var be=level.getBlockEntity(pot);
         var counter=level.getBlockEntity(store);
         require(be!=null && counter!=null,"missing kitchen");
-        var stamp=be.getPersistentData().getCompound(KEY).copy();
-        require(stamp.hasUUID("Order") && stamp.equals(counter.getPersistentData().get(KEY))
+        var stamp=counter.getPersistentData().getCompound(KEY).copy();
+        require(stamp.hasUUID("Order")
                 && stamp.getLong("Pot")==pot.asLong() && stamp.getLong("Store")==store.asLong(),"divergent receipts");
         var read=be.getClass().getMethod("getOutput");
         var output=read.invoke(be);
@@ -43,6 +43,9 @@ final class PotReserveF8 {
         var lookup=level.registryAccess();
         var write=codec.getMethod("write",HolderLookup.Provider.class,codec);
         var saved=(CompoundTag)write.invoke(null,lookup,output);
+        require(saved.equals(be.saveCustomOnly(lookup).get("output"))
+                && stamp.equals(counter.saveCustomOnly(lookup).getCompound("NeoForgeData").get(KEY)),
+                "block save lost evidence");
         var loaded=codec.getMethod("read",HolderLookup.Provider.class,CompoundTag.class)
                 .invoke(null,lookup,saved.copy());
         var soup=(ItemStack)loaded.getClass().getMethod("stack").invoke(loaded);
@@ -87,7 +90,7 @@ final class PotReserveF8 {
         visitor.setItemInHand(hand,bowl);
         visitor.gameMode.useItemOn(visitor,level,bowl,hand,new BlockHitResult(Vec3.atCenterOf(pot),Direction.UP,pot,false));
         require(visitor.getItemInHand(hand)==bowl && bowl.getCount()==1 && output==read.invoke(be)
-                && saved.equals(write.invoke(null,lookup,output)) && stamp.equals(be.getPersistentData().get(KEY))
+                && saved.equals(write.invoke(null,lookup,output))
                 && stamp.equals(counter.getPersistentData().get(KEY)),"visitor stole the serving");
         System.out.println("FRONTIER F8 PASS order="+stamp.getUUID("Order")+" date="+date
                 +" servings=1 codec=true foreign=blocked changed=blocked");
