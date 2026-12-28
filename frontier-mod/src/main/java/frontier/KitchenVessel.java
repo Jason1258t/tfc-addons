@@ -2,6 +2,9 @@ package frontier;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.function.BiPredicate;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
@@ -19,40 +22,54 @@ final class KitchenVessel {
     private static final String TFC="net.dries007.tfc.common.";
     private KitchenVessel() {}
 
+    private record Choice(ItemStack vessel,int slot,long expires) {}
+
     /** Only for a detached image of an authorized local kitchen. A preview must discard this image. */
     static ItemStack take(FarmInventory image,int size,String id,BiPredicate<ItemStack,String> valid) {
         if (!"tfc:food/carrot".equals(id) && !"tfc:food/cabbage".equals(id)) return ItemStack.EMPTY;
-        for (int i=0;i<size;i++) {
-            var stack=image.get(i);
-            if (stack.getCount()!=1 || !stack.is(FIRED)
-                    || !stack.getItem().getClass().getName().equals(TFC+"items.VesselItem")) continue;
-            try {
-                var result=extract(stack,id,valid);
-                if (!result.isEmpty()) return result;
-            } catch (ReflectiveOperationException | LinkageError unavailable) {
-                throw new IllegalStateException("Не удалось проверить малый сосуд TFC",unavailable);
+        try {
+            var choices=new ArrayList<Choice>();
+            for (int i=0;i<size;i++) {
+                var stack=image.get(i);
+                if (stack.getCount()!=1 || !stack.is(FIRED)
+                        || !stack.getItem().getClass().getName().equals(TFC+"items.VesselItem")) continue;
+                scan(stack,id,choices);
             }
+            // Stable ties retain the chest and inner slot order. Re-scan the image after each withdrawal.
+            choices.sort(Comparator.comparingLong(Choice::expires));
+            for (var choice:choices) {
+                var result=extract(choice.vessel,choice.slot,id,valid);
+                if (!result.isEmpty()) return result;
+            }
+            return ItemStack.EMPTY;
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
+            throw new IllegalStateException("Не удалось проверить малый сосуд TFC",unavailable);
         }
-        return ItemStack.EMPTY;
     }
 
-    private static ItemStack extract(ItemStack source,String id,BiPredicate<ItemStack,String> valid)
-            throws ReflectiveOperationException {
+    private static void scan(ItemStack source,String id,List<Choice> choices) throws ReflectiveOperationException {
         var api=Access.INSTANCE;
-        if (!api.plain(source,api.vessel)) return ItemStack.EMPTY;
-        var trial=source.copy();
-        if (!(api.get.invoke(null,trial) instanceof IItemHandler inv) || inv.getSlots()!=4
-                || !(boolean)api.inventory.invoke(inv)) return ItemStack.EMPTY;
-        int selected=-1;
+        if (!api.plain(source,api.vessel) || !(api.get.invoke(null,source.copy()) instanceof IItemHandler inv)
+                || inv.getSlots()!=4 || !(boolean)api.inventory.invoke(inv)) return;
+        var candidates=new ArrayList<Choice>(4);
         for (int slot=0;slot<4;slot++) {
             var food=inv.getStackInSlot(slot);
             if (food.isEmpty()) continue;
             // A changed vessel will be encoded in full. Do not normalize other stale or marked contents.
-            if (!api.plain(food,api.food) || !api.freshPreserved(food) || !inv.isItemValid(slot,food)
-                    || food.getCount()>Math.min(food.getMaxStackSize(),inv.getSlotLimit(slot))) return ItemStack.EMPTY;
-            if (selected<0 && KitchenTfc.is(food,id)) selected=slot;
+            if (!api.plain(food,api.food)) return;
+            long expires=api.expiry(food);
+            if (expires<0 || !inv.isItemValid(slot,food)
+                    || food.getCount()>Math.min(food.getMaxStackSize(),inv.getSlotLimit(slot))) return;
+            if (KitchenTfc.is(food,id)) candidates.add(new Choice(source,slot,expires));
         }
-        if (selected<0) return ItemStack.EMPTY;
+        choices.addAll(candidates);
+    }
+
+    private static ItemStack extract(ItemStack source,int selected,String id,BiPredicate<ItemStack,String> valid)
+            throws ReflectiveOperationException {
+        var api=Access.INSTANCE;
+        var trial=source.copy();
+        var inv=(IItemHandler)api.get.invoke(null,trial);
         var before=inv.getStackInSlot(selected);
         int count=before.getCount();
         // TFC copies the requested portion, removes PRESERVED and converts age at the actual extraction tick.
@@ -73,7 +90,7 @@ final class KitchenVessel {
     private static final class Access {
         static final Access INSTANCE=load();
         final DataComponentType<?> vessel=component("vessel"),food=component("food"),heat=component("heat");
-        final Method get,inventory,hasTrait,modifier,rotten;
+        final Method get,inventory,hasTrait,modifier,rotten,lifetime;
         final Field created,temperature,heatTick;
         final Object trait;
 
@@ -87,6 +104,7 @@ final class KitchenVessel {
             hasTrait=foods.getMethod("hasTrait",ItemStack.class,Holder.class);
             modifier=Class.forName(TFC+"component.food.IFood").getMethod("getDecayDateModifier");
             rotten=foods.getMethod("isRotten",long.class,float.class);
+            lifetime=foods.getMethod("getLifeTime",float.class);
             created=readable(Class.forName(TFC+"component.food.FoodComponent"),"creationDate");
             temperature=readable(heats,"lastTemperature");
             heatTick=readable(heats,"lastTick");
@@ -120,10 +138,14 @@ final class KitchenVessel {
             return (boolean)hasTrait.invoke(null,stack,trait);
         }
 
-        boolean freshPreserved(ItemStack stack) throws ReflectiveOperationException {
+        long expiry(ItemStack stack) throws ReflectiveOperationException {
             Object value=stack.get(food);
             long date=created.getLong(value);
-            return date>=0 && preserved(stack) && !(boolean)rotten.invoke(null,date,modifier.invoke(value));
+            if (date<0 || !preserved(stack)) return -1;
+            float scale=(float)modifier.invoke(value);
+            if (!(scale>0) || (boolean)rotten.invoke(null,date,scale)) return -1;
+            // IFood.getRottenDate uses this lifetime, but its creation-date getter sanitizes the shared stack.
+            return Float.isInfinite(scale)?Long.MAX_VALUE:date+(long)lifetime.invoke(null,scale);
         }
     }
 }
