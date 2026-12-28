@@ -142,9 +142,10 @@ public final class KitchenNeedsF12 {
         pantry.setItem(1,pack(item(FOOD)));
         pantry.setItem(3,named(item(BOWL)));
         preview(1,PARTIAL+", "+BOWL_NAME+"1");
+        pantry.setItem(3,named(item(BOWL).copyWithCount(2)));
+        preview(2,PARTIAL+", "+BOWL_NAME+"1");
         pantry.setItem(7,pack(item(CARROT)));
         pantry.setItem(2,log);
-        pantry.setItem(3,named(item(BOWL).copyWithCount(2)));
         preview(2,BRING+BOWL_NAME+"1");
         deniedPair(BRING+BOWL_NAME+"1");
         pantry.setItem(3,bowl.copyWithCount(2));

@@ -1,6 +1,7 @@
 package frontier;
 
 import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -139,7 +140,16 @@ public final class KitchenReadiness {
             var image=FarmInventory.copy(copy,size,ignored->-1);
             var basket=KitchenJob.basket(image,size,true,count,refill,(s,id)->KitchenTfc.is(s,id)
                     && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(s)));
-            if (!basket.missing().isEmpty()) return shortage(basket.missing());
+            if (!basket.missing().isEmpty()) {
+                var missing=new ArrayList<>(basket.missing());
+                if (count==2 && !missing.contains(KitchenTfc.BOWL)) {
+                    // Two named bowls satisfy the pair but not the required single-serving check.
+                    // Include that need now instead of waiting for the vegetables to arrive.
+                    var bowls=FarmInventory.copy(copy,size,ignored->-1);
+                    missing.addAll(KitchenJob.basket(bowls,size,true,1,true,KitchenTfc::is).missing());
+                }
+                return shortage(missing);
+            }
             int space=0;
             for (int i=0;i<size;i++) if (image.get(i).isEmpty()) space++;
             if (space<count) return "Освободите место для мисок";
