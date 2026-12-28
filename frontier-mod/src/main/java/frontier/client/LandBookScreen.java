@@ -27,7 +27,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     private int x,y,tab,staff,use,facing;
     private CompoundTag view=new CompoundTag(), seen, selection=new CompoundTag(), quote;
     private BlockPos center,a,b;
-    private boolean waiting, gallery;
+    private boolean waiting, gallery, returningFromDevice;
     private int timer;
     private Action confirm;
     private String message="";
@@ -59,7 +59,18 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         gallery=false;
         if (tab==4) resetSelection();
         buttons();
-        if (!waiting) request(tab==3 && selection.contains("Warehouse")?PLAN:READ);
+        if (!waiting && !returningFromDevice) request(tab==3 && selection.contains("Warehouse")?PLAN:READ);
+        returningFromDevice=false;
+    }
+    void resumeDevice() {
+        // Keep any draft corners on an inspected finding. This card sends no requests.
+        returningFromDevice=true;
+        minecraft.setScreen(this);
+    }
+    private boolean hasDevice() {
+        return tab==1 && selection==menu.landPage() && INSPECT.name().equals(selection.getString("Action"))
+                && selection.contains("Device",Tag.TAG_COMPOUND)
+                && selection.getCompound("Device").contains("Pos",Tag.TAG_LONG);
     }
     private void resetSelection(){
         selection=new CompoundTag();quote=null;confirm=null;message="";failed=false;
@@ -264,6 +275,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             });
         } else if (tab==1) {
             act(0,"inspect",INSPECT,false);
+            if (hasDevice()) btn(164,181,139,tr("device_title"),()->{
+                if (!hasDevice()) return;
+                if (confirm!=null) {confirm=null;message="";}
+                minecraft.setScreen(new DeviceScreen(this,selection.getCompound("Device")));
+            });
             if (selection.hasUUID("Finding")) {
                 btn(164,115,139,tr("use"+use),()->{
                     use=(use+1)%LandSurvey.Use.values().length;
@@ -454,7 +470,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             } else if (tab==2) print(g,Component.literal(BlockPos.of(worker().getLong("Work")).toShortString()),159,INK);
             if (tab==2 && !view.hasUUID("Project") && quote==null && worker().hasUUID("Id"))
                 print(g,tr("earned",worker().getInt("Earned")),170,INK);
-            if (tab<3 || !selection.contains("Issue")) print(g,tr("free",Math.max(0,limit-area-reserved)),184,INK);
+            if (tab<3 || !selection.contains("Issue")) print(g,tr("free",Math.max(0,limit-area-reserved)),hasDevice()?171:184,INK);
         }
         var p=pos(mx,my);
         var text=waiting?tr("waiting"):message.isEmpty()?tr("hint"):Component.literal(message);
