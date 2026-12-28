@@ -76,6 +76,7 @@ public final class SettlementService {
         var j=SettlementJournal.get(c.level());
         var town=c.town();
         if (java.util.Objects.equals(town.treasury(),pos.asLong())) return;
+        if (Territory.get(c.level()).holds(town.id())) throw new IllegalStateException("Сначала завершите освоение земли");
         if (j.book.held(town.core()) || town.treasury()!=null && !checkEvidence(c.level(),town,false))
             throw new IllegalArgumentException("verify previous treasury before moving");
         var target=readProof(c.level(),pos,town.core());
@@ -307,6 +308,7 @@ public final class SettlementService {
         var r=c.town.resident(npc);
         if (r==null) throw new IllegalArgumentException("unknown resident");
         if (SettlementPayroll.get(c.level).held(c.town.core())) throw new IllegalStateException("payroll held");
+        if (LandDevelopment.pending(c.level,npc)) throw new IllegalStateException("Землемер ещё выполняет заказ");
         if (c.town.vacancy(r.vacancy()).role().equals("cook") && KitchenJob.pending(c.level,npc))
             throw new IllegalStateException("Сначала завершите заказ на кухне.");
         if (c.town.vacancy(r.vacancy()).role().equals("warehouse_keeper") && CourierJob.pending(c.level,npc))
@@ -424,7 +426,7 @@ public final class SettlementService {
         return tag==null ? new CompoundTag() : tag;
     }
 
-    private static boolean checkEvidence(ServerLevel level,SettlementRoster.Town town,boolean manual) {
+    static boolean checkEvidence(ServerLevel level,SettlementRoster.Town town,boolean manual) {
         var j=SettlementJournal.get(level);
         long core=town.core();
         if (town.treasury()==null || j.book.quarantined() || j.book.frozen(core) && !manual) return false;
