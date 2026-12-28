@@ -1,0 +1,258 @@
+'use strict'
+const get=(s,el=document)=>el.querySelector(s)
+const all=(s,el=document)=>Array.from(el.querySelectorAll(s))
+const pages=all('article')
+const links=all('nav a')
+const box=get('#search'), light=get('#light'), q=get('#query')
+const norm=s=>s.toLowerCase().replaceAll('ё','е')
+const blocks=pages.map(p=>all('p,tr,li,h2,h3,pre',p).map(el=>el.textContent.replace(/\s+/g,' ').trim()))
+const cells=table=>all('tbody tr',table).map(tr=>all('td',tr).map(c=>c.textContent))
+const byId=id=>pages.find(p=>p.id===id)
+const insert=(el,html)=>el.insertAdjacentHTML('beforebegin',html)
+const num=i=>String(i).padStart(2,'0')
+function ref(id,label=byId(id).dataset.name){return '<a href="#'+id+'">'+label+'</a>'}
+
+const photo=get('#home figure')
+get('#home h1').innerHTML='Frontier <em>Город и производство</em>'
+get('#home h1 + p').remove()
+get('#home figcaption').textContent='Концепт торгового квартала · Выберите метку на иллюстрации для перехода к главе'
+for(const [x,y,id,label] of [[15,19,'food','Поля'],[13,52,'people','Жители'],[39,47,'factoria','Фактория'],[53,23,'logistics','Склад'],[88,20,'industry','Заводы'],[66,77,'economy','Рынок']]) {
+  const a=document.createElement('a')
+  a.href='#'+id
+  a.className='pin'
+  a.style.left=x+'%'
+  a.style.top=y+'%'
+  a.textContent=label
+  a.setAttribute('aria-label',byId(id).dataset.name)
+  get('.picture',photo).append(a)
+}
+photo.insertAdjacentHTML('afterend','<div class="shortcuts">'+[['first-settlement','Первое поселение','Сценарий выпуска'],['state','Что уже работает','Сводка проверок'],['releases','План развития','13 этапов']].map(([id,t,s])=>ref(id,'<small>'+s+'</small>'+t+' ↗')).join('')+'</div>')
+get('#home').insertAdjacentHTML('beforeend','<p class="note">Игровой дизайн для TerraFirmaCraft Real World · Редакция документа 1.1 от 28 декабря 2026 года. Номер редакции не связан с версией мода.</p>')
+
+function toggle(buttons,selected){
+  buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===selected)))
+}
+function plan(){
+  const tables=all('#factoria table')
+  const levels=cells(tables[0]), shapes=cells(tables[1])
+  insert(get('#factoria figure'),'<section class="widget" id="plan"><div class="switch">'+levels.map(r=>'<button>'+r[0]+'</button>').join('')+'</div><div class="blueprint"><svg viewBox="-12 -14 324 294" role="img" aria-label="Вид сверху. Передний фасад внизу, один квадрат равен блоку"></svg><div class="desc" aria-live="polite"></div></div><small>Проект расположения · 1 клетка = 1 блок · Требуется проверка в Minecraft</small></section>')
+  const keys=all('#plan button')
+  const grid=get('#plan svg')
+  const colors=['#c59156','#368478','#88aca5','#b55e3c','#678691','#914b32','#a6bab2']
+  const order=['I','II','III']
+  const pick=k=>{
+    toggle(keys,k)
+    const [w,d]=levels[k][1].split('×').map(Number)
+    const pieces=shapes.map(([name,xx,zz])=>{
+      const [x,x2]=xx.split('–').map(Number),[z,z2]=zz.split('–').map(Number)
+      return [order.indexOf(name.split(' ')[0]),x*12,(20-z2)*12,(x2-x+1)*12,(z2-z+1)*12,name.split(' · ')[1]]
+    })
+    let s='<defs><pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" stroke="#264e49" stroke-opacity=".29" fill="none"/></pattern></defs>'
+    s+='<rect width="300" height="252" fill="#f3f1e7" stroke="#b3c9bf"/>'
+    for(const [i,[t,x,y,b,h,name]] of pieces.entries())if(t<=k)
+      s+='<rect x="'+x+'" y="'+y+'" width="'+b+'" height="'+h+'" fill="'+colors[i]+'"><title>'+name+'</title></rect>'
+    s+='<rect width="300" height="252" fill="url(#grid)"/><rect y="'+(252-d*12)+'" width="'+w*12+'" height="'+d*12+'" fill="none" stroke="#153c39" stroke-width="2" stroke-dasharray="4 2"/>'
+    for(const [i,[t,x,y,b,h,name]] of pieces.entries())if(t<=k && !(k===2 && i===2))
+      s+='<text x="'+(x+b/2)+'" y="'+(y+h/2+3)+'" font-size="9" font-weight="700" fill="'+([0,2,6].includes(i)?'#152d2c':'white')+'" text-anchor="middle">'+name+'</text>'
+    grid.innerHTML=s+'<text x="0" y="270" font-size="9" fill="#225953">↑ Вход с площади</text><text x="300" y="270" text-anchor="end" font-size="9">'+w+' × '+d+'</text>'
+    get('#plan .desc').innerHTML='<small>Размеры, блоки</small><strong>'+levels[k][1]+'</strong><p>'+levels[k][2]+'.</p><p>'+levels[k][3]+'.</p><b>'+['Оставить место справа и за лавкой.','Зарезервировать полосу X = 13–14.','Пол двора сохраняется под конторой. Проезд расширен до 4 блоков.'][k]+'</b>'
+  }
+  keys.forEach((b,i)=>b.onclick=()=>pick(i))
+  pick(2)
+}
+plan()
+function roadmap(){
+  const list=cells(get('#releases table'))
+  insert(get('#releases h2'),'<section id="road" class="widget"><small>Зависимости этапов · Выберите номер</small><div class="numbers">'+list.map(r=>'<button title="'+r[1]+'" aria-label="'+r[1]+'">'+r[0]+'</button>').join('')+'</div><div class="route" aria-live="polite"></div></section>')
+  const btn=all('#road .numbers button')
+  const deps=i=>list[i][2].split(', ').filter(v=>v!=='—').map(Number)
+  const jump=ids=>ids.map(i=>'<button data-go="'+i+'">'+i+' · '+list[i][1]+'</button>').join('')||'—'
+  function render(i){
+    toggle(btn,i)
+    const [n,t,,what,done]=list[i]
+    const next=list.map((_,j)=>j).filter(j=>deps(j).includes(i))
+    get('#road .route').innerHTML='<div><small>Нужно</small>'+jump(deps(i))+'</div><div><strong>'+n+' · '+t+'</strong><p>'+what+'</p><small>Приёмка</small>'+done+'</div><div><small>Открывает</small>'+jump(next)+'</div>'
+    for(const b of all('#road [data-go]'))b.onclick=()=>render(Number(b.dataset.go))
+  }
+  btn.forEach((b,i)=>b.onclick=()=>render(i))
+  render(6)
+}
+roadmap()
+const foodSteps=cells(all('#food table')[1])
+insert(get('#food h2'),'<section class="widget" id="foodline"><small>Путь заказа · Нажмите на операцию</small><div class="chain">'+foodSteps.map(([t],i)=>'<button>'+t+'</button>'+([0].includes(i)?' + ':i===foodSteps.length-1?'':' → ')).join('')+'</div><div aria-live="polite" class="detail"></div></section>')
+const foodButtons=all('#foodline button')
+foodButtons.forEach((b,i)=>b.onclick=()=>{
+  toggle(foodButtons,i)
+  const [,where,what,fail]=foodSteps[i]
+  get('#foodline .detail').innerHTML='<b>'+where+'</b> · '+what+'<br><b>При остановке</b> · '+fail
+})
+foodButtons[1].click()
+
+for(const el of all('#jobs .scroll,#quests .scroll,#trade .scroll,#buildings .scroll,#objects .scroll,#acceptance .scroll,#state .scroll')) {
+  const rr=all('tbody tr',el)
+  if(rr.length<5)continue
+  insert(el,'<label class="filter"><input type="search" placeholder="Фильтр по таблице" aria-label="Фильтр по таблице"><span aria-live="polite"></span></label>')
+  const label=el.previousElementSibling, input=get('input',label)
+  input.oninput=()=>{
+    for(const tr of rr)tr.hidden=!norm(tr.textContent).includes(norm(input.value.trim()))
+    get('span',label).textContent=rr.filter(t=>!t.hidden).length+' из '+rr.length
+  }
+  input.oninput()
+}
+for(const p of pages){
+  const sections=all('h2',p)
+  if(p.id==='home'||sections.length<3)continue
+  const select=document.createElement('select')
+  select.setAttribute('aria-label','Перейти к разделу главы')
+  select.add(new Option('Разделы главы  ↓',''))
+  sections.forEach((s,i)=>select.add(new Option(s.textContent,i)))
+  select.onchange=()=>{if(select.value!=='')sections[+select.value].scrollIntoView();select.value=''}
+  get('h1',p).after(select)
+}
+function show(){
+  const p=byId(location.hash.slice(1))||pages[0], i=pages.indexOf(p)
+  for(const a of pages)a.hidden=a!==p
+  for(const a of links)a.removeAttribute('aria-current')
+  links[i].setAttribute('aria-current','page')
+  const nav=get('nav')
+  if(links[i].offsetTop<nav.scrollTop||links[i].offsetTop+40>nav.scrollTop+nav.clientHeight)
+    nav.scrollTop=links[i].offsetTop-nav.clientHeight/3
+  for(const img of all('img[data-file]',p))if(!img.hasAttribute('src'))img.src=media[img.dataset.file]
+  document.title=p.dataset.name+' · Frontier'
+  get('#where').textContent=i?num(i)+'  ·  '+p.dataset.group:'Визуальный справочник'
+  get('footer').innerHTML=(i?ref(pages[i-1].id,'← '+pages[i-1].dataset.name):'')+ (i+1<pages.length?ref(pages[i+1].id,pages[i+1].dataset.name+' →'):ref('home','В начало ↑'))
+  document.body.classList.remove('open')
+  box.close()
+  window.scrollTo(0,0)
+}
+history.scrollRestoration='manual'
+window.onhashchange=show
+get('#menu').onclick=()=>document.body.classList.toggle('open')
+get('.mask').onclick=()=>document.body.classList.remove('open')
+get('#print').onclick=()=>window.print()
+for(const b of all('.zoom'))b.onclick=()=>{
+  const img=get('img',b)
+  get('img',light).src=img.src
+  get('img',light).alt=img.alt
+  light.showModal()
+}
+for(const d of [box,light]){
+  get('.close',d).onclick=()=>d.close()
+  d.onclick=e=>{if(e.target===d)d.close()}
+}
+get('#light img').onclick=()=>light.close()
+const hits=get('#hits')
+function search(){
+  hits.replaceChildren()
+  const term=norm(q.value.trim())
+  pages.forEach((p,i)=>{
+    const title=p.dataset.name
+    const row=blocks[i].find(t=>norm(t).includes(term))
+    if(term&&!row&&!norm(title).includes(term))return
+    const a=document.createElement('a')
+    a.href='#'+p.id
+    a.textContent=num(i)+'  ·  '+title
+    const piece=document.createElement('small')
+    if(term&&row){
+      const offset=norm(row).indexOf(term)
+      piece.textContent=(offset>55?'…':'')+row.slice(Math.max(0,offset-55),offset+term.length+88)
+    }else piece.textContent=p.dataset.group
+    a.append(piece)
+    a.onclick=()=>{
+      box.close()
+      if(row&&term) setTimeout(()=>{
+        if(p.hidden)show()
+        const e=all('p,tr,li,h2,h3,pre',p).find(t=>norm(t.textContent.replace(/\s+/g,' ')).includes(term))
+        if(!e)return
+        const filter=e.closest('.scroll')?.previousElementSibling
+        if(e.hidden&&filter?.classList.contains('filter')){get('input',filter).value='';get('input',filter).oninput()}
+        e.scrollIntoView({block:'center'})
+        e.animate([{backgroundColor:'#f6cf83'},{backgroundColor:'transparent'}],{duration:2100})
+      },70)
+    }
+    hits.append(a)
+  })
+  if(!hits.children.length)hits.textContent='Совпадений нет. Попробуйте часть слова.'
+  hits.scrollTop=0
+}
+q.oninput=search
+q.onkeydown=e=>{if(e.key==='Enter')get('a',hits)?.click()}
+function openSearch(){box.showModal();q.value='';search();q.focus()}
+get('#find').onclick=get('#searchBtn').onclick=openSearch
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')document.body.classList.remove('open')
+  if(!box.open&&!light.open&&((e.key==='/'&&e.target.tagName!=='INPUT')||(e.code==='KeyK'&&(e.ctrlKey||e.metaKey)))){
+    e.preventDefault();openSearch()
+  }
+})
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a')
+  if(a?.hash){document.body.classList.remove('open'); if(a.hash===location.hash)show()}
+})
+show()
+
+const sheets = all('#art figure').slice(-4)
+const gallery = document.createElement('div')
+gallery.className='gallery'
+sheets[0].before(gallery)
+gallery.append(...sheets)
+
+// Example from the economy chapter, with no side effects on the game.
+function firstShift(){
+  const rows=cells(all('#economy table')[1])
+  const prompts=[
+    ['На столе лежат две партии товара. Представитель готов заплатить 96 spur.','Продать обе партии'],
+    ['Кандидат принял условия. Работа выполнена, пора заплатить за смену.','Перевести 64 работнику'],
+    ['После смены работник пришёл в столовую. Повар выдал горячий обед.','Оплатить обед за 16'],
+    ['Столовая арендует городскую кухню. Срок платежа наступил.','Перевести 4 в казну'],
+    ['Повару нужна соль. Местного запаса нет. Фактория нашла поставщика.','Купить соль за 8'],
+    ['В городе осталось 88 spur. Зарплата, обед и аренда сменили получателей. Деньги вышли за его пределы только при импорте.','Пройти снова']
+  ]
+  insert(get('#economy h2'),'<section class="widget" id="shift"><small>Пробный расчёт · Условные цены · Без связи с игрой</small><div class="till" aria-live="polite"></div><div class="controls"><button id="pay"></button><button id="resetShift">Сначала</button></div></section>')
+  const labels=all('#economy table',document)[1].querySelectorAll('th')
+  let step=0
+  function update(n){
+    step=n
+    get('.till').innerHTML='<div class="amounts">'+rows[n].slice(1).map((v,i)=>'<div><small>'+labels[i+1].textContent+'</small><strong>'+v+'</strong></div>').join('')+'</div><p><b>'+n+' / 5 · '+rows[n][0]+'</b></p><p>'+prompts[n][0]+'</p>'
+    get('#pay').textContent=prompts[n][1]
+    get('#resetShift').hidden=n===0||n===5
+  }
+  get('#pay').onclick=()=>update((step+1)%rows.length)
+  get('#resetShift').onclick=()=>update(0)
+  update(0)
+}
+firstShift()
+
+function compareFarms(){
+  const modes=[['farmer','Своё хозяйство'],['player','Нанят игроком'],['town','Нанят городом']]
+  const signs=n=>n>0?'+'+n:String(n)
+  get('#people h2').nextElementSibling.insertAdjacentHTML('afterend',
+    '<section class="widget" id="farm"><small>Доход за период · Условные цены в spur</small>'+
+    '<div class="controls">'+modes.map(m=>'<button>'+m[1]+'</button>').join('')+'</div>'+
+    '<label>Продано кочанов <input type="range" min="0" max="6" value="6"><output>6</output> из 6</label>'+
+    '<label>Налог на своё хозяйство <input type="range" min="0" max="30" value="10"><output>10</output> %</label>'+
+    '<div class="farmResult" aria-live="polite"></div></section>')
+  const buttons=all('#farm button')
+  const [qty,rate]=all('#farm input')
+  const [qOut,rOut]=all('#farm output')
+  let selected=0
+  function update(){
+    toggle(buttons,selected)
+    qOut.value=qty.value
+    rOut.value=rate.value
+    rate.disabled=selected!==0
+    const operator=modes[selected][0]
+    const r=farmPeriod({operator,orders:[{id:'meal',amount:16*Number(qty.value)}],seeds:16,rate:Number(rate.value),
+      cash:{farmer:16,player:80,town:80,buyer:96,seeds:0}})
+    const labels={farmer:'Фермер',player:'Игрок',town:'Казна',buyer:'Столовая',seeds:'Семена'}
+    get('#farm .farmResult').innerHTML='<div class="amounts">'+Object.entries(labels).map(([k,name])=>
+      '<div><small>'+name+'</small><strong>'+signs(r.change[k])+'</strong></div>').join('')+'</div>'+
+      '<p>Столовая заплатила '+r.sales+' за урожай. За семена поставщик получил 16.</p><p>'+
+      (selected===0?'Фермер платит '+r.tax+' налога. Зарплата и долг отсутствуют.'+(r.carry?' На следующий период переносится '+r.carry+'/100 spur.':''):
+      (selected===1?'Игрок':'Город')+' оплачивает смену фермеру, 64 spur. Урожай и выручка принадлежат нанимателю.')+'</p>'
+  }
+  buttons.forEach((b,i)=>b.onclick=()=>{selected=i;update()})
+  qty.oninput=rate.oninput=update
+  update()
+}
+compareFarms()
