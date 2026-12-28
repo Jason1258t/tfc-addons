@@ -23,7 +23,7 @@ public final class LandDevelopment {
     public record View(UUID id,UUID worker,BlockPos low,BlockPos high,int area,int budget,int held,int paid,
                        int visited,int total,String phase,String status) {}
     private static View view(SurveyOrder j) {
-        return new View(j.id,j.worker,j.low,j.high,j.area,SurveyOrder.CORNERS,j.held(),j.visited,j.visited,
+        return new View(j.id,j.worker,j.low,j.high,j.area,SurveyOrder.ALLOWANCE,j.held(),j.paid(),j.visited,
                 SurveyOrder.CORNERS,j.phase.name(),j.status);
     }
     public static List<BlockPos> points(View v) {
@@ -50,10 +50,9 @@ public final class LandDevelopment {
     public static List<View> list(Context c) {
         return access(c).history().stream().filter(j->j.town.equals(c.town().id())).map(LandDevelopment::view).toList();
     }
-    /** The worker's separate, non-withdrawable survey allowance. It is not a second daily wage. */
+    /** Gross survey allowances, independent of the regular payroll and any wallet debits. */
     public static int earnings(Context c,UUID worker) {
-        return access(c).history().stream().filter(j->j.town.equals(c.town().id()) && j.worker.equals(worker))
-                .mapToInt(j->j.visited).sum();
+        return access(c).earnings(c.town().id(),worker);
     }
 
     static boolean pending(ServerLevel level,UUID worker) {
@@ -114,10 +113,10 @@ public final class LandDevelopment {
 
     public static View preview(Context c,UUID worker,BlockPos low,BlockPos high) {
         var j=draft(c,null,worker,low,high);
-        String status="Сверх зарплат. В сундуке нужны рейка и лист бумаги";
+        String status="Надбавка за полный обход после сдачи рейки. В сундуке нужны палка и лист бумаги";
         try { SurveyFunds.fund(c,j,false); }
         catch (IllegalArgumentException | IllegalStateException issue) { status=issue.getMessage(); }
-        return new View(null,worker,j.low,j.high,j.area,SurveyOrder.CORNERS,0,0,0,SurveyOrder.CORNERS,"PREVIEW",status);
+        return new View(null,worker,j.low,j.high,j.area,SurveyOrder.ALLOWANCE,0,0,0,SurveyOrder.CORNERS,"PREVIEW",status);
     }
     public static View start(Context c,UUID id,UUID worker,BlockPos low,BlockPos high) {
         Objects.requireNonNull(id);
@@ -269,7 +268,6 @@ public final class LandDevelopment {
             j.status="Рейка и бумага получены";
         } else if (returning) {
             SurveyFunds.deposit(c,j);
-            if (j.live()) j.phase=Phase.READY;
             j.status=j.live()?"Нужно утверждение границы":"Инструмент возвращён";
         } else {
             site(c,j);

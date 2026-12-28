@@ -6,9 +6,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import static frontier.Territory.require;
 
-/** The area reservation, remaining escrow and worker's four receipts share one territorial save. */
+/** Reservation, escrow and the survey allowance share a single territorial save. */
 final class SurveyOrder {
-    static final int CORNERS=4;
+    static final int CORNERS=4, ALLOWANCE=4;
+    private enum PayRule { PER_CORNER, ON_RETURN }
+    private PayRule payRule=PayRule.ON_RETURN;
+    private int earned;
     enum Phase { WALKING, BLOCKED, PAUSED, READY, APPROVED, CANCELLED }
     final UUID id,town,owner,worker,vacancy;
     final BlockPos till,work,low,high;
@@ -37,12 +40,29 @@ final class SurveyOrder {
     }
     boolean live() { return phase!=Phase.APPROVED && phase!=Phase.CANCELLED; }
     boolean needsWorker() { return kit || live() && phase!=Phase.READY; }
-    int held() { return live()?CORNERS-visited:0; }
+    boolean perCorner() { return payRule==PayRule.PER_CORNER; }
+    int paid() { return earned; }
+    int held() { return live()?ALLOWANCE-paid():0; }
 
     void mark() {
         require(phase==Phase.WALKING && kit && visited<CORNERS,"Углы уже обследованы");
         visited++;
+        if (perCorner()) earned=visited;
         status=visited==CORNERS?"Вернуть рейку":"Отмечено углов "+visited;
+    }
+
+    boolean canReturn() {
+        return kit && (phase==Phase.CANCELLED || visited==CORNERS && (phase==Phase.WALKING || phase==Phase.BLOCKED));
+    }
+
+    /** Called only after a successful physical deposit. Returning a cancelled kit cannot reopen the award. */
+    void returned() {
+        require(canReturn(),"Нет рейки для возврата или обход ещё продолжается");
+        kit=false;
+        if (live()) {
+            if (!perCorner()) earned=ALLOWANCE;
+            phase=Phase.READY;
+        }
     }
 
     CompoundTag save() {
@@ -52,20 +72,40 @@ final class SurveyOrder {
         t.putLong("Till",till.asLong()); t.putLong("Work",work.asLong());
         t.putLong("Low",low.asLong()); t.putLong("High",high.asLong());
         t.putInt("Area",area); t.putInt("Visited",visited); t.putInt("Held",held());
+        t.putString("PayRule",payRule.name()); t.putInt("Paid",paid());
         t.putBoolean("Kit",kit); t.putString("Phase",phase.name()); t.putString("Status",status);
         return t;
     }
 
-    static SurveyOrder load(CompoundTag t) {
+    static SurveyOrder load(CompoundTag t,int format) {
         var j=new SurveyOrder(t.getUUID("Id"),t.getUUID("Town"),t.getUUID("Owner"),t.getUUID("Worker"),
                 t.getUUID("Vacancy"),pos(t,"Till"),pos(t,"Work"),pos(t,"Low"),pos(t,"High"),t.getInt("Area"));
         j.visited=t.getInt("Visited"); j.kit=t.getBoolean("Kit"); j.phase=Phase.valueOf(t.getString("Phase"));
         j.status=t.getString("Status");
+        if (format==1) {
+            require(!t.contains("PayRule") && !t.contains("Paid"),"Неоднозначная старая запись освоения");
+            j.payRule=PayRule.PER_CORNER;
+            j.earned=j.visited;
+        } else {
+            require(format==2 && t.contains("PayRule",Tag.TAG_STRING) && t.contains("Paid",Tag.TAG_INT),
+                    "Отсутствует правило оплаты освоения");
+            j.payRule=PayRule.valueOf(t.getString("PayRule"));
+            j.earned=t.getInt("Paid");
+        }
+        // With four visited corners, a cancellation may precede or follow the actual deposit.
+        // Never reconstruct a new award from visited=4 and kit=false alone.
+        boolean finished=j.phase==Phase.READY || j.phase==Phase.APPROVED;
+        boolean validPay;
+        if (j.perCorner()) validPay=j.paid()==j.visited;
+        else if (j.paid()==0) validPay=!finished;
+        else validPay=j.paid()==ALLOWANCE && j.visited==CORNERS && !j.kit
+                    && (finished || j.phase==Phase.CANCELLED);
+        require(validPay,"Повреждена выплата за обследование");
         require(t.contains("Area",Tag.TAG_INT) && t.contains("Visited",Tag.TAG_INT) && t.contains("Kit",Tag.TAG_BYTE)
                 && t.contains("Held",Tag.TAG_INT) && t.getInt("Held")==j.held() && !j.status.isBlank()
                 && j.visited>=0 && j.visited<=CORNERS && (j.visited==0 || j.kit
                     || j.phase==Phase.CANCELLED || j.phase==Phase.READY || j.phase==Phase.APPROVED)
-                && (j.phase!=Phase.APPROVED && j.phase!=Phase.READY || j.visited==CORNERS && !j.kit),
+                && (!finished || j.visited==CORNERS && !j.kit),
                 "Повреждён расчёт освоения");
         return j;
     }
