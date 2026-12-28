@@ -1,0 +1,6 @@
+allprojects {
+    afterEvaluate {
+        sourceSets.devtest.java.srcDir 'reports/wave3/print'
+        tasks.named('devtestJar') { destinationDirectory = layout.buildDirectory.dir('wave3/printer') }
+    }
+}

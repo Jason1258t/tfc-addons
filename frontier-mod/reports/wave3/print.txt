@@ -1,0 +1,11 @@
+28ba1dd8efd83d8d5e9b7bd0957c98d1b9fe2cde7537222a2a91e668cb574187  mods/frontier-0.1.0-beta.1-devtest.jar
+38e408dcf786cc53c6f2d731417987fa991fadd4179b4816c5122ae097572b10  mods/frontier-0.1.0-beta.1.jar
+b9c65d767da1277f9d76694d2b592a59d6e6b7bef27345a71abf806490e078ad  schematics/uploaded/frontier_d1/keep.nbt
+ae63816e007e89a7ceddd5b7a0fba0352f4e9db5c806f324bf5705beff66bc50  keep.json
+[11:29:53] [Server thread/INFO] [STDOUT/]: [frontier.devtest.KeepTest:setup:98]: Wave3 keep start owner=7a022158-1c3c-4507-8114-ee81de58055d stock={minecraft:cyan_wool=3, minecraft:white_wool=2, tfc:rock/cobble/andesite=34, tfc:wood/chest/maple=2, tfc:wood/door/maple=2, tfc:wood/log/maple=44, tfc:wood/planks/maple=52, tfc:wood/planks/maple_stairs=28}
+[11:30:00] [Server thread/INFO] [STDOUT/]: [frontier.devtest.KeepTest:onTick:109]: Wave3 keep t=200 state=placing
+[11:30:10] [Server thread/INFO] [STDOUT/]: [frontier.devtest.KeepTest:onTick:109]: Wave3 keep t=400 state=placing
+[11:30:20] [Server thread/INFO] [STDOUT/]: [frontier.devtest.KeepTest:onTick:109]: Wave3 keep t=600 state=placing
+[11:30:25] [Server thread/INFO] [STDOUT/]: [frontier.devtest.KeepTest:onTick:120]: Wave3 keep PRINT PASS t=690 powder=1 owner=7a022158-1c3c-4507-8114-ee81de58055d stock=0 cells=170
+[11:30:26] [Server thread/INFO] [STDOUT/]: [frontier.devtest.KeepTest:onTick:132]: Wave3 keep guest=7ee5822e-4db0-4960-8590-26ae712a46b0 position=(1607.5, 201.0, 1611.5)
+[11:30:28] [Server thread/INFO] [STDOUT/]: [frontier.devtest.KeepTest:onTick:138]: Wave3 keep ARRIVAL PASS t=750 guest=7ee5822e-4db0-4960-8590-26ae712a46b0 hold=40
