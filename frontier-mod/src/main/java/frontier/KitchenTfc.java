@@ -65,6 +65,31 @@ final class KitchenTfc {
         return true;
     }
 
+    /** Run the loaded recipe against a read-only IPotInventory image. No insertion or getOutput call. */
+    static boolean recipe(ServerLevel level, BlockEntity pot, List<ItemStack> cargo) {
+        if (!canLoad(pot,cargo)) return false;
+        var recipe=level.getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElse(null);
+        if (recipe==null || !recipe.value().getClass().getName().equals(TFC+"recipes.SoupPotRecipe")) return false;
+        try {
+            var type=Class.forName(TFC+"blockentities.IPotInventory");
+            var water=((IFluidHandler)DairyTfc.read(pot,"getInventory")).getFluidInTank(0).copy();
+            var input=(RecipeInput)java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(),new Class<?>[]{type},
+                    (proxy,method,args)->switch(method.getName()) {
+                        case "inputStart" -> 4;
+                        case "inputEnd" -> 8;
+                        case "getFluidInTank" -> water;
+                        case "getStackInSlot" -> {
+                            int i=(int)args[0];
+                            yield i>=4 && i<7 ? cargo.get(i-4) : ItemStack.EMPTY;
+                        }
+                        default -> throw new IllegalStateException("Изменился интерфейс рецепта котелка");
+                    });
+            return matches(recipe.value(),input,level);
+        } catch (ClassNotFoundException incompatible) {
+            throw new IllegalStateException("Не найден интерфейс котелка TFC",incompatible);
+        }
+    }
+
     static void load(ServerLevel level, BlockEntity pot, List<ItemStack> cargo) {
         var inv = (IItemHandler) DairyTfc.read(pot,"getInventory");
         for (int i=0; i<SLOTS.length; i++) {

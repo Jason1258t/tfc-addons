@@ -67,14 +67,24 @@ public final class Restaurant {
                 || !level.mayInteract(actor,b.store()) || !a.store().canOpen(actor)
                 || !CourierAccess.permitted(level,actor,new BlockPos[]{b.store()}))
             throw new IllegalArgumentException("Нет доступа к этой партии, повару или складу");
-        return new Counter(b,a.store(),till(level,b,a.store()));
+        var till=till(level,b,a.store());
+        if (b.reservation()!=null) {
+            till.inspect(item->KitchenReadiness.detached(level,item));
+            if (till.soldMask()!=KitchenJob.issued(level,meal))
+                throw new IllegalStateException("Сверьте заказ и кассу");
+        }
+        return new Counter(b,a.store(),till);
+    }
+
+    static java.nio.file.Path journal(net.minecraft.server.level.ServerLevel level) {
+        return SettlementData.path(level,"frontier_kitchen").resolveSibling("frontier_restaurant");
     }
 
     static RestaurantCounter till(net.minecraft.server.level.ServerLevel level, KitchenAccess.Binding b, ChestBlockEntity store) {
         var pantry=new Port(store,store.getPersistentData(),store::setChanged);
-        var folder=SettlementData.path(level,"frontier_kitchen").resolveSibling("frontier_restaurant");
+        var folder=journal(level);
         return new RestaurantCounter(b.order(),pantry,level.registryAccess(),folder,Restaurant::denomination,
-                stack->KitchenTfc.is(stack,KitchenTfc.SOUP) && KitchenTfc.fresh(stack),Restaurant::bowl);
+                stack->KitchenTfc.is(stack,KitchenTfc.SOUP) && KitchenTfc.fresh(stack),Restaurant::bowl,b.reservation());
     }
 
     public static Menu open(ServerPlayer owner, UUID meal) {
@@ -86,7 +96,19 @@ public final class Restaurant {
     }
 
     public static String buy(ServerPlayer buyer, UUID meal, UUID receipt) {
-        return counter(buyer,meal,false,true).till.transact(customer(buyer),buyer.getUUID(),receipt,false);
+        var counter=counter(buyer,meal,false,true);
+        if (counter.binding().reservation()!=null)
+            throw new IllegalArgumentException("Это заказ на двоих. Заберите свою порцию через frontier-supper collect");
+        return counter.till().transact(customer(buyer),buyer.getUUID(),receipt,false);
+    }
+
+    static String collect(ServerPlayer buyer,Counter counter,UUID receipt) {
+        var till=counter.till();
+        int before=till.soldMask();
+        var result=till.transact(customer(buyer),buyer.getUUID(),receipt,false);
+        if ("OK".equals(result))
+            KitchenJob.recordSale(buyer.serverLevel(),counter.binding(),before,till.soldMask());
+        return result;
     }
 
     public static String returnBowl(ServerPlayer buyer, UUID meal, UUID receipt) {

@@ -20,13 +20,21 @@ import net.minecraft.world.phys.Vec3;
 /** The contracted pot is paired with an L1 endpoint or a personally placed, titled pantry. */
 record KitchenAccess(Mob npc, ChestBlockEntity store, BlockEntity pot) {
     record Binding(UUID order, UUID town, UUID owner, UUID cook, UUID vacancy,
-                   BlockPos core, BlockPos pot, BlockPos store, boolean local) {
+                   BlockPos core, BlockPos pot, BlockPos store, boolean local, Supper.Reservation reservation) {
+        Binding(UUID order, UUID town, UUID owner, UUID cook, UUID vacancy,
+                BlockPos core, BlockPos pot, BlockPos store, boolean local) {
+            this(order,town,owner,cook,vacancy,core,pot,store,local,null);
+        }
+
         Binding(UUID order, UUID town, UUID owner, UUID cook, UUID vacancy,
                 BlockPos core, BlockPos pot, BlockPos store) {
             this(order,town,owner,cook,vacancy,core,pot,store,false);
         }
 
         Binding {
+            if (reservation!=null && (!local || !owner.equals(reservation.first().buyer())
+                    || !owner.equals(reservation.second().buyer())))
+                throw new IllegalArgumentException("Для заказа на двоих нужна своя местная кухня");
             core = core.immutable();
             pot = pot.immutable();
             store = store.immutable();

@@ -30,8 +30,13 @@ final class RestaurantCounter {
     private final ToIntFunction<ItemStack> denomination;
     private final Predicate<ItemStack> fresh, bowl;
     private final Path journal;
+    private final Supper.Reservation reservation;
 
     static void prepare(CompoundTag data, UUID meal, ListTag changes) {
+        prepare(data,meal,changes,null);
+    }
+
+    static void prepare(CompoundTag data, UUID meal, ListTag changes,Supper.Reservation reservation) {
         if (changes.size()!=2) throw new IllegalStateException("Должно быть две порции");
         var tray=new CompoundTag();
         var entries=new ListTag();
@@ -43,12 +48,23 @@ final class RestaurantCounter {
             entries.add(plate);
         }
         tray.putUUID("Meal",meal);
+        if (reservation!=null) {
+            tray.put("Reservation",reservation.write());
+            tray.putBoolean("Open",true);
+        }
         tray.put("Plates",entries);
         data.put(KEY,tray);
     }
 
     RestaurantCounter(UUID meal, Port pantry, HolderLookup.Provider lookup, Path journal,
                       ToIntFunction<ItemStack> denomination, Predicate<ItemStack> fresh, Predicate<ItemStack> bowl) {
+        this(meal,pantry,lookup,journal,denomination,fresh,bowl,null);
+    }
+
+    RestaurantCounter(UUID meal, Port pantry, HolderLookup.Provider lookup, Path journal,
+                      ToIntFunction<ItemStack> denomination, Predicate<ItemStack> fresh, Predicate<ItemStack> bowl,
+                      Supper.Reservation reservation) {
+        this.reservation=reservation;
         this.meal=meal;
         this.pantry=pantry;
         this.lookup=lookup;
@@ -59,6 +75,8 @@ final class RestaurantCounter {
         tray=pantry.data().getCompound(KEY);
         if (!tray.hasUUID("Meal") || !meal.equals(tray.getUUID("Meal")) || tray.contains("Pending"))
             throw new IllegalStateException("Нет квитанции этой партии или требуется сверка");
+        if (reservation==null ? tray.contains("Reservation") : !reservation.write().equals(tray.get("Reservation")))
+            throw new IllegalStateException("Не совпадают заказ и бронь прилавка");
         plates=SettlementData.rows(tray,"Plates",2);
         if (plates.size()!=2 || slot(0)==slot(1)) throw new IllegalStateException("Неверная партия");
         for (int i=0;i<2;i++) {
@@ -67,7 +85,14 @@ final class RestaurantCounter {
                     || row.contains("Receipt")!=row.hasUUID("Receipt") || row.hasUUID("Receipt")!=row.hasUUID("Buyer")
                     || row.contains("Returned") && !row.hasUUID("Buyer"))
                 throw new IllegalStateException("Неверная квитанция прилавка");
+            if (reservation!=null && row.hasUUID("Receipt")
+                    && reservation.index(row.getUUID("Buyer"),row.getUUID("Receipt"))!=i)
+                throw new IllegalStateException("Перепутаны квитанции порций");
         }
+    }
+
+    int soldMask() {
+        return (plates.getCompound(0).hasUUID("Receipt") ? 1 : 0) | (plates.getCompound(1).hasUUID("Receipt") ? 2 : 0);
     }
 
     private int slot(int i) {
@@ -140,6 +165,13 @@ final class RestaurantCounter {
         return new Restaurant.Menu(stock,PRICE,sold,returned);
     }
 
+    static void confirmed(Path folder,UUID order,Supper.Reservation seats) {
+        for (int i=0;i<2;i++) {
+            var ticket=seats.at(i);
+            verify(folder.resolve(order+"-"+i+".sale"),ticket.buyer()+" "+ticket.receipt());
+        }
+    }
+
     private static void verify(Path file,String signature) {
         try {
             if (signature==null && Files.notExists(file,java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
@@ -190,6 +222,7 @@ final class RestaurantCounter {
         if (!tray.getBoolean("Open") || tray.contains("Pending") || customer.container()==pantry.container()
                 || customer.container().getContainerSize()<36 || customer.data()==pantry.data())
             throw new IllegalStateException("Проверьте прилавок и инвентарь");
+        int reserved=reservation==null ? -1 : reservation.index(buyer,id);
         int i=prior(id,buyer);
         if (i>=0 && (!returning || plates.getCompound(i).getBoolean("Returned"))) return "REPLAY";
         if (returning && i<0) throw new IllegalArgumentException("Не найдена покупка");
@@ -199,8 +232,8 @@ final class RestaurantCounter {
                 throw new IllegalArgumentException("Сначала съешьте заказанный суп");
         } else {
             if (customer.data().contains(key(id))) throw new IllegalArgumentException("Номер покупки занят");
-            i=available(0) ? 0 : available(1) ? 1 : -1;
-            if (i<0) throw new IllegalArgumentException("Свежих порций нет");
+            i=reserved>=0 ? reserved : available(0) ? 0 : available(1) ? 1 : -1;
+            if (i<0 || reserved>=0 && !available(i)) throw new IllegalArgumentException("Свежих порций нет");
         }
         int n=pantry.container().getContainerSize();
         var till=FarmInventory.copy(pantry.container(),n,denomination);
