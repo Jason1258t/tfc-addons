@@ -1,11 +1,13 @@
 package frontier;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -20,6 +22,12 @@ public final class FieldCommand {
         for (var mode : new String[]{"assign", "market"})
             farmer.then(Commands.literal(mode).then(Commands.argument("soil", BlockPosArgument.blockPos())
                     .then(Commands.argument("order", UuidArgument.uuid()).executes(c -> run(c, mode)))));
+        for (var mode : new String[]{"plan", "plan-market"}) {
+            var cycles = Commands.argument("cycles", IntegerArgumentType.integer(1, FarmPlan.MAX_CYCLES))
+                    .then(Commands.argument("order", UuidArgument.uuid()).executes(c -> run(c, mode)));
+            farmer.then(Commands.literal(mode).then(Commands.argument("soil", BlockPosArgument.blockPos())
+                    .then(Commands.argument("end", BlockPosArgument.blockPos()).then(cycles))));
+        }
         event.getDispatcher().register(Commands.literal("frontier-field")
                 .then(Commands.argument("core", BlockPosArgument.blockPos()).then(farmer)));
     }
@@ -30,22 +38,28 @@ public final class FieldCommand {
         var farmer = UuidArgument.getUuid(c, "farmer");
         var core = BlockPosArgument.getBlockPos(c, "core");
         try {
-            FieldWork.View v;
+            FieldWork.PlanView plan;
             if (mode.equals("status")) {
                 var town = SettlementService.context(owner, core, true).town();
                 if (!owner.getUUID().equals(town.owner()) || town.independent(farmer) == null)
                     throw new IllegalArgumentException("Нет доступа к участку");
-                v = FieldWork.view(owner.serverLevel(), farmer);
-                if (v == null) throw new IllegalArgumentException("Нет назначенного участка");
+                plan = FieldWork.planView(owner.serverLevel(), farmer);
+                if (plan == null) throw new IllegalArgumentException("Нет назначенного участка");
             } else {
                 var soil = BlockPosArgument.getBlockPos(c, "soil");
                 var order = UuidArgument.getUuid(c, "order");
-                v = mode.equals("market") ? FieldWork.assignForMarket(owner, core, farmer, soil, order)
-                        : FieldWork.assign(owner, core, farmer, soil, order);
+                boolean grouped = mode.startsWith("plan");
+                var end = grouped ? BlockPosArgument.getBlockPos(c, "end") : soil;
+                var plots = FarmPlan.rectangle(soil, end);
+                plan = FieldWork.plan(owner, core, farmer, plots,
+                        grouped ? IntegerArgumentType.getInteger(c, "cycles") : 1, mode.endsWith("market"), order);
             }
-            source.sendSuccess(() -> Component.literal("Грядка " + v.soil().toShortString() + " · " + v.phase()
-                    + " / " + v.status() + " · " + v.crop() + " · влажность " + v.hydration()
-                    + " · " + v.temperature() + " °C · стадия " + v.age()), false);
+            source.sendSuccess(() -> Component.literal("Собрано " + plan.completed() + " из "
+                    + plan.plots().size() * plan.cycles() + " урожаев · " + plan.order()), false);
+            for (var v : plan.plots())
+                source.sendSuccess(() -> Component.literal("Грядка " + v.soil().toShortString() + " · " + v.phase()
+                        + " / " + v.status() + " · " + v.crop() + " · влажность " + v.hydration()
+                        + " · " + v.temperature() + " °C · стадия " + v.age()), false);
             return 1;
         } catch (IllegalArgumentException | IllegalStateException denied) {
             source.sendFailure(Component.literal("Поле недоступно. " + denied.getMessage()));
