@@ -8,8 +8,10 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 export PATH="$JAVA_HOME/bin:$PATH"
 export TFC_PLATFORM_JAR="$A/build/moddev/artifacts/neoforge-21.1.251.jar"
 case "${1:-}" in
-  routes|post|print)
+  routes|post|print|f5|l3|k2|water)
+    name="frontier-d1-$1"
     kind=scene
+    case "$1" in f5|l3|k2|water) name="frontier-$1"; kind=chain;; esac
     if [[ $1 == post ]]; then kind=chain; fi
     J="$T/.cache/mcp/candidates"
     O="$A/build/d1-overlay"
@@ -19,12 +21,12 @@ case "${1:-}" in
     shasum -a 256 build/libs/*.jar "$O"/mods/*.jar
     cd "$T"
     node scripts/mcp-call.mjs tfc-pack addon_stand \
-      "{\"addon\":\"$A\",\"$kind\":\"frontier-d1-$1\",\"overlay\":\"$O\",\"build\":false}" --timeout 420
+      "{\"addon\":\"$A\",\"$kind\":\"$name\",\"overlay\":\"$O\",\"build\":false}" --timeout 420
     ;;
   judge)
     [[ "$2" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}$ ]]
     cd "$T"
     node scripts/mcp-call.mjs tfc-pack addon_stand "{\"job\":\"$2\",\"timeout\":2500}" --timeout 2600
     ;;
-  *) echo "Use post, print, routes or judge JOB"; exit 1;;
+  *) echo "Use post, print, routes, f5, l3, k2, water or judge JOB"; exit 1;;
 esac

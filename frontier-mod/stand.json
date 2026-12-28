@@ -54,6 +54,34 @@
     }
   },
   "chains": {
+    "frontier-f5": {
+      "steps": [{
+        "name": "f5", "kind": "server", "levelType": "minecraft:flat",
+        "cmd": ["frontier-f5-test start", "sleep 60", "frontier-f5-test report"],
+        "expect": ["FRONTIER F5 PASS"], "failOn": ["ASSERTFAIL"], "timeout": 1800
+      }]
+    },
+    "frontier-l3": {
+      "steps": [{
+        "name": "l3", "kind": "server", "levelType": "minecraft:flat",
+        "cmd": ["frontier-l3-test start", "sleep 60", "frontier-l3-test report"],
+        "expect": ["FRONTIER L3 PASS"], "failOn": ["ASSERTFAIL"], "timeout": 1800
+      }]
+    },
+    "frontier-k2": {
+      "steps": [{
+        "name": "k2", "kind": "server", "levelType": "minecraft:flat",
+        "cmd": ["frontier-k2-test start", "sleep 235", "frontier-k2-test report"],
+        "expect": ["FRONTIER K2 PASS"], "failOn": ["ASSERTFAIL"], "timeout": 1800
+      }]
+    },
+    "frontier-water": {
+      "steps": [{
+        "name": "water", "kind": "server", "levelType": "minecraft:flat",
+        "cmd": ["frontier-water-test start", "sleep 60", "frontier-water-test report"],
+        "expect": ["FRONTIER WATER PASS"], "failOn": ["ASSERTFAIL"], "timeout": 1800
+      }]
+    },
     "frontier-d1-post": {
       "note": "B I in II/III, keep, repair, local start, tier-zero sale and restart",
       "steps": [
