@@ -24,28 +24,37 @@ public final class SettlementPayroll extends SettlementData {
 
     private final Map<Long,Book> books=new LinkedHashMap<>();
     private final Map<UUID,Account> accounts=new LinkedHashMap<>();
+    // Keep an irreversible fence even when a detailed CLOSED row ages out.
+    private record Retired(long core, long throughDay) {}
+    private final Map<UUID,Retired> retired = new LinkedHashMap<>();
+    private static final int MAX_RETIRED = 65536;
+    boolean used(UUID npc) { return accounts.containsKey(npc) || retired.containsKey(npc); }
+    boolean hasBook(long core) { return books.containsKey(core); }
+    Set<Long> cores() { return books.keySet(); }
     public SettlementPayroll(){}
 
-    public static SettlementPayroll get(ServerLevel level){return get(level,"frontier_settlement_payroll",SettlementPayroll::new,SettlementPayroll::load);}
+    public static SettlementPayroll get(ServerLevel level){return SettlementJournal.get(level).book;}
+    static SettlementPayroll disk(ServerLevel level){return get(level,SettlementJournal.PAYROLL,SettlementPayroll::new,SettlementPayroll::load);}
     public @Nullable Account account(UUID npc){return accounts.get(npc);}
     public List<Account> accounts(long core){List<Account> out=new ArrayList<>();for(Account a:accounts.values())if(a.core==core)out.add(a);return List.copyOf(out);}
-    public boolean held(long core){Book b=books.get(core);return b!=null&&b.held;}
+    public boolean held(long core){return frozen(core) || journal!=null && journal.pending(core);}
+    boolean frozen(long core){Book b=books.get(core);return b!=null&&b.held;}
     public long paidTotal(long core){Book b=books.get(core);return b==null?0:b.paidTotal;}
     public long writtenOff(long core){Book b=books.get(core);return b==null?0:b.writtenOff;}
 
     /** The hiring day is already settled: the first wage is due on the next game day. */
     public void open(long core,UUID npc,long settledDay){
-        mutable();if(accounts.containsKey(npc)||settledDay<-1)throw new IllegalArgumentException("payroll account already exists");
+        mutable();if(used(npc)||settledDay<-1)throw new IllegalArgumentException("payroll account already exists");
         if(accounts.values().stream().filter(a->a.core==core&&a.status==Status.OPEN).count()>=SettlementRoster.RECORD_LIMIT)
             throw new IllegalStateException("payroll snapshot limit");
         if(accounts.size()>=MAX_ACCOUNTS)throw new IllegalStateException("payroll ledger limit");
         book(core);
-        accounts.put(npc,new Account(npc,core,settledDay,0,0,0,0,0,0,Status.OPEN,Reason.NONE));setDirty();
+        accounts.put(npc,new Account(npc,core,settledDay,0,0,0,0,0,0,Status.OPEN,Reason.NONE));changed();
     }
     /** One settlement per game day and resident. paidDue is the value already debited from the treasury for this day. */
     public Outcome settle(long core,UUID npc,long day,long wage,int maxUnpaid,@Nullable Long paidDue){
         mutable();Account a=accounts.get(npc);Book b=book(core);
-        if(a==null||a.core!=core||a.status==Status.CLOSED||day<=a.settledDay)return Outcome.SKIPPED;
+        if(b.held||a==null||a.core!=core||a.status==Status.CLOSED||day<=a.settledDay)return Outcome.SKIPPED;
         if(wage<=0||maxUnpaid<1||day<0)throw new IllegalArgumentException("payroll policy");
         long rev=b.rev+1;Account next;Outcome outcome;
         if(paidDue!=null){
@@ -57,24 +66,34 @@ public final class SettlementPayroll extends SettlementData {
             next=new Account(npc,core,day,streak,owed,a.paidTotal,a.unpaidTotal+wage,rev,a.lastPaidRev,Status.OPEN,streak>=maxUnpaid?Reason.LEFT_UNPAID:a.reason);
             books.put(core,new Book(rev,b.evidenceFloor,b.paidTotal,b.writtenOff,b.held));outcome=streak>=maxUnpaid?Outcome.LEAVE:Outcome.UNPAID;
         }
-        accounts.put(npc,next);setDirty();return outcome;
+        accounts.put(npc,next);changed();return outcome;
     }
     /** Why the resident is leaving; kept when the account closes. */
     public void reason(long core,UUID npc,Reason reason){
         mutable();Account a=accounts.get(npc);if(a==null||a.core!=core||a.status==Status.CLOSED||a.reason!=Reason.NONE||reason==Reason.NONE)return;
-        accounts.put(npc,new Account(npc,core,a.settledDay,a.streak,a.owed,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.OPEN,reason));setDirty();
+        accounts.put(npc,new Account(npc,core,a.settledDay,a.streak,a.owed,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.OPEN,reason));changed();
     }
     /** Accounts of residents that left the roster are closed; their owed value is written off, never paid or minted. */
     public int release(long core,Set<UUID> residents){
         mutable();int closed=0;for(Account a:List.copyOf(accounts.values()))if(a.core==core&&a.status==Status.OPEN&&!residents.contains(a.npc())){close(a,a.reason==Reason.NONE?Reason.RELEASED:a.reason);closed++;}
         return closed;
     }
+    void releaseOne(long core,UUID npc) {
+        mutable();
+        Account a=accounts.get(npc);
+        if (a!=null && a.core==core && a.status==Status.OPEN)
+            close(a,a.reason==Reason.NONE?Reason.RELEASED:a.reason);
+    }
     /** A rebound treasury chest cannot prove earlier debits: revisions up to now stay accepted as recorded. */
-    public void rebind(long core){mutable();Book b=book(core);books.put(core,new Book(b.rev,b.rev,b.paidTotal,b.writtenOff,b.held));setDirty();}
-    public void hold(long core){mutable();Book b=book(core);books.put(core,new Book(b.rev,b.evidenceFloor,b.paidTotal,b.writtenOff,true));setDirty();}
+    public void rebind(long core){mutable();Book b=book(core);books.put(core,new Book(b.rev,b.rev,b.paidTotal,b.writtenOff,b.held));changed();}
+    public void hold(long core){mutable();Book b=book(core);books.put(core,new Book(b.rev,b.evidenceFloor,b.paidTotal,b.writtenOff,true));changed();}
     public boolean resolve(long core){
+        if (journal!=null) throw new IllegalStateException("verify treasury via payroll-resolve");
+        return resolveMatched(core);
+    }
+    boolean resolveMatched(long core){
         mutable();Book b=books.get(core);if(b==null||!b.held)return false;
-        books.put(core,new Book(b.rev,b.rev,b.paidTotal,b.writtenOff,false));setDirty();return true;
+        books.put(core,new Book(b.rev,b.rev,b.paidTotal,b.writtenOff,false));changed();return true;
     }
     public Snapshot snapshot(long core,UUID owner){Book b=peek(core);List<Account> open=new ArrayList<>();for(Account a:accounts.values())if(a.core==core&&a.status==Status.OPEN)open.add(a);return new Snapshot(core,owner,b.rev,b.paidTotal,List.copyOf(open));}
     /** Missing proof (including a legacy shared chunk) cannot establish that a payment failed. */
@@ -82,9 +101,40 @@ public final class SettlementPayroll extends SettlementData {
         Book b=peek(core);
         for(Account a:accounts.values())if(a.core==core&&a.lastPaidRev>b.evidenceFloor){hold(core);return;}
     }
+    // A/C1 imports have no intent. Only accept a proof consistent with the book,
+    // allowing later hires, departures and unpaid days. Never roll it back or reopen a row.
+    boolean compatible(long core, Snapshot receipt) {
+        Book b=peek(core);
+        if (receipt!=null && receipt.paidTotal>b.paidTotal) return false;
+        if (receipt==null || receipt.rev<=b.evidenceFloor)
+            return accounts(core).stream().noneMatch(a->a.lastPaidRev>b.evidenceFloor)
+                    && (b.paidTotal==0 || b.evidenceFloor>0);
+        if (receipt.paidTotal!=b.paidTotal || receipt.rev>b.rev) return false;
+        for (Account proof:receipt.accounts) {
+            Account a=account(proof.npc);
+            if (a==null) return false; // no matching contract, never resurrect from a stale chunk
+            if (a.core!=core || proof.rev>a.rev || proof.settledDay>a.settledDay
+                    || proof.paidTotal!=a.paidTotal || proof.lastPaidRev!=a.lastPaidRev
+                    || proof.unpaidTotal>a.unpaidTotal || (a.status==Status.OPEN && proof.rev==a.rev
+                    && (proof.owed!=a.owed || proof.streak!=a.streak || proof.settledDay!=a.settledDay))) return false;
+        }
+        for (Account a:accounts(core)) if (a.lastPaidRev>Math.max(receipt.rev,b.evidenceFloor)
+                || (a.status==Status.OPEN && a.lastPaidRev>b.evidenceFloor
+                && receipt.accounts.stream().noneMatch(p->p.npc.equals(a.npc)))) return false;
+        return true;
+    }
+
     /** The chunk copy is written together with the coins: it completes a stale ledger and disproves a debit the chest never kept. */
     public void merge(Snapshot snapshot){
-        mutable();Book b=peek(snapshot.core());
+        mutable();
+        if (journal!=null) throw new IllegalStateException("live payroll requires journal reconciliation");
+        if (held(snapshot.core())) return;
+        for (Account row:snapshot.accounts) if (retired.containsKey(row.npc)) {
+            Retired end=retired.get(row.npc);
+            if (end.core!=snapshot.core||row.settledDay>end.throughDay) hold(snapshot.core);
+            return;
+        }
+        Book b=peek(snapshot.core());
         if(snapshot.rev<=b.evidenceFloor){missingReceipt(snapshot.core());return;}
         validate(snapshot);
         Map<UUID,Account> proven=new HashMap<>();
@@ -106,20 +156,36 @@ public final class SettlementPayroll extends SettlementData {
         }
         for(Account a:snapshot.accounts)if(a.core==snapshot.core()&&seen.add(a.npc())&&!accounts.containsKey(a.npc())){accounts.put(a.npc(),a);changed=true;}
         Book now=peek(snapshot.core());if(changed&&now.paidTotal!=snapshot.paidTotal)books.put(snapshot.core(),new Book(now.rev,now.evidenceFloor,snapshot.paidTotal,now.writtenOff,now.held));
-        setDirty();
+        changed();
     }
 
     private void close(Account a,Reason reason){
+        if (retired.size()>=MAX_RETIRED) throw new IllegalStateException("contract archive full");
         Book b=book(a.core);Account closed=new Account(a.npc(),a.core,a.settledDay,a.streak,0,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.CLOSED,reason);
         accounts.put(a.npc(),closed);books.put(a.core(),new Book(b.rev,b.evidenceFloor,b.paidTotal,b.writtenOff+a.owed,b.held));
         List<Account> history=new ArrayList<>();for(Account x:accounts.values())if(x.core==a.core&&x.status==Status.CLOSED)history.add(x);
-        if(history.size()>MAX_CLOSED_PER_TOWN)accounts.remove(history.getFirst().npc());
-        setDirty();
+        if(history.size()>MAX_CLOSED_PER_TOWN) {
+            Account old=history.getFirst();
+            retired.put(old.npc,new Retired(old.core,old.settledDay));
+            accounts.remove(old.npc);
+        }
+        changed();
     }
     private Book peek(long core){Book b=books.get(core);return b==null?new Book(0,0,0,0,false):b;}
     private Book book(long core){Book b=books.get(core);if(b==null){if(books.size()>=SettlementRoster.MAX_TOWNS)throw new IllegalStateException("payroll town limit");b=new Book(0,0,0,0,false);books.put(core,b);}return b;}
 
     @Override CompoundTag encode(CompoundTag root){
+        if (!retired.isEmpty()) {
+            ListTag history=new ListTag();
+            retired.forEach((npc,end)->{
+                var row=new CompoundTag();
+                row.putUUID("Npc",npc);
+                row.putLong("Core",end.core);
+                row.putLong("Day",end.throughDay);
+                history.add(row);
+            });
+            root.put("Retired",history);
+        }
         ListTag bs=new ListTag();
         books.forEach((core,b)->{CompoundTag n=new CompoundTag();n.putLong("Core",core);n.putLong("Rev",b.rev);n.putLong("Floor",b.evidenceFloor);n.putLong("Paid",b.paidTotal);n.putLong("WrittenOff",b.writtenOff);n.putBoolean("Held",b.held);bs.add(n);});
         root.put("Books",bs);ListTag as=new ListTag();for(Account a:accounts.values())as.add(write(a));root.put("Accounts",as);return root;
@@ -158,6 +224,7 @@ public final class SettlementPayroll extends SettlementData {
         var out=new SettlementPayroll();
         try {
             header(root);
+            out.generation(root);
             Map<Long,Long> remaining=new HashMap<>();
             Map<Long,Integer> open=new HashMap<>(),closed=new HashMap<>();
             for(Tag item:rows(root,"Books",SettlementRoster.MAX_TOWNS)) {
@@ -165,7 +232,7 @@ public final class SettlementPayroll extends SettlementData {
                 long core=number(n,"Core"), rev=number(n,"Rev"), floor=number(n,"Floor");
                 long paid=number(n,"Paid"),writtenOff=number(n,"WrittenOff");
                 if(out.books.containsKey(core)||rev<0||floor<0||floor>rev||paid<0||writtenOff<0
-                        ||!n.contains("Held",Tag.TAG_BYTE))throw new IllegalArgumentException("payroll book values");
+                        ||!n.contains("Held",Tag.TAG_BYTE)||(n.getByte("Held")&~1)!=0)throw new IllegalArgumentException("payroll book values");
                 out.books.put(core,new Book(rev,floor,paid,writtenOff,n.getBoolean("Held")));
                 remaining.put(core,paid);
             }
@@ -179,6 +246,13 @@ public final class SettlementPayroll extends SettlementData {
                     throw new IllegalArgumentException("payroll account limit");
                 remaining.put(a.core,remaining.get(a.core)-a.paidTotal);
                 out.accounts.put(a.npc,a);
+            }
+            if (root.contains("Retired")) for (Tag item:rows(root,"Retired",MAX_RETIRED)) {
+                CompoundTag row=(CompoundTag)item;
+                UUID id=row.getUUID("Npc");
+                long core=number(row,"Core"),day=number(row,"Day");
+                if (!out.hasBook(core)||out.used(id)||day< -1) throw new IllegalArgumentException("invalid retired contract");
+                out.retired.put(id,new Retired(core,day));
             }
         } catch(RuntimeException invalid) {
             out=new SettlementPayroll();

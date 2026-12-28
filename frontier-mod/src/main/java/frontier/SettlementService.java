@@ -62,9 +62,19 @@ public final class SettlementService {
     }
     public static void bindTreasury(Context c,BlockPos pos){
         long value=balance(c.level(),c.actor(),pos);if(value<SettlementRoster.required(c.town.vacancies().size()))throw new IllegalArgumentException("insufficient physical funds for existing vacancies");
-        if(SettlementPayroll.get(c.level()).quarantined())throw new IllegalArgumentException("payroll ledger quarantined");
-        Long previous=c.town().treasury();c.roster.treasury(c.town(),pos.asLong());
-        if(!java.util.Objects.equals(previous,pos.asLong())){SettlementPayroll.get(c.level()).rebind(c.town().core());EVIDENCE_CHECKED.remove(c.level().dimension().location()+"|"+c.town().core());}
+        var j=SettlementJournal.get(c.level());
+        var town=c.town();
+        if (java.util.Objects.equals(town.treasury(),pos.asLong())) return;
+        if (j.book.held(town.core()) || town.treasury()!=null && !checkEvidence(c.level(),town,false))
+            throw new IllegalArgumentException("verify previous treasury before moving");
+        var target=readProof(c.level(),pos,town.core());
+        Long old=town.treasury();
+        j.evidence(town).validateTarget(j.book,pos.asLong(),target);
+        j.atomic(()->{
+            j.roster.treasury(town,pos.asLong());
+            j.evidence(town).rebind(old,target);
+            j.book.rebind(town.core());
+        });
     }
     public static long balance(Context c){return c.town().treasury()==null?0:balance(c.level(),c.actor(),BlockPos.of(c.town().treasury()));}
     private static long balance(ServerLevel level,@Nullable ServerPlayer actor,BlockPos pos){
@@ -111,15 +121,19 @@ public final class SettlementService {
         UUID uuid=UUID.randomUUID();var id=identity(level,town,uuid);if(roster.knownNpc(uuid)||!EasyNpcBridge.fresh(id,level))throw new IllegalArgumentException("cannot prove fresh applicant identity");
         roster.reserve(town,vacancy,uuid,funds,level.getGameTime());
         var npc=EasyNpcBridge.spawn(APPLICANT,level,Vec3.atBottomCenterOf(cell),id);
-        if(npc.isEmpty()) { roster.transition(town,uuid,SettlementRoster.Phase.PENDING,SettlementRoster.Phase.RETIRING);if(EasyNpcBridge.fresh(id,level))roster.release(town,uuid);throw new IllegalArgumentException("applicant spawn not confirmed; unknown effects held for safe recovery"); }
+        if(npc.isEmpty()) throw new IllegalArgumentException("applicant spawn not confirmed; reservation held "+uuid);
         roster.transition(town,uuid,SettlementRoster.Phase.PENDING,SettlementRoster.Phase.INVITED);return uuid;
     }
     public static void hire(Context c,UUID npc){
         var r=c.town.resident(npc);if(r==null||r.phase()!=SettlementRoster.Phase.INVITED)throw new IllegalArgumentException("real invited applicant required");var v=verifyVacancy(c,r.vacancy());
         var id=identity(c.level,c.town,npc);var found=EasyNpcBridge.find(npc,c.level);if(!found.ok()||found.handle()==null||!EasyNpcBridge.owned(id,c.level,found.handle()))throw new IllegalArgumentException("applicant identity not confirmed");
         // A failed ledger admission must leave an applicant, never an unpaid HIRED record.
-        SettlementPayroll.get(c.level()).open(c.town.core(),npc,day(c.level));
-        c.roster.transition(c.town,npc,SettlementRoster.Phase.INVITED,SettlementRoster.Phase.HIRED);
+        var j=SettlementJournal.get(c.level());
+        if (!checkEvidence(c.level,c.town,false)) throw new IllegalStateException("payroll held or treasury unavailable");
+        j.atomic(()->{
+            j.book.open(c.town.core(),npc,day(c.level));
+            c.roster.transition(c.town,npc,SettlementRoster.Phase.INVITED,SettlementRoster.Phase.HIRED);
+        });
     }
     public static void move(Context c,UUID vacancy,BlockPos bed){
         var head=bedHead(c.level,bed);var v=c.town.vacancy(vacancy);if(v==null||(v.bed()!=head.asLong()&&!c.town.freeHome(head.asLong())))throw new IllegalArgumentException("destination not registered/free");
@@ -127,84 +141,129 @@ public final class SettlementService {
         var r=c.roster.inhabitant(c.town,vacancy);if(r!=null){if(r.phase()==SettlementRoster.Phase.PENDING||r.phase()==SettlementRoster.Phase.RETIRING||!EasyNpcBridge.changeHome(identity(c.level,c.town,r.npc()),c.level(),access(c.level,head)))throw new IllegalArgumentException("resident home change not confirmed");}
         c.roster.move(c.town,vacancy,head.asLong());
     }
-    public static boolean dismiss(Context c,UUID npc){var r=c.town.resident(npc);if(r==null)throw new IllegalArgumentException("unknown resident");reason(c.level(),c.town(),npc,SettlementPayroll.Reason.DISMISSED);if(r.phase()!=SettlementRoster.Phase.RETIRING)c.roster.transition(c.town,npc,r.phase(),SettlementRoster.Phase.RETIRING);return retire(c.level(),c.roster,c.town,npc);}
-    private static boolean retire(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town,UUID npc){if(!EasyNpcBridge.availability().available()||!EasyNpcBridge.retire(identity(level,town,npc),level))return false;roster.release(town,npc);closeReleased(level,town);return true;}
-    /** A leaving reason is bookkeeping only: it never blocks dismissal or retirement. */
-    private static void reason(ServerLevel level,SettlementRoster.Town town,UUID npc,SettlementPayroll.Reason reason){try{SettlementPayroll.get(level).reason(town.core(),npc,reason);}catch(RuntimeException ignored){}}
-    private static void closeReleased(ServerLevel level,SettlementRoster.Town town){Set<UUID> residents=new HashSet<>();for(var r:town.residents())residents.add(r.npc());try{SettlementPayroll.get(level).release(town.core(),residents);}catch(RuntimeException ignored){}}
+    public static boolean dismiss(Context c,UUID npc) {
+        var r=c.town.resident(npc);
+        if (r==null) throw new IllegalArgumentException("unknown resident");
+        if (SettlementPayroll.get(c.level).held(c.town.core())) throw new IllegalStateException("payroll held");
+        if (r.phase()!=SettlementRoster.Phase.RETIRING) leaving(c.level,c.town,r,SettlementPayroll.Reason.DISMISSED);
+        return retire(c.level,c.roster,c.town,npc);
+    }
+    private static boolean retire(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town,UUID npc) {
+        var j=SettlementJournal.get(level);
+        if (j.book.held(town.core()) || !EasyNpcBridge.availability().available()
+                || !EasyNpcBridge.retire(identity(level,town,npc),level)) return false;
+        j.atomic(()->{
+            roster.release(town,npc);
+            j.book.releaseOne(town.core(),npc);
+        });
+        return true;
+    }
+    private static void leaving(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Resident r,SettlementPayroll.Reason reason) {
+        var j=SettlementJournal.get(level);
+        if (j.book.held(town.core())) return;
+        j.atomic(()->{
+            j.book.reason(town.core(),r.npc(),reason);
+            j.roster.transition(town,r.npc(),r.phase(),SettlementRoster.Phase.RETIRING);
+        });
+    }
     @SubscribeEvent public static void reconcile(LevelTickEvent.Post event){
         if(!(event.getLevel() instanceof ServerLevel level)||level.getGameTime()%20!=0)return;var roster=SettlementRoster.get(level);if(roster.quarantined()||!EasyNpcBridge.availability().available())return;var entry=roster.next();if(entry==null)return;var town=entry.town();var r=entry.resident();
         if(r.phase()==SettlementRoster.Phase.RETIRING){retire(level,roster,town,r.npc());return;}
         if(r.phase()==SettlementRoster.Phase.PENDING){var found=EasyNpcBridge.find(r.npc(),level);if(found.ok()&&found.handle()!=null&&EasyNpcBridge.owned(identity(level,town,r.npc()),level,found.handle()))roster.transition(town,r.npc(),r.phase(),SettlementRoster.Phase.INVITED);return;}
         if(r.phase()==SettlementRoster.Phase.INVITED&&level.getGameTime()-r.invitedAt()>=SettlementRoles.get().applicantWaitTicks){roster.transition(town,r.npc(),r.phase(),SettlementRoster.Phase.RETIRING);return;} // nobody hired the applicant within one game day
         var pos=BlockPos.of(town.core());if(!level.hasChunkAt(pos))return;
-        if(!(level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core)||!town.owner().equals(core.owner())){reason(level,town,r.npc(),SettlementPayroll.Reason.CORE_CHANGED);roster.transition(town,r.npc(),r.phase(),SettlementRoster.Phase.RETIRING);return;}
+        if(!(level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core)||!town.owner().equals(core.owner())){leaving(level,town,r,SettlementPayroll.Reason.CORE_CHANGED);return;}
         var v=town.vacancy(r.vacancy());if(v==null)return;var bed=BlockPos.of(v.bed());if(!level.hasChunkAt(bed))return;
         var bedState=level.getBlockState(bed); if(bedState.getBlock() instanceof BedBlock && !level.hasChunkAt(bed.relative(bedState.getValue(BedBlock.FACING).getOpposite())))return;
         boolean valid;try{valid=bedHead(level,bed).equals(bed);}catch(IllegalArgumentException ex){valid=false;}
-        if(valid){if(r.missingSince()!=-1)roster.missing(town,r.npc(),-1);}else if(r.missingSince()<0)roster.missing(town,r.npc(),level.getGameTime());else if(level.getGameTime()-r.missingSince()>=SettlementRoles.get().homeGraceTicks){reason(level,town,r.npc(),SettlementPayroll.Reason.NO_HOME);roster.transition(town,r.npc(),r.phase(),SettlementRoster.Phase.RETIRING);}
+        if(valid){if(r.missingSince()!=-1)roster.missing(town,r.npc(),-1);}else if(r.missingSince()<0)roster.missing(town,r.npc(),level.getGameTime());else if(level.getGameTime()-r.missingSince()>=SettlementRoles.get().homeGraceTicks){leaving(level,town,r,SettlementPayroll.Reason.NO_HOME);}
     }
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void death(LivingDeathEvent event){if(event.isCanceled()||!(event.getEntity().level() instanceof ServerLevel level))return;var roster=SettlementRoster.get(level);if(roster.quarantined())return;UUID npc=event.getEntity().getUUID();var t=roster.townOf(npc);if(t==null)return;var r=t.resident(npc);if(r.phase()==SettlementRoster.Phase.RETIRING)return;var found=EasyNpcBridge.find(npc,level);if(found.ok()&&found.handle()!=null&&EasyNpcBridge.owned(identity(level,t,npc),level,found.handle())){reason(level,t,npc,SettlementPayroll.Reason.DIED);roster.transition(t,npc,r.phase(),SettlementRoster.Phase.RETIRING);}}
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void death(LivingDeathEvent event){if(event.isCanceled()||!(event.getEntity().level() instanceof ServerLevel level))return;var roster=SettlementRoster.get(level);if(roster.quarantined())return;UUID npc=event.getEntity().getUUID();var t=roster.townOf(npc);if(t==null)return;var r=t.resident(npc);if(r.phase()==SettlementRoster.Phase.RETIRING)return;var found=EasyNpcBridge.find(npc,level);if(found.ok()&&found.handle()!=null&&EasyNpcBridge.owned(identity(level,t,npc),level,found.handle())){leaving(level,t,r,SettlementPayroll.Reason.DIED);}}
 
     /** Once per game day per hired resident, while the whole settlement is loaded and confirmed; one day is never settled twice. */
     @SubscribeEvent public static void payroll(LevelTickEvent.Post event){
         if(!(event.getLevel() instanceof ServerLevel level)||level.getGameTime()%20!=0)return;
         var roster=SettlementRoster.get(level);var payroll=SettlementPayroll.get(level);if(roster.quarantined()||payroll.quarantined()||!EasyNpcBridge.availability().available())return;
         String dimension=level.dimension().location().toString();List<SettlementRoster.Town> towns=roster.towns();
-        for(var town:towns)closeReleased(level,town);
-        if(!towns.isEmpty()){int townCursor=Math.floorMod(EVIDENCE_CURSOR.getOrDefault(dimension,0),towns.size());EVIDENCE_CURSOR.put(dimension,(townCursor+1)%towns.size());checkEvidence(level,payroll,towns.get(townCursor));}
+        if(!towns.isEmpty()){int townCursor=Math.floorMod(EVIDENCE_CURSOR.getOrDefault(dimension,0),towns.size());EVIDENCE_CURSOR.put(dimension,(townCursor+1)%towns.size());checkEvidence(level,towns.get(townCursor),false);}
         List<SettlementRoster.Entry> hired=new ArrayList<>();for(var t:towns)for(var r:t.residents())if(r.phase()==SettlementRoster.Phase.HIRED)hired.add(new SettlementRoster.Entry(t,r));
         if(hired.isEmpty())return;long today=day(level);int cursor=Math.floorMod(PAYROLL_CURSOR.getOrDefault(dimension,0),hired.size());
         for(int i=0;i<Math.min(PAYROLL_PER_SECOND,hired.size());i++){var entry=hired.get((cursor+i)%hired.size());try{settle(level,roster,payroll,entry.town(),entry.resident(),today);}catch(RuntimeException failure){LOG.warn("Resident {} wage day {} held: {}",entry.resident().npc(),today,failure.toString());}}
         PAYROLL_CURSOR.put(dimension,(cursor+Math.min(PAYROLL_PER_SECOND,hired.size()))%hired.size());
     }
     private static void settle(ServerLevel level,SettlementRoster roster,SettlementPayroll payroll,SettlementRoster.Town town,SettlementRoster.Resident resident,long today){
-        UUID npc=resident.npc();var account=payroll.account(npc);
-        if(account==null){payroll.open(town.core(),npc,today-1);account=payroll.account(npc);} // hired before the ledger existed: today is its first wage day
+        UUID npc=resident.npc();
+        var j=payroll.journal;
+        if (payroll.held(town.core()) || town.treasury()==null) return;
+        var account=payroll.account(npc);
+        if (account==null) return; // imported as a group only after checking legacy evidence
         if(account.core()!=town.core()||account.status()!=SettlementPayroll.Status.OPEN||account.reason()!=SettlementPayroll.Reason.NONE){
-            payroll.hold(town.core());return;
+            j.evidence(town).hold(j,"договор не соответствует счёту");return;
         }
-        if(today<=account.settledDay()||payroll.held(town.core())||town.treasury()==null)return;
+        if(today<=account.settledDay())return;
         var v=town.vacancy(resident.vacancy());if(v==null||!SettlementRoles.get().contains(v.role())||!validBed(level,v)||!validWork(level,v))return;
         BlockPos core=BlockPos.of(town.core());if(!level.hasChunkAt(core)||!(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)||!town.owner().equals(be.owner()))return;
         var found=EasyNpcBridge.find(npc,level);var id=identity(level,town,npc);
         if(!found.ok()||found.handle()==null||!EasyNpcBridge.owned(id,level,found.handle())||!(EasyNpcBridge.entity(found.handle()) instanceof LivingEntity living)||!living.isAlive()||living.isRemoved())return;
         BlockPos treasuryPos=BlockPos.of(town.treasury());ChestBlockEntity chest=treasury(level,null,treasuryPos);if(chest==null)return;
-        if(!EVIDENCE_CHECKED.contains(level.dimension().location()+"|"+town.core()))return; // the chunk copy beside the coins is read first (see checkEvidence)
-        if(today<=account.settledDay()||account.status()==SettlementPayroll.Status.CLOSED)return;var roles=SettlementRoles.get();long wage=roles.dailyWageSpur,due=wage+account.owed();
+        if (!checkEvidence(level,town,false)) return;
+        var roles=SettlementRoles.get();
+        long wage=roles.dailyWageSpur,due=Math.addExact(wage,account.owed());
         int[] plan=PayrollPlan.plan(due,coinCounts(chest));
-        if(plan==null){ // no exact coins: the day is unpaid, nothing is taken and nothing is minted
-            var outcome=payroll.settle(town.core(),npc,today,wage,roles.maxUnpaidDays,null);
-            notify(level,town,Component.translatable(outcome==SettlementPayroll.Outcome.LEAVE?"frontier.payroll.left":"frontier.payroll.unpaid",npc,payroll.account(npc).owed()));
-            if(outcome==SettlementPayroll.Outcome.LEAVE)roster.transition(town,npc,SettlementRoster.Phase.HIRED,SettlementRoster.Phase.RETIRING);return;
+        if (plan==null) {
+            j.atomic(()->{
+                var result=payroll.settle(town.core(),npc,today,wage,roles.maxUnpaidDays,null);
+                if (result==SettlementPayroll.Outcome.LEAVE)
+                    roster.transition(town,npc,SettlementRoster.Phase.HIRED,SettlementRoster.Phase.RETIRING);
+            });
+            var after=payroll.account(npc);
+            notify(level,town,Component.translatable(after.reason()==SettlementPayroll.Reason.LEFT_UNPAID
+                    ?"frontier.payroll.left":"frontier.payroll.unpaid",npc,after.owed()));
+            return;
         }
-        List<Removal> removals=removals(chest,plan);long value=0;for(Removal r:removals)value+=(long)r.count()*PayrollPlan.VALUES[r.denomination()];
-        if(value!=due)throw new IllegalStateException("treasury changed during payroll planning");
-        for(Removal r:removals)chest.getItem(r.slot()).shrink(r.count()); // the explicit sink: coins leave the world
-        chest.setChanged();
-        payroll.settle(town.core(),npc,today,wage,roles.maxUnpaidDays,due);
-        try{PayrollReceipts.write(level,treasuryPos,town.core(),payroll.writeSnapshot(payroll.snapshot(town.core(),town.owner())));}
-        catch(RuntimeException failed){payroll.hold(town.core());LOG.warn("Settlement {} paid {} {} spur but the treasury receipt was not stored; further debits held",town.core(),npc,due);}
+        List<Removal> edits=removals(chest,plan);
+        int[] slots=new int[edits.size()*4];
+        int i=0;
+        for (Removal r:edits) {
+            slots[i++]=r.slot();
+            slots[i++]=r.denomination();
+            slots[i++]=chest.getItem(r.slot()).getCount();
+            slots[i++]=r.count();
+        }
+        var intent=new PayrollEvidence.Intent(npc,resident.vacancy(),today,level.getGameTime(),due,slots);
+        j.evidence(town).pay(j,intent,()->{
+            for (Removal r:edits) chest.getItem(r.slot()).shrink(r.count());
+            chest.setChanged();
+        },tag->PayrollReceipts.write(level,treasuryPos,town.core(),tag));
         notify(level,town,Component.translatable("frontier.payroll.paid",npc,due));
     }
-    /** After a restart the copy stored in the treasury chunk decides what really happened to the last debit; one settlement per second. */
-    private static void checkEvidence(ServerLevel level,SettlementPayroll payroll,SettlementRoster.Town town){
-        if(town.treasury()==null||payroll.held(town.core()))return;
-        String key=level.dimension().location()+"|"+town.core();if(EVIDENCE_CHECKED.contains(key)||!level.hasChunkAt(BlockPos.of(town.treasury())))return;
+
+    private static CompoundTag readProof(ServerLevel level,BlockPos pos,long core) {
+        var tag=TreasuryReceipts.read(PayrollReceipts.read(level,pos),core);
+        if (tag!=null && tag.isEmpty()) throw new IllegalArgumentException("empty treasury receipt");
+        return tag==null ? new CompoundTag() : tag;
+    }
+
+    private static boolean checkEvidence(ServerLevel level,SettlementRoster.Town town,boolean manual) {
+        var j=SettlementJournal.get(level);
+        long core=town.core();
+        if (town.treasury()==null || j.book.quarantined() || j.book.frozen(core) && !manual) return false;
+        BlockPos pos=BlockPos.of(town.treasury());
+        if (treasury(level,null,pos)==null) return false;
+        var evidence=j.evidence(town);
+        if (!j.consistent(town)) return evidence.hold(j,"реестр и открытые счета расходятся");
         try {
-            var attachment=PayrollReceipts.read(level,BlockPos.of(town.treasury()));
-            var tag=TreasuryReceipts.read(attachment,town.core());
-            if(tag!=null){
-                var receipt=SettlementPayroll.readSnapshot(tag);
-                if(receipt.core()!=town.core()||!receipt.owner().equals(town.owner()))
-                    throw new IllegalArgumentException("receipt identity mismatch");
-                payroll.merge(receipt);
-            } else payroll.missingReceipt(town.core());
-            EVIDENCE_CHECKED.add(key);
-        } catch(IllegalArgumentException malformed){
-            payroll.hold(town.core());
-            LOG.warn("Settlement {} treasury receipt unreadable; automatic debit held until payroll-resolve",town.core());
+            if (!evidence.checkPrevious(j,key->{
+                BlockPos prior=BlockPos.of(key);
+                return PayrollReceipts.loaded(level,prior) ? readProof(level,prior,core) : null;
+            })) return false;
+            if (!evidence.check(j,readProof(level,pos,core),manual)) return false;
+        } catch (IllegalArgumentException | NullPointerException malformed) {
+            return evidence.hold(j,"повреждена квитанция кассы");
         }
+        if (!j.book.hasBook(core)) j.importLegacy(town,day(level));
+        EVIDENCE_CHECKED.add(level.dimension().location()+"|"+core);
+        return true;
     }
     private static void notify(ServerLevel level,SettlementRoster.Town town,Component message){ServerPlayer owner=level.getServer().getPlayerList().getPlayer(town.owner());if(owner!=null)owner.displayClientMessage(message,false);}
 
@@ -234,17 +293,17 @@ public final class SettlementService {
     public static String status(Context c){long funds;try{funds=balance(c);}catch(IllegalArgumentException missing){funds=-1;}StringBuilder b=new StringBuilder("Housing "+c.town.homes().size()+", vacancies "+c.town.vacancies().size()+", treasury "+funds+" spur / required "+SettlementRoster.required(c.town.vacancies().size())+"; wage "+SettlementRoles.get().dailyWageSpur+" spur per game day is debited from the treasury as exact coins; no production.");for(var v:c.town.vacancies()){var r=c.roster.inhabitant(c.town,v.id());b.append("\n").append(v.id()).append(" ").append(v.role()).append(" bed ").append(BlockPos.of(v.bed()).toShortString()).append(" workplace ").append(validWork(c.level,v)?"present":"unavailable").append(" — ").append(r==null?"open":r.phase()+" "+r.npc()+(r.missingSince()>=0?" NO_HOME":""));}return b.toString();}
     public static String payrollStatus(Context c){
         var payroll=SettlementPayroll.get(c.level());long today=day(c.level());
-        StringBuilder b=new StringBuilder("Payroll day "+today+", paid "+payroll.paidTotal(c.town().core())+" spur, written off "+payroll.writtenOff(c.town().core())+(payroll.held(c.town().core())?", HELD until payroll-resolve":"")+(c.town().treasury()==null?"":", receipt "+(EVIDENCE_CHECKED.contains(c.level().dimension().location()+"|"+c.town().core())?"checked":"unchecked")));
+        if (payroll.quarantined()) return "Книга заблокирована. Восстановите согласованную копию мира.";
+        StringBuilder b=new StringBuilder("Payroll day "+today+", paid "+payroll.paidTotal(c.town().core())+" spur, written off "+payroll.writtenOff(c.town().core())+(payroll.held(c.town().core())?", HELD "+payroll.journal.evidence(c.town).detail():"")+(c.town().treasury()==null?"":", receipt "+(EVIDENCE_CHECKED.contains(c.level().dimension().location()+"|"+c.town().core())?"checked":"unchecked")));
         for(var a:payroll.accounts(c.town().core()))b.append("\n").append(a.npc()).append(" ").append(a.status()==SettlementPayroll.Status.OPEN?"day "+a.settledDay()+" "+(a.settledDay()<today?"unsettled":"settled")+" unpaid streak "+a.streak()+" owed "+a.owed():"closed "+a.reason()).append(" paid ").append(a.paidTotal()).append(" unpaid ").append(a.unpaidTotal());
         return b.toString();
     }
-    /** Owner/operator acknowledges an unreadable treasury receipt: the ledger stays as recorded and debits resume. */
-    public static String resolvePayroll(Context c){
-        var payroll=SettlementPayroll.get(c.level());
-        if(c.town().treasury()==null)throw new IllegalArgumentException("no treasury bound");BlockPos pos=BlockPos.of(c.town().treasury());
-        if(!c.level().hasChunkAt(pos))throw new IllegalArgumentException("treasury chunk not loaded");
-        if(!payroll.held(c.town().core()))throw new IllegalArgumentException("payroll is not held");
-        PayrollReceipts.write(c.level(),pos,c.town().core(),new CompoundTag());payroll.resolve(c.town().core());EVIDENCE_CHECKED.remove(c.level().dimension().location()+"|"+c.town().core());
-        return "Payroll hold released; ledger kept as recorded";
+    /** An explicit request can release a hold only after restoring matching evidence. */
+    public static String resolvePayroll(Context c) {
+        var j=SettlementJournal.get(c.level());
+        if (!j.book.frozen(c.town.core())) throw new IllegalArgumentException("payroll is not held");
+        if (!EasyNpcBridge.availability().available() || !checkEvidence(c.level,c.town,true))
+            throw new IllegalArgumentException("HELD "+j.evidence(c.town).detail());
+        return "Квитанция подтверждена. Блокировка снята.";
     }
 }
