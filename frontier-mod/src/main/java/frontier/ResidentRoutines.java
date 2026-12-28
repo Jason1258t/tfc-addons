@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
 import static frontier.ResidentRoutinePolicy.*;
 
-/** Actual bounded navigation and observed availability; never provisions or consumes goods. */
+/** Actual bounded navigation and observed availability; dairy orders own their cargo and effects. */
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class ResidentRoutines {
  private static final java.util.Map<String,Integer> CURSORS=new java.util.HashMap<>();
@@ -63,12 +63,24 @@ public final class ResidentRoutines {
   else if(!playerNearby(level,corePos,policy.playerRadius))state=State.NO_PLAYER;
   else if(town.vacancy(resident.vacancy())==null)state=State.NO_DESTINATION;
   else {
-   var v=town.vacancy(resident.vacancy());var dest=destination(level,core,v,places,phase,food);
+   var v=town.vacancy(resident.vacancy());
+   var dairy=phase.activity()==Activity.WORK&&v.role().equals("husbandry")?DairyJob.active(level,resident.npc()):null;
+   Destination dest;
+   if(dairy==null)dest=destination(level,core,v,places,phase,food);
+   else {
+    var focus=dairy.target(level);
+    dest=focus==null?new Destination(null,null,State.PAUSED):new Destination(adjacent(level,focus),focus,State.UNREACHABLE);
+   }
    if(dest.stand==null)state=dest.failure;
    else {
     target=dest.stand.asLong();if(old!=null&&old.target()!=null&&!old.target().equals(target))EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
     var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand);
-    if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);}
+    if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);
+     if(dairy!=null){
+      if(dairy.arrive(level,dest.focus))retry=policy.retry(phase,null,now);
+      else state=State.PAUSED;
+     }
+    }
     else if(motion==EasyNpcBridge.RoutineMotion.MOVING){
         if(retry.requests()>0&&now>=retry.nextAt()&&now-retry.nextAt()>=ResidentRoutinePolicy.TRAVEL_TIMEOUT_TICKS){EasyNpcBridge.stopRoutine(id,level,dest.stand);state=State.UNREACHABLE;}
         else state=State.MOVING;

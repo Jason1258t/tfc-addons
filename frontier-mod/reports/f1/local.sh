@@ -1,0 +1,62 @@
+#!/bin/bash
+# Invoke via wave3 heavy.py only. Each run creates a private server and starts three JVMs.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
+P="$HOME/.cache/tfc-plans/pack"
+S="$HOME/.cache/tfc-plans/stand"
+T="$HOME/vscodeProjects/tfc-taskmanager"
+java -version
+grep -q '^eula=true' "$S/run/eula.txt"
+python3 research/food/snapshot.py "$P" | cmp - research/food/evidence/snapshot.json
+mkdir -p build/f1
+D=$(mktemp -d "$PWD/build/f1/server.XXXXXX")
+echo "$D"
+mkdir "$D/mods"
+node --input-type=module - "$T" "$P" "$D" <<'END'
+import fs from 'node:fs'
+import path from 'node:path'
+const [t,p,d] = process.argv.slice(2)
+const {selectMods} = await import(t+'/scripts/pack-stand.mjs')
+const {use,skipped} = selectMods({modsDir:p+'/mods'})
+console.log(use.length, 'server jars, skipped', skipped.map(m=>path.basename(m.file)))
+if(use.length!==235) throw Error('server selection changed')
+for(const m of use) fs.symlinkSync(m.file,d+'/mods/'+path.basename(m.file))
+const {targetProfile} = JSON.parse(fs.readFileSync('isolated-profile.json'))
+for(const m of targetProfile.mods){
+  const file=t+'/.cache/mcp/candidates/'+m.file
+  const hash=(await import('node:crypto')).createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+  if(hash!==m.sha256) throw Error(m.file)
+  fs.copyFileSync(file,d+'/mods/'+m.file)
+}
+END
+cp build/libs/frontier-0.1.0-beta.1{,-devtest}.jar "$D/mods/"
+cp -R "$P/config" "$P/kubejs" "$P/world" "$P/resourcepacks" "$D/"
+cp "$S/run/eula.txt" "$D/"
+cd "$D"
+ln -s "$S/neoforge-21.1.251/libraries" libraries
+cat >server.properties <<'END'
+server-ip=127.0.0.1
+server-port=0
+enable-rcon=false
+enable-query=false
+white-list=true
+enforce-whitelist=true
+view-distance=3
+simulation-distance=3
+level-type=minecraft:flat
+generate-structures=false
+level-seed=314159
+spawn-protection=0
+END
+shasum -a 256 mods/frontier-*.jar > evidence.txt
+for step in milk pour return; do
+    java -Dfrontier.f1.disposable="$step" -Xms512m -Xmx3G -XX:ActiveProcessorCount=4 \
+        @libraries/net/neoforged/neoforge/21.1.251/unix_args.txt nogui > "$step.log" 2>&1 || { tail -50 "$step.log"; exit 1; }
+    grep 'F1 ' "$step.log" | tee -a evidence.txt
+    grep -q "F1 PASS $step " "$step.log"
+    grep -q 'All dimensions are saved' "$step.log"
+    shasum -a 256 world/data/frontier_dairy.dat >> evidence.txt
+    cp world/data/frontier_dairy.dat "$step.dat"
+done
