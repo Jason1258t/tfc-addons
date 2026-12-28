@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileKeeperOrderChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k11/KeeperOrderChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k11/classes')
+        }
+        def file = layout.buildDirectory.file('k11/keeperOrder-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['keeperOrderSeed', 'keeperOrderChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileKeeperOrderChecks')
+                if (name == 'keeperOrderChecks') dependsOn tasks.named('keeperOrderSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k11/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.KeeperOrderChecks'
+                args(name == 'keeperOrderSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}
