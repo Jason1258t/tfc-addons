@@ -115,12 +115,18 @@ public final class KitchenJob extends SettlementData {
     }
 
     static void recordSale(ServerLevel level,Binding b,int previous,int next) {
-        var job=get(level);
-        if (!completed(level,b.order()).equals(b) || b.reservation()==null || issued(level,b.order())!=previous
-                || (previous|next)!=next || Integer.bitCount(previous^next)!=1 || next>3)
+        get(level).recordSale(b,previous,next);
+    }
+
+    void recordSale(Binding b,int previous,int next) {
+        available();
+        var done=closed.get(b.order());
+        if (done==null || done.phase()!=Phase.DONE || !done.binding().equals(b) || b.reservation()==null
+                || issued.getOrDefault(b.order(),0)!=previous || (previous|next)!=next
+                || Integer.bitCount(previous^next)!=1 || next<1 || next>3)
             throw new IllegalStateException("Сверьте запись выдачи");
-        job.issued.put(b.order(),next);
-        job.setDirty();
+        issued.put(b.order(),next);
+        setDirty();
     }
 
     static List<Binding> orders(ServerLevel level,UUID owner,UUID town,BlockPos core) {
@@ -231,6 +237,8 @@ public final class KitchenJob extends SettlementData {
             var stamp=data.getCompound(KEY);
             var prior=stamp.hasUUID("Order") ? closed.get(stamp.getUUID("Order")) : null;
             if (prior==null || !prior.binding.owner().equals(owner) || !prior.binding.store().equals(store)
+                    || prior.phase()==Phase.DONE && prior.binding().reservation()!=null
+                    && issued.getOrDefault(prior.binding().order(),0)!=3
                     || !matches(data,prior.binding,prior.phase))
                 throw new IllegalStateException("Не совпадает квитанция кухни");
         }

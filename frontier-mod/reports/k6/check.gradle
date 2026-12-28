@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileSupperChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k6/SupperChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k6/classes')
+        }
+        def file = layout.buildDirectory.file('k6/supper-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['supperSeed', 'supperChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileSupperChecks')
+                if (name == 'supperChecks') dependsOn tasks.named('supperSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k6/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.SupperChecks'
+                args(name == 'supperSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}
