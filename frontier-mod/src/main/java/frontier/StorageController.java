@@ -11,6 +11,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 /**
  * Live topology only. No inventory or capability queries, no tickets, no authorization.
@@ -63,7 +65,7 @@ public final class StorageController {
         return second!=null && linked(level,first).contains(second);
     }
 
-    record Part(String id,BlockEntity entity) {
+    record Part(String id,BlockEntity entity,BlockState state) {
         BlockPos pos() { return entity.getBlockPos(); }
         Root root(String kind,int count) { return new Root(pos().immutable(),id,entity,kind,count,Set.of()); }
     }
@@ -77,8 +79,31 @@ public final class StorageController {
         var be=chunk.getBlockEntities().get(pos);
         if (be==null || be.isRemoved() || be.getLevel()!=level || !be.getBlockPos().equals(pos)) return null;
         var state=chunk.getBlockState(pos);
-        if (be.getBlockState()!=state || !be.getType().isValid(state)) return null;
-        return new Part(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),be);
+        if (be.getBlockState().getBlock()!=state.getBlock() || !be.getType().isValid(state)) return null;
+        var id=BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        if (be.getBlockState()!=state && !shellOnly(id,state,be.getBlockState())) return null;
+        return new Part(id,be,state);
+    }
+
+    // LevelChunk.setBlockState runs onPlace (and thus nested assembly updates) before
+    // assigning the OUTER state to the BE. Only shell properties may differ, never the axis.
+    private static boolean shellOnly(String id,BlockState live,BlockState cached) {
+        Set<String> shell=switch (id) {
+            case "create:fluid_tank","better_fluids:iron_tank" -> Set.of("top","bottom","shape");
+            case "create:item_vault" -> Set.of("large");
+            default -> Set.of();
+        };
+        if (shell.isEmpty()) return false;
+        for (var entry:live.getValues().entrySet()) {
+            if (!shell.contains(entry.getKey().getName())
+                    && !entry.getValue().equals(cached.getValues().get(entry.getKey()))) return false;
+        }
+        return true;
+    }
+
+    private static boolean flag(BlockState state,String name,boolean expected) {
+        return state.getBlock().getStateDefinition().getProperty(name) instanceof BooleanProperty property
+                && state.getValue(property)==expected;
     }
 
     static Field field(Class<?> type,String name) throws ReflectiveOperationException {
@@ -143,7 +168,9 @@ public final class StorageController {
                 || length>(int)type.getMethod("getMaxLength",Direction.Axis.class,int.class)
                         .invoke(root,axis,width)) return null;
 
-        var pending=field(type,"updateConnectivity");
+        // Only a controller can form a new multiblock. An update on a member clears
+        // the flag and returns without changing its link.
+        if (field(type,"updateConnectivity").getBoolean(root)) return null;
         var last=type.getMethod("getLastKnownPos");
         var isController=type.getMethod("isController");
         var end=origin.offset((axis==Direction.Axis.X ? length : width)-1,
@@ -153,11 +180,14 @@ public final class StorageController {
             var section=loaded(level,pos);
             if (section==null || !section.id().equals(main.id())) return null;
             var be=section.entity();
-            // Dimensions live on the controller alone after reload. Each section must
-            // independently name that same controller and have finished its own update.
-            if (be.getClass()!=type || pending.getBoolean(be) || !pos.equals(last.invoke(be))
+            if (be.getClass()!=type || !pos.equals(last.invoke(be))
                     || axisOf.invoke(be)!=axis || !origin.equals(controller.invoke(be))
                     || (boolean)isController.invoke(be)!=pos.equals(origin)) return null;
+            // Validate the actual chunk, not the BE's potentially stale copy of the shell.
+            if (axis==Direction.Axis.Y) {
+                if (!flag(section.state(),"bottom",pos.getY()==origin.getY())
+                        || !flag(section.state(),"top",pos.getY()==end.getY())) return null;
+            } else if (!flag(section.state(),"large",width>2)) return null;
             sections.add(pos.immutable());
         }
         if (!sections.contains(selected.pos()) || sections.size()!=width*width*length) return null;

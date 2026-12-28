@@ -62,8 +62,29 @@ public final class StorageF16 {
         return StorageController.at(level,pos).orElseThrow(()->new AssertionError("no root "+pos+" "+level.getBlockEntity(pos)));
     }
 
-    private static void tank(BlockPos origin,BlockPos... positions) {
+    private static void traceTank(BlockPos pos) throws ReflectiveOperationException {
+        var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+        var be=chunk==null?null:chunk.getBlockEntities().get(pos);
+        if (be==null) {
+            System.out.println(PREFIX+"no live tank "+pos+" loaded="+(chunk!=null));
+            return;
+        }
+        var state=chunk.getBlockState(pos);
+        var type=be.getClass();
+        var pending=type.getDeclaredField("updateConnectivity");
+        pending.setAccessible(true);
+        System.out.println(PREFIX+"section "+pos+" ticks="+ticks+" live="+state+" cached="+be.getBlockState()
+                +" valid="+be.getType().isValid(state)+" removed="+be.isRemoved()+" status="+chunk.getFullStatus()
+                +" last="+type.getMethod("getLastKnownPos").invoke(be)+" pending="+pending.getBoolean(be)
+                +" controller="+type.getMethod("getController").invoke(be)
+                +" main="+type.getMethod("isController").invoke(be)
+                +" axis="+type.getMethod("getMainConnectionAxis").invoke(be)
+                +" size="+type.getMethod("getWidth").invoke(be)+"x"+type.getMethod("getHeight").invoke(be));
+    }
+
+    private static void tank(BlockPos origin,BlockPos... positions) throws ReflectiveOperationException {
         var expected=Set.of(positions);
+        for (var pos:positions) traceTank(pos);
         for (var pos:positions) {
             var r=root(pos);
             require(r.pos().equals(origin) && r.entity()==level.getBlockEntity(origin) && r.block().equals(TANK)
