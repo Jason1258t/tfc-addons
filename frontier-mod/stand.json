@@ -55,6 +55,26 @@
     }
   },
   "chains": {
+    "frontier-d3": {
+      "steps": [
+        {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-d3-test seed","sleep 35","frontier-d3-test report"],
+         "expect":["FRONTIER D3 SEED PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"seed","save":true,
+         "cmd":["frontier-d3-test resume","sleep 20","frontier-d3-test report"],
+         "expect":["FRONTIER D3 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-k4": {
+      "steps": [
+        {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-k4-test start","sleep 190","frontier-k4-test report"],
+         "expect":["FRONTIER K4 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"start","save":true,
+         "cmd":["frontier-k4-test resume","sleep 20","frontier-k4-test report"],
+         "expect":["FRONTIER K4 RESUMED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-d2": {
       "steps": [
         {"name":"yard","kind":"server","levelType":"minecraft:flat","save":true,

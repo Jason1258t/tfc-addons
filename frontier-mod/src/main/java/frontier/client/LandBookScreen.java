@@ -79,6 +79,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         UUID id=NONE;
         long version=selection.getLong("Version");
         int choice=use;
+        if (action==YARD) version=selection.contains("Issue")?selection.getInt("Issue")+1L:0;
         if (action==PLAN || action==BOOK || action==WITHDRAW) {
             choice=facing;
             version=selection.contains("Issue")?selection.getInt("Issue")+1L:0;
@@ -122,7 +123,12 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                     a=BlockPos.of(selection.getLong("First"));b=BlockPos.of(selection.getLong("Last"));
                     use=selection.getInt("Use");
                 }
-            } else if (result.contains("Footprint")) selection=result;
+            } else if (result.contains("Footprint")) {
+                selection=result;
+                if (result.getBoolean("Yard")) tab=4;
+            } else if ("UPGRADE".equals(result.getString("Action"))) {
+                selection=new CompoundTag();tab=0;
+            }
             else if (result.contains("Budget")) quote=result;
             else if (!result.getString("Action").equals("READ")) selection=new CompoundTag();
         }
@@ -169,7 +175,14 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 btn(164,134,139,tr("include_yard"),this::withYard);
             }
             else if (view.getBoolean("Working")) { act(0,"inspect",INSPECT,false);act(1,"scan",SCAN,false);act(2,"road",ROAD,true); }
-            btn(164,153,139,tr("home"),()->{
+            boolean yard=view.getInt("Area")>0 && view.getBoolean("Working");
+            if (yard) btn(237,153,66,tr("yard"),()->{
+                resetSelection();
+                var start=BlockPos.of(view.getLong("Shop"));var end=BlockPos.of(view.getLong("YardEnd"));
+                center=new BlockPos((start.getX()+end.getX())/2,start.getY(),(start.getZ()+end.getZ())/2);
+                request(YARD);
+            });
+            btn(164,153,yard?70:139,tr("home"),()->{
                 resetSelection();a=BlockPos.of(view.getLong("ProposedA"));b=BlockPos.of(view.getLong("ProposedB"));
                 center=menu.corePos().below();request(READ);
             });
@@ -186,6 +199,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 } else act(1,"demolish",DEMOLISH,true);
             } else if (selection.hasUUID("OldOrder")) act(1,"reconcile",RECONCILE,true);
             else act(1,"store",STORE,true);
+        } else if (tab==4) {
+            act(0,"yard_check",YARD,false);
+            if (selection.getInt("Issues")>1) act(1,"next",YARD,false);
+            if (selection.getBoolean("Yard") && !selection.getBoolean("Registered") && selection.getInt("Issues")==0)
+                act(1,"upgrade",UPGRADE,true);
         } else if (tab==3) {
             btn(164,96,139,tr("front",new String[]{"↑","→","↓","←"}[facing]),()->{
                 facing=(facing+1)%4;resetSelection();buttons();
@@ -251,7 +269,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 boolean inside=between(p.getX(),shop.getX(),shopEnd.getX()) && between(p.getZ(),shop.getZ(),shopEnd.getZ());
                 g.fill(px+2,py+2,px+4,py+4,inside?0xffffda4b:0xffaccbdb);
             }
-            if (tab==3) {
+            if (tab>=3) {
                 var column=p.atY(0).asLong();
                 if (selection.contains("Spot") && BlockPos.of(selection.getLong("Spot")).atY(0).equals(p.atY(0)))
                     g.fill(px-1,py-1,px+7,py+7,0xffffffff);
@@ -260,7 +278,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                     g.fill(px,py,px+6,py+6,0xffa83321);
                     g.fill(px+2,py+1,px+4,py+5,-1);
                 }
-                if (a!=null && p.atY(0).equals(a.atY(0))) g.fill(px,py,px+6,py+2,0xffffda4b);
+                if (tab==3 && a!=null && p.atY(0).equals(a.atY(0))) g.fill(px,py,px+6,py+2,0xffffda4b);
                 continue;
             }
             if (a==null || !between(p.getX(),a.getX(),b.getX()) || !between(p.getZ(),a.getZ(),b.getZ())) continue;
@@ -291,11 +309,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (a!=null) {
             int area=view.getInt("Area"),limit=view.getInt("Limit"),reserved=view.getInt("Reserved");
             print(g,tr("area",area,limit,reserved),51,INK);
-            print(g,Component.literal("A  "+a.toShortString()),63,INK);
-            print(g,tab==3?tr("warehouse"):Component.literal("B  "+b.toShortString()),74,INK);
+            print(g,tab==4?tr("yard"):Component.literal("A  "+a.toShortString()),63,INK);
+            print(g,tab==4?tr("built",selection.getInt("Built")):tab==3?tr("warehouse"):Component.literal("B  "+b.toShortString()),74,INK);
             long count=(1L+Math.abs(a.getX()-b.getX()))*(1L+Math.abs(a.getZ()-b.getZ()));
-            print(g,tab==3?tr("floor",center.getY()):tr("selected",count,center.getY()),85,0xff655537);
-            if (tab==3 && selection.contains("Issue")) {
+            print(g,tab>=3?tr("floor",center.getY()):tr("selected",count,center.getY()),85,0xff655537);
+            if (tab>=3 && selection.contains("Issue")) {
                 print(g,tr("issue",selection.getInt("Issue")+1,selection.getInt("Issues")),173,0xff862823);
                 print(g,tr("holder",selection.hasUUID("Holder")?selection.getUUID("Holder").toString().substring(0,8):"—"),184,INK);
             }
@@ -309,7 +327,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             else if (tab==2 && !worker().hasUUID("Id")) {
                 g.drawWordWrap(font,tr("hire"),x+164,y+102,139,INK);
             } else if (tab==2) print(g,Component.literal(BlockPos.of(worker().getLong("Work")).toShortString()),159,INK);
-            if (tab!=3 || !selection.contains("Issue")) print(g,tr("free",limit-area-reserved),184,INK);
+            if (tab<3 || !selection.contains("Issue")) print(g,tr("free",Math.max(0,limit-area-reserved)),184,INK);
         }
         var p=pos(mx,my);
         var text=waiting?tr("waiting"):message.isEmpty()?tr("hint"):Component.literal(message);

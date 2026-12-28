@@ -82,6 +82,11 @@ public final class YardInspection {
                 || !level.hasChunkAt(book) || !(level.getBlockEntity(book) instanceof FactoriaCoreBlockEntity core)
                 || !owner.getUUID().equals(core.owner()))
             throw new IllegalArgumentException("Подойдите к собственной книге фактории на расстояние до восьми блоков");
+        return structure(level,core);
+    }
+
+    static Report structure(ServerLevel level,FactoriaCoreBlockEntity core) {
+        var book=core.getBlockPos();
         var layout=core.postLayout();
         if (layout==null) throw new IllegalArgumentException("Сначала завершите проверку поста I");
         // No world reads outside the book before verifying all four corners.

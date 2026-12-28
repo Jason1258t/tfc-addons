@@ -34,7 +34,7 @@ final class LandLedger {
             out.putBoolean("Success",true);
             out.putString("Message",message);
             out.putInt("Area",land.area(town));
-            out.putInt("Limit",Territory.FIRST_LIMIT);
+            out.putInt("Limit",working && land.bounded(town)?YardGrowth.limit(c):Territory.FIRST_LIMIT);
             out.putInt("Reserved",working && land.bounded(town)?LandDevelopment.reserved(c):0);
             out.putLong("Center",q.center().asLong());
             var z=c.core().marketZone();
@@ -125,6 +125,7 @@ final class LandLedger {
                 yield c.roster().claimed(a.asLong())?"Рабочая точка поселения":"Участок не зарегистрирован";
             }
             case FOUND -> LandCommand.found(player,core,a,b);
+            case YARD,UPGRADE -> YardGrowth.page(c,q,out);
             case PLAN,BOOK,WITHDRAW -> LandPlans.warehouse(player,core,q,out);
             case PREVIEW -> {
                 out.putLong("CornerA",a.asLong());out.putLong("CornerB",b.asLong());

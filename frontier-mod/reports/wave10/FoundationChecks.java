@@ -10,6 +10,13 @@ public final class FoundationChecks {
         if (!ok) throw new AssertionError();
     }
     public static void main(String[] args) {
+        for (int mask=0;mask<64;mask++) {
+            var facts=new YardGrowth.Conditions((mask&1)+1,(mask&2)!=0,(mask&4)!=0,(mask&8)!=0,
+                    (mask&16)!=0,(mask&32)!=0);
+            check(facts.ready()==(mask==63));
+            check(facts.missing().size()==6-Integer.bitCount(mask));
+        }
+        System.out.println("PASS 64 yard growth combinations, all six conditions required");
         var roster=new SettlementRoster();
         var owner=UUID.randomUUID();
         var book=new BlockPos(-15,77,32);

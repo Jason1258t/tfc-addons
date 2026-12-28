@@ -42,8 +42,7 @@ public final class LandDevelopment {
     }
     public static int limit(Context c) {
         access(c);
-        // Only a first-stage building is currently verified. Turnover is not a building upgrade.
-        return SettlementService.hiringOpen(c.core())?Territory.FIRST_LIMIT:0;
+        return SettlementService.hiringOpen(c.core())?YardGrowth.limit(c):0;
     }
     public static int reserved(Context c) {
         return access(c).outstanding().stream().filter(j->j.town.equals(c.town().id()) && j.live()).mapToInt(j->j.area).sum();
