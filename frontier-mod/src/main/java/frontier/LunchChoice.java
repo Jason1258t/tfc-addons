@@ -74,7 +74,11 @@ final class LunchChoice {
                 var mob=route.mob();
                 if (diner!=mob || mob.isUsingItem() || !mob.getMainHandItem().isEmpty()) return false;
                 var ready=KitchenReadiness.orders(owner,core,c.cook(),store);
-                return ready.canPrepare() && ready.route() && PostRoute.reaches(level,mob,core.atY(store.getY()),front);
+                if (!ready.canPrepare() || !ready.route()
+                        || !PostRoute.reaches(level,mob,core.atY(store.getY()),front)) return false;
+                var cook=level.getEntity(c.cook());
+                var point=DiningRoom.registered(level,store);
+                return cook!=null && point!=null && KitchenReadiness.cookRoute(level,core,cook.blockPosition(),store,point.pot());
             } catch (IllegalArgumentException | IllegalStateException unavailable) {
                 // A closed, unreachable or spoiled counter cannot prevent a second restaurant serving the meal.
                 return false;
