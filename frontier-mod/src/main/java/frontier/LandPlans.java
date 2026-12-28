@@ -12,11 +12,28 @@ import static frontier.Territory.require;
 final class LandPlans {
     private static final Direction[] FRONT={Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST};
     private LandPlans() {}
+
+    private static WarehousePlan.Booking at(ServerPlayer actor,BlockPos core,BlockPos pos) {
+        var here=Territory.get(actor.serverLevel()).at(pos);
+        if (here!=null && here.state()==Territory.State.RESERVED && here.kind()==Territory.Kind.STORAGE
+                && here.owner().equals(actor.getUUID()))
+            for (var b:WarehousePlan.bookings(actor,core)) if (b.id().equals(here.id())) return b;
+        return null;
+    }
+
+    private static boolean same(WarehousePlan.Booking b,BlockPos corner,Direction front) {
+        return b!=null && b.corner().equals(corner) && b.front()==front;
+    }
+
     static String warehouse(ServerPlayer actor,BlockPos core,LandBook.Request q,CompoundTag out) {
         var a=q.first();
         require(q.choice()>=0 && q.choice()<FRONT.length,"Выберите сторону входа");
         var front=FRONT[q.choice()];
         if (q.action()==LandBook.Action.WITHDRAW) {
+            // The book signs the displayed drawing, unlike an explicit cancellation by record number.
+            var booking=at(actor,core,a);
+            require(same(booking,a,front) && booking.id().equals(q.id()),
+                    "Бронь изменилась или выбран другой проект. Снова примерьте склад");
             WarehousePlan.cancel(actor,core,q.id());
             return "Бронь склада снята";
         }
@@ -38,12 +55,16 @@ final class LandPlans {
         out.putInt("Issue",i);
         out.putLong("Spot",issue.pos().asLong());
         if (issue.owner()!=null) out.putUUID("Holder",issue.owner());
-        var here=Territory.get(actor.serverLevel()).at(a);
-        if (here!=null && here.state()==Territory.State.RESERVED && here.kind()==Territory.Kind.STORAGE
-                && here.owner().equals(actor.getUUID())) {
-            for (var b:WarehousePlan.bookings(actor,core)) if (b.id().equals(here.id()) && !b.touched()) {
-                out.putUUID("Booking",b.id());
-                break;
+        var booking=at(actor,core,a);
+        if (booking!=null && !booking.touched()) {
+            var overlap=Territory.get(actor.serverLevel()).at(issue.pos());
+            if (same(booking,a,front)) out.putUUID("Booking",booking.id());
+            else if (overlap!=null && booking.id().equals(overlap.id())) {
+                var arrow=switch (booking.front()) {
+                    case NORTH -> "↑"; case EAST -> "→"; case SOUTH -> "↓"; case WEST -> "←";
+                    default -> throw new IllegalStateException("Нет фасада склада");
+                };
+                return "Здесь ваша бронь. Для снятия выберите угол "+booking.corner().toShortString()+" и вход "+arrow;
             }
         }
         return issue.pos().toShortString()+" · "+issue.part()+" · "+issue.use();
