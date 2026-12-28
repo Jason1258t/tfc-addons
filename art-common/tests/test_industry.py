@@ -28,7 +28,7 @@ class Industry(unittest.TestCase):
         for addon, deps in {
             'ee_extras': ('create', 'electroenergetics', 'immersiveengineering'),
             'ie_extras': ('immersiveengineering',),
-            'destroy_extras': ('tfc', 'firmalife', 'create', 'immersiveengineering'),
+            'destroy_extras': ('tfc', 'firmalife', 'create', 'destroy', 'immersiveengineering'),
             'create_aeronautics_extra': ('create',),
             'small_diesel': (), 'better_fluids': ('create',), 'incinerator': (),
             'builder_tools': (), 'miner_tools': (), 'pyrofuel': (),
@@ -37,6 +37,25 @@ class Industry(unittest.TestCase):
                 root = REPO / (addon.replace('_', '-') + '-mod') / 'src/main/resources/assets'
                 _, _, errors = validate(root, addon, ('minecraft', *deps))
                 self.assertEqual(errors, [])
+
+    def test_vat_uv_lamp(self):
+        # The offline graph cannot resolve Destroy's JAR. Pin the external texture and check both states.
+        root = REPO / 'destroy-extras-mod/src/main/resources/assets/destroy_extras'
+        block = 'destroy_extras:block/vat_uv_lamp'
+        on = json.loads((root / 'models/block/vat_uv_lamp.json').read_text())
+        off = json.loads((root / 'models/block/vat_uv_lamp_off.json').read_text())
+        self.assertEqual(on['textures']['tube'], 'destroy:block/blacklight')
+        self.assertEqual(off['parent'], block)
+        for key in ('tube', 'lamp'):
+            self.assertNotEqual(off['textures'][key], on['textures'][key])
+        variants = json.loads((root / 'blockstates/vat_uv_lamp.json').read_text())['variants']
+        self.assertEqual(len(variants), 12)
+        for facing, rotation in {'north': (0, 0), 'east': (0, 90), 'south': (0, 180),
+                                 'west': (0, 270), 'up': (270, 0), 'down': (90, 0)}.items():
+            for lit, suffix in (('true', ''), ('false', '_off')):
+                model = variants[f'facing={facing},lit={lit}']
+                self.assertEqual(model['model'], block + suffix)
+                self.assertEqual((model.get('x', 0), model.get('y', 0)), rotation)
 
     def test_registered_pcb_paths(self):
         # Java constructs these paths at runtime. No blockstate or parent points to them.

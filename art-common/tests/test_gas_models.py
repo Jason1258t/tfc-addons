@@ -126,7 +126,8 @@ class GasModels(unittest.TestCase):
             self.assertEqual(spans, [2, 11] if suffix == 'open' else [11, 2])
 
     def test_graph_and_regeneration(self):
-        _, _, errors = validate(ASSETS.parent, ASSETS.name, ('minecraft', 'create', 'tfc', 'firmalife', 'immersiveengineering'))
+        external = ('minecraft', 'create', 'destroy', 'tfc', 'firmalife', 'immersiveengineering')
+        _, _, errors = validate(ASSETS.parent, ASSETS.name, external)
         self.assertEqual(errors, [])
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([sys.executable, '-B', MOD / 'art/gas_models.py', '--out', tmp], check=True)
