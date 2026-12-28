@@ -67,11 +67,14 @@ public final class Restaurant {
                 || !level.mayInteract(actor,b.store()) || !a.store().canOpen(actor)
                 || !CourierAccess.permitted(level,actor,new BlockPos[]{b.store()}))
             throw new IllegalArgumentException("Нет доступа к этой партии, повару или складу");
-        var pantry=new Port(a.store(),a.store().getPersistentData(),a.store()::setChanged);
+        return new Counter(b,a.store(),till(level,b,a.store()));
+    }
+
+    static RestaurantCounter till(net.minecraft.server.level.ServerLevel level, KitchenAccess.Binding b, ChestBlockEntity store) {
+        var pantry=new Port(store,store.getPersistentData(),store::setChanged);
         var folder=SettlementData.path(level,"frontier_kitchen").resolveSibling("frontier_restaurant");
-        var till=new RestaurantCounter(meal,pantry,level.registryAccess(),folder,Restaurant::denomination,
+        return new RestaurantCounter(b.order(),pantry,level.registryAccess(),folder,Restaurant::denomination,
                 stack->KitchenTfc.is(stack,KitchenTfc.SOUP) && KitchenTfc.fresh(stack),Restaurant::bowl);
-        return new Counter(b,a.store(),till);
     }
 
     public static Menu open(ServerPlayer owner, UUID meal) {

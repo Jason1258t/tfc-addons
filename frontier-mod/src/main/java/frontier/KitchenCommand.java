@@ -19,12 +19,13 @@ public final class KitchenCommand {
         for (String action:new String[]{"status","cancel"})
             root.then(Commands.literal(action).then(Commands.argument("order",UuidArgument.uuid())
                     .executes(c->run(c,action))));
-        root.then(Commands.literal("soup")
+        for (String action:new String[]{"soup","local"})
+            root.then(Commands.literal(action)
                 .then(Commands.argument("core",BlockPosArgument.blockPos())
                 .then(Commands.argument("order",UuidArgument.uuid())
                 .then(Commands.argument("cook",UuidArgument.uuid())
                 .then(Commands.argument("store",BlockPosArgument.blockPos())
-                .executes(c->run(c,"soup")))))));
+                .executes(c->run(c,action)))))));
         event.getDispatcher().register(root);
     }
 
@@ -35,6 +36,8 @@ public final class KitchenCommand {
         try {
             var v=switch (action) {
                 case "soup" -> KitchenJob.assign(owner,BlockPosArgument.getBlockPos(c,"core"),order,
+                        UuidArgument.getUuid(c,"cook"),BlockPosArgument.getBlockPos(c,"store"));
+                case "local" -> KitchenJob.local(owner,BlockPosArgument.getBlockPos(c,"core"),order,
                         UuidArgument.getUuid(c,"cook"),BlockPosArgument.getBlockPos(c,"store"));
                 case "cancel" -> KitchenJob.cancel(owner,order);
                 default -> KitchenJob.status(owner,order);

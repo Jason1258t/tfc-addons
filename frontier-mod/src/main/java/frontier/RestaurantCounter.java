@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import net.minecraft.core.HolderLookup;
@@ -103,6 +104,51 @@ final class RestaurantCounter {
             if (plate.getBoolean("Returned")) returned++;
         }
         return new Restaurant.Menu(stock,PRICE,sold,returned);
+    }
+
+    /** The .sale fence precedes transfer. Only the matching completed plate is a sale. */
+    Restaurant.Menu inspect(Function<ItemStack,ItemStack> detach) {
+        if (!tray.getBoolean("Open") || tray.contains("Pending")) throw new IllegalStateException("Прилавок закрыт");
+        int stock=0,sold=0,returned=0;
+        UUID previous=null;
+        for (int i=0;i<2;i++) {
+            var plate=plates.getCompound(i);
+            boolean paid=plate.hasUUID("Receipt");
+            boolean back=plate.getBoolean("Returned");
+            var expected=plate.getCompound("Expected");
+            if (expected.getString("id").isEmpty() || plate.contains("Buyer")!=paid
+                    || plate.contains("Returned") && (!back || !plate.contains("Returned",Tag.TAG_BYTE)))
+                throw new IllegalStateException("Повреждена запись о выдаче");
+            String signature=null;
+            if (paid) {
+                var id=plate.getUUID("Receipt");
+                if (id.equals(previous)) throw new IllegalStateException("Квитанция продублирована");
+                previous=id;
+                signature=plate.getUUID("Buyer")+" "+id;
+                sold++;
+                if (back) returned++;
+            }
+            verify(journal.resolve(meal+"-"+i+".sale"),signature);
+            verify(journal.resolve(meal+"-"+i+".return"),back ? signature : null);
+            if (!paid) {
+                var item=pantry.container().getItem(slot(i));
+                if (item.getCount()!=1) continue;
+                var copy=detach.apply(item);
+                if (expected.equals(copy.save(lookup)) && fresh.test(copy)) stock++;
+            }
+        }
+        return new Restaurant.Menu(stock,PRICE,sold,returned);
+    }
+
+    private static void verify(Path file,String signature) {
+        try {
+            if (signature==null && Files.notExists(file,java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+            if (signature!=null && Files.isRegularFile(file,java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    && Files.size(file)==signature.length() && Files.readString(file).equals(signature)) return;
+        } catch (IOException | SecurityException inaccessible) {
+            throw new IllegalStateException("Квитанция выдачи недоступна",inaccessible);
+        }
+        throw new IllegalStateException("Сверьте журнал и квитанцию прилавка");
     }
 
     static String key(UUID id) { return BILL+"_"+id; }
