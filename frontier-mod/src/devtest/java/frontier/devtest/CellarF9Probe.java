@@ -43,7 +43,7 @@ final class CellarF9Probe {
         return (Set<?>)room.getClass().getField(field).get(room);
     }
 
-    private Object query(BlockPos pos) throws ReflectiveOperationException {
+    Object query(BlockPos pos) throws ReflectiveOperationException {
         return tracker.getClass().getMethod("query",BlockPos.class).invoke(tracker,pos);
     }
 
