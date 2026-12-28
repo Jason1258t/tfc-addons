@@ -3,6 +3,11 @@ package frontier;
 import java.lang.ref.WeakReference;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,10 +17,15 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 
-/** The cook works only at their contracted pot and the owner's actual L1 delivery endpoint. */
+/** The contracted pot is paired with an L1 endpoint or a personally placed, titled pantry. */
 record KitchenAccess(Mob npc, ChestBlockEntity store, BlockEntity pot) {
     record Binding(UUID order, UUID town, UUID owner, UUID cook, UUID vacancy,
-                   BlockPos core, BlockPos pot, BlockPos store) {
+                   BlockPos core, BlockPos pot, BlockPos store, boolean local) {
+        Binding(UUID order, UUID town, UUID owner, UUID cook, UUID vacancy,
+                BlockPos core, BlockPos pot, BlockPos store) {
+            this(order,town,owner,cook,vacancy,core,pot,store,false);
+        }
+
         Binding {
             core = core.immutable();
             pot = pot.immutable();
@@ -30,6 +40,13 @@ record KitchenAccess(Mob npc, ChestBlockEntity store, BlockEntity pot) {
     static final class Witness {
         private WeakReference<LevelChunk> chunk;
         private WeakReference<BlockEntity> previousPot, previousStore;
+
+        boolean matches(ServerLevel level, KitchenAccess actual) {
+            var pos=actual.pot.getBlockPos();
+            var loaded=level.getChunkSource().getChunkNow(pos.getX() >> 4,pos.getZ() >> 4);
+            return loaded!=null && (chunk==null || chunk.get()!=loaded
+                    || previousStore.get()==actual.store && previousPot.get()==actual.pot);
+        }
 
         boolean observe(ServerLevel level, KitchenAccess actual) {
             var pos = actual.pot.getBlockPos();
@@ -65,7 +82,29 @@ record KitchenAccess(Mob npc, ChestBlockEntity store, BlockEntity pot) {
         return true;
     }
 
+    static boolean titled(Binding b, CompoundTag data) {
+        return b.local && PrivateEmployment.marker(b.town,b.owner,b.store.asLong()).equals(data.get(PrivateEmployment.KEY))
+                && !data.contains(CourierOrder.KEY) && !data.contains(SettlementImmigration.OWNER)
+                && !data.contains("FrontierDairyOrder") && !data.contains("FrontierFarmWork")
+                && !data.contains("FrontierFieldOrder");
+    }
+
+    // Reading lock components avoids saving the whole chest, which can mutate TFC creation dates.
+    private static ChestBlockEntity inspectChest(ServerLevel level, Binding b, ServerPlayer owner) {
+        TerritoryGuard.site(owner,b.town,b.store,false);
+        var state=level.getBlockState(b.store);
+        if (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE
+                || !(level.getBlockEntity(b.store) instanceof ChestBlockEntity chest) || chest.getLootTable()!=null
+                || chest.collectComponents().has(DataComponents.LOCK) || ChestBlock.isChestBlockedAt(level,b.store))
+            return null;
+        return chest;
+    }
+
     static KitchenAccess check(ServerLevel level, Binding b, ServerPlayer owner) {
+        return check(level,b,owner,false);
+    }
+
+    static KitchenAccess check(ServerLevel level, Binding b, ServerPlayer owner, boolean readOnly) {
         if (owner == null || owner.serverLevel()!=level || !owner.isAlive() || !b.owner.equals(owner.getUUID())
                 || owner.isSpectator() || !owner.mayBuild() || owner.distanceToSqr(Vec3.atCenterOf(b.core))>4096
                 || !authorized(b, SettlementRoster.get(level), SettlementPayroll.get(level), ResidentRoutineData.get(level)))
@@ -85,11 +124,21 @@ record KitchenAccess(Mob npc, ChestBlockEntity store, BlockEntity pot) {
         if (pot==null || pot.isRemoved()
                 || !BuiltInRegistries.BLOCK.getKey(pot.getBlockState().getBlock()).toString().equals("tfc:pot")) return null;
         try {
-            TerritoryGuard.storage(owner,b.town,b.store,false);
-            var chest = SettlementService.farmChest(level, b.store, owner);
+            ChestBlockEntity chest;
+            if (readOnly) chest=inspectChest(level,b,owner);
+            else {
+                TerritoryGuard.storage(owner,b.town,b.store,false);
+                chest=SettlementService.farmChest(level,b.store,owner);
+            }
+            if (chest==null || chest.isRemoved()) return null;
             var data = chest.getPersistentData();
+            if (data.contains("FrontierFarmWork") || data.contains("FrontierFieldOrder")) return null;
+            if (b.local) {
+                if (!titled(b,data) || Territory.get(level).chest(b.town,b.owner,b.store,false)==null) return null;
+                return new KitchenAccess(npc,chest,pot);
+            }
             var stamp = data.getCompound(CourierOrder.KEY);
-            if (chest.isRemoved() || PrivateEmployment.marked(chest) || data.contains(SettlementImmigration.OWNER)
+            if (PrivateEmployment.marked(chest) || data.contains(SettlementImmigration.OWNER)
                     || data.contains("FrontierDairyOrder") || !stamp.hasUUID("Order")
                     || !"Delivered".equals(stamp.getString("Step"))) return null;
             var order = CourierJob.status(owner, stamp.getUUID("Order"));
