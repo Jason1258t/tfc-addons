@@ -100,6 +100,14 @@ final class FarmBook {
                 inventory.put(goods, 0, 1);
                 lot = q.id();
             }
+            case RECALL -> {
+                if (!q.link().equals(lot) || inventory.get(0).isEmpty() || !reservations.isEmpty())
+                    throw fail("CONFLICT");
+                count = inventory.get(0).getCount();
+                // Slot 0 is for future offers, slot 1 is the seed reserve. Preserve the actual old stack.
+                external.put(inventory.takeGoods(0,count),2,27);
+                lot = null;
+            }
             case FUND -> {
                 amount = external.balance(1);
                 if (amount <= 0) throw fail("NO_CHANGE");

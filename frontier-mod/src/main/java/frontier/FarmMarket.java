@@ -18,14 +18,14 @@ import org.slf4j.LoggerFactory;
 /** One server-thread API. There is deliberately no built-in source of consent or access rights. */
 public final class FarmMarket {
     private FarmMarket() {}
-    public enum Action { STOCK, FUND, RESERVE, CANCEL, BUY, SUPPLY, REFUND, CLOSE }
+    public enum Action { STOCK, FUND, RESERVE, CANCEL, BUY, SUPPLY, REFUND, CLOSE, RECALL }
     public record Request(UUID id, UUID farmer, Action action, @Nullable UUID link, int count,
                           long unitSpur, int slot) {
         public Request {
             Objects.requireNonNull(id);
             Objects.requireNonNull(farmer);
             Objects.requireNonNull(action);
-            boolean linked = switch (action) { case RESERVE, CANCEL, BUY, REFUND -> true; default -> false; };
+            boolean linked = switch (action) { case RESERVE, CANCEL, BUY, REFUND, RECALL -> true; default -> false; };
             boolean priced = action == Action.RESERVE || action == Action.BUY || action == Action.SUPPLY;
             boolean selected = action == Action.SUPPLY || action == Action.REFUND;
             if (linked != (link != null) || id.equals(link)
@@ -34,7 +34,7 @@ public final class FarmMarket {
                     || (selected ? slot < 0 || slot >= 36 : slot != -1))
                 throw new IllegalArgumentException("invalid farm request");
         }
-        boolean playerAction() { return action != Action.STOCK && action != Action.FUND && action != Action.CLOSE; }
+        boolean playerAction() { return action != Action.STOCK && action != Action.RECALL && action != Action.FUND && action != Action.CLOSE; }
         boolean movesPlayerInventory() { return action == Action.BUY || action == Action.REFUND || action == Action.SUPPLY; }
     }
 

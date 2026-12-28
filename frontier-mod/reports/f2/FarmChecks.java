@@ -180,6 +180,33 @@ public final class FarmChecks {
         System.out.println("PASS reserve/cancel, refund=6 with component match, carry=6000 -> loss -16 -> carry=6000 -> tax=1 carry=0");
     }
 
+    static void recall() {
+        var f=new Farm();
+        f.stock(3);
+        var original=f.view().stock();
+        put(f.work,1,Items.WHEAT_SEEDS,1);
+        for (int i=2;i<27;i++) put(f.work,i,Items.STONE,64);
+        Request recall=request(RECALL,f.lot,0,0,-1);
+        f.execute(recall,ALICE,"DENIED");
+        f.execute(request(RECALL,id(),0,0,-1),null,"CONFLICT");
+        var reserve=request(RESERVE,f.lot,1,1,-1);
+        f.execute(reserve,BOB,"OK");
+        f.execute(recall,null,"CONFLICT");
+        f.execute(request(CANCEL,reserve.id(),0,0,-1),BOB,"OK");
+        f.execute(recall,null,"NO_SPACE");
+        check(ItemStack.matches(f.view().stock(),original),"lost unclaimed food");
+        f.work.container().removeItemNoUpdate(8);
+        f.execute(recall,null,"OK");
+        f.execute(recall,null,"REPLAY");
+        check(f.view().stock().isEmpty() && f.view().lot()==null && f.view().revenue()==0
+                && ItemStack.matches(f.work.container().getItem(8),original)
+                && f.work.container().countItem(Items.WHEAT_SEEDS)==1,"recall ownership");
+        f.stock(2);
+        f.execute(recall,null,"REPLAY");
+        check(f.view().free()==2 && f.work.container().countItem(Items.CARROT)==3,"new lot");
+        System.out.println("PASS recall old lot once, reserve/full chest pauses, seeds and components intact, new stock independent");
+    }
+
     static void changeAndDebt() {
         var f=new Farm();
         f.stock(4);
@@ -363,5 +390,6 @@ public final class FarmChecks {
         checkOwnership();
         conflicts();
         missingTreasury();
+        recall();
     }
 }

@@ -20,7 +20,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
 
-/** A single pilot product. Slot zero is the farmer's explicit surplus input, other slots are private. */
+/** Seeds and dated field produce. Slot zero is the farmer's explicit surplus input, other slots are private. */
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class FreeFarmCounter {
     private static final String TAX = "FrontierIndependentTaxBps";
@@ -41,10 +41,31 @@ public final class FreeFarmCounter {
         c.core().setChanged();
     }
 
-    private static boolean product(ItemStack stack) {
-        return !stack.isEmpty() && stack.getComponentsPatch().isEmpty()
-            && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("tfc:seeds/cabbage");
+    private enum Quality { SALEABLE, SPOILED, UNSUPPORTED }
+
+    /** Inspect a copy only. Never change the date on an offered stack or re-evaluate freshness in journal replay. */
+    private static Quality quality(ItemStack stack) {
+        if (stack.isEmpty()) return Quality.UNSUPPORTED;
+        var id=BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        if (id.equals("tfc:seeds/cabbage") && stack.getComponentsPatch().isEmpty()) return Quality.SALEABLE;
+        if (!id.equals("tfc:food/cabbage") && !id.equals("tfc:food/carrot")) return Quality.UNSUPPORTED;
+        for (var entry:stack.getComponentsPatch().entrySet()) {
+            var key=BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(entry.getKey());
+            if (key==null || !key.toString().equals("tfc:food") || entry.getValue().isEmpty()) return Quality.UNSUPPORTED;
+        }
+        try {
+            var api=Class.forName("net.dries007.tfc.common.component.food.FoodCapability");
+            var type=Class.forName("net.dries007.tfc.common.component.food.IFood");
+            var food=api.getMethod("get",ItemStack.class).invoke(null,stack.copy());
+            if (food==null) return Quality.UNSUPPORTED;
+            if ((boolean)type.getMethod("isRotten").invoke(food)) return Quality.SPOILED;
+            return (long)type.getMethod("getCreationDate").invoke(food)>=0 ? Quality.SALEABLE : Quality.UNSUPPORTED;
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
+            return Quality.UNSUPPORTED;
+        }
     }
+
+    private static boolean product(ItemStack stack) { return quality(stack)==Quality.SALEABLE; }
 
     // Public, unclaimed pilot only. Never infer permission on a protected plot from the farmer's role.
     private static boolean unclaimed(ServerLevel level,BlockPos... positions) {
@@ -103,8 +124,18 @@ public final class FreeFarmCounter {
         if (s==null) return null;
         return switch (q.action()) {
             case STOCK -> player==null && product(((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0)) ? s : null;
-            // Only our STOCK can introduce a product. F2 rechecks lot, quantity and terms or replays the receipt.
-            case BUY -> player!=null && q.unitSpur()==TERMS.unitSpur() ? s : null;
+            case BUY -> {
+                if (player==null || q.unitSpur()!=TERMS.unitSpur()) yield null;
+                var v=FarmMarket.view(level,q.farmer());
+                // Withhold consent for a new sale while still allowing an exact receipt replay.
+                yield v!=null && product(v.stock()) ? s
+                    : new Site(s.town(),s.farmer(),s.work(),s.treasury(),s.period(),s.rateBps(),null);
+            }
+            case RECALL -> {
+                var v=FarmMarket.view(level,q.farmer());
+                yield player==null && v!=null && q.link().equals(v.lot()) && v.reserved()==0
+                    && quality(v.stock())==Quality.SPOILED ? s : null;
+            }
             case CLOSE -> {
                 if (player!=null) yield null;
                 if (s.treasury()!=null) {
@@ -156,6 +187,9 @@ public final class FreeFarmCounter {
         if (view!=null && view.period()<s.period()) {
             FarmMarket.execute(level,null,FreeFarmCounter::authorize,
                     new Request(view.closeId(),npc,Action.CLOSE,null,0,0,-1));
+        } else if (view!=null && view.lot()!=null && view.reserved()==0 && quality(view.stock())==Quality.SPOILED) {
+            FarmMarket.execute(level,null,FreeFarmCounter::authorize,
+                    new Request(UUID.randomUUID(),npc,Action.RECALL,view.lot(),0,0,-1));
         } else if ((view==null || view.stock().isEmpty())
                 && product(((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0))) {
             FarmMarket.execute(level,null,FreeFarmCounter::authorize,

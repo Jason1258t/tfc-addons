@@ -163,7 +163,7 @@ final class FarmStore {
         if (history.size() >= CAP || history.size() >= CAP-2 && q.action()!=Action.CLOSE && q.action()!=Action.FUND)
             throw fail("HELD");
         var endpoint = switch(q.action()) {
-            case STOCK, FUND -> env.source();
+            case STOCK, RECALL, FUND -> env.source();
             case CLOSE -> env.municipal();
             default -> env.player();
         };
