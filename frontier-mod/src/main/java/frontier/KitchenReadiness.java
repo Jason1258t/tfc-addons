@@ -42,6 +42,15 @@ public final class KitchenReadiness {
 
     /** Supply cook and counter for the initial order, before any previous issuance is available. */
     public static Orders orders(ServerPlayer owner,BlockPos core,@Nullable UUID cook,@Nullable BlockPos store) {
+        return orders(owner,core,cook,store,1);
+    }
+
+    public static boolean canPreparePair(ServerPlayer owner,BlockPos core,UUID cook,BlockPos store) {
+        var pair=orders(owner,core,cook,store,2);
+        return pair.canPrepare() && pair.route();
+    }
+
+    private static Orders orders(ServerPlayer owner,BlockPos core,UUID cook,BlockPos store,int count) {
         var level=owner.serverLevel();
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Нужен серверный поток");
         if ((cook==null)!=(store==null) || !loaded(level,core) || !owner.isAlive() || owner.isSpectator()
@@ -57,23 +66,23 @@ public final class KitchenReadiness {
             var list=KitchenJob.orders(level,owner.getUUID(),town.id(),core);
             if (store==null) {
                 var visited=new HashSet<BlockPos>();
-                Orders best=unavailable("Оформите заказ на двоих у местного повара");
+                Orders best=unavailable("Оформите заказ у местного повара");
                 for (var b:list) {
                     if (!visited.add(b.store())) continue;
-                    var r=counter(owner,be,town,b.cook(),b.store(),list);
+                    var r=counter(owner,be,town,b.cook(),b.store(),list,count);
                     if (r.ready()) return r;
                     if (best.store()==null || !best.served() && r.served()) best=r;
                 }
                 return best;
             }
-            return counter(owner,be,town,cook,store,list);
+            return counter(owner,be,town,cook,store,list,count);
         } catch (RuntimeException | LinkageError missing) {
             return unavailable("Сверьте кухню, заказ и квитанции");
         }
     }
 
     private static Orders counter(ServerPlayer owner,FactoriaCoreBlockEntity core,SettlementRoster.Town town,
-                                  UUID cook,BlockPos store,List<KitchenAccess.Binding> history) {
+                                  UUID cook,BlockPos store,List<KitchenAccess.Binding> history,int count) {
         var level=owner.serverLevel();
         var resident=town.resident(cook);
         var role=resident==null ? null : town.vacancy(resident.vacancy());
@@ -104,19 +113,21 @@ public final class KitchenReadiness {
             break;
         }
         boolean route=approach(level,core,store);
-        String problem=preparation(level,town,a);
+        String problem=preparation(level,town,b,a,count);
         String reason=problem!=null ? problem : !route ? "Проверьте путь от поста к прилавку"
                 : sold==0 ? "Кухня готова принять первый заказ" : "Выдача подтверждена, кухня готова к следующему заказу";
         return new Orders(sold>0,sold,problem==null,route,meal,cook,store,reason);
     }
 
-    private static String preparation(ServerLevel level,SettlementRoster.Town town,KitchenAccess a) {
+    private static String preparation(ServerLevel level,SettlementRoster.Town town,KitchenAccess.Binding b,KitchenAccess a,int count) {
         try {
             if (!KitchenJob.free(level,a,town.owner())) return "Повар занят или журнал заполнен";
             var tray=a.store().getPersistentData().getCompound(RestaurantCounter.KEY);
             if (tray.hasUUID("Meal") && KeeperLunch.serving(level,town,tray.getUUID("Meal")))
                 return "Дождитесь возврата миски работником";
-            if (!KitchenTfc.ready(a.pot())) return "Подготовьте пустой потушенный котелок с ведром воды";
+            boolean refill=KitchenJob.refill(level,b,a);
+            if (refill && count==2) return "Сначала разлейте оставшуюся порцию по отдельному заказу";
+            if (!refill && !KitchenTfc.ready(a.pot())) return "Подготовьте пустой потушенный котелок с ведром воды";
             int size=a.store().getContainerSize();
             var copy=new net.minecraft.world.SimpleContainer(size);
             for (int i=0;i<size;i++) {
@@ -124,13 +135,14 @@ public final class KitchenReadiness {
                 if (!item.isEmpty()) copy.setItem(i,detached(level,item));
             }
             var image=FarmInventory.copy(copy,size,ignored->-1);
-            var basket=KitchenJob.basket(image,size,true,(s,id)->KitchenTfc.is(s,id)
+            var basket=KitchenJob.basket(image,size,true,count,refill,(s,id)->KitchenTfc.is(s,id)
                     && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(s)));
-            if (basket.isEmpty()) return "Нужны две свежие моркови, капуста, дубовое полено и две миски";
+            if (basket.isEmpty()) return refill ? "Нужна обычная керамическая миска"
+                    : "Нужны две свежие моркови, капуста, дубовое полено и миски по числу порций";
             int space=0;
             for (int i=0;i<size;i++) if (image.get(i).isEmpty()) space++;
-            if (space<2) return "Освободите место для двух порций";
-            return KitchenTfc.recipe(level,a.pot(),basket) ? null : "Проверьте рецепт TFC и котелок";
+            if (space<count) return "Освободите место для мисок";
+            return refill || KitchenTfc.recipe(level,a.pot(),basket) ? null : "Проверьте рецепт TFC и котелок";
         } catch (IllegalStateException|IllegalArgumentException issue) {
             return issue.getMessage()==null ? "Сверьте кухню и квитанции" : issue.getMessage();
         }

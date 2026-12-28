@@ -20,7 +20,21 @@ import net.minecraft.world.phys.Vec3;
 /** The contracted pot is paired with an L1 endpoint or a personally placed, titled pantry. */
 record KitchenAccess(Mob npc, ChestBlockEntity store, BlockEntity pot) {
     record Binding(UUID order, UUID town, UUID owner, UUID cook, UUID vacancy,
-                   BlockPos core, BlockPos pot, BlockPos store, boolean local, Supper.Reservation reservation) {
+                   BlockPos core, BlockPos pot, BlockPos store, boolean local, Supper.Reservation reservation,UUID fromPot) {
+        Binding(UUID order,UUID town,UUID owner,UUID cook,UUID vacancy,
+                BlockPos core,BlockPos pot,BlockPos store,boolean local,Supper.Reservation reservation) {
+            this(order,town,owner,cook,vacancy,core,pot,store,local,reservation,null);
+        }
+
+        boolean single() { return reservation!=null && reservation.count()==1; }
+        int count() { return single() ? 1 : 2; }
+
+        boolean sameKitchen(Binding other) {
+            return core.equals(other.core) && owner.equals(other.owner) && town.equals(other.town)
+                    && cook.equals(other.cook) && vacancy.equals(other.vacancy)
+                    && pot.equals(other.pot) && store.equals(other.store) && local==other.local;
+        }
+
         Binding(UUID order, UUID town, UUID owner, UUID cook, UUID vacancy,
                 BlockPos core, BlockPos pot, BlockPos store, boolean local) {
             this(order,town,owner,cook,vacancy,core,pot,store,local,null);
@@ -32,9 +46,11 @@ record KitchenAccess(Mob npc, ChestBlockEntity store, BlockEntity pot) {
         }
 
         Binding {
-            if (reservation!=null && (!local || !owner.equals(reservation.first().buyer())
-                    || !owner.equals(reservation.second().buyer())))
-                throw new IllegalArgumentException("Для заказа на двоих нужна своя местная кухня");
+            if (reservation!=null && (!local || reservation.worker()==owner.equals(reservation.first().buyer())
+                    || reservation.second()!=null && !owner.equals(reservation.second().buyer())))
+                throw new IllegalArgumentException("Проверьте местную кухню и назначение порций");
+            if (fromPot!=null && (reservation==null || reservation.count()!=1 || order.equals(fromPot)))
+                throw new IllegalArgumentException("Неверная связь с оставшейся порцией");
             core = core.immutable();
             pot = pot.immutable();
             store = store.immutable();

@@ -17,7 +17,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
-/** A batch contains exactly the two K1 output slots. Stamps are comparison keys, never item sources. */
+/** A batch contains exactly its ordered output slots. Stamps are comparison keys, never item sources. */
 final class RestaurantCounter {
     static final String KEY="FrontierKitchenTray";
     static final String BILL="FrontierMeal";
@@ -45,7 +45,8 @@ final class RestaurantCounter {
     }
 
     static void prepare(CompoundTag data, UUID meal, ListTag changes,Supper.Reservation reservation) {
-        if (changes.size()!=2) throw new IllegalStateException("Должно быть две порции");
+        if (changes.size()!=(reservation==null ? 2 : reservation.count()))
+            throw new IllegalStateException("Не совпадает количество порций");
         var tray=new CompoundTag();
         var entries=new ListTag();
         for (var entry:changes) {
@@ -86,8 +87,10 @@ final class RestaurantCounter {
         if (reservation==null ? tray.contains("Reservation") : !reservation.write().equals(tray.get("Reservation")))
             throw new IllegalStateException("Не совпадают заказ и бронь прилавка");
         plates=SettlementData.rows(tray,"Plates",2);
-        if (plates.size()!=2 || slot(0)==slot(1)) throw new IllegalStateException("Неверная партия");
-        for (int i=0;i<2;i++) {
+        if (plates.size()!=(reservation==null ? 2 : reservation.count())
+                || plates.size()==2 && slot(0)==slot(1)) throw new IllegalStateException("Неверная партия");
+        for (int i=0;i<plates.size();i++) {
+            slot(i);
             var row=plates.getCompound(i);
             if (!row.contains("Expected",Tag.TAG_COMPOUND)
                     || row.contains("Receipt")!=row.hasUUID("Receipt") || row.hasUUID("Receipt")!=row.hasUUID("Buyer")
@@ -102,12 +105,15 @@ final class RestaurantCounter {
         }
     }
 
+    UUID meal() { return meal; }
+    Supper.Reservation reservation() { return reservation; }
+
     int soldMask() {
-        return (plates.getCompound(0).hasUUID("Receipt") ? 1 : 0) | (plates.getCompound(1).hasUUID("Receipt") ? 2 : 0);
+        return (plates.getCompound(0).hasUUID("Receipt") ? 1 : 0) | (plates.size()==2 && plates.getCompound(1).hasUUID("Receipt") ? 2 : 0);
     }
 
     int discardedMask() {
-        return (plates.getCompound(0).hasUUID("Discarded") ? 1 : 0) | (plates.getCompound(1).hasUUID("Discarded") ? 2 : 0);
+        return (plates.getCompound(0).hasUUID("Discarded") ? 1 : 0) | (plates.size()==2 && plates.getCompound(1).hasUUID("Discarded") ? 2 : 0);
     }
 
     private int slot(int i) {
@@ -127,7 +133,7 @@ final class RestaurantCounter {
 
     Restaurant.Menu open() {
         if (!tray.getBoolean("Open")) {
-            if (!available(0) || !available(1)) throw new IllegalArgumentException("Нужны обе свежие порции этой партии");
+            if (!available(0) || plates.size()==2 && !available(1)) throw new IllegalArgumentException("Нужны обе свежие порции этой партии");
             tray.putBoolean("Open",true);
             pantry.dirty().run();
         }
@@ -137,7 +143,7 @@ final class RestaurantCounter {
     Restaurant.Menu menu() {
         if (!tray.getBoolean("Open")) throw new IllegalStateException("Прилавок закрыт");
         int stock=0,sold=0,returned=0;
-        for (int i=0;i<2;i++) {
+        for (int i=0;i<plates.size();i++) {
             if (available(i)) stock++;
             var plate=plates.getCompound(i);
             if (plate.hasUUID("Receipt")) sold++;
@@ -151,7 +157,7 @@ final class RestaurantCounter {
         if (!tray.getBoolean("Open") || tray.contains("Pending")) throw new IllegalStateException("Прилавок закрыт");
         int stock=0,sold=0,returned=0;
         UUID previous=null;
-        for (int i=0;i<2;i++) {
+        for (int i=0;i<plates.size();i++) {
             var plate=plates.getCompound(i);
             boolean paid=plate.hasUUID("Receipt");
             boolean back=plate.getBoolean("Returned");
@@ -186,8 +192,8 @@ final class RestaurantCounter {
     }
 
     static void confirmed(Path folder,UUID order,Supper.Reservation seats,int sales,int waste) {
-        if ((sales|waste)!=3 || (sales&waste)!=0) throw new IllegalStateException("Проверьте прежнюю выдачу");
-        for (int i=0;i<2;i++) {
+        if ((sales|waste)!=seats.mask() || (sales&waste)!=0) throw new IllegalStateException("Проверьте прежнюю выдачу");
+        for (int i=0;i<seats.count();i++) {
             var ticket=seats.at(i);
             String signature=ticket.buyer()+" "+ticket.receipt();
             boolean paid=(sales&(1<<i))!=0;
@@ -197,7 +203,7 @@ final class RestaurantCounter {
     }
 
     boolean discardable(int index,Function<ItemStack,ItemStack> detach,Predicate<ItemStack> rotten) {
-        if (reservation==null || index<0 || index>1) return false;
+        if (reservation==null || index<0 || index>=plates.size()) return false;
         var plate=plates.getCompound(index);
         if (plate.hasUUID("Receipt") || plate.hasUUID("Discarded")) return false;
         var stack=pantry.container().getItem(slot(index));
@@ -248,7 +254,7 @@ final class RestaurantCounter {
     }
 
     private int prior(UUID receipt, UUID buyer) {
-        for (int i=0;i<2;i++) {
+        for (int i=0;i<plates.size();i++) {
             var row=plates.getCompound(i);
             if (row.hasUUID("Receipt") && receipt.equals(row.getUUID("Receipt"))) {
                 if (!buyer.equals(row.getUUID("Buyer"))) throw new IllegalArgumentException("Чужая квитанция");

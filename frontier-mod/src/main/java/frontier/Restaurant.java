@@ -98,7 +98,7 @@ public final class Restaurant {
     public static String buy(ServerPlayer buyer, UUID meal, UUID receipt) {
         var counter=counter(buyer,meal,false,true);
         if (counter.binding().reservation()!=null)
-            throw new IllegalArgumentException("Это заказ на двоих. Заберите свою порцию через frontier-supper collect");
+            throw new IllegalArgumentException("Это адресный заказ. Заберите свою порцию через frontier-supper collect");
         return counter.till().transact(customer(buyer),buyer.getUUID(),receipt,false);
     }
 
@@ -108,6 +108,19 @@ public final class Restaurant {
         var result=till.transact(customer(buyer),buyer.getUUID(),receipt,false);
         if ("OK".equals(result))
             KitchenJob.recordSale(buyer.serverLevel(),counter.binding(),before,till.soldMask());
+        return result;
+    }
+
+    static String payWorker(net.minecraft.server.level.ServerLevel level, RestaurantCounter till,Port customer,
+                            UUID worker,UUID receipt,Runnable checkpoint) {
+        var seats=till.reservation();
+        if (seats==null) return till.transact(customer,worker,receipt,false,checkpoint);
+        var b=KitchenJob.completed(level,till.meal());
+        if (!seats.equals(b.reservation()) || !seats.worker() || seats.index(worker,receipt)!=0)
+            throw new IllegalArgumentException("Чужая бронь обеда");
+        int before=till.soldMask();
+        var result=till.transact(customer,worker,receipt,false,checkpoint);
+        if ("OK".equals(result)) KitchenJob.recordSale(level,b,before,till.soldMask());
         return result;
     }
 
