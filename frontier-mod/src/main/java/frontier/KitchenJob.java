@@ -202,6 +202,39 @@ public final class KitchenJob extends SettlementData {
         return false;
     }
 
+    /** A replaced tray no longer identifies the counter. Verify the successor, including cancellation. */
+    static boolean sameCounter(ServerLevel level,Binding old,KitchenAccess a) {
+        var job=get(level);
+        job.available();
+        var data=a.store().getPersistentData();
+        var seen=job.counters.get(old.order());
+        if (!KitchenAccess.titled(old,data) || seen!=null && !seen.matches(level,a)) return false;
+        Receipt current=null;
+        if (job.binding!=null && job.binding.store().equals(old.store())) {
+            if (job.phase==Phase.HELD || !job.witness.matches(level,a)) return false;
+            current=new Receipt(job.binding,job.phase);
+        } else for (var entry:job.closed.reversed().values()) {
+            if (entry.binding().store().equals(old.store())) {
+                current=entry;
+                break;
+            }
+        }
+        if (current==null) return false;
+        var next=current.binding();
+        if (old.order().equals(next.order()) || !old.sameKitchen(next)
+                || !job.matches(data,next,current.phase())) return false;
+        if (current.phase()!=Phase.DONE) {
+            var rest=job.pots.find(old.store());
+            if (rest!=null && current.phase()!=Phase.RETURN) job.inspectPot(level,rest,a);
+            return !data.contains(RestaurantCounter.KEY);
+        }
+        if (!witnessed(level,next,a)) return false;
+        var till=Restaurant.till(level,next,a.store());
+        if (next.reservation()==null) return true;
+        till.inspect(item->KitchenReadiness.detached(level,item));
+        return till.soldMask()==issued(level,next.order()) && till.discardedMask()==discarded(level,next.order());
+    }
+
     static UUID reserveAt(ServerPlayer owner,BlockPos core,UUID cook,BlockPos store) {
         var job=get(owner.serverLevel());
         job.available();

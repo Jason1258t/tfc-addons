@@ -269,6 +269,54 @@ final class RestaurantCounter {
         throw new IllegalArgumentException("Нет пустой керамической миски");
     }
 
+    /** A retired order can receive its bowl exactly once. It can never enter the sale path again. */
+    static String previous(KitchenAccess.Binding old,UUID buyer,UUID id,int sales,int waste,Port pantry,Port customer,
+                           HolderLookup.Provider lookup,Path journal,ToIntFunction<ItemStack> denomination,
+                           Predicate<ItemStack> bowl,boolean commit) {
+        var seats=old.reservation();
+        if (seats==null || seats.worker() || !old.owner().equals(buyer) || !KitchenAccess.titled(old,pantry.data())
+                || customer.container()==pantry.container() || customer.data()==pantry.data()
+                || customer.container().getContainerSize()<36)
+            throw new IllegalArgumentException("Проверьте покупателя и прежний прилавок");
+        int index=seats.index(buyer,id);
+        if ((sales&(1<<index))==0) throw new IllegalArgumentException("Нет оплаченной порции");
+        var meal=old.order();
+        var current=pantry.data().getCompound(KEY);
+        if (pantry.data().contains(KEY) && (current.contains("Pending") || !current.hasUUID("Meal")
+                || meal.equals(current.getUUID("Meal"))))
+            throw new IllegalStateException("Сверьте смену подноса");
+        confirmed(journal,meal,seats,sales,waste);
+        var file=journal.resolve(meal+"-"+index+".return");
+        if (!customer.data().contains(key(id))) {
+            verify(file,buyer+" "+id);
+            return "REPLAY";
+        }
+        verify(file,null);
+        var expected=new CompoundTag();
+        expected.putUUID("Meal",meal);
+        expected.putBoolean("Eaten",true);
+        if (!expected.equals(customer.data().get(key(id))))
+            throw new IllegalArgumentException("Сначала съешьте заказанный суп");
+        int n=pantry.container().getContainerSize();
+        var till=FarmInventory.copy(pantry.container(),n,denomination);
+        var bag=FarmInventory.copy(customer.container(),36,denomination);
+        try {
+            till.put(bag.takeGoods(first(bag,bowl),1),0,n);
+        } catch (FarmMarket.Refusal refused) {
+            throw new IllegalArgumentException("Проверьте миску и место на прилавке");
+        }
+        if (!commit) return "AVAILABLE";
+        var toStore=till.changes(pantry.container(),lookup);
+        var fromBag=bag.changes(customer.container(),lookup);
+        claim(journal,meal,index,buyer,id,".return");
+        bag.apply(customer.container(),fromBag,lookup);
+        till.apply(pantry.container(),toStore,lookup);
+        customer.data().remove(key(id));
+        customer.dirty().run();
+        pantry.dirty().run();
+        return "OK";
+    }
+
     String transact(Port customer, UUID buyer, UUID id, boolean returning) {
         return transact(customer,buyer,id,returning,()->{});
     }
@@ -279,7 +327,8 @@ final class RestaurantCounter {
     }
 
     String transact(Port customer, UUID buyer, UUID id, boolean returning, Runnable checkpoint) {
-        if (!tray.getBoolean("Open") || tray.contains("Pending") || customer.container()==pantry.container()
+        if (tray!=pantry.data().get(KEY) || !tray.getBoolean("Open") || tray.contains("Pending")
+                || customer.container()==pantry.container()
                 || customer.container().getContainerSize()<36 || customer.data()==pantry.data())
             throw new IllegalStateException("Проверьте прилавок и инвентарь");
         int reserved=reservation==null ? -1 : reservation.index(buyer,id);

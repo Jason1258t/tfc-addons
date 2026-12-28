@@ -1,6 +1,8 @@
 package frontier;
 
 import frontier.FarmStore.Port;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,6 +22,7 @@ import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class Restaurant {
     public record Menu(int available, int price, int sold, int returned) {}
+    public record Returnable(UUID meal, UUID receipt, int portion) {}
     public record Needs(int carrots, int cabbage, int bowls, int logs) {}
     record Counter(KitchenAccess.Binding binding, ChestBlockEntity store, RestaurantCounter till) {}
     private Restaurant() {}
@@ -125,7 +128,52 @@ public final class Restaurant {
     }
 
     public static String returnBowl(ServerPlayer buyer, UUID meal, UUID receipt) {
+        var level=buyer.serverLevel();
+        var b=KitchenJob.completed(level,meal);
+        if (b.reservation()!=null && KitchenJob.superseded(level,b))
+            return previous(buyer,customer(buyer),b,receipt,true);
         return counter(buyer,meal,false,true).till.transact(customer(buyer),buyer.getUUID(),receipt,true);
+    }
+
+    /** Only earlier paid player orders, with a completed meal and room to return a real bowl now. */
+    public static List<Returnable> previousBowls(ServerPlayer buyer,BlockPos store) {
+        var level=buyer.serverLevel();
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("Нужен серверный поток");
+        var port=customer(buyer);
+        var result=new ArrayList<Returnable>();
+        String prefix=RestaurantCounter.BILL+"_";
+        for (String key:port.data().getAllKeys()) {
+            if (!key.startsWith(prefix)) continue;
+            var bill=port.data().getCompound(key);
+            if (!bill.hasUUID("Meal") || !bill.getBoolean("Eaten")) continue;
+            try {
+                var id=UUID.fromString(key.substring(prefix.length()));
+                if (!RestaurantCounter.key(id).equals(key)) continue;
+                var b=KitchenJob.completed(level,bill.getUUID("Meal"));
+                if (b.reservation()==null || !b.store().equals(store) || !KitchenJob.superseded(level,b)) continue;
+                int index=b.reservation().index(buyer.getUUID(),id);
+                if ("AVAILABLE".equals(previous(buyer,port,b,id,false)))
+                    result.add(new Returnable(b.order(),id,index+1));
+            } catch (IllegalArgumentException | IllegalStateException unavailable) {
+                // A stale receipt must not hide another valid bowl.
+            }
+        }
+        result.sort(java.util.Comparator.comparing(Returnable::meal).thenComparingInt(Returnable::portion));
+        return List.copyOf(result);
+    }
+
+    private static String previous(ServerPlayer buyer,Port customer,KitchenAccess.Binding b,UUID id,boolean commit) {
+        var level=buyer.serverLevel();
+        if (!b.owner().equals(buyer.getUUID()) || buyer.distanceToSqr(Vec3.atCenterOf(b.store()))>36)
+            throw new IllegalArgumentException("Проверьте покупателя и расстояние до прилавка");
+        var a=KitchenAccess.check(level,b,buyer,!commit);
+        if (a==null || commit && !a.store().canOpen(buyer) || !KitchenJob.sameCounter(level,b,a))
+            throw new IllegalArgumentException("Нужен прежний именной прилавок и действующая кухня");
+        var store=a.store();
+        var pantry=new Port(store,store.getPersistentData(),store::setChanged);
+        return RestaurantCounter.previous(b,buyer.getUUID(),id,KitchenJob.issued(level,b.order()),
+                KitchenJob.discarded(level,b.order()),pantry,customer,level.registryAccess(),journal(level),
+                Restaurant::denomination,Restaurant::bowl,commit);
     }
 
     private static Needs need(ChestBlockEntity store) {
