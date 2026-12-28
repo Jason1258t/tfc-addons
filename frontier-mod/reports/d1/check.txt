@@ -1,0 +1,42 @@
+B revision 1: 170/170 in I, II, III including chest and door states
+maple: 81 boards, 352 lumber, 88 logs incl frame beams, 93 incl workbench, barrel, loom, bucket
+copper 1 tier, 2 rods/ingot
+bronze 2 tier, 2 rods/ingot
+wrought_iron 3 tier, 2 rods/ingot
+60 small native copper for saw blade + two ingots, 40 more for two knife blades, 40 more for pick and chisel
+5 papyrus -> 20 strips + 4000 mB water -> 5 paper. 6 jute + 1200 mB water -> 6 ropes, one spare after sale
+8 raw wool -> 64 yarn -> 4 cloth -> 8 white blocks. 3 cyan consume 75 of 1000 mB
+tier 0 tfc:rope buy/sell 20 8
+tier 0 tfc:wool_cloth buy/sell 32 12
+tier 1 tfc:rope buy/sell 20 8
+tier 1 tfc:wool_cloth buy/sell 32 12
+tier 2 tfc:rope buy/sell 20 8
+tier 2 tfc:wool_cloth buy/sell 32 12
+opening sup_buy_rope 4 8 spur
+opening brk_buy_copper_ingot 2 16 spur
+opening brk_buy_flux 4 12 spur
+PASS: no Frontier/coin ingredients, no catalog buyback of outputs or profitable direct resale
+clerk -> cash exit 3 entry 3 hold 155 worst 0.31 plans 1
+cash -> stock exit 3 entry 13 hold 25 worst 0.283 plans 1
+stock -> intake exit 4 entry 47 hold 25 worst 0.34 plans 1
+intake -> bin11 exit 3 entry 34 hold 25 worst 0.283 plans 1
+bin11 -> files exit 3 entry 59 hold 25 worst 0.282 plans 1
+files -> bin11 exit 4 entry 62 hold 25 worst 0.283 plans 1
+bin11 -> intake exit 3 entry 33 hold 25 worst 0.17 plans 1
+intake -> stock exit 6 entry 48 hold 25 worst 0.265 plans 1
+stock -> cash exit 4 entry 13 hold 155 worst 0.328 plans 1
+cash -> clerk exit 3 entry 4 hold 25 worst 0.187 plans 1
+clerk -> cash exit 4 entry 5 hold 155 worst 0.231 plans 1
+cash -> stock exit 3 entry 14 hold 25 worst 0.277 plans 1
+stock -> intake exit 4 entry 47 hold 25 worst 0.34 plans 1
+intake -> bin11 exit 3 entry 34 hold 25 worst 0.283 plans 1
+bin11 -> files exit 3 entry 59 hold 25 worst 0.282 plans 1
+files -> bin11 exit 4 entry 62 hold 25 worst 0.283 plans 1
+bin11 -> intake exit 3 entry 33 hold 25 worst 0.17 plans 1
+intake -> stock exit 6 entry 48 hold 25 worst 0.265 plans 1
+stock -> cash exit 4 entry 13 hold 155 worst 0.328 plans 1
+cash -> clerk exit 3 entry 4 hold 25 worst 0.187 plans 1
+clerk -> intake exit 3 entry 45 hold 25 worst 0.34 plans 1
+intake -> bin11 exit 3 entry 37 hold 25 worst 0.282 plans 2
+bin11 -> landing exit 3 entry 50 hold 25 worst 0.284 plans 1
+PASS: 23 legs, two round trips, observed door crossings, refusal, replan and separate negative ladder control
