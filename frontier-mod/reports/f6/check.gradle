@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f6/classes')
+        tasks.register('compileStripChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f6/StripChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        def state = layout.buildDirectory.file('f6/' + UUID.randomUUID() + '.nbt').get().asFile
+        ['stripSave','stripChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileStripChecks')
+                if (name == 'stripChecks') dependsOn tasks.named('stripSave')
+                maxHeapSize = "384m"
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.StripChecks'
+                args(name, state.absolutePath)
+            }
+        }
+    }
+}
