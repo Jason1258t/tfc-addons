@@ -59,7 +59,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         gallery=false;
         if (tab==4) resetSelection();
         buttons();
-        if (!waiting) request(READ);
+        if (!waiting) request(tab==3 && selection.contains("Warehouse")?PLAN:READ);
     }
     private void resetSelection(){
         selection=new CompoundTag();quote=null;confirm=null;message="";failed=false;
@@ -94,6 +94,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     }
     private void request(Action action) {
         if (waiting) return;
+        if (action==READ && tab==3 && selection.contains("Warehouse")) resetSelection();
         UUID id=NONE;
         long version=selection.getLong("Version");
         int choice=use;
@@ -142,6 +143,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (gallery) {gallery=false;resetSelection();}
         if (result==null) return;
         failed=result.contains("Error");
+        if (failed && tab==3 && selection.contains("Warehouse")) selection=new CompoundTag();
         message=result.getString(failed?"Error":"Message");
         quote=null;
         if (!failed) {
@@ -268,7 +270,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 facing=(facing+1)%4;resetSelection();buttons();
             });
             act(1,"plan",PLAN,false);
-            if (selection.contains("Footprint")) {
+            if (selection.contains("Warehouse")) {
+                btn(164,134,139,tr("shed_card"),()->minecraft.setScreen(
+                        new WarehouseScreen(this,selection.getCompound("Warehouse"))));
+                if (selection.hasUUID("Booking")) act(3,"withdraw",WITHDRAW,true);
+            } else if (selection.contains("Footprint")) {
                 if (selection.getInt("Issues")==0) act(2,"book",BOOK,true);
                 else {
                     if (selection.getInt("Issues")>1) act(2,"next",PLAN,false);
@@ -401,7 +407,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             print(g,tab==4?tr("built",selection.getInt("Built")):tab==3?tr("warehouse"):Component.literal("B  "+b.toShortString()),74,INK);
             long count=(1L+Math.abs(a.getX()-b.getX()))*(1L+Math.abs(a.getZ()-b.getZ()));
             print(g,tab>=3?tr("floor",center.getY()):tr("selected",count,center.getY()),85,0xff655537);
-            if (tab>=3 && selection.contains("Issue")) {
+            if (tab==3 && selection.contains("Warehouse")) {
+                var card=selection.getCompound("Warehouse");
+                print(g,card.getBoolean("Started")?tr("shed_started"):tr("shed_held"),173,INK);
+                print(g,tr("shed_faults",card.getList("Faults",Tag.TAG_COMPOUND).size()),184,INK);
+            } else if (tab>=3 && selection.contains("Issue")) {
                 print(g,tr("issue",selection.getInt("Issue")+1,selection.getInt("Issues")),173,0xff862823);
                 print(g,tr("holder",selection.hasUUID("Holder")?selection.getUUID("Holder").toString().substring(0,8):"—"),184,INK);
             }
