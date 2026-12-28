@@ -360,7 +360,8 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         inspection=null;
         boolean formed;
         if (pavilion) {
-            deferred=!server.hasChunksAt(worldPosition.offset(-1,-1,-1),worldPosition.offset(1,1,1));
+            deferred=!server.hasChunkAt(worldPosition.offset(-1,0,-1)) || !server.hasChunkAt(worldPosition.offset(-1,0,1))
+                    || !server.hasChunkAt(worldPosition.offset(1,0,-1)) || !server.hasChunkAt(worldPosition.offset(1,0,1));
             if (deferred) return false;
             formed=matches(server,worldPosition);
             applyFormed(server,worldPosition,formed);

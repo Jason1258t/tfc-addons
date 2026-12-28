@@ -83,6 +83,8 @@ public final class PlannerService {
         }
         SESSIONS.put(player.getUUID(), new Session(level.dimension(), corePos.immutable(), null));
         message(player, "frontier.planner.bound");
+        if (core.isActivePost()) player.displayClientMessage(
+                Component.translatable("frontier.post.height",corePos.getY()-1),false);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, corePos.getX() + 0.5, corePos.getY() + 1.1,
                 corePos.getZ() + 0.5, 10, 0.35, 0.35, 0.35, 0.0);
     }

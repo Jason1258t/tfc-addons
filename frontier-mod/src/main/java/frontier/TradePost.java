@@ -36,7 +36,9 @@ public final class TradePost {
         public BlockPos cash() { return at(3,1,1); }
         public BlockPos stock() { return at(1,1,4); }
         boolean loaded(ServerLevel level) {
-            return level.hasChunksAt(anchor,at(6,5,6));
+            // Each horizontal span is seven blocks. All touched chunks contain a corner.
+            return level.hasChunkAt(anchor) && level.hasChunkAt(at(6,0,0))
+                    && level.hasChunkAt(at(0,0,6)) && level.hasChunkAt(at(6,0,6));
         }
     }
 
