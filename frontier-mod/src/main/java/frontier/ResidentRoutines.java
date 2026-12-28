@@ -79,7 +79,7 @@ public final class ResidentRoutines {
    if(dest.stand==null)state=dest.failure;
    else {
     target=dest.stand.asLong();if(old!=null&&old.target()!=null&&!old.target().equals(target))EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
-    var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand);
+    var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,kitchen!=null);
     if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);
      if(dairy!=null || kitchen!=null){
       boolean advanced=dairy!=null?dairy.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);

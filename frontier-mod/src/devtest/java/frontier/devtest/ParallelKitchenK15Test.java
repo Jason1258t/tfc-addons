@@ -271,7 +271,8 @@ public final class ParallelKitchenK15Test {
         }
         var a=KitchenJob.status(owner,FIRST);
         var b=KitchenJob.status(owner,SECOND);
-        if (clock%150==0) trace("A="+a+" B="+b+" day="+level.getDayTime());
+        if (clock%150==0) trace("A="+a+" B="+b+" day="+level.getDayTime()
+                +" contact="+level.getEntity(firstCook).onGround()+","+level.getEntity(secondCook).onGround());
         require(!a.phase().equals("HELD") && !b.phase().equals("HELD")
                 && a.cook().equals(firstCook) && b.cook().equals(secondCook),"wrong assignment "+a+" "+b);
         if (mode.equals("start")) start(a,b); else resume(a,b);
