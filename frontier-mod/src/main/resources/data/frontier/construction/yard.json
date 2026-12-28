@@ -1,0 +1,42 @@
+{
+  "revision": 1,
+  "layers": [
+    ["_______gccccgcc", "_______gccccgcc", "_______gccccgcc", "_______gccccgcc", "_______gccccgcc", "_______gccccgcc", "_______gccccgcc", "cccccccgccccgcc", "ggggggggggggggg", "cccccccgccccgcc", "cccccccgccccgcc", "cccccccgccccgcc", "cccccccgccccgcc", "cccccccgccccgcc", "ggggggggggggggg"],
+    ["_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "...............", "...............", "...............", "g.o.g.C.g.C.g..", "...............", "...............", "+C.C+C.C+C.C...", "ysssysssysssysy"],
+    ["_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "...............", "...............", "...............", "y.?.y...y...y..", "...............", "...............", "...............", "ysvsysvsysvsysy"],
+    ["_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "...............", "...............", "...............", "yww.ytt.yww.y..", "...............", "...............", "...............", "ysssysssysssysy"],
+    ["_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "...............", "...............", "^^^^^^^^^^^^^^^", "xxxxxxxxxxxxxxx", "...............", "...............", "xxxxxxxxxxxxxxx", "VVVVVVVVVVVVVVV"],
+    ["_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "_______~~~~~~..", "...............", "...............", "...............", "^^^^^^^^^^^^^^^", "bsssssssssssssb", "bsssssssssssssb", "VVVVVVVVVVVVVVV", "..............."],
+    [".......~~~~~~..", ".......~~~~~~..", ".......~~~~~~..", ".......~~~~~~..", ".......~~~~~~..", ".......~~~~~~..", ".......~~~~~~..", "...............", "...............", "...............", "...............", "^^^^^^^^^^^^^^^", "VVVVVVVVVVVVVVV", "...............", "..............."]
+  ],
+  "blocks": {
+    "o": {"id": "tfc:wood/planks/oak", "state": {}},
+    "s": {"id": "tfc:wood/planks/chestnut", "state": {}},
+    "b": {"id": "tfc:wood/planks/pine", "state": {}},
+    "c": {"id": "tfc:rock/cobble/dacite", "state": {}},
+    "g": {"id": "tfc:rock/bricks/dacite", "state": {}},
+    "w": {"id": "minecraft:white_wool", "state": {}},
+    "t": {"id": "minecraft:cyan_wool", "state": {}},
+    "v": {"id": "minecraft:glass", "state": {}},
+    "x": {"id": "tfc:wood/log/oak", "state": {"axis": "x", "branch_direction": "none"}},
+    "y": {"id": "tfc:wood/log/oak", "state": {"axis": "y", "branch_direction": "none"}},
+    "^": {"id": "tfc:wood/planks/chestnut_stairs", "state": {"facing": "north", "shape": "straight", "half": "bottom", "waterlogged": "false"}},
+    "V": {"id": "tfc:wood/planks/chestnut_stairs", "state": {"facing": "south", "shape": "straight", "half": "bottom", "waterlogged": "false"}},
+    "C": {"id": "tfc:wood/chest/oak", "state": {"facing": "south", "type": "single", "waterlogged": "false"}}
+  },
+  "work": {
+    "bin1": {"feet": [1, 1, 12], "target": [1, 1, 13], "side": "south", "key": "C", "label": "Склад · секция 1"},
+    "bin3": {"feet": [3, 1, 12], "target": [3, 1, 13], "side": "south", "key": "C", "label": "Склад · секция 3"},
+    "bin5": {"feet": [5, 1, 12], "target": [5, 1, 13], "side": "south", "key": "C", "label": "Склад · секция 5"},
+    "bin7": {"feet": [7, 1, 12], "target": [7, 1, 13], "side": "south", "key": "C", "label": "Склад · секция 7"},
+    "bin9": {"feet": [9, 1, 12], "target": [9, 1, 13], "side": "south", "key": "C", "label": "Склад · секция 9"},
+    "bin11": {"feet": [11, 1, 12], "target": [11, 1, 13], "side": "south", "key": "C", "label": "Склад · секция 11"},
+    "orders": {"feet": [2, 1, 9], "target": [2, 1, 10], "side": "south", "key": "o", "label": "Заказы · место под доску"},
+    "orders_back": {"feet": [2, 1, 11], "target": [2, 1, 10], "side": "north", "key": "o", "label": "Заказы · место под доску · склад"},
+    "intake": {"feet": [6, 1, 9], "target": [6, 1, 10], "side": "south", "key": "C", "label": "Приёмка"},
+    "intake_back": {"feet": [6, 1, 11], "target": [6, 1, 10], "side": "north", "key": "C", "label": "Приёмка · склад"},
+    "shipping": {"feet": [10, 1, 9], "target": [10, 1, 10], "side": "south", "key": "C", "label": "Отгрузка"},
+    "shipping_back": {"feet": [10, 1, 11], "target": [10, 1, 10], "side": "north", "key": "C", "label": "Отгрузка · склад"},
+    "transfer": {"feet": [12, 1, 13], "target": [11, 1, 13], "side": "east", "key": "C", "label": "Контакт со складом"}
+  }
+}
