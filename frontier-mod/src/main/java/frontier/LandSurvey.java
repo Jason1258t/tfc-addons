@@ -110,6 +110,15 @@ public final class LandSurvey extends SettlementData {
     }
     // Stage all findings before changing either the first boundary or the live index.
     public static List<Finding> scan(Context c,BlockPos a,BlockPos b,boolean initial) {
+        return survey(c,a,b,initial,null);
+    }
+
+    /** Validate and stage the complete set before committing the funded expedition's reservation. */
+    static List<Finding> scanExpansion(Context c,BlockPos low,BlockPos high,Runnable commit) {
+        return survey(c,low,high,false,Objects.requireNonNull(commit));
+    }
+
+    private static List<Finding> survey(Context c,BlockPos a,BlockPos b,boolean initial,Runnable expansion) {
         authorize(c);
         var l=c.level();
         var data=get(l);
@@ -117,7 +126,9 @@ public final class LandSurvey extends SettlementData {
         var town=c.town().id();
         var land=Territory.get(l);
         var lo=min(a,b); var hi=max(a,b);
-        checkArea(c,lo,hi,initial);
+        checkArea(c,lo,hi,initial || expansion!=null);
+        if (expansion!=null && !land.bounded(town))
+            throw new IllegalArgumentException("Сначала утвердите первую границу");
         if (initial && (land.bounded(town) || !contains(lo,hi,BlockPos.of(c.town().core()))))
             throw new IllegalArgumentException("В первую разметку должна входить книга фактории");
         Map<BlockPos,Use> hints=new LinkedHashMap<>();
@@ -131,6 +142,7 @@ public final class LandSurvey extends SettlementData {
                 || data.occupied.size()+batch.stream().mapToInt(f->f.traces.size()).sum()>MAX_CELLS)
             throw new IllegalStateException("Слишком много объектов для сверки");
         if (initial) land.found(town,lo,hi);
+        if (expansion!=null) expansion.run();
         for (var f:batch) data.index(f,null);
         if (!batch.isEmpty()) data.changed();
         return List.copyOf(batch);
