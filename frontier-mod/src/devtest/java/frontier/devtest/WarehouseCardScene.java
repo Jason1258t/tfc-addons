@@ -29,7 +29,8 @@ public final class WarehouseCardScene {
     private static CompoundTag previous;
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent e) {
-        if (Scene.requested("frontier-canopy")) e.enqueueWork(()->Scene.launch(WarehouseCardScene::start));
+        if (Scene.requested("frontier-canopy") || Scene.requested("frontier-canopy-layout"))
+            e.enqueueWork(()->Scene.launch(WarehouseCardScene::start));
     }
 
     private static Minecraft mc() {return Minecraft.getInstance();}
@@ -62,7 +63,7 @@ public final class WarehouseCardScene {
     }
 
     private static void start() {
-        var scene=new Scene("frontier-canopy").area(21,19).gui(true);
+        var scene=new Scene(Scene.requested()).area(21,19).gui(true);
         scene.server("Пост и образец клёна",c->{
             book=c.at(0,12,0);
             corner=book.offset(4,-1,5);
@@ -94,6 +95,17 @@ public final class WarehouseCardScene {
             press("shed_card");
         });
         scene.until("Карточка навеса",200,()->mc().screen instanceof WarehouseScreen && button("shed_materials")!=null);
+        if (Scene.requested("frontier-canopy-layout")) {
+            CanopyLayout.check(scene,WarehouseCardScene::press);
+            scene.server("Владелец сохранил неподписанную бронь",c->{
+                var site=Territory.get(c.level()).at(corner);
+                scene.check("Нет строительства и расхода",site!=null && site.owner().equals(c.player().getUUID())
+                        && site.state()==Territory.State.RESERVED && site.cells().size()==174
+                        && c.level().isEmptyBlock(corner) && c.player().getOffhandItem().getCount()==1);
+            });
+            scene.start();
+            return;
+        }
         scene.ticks(6).shot("map");
         scene.client("Проверить нехватку",()->{
             press("shed_materials");
