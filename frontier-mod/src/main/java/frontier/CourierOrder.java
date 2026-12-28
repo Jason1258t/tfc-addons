@@ -64,6 +64,9 @@ final class CourierOrder {
     private Tag reserved;
     private ItemStack cargo = ItemStack.EMPTY;
     private Phase phase;
+    // The original TFC date survives sanitization and remains on the closed receipt.
+    private long packedDate = CourierFood.NONE;
+    private boolean returnedRotten;
     String reason = "";
     final CourierWalk walk = new CourierWalk();
 
@@ -88,7 +91,10 @@ final class CourierOrder {
 
     CourierJob.View view(UUID actor) {
         if (!b.owner().equals(actor)) throw new IllegalArgumentException("Заказ недоступен");
-        return new CourierJob.View(id, b.worker(), b.source(), b.receiver(), count, phase, cargo.copy(), reason);
+        String message = reason;
+        if (returnedRotten) message = "Испорченная партия возвращена на исходный склад. " + message;
+        if (packedDate >= 0) message += " · дата TFC " + packedDate;
+        return new CourierJob.View(id, b.worker(), b.source(), b.receiver(), count, phase, cargo.copy(), message);
     }
 
     void cancel() {
@@ -117,6 +123,31 @@ final class CourierOrder {
                 && reserved.equals(stack.copyWithCount(count).save(lookup));
     }
 
+    private boolean edible(ItemStack stack) {
+        var food = CourierFood.inspect(stack, packedDate);
+        if (food == CourierFood.State.UNKNOWN || CourierFood.sealed(stack)) {
+            reason = "Проверьте пломбу, состав и дату TFC";
+            return false;
+        }
+        if (food == CourierFood.State.SPOILED && phase != Phase.RETURNING) {
+            reason = "Партия испортилась. " + (phase == Phase.RESERVED ? "Отмените бронь" : "Верните груз")
+                    + " · /frontier-courier cancel " + id;
+            return false;
+        }
+        return true;
+    }
+
+    /** Preview what can actually enter a chest. The physical stack stays sealed until removal. */
+    private ItemStack unpack(ItemStack actual, HolderLookup.Provider lookup) {
+        if (actual.isEmpty()) return ItemStack.EMPTY;
+        var plain = actual.copy();
+        if (packedDate >= 0 && !CourierFood.unseal(plain, id, packedDate, reserved)) return ItemStack.EMPTY;
+        var image = plain.save(lookup);
+        if (!reserved.equals(image) && !(packedDate >= 0 && CourierFood.sameAfterDecay(reserved, image)
+                && CourierFood.inspect(plain, packedDate) == CourierFood.State.SPOILED)) return ItemStack.EMPTY;
+        return plain;
+    }
+
     /** The sealed bill of lading is a comparison key, never a source of deliverable items. */
     boolean freightReady(Port source, Port receiver, Container cart, HolderLookup.Provider lookup) {
         if (freight == null || !moving() || !confirmed(source, receiver)) {
@@ -136,11 +167,12 @@ final class CourierOrder {
             }
             return true;
         }
-        var actual = cart.getItem(0);
-        if (actual.isEmpty() || !reserved.equals(actual.save(lookup))) {
-            reason = "Состав партии изменён. Проверьте груз";
+        var actual = unpack(cart.getItem(0), lookup);
+        if (actual.isEmpty()) {
+            reason = "Состав партии или пломба изменены. Требуется сверка груза";
             return false;
         }
+        if (!edible(actual)) return false;
         for (int i=1; i<cart.getContainerSize(); i++) {
             if (!cart.getItem(i).isEmpty()) {
                 reason = "Уберите посторонний груз";
@@ -159,7 +191,9 @@ final class CourierOrder {
         boolean back = phase == Phase.RETURNING;
         var origin = load ? source.items : cart;
         var dest = load ? cart : back ? source.items : receiver.items;
-        int slot = load ? 0 : space(dest, back, cart.getItem(0), lookup);
+        var plain = load ? ItemStack.EMPTY : unpack(cart.getItem(0), lookup);
+        if (!load && plain.isEmpty()) return;
+        int slot = load ? 0 : space(dest, back, plain, lookup);
         if (slot < 0) return;
         int remainder = origin.getItem(0).getCount() - count;
         int total = dest.getItem(slot).getCount() + count;
@@ -168,8 +202,16 @@ final class CourierOrder {
         // Never reconstruct the shipment from the manifest, including after reload.
         var moved = origin.removeItem(0, count);
         origin.setChanged();
-        if (moved.isEmpty() || !reserved.equals(moved.save(lookup)) || origin.getItem(0).getCount() != remainder
+        if (moved.isEmpty() || origin.getItem(0).getCount() != remainder
                 || remainder > 0 && !enoughRemainder(origin.getItem(0), lookup)) return;
+        if (load) {
+            if (!reserved.equals(moved.save(lookup))) return;
+            packedDate = CourierFood.date(reserved);
+            if (packedDate >= 0) CourierFood.seal(moved, id, packedDate);
+        } else {
+            if (packedDate >= 0 && !CourierFood.unseal(moved, id, packedDate, reserved)) return;
+            if (!plain.save(lookup).equals(moved.save(lookup))) return;
+        }
         moved.setCount(total);
         var expected = moved.save(lookup);
         dest.setItem(slot, moved);
@@ -179,6 +221,7 @@ final class CourierOrder {
             source.mark(id, "Taken");
             phase = Phase.CARRYING;
         } else {
+            returnedRotten = back && CourierFood.date(expected) == CourierFood.ROTTEN;
             (back ? source : receiver).mark(id, back ? "Returned" : "Delivered");
             reserved = null;
             phase = back ? Phase.CANCELLED : Phase.DONE;
@@ -193,9 +236,12 @@ final class CourierOrder {
     // Keep an actionable reason visible until replenishment or a slot is actually available.
     boolean ready(Port source, Port receiver, HolderLookup.Provider lookup) {
         if (phase == Phase.RESERVED) {
-            if (enough(source.items.getItem(0), lookup)) return true;
+            var offered = source.items.getItem(0);
+            if (!offered.isEmpty() && !edible(offered)) return false;
+            if (enough(offered, lookup)) return true;
             reason = "Не хватает товара или изменились компоненты";
         } else {
+            if (!edible(cargo)) return false;
             boolean back = phase == Phase.RETURNING;
             if (space(back ? source.items : receiver.items, back, lookup) >= 0) return true;
             reason = back ? "Нет места для возврата в слот 0" : "Нет места для всей партии";
@@ -210,12 +256,9 @@ final class CourierOrder {
             reason = "Метка склада изменилась";
             return;
         }
+        if (!ready(source, receiver, lookup)) return;
         if (phase == Phase.RESERVED) {
             var stack = source.items.getItem(0);
-            if (!enough(stack, lookup)) {
-                reason = "Не хватает товара или изменились компоненты";
-                return;
-            }
             int left = stack.getCount() - count;
             phase = Phase.HELD;
             reason = "Требуется сверка выдачи";
@@ -224,6 +267,7 @@ final class CourierOrder {
             if (cargo.isEmpty() || !reserved.equals(cargo.save(lookup)) || after.getCount() != left
                     || left > 0 && !reserved.equals(after.copyWithCount(count).save(lookup))) return;
             source.mark(id, "Taken");
+            packedDate = CourierFood.date(reserved);
             reserved = null;
             phase = Phase.CARRYING;
         } else {
@@ -246,6 +290,7 @@ final class CourierOrder {
                 if (!actual.isEmpty() && expected.equals(actual.save(lookup))) cargo = ItemStack.EMPTY;
             }
             if (!cargo.isEmpty()) return;
+            returnedRotten = back && CourierFood.date(expected) == CourierFood.ROTTEN;
             dest.mark(id, back ? "Returned" : "Delivered");
             phase = back ? Phase.CANCELLED : Phase.DONE;
         }
@@ -282,6 +327,8 @@ final class CourierOrder {
         n.putLong("Receiver", b.receiver().asLong());
         n.putInt("Count", count);
         n.putString("Phase", phase.name());
+        if (packedDate >= 0) n.putLong("PackedDate", packedDate);
+        if (returnedRotten) n.putBoolean("ReturnedRotten", true);
         if (purchase != null) n.put("Supply", purchase.write());
         if (freight != null) n.put("Freight", freight.write());
         if (reserved != null) n.put(freight != null && phase != Phase.RESERVED ? "Manifest" : "Reserved", reserved.copy());
@@ -297,6 +344,10 @@ final class CourierOrder {
                 n.getUUID("Job"), BlockPos.of(n.getLong("Source")), BlockPos.of(n.getLong("Receiver")));
         var o = new CourierOrder(n.getUUID("Order"), b, n.getInt("Count"));
         o.phase = Phase.valueOf(n.getString("Phase"));
+        if (n.contains("PackedDate")) o.packedDate = n.getLong("PackedDate");
+        o.returnedRotten = n.getBoolean("ReturnedRotten");
+        if (o.returnedRotten && o.phase != Phase.CANCELLED || o.packedDate >= 0 && o.phase == Phase.RESERVED)
+            throw new IllegalArgumentException("unexpected food receipt");
         if (n.contains("Supply")) {
             o.purchase = SupplyOrder.Purchase.read(n.getCompound("Supply"));
             if (b.form() != SettlementResidency.Form.PRIVATE || o.purchase.farmer().equals(b.worker()))
@@ -308,9 +359,19 @@ final class CourierOrder {
             o.reserved = n.get(proof).copy();
             var stack = ItemStack.parse(lookup, o.reserved).orElseThrow();
             if (stack.getCount() != o.count || stack.getMaxStackSize() < o.count
-                    || !o.reserved.equals(stack.save(lookup))) throw new IllegalArgumentException("invalid reservation");
+                    || !CourierFood.validImage(o.reserved, stack, lookup)
+                    || o.packedDate >= 0 && CourierFood.date(o.reserved) != o.packedDate)
+                throw new IllegalArgumentException("invalid reservation");
         }
-        if (n.contains("Cargo")) o.cargo = ItemStack.parse(lookup, n.get("Cargo")).orElseThrow();
+        if (n.contains("Cargo")) {
+            var saved = n.get("Cargo");
+            o.cargo = ItemStack.parse(lookup, saved).orElseThrow();
+            if (!CourierFood.validImage(saved, o.cargo, lookup)
+                    || o.packedDate >= 0 && CourierFood.inspect(o.cargo, o.packedDate) == CourierFood.State.UNKNOWN)
+                throw new IllegalArgumentException("invalid courier food");
+            // Only a verified TFC transition may change the detached journal during load.
+            n.put("Cargo", o.cargo.save(lookup));
+        }
         if (o.freight != null && (!o.cargo.isEmpty() || o.pending() != (o.reserved != null)))
             throw new IllegalArgumentException("invalid freight");
         if (o.phase == Phase.HELD) o.reason = "Требуется сверка";
