@@ -153,7 +153,7 @@ public final class GrowthD4 {
             near(CORE);
             owner.containerMenu=new frontier.FactoriaCoreMenu(12,owner.getInventory(),CORE);
             if (mode.equals("grow")) {
-                require(context().core().turnover()==0 && YardLand.registered(level,CORE)==null,"not K4");
+                require(context().core().turnover()==0 && YardLand.registered(level,CORE)==null,"not K6");
                 build();
                 denied();
                 // Supply one additional day. The normal payroll tick must actually debit the first one.
@@ -170,7 +170,8 @@ public final class GrowthD4 {
         if (mode.equals("grow")) {
             if (SettlementPayroll.get(level).paidTotal(CORE.asLong())==0) return;
             require(SettlementService.balance(context())==64,"payroll reserve");
-            require(KitchenReadiness.inspect(owner,CORE).ready(),"kitchen "+KitchenReadiness.inspect(owner,CORE));
+            var kitchen=KitchenReadiness.orders(owner,CORE);
+            require(kitchen.ready() && kitchen.sold()==2,"kitchen "+kitchen);
             trade();
             confirm();
         }

@@ -2,6 +2,9 @@ package frontier.devtest;
 
 import com.mojang.authlib.GameProfile;
 import frontier.MunicipalAdvance;
+import frontier.FactoriaCoreMenu;
+import frontier.LandBook;
+import net.minecraft.nbt.CompoundTag;
 import frontier.MunicipalLunch;
 import frontier.SettlementPayroll;
 import frontier.SettlementService;
@@ -64,6 +67,37 @@ public final class AdvanceA1 {
         return npc;
     }
 
+    private static CompoundTag page(LandBook.Action action,UUID id,long nonce,int choice) throws Exception {
+        var method=Class.forName("frontier.LandLedger").getDeclaredMethod("page",
+                net.minecraft.server.level.ServerPlayer.class,BlockPos.class,LandBook.Request.class);
+        method.setAccessible(true);
+        return (CompoundTag)method.invoke(null,owner,CORE,
+                new LandBook.Request(owner.containerMenu.containerId,action,CORE,CORE,CORE,id,nonce,choice));
+    }
+
+    private static void sign() throws Exception {
+        near(CORE);
+        var previous=owner.containerMenu;
+        owner.containerMenu=new FactoriaCoreMenu(32,owner.getInventory(),CORE);
+        try {
+            var review=page(LandBook.Action.ADVANCE_REVIEW,LandBook.NONE,0,0);
+            require(review.getInt("Employees")==2 && review.contains("Offer"),"no review "+review.getString("Error"));
+            int index=review.getUUID("Employee").equals(worker)?0:1;
+            var person=review.getUUID("Employee");
+            var other=person.equals(worker)?second:worker;
+            long first=review.getLong("Offer");
+            require(!page(LandBook.Action.ADVANCE,other,first,12).getBoolean("Success"),"swapped employee");
+            require(!page(LandBook.Action.ADVANCE,person,first,12).getBoolean("Success"),"reused rejected offer");
+            require(SettlementService.balance(context())==128,"review consumed coins");
+            review=page(LandBook.Action.ADVANCE_REVIEW,LandBook.NONE,0,index);
+            require(review.getUUID("Employee").equals(worker),"changed roster");
+            var response=page(LandBook.Action.ADVANCE,worker,review.getLong("Offer"),12);
+            require(response.getBoolean("Success") && response.getInt("Advanced")==12
+                    && response.getInt("Remaining")==52 && !response.contains("Offer"),"advance "+response.getString("Error"));
+            require(!page(LandBook.Action.ADVANCE,worker,review.getLong("Offer"),12).getBoolean("Success"),"replay");
+        } finally {owner.containerMenu=previous;near(WORK);}
+    }
+
     private static void seed() throws Exception {
         SupplyTest.start();
         near(WORK);
@@ -90,7 +124,8 @@ public final class AdvanceA1 {
                 "refused advance changed funds");
         cash.setItem(0,cog);
         cash.setItem(1,spurs);
-        require(MunicipalAdvance.issue(c,worker,12).equals(new MunicipalAdvance.View(64,12,52,false))
+        sign();
+        require(MunicipalAdvance.view(c,worker).equals(new MunicipalAdvance.View(64,12,52,false))
                 && SettlementService.balance(c)==116 && MunicipalLunch.wallet(owner,second).balance()==0,"wrong recipient");
         require(MunicipalAdvance.issue(c,second,64).equals(new MunicipalAdvance.View(64,64,0,false)),"full advance");
         check(true);

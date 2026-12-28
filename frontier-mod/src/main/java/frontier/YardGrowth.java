@@ -19,7 +19,7 @@ public final class YardGrowth {
             if (!paid) issues.add("Нужен житель с жильём, рабочим местом и выплаченной зарплатой");
             if (!reserve) issues.add("Проверьте кассу и обеспечьте следующую выплату");
             if (!served) issues.add("Выдайте оплаченный заказ на местной кухне");
-            if (!food) issues.add("На прилавке должна остаться свежая порция");
+            if (!food) issues.add("Подготовьте кухню к следующему заказу");
             if (!route) issues.add("Нужен проход от поста к прилавку кухни");
             return List.copyOf(issues);
         }
@@ -53,9 +53,9 @@ public final class YardGrowth {
                         && SettlementService.balance(c)>=SettlementRoster.required(c.town().vacancies().size());
             } catch (IllegalArgumentException | IllegalStateException unavailable) { reserve=false; }
         }
-        var k=KitchenReadiness.inspect(c.actor(),BlockPos.of(c.town().core()));
+        var k=KitchenReadiness.orders(c.actor(),BlockPos.of(c.town().core()));
         return new Conditions(c.core().soldCategories().size(),trusted && resident(c,payroll),
-                reserve,k.served(),k.food(),k.route());
+                reserve,k.served(),k.canPrepare(),k.route());
     }
 
     static int limit(Context c) {
