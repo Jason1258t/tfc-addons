@@ -36,6 +36,7 @@ public final class F6Test {
     private static int elapsed, step, picked, seedDrops, foodDrops, motion;
     private static Vec3 previousPos;
     private static BlockPos collecting;
+    private static F6Guide marketVisit;
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-f6-test").requires(src -> src.hasPermission(2));
@@ -65,6 +66,7 @@ public final class F6Test {
         for (int x=100;x<=102;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,force);
     }
     private static void release() {
+        if (marketVisit!=null) marketVisit.close();
         if (owner!=null) level.players().remove(owner);
         chunks(false);
     }
@@ -203,6 +205,16 @@ public final class F6Test {
             require(plan!=null && plan.order().equals(ORDER),"lost plan");
             if (mode.equals("continue")) {
                 require(plan.done(),"unfinished farm");
+                // A free resident can wander during the interval between the last deposit and save.
+                // Walk back to the counter before asking for the same distance-gated offer.
+                var seller=(net.minecraft.world.entity.Mob)level.getEntity(farmer);
+                if (seller==null) return;
+                if (marketVisit==null) {
+                    log("seller walking from="+seller.position()+" to="+FARM.east());
+                    marketVisit=new F6Guide(level,seller,FARM);
+                }
+                if (!marketVisit.at(FARM.east(),600)) return;
+                log("seller at counter="+seller.position());
                 finish(plan);
                 return;
             }

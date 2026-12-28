@@ -21,6 +21,10 @@ final class F6Guide {
     }
 
     boolean at(BlockPos next) throws ReflectiveOperationException {
+        return at(next,80);
+    }
+
+    boolean at(BlockPos next,int dwell) throws ReflectiveOperationException {
         if (!next.equals(target) || !route.canUse()) {
             close();
             target=next;
@@ -30,7 +34,7 @@ final class F6Guide {
             route=constructor.newInstance(level,mob,home);
             var request=PostRoute.class.getDeclaredMethod("request",BlockPos.class,int.class);
             request.setAccessible(true);
-            if (!(boolean)request.invoke(route,next,80)) throw new IllegalStateException("guide target "+next);
+            if (!(boolean)request.invoke(route,next,dwell)) throw new IllegalStateException("guide target "+next);
             mob.goalSelector.addGoal(0,route);
         }
         return mob.onGround() && mob.distanceToSqr(Vec3.atBottomCenterOf(next))<.25;
