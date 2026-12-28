@@ -131,6 +131,7 @@ public final class CourierChecks {
         check(!f.source.data().contains(CourierOrder.KEY),"no partial reservation");
         f.reserve();
         f.source.items().removeItem(0,3);
+        check(!f.o().ready(f.source,f.dest,lookup),"shortage pauses dispatch");
         f.visit(WORK);
         f.counts(3,0,0);
         var other=goods(6);
@@ -145,11 +146,17 @@ public final class CourierChecks {
         f.source.items().setItem(0,goods(6));
         f.visit(WORK);
         check(f.view().phase()==RESERVED && f.source.items().getItem(0).getCount()==6,"replacement source");
+        f.source=read(WORK,save(source));
+        f.visit(WORK);
+        f.counts(6,0,0);
         f.source=source;
         var stale=read(WORK,save(source));
         f.visit(WORK);
         var receiver=f.dest;
         f.dest=chest(DEST);
+        f.visit(DEST);
+        f.counts(2,4,0);
+        f.dest=read(DEST,save(receiver));
         f.visit(DEST);
         f.counts(2,4,0);
         f.dest=receiver;
@@ -159,6 +166,7 @@ public final class CourierChecks {
         f.source=source;
         for(int i=0;i<27;i++) f.dest.items().setItem(i,new ItemStack(Items.STONE,64));
         f.dest.items().setItem(0,goods(61));
+        check(!f.o().ready(f.source,f.dest,lookup),"full receiver pauses dispatch");
         f.visit(DEST);
         f.counts(2,4,61);
         f.dest.items().setItem(0,goods(60));
