@@ -94,7 +94,7 @@ final class MealRefund {
             if (claim.replaceable() && !guard.locked()
                     && DiningRoom.open(level,town.id(),claim.cook(),claim.store())) {
                 // A short queue is not a refusal. A missing ingredient or a closed counter is.
-                if (KitchenJob.cooking(level)) return true;
+                if (KitchenJob.cooking(level,claim.cook(),claim.store())) return true;
                 // LunchChoice checks both the cook's route and this customer's approach.
                 if (MealClaims.tryReplace(owner,claim)) return true;
             }

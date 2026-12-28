@@ -128,7 +128,7 @@ public final class KitchenReadiness {
 
     private static String preparation(ServerLevel level,SettlementRoster.Town town,KitchenAccess.Binding b,KitchenAccess a,int count) {
         try {
-            if (!KitchenJob.free(level,a,town.owner())) return "Повар занят или журнал заполнен";
+            if (!KitchenJob.free(level,a,b)) return "Повар, рабочее место или прилавок уже заняты";
             var tray=a.store().getPersistentData().getCompound(RestaurantCounter.KEY);
             if (tray.hasUUID("Meal") && KeeperLunch.serving(level,town,tray.getUUID("Meal")))
                 return "Дождитесь возврата миски работником";

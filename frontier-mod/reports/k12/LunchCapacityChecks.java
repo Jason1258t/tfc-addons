@@ -100,9 +100,10 @@ public final class LunchCapacityChecks {
         var job=KitchenJob.load(root,null);
         check(job.remainingOrders()==1);
         var last=binding(town,vacancy,MAX-1,count);
-        job.begin(last,new CompoundTag());
+        var lastStamp=new CompoundTag();
+        job.begin(last,lastStamp);
         check(job.remainingOrders()==0);
-        job.advance(new CompoundTag(),KitchenJob.Phase.DONE);
+        job.advance(lastStamp,KitchenJob.Phase.DONE);
         job.recordSale(last,0,1);
         check(job.remainingOrders()==0);
         denied(()->job.begin(binding(town,vacancy,MAX,count),new CompoundTag()));
