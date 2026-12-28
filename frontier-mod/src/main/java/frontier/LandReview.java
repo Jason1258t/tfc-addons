@@ -28,9 +28,9 @@ public final class LandReview {
     private final BlockPos store;
     private final Map<Kind,Set<BlockPos>> parts;
 
-    private LandReview(Context c,UUID farmer,BlockPos store,Map<Kind,Set<BlockPos>> parts) {
-        this.town=c.town().id();
-        this.owner=c.actor().getUUID();
+    private LandReview(UUID town,UUID owner,UUID farmer,BlockPos store,Map<Kind,Set<BlockPos>> parts) {
+        this.town=town;
+        this.owner=owner;
         this.farmer=farmer;
         this.store=store;
         this.parts=Map.copyOf(parts);
@@ -95,7 +95,7 @@ public final class LandReview {
                     : warehouseAt(c.town(),pos,"minecraft:chest");
         }
         require(registered && c.roster().claimed(pos.asLong()),"Нужна запись склада или действующий договор");
-        var review=new LandReview(c,null,pos,Map.of(Kind.STORAGE,cells));
+        var review=new LandReview(c.town().id(),actor.getUUID(),null,pos,Map.of(Kind.STORAGE,cells));
         return LandSurvey.get(c.level()).handover(review,Territory.get(c.level()));
     }
 
@@ -153,12 +153,26 @@ public final class LandReview {
         });
     }
 
+    // Two old orders can share a farmer and overlap (maintenance plus planting).
+    // Register the containing site first, or neither when the footprints disagree.
+    static void complete(Site chosen,List<Site> pending) {
+        for (var other:pending) {
+            if (chosen==other || !chosen.farmer().equals(other.farmer())
+                    || java.util.Collections.disjoint(chosen.beds,other.beds)) continue;
+            require(chosen.plot.work().equals(other.plot.work()) && chosen.beds.containsAll(other.beds)
+                    && (other.outlet==null || other.outlet.equals(chosen.outlet)),
+                    "Сначала сверьте всё поле и водозабор · "+other.order());
+        }
+    }
+
     public static UUID reconcile(ServerPlayer actor,BlockPos core,UUID farmer,UUID order) {
         var c=context(actor,core);
         var l=c.level();
-        var options=pending(actor,core).stream().filter(s->s.order().equals(order) && s.farmer().equals(farmer)).toList();
+        var pending=pending(actor,core);
+        var options=pending.stream().filter(s->s.order().equals(order) && s.farmer().equals(farmer)).toList();
         require(options.size()==1,"Нет однозначного прежнего поручения для сверки");
         var s=options.getFirst();
+        complete(s,pending);
         var parts=new EnumMap<Kind,Set<BlockPos>>(Kind.class);
         parts.put(Kind.FIELD,Territory.columns(s.beds));
         if (s.outlet!=null) parts.put(Kind.WATER,Territory.columns(List.of(s.outlet)));
@@ -174,9 +188,19 @@ public final class LandReview {
             var plant=l.getBlockState(p.above());
             boolean prepared=FieldGround.kind(soil,"farmland") && l.getBlockEntity(p)!=null;
             boolean earth=soil.isAir() || FieldGround.dirt(soil) || FieldGround.kind(soil,"grass");
+            var bed=job==null || job.plan.done()?null:job.plan.beds.stream()
+                    .filter(b->b.plot.soil().equals(p)).findFirst().orElse(null);
             require(FieldGround.solid(l,p.below()) && (prepared && (plant.isAir() || FieldGround.kind(plant,"crop"))
-                    || earth && (plant.isAir() || FieldGround.dirt(plant)) && (job==null || !job.plot.order().equals(order))),
+                    || earth && (plant.isAir() || FieldGround.dirt(plant)) && bed==null),
                     "Проверьте состояние грядки · "+p.toShortString());
+            if (bed!=null && (bed.phase==FieldLedger.Phase.GROW || bed.phase==FieldLedger.Phase.HARVEST)) {
+                try {
+                    require(bed.crop.stage(l,p.above())!=null && (!bed.plan.drilled || SownStrip.matches(l,bed.plot)),
+                            "Посадка не соответствует поручению · "+p.toShortString());
+                } catch (ReflectiveOperationException | LinkageError incompatible) {
+                    throw new IllegalStateException("Нет данных о посадке TFC",incompatible);
+                }
+            }
         }
         if (s.outlet!=null) {
             var p=s.outlet;
@@ -185,7 +209,7 @@ public final class LandReview {
                     && (l.isEmptyBlock(p.above()) || l.getBlockState(p.above()).getBlock() instanceof SlabBlock),
                     "Проверьте водозабор · "+p.toShortString());
         }
-        var review=new LandReview(c,farmer,null,parts);
+        var review=new LandReview(c.town().id(),actor.getUUID(),farmer,null,parts);
         return LandSurvey.get(l).handover(review,Territory.get(l));
     }
 }
