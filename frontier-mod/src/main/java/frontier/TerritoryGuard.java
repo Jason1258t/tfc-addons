@@ -40,6 +40,11 @@ public final class TerritoryGuard {
     }
 
     static void check(ServerLevel level,Collection<BlockPos> cells,Territory.Parcel existing,LandReview review) {
+        check(level,cells,existing,review,null);
+    }
+
+    static void check(ServerLevel level,Collection<BlockPos> cells,Territory.Parcel existing,LandReview review,
+                      YardLand.Permit yard) {
         var survey=LandSurvey.get(level);
         var roster=SettlementRoster.get(level);
         var stalls=MarketStallRegistry.get(level);
@@ -49,7 +54,7 @@ public final class TerritoryGuard {
         if (project) LandReview.protect(level,cells,review);
         for (var p:cells) {
             var f=survey.at(p);
-            if (f!=null && review==null)
+            if (f!=null && review==null && (yard==null || yard.found.get(p)!=f))
                 throw new IllegalArgumentException("Обнаруженный объект · "+p.toShortString()+" · "+f.describe());
             if (stalls.claimAt(p)!=null || roster.claimed(p.asLong())
                     && !(review!=null && review.warehouseAt(p)) && !storeAnchor(level,existing,p))
@@ -132,6 +137,9 @@ public final class TerritoryGuard {
         var cells=List.of(pos.below(),pos,pos.above());
         require(l.hasChunkAt(pos),"Участок не загружен");
         check(l,cells,null,null);
+        var building=land.at(pos);
+        if (building!=null && building.kind()==Kind.BUILDING && building.cells().containsAll(cells)
+                && YardLand.repair(actor,pos,building)) return;
         for (var p:cells) {
             var claim=land.at(p);
             require(claim==null || claim.kind()==Kind.STORAGE && claim.state()==State.ACTIVE
