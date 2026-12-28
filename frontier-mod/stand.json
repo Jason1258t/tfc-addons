@@ -54,6 +54,16 @@
     }
   },
   "chains": {
+    "frontier-t1": {
+      "steps": [
+        {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t1-test seed","sleep 90","frontier-t1-test report"],
+         "expect":["FRONTIER T1 SEED PASS","corrected=MILL"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"seed",
+         "cmd":["frontier-t1-test resume","sleep 20","frontier-t1-test report"],
+         "expect":["FRONTIER T1 RESUME PASS","goods=7 title=unchanged"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-f5": {
       "steps": [{
         "name": "f5", "kind": "server", "levelType": "minecraft:flat",

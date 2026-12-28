@@ -8,10 +8,10 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 export PATH="$JAVA_HOME/bin:$PATH"
 export TFC_PLATFORM_JAR="$A/build/moddev/artifacts/neoforge-21.1.251.jar"
 case "${1:-}" in
-  routes|post|print|f5|l3|k2|water)
+  routes|post|print|f5|l3|k2|water|t1|f6|k3|wave8)
     name="frontier-d1-$1"
     kind=scene
-    case "$1" in f5|l3|k2|water) name="frontier-$1"; kind=chain;; esac
+    case "$1" in f5|l3|k2|water|t1|f6|k3|wave8) name="frontier-$1"; kind=chain;; esac
     if [[ $1 == post ]]; then kind=chain; fi
     J="$T/.cache/mcp/candidates"
     O="$A/build/d1-overlay"
@@ -28,5 +28,5 @@ case "${1:-}" in
     cd "$T"
     node scripts/mcp-call.mjs tfc-pack addon_stand "{\"job\":\"$2\",\"timeout\":2500}" --timeout 2600
     ;;
-  *) echo "Use post, print, routes, f5, l3, k2, water or judge JOB"; exit 1;;
+  *) echo "Use post, print, routes, f5, l3, k2, water, t1, f6, k3, wave8 or judge JOB"; exit 1;;
 esac

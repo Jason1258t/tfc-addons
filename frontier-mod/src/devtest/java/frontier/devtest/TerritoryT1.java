@@ -97,7 +97,7 @@ public final class TerritoryT1 {
         var other=land.field(town,OWNER,farmer,List.of(SECOND),WATER,true);
         var order=LandCommand.demolish(owner,CORE,other);
         require(land.at(WATER).kind()==Territory.Kind.WATER && land.at(SECOND).order().equals(order),"separate channel");
-        outcome="FRONTIER T1 SEED PASS field="+plot+" food="+food+" stopped=true busy=blocked secondOrder="+order;
+        outcome="FRONTIER T1 SEED PASS field="+plot+" food="+food+" stopped=true busy=blocked secondOrder="+order+SurveyProbe.seed();
         return true;
     }
 
@@ -144,7 +144,7 @@ public final class TerritoryT1 {
                 && water.equals(land.at(WATER)) && level.getBlockState(WATER).is(Blocks.WATER)
                 && land.at(SECOND)==null,"title or channel lost");
         outcome="FRONTIER T1 RESUME PASS field="+field.id()+" secondOrder="+order
-                +" placement=blocked spentOnDenial=0 moved=1 released=1 replay=blocked water=intact";
+                +" placement=blocked spentOnDenial=0 moved=1 released=1 replay=blocked water=intact"+SurveyProbe.verify();
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
