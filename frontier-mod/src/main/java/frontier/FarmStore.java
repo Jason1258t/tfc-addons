@@ -151,7 +151,7 @@ final class FarmStore {
                 || env.player()!=null && env.municipal().container()==env.player().container())) throw fail("DENIED");
         if (exists && (!env.town().equals(root.getUUID("Town")) || !env.work().equals(work())))
             throw fail("DENIED");
-        env.source().check(PROPRIETOR,exists ? book.owner : null);
+        env.source().check(PROPRIETOR,book.owner);
         env.source().check(WORK,last());
         if (env.player()!=null) env.player().check(marker,book.lastPlayer.get(env.actor()));
         if (taxChest!=null) {
@@ -197,7 +197,6 @@ final class FarmStore {
             external.apply(endpoint.container(),changes,lookup);
             if (endpoint!=env.source()) endpoint.stamp(marker,q.id());
         }
-        env.source().data().putUUID(PROPRIETOR,book.owner);
         env.source().stamp(WORK,q.id());
         checkpoint(false);
         return new Result("OK",receipt);
