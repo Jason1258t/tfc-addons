@@ -85,6 +85,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         var people=view.getList("Staff",Tag.TAG_COMPOUND);
         return people.isEmpty()?new CompoundTag():people.getCompound(Math.floorMod(staff,people.size()));
     }
+    private boolean editing() {
+        return tab==1 && selection.hasUUID("Finding");
+    }
+    private boolean hasOutline() {
+        return editing() && view.hasUUID("Focus") && view.getUUID("Focus").equals(selection.getUUID("Finding"))
+                && view.getLong("FocusVersion")==selection.getLong("Version") && view.getLong("Center")==center.asLong();
+    }
     private void request(Action action) {
         if (waiting) return;
         UUID id=NONE;
@@ -112,8 +119,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         confirm=null;
         waiting=true;
         timer=0;
+        var first=a==null?center:a;
+        if (action==READ && editing() && selection.contains("Anchor")) {
+            id=selection.getUUID("Finding");
+            first=BlockPos.of(selection.getLong("Anchor")); // The draft corners stay on the client.
+        }
         PacketDistributor.sendToServer(new LandBook.Request(menu.containerId,action,center,
-                a==null?center:a,b==null?center:b,id,version,choice));
+                first,b==null?center:b,id,version,choice));
         buttons();
     }
     @Override public void tick(){
@@ -141,6 +153,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                     a=BlockPos.of(selection.getLong("First"));b=BlockPos.of(selection.getLong("Last"));
                     use=selection.getInt("Use");
                 }
+            } else if ("READ".equals(result.getString("Action")) && editing() && !hasOutline()) {
+                resetSelection();
+                message=tr("trace_changed").getString();
+                failed=true;
             } else if (result.contains("Footprint")) {
                 selection=result;
                 if (result.getBoolean("Yard")) tab=4;
@@ -226,7 +242,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         } else if (tab==1) {
             act(0,"inspect",INSPECT,false);
             if (selection.hasUUID("Finding")) {
-                btn(164,115,139,tr("use"+use),()->{use=(use+1)%LandSurvey.Use.values().length;confirm=null;buttons();});
+                btn(164,115,139,tr("use"+use),()->{
+                    use=(use+1)%LandSurvey.Use.values().length;
+                    confirm=null;message="";failed=false;buttons();
+                });
+                if (selection.contains("Anchor")) btn(164,153,139,tr("trace_jump"),()->{
+                    center=BlockPos.of(selection.getLong("Anchor"));request(READ);
+                });
                 act(2,"revise",REVISE,true);
                 if (selection.hasUUID("OldOrder")) act(3,"reconcile",RECONCILE,true);
                 else act(3,"store",STORE,true);
@@ -327,6 +349,18 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if ((p.getX()==a.getX() && p.getZ()==a.getZ()) || (p.getX()==b.getX() && p.getZ()==b.getZ()))
                 g.fill(px+1,py+1,px+5,py+5,0xfffef5cb);
         }
+        if (!hasOutline()) return;
+        var outline=view.getByteArray("Outline");
+        if (outline.length!=cells.length) return;
+        for (int i=0;i<outline.length;i++) if (outline[i]!=0) {
+            int px=gx()+i%SIDE*TILE, py=gy()+i/SIDE*TILE;
+            g.fill(px+1,py+1,px+5,py+5,0xff312e26);
+            g.fill(px+2,py+2,px+4,py+4,outline[i]==2?0xffffe032:0xff81e6ff);
+            // Keep each draft corner visible even on an original cell.
+            var p=center.offset(i%SIDE-R,0,i/SIDE-R);
+            if (p.atY(0).equals(a.atY(0)) || p.atY(0).equals(b.atY(0)))
+                g.fill(px+4,py+4,px+6,py+6,0xfffef5cb);
+        }
     }
     private boolean marked(String key,long column) {
         for (long value:selection.getLongArray(key)) if (value==column) return true;
@@ -387,6 +421,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         }
         var p=pos(mx,my);
         var text=waiting?tr("waiting"):message.isEmpty()?tr("hint"):Component.literal(message);
+        if (!waiting && !failed && confirm==null && hasOutline() && !selection.hasUUID("OldOrder"))
+            text=tr("trace_hint");
         if (!waiting && message.isEmpty() && tab==2 && view.hasUUID("Project"))
             text=Component.literal(view.getString("Status")).append(" · ").append(
                     view.getBoolean("PerCorner")?tr("old_bonus"):tr("full_bonus"));
@@ -398,7 +434,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             g.drawString(font,lines.get(i),x+10,y+203+10*i,failed?0xff862823:INK,false);
         if (p!=null && !waiting && view.getByteArray("Cells").length==SIDE*SIDE) {
             int i=(p.getZ()-center.getZ()+R)*SIDE+p.getX()-center.getX()+R;
-            g.renderTooltip(font,tr("cell"+view.getByteArray("Cells")[i]).append(" · "+p.toShortString()),mx,my);
+            var tip=tr("cell"+view.getByteArray("Cells")[i]);
+            if (hasOutline()) {
+                var outline=view.getByteArray("Outline");
+                if (outline.length==SIDE*SIDE && outline[i]!=0)
+                    tip.append(" · ").append(outline[i]==2?tr("trace_cell"):tr("trace_added"));
+            }
+            g.renderTooltip(font,tip.append(" · "+p.toShortString()),mx,my);
         }
     }
 }
