@@ -1,0 +1,17 @@
+source=051c2c8 seed=20261228-183232-6219 resume=20261228-183520-4fb9 cancel=20261228-183556-0959
+> frontier-t2-test seed
+T2 START seed
+
+> frontier-t2-test report
+ASSERTFAIL T2 seed java.lang.IllegalArgumentException: В рабочем сундуке нужны палка и лист бумаги в первых двух ячейках phase=0 ticks=-1
+
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОВАЛЕНА.
+свои sha256: frontier-0.1.0-beta.1-b7dbb808.jar b7dbb8086302ba80a150c00c6d2c54b65455ca9f7117bff9452c2e9a0614119d; frontier-0.1.0-beta.1-devtest-828755af.jar 828755af33484fe75d2853fd2cadb975b2ba7a039e50bfaf9a6eaf265a7e5960
+[28Dec2026 18:35:29.654] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused wages В рабочем сундуке нужны палка и лист бумаги в первых двух ячейках tick=90
+[28Dec2026 18:35:29.656] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused too large Недостаточно доступной площади tick=90
+[28Dec2026 18:35:29.710] [Server thread/INFO] [STDERR/]: [java.lang.Throwable:printStackTrace:651]: 	at TRANSFORMER/frontier@0.1.0-beta.1/frontier.SurveyFunds.supplies(SurveyFunds.java:50)
+[28Dec2026 18:35:29.710] [Server thread/INFO] [STDERR/]: [java.lang.Throwable:printStackTrace:651]: 	at TRANSFORMER/frontier_devtest@1.0.0/frontier.devtest.DevelopmentT2.seed(DevelopmentT2.java:87)
+world/region/r.3.3.mca y=200 (x-1600,z-1600)
+(12, 6) Compound({'z': Int(1606), 'x': Int(1612), 'id': String('minecraft:chest'), 'y': Int(200), 'Items': List[Compound]([Compound({'count': Int(1), 'Slot': Byte(0), 'components': Compound({'tfc:heat': Compound({})}), 'id': String('minecraft:stick')}), Compound({'count': Int(2), 'Slot': Byte(1), 'id': String('minecraft:paper')})]), 'keepPacked': Byte(0), 'NeoForgeData': Compound({})})
+(12, 11) Compound({'z': Int(1611), 'x': Int(1612), 'id': String('minecraft:chest'), 'y': Int(200), 'Items': List[Compound]([Compound({'count': Int(4), 'Slot': Byte(0), 'id': String('numismatics:spur')}), Compound({'count': Int(64), 'Slot': Byte(1), 'id': String('numismatics:spur')})]), 'keepPacked': Byte(0), 'NeoForgeData': Compound({})})
