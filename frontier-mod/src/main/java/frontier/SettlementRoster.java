@@ -95,11 +95,23 @@ public final class SettlementRoster extends SettlementData {
     public Town town(long core){return towns.get(core);}
     public List<Town> towns(){return List.copyOf(towns.values());}
     public Town ensure(long core,UUID owner){
+        var proposed=proposal(core,owner);
+        return establish(proposed);
+    }
+    /** A placement preview must not claim the book or consume a settlement slot. */
+    Town proposal(long core,UUID owner){
         mutable(); Objects.requireNonNull(owner); Town town=towns.get(core);
         if(town!=null){if(!town.owner.equals(owner))throw new IllegalArgumentException("settlement owner mismatch");return town;}
         if(claimed(core))throw new IllegalArgumentException("core position already claimed");
         if(towns.size()>=MAX_TOWNS)throw new IllegalArgumentException("dimension settlement limit");
-        return register(core,owner,UUID.randomUUID());
+        return new Town(core,owner,UUID.randomUUID());
+    }
+    Town establish(Town t) {
+        mutable();
+        if (towns.get(t.core)==t) return t;
+        if (towns.containsKey(t.core) || claimed(t.core) || towns.size()>=MAX_TOWNS)
+            throw new IllegalArgumentException("Изменились права на место фактории");
+        return register(t.core,t.owner,t.id);
     }
     private Town register(long core,UUID owner,UUID id) {
         if(byId.containsKey(id)||privatePayers.contains(id)||!claims.add(core))throw new IllegalArgumentException("duplicate town or anchor");

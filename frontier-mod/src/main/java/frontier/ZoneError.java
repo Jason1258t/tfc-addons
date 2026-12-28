@@ -10,6 +10,7 @@ public enum ZoneError {
     UNLOADED("frontier.post.pending"),
     UNFORMED("frontier.zone.unformed"),
     DENIED("frontier.zone.denied"),
+    LAND("frontier.zone.land"),
     OVERLAP("frontier.zone.overlap");
 
     private final String translationKey;

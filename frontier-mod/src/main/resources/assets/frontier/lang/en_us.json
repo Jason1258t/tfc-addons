@@ -94,6 +94,7 @@
   "frontier.post.unowned": "Unowned book. Place your book before printing",
   "frontier.zone.unformed": "Assemble the pavilion or post I first",
   "frontier.zone.denied": "Only the owner or an operator can manage the zone",
+  "frontier.zone.land": "Market outside the boundary or on protected land",
   "frontier.zone.overlap": "Zone overlaps another factoria's zone",
   "frontier.planner.core_lost": "Factoria core is unavailable; binding cleared",
   "frontier.planner.denied": "Only the owner or an operator can manage the factoria",

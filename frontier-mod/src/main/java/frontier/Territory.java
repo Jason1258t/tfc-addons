@@ -136,6 +136,14 @@ public final class Territory extends SettlementData {
         mutable();
         return within(town,pos.getX(),pos.getZ());
     }
+    boolean marketAllowed(UUID town,BlockPos p) {
+        mutable();
+        if (at(p)!=null) return false;
+        if (town!=null && bounded(town)) return inside(town,p);
+        for (var other:borders.keySet()) if (inside(other,p)) return false;
+        for (var j:activeSurveys.values()) if (j.live() && new Region(j.low,j.high).has(p.getX(),p.getZ())) return false;
+        return true;
+    }
     private boolean within(UUID town,int x,int z) {
         for (var r:borders.getOrDefault(town,List.of())) if (r.has(x,z)) return true;
         return false;

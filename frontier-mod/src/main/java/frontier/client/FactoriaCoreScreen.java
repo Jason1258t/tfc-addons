@@ -82,7 +82,7 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         FactoriaCoreBlockEntity core = clientCore();
         if (refreshButton != null) refreshButton.active = core != null && menu.accessGranted();
-        if (landsButton != null) landsButton.active = core != null && core.marketZone()!=null && menu.accessGranted();
+        if (landsButton != null) landsButton.active = core != null && menu.accessGranted();
         if (clearZoneButton != null) clearZoneButton.active = core != null && menu.accessGranted() && core.marketZone() != null;
         super.render(graphics, mouseX, mouseY, partialTick);
         int left = (width - IMAGE_WIDTH) / 2;

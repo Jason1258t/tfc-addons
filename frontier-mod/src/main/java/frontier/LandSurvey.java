@@ -151,7 +151,8 @@ public final class LandSurvey extends SettlementData {
     }
 
     private static List<Finding> survey(Context c,BlockPos a,BlockPos b,boolean initial,Runnable expansion,boolean preview) {
-        authorize(c);
+        if (initial) LandFoundation.validate(c);
+        else authorize(c);
         var l=c.level();
         var data=get(l);
         data.mutable();
@@ -177,7 +178,11 @@ public final class LandSurvey extends SettlementData {
             land.previewFirst(town,lo,hi);
             return List.copyOf(batch);
         }
-        if (initial) land.found(town,lo,hi);
+        if (initial) {
+            land.previewFirst(town,lo,hi);
+            c.roster().establish(c.town());
+            land.found(town,lo,hi);
+        }
         if (expansion!=null) expansion.run();
         for (var f:batch) data.index(f,null);
         if (!batch.isEmpty()) data.changed();

@@ -98,7 +98,7 @@ public final class LandCommand {
         return firstBoundary(actor,core,a,b,true);
     }
     static String firstBoundary(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b,boolean apply) {
-        var c=SettlementService.context(actor,core,true);
+        var c=LandFoundation.context(actor,core);
         require(c.town().owner().equals(actor.getUUID()) && actor.isAlive() && actor.mayBuild(),
                 "Нужен владелец поселения");
         BlockPos first=new BlockPos(Math.min(a.getX(),b.getX()),core.getY(),Math.min(a.getZ(),b.getZ()));
@@ -108,8 +108,9 @@ public final class LandCommand {
                 "Превышен предел первой территории");
         var market=c.core().marketZone();
         require(first.getX()<=core.getX() && core.getX()<=last.getX() && first.getZ()<=core.getZ() && core.getZ()<=last.getZ()
-                && market!=null && first.getX()<=market.minX() && first.getZ()<=market.minZ()
-                && last.getX()>=market.maxX() && last.getZ()>=market.maxZ(),"Включите ядро и рынок в границы");
+                && (market==null || first.getX()<=market.minX() && first.getZ()<=market.minZ()
+                && last.getX()>=market.maxX() && last.getZ()>=market.maxZ()),"Включите ядро и рынок в границы");
+        LandFoundation.checkPost(c,first,last);
         var points=new ArrayList<BlockPos>();
         for (var pos:BlockPos.betweenClosed(first,last)) {
             require(c.level().hasChunkAt(pos) && c.level().getWorldBorder().isWithinBounds(pos)

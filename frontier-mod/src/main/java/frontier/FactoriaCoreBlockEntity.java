@@ -117,7 +117,10 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         if (level == null) throw new IllegalStateException("Ядро ещё не привязано к миру");
         if (!refresh()) throw new ZoneRejectedException(ZoneError.UNFORMED);
         validateZone(level, worldPosition, zone);
-        if (level instanceof ServerLevel serverLevel) MarketZoneRegistry.get(serverLevel).claim(worldPosition, zone);
+        if (level instanceof ServerLevel serverLevel) {
+            LandFoundation.market(serverLevel,this,zone);
+            MarketZoneRegistry.get(serverLevel).claim(worldPosition, zone);
+        }
         marketZone = zone;
         changed();
     }

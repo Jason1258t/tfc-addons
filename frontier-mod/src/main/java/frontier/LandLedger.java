@@ -18,23 +18,30 @@ final class LandLedger {
         var out=new CompoundTag();
         out.putString("Action",q.action().name());
         try {
-            var c=SettlementService.context(player,core,true);
+            var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
             require(c.level().isInWorldBounds(q.center()) && c.level().isInWorldBounds(q.first())
                     && c.level().isInWorldBounds(q.last()),"Координаты вне мира");
             var land=Territory.get(c.level());
-            var town=c.town().id();
             var survey=LandSurvey.get(c.level());
+            boolean working=SettlementService.hiringOpen(c.core());
+            require(working || q.action()==Action.READ || q.action()==Action.PREVIEW || q.action()==Action.FOUND,
+                    "Для работ достройте пост и разметьте рынок");
             var message=apply(c,core,q,out);
+            if (q.action()==Action.FOUND) c=LandFoundation.context(player,core);
+            var town=c.town().id();
+            out.putBoolean("Working",working);
             out.putBoolean("Success",true);
             out.putString("Message",message);
             out.putInt("Area",land.area(town));
-            out.putInt("Limit",LandDevelopment.limit(c));
-            out.putInt("Reserved",LandDevelopment.reserved(c));
+            out.putInt("Limit",Territory.FIRST_LIMIT);
+            out.putInt("Reserved",working && land.bounded(town)?LandDevelopment.reserved(c):0);
             out.putLong("Center",q.center().asLong());
             var z=c.core().marketZone();
-            out.putLong("ProposedA",new BlockPos(Math.min(core.getX()-9,z.minX()),core.getY()-1,Math.min(core.getZ()-9,z.minZ())).asLong());
-            out.putLong("ProposedB",new BlockPos(Math.max(core.getX()+9,z.maxX()),core.getY()-1,Math.max(core.getZ()+9,z.maxZ())).asLong());
+            out.putLong("ProposedA",new BlockPos(Math.min(core.getX()-9,z==null?core.getX():z.minX()),core.getY()-1,
+                    Math.min(core.getZ()-9,z==null?core.getZ():z.minZ())).asLong());
+            out.putLong("ProposedB",new BlockPos(Math.max(core.getX()+9,z==null?core.getX():z.maxX()),core.getY()-1,
+                    Math.max(core.getZ()+9,z==null?core.getZ():z.maxZ())).asLong());
             var cells=new byte[SIDE*SIDE];
             for (int i=0;i<cells.length;i++) {
                 var p=q.center().offset(i%SIDE-R,0,i/SIDE-R);
@@ -51,14 +58,14 @@ final class LandLedger {
                     else if (finding!=null) color=finding.reviewed()?6:5;
                     else if (c.roster().claimed(p.asLong())) color=7;
                 }
-                if (p.getX()>=z.minX() && p.getX()<=z.maxX() && p.getZ()>=z.minZ() && p.getZ()<=z.maxZ()
+                if (z!=null && p.getX()>=z.minX() && p.getX()<=z.maxX() && p.getZ()>=z.minZ() && p.getZ()<=z.maxZ()
                         && color<=1) color=8;
                 if (p.getX()==core.getX() && p.getZ()==core.getZ()) color=2;
                 cells[i]=(byte)color;
             }
             out.putByteArray("Cells",cells);
             var people=new ListTag();
-            for (var r:c.town().residents()) {
+            if (working) for (var r:c.town().residents()) {
                 var v=c.town().vacancy(r.vacancy());
                 if (v!=null && r.phase()==SettlementRoster.Phase.HIRED && v.role().equals("artisan")) {
                     var person=new CompoundTag();
