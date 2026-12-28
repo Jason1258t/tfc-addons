@@ -1,0 +1,50 @@
+C4 · 2c6ef1b09adb3ac6b96f6c82431351fe4cdefe4f · selected Gradle output
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava
+> Task :processResources
+> Task :classes
+> Task :compileC4Checks
+> Task :c4Seed
+C4 PASS seed: ARRIVING restart, no treasury, 360 restart, 375 paid 1, 750 debt 1, repeated tick and renamed coin
+> Task :c4Checks
+C4 PASS second JVM: restored debt, RETIRING restart, CLOSED restart, free bed/work, stale and foreign boxes refused, one repayment, no municipal charge
+C4 PASS coexistence: no conversions or shared anchors, no preloaded chest, private debt repaid while municipal debt=64, independent unpaid, invalid NBT held
+C4 PASS interruption: future receipt rejected, matching newer receipt credited once, older chunk never debited twice, gap skipped
+BUILD SUCCESSFUL in 23s
+
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileC2Checks
+> Task :c2Checks
+C2 MATRIX PASS
+> Task :compileC3Checks
+> Task :c3Checks
+C3 PASS consent, foreign/missing marker, interest, interrupted import x2, UUID recovery x2, 30 days without payroll
+C3 PASS last bed and work in both orders, cancellation, stale claim, other town, treasury and move conflicts
+C3 PASS C2 municipal migration, private payer+chest, 3 forms, foreign contract denial, 8 corruptions quarantined
+C3 PASS failed journal before spawn, confirmed single recovery, payroll conflict quarantined
+C3 PASS delayed neighbour, market owner marker distinct from lot owner, existing HELD preserved
+> Task :compileDevtestJava
+> Task :processDevtestResources
+> Task :devtestClasses
+> Task :settlementRosterSelfTest
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+> Task :settlementPayrollSelfTest
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+> Task :residentRoutineSelfTest
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+> Task :easyNpcContractTest
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 23s
+
+b64cb27539108c4874274f4813bdb1622b873fff2e760aad34e6954d4625a4c1  easy_npc-neoforge-1.21.1-7.20.0.jar
+d33a33b46f923462ae6806a024851afaefa473ced0e95bf405f8ebc13abce767  CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar
