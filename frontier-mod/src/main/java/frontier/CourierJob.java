@@ -80,7 +80,7 @@ public final class CourierJob extends SettlementData {
         if (busy) throw new IllegalStateException("Доставка занята");
     }
 
-    private CourierOrder owned(UUID owner, UUID id) {
+    CourierOrder owned(UUID owner, UUID id) {
         available();
         var o = orders.get(id);
         if (o == null || !owner.equals(o.b.owner())) throw new IllegalArgumentException("Заказ недоступен");
@@ -130,6 +130,8 @@ public final class CourierJob extends SettlementData {
 
     View reserve(UUID id, Binding b, int count, Port source, Port receiver) {
         mutable();
+        if (source.items() == receiver.items() || source.data() == receiver.data())
+            throw new IllegalArgumentException("Для доставки нужны разные склады");
         reusable(source, b.owner(), b.source());
         reusable(receiver, b.owner(), b.receiver());
         var o = new CourierOrder(id, b, count);
@@ -141,9 +143,13 @@ public final class CourierJob extends SettlementData {
         return o.view(b.owner());
     }
 
-    void arrive(CourierOrder o, Port source, Port receiver) {
+    void visit(CourierOrder o, Port source, Port receiver, BlockPos reached) {
         mutable();
         if (open.get(o.b.worker()) != o || !o.moving()) return;
+        if (!o.target().equals(reached)) {
+            o.reason = "Ожидается прибытие, проверьте проход";
+            return;
+        }
         var before = o.phase();
         try {
             o.arrive(source, receiver, lookup);
@@ -175,11 +181,8 @@ public final class CourierJob extends SettlementData {
             o.reason = "Изменилась метка склада, нужна сверка";
             return;
         }
-        if (!o.walk.arrived(level, access, o.target())) {
-            o.reason = "Ожидается прибытие, проверьте проход";
-            return;
-        }
-        arrive(o, source, receiver);
+        var target = o.target();
+        visit(o, source, receiver, o.walk.arrived(level, access, target) ? target : null);
     }
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {

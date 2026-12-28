@@ -1,0 +1,30 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileCourierChecks UP-TO-DATE
+
+> Task :courierSeed
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+PASS JVM 1: actual chest slot 0, persisted reservation, pickup, compressed order and chest NBT (2/4/0)
+
+> Task :courierChecks
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+PASS JVM 2: restored both chests and cargo, 100 missing arrivals and wrong endpoint, exact components, 20 DONE replays (2/0/4)
+PASS shortage, edited components, replacement source/receiver, stale pickup stamp, full receiver, exact merge 60+4
+PASS owner, conflicting UUID, second booking, foreign stamp, cancel before/after pickup, blocked return, physical return to slot 0
+[11:57:24] [main/WARN] [frontier/]: CourierJob locked: java.lang.IllegalArgumentException: invalid cargo state
+[11:57:24] [main/WARN] [frontier/]: CourierJob locked: java.lang.IllegalArgumentException: Проверьте нанимателя и адреса складов на одном уровне
+[11:57:24] [main/WARN] [frontier/]: CourierJob locked: java.lang.NullPointerException: Cannot invoke "net.minecraft.nbt.Tag.getType()" because "p_129234_" is null
+[11:57:24] [main/WARN] [frontier/]: CourierJob locked: java.lang.NullPointerException: Cannot invoke "net.minecraft.nbt.Tag.getType()" because "p_129234_" is null
+[11:57:24] [main/WARN] [frontier/]: CourierJob locked: java.lang.IllegalArgumentException: No enum constant frontier.CourierJob.Phase.
+[11:57:24] [main/WARN] [frontier/]: CourierJob locked: java.lang.IllegalArgumentException: Недопустимое количество
+[11:57:24] [main/WARN] [frontier/]: CourierJob locked: java.lang.IllegalStateException: Журнал заполнен или UUID занят
+PASS six malformed images, duplicate UUID, stale cargo against delivery receipt
+PASS interrupted write HELD
+PASS real C2 roster and payroll gates, C3 private employer binding, municipal/private treasuries, reserved farm and routine food protected
+
+BUILD SUCCESSFUL in 14s
+6 actionable tasks: 2 executed, 4 up-to-date
