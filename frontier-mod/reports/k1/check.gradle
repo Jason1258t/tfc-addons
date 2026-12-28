@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileKitchenChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k1/KitchenChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k1/classes')
+        }
+        def file = layout.buildDirectory.file('k1/kitchen-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['kitchenSeed', 'kitchenChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileKitchenChecks')
+                if (name == 'kitchenChecks') dependsOn tasks.named('kitchenSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k1/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.KitchenChecks'
+                args(name == 'kitchenSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}
