@@ -135,6 +135,9 @@ public final class SettlementService {
         }
     }
     private static SettlementRoster.Vacancy verifyVacancy(Context c,UUID id){var v=c.town.vacancy(id);if(v==null)throw new IllegalArgumentException("unknown vacancy");verifyAnchors(c.level,v);if(balance(c)<SettlementRoster.required(c.town.vacancies().size()))throw new IllegalArgumentException("insufficient physical treasury");return v;}
+    static boolean available(ServerLevel level,SettlementRoster.Vacancy v) {
+        return validBed(level,v) && validWork(level,v);
+    }
     private static void verifyAnchors(ServerLevel level,SettlementRoster.Vacancy vacancy){
         if(!validBed(level,vacancy))throw new IllegalArgumentException("registered bed head unavailable");
         if(!validWork(level,vacancy))throw new IllegalArgumentException("workplace no longer exists");

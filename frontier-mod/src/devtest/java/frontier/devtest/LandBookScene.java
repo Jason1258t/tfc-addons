@@ -65,7 +65,7 @@ public final class LandBookScene {
         scene.server("подготовка действующей фактории",c->{
             book=c.at(0,12,0);
             site=book.offset(6,-1,-5);field=book.offset(-6,-1,-5);
-            for (var p:BlockPos.betweenClosed(book.offset(-10,-2,-10),book.offset(20,-2,10)))
+            for (var p:BlockPos.betweenClosed(book.offset(-10,-3,-10),book.offset(20,-2,10)))
                 c.level().setBlock(p,Blocks.STONE.defaultBlockState(),2);
             c.player().teleportTo(c.level(),book.getX()+.5,book.getY(),book.getZ()-4.5,0,10);
             Wave3Post.seed(c.level(),c.player(),book);
@@ -91,6 +91,15 @@ public final class LandBookScene {
         scene.server("проверить площадь",c->{
             var town=SettlementService.context(c.player(),book,true).town();
             scene.check("18 на 18",Territory.get(c.level()).area(town.id())==324);
+            var core=(FactoriaCoreBlockEntity)c.level().getBlockEntity(book);
+            var original=core.marketZone();
+            try {
+                core.setMarketZone(MarketZone.fromCorners(book.offset(10,-2,-5),book.offset(13,-2,-2),book));
+                throw new AssertionError("market outside boundary");
+            } catch (ZoneRejectedException denied) {
+                scene.check("прежний рынок",denied.error()==ZoneError.LAND && original.equals(core.marketZone())
+                        && original.equals(MarketZoneRegistry.get(c.level()).zoneAt(book)));
+            }
         });
         scene.client("найти три бочки",()->{choose(6,-5,0);press("inspect");});
         scene.until("карточка находки",200,()->ready("INSPECT")
@@ -112,6 +121,24 @@ public final class LandBookScene {
         scene.client("обновить",()->press("refresh"));
         scene.until("карта обновлена",200,()->ready("READ"));
         scene.shot("corrected");
+        scene.client("попытка перекрыть поле",()->{press("tab3");choose(-6,-6,0);press("plan");});
+        scene.until("пересечение с полем",200,()->ready("PLAN")
+                && ((LandBookScreen)mc().screen).getMenu().landPage().getInt("Issues")>0);
+        scene.shot("conflicts");
+        scene.client("перенести на свободную землю",()->{choose(0,-6,0);press("plan");});
+        scene.until("свободная площадка",200,()->ready("PLAN")
+                && ((LandBookScreen)mc().screen).getMenu().landPage().getInt("Issues")==0);
+        scene.ticks(2).client("бронировать",()->{press("book");press("confirm");});
+        scene.until("бронь получена",200,()->ready("BOOK"));
+        scene.server("проверить размер",c->scene.check("объём 174",Territory.get(c.level())
+                .at(book.offset(0,-1,-6)).cells().size()==174));
+        scene.client("проверить бронь",()->press("plan"));
+        scene.until("бронь видна владельцу",200,()->ready("PLAN")
+                && ((LandBookScreen)mc().screen).getMenu().landPage().hasUUID("Booking"));
+        scene.ticks(2).client("освободить нетронутую площадку",()->{press("withdraw");press("confirm");});
+        scene.until("отмена брони",200,()->ready("WITHDRAW"));
+        scene.server("участки раздельны",c->scene.check("поле осталось",Territory.get(c.level())
+                .at(book.offset(0,-1,-6))==null && Territory.get(c.level()).at(field)!=null));
         scene.client("закрыть меню",()->{mc().screen.onClose();mc().screen.onClose();});
         scene.ticks(12).server("игрок в выживании",c->{
             c.player().setGameMode(GameType.SURVIVAL);

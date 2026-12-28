@@ -48,6 +48,8 @@
   "frontier.land.holder": "Владелец · %s",
   "frontier.land.plan_hint": "ЛКМ задаёт левый угол фасада на уровне ног. Стрелка указывает выход из склада.",
   "frontier.land.finish_post": "Граница сохранена. Достройте пост и разметьте рынок внутри неё.",
+  "frontier.land.include_yard": "Вместить двор II",
+  "frontier.land.first_hint": "ЛКМ и ПКМ задают углы. Жёлтые точки — пост I, голубые — будущий двор II. Примерка бесплатна.",
   "frontier.land.tab2": "Выезд",
   "frontier.land.use0": "Поле",
   "frontier.land.use1": "Склад",

@@ -166,6 +166,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 if ("PREVIEW".equals(view.getString("Action"))
                         && a.asLong()==view.getLong("CornerA") && b.asLong()==view.getLong("CornerB"))
                     act(1,"found",FOUND,true);
+                btn(164,134,139,tr("include_yard"),this::withYard);
             }
             else if (view.getBoolean("Working")) { act(0,"inspect",INSPECT,false);act(1,"scan",SCAN,false);act(2,"road",ROAD,true); }
             btn(164,153,139,tr("home"),()->{
@@ -216,6 +217,17 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if (quote!=null) act(2,"fund",START,true);
         }
     }
+    private void withYard() {
+        var start=BlockPos.of(view.getLong("Shop"));
+        var end=BlockPos.of(view.getLong("YardEnd"));
+        int ax=Math.min(Math.min(a.getX(),b.getX()),Math.min(start.getX(),end.getX()));
+        int az=Math.min(Math.min(a.getZ(),b.getZ()),Math.min(start.getZ(),end.getZ()));
+        int bx=Math.max(Math.max(a.getX(),b.getX()),Math.max(start.getX(),end.getX()));
+        int bz=Math.max(Math.max(a.getZ(),b.getZ()),Math.max(start.getZ(),end.getZ()));
+        a=new BlockPos(ax,start.getY(),az); b=new BlockPos(bx,start.getY(),bz);
+        center=new BlockPos((start.getX()+end.getX())/2,start.getY(),(start.getZ()+end.getZ())/2);
+        resetSelection();request(READ);
+    }
     private void print(GuiGraphics g,Component text,int top,int color) {
         g.drawString(font,font.plainSubstrByWidth(text.getString(),139),x+164,y+top,color,false);
     }
@@ -224,6 +236,9 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         var cells=view.getByteArray("Cells");
         if (cells.length!=SIDE*SIDE || view.getLong("Center")!=center.asLong()) return;
         var low=BlockPos.of(view.getLong("Low"));var high=BlockPos.of(view.getLong("High"));
+        var shop=BlockPos.of(view.getLong("Shop"));
+        var shopEnd=BlockPos.of(view.getLong("ShopEnd"));
+        var yard=BlockPos.of(view.getLong("YardEnd"));
         for (int i=0;i<cells.length;i++) {
             int px=gx()+i%SIDE*TILE, py=gy()+i/SIDE*TILE;
             var p=center.offset(i%SIDE-R,0,i/SIDE-R);
@@ -231,6 +246,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if (view.hasUUID("Project") && between(p.getX(),low.getX(),high.getX())
                     && between(p.getZ(),low.getZ(),high.getZ())) color=0xffc89053;
             g.fill(px,py,px+TILE-1,py+TILE-1,color);
+            if (tab==0 && view.getInt("Area")==0 && between(p.getX(),shop.getX(),yard.getX())
+                    && between(p.getZ(),shop.getZ(),yard.getZ())) {
+                boolean inside=between(p.getX(),shop.getX(),shopEnd.getX()) && between(p.getZ(),shop.getZ(),shopEnd.getZ());
+                g.fill(px+2,py+2,px+4,py+4,inside?0xffffda4b:0xffaccbdb);
+            }
             if (tab==3) {
                 var column=p.atY(0).asLong();
                 if (selection.contains("Spot") && BlockPos.of(selection.getLong("Spot")).atY(0).equals(p.atY(0)))
@@ -293,6 +313,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         }
         var p=pos(mx,my);
         var text=waiting?tr("waiting"):message.isEmpty()?tr("hint"):Component.literal(message);
+        if (!waiting && a!=null && message.isEmpty() && view.getInt("Area")==0) text=tr("first_hint");
         if (!waiting && message.isEmpty() && tab==3) text=tr("plan_hint");
         if (!waiting && message.isEmpty() && view.getInt("Area")>0 && !view.getBoolean("Working")) text=tr("finish_post");
         var lines=font.split(text,293);

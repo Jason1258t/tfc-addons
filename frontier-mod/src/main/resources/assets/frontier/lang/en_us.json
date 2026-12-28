@@ -48,6 +48,8 @@
   "frontier.land.holder": "Owner · %s",
   "frontier.land.plan_hint": "Left click the front left corner at foot height. The arrow points out of the warehouse.",
   "frontier.land.finish_post": "Boundary saved. Finish the post and mark the market inside the boundary.",
+  "frontier.land.include_yard": "Include yard II",
+  "frontier.land.first_hint": "Left and right click set the corners. Gold dots mark post I, blue dots mark yard II. Preview is free.",
   "frontier.land.tab2": "Trip",
   "frontier.land.use0": "Field",
   "frontier.land.use1": "Storage",

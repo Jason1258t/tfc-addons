@@ -1,6 +1,6 @@
 {
   "scenes": {
-    "frontier-land-book": {"shots":["proposal","found","corrected"],"timeout":1800},
+    "frontier-land-book": {"shots":["proposal","found","corrected","conflicts"],"timeout":1800},
     "frontier-d1-print": {"shots": ["window"]},
     "frontier-d1-routes": {"shots": ["files","book"]},
     "frontier-d0-gallery": {"shots": ["i-market","i-yard","i-top","i-counter","i-roof","i-snow","i-snow-roof","i-thaw","ii-market","ii-yard","ii-top","ii-counter","ii-roof","ii-snow","ii-snow-roof","ii-thaw","iii-market","iii-yard","iii-top","iii-counter","iii-roof","iii-snow","iii-snow-roof","iii-thaw","broken","repaired"]},
@@ -55,6 +55,39 @@
     }
   },
   "chains": {
+    "frontier-d2": {
+      "steps": [
+        {"name":"yard","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-d2-test run","sleep 30","frontier-d2-test report"],
+         "expect":["FRONTIER D2 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-t4": {
+      "steps": [
+        {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t4-test seed","sleep 95","frontier-t4-test report"],
+         "expect":["FRONTIER T4 SEED PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"seed","save":true,
+         "cmd":["frontier-t4-test resume","sleep 15","frontier-t4-test report"],
+         "expect":["FRONTIER T4 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-l5": {
+      "steps": [
+        {"name":"loaded","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-l4-test start","sleep 55","frontier-l4-test report"],
+         "expect":["FRONTIER L4 LOADED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"spoil","kind":"server","world":"loaded","save":true,
+         "cmd":["frontier-l5-test spoil","sleep 30","frontier-l5-test report"],
+         "expect":["FRONTIER L5 SPOILED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"return","kind":"server","world":"spoil","save":true,
+         "cmd":["frontier-l5-test return","sleep 45","frontier-l5-test report"],
+         "expect":["FRONTIER L5 RETURNED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"walk","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-l5-test walk","sleep 55","frontier-l5-test report"],
+         "expect":["FRONTIER L5 WALKED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-t2": {
       "steps": [
         {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,

@@ -42,6 +42,10 @@ final class LandLedger {
                     Math.min(core.getZ()-9,z==null?core.getZ():z.minZ())).asLong());
             out.putLong("ProposedB",new BlockPos(Math.max(core.getX()+9,z==null?core.getX():z.maxX()),core.getY()-1,
                     Math.max(core.getZ()+9,z==null?core.getZ():z.maxZ())).asLong());
+            var post=LandFoundation.layout(c.core());
+            out.putLong("Shop",post.anchor().asLong());
+            out.putLong("ShopEnd",post.at(6,0,6).asLong());
+            out.putLong("YardEnd",post.at(14,0,14).asLong());
             var cells=new byte[SIDE*SIDE];
             for (int i=0;i<cells.length;i++) {
                 var p=q.center().offset(i%SIDE-R,0,i/SIDE-R);
