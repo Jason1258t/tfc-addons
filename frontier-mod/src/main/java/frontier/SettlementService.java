@@ -150,7 +150,7 @@ public final class SettlementService {
     }
     private static boolean nearbyPlayer(ServerLevel level,BlockPos core,int range){for(var player:level.players())if(!player.isSpectator()&&player.distanceToSqr(Vec3.atCenterOf(core))<=(double)range*range)return true;return false;}
     static VisitorIdentity identity(ServerLevel level,SettlementRoster.Town town,UUID npc){return new VisitorIdentity(npc,town.owner(),level.dimension().location().toString(),BlockPos.of(town.core()));}
-    private static long day(ServerLevel level){return Math.floorDiv(level.getDayTime(),24000L);}
+    static long day(ServerLevel level){return Math.floorDiv(level.getDayTime(),24000L);}
     private static final ResourceLocation FARMER=ResourceLocation.parse("frontier:easy_npc/preset/guest_traveler.npc.snbt");
 
     private static void authorizeFarm(Context c,BlockPos bed,BlockPos work,boolean progression) {
@@ -396,7 +396,12 @@ public final class SettlementService {
         BlockPos treasuryPos=BlockPos.of(town.treasury());ChestBlockEntity chest=treasury(level,null,treasuryPos);if(chest==null)return;
         if (!checkEvidence(level,town,false)) return;
         var roles=SettlementRoles.get();
-        long wage=roles.dailyWageSpur,due=Math.addExact(wage,account.owed());
+        long wage=roles.dailyWageSpur,due=account.due(wage);
+        if (due==0) {
+            // The first wage is already in the worker's wallet. Keep the last physical receipt intact.
+            j.atomic(()->payroll.settle(town.core(),npc,today,wage,roles.maxUnpaidDays,0L));
+            return;
+        }
         int[] plan=PayrollPlan.plan(due,coinCounts(chest));
         if (plan==null) {
             j.atomic(()->{
@@ -409,6 +414,30 @@ public final class SettlementService {
                     ?"frontier.payroll.left":"frontier.payroll.unpaid",npc,after.owed()));
             return;
         }
+        debit(level,town,resident,today,due,chest,plan,false);
+        notify(level,town,Component.translatable("frontier.payroll.paid",npc,due));
+    }
+
+    static void debitAdvance(Context c,SettlementRoster.Resident resident,int amount) {
+        var level=c.level();
+        var town=c.town();
+        if (town.treasury()==null) throw new IllegalStateException("Нет казны");
+        var pos=BlockPos.of(town.treasury());
+        var chest=treasury(level,c.actor(),pos);
+        if (chest==null || !PayrollReceipts.loaded(level,pos) || ChestBlock.isChestBlockedAt(level,pos)
+                || !level.getWorldBorder().isWithinBounds(pos) || !level.mayInteract(c.actor(),pos)
+                || !CourierAccess.permitted(level,c.actor(),new BlockPos[]{pos}))
+            throw new IllegalStateException("Нет доступа к казне");
+        if (!checkEvidence(level,town,false)) throw new IllegalStateException("Требуется сверка казны");
+        int[] plan=PayrollPlan.plan(amount,coinCounts(chest));
+        if (plan==null) throw new IllegalArgumentException("В казне нет точной суммы без сдачи");
+        debit(level,town,resident,day(level),amount,chest,plan,true);
+    }
+
+    private static void debit(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Resident resident,
+                              long today,long due,ChestBlockEntity chest,int[] plan,boolean advance) {
+        var j=SettlementJournal.get(level);
+        var treasuryPos=BlockPos.of(town.treasury());
         List<Removal> edits=removals(chest,plan);
         int[] slots=new int[edits.size()*4];
         int i=0;
@@ -418,12 +447,11 @@ public final class SettlementService {
             slots[i++]=chest.getItem(r.slot()).getCount();
             slots[i++]=r.count();
         }
-        var intent=new PayrollEvidence.Intent(npc,resident.vacancy(),today,level.getGameTime(),due,slots);
+        var intent=new PayrollEvidence.Intent(resident.npc(),resident.vacancy(),today,level.getGameTime(),due,slots,advance);
         j.evidence(town).pay(j,intent,()->{
             for (Removal r:edits) chest.getItem(r.slot()).shrink(r.count());
             chest.setChanged();
         },tag->PayrollReceipts.write(level,treasuryPos,town.core(),tag));
-        notify(level,town,Component.translatable("frontier.payroll.paid",npc,due));
     }
 
     private static CompoundTag readProof(ServerLevel level,BlockPos pos,long core) {

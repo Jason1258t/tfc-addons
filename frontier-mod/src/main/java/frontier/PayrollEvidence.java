@@ -23,7 +23,10 @@ final class PayrollEvidence {
     PayrollEvidence(SettlementRoster.Town town) { this.town=town; }
 
     /** Slots are tuples of index, denomination, before, removed. Never invert these edits on recovery. */
-    record Intent(UUID contract,UUID vacancy,long period,long tick,long due,int[] slots) {
+    record Intent(UUID contract,UUID vacancy,long period,long tick,long due,int[] slots,boolean advance) {
+        Intent(UUID contract,UUID vacancy,long period,long tick,long due,int[] slots) {
+            this(contract,vacancy,period,tick,due,slots,false);
+        }
         Intent {
             slots=slots.clone();
             long total=0;
@@ -47,11 +50,14 @@ final class PayrollEvidence {
             n.putLong("Tick",tick);
             n.putLong("Due",due);
             n.putIntArray("Slots",slots);
+            if (advance) n.putBoolean("Advance",true);
             return n;
         }
         static Intent load(CompoundTag n) {
+            if (n.contains("Advance") && (!n.contains("Advance",Tag.TAG_BYTE) || n.getByte("Advance")!=1))
+                throw new IllegalArgumentException("invalid advance intent");
             return new Intent(n.getUUID("Contract"),n.getUUID("Vacancy"),SettlementData.number(n,"Period"),
-                    SettlementData.number(n,"Tick"),SettlementData.number(n,"Due"),n.getIntArray("Slots"));
+                    SettlementData.number(n,"Tick"),SettlementData.number(n,"Due"),n.getIntArray("Slots"),n.getBoolean("Advance"));
         }
     }
 
@@ -61,7 +67,8 @@ final class PayrollEvidence {
         if (town.treasury()==null || r==null || !r.vacancy().equals(intent.vacancy)
                 || r.phase()!=SettlementRoster.Phase.HIRED || a==null || a.core()!=town.core()
                 || a.status()!=SettlementPayroll.Status.OPEN || a.reason()!=SettlementPayroll.Reason.NONE
-                || a.settledDay()>=intent.period || intent.due!=Math.addExact(a.owed(),SettlementRoles.get().dailyWageSpur))
+                || (intent.advance ? !a.canAdvance(intent.period) || intent.due>SettlementRoles.get().dailyWageSpur
+                        : a.settledDay()>=intent.period || intent.due!=a.due(SettlementRoles.get().dailyWageSpur)))
             throw new IllegalStateException("debit contract mismatch");
     }
 
@@ -74,6 +81,10 @@ final class PayrollEvidence {
     }
 
     private void post(SettlementPayroll book) {
+        if (pending.advance) {
+            book.advance(town.core(),pending.contract,pending.period,pending.due);
+            return;
+        }
         var roles=SettlementRoles.get();
         if (book.settle(town.core(),pending.contract,pending.period,roles.dailyWageSpur,roles.maxUnpaidDays,pending.due)
                 !=SettlementPayroll.Outcome.PAID) throw new IllegalStateException("duplicate debit");
@@ -108,7 +119,8 @@ final class PayrollEvidence {
             SettlementData.number(tag,"Treasury");
             var debit=Intent.load(tag.getCompound("Debit"));
             if (snapshot.accounts().stream().noneMatch(a->a.npc().equals(debit.contract)
-                    && a.settledDay()==debit.period && a.lastPaidRev()==snapshot.rev()))
+                    && a.settledDay()==debit.period && a.lastPaidRev()==snapshot.rev()
+                    && a.advancePending()==debit.advance && (!debit.advance || a.advance()==debit.due)))
                 throw new IllegalArgumentException("receipt contract mismatch");
         }
         return snapshot;

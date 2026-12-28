@@ -32,7 +32,7 @@ public final class YardGrowth {
             var v=c.town().vacancy(r.vacancy());
             var a=payroll.account(r.npc());
             if (v==null || a==null || a.core()!=c.town().core() || a.status()!=SettlementPayroll.Status.OPEN
-                    || a.owed()!=0 || a.paidTotal()<=0 || !c.town().homes().contains(v.bed())
+                    || a.owed()!=0 || a.paidTotal()<=0 || a.advancePending() || !c.town().homes().contains(v.bed())
                     || !SettlementService.available(c.level(),v)) continue;
             var npc=EasyNpcBridge.find(r.npc(),c.level());
             if (npc.ok() && npc.handle()!=null && EasyNpcBridge.owned(
