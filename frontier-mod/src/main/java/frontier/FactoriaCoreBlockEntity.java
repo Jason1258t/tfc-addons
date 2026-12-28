@@ -131,11 +131,12 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
                 new BlockPos(zone.minX(), zone.y(), zone.maxZ()),
                 new BlockPos(zone.maxX(), zone.y(), zone.maxZ())};
         for (BlockPos corner : corners) {
-            if (!level.hasChunkAt(corner)) throw new ZoneRejectedException(ZoneError.UNLOADED);
             if (!level.isInWorldBounds(corner) || !border.isWithinBounds(corner)) {
                 throw new ZoneRejectedException(ZoneError.OUT_OF_WORLD);
             }
         }
+        // A 24-wide plaza can span three chunks along each axis, including an unloaded middle.
+        if (!level.hasChunksAt(corners[0], corners[3])) throw new ZoneRejectedException(ZoneError.UNLOADED);
         for (BlockPos floorPos : BlockPos.betweenClosed(zone.minX(), zone.y(), zone.minZ(),
                 zone.maxX(), zone.y(), zone.maxZ())) {
             BlockState floor = level.getBlockState(floorPos);

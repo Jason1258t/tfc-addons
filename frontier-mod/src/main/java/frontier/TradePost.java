@@ -132,7 +132,8 @@ public final class TradePost {
         // may be opened by the player. Never change their state during recognition.
         for(int[] p:PASSAGE) {
             var feet=layout.at(p[0],1,p[1]);
-            if (!clear(level,feet)) return new Result(layout,feet,false,List.of());
+            boolean door=p[0]==5 && (p[1]==1 || p[1]==5);
+            if (!clear(level,feet,door)) return new Result(layout,feet,false,List.of());
         }
         return new Result(layout,null,false,List.copyOf(palette));
     }
@@ -141,12 +142,15 @@ public final class TradePost {
         {2,0},{3,0},{4,0},{5,0},{5,1},{5,2},{5,3},{5,4},{5,5},{5,6},
         {2,2},{3,2},{4,2},{2,3},{1,3}
     };
-    private static boolean clear(ServerLevel level,BlockPos feet) {
+    private static boolean clear(ServerLevel level,BlockPos feet,boolean door) {
         if (!level.getBlockState(feet.below()).isFaceSturdy(level,feet.below(),Direction.UP)) return false;
         for(var p:List.of(feet,feet.above())) {
             var state=level.getBlockState(p);
             if (!state.getFluidState().isEmpty()) return false;
-            if (state.getBlock() instanceof DoorBlock) state=state.setValue(DoorBlock.OPEN,true);
+            if (state.getBlock() instanceof DoorBlock) {
+                if (!door) return false;
+                state=state.setValue(DoorBlock.OPEN,true);
+            }
             var body=new AABB(.19,0,.19,.81,1,.81);
             if (state.getCollisionShape(level,p).toAabbs().stream().anyMatch(body::intersects)) return false;
         }
