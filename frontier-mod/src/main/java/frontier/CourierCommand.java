@@ -51,8 +51,11 @@ public final class CourierCommand {
             };
             var freight = CourierJob.book(actor.serverLevel()).owned(actor.getUUID(),id).freight;
             var mode = freight == null ? "у работника " + v.cargo().getCount() : "повозка " + freight.cart;
+            boolean returning = v.phase() == CourierJob.Phase.RETURNING || v.phase() == CourierJob.Phase.CANCELLED;
+            var route = returning ? "возврат к " + v.source().toShortString()
+                    : v.source().toShortString() + " → " + v.receiver().toShortString();
             c.getSource().sendSuccess(() -> Component.literal("Доставка " + id + " " + v.phase()
-                    + " · " + v.source().toShortString() + " → " + v.receiver().toShortString()
+                    + " · " + route
                     + " · заказано " + v.count() + ", " + mode + " " + v.reason()), false);
             return 1;
         } catch (IllegalArgumentException | IllegalStateException failure) {

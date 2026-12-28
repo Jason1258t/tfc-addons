@@ -4,6 +4,8 @@ import frontier.*;
 import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -86,6 +88,21 @@ public final class FreightL3Test {
 
     private static String image(ItemStack stack) { return stack.saveOptional(level.registryAccess()).toString(); }
 
+    static long checkSeal(ItemStack cargo) {
+        var data=cargo.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        var seal=data.getCompound("FrontierFreightSeal");
+        require(data.size()==1 && seal.size()==2 && ORDER.equals(seal.getUUID("Order"))
+                && seal.contains("Created",4),"freight seal "+data);
+        return seal.getLong("Created");
+    }
+
+    private static boolean matchesBill(ItemStack cargo) {
+        long packed=checkSeal(cargo);
+        var plain=cargo.copy();
+        plain.remove(DataComponents.CUSTOM_DATA);
+        return packed==FreightL4Test.creation(plain) && manifest.equals(image(plain));
+    }
+
     private static CourierJob.View hitch() {
         return FreightOrder.hitch(owner,ORDER,horse.getUUID(),cart.getUUID());
     }
@@ -137,7 +154,7 @@ public final class FreightL3Test {
         require(v.cargo().isEmpty() && v.phase()!=CourierJob.Phase.HELD,"cargo copied or held "+v);
         if (stage==2) {
             if (v.phase()==CourierJob.Phase.RESERVED) return false;
-            require(v.phase()==CourierJob.Phase.CARRYING && manifest.equals(image(inventory.getItem(0)))
+            require(v.phase()==CourierJob.Phase.CARRYING && matchesBill(inventory.getItem(0))
                     && chest(WORK).isEmpty() && chest(TARGET).isEmpty(),"load");
             for (int i=0;i<27;i++) chest(TARGET).setItem(i,new ItemStack(Items.STONE,64));
             loaded=clock;
@@ -145,7 +162,7 @@ public final class FreightL3Test {
             return false;
         }
         if (stage==3) {
-            require(v.phase()==CourierJob.Phase.CARRYING && manifest.equals(image(inventory.getItem(0)))
+            require(v.phase()==CourierJob.Phase.CARRYING && matchesBill(inventory.getItem(0))
                     && axle.distanceToSqr(Vec3.atBottomCenterOf(DOCK))<1,"full destination");
             if (clock-loaded<20) return false;
             require(v.reason().contains("места"),"blocked reason "+v);
@@ -155,7 +172,7 @@ public final class FreightL3Test {
             return false;
         }
         if (v.phase()==CourierJob.Phase.CARRYING) {
-            require(manifest.equals(image(inventory.getItem(0))) && chest(WORK).isEmpty()
+            require(matchesBill(inventory.getItem(0)) && chest(WORK).isEmpty()
                     && chest(TARGET).isEmpty() && HorseTeam.attached(horse,cart),"in transit");
             return false;
         }

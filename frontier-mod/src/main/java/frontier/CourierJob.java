@@ -290,8 +290,10 @@ public final class CourierJob extends SettlementData {
         var job = new CourierJob(lookup);
         try {
             header(root);
-            for (var row : rows(root, "Orders", MAX_ORDERS)) job.index(CourierOrder.read((CompoundTag)row, lookup));
-            if (!root.equals(job.save(new CompoundTag(), lookup))) throw new IllegalArgumentException("courier schema");
+            var canonical = root.copy();
+            for (var row : rows(canonical, "Orders", MAX_ORDERS)) job.index(CourierOrder.read((CompoundTag)row, lookup));
+            if (!canonical.equals(job.save(new CompoundTag(), lookup))) throw new IllegalArgumentException("courier schema");
+            if (!root.equals(canonical)) job.setDirty();
         } catch (RuntimeException invalid) {
             job.quarantine(root, invalid);
         }
