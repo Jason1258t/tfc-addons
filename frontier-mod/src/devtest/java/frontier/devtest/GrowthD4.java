@@ -6,8 +6,10 @@ import frontier.materials.BlockPalette;
 import frontier.materials.Materials;
 import java.util.HashMap;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.trading.Merchant;
@@ -59,13 +61,59 @@ public final class GrowthD4 {
         require(site.clear(),site.summary());
     }
 
-    private static void denied() {
-        try {
-            YardGrowth.approve(owner,CORE);
-            throw new AssertionError("early growth");
-        } catch (IllegalArgumentException | IllegalStateException expected) {
-            require(YardLand.registered(level,CORE)==null && LandDevelopment.limit(context())==4096,"premature title");
-        }
+    // Exercise the same server reply and token as the owner's book. No client click or network is simulated.
+    private static CompoundTag page(LandBook.Action action,UUID token) throws ReflectiveOperationException {
+        var method=Class.forName("frontier.LandLedger").getDeclaredMethod("page",
+                net.minecraft.server.level.ServerPlayer.class,BlockPos.class,LandBook.Request.class);
+        method.setAccessible(true);
+        var request=new LandBook.Request(owner.containerMenu.containerId,action,CORE,CORE,CORE,token,0,0);
+        return (CompoundTag)method.invoke(null,owner,CORE,request);
+    }
+
+    private static void denied() throws ReflectiveOperationException {
+        var review=page(LandBook.Action.YARD,LandBook.NONE);
+        require(review.getBoolean("Success") && review.getInt("Issues")>0
+                && !review.contains("GalleryToken") && !review.contains("Gallery"),"premature confirmation "+review.getString("Error"));
+        reject(LandBook.NONE);
+    }
+
+    private static void reject(UUID token) throws ReflectiveOperationException {
+        var answer=page(LandBook.Action.UPGRADE,token);
+        require(!answer.getBoolean("Success") && YardLand.registered(level,CORE)==null
+                && LandDevelopment.limit(context())==4096,"premature title");
+    }
+
+    private static UUID review() throws ReflectiveOperationException {
+        var review=page(LandBook.Action.YARD,LandBook.NONE);
+        require(review.getBoolean("Success") && review.hasUUID("GalleryToken") && !review.getBoolean("Registered")
+                && review.getInt("Issues")==0 && YardLand.registered(level,CORE)==null,
+                "gallery review "+review.getString("Error")+" "+review.getString("Message"));
+        var cells=review.getLongArray("Gallery");
+        var layout=context().core().postLayout();
+        require(cells.length==8 && cells[0]==layout.at(6,1,10).asLong()
+                && cells[1]==layout.at(10,1,10).asLong(),"gallery endpoints");
+        for (int i=0;i<6;i++) require(cells[i+2]==layout.at(2*i+1,1,13).asLong(),"bin "+i);
+        return review.getUUID("GalleryToken");
+    }
+
+    private static void confirm() throws ReflectiveOperationException {
+        reject(LandBook.NONE);
+        var first=review();
+        require(!first.equals(review()),"duplicate gallery token");
+        reject(first);
+        var changed=review();
+        var bin=context().core().postLayout().at(9,1,13);
+        chest(bin).setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK,2));
+        reject(changed);
+        require(chest(bin).countItem(net.minecraft.world.item.Items.STICK)==2,"consent transferred stock");
+        chest(bin).setItem(0,net.minecraft.world.item.ItemStack.EMPTY);
+        reject(changed);
+        var token=review();
+        var accepted=page(LandBook.Action.UPGRADE,token);
+        require(accepted.getBoolean("Success"),"gallery consent "+accepted.getString("Error"));
+        var id=YardLand.registered(level,CORE);
+        require(id!=null && !page(LandBook.Action.UPGRADE,token).getBoolean("Success")
+                && id.equals(YardLand.registered(level,CORE)),"replay");
     }
 
     private static void trade() throws Exception {
@@ -103,6 +151,7 @@ public final class GrowthD4 {
             owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
             level.players().add(owner);
             near(CORE);
+            owner.containerMenu=new frontier.FactoriaCoreMenu(12,owner.getInventory(),CORE);
             if (mode.equals("grow")) {
                 require(context().core().turnover()==0 && YardLand.registered(level,CORE)==null,"not K4");
                 build();
@@ -123,11 +172,14 @@ public final class GrowthD4 {
             require(SettlementService.balance(context())==64,"payroll reserve");
             require(KitchenReadiness.inspect(owner,CORE).ready(),"kitchen "+KitchenReadiness.inspect(owner,CORE));
             trade();
-            var id=YardGrowth.approve(owner,CORE);
-            require(id.equals(YardGrowth.approve(owner,CORE)),"duplicate title");
+            confirm();
         }
         var id=YardLand.registered(level,CORE);
         var core=context().core();
+        var registered=page(LandBook.Action.YARD,LandBook.NONE);
+        require(id!=null && registered.getBoolean("Registered") && !registered.contains("Gallery")
+                && !registered.contains("GalleryToken") && id.equals(YardGrowth.approve(owner,CORE,LandBook.NONE)),
+                "registered yard requested consent twice");
         require(id!=null && Territory.get(level).parcel(id).cells().size()==1521
                 && LandDevelopment.limit(context())==16384 && core.turnover()==2
                 && core.soldCategories().equals(Set.of("metal","wood")),"title and sales");
@@ -140,7 +192,7 @@ public final class GrowthD4 {
         require(LandDevelopment.limit(context())==16384,"repair");
         result=(mode.equals("grow")?"GROWN":"RESUMED")+" parcel="+id+" sales=2 paid="
                 +SettlementPayroll.get(level).paidTotal(CORE.asLong())+" till="+SettlementService.balance(context())
-                +" limit=16384 damage=4096 repair=16384";
+                +" limit=16384 damage=4096 repair=16384 gallery=8";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post e) {
@@ -155,7 +207,10 @@ public final class GrowthD4 {
             err.printStackTrace();
         }
         System.out.println("FRONTIER D4 "+result);
-        if (owner!=null) level.players().remove(owner);
+        if (owner!=null) {
+            owner.containerMenu=owner.inventoryMenu;
+            level.players().remove(owner);
+        }
         for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,false);
     }
 }

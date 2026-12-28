@@ -3,12 +3,14 @@ package frontier;
 import frontier.LandSurvey.Finding;
 import frontier.SettlementService.Context;
 import frontier.TradePost.Layout;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import static frontier.Territory.require;
 
@@ -88,6 +91,66 @@ public final class YardLand {
                 || chest.components().iterator().hasNext() || !chest.getPersistentData().isEmpty()) return false;
         CompoundTag tag=chest.saveCustomOnly(l.registryAccess());
         return !tag.contains("Lock") && !tag.contains("LootTable") && (accepted || chest.isEmpty());
+    }
+
+    // One session-local question per player. Never persist consent or keep chunks, menus or players alive.
+    private static final int VALID_TICKS=1200;
+    private static final Map<ServerPlayer,Confirmation> pending=new WeakHashMap<>();
+    private record Slot(BlockPos pos,BlockState state,WeakReference<ChestBlockEntity> chest,Finding finding) {}
+    private record Confirmation(UUID token,UUID owner,UUID town,BlockPos book,Layout layout,int tick,
+                                WeakReference<FactoriaCoreBlockEntity> core,WeakReference<FactoriaCoreMenu> menu,
+                                List<Slot> slots) {
+        boolean current(Context c,BlockPos at) {
+            int age=c.level().getServer().getTickCount()-tick;
+            return age>=0 && age<VALID_TICKS && owner.equals(c.actor().getUUID()) && town.equals(c.town().id())
+                    && book.equals(at) && layout.equals(c.core().postLayout()) && core.get()==c.core()
+                    && menu.get()==c.actor().containerMenu && c.actor().containerMenu.stillValid(c.actor());
+        }
+
+        void verify(ServerLevel l,Map<BlockPos,Finding> found) {
+            var positions=List.copyOf(gallery(l,layout).keySet());
+            for (int i=0;i<positions.size();i++) {
+                var p=positions.get(i);
+                var slot=slots.get(i);
+                var chest=slot.chest.get();
+                require(slot.pos.equals(p) && slot.state==l.getBlockState(p) && chest!=null
+                        && chest==l.getBlockEntity(p) && unassigned(l,chest,false) && slot.finding==found.get(p),
+                        "Галерея изменилась · "+p.toShortString()+". Проверьте двор заново");
+            }
+        }
+    }
+
+    private static Confirmation consume(ServerPlayer actor) {
+        require(actor.serverLevel().getServer().isSameThread(),"Нужен серверный поток");
+        return pending.remove(actor);
+    }
+
+    static void discard(ServerPlayer actor) { consume(actor); }
+
+    /** Called only by the ready YARD page. The client never supplies the coordinates of the eight chests. */
+    static void offer(ServerPlayer actor,BlockPos book,Report land,YardInspection.Report yard,CompoundTag out) {
+        discard(actor);
+        var c=access(actor,book);
+        if (!(actor.containerMenu instanceof FactoriaCoreMenu menu) || !menu.corePos().equals(book)
+                || !menu.stillValid(actor)) throw new IllegalArgumentException("Откройте книгу своего поселения");
+        var l=c.level();
+        require(land.clear() && land.parcel()==null && registered(l,book)==null && yard.valid()
+                && yard.layout().equals(c.core().postLayout()),"Сначала завершите проверку двора");
+        var slots=new ArrayList<Slot>(8);
+        for (var entry:gallery(l,yard.layout()).entrySet()) {
+            var p=entry.getKey();
+            require(l.hasChunkAt(p),"Чанк галереи не загружен");
+            var state=l.getBlockState(p);
+            if (!TradePost.matches(l,p,entry.getValue(),state)
+                    || !(l.getBlockEntity(p) instanceof ChestBlockEntity chest) || !unassigned(l,chest,false))
+                throw new IllegalArgumentException("Сначала проверьте сундук · "+p.toShortString());
+            slots.add(new Slot(p,state,new WeakReference<>(chest),LandSurvey.get(l).at(p)));
+        }
+        var request=new Confirmation(UUID.randomUUID(),actor.getUUID(),c.town().id(),book.immutable(),yard.layout(),
+                l.getServer().getTickCount(),new WeakReference<>(c.core()),new WeakReference<>(menu),List.copyOf(slots));
+        pending.put(actor,request);
+        out.putLongArray("Gallery",slots.stream().mapToLong(s->s.pos.asLong()).toArray());
+        out.putUUID("GalleryToken",request.token);
     }
 
     // Let the owner repair the exact original slot, without allowing a new warehouse
@@ -191,8 +254,17 @@ public final class YardLand {
     }
 
     /** Internal progression boundary. No command or client can provide the readiness result. */
-    static UUID approve(ServerPlayer actor,BlockPos book,BooleanSupplier ready) {
-        access(actor,book);
+    static UUID approve(ServerPlayer actor,BlockPos book,UUID token,BooleanSupplier ready) {
+        // Consume before all checks. Even a failed acceptance needs a fresh review.
+        var request=consume(actor);
+        var initial=access(actor,book);
+        var existing=registered(initial.level(),book);
+        if (existing!=null) {
+            require(LandBook.NONE.equals(token),"Двор уже принят. Подтверждение использовано");
+            return existing;
+        }
+        require(request!=null && request.token.equals(token) && request.current(initial,book),
+                "Сначала проверьте восемь сундуков галереи и подтвердите приёмку");
         require(ready.getAsBoolean(),"Не выполнены условия развития поселения");
         var c=access(actor,book);
         var found=new LinkedHashMap<BlockPos,Finding>();
@@ -201,7 +273,8 @@ public final class YardLand {
         var actual=YardInspection.inspect(actor,book);
         if (!actual.valid()) throw new IllegalArgumentException(actual.defects().isEmpty()
                 ?"Сначала завершите двор II":actual.defects().getFirst().message()+" · "+actual.defects().getFirst().pos().toShortString());
-        if (report.parcel()!=null) return report.parcel();
+        require(report.parcel()==null && request.current(c,book),"Двор изменился. Повторите проверку");
+        request.verify(c.level(),found);
         var permit=new Permit(c.town().id(),actor.getUUID(),actual.layout(),found);
         return LandSurvey.get(c.level()).handoverYard(permit,Territory.get(c.level()));
     }
