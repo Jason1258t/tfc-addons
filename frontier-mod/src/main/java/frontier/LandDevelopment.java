@@ -104,6 +104,7 @@ public final class LandDevelopment {
         var hi=max(a,b);
         int extra=land.previewExpand(town.id(),lo,hi,limit(c))-land.area(town.id());
         require(!land.holds(town.id()) && !pending(c.level(),worker),"Сначала завершите предыдущий выезд");
+        require(!MunicipalLunch.pending(c.level(),worker),"Сначала завершите обед и верните миску");
         var v=artisan(c,worker);
         require(town.treasury()!=null,"Нет казны");
         var j=new SurveyOrder(id,town.id(),town.owner(),worker,v.id(),BlockPos.of(town.treasury()),BlockPos.of(v.work()),lo,hi,extra);
