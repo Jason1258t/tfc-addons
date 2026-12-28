@@ -6,9 +6,9 @@ import java.util.function.BiPredicate;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -58,8 +58,10 @@ final class KitchenVessel {
         // TFC copies the requested portion, removes PRESERVED and converts age at the actual extraction tick.
         var one=inv.extractItem(selected,1,false);
         var left=inv.getStackInSlot(selected);
+        // ItemStack.isSameItemSameComponents tolerates different dates inside TFC's stacking window.
         if (one.getCount()!=1 || !KitchenTfc.is(one,id) || api.preserved(one)
-                || left.getCount()!=count-1 || (!left.isEmpty() && !ItemStack.isSameItemSameComponents(before,left)))
+                || left.getCount()!=count-1 || (!left.isEmpty() && (!left.is(before.getItem())
+                || !before.getComponents().equals(left.getComponents()))))
             throw new IllegalStateException("Состав сосуда TFC изменился при выдаче");
         if (!KitchenTfc.fresh(one) || !valid.test(one,id)) return ItemStack.EMPTY;
         // Include prototype defaults: taking the last item can drop the entire vessel patch.
