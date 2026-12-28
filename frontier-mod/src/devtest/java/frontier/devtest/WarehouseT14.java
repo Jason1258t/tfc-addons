@@ -77,7 +77,7 @@ public final class WarehouseT14 {
     }
 
     private static CompoundTag delivery(String phase,int count,long permit) throws Exception {
-        var action=LandBook.Action.valueOf(count==0?"DELIVERY_LIST":"DELIVERY_SEND");
+        var action=count==0?DELIVERY_LIST:DELIVERY_SEND;
         return row(page(action,SECOND,count,permit),phase);
     }
 

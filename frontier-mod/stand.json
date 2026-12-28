@@ -76,14 +76,17 @@
     "frontier-t13": {
       "steps": [
         {"name":"visit","kind":"server","levelType":"minecraft:flat","save":true,
-         "cmd":["frontier-t12-test start","sleep 75","frontier-t12-test report"],
-         "expect":["FRONTIER T12 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+         "cmd":["frontier-f15-test audit","frontier-t12-test start","sleep 75","frontier-t12-test report"],
+         "expect":["FRONTIER T12 PASS","FRONTIER F15 AUDIT"],"failOn":["ASSERTFAIL","FRONTIER F15 ERROR"],"timeout":1800},
         {"name":"send","kind":"server","world":"visit","save":true,
          "cmd":["frontier-t13-test send","sleep 85","frontier-t13-test report"],
          "expect":["FRONTIER T13 PASS first=4 private=3 source=2 replay=blocked busy=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"resume","kind":"server","world":"send","save":true,
          "cmd":["frontier-t13-test resume","sleep 20","frontier-t13-test report"],
-         "expect":["FRONTIER T13 RESUMED disconnected=both source=2 first=4 second=3"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T13 RESUMED disconnected=both source=2 first=4 second=3"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"keeper","kind":"server","world":"visit","save":true,
+         "cmd":["frontier-t14-test start","sleep 85","frontier-t14-test report"],
+         "expect":["FRONTIER T14 PASS source=2 receiver=4 invite=blocked hire=blocked capture=blocked break=both"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-k15-choice": {
