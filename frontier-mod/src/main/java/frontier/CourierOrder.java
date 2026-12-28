@@ -169,7 +169,11 @@ final class CourierOrder {
         }
         var actual = unpack(cart.getItem(0), lookup);
         if (actual.isEmpty()) {
-            reason = "Состав партии или пломба изменены. Требуется сверка груза";
+            boolean legacy = packedDate < 0 && CourierFood.date(reserved) >= 0 && !cart.getItem(0).isEmpty()
+                    && CourierFood.sameAfterDecay(reserved, cart.getItem(0).save(lookup))
+                    && CourierFood.inspect(cart.getItem(0), CourierFood.date(reserved)) == CourierFood.State.SPOILED;
+            reason = legacy ? "Партия испортилась до сверки. Груз прежнего рейса без пломбы требует ручной проверки"
+                    : "Состав партии или пломба изменены. Требуется сверка груза";
             return false;
         }
         if (!edible(actual)) return false;
@@ -181,7 +185,7 @@ final class CourierOrder {
         }
         boolean back = phase == Phase.RETURNING;
         if (space(back ? source.items : receiver.items, back, actual, lookup) >= 0) return true;
-        reason = back ? "Нет места для возврата в слот 0" : "Нет места для всей партии";
+        reason = back ? "Нет места для возврата. Освободите слот 0" : "Нет места для всей партии";
         return false;
     }
 
@@ -244,7 +248,7 @@ final class CourierOrder {
             if (!edible(cargo)) return false;
             boolean back = phase == Phase.RETURNING;
             if (space(back ? source.items : receiver.items, back, lookup) >= 0) return true;
-            reason = back ? "Нет места для возврата в слот 0" : "Нет места для всей партии";
+            reason = back ? "Нет места для возврата. Освободите слот 0" : "Нет места для всей партии";
         }
         return false;
     }
@@ -275,7 +279,7 @@ final class CourierOrder {
             var dest = back ? source : receiver;
             int slot = space(dest.items, back, lookup);
             if (slot < 0) {
-                reason = back ? "Нет места для возврата в слот 0" : "Нет места для всей партии";
+                reason = back ? "Нет места для возврата. Освободите слот 0" : "Нет места для всей партии";
                 return;
             }
             int total = dest.items.getItem(slot).getCount() + count;
@@ -303,6 +307,9 @@ final class CourierOrder {
 
     static int space(Container dest, boolean back, ItemStack cargo, HolderLookup.Provider lookup) {
         int count = cargo.getCount();
+        // Two rotten stacks both carry -4. Merging them would lose the boundary of the returned lot.
+        if (back && !dest.getItem(0).isEmpty() && CourierFood.date(cargo.saveOptional(lookup)) == CourierFood.ROTTEN)
+            return -1;
         for (int i = 0; i < (back ? 1 : dest.getContainerSize()); i++) {
             var stack = dest.getItem(i);
             if (stack.getCount() + count > dest.getMaxStackSize(cargo)
