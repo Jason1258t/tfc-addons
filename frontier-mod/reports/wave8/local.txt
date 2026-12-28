@@ -1,0 +1,34 @@
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 8s
+26f910afe6788bba958d65ccd3d9f3d34e3da6460f01222e2d43a10114739d07  build/libs/frontier-0.1.0-beta.1-devtest.jar
+91c3bfedf4d793c1a6caa3a951c0c4d9f47d48335a6f578854cd11c43667711e  build/libs/frontier-0.1.0-beta.1.jar
+FRONTIER T1 OFFLINE PASS assertions=518 randomUnions=400 corrupt=8
+PASS JVM1: active plot exclusive, idempotent permission, GROW saved
+PASS JVM2: restart, owner, stale chest, wall and distance gates, DONE replay, retired UUID, HELD components, corrupt input quarantined
+PASS inventory: atomic refusal, market 1+7, occupied slots, components, no phantom goods
+PASS TFC climate: ClimateRange[minHydration=10, maxHydration=65, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] / ClimateRange[minHydration=15, maxHydration=85, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] + stock, seeds, maturity
+PASS limits, rectangle, duplicate UUID, secondary plot exclusivity, 8 x 16 complete
+PASS JVM1 dry and seedless yield, single route, cargo, holds, crop mix, stale receipt, cycles 2+1 saved
+PASS JVM2 chest and ledger, independent beds, replay, 4/4, released plots, retired UUID and F3 handoff
+PASS 8 malformed plan snapshots quarantined and retained, two simultaneous loads rejected
+PASS JVM1 allowed width, overlapping lanes, direction and length, mask, inventory conservation, two strips saved
+PASS JVM2 order identities, two in-progress lanes, eight changed records quarantined without rewriting
+PASS marker via component codec without NeoForgeData, foreign data retained, rewrite denied
+PASS JVM1 all 22 strips, marker, replay, skipped and mixed 36-bed pickup saved
+PASS JVM2 pending pickup restored, no replant, skipped counted separately, 10 malformed plans isolated
+PASS JVM1 altered portion, no money, no change, full bag, 8 minus 2, named dish and chest NBT
+PASS JVM2 foreign and repeat, no bowl before eating, no phantom bowl, two returned, revenue 12 + initial 2
+PASS stale chunk with fresh UUID, pending transfer and missing stamp denied
+PASS K3 C4 import, refusal, wage credit, once-only debit, K2 till, NBT reload, dish, bowl, next wage, retirement
+BUILD SUCCESSFUL in 32s

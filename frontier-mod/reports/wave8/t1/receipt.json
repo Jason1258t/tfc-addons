@@ -1,0 +1,63 @@
+{
+  "ok": true,
+  "chain": "frontier-t1",
+  "main": {
+    "file": "frontier-0.1.0-beta.1-80f26c2e.jar",
+    "sha256": "80f26c2e0c47121bae8c04166785e5819e9a56a6ccb526d96cb5c088854c9b1c"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-d9a931d7.jar",
+    "sha256": "d9a931d79e5968d450ccec1afb5fa9b29ff8422a98744ec631038d0685c708dd"
+  },
+  "git": {
+    "commit": "720a897a2cb7c822b0b5ea5554780f90d8917d21",
+    "dirty": 0
+  },
+  "judgedAt": "2026-12-28T15:41:33.869Z",
+  "steps": [
+    {
+      "step": "seed",
+      "kind": "server",
+      "job": "20261228-152104-c53b",
+      "checks": [
+        "✓ SHA256 frontier-0.1.0-beta.1-80f26c2e.jar на стенде совпал",
+        "✓ SHA256 frontier-0.1.0-beta.1-devtest-d9a931d7.jar на стенде совпал",
+        "✓ прогон кончился штатно (done)",
+        "✓ сервер загрузился",
+        "✓ нет краш-отчёта",
+        "✓ сценарий RCON: пройден",
+        "✓ полный протокол RCON вернулся (rcon.txt, 397 симв.)",
+        "✓ в ответах RCON есть /FRONTIER T1 SEED PASS/",
+        "✓ в ответах RCON есть /corrected=MILL/",
+        "✓ в ответах RCON есть /protected=3 review=2/",
+        "✓ неожиданных строк отказа в журнале: 0",
+        "✓ стенд сохранил мир, он вернулся (world/level.dat)"
+      ],
+      "ok": true,
+      "fails": [],
+      "worldJob": null
+    },
+    {
+      "step": "resume",
+      "kind": "server",
+      "job": "20261228-152109-b232",
+      "checks": [
+        "✓ SHA256 frontier-0.1.0-beta.1-80f26c2e.jar на стенде совпал",
+        "✓ SHA256 frontier-0.1.0-beta.1-devtest-d9a931d7.jar на стенде совпал",
+        "✓ прогон кончился штатно (done)",
+        "✓ сервер загрузился",
+        "✓ нет краш-отчёта",
+        "✓ сервер запущен на мире шага seed (20261228-152104-c53b)",
+        "✓ сценарий RCON: пройден",
+        "✓ полный протокол RCON вернулся (rcon.txt, 450 симв.)",
+        "✓ в ответах RCON есть /FRONTIER T1 RESUME PASS/",
+        "✓ в ответах RCON есть /goods=7 title=unchanged/",
+        "✓ в ответах RCON есть /protected=3 review=2/",
+        "✓ неожиданных строк отказа в журнале: 0"
+      ],
+      "ok": true,
+      "fails": [],
+      "worldJob": "20261228-152104-c53b"
+    }
+  ]
+}
