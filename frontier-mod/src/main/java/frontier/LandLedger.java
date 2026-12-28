@@ -130,6 +130,7 @@ final class LandLedger {
         return switch (q.action()) {
             case KITCHENS,REMOVE_COUNTER,MARK_COUNTER -> throw new IllegalStateException("Откройте раздел кухни");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
+            case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);
             case READ -> "";
             case INSPECT -> {
                 require(land.inside(c.town().id(),a),"Точка за границей");
@@ -156,6 +157,7 @@ final class LandLedger {
                         var bins=certificate.bins();
                         out.putUUID("Inspector",certificate.inspector());
                         out.putLongArray("Bins",bins.stream().mapToLong(BlockPos::asLong).toArray());
+                        WarehouseSupply.review(c,p,certificate,out);
                         yield "Навес принят · сундуки "+bins.getFirst().toShortString()+" и "+bins.getLast().toShortString();
                     }
                     out.putBoolean("Field",p.kind()==Territory.Kind.FIELD);

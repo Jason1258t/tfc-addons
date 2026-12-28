@@ -48,6 +48,11 @@ public final class CourierJob extends SettlementData {
         return job.quarantined() || job.open.containsKey(worker);
     }
 
+    boolean occupied(BlockPos pos) {
+        available();
+        return open.values().stream().anyMatch(o->o.b.source().equals(pos) || o.b.receiver().equals(pos));
+    }
+
     public static View assign(ServerPlayer actor, BlockPos core, UUID order, UUID worker, BlockPos receiver, int count) {
         var level = actor.serverLevel();
         var job = book(level);
@@ -58,8 +63,15 @@ public final class CourierJob extends SettlementData {
         try {
             var a = CourierAccess.resolve(level, actor, core, worker, receiver);
             if (a == null) throw new IllegalArgumentException("Проверьте наём, владельца, доступ и адреса складов");
+            boolean canopy=WarehouseSupply.at(level,receiver)!=null;
+            if (canopy) {
+                var stack=a.source().getItem(0);
+                if (stack.isEmpty() || count<1 || count>stack.getCount()
+                        || CourierOrder.space(a.receiver(),false,stack.copyWithCount(count),job.lookup)<0)
+                    throw new IllegalArgumentException("Для партии нет подходящей ячейки в сундуке TFC");
+            }
             var result=job.reserve(order, a.binding(), count, new Port(a.source()), new Port(a.receiver()));
-            TerritoryGuard.storage(actor,a.binding().town(),receiver,true);
+            if (!canopy) TerritoryGuard.storage(actor,a.binding().town(),receiver,true);
             return result;
         } finally {
             job.busy = false;

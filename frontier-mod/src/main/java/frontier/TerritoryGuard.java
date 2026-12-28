@@ -42,6 +42,9 @@ public final class TerritoryGuard {
         var town=SettlementRoster.get(l).town(existing.town());
         if (town==null || !town.owner().equals(existing.owner())) return false;
         var state=l.getBlockState(pos);
+        var cert=Territory.get(l).certificate(existing.id());
+        if (cert!=null && cert.bins().contains(pos)
+                && LandReview.warehouseAt(town,pos,WarehouseSupply.block(cert))) return true;
         if (state.is(Blocks.CHEST) && LandReview.warehouseAt(town,pos,"minecraft:chest")
                 || state.is(Blocks.BARREL) && LandReview.warehouseAt(town,pos,"minecraft:barrel")) return true;
         if (!(l.getBlockEntity(pos) instanceof ChestBlockEntity chest)) return false;
@@ -106,6 +109,10 @@ public final class TerritoryGuard {
     }
 
     static void workplace(SettlementService.Context c,BlockPos pos) {
+        if (WarehouseSupply.at(c.level(),pos)!=null) {
+            WarehouseSupply.connected(c.actor(),c.town().id(),pos);
+            return;
+        }
         if (barrel(c.actor(),c.town(),pos)) site(c.actor(),c.town().id(),pos,false);
         else storage(c.actor(),c.town().id(),pos,false);
     }
@@ -129,8 +136,12 @@ public final class TerritoryGuard {
 
     static boolean stores(ServerPlayer actor,CourierAccess.Binding b,boolean apply) {
         try {
-            storage(actor,b.town(),b.source(),false);
-            storage(actor,b.town(),b.receiver(),apply);
+            for (var pos:List.of(b.source(),b.receiver())) {
+                if (WarehouseSupply.at(actor.serverLevel(),pos)!=null) {
+                    if (b.form()!=SettlementResidency.Form.MUNICIPAL) return false;
+                    WarehouseSupply.connected(actor,b.town(),pos);
+                } else storage(actor,b.town(),pos,apply && pos.equals(b.receiver()));
+            }
             return true;
         } catch (IllegalStateException|IllegalArgumentException denied) { return false; }
     }

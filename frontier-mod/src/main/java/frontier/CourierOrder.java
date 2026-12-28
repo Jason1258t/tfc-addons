@@ -242,6 +242,11 @@ final class CourierOrder {
         if (phase == Phase.RESERVED) {
             var offered = source.items.getItem(0);
             if (!offered.isEmpty() && !edible(offered)) return false;
+            if (receiver.data.contains(WarehouseSupply.KEY) && enough(offered,lookup)
+                    && space(receiver.items,false,offered.copyWithCount(count),lookup)<0) {
+                reason="Нет места для партии в сундуке TFC";
+                return false;
+            }
             if (enough(offered, lookup)) return true;
             reason = "Не хватает товара или изменились компоненты";
         } else {
