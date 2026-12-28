@@ -69,22 +69,24 @@ public final class YardGrowth {
 
     private record Issue(BlockPos pos,String message,UUID owner) {}
 
-    public static UUID approve(net.minecraft.server.level.ServerPlayer player,BlockPos book) {
-        var c=LandFoundation.context(player,book);
-        require(c.roster().town(book.asLong())==c.town() && SettlementService.hiringOpen(c.core()),
-                "Нужен действующий пост и земли поселения");
-        return YardLand.approve(player,book,()->conditions(c).ready()
-                && SettlementService.checkEvidence(c.level(),c.town(),false));
+    public static UUID approve(net.minecraft.server.level.ServerPlayer player,BlockPos book,UUID token) {
+        return YardLand.approve(player,book,token,()->{
+            var c=LandFoundation.context(player,book);
+            return c.roster().town(book.asLong())==c.town() && SettlementService.hiringOpen(c.core())
+                    && conditions(c).ready() && SettlementService.checkEvidence(c.level(),c.town(),false);
+        });
     }
 
     static String page(Context c,LandBook.Request q,CompoundTag out) {
         var book=BlockPos.of(c.town().core());
+        if (q.action()==LandBook.Action.YARD) YardLand.discard(c.actor());
         require(c.roster().town(c.town().core())==c.town() && c.core().postLayout()!=null,
                 "Нужны пост I и утверждённые земли");
         if (q.action()==LandBook.Action.UPGRADE) {
-            approve(c.actor(),book);
+            approve(c.actor(),book,q.id());
             return "Двор II зарегистрирован. Проверьте доступную площадь";
         }
+        require(q.action()==LandBook.Action.YARD,"Неизвестный шаг приёмки");
         var yard=YardInspection.inspect(c.actor(),book);
         var land=YardLand.preview(c.actor(),book);
         boolean accepted=land.parcel()!=null;
@@ -92,6 +94,9 @@ public final class YardGrowth {
         if (!accepted) for (var why:conditions(c).missing()) issues.add(new Issue(null,why,null));
         for (var row:land.conflicts()) issues.add(new Issue(row.pos(),row.use(),row.owner()));
         for (var row:yard.defects()) issues.add(new Issue(row.pos(),row.message(),null));
+        if (!accepted && issues.isEmpty() && (!SettlementService.hiringOpen(c.core())
+                || !SettlementService.checkEvidence(c.level(),c.town(),false)))
+            issues.add(new Issue(null,"Проверьте пост и учёт выплат из казны",null));
         var columns=new LinkedHashSet<Long>();
         for (var p:YardInspection.extension(yard.layout())) columns.add(p.atY(0).asLong());
         out.putLongArray("Footprint",columns.stream().mapToLong(Long::longValue).toArray());
@@ -103,7 +108,9 @@ public final class YardGrowth {
         out.putInt("Built",yard.matched());
         if (issues.isEmpty()) {
             require(yard.valid() && land.clear(),"Проверка двора не завершена");
-            return accepted?"Двор II действует":"Все условия выполнены. Подтвердите расширение";
+            if (accepted) return "Двор II действует";
+            YardLand.offer(c.actor(),book,land,yard,out);
+            return "Проверьте восемь сундуков перед приёмкой двора";
         }
         var index=Math.floorMod(q.revision(),issues.size());
         var issue=issues.get(index);

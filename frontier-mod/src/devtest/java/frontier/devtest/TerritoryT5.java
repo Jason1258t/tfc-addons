@@ -2,6 +2,8 @@ package frontier.devtest;
 
 import com.mojang.authlib.GameProfile;
 import frontier.FactoriaCoreBlockEntity;
+import frontier.FactoriaCoreMenu;
+import frontier.LandBook;
 import frontier.LandSurvey;
 import frontier.MarketZone;
 import frontier.SettlementRoster;
@@ -65,11 +67,27 @@ public final class TerritoryT5 {
         if (!good) throw new AssertionError(message);
     }
 
-    private static UUID fixtureApproval(ServerPlayer actor,boolean ready) {
+    // No economy in this fixture. GrowthD4 exercises the real YARD and UPGRADE path.
+    private static UUID ticket(ServerPlayer actor) throws ReflectiveOperationException {
+        var method=YardLand.class.getDeclaredMethod("offer",ServerPlayer.class,BlockPos.class,
+                YardLand.Report.class,YardInspection.Report.class,CompoundTag.class);
+        method.setAccessible(true);
+        var out=new CompoundTag();
+        method.invoke(null,actor,BOOK,YardLand.preview(actor,BOOK),YardInspection.inspect(actor,BOOK),out);
+        var layout=((FactoriaCoreBlockEntity)actor.serverLevel().getBlockEntity(BOOK)).postLayout();
+        var positions=out.getLongArray("Gallery");
+        require(positions.length==8 && positions[0]==layout.at(6,1,10).asLong()
+                && positions[1]==layout.at(10,1,10).asLong(),"intake and shipping");
+        for (int i=0;i<6;i++) require(positions[i+2]==layout.at(2*i+1,1,13).asLong(),"bin "+i);
+        require(YardLand.registered(actor.serverLevel(),BOOK)==null && out.hasUUID("GalleryToken"),"preview mutated title");
+        return out.getUUID("GalleryToken");
+    }
+
+    private static UUID fixtureApproval(ServerPlayer actor,UUID token,boolean ready) {
         try {
-            var method=YardLand.class.getDeclaredMethod("approve",ServerPlayer.class,BlockPos.class,BooleanSupplier.class);
+            var method=YardLand.class.getDeclaredMethod("approve",ServerPlayer.class,BlockPos.class,UUID.class,BooleanSupplier.class);
             method.setAccessible(true);
-            return (UUID)method.invoke(null,actor,BOOK,(BooleanSupplier)()->ready);
+            return (UUID)method.invoke(null,actor,BOOK,token,(BooleanSupplier)()->ready);
         } catch (InvocationTargetException wrapped) {
             if (wrapped.getCause() instanceof RuntimeException reject) throw reject;
             throw new AssertionError(wrapped.getCause());
@@ -135,54 +153,85 @@ public final class TerritoryT5 {
         require(old!=null && original!=null && YardInspection.inspect(actor,BOOK).valid(),"prebuilt survey");
         var initial=YardLand.preview(actor,BOOK);
         require(initial.clear() && initial.cells()==1521 && initial.parcel()==null,initial.summary());
-        deny("readiness fixture false",()->fixtureApproval(actor,false));
-        deny("foreign owner",()->fixtureApproval(other,true));
+        deny("missing consent",()->fixtureApproval(actor,LandBook.NONE,true));
+        actor.containerMenu=new FactoriaCoreMenu(12,actor.getInventory(),BOOK);
+        var earlier=ticket(actor);
+        actor.containerMenu=new FactoriaCoreMenu(12,actor.getInventory(),BOOK);
+        deny("reopened book with same menu ID",()->fixtureApproval(actor,earlier,true));
+        var unready=ticket(actor);
+        deny("readiness fixture false",()->fixtureApproval(actor,unready,false));
+        deny("retry without review",()->fixtureApproval(actor,unready,true));
+        var oldToken=ticket(actor);
+        var renewed=ticket(actor);
+        require(!renewed.equals(oldToken),"reused token");
+        deny("superseded review",()->fixtureApproval(actor,oldToken,true));
+        var foreign=ticket(actor);
+        deny("foreign owner",()->fixtureApproval(other,foreign,true));
 
+        var beforeStock=ticket(actor);
         chest.setItem(0,new ItemStack(Items.STICK,7));
-        deny("stock before transfer",()->fixtureApproval(actor,true));
+        deny("stock before transfer",()->fixtureApproval(actor,beforeStock,true));
         require(chest.countItem(Items.STICK)==7,"content changed");
         chest.setItem(0,ItemStack.EMPTY);
+        deny("reuse after emptying",()->fixtureApproval(actor,beforeStock,true));
+        var beforeTitle=ticket(actor);
         var title=new CompoundTag();
         title.putUUID("Owner",GUEST);
         chest.getPersistentData().put("FrontierPrivate",title);
-        deny("private",()->fixtureApproval(actor,true));
+        deny("private",()->fixtureApproval(actor,beforeTitle,true));
         require(chest.getPersistentData().getCompound("FrontierPrivate").equals(title),"lost private data");
         chest.getPersistentData().remove("FrontierPrivate");
 
+        var beforeSwap=ticket(actor);
+        var bin=layout.at(11,1,13);
+        var prior=l.getBlockEntity(bin);
+        var same=l.getBlockState(bin);
+        l.setBlock(bin,Blocks.AIR.defaultBlockState(),FLAGS);
+        l.setBlock(bin,same,FLAGS);
+        require(l.getBlockEntity(bin)!=prior && YardInspection.inspect(actor,BOOK).valid(),"identical replacement");
+        deny("identical empty replacement",()->fixtureApproval(actor,beforeSwap,true));
+        var beforeExtra=ticket(actor);
         var extra=layout.at(3,1,8);
         l.setBlock(extra,Blocks.BARREL.defaultBlockState(),FLAGS);
-        deny("extra container",()->fixtureApproval(actor,true));
+        deny("extra container",()->fixtureApproval(actor,beforeExtra,true));
         l.setBlock(extra,Blocks.AIR.defaultBlockState(),FLAGS);
         var ceiling=layout.at(14,10,8);
+        var beforeReservation=ticket(actor);
         var reservation=land.reserve(context.town().id(),OWNER,Territory.Kind.STORAGE,List.of(ceiling));
-        deny("reserved height",()->fixtureApproval(actor,true));
+        deny("reserved height",()->fixtureApproval(actor,beforeReservation,true));
         var cancel=Territory.class.getDeclaredMethod("cancelUnstarted",UUID.class,UUID.class);
         cancel.setAccessible(true);
         cancel.invoke(land,reservation,OWNER);
+        var beforeCeiling=ticket(actor);
         l.setBlock(ceiling,Blocks.STONE.defaultBlockState(),FLAGS);
-        deny("obstructed entrance",()->fixtureApproval(actor,true));
+        deny("obstructed entrance",()->fixtureApproval(actor,beforeCeiling,true));
         l.setBlock(ceiling,Blocks.AIR.defaultBlockState(),FLAGS);
+        var beforeDamage=ticket(actor);
         var oldBase=l.getBlockState(ORIGIN);
         l.setBlock(ORIGIN,Blocks.AIR.defaultBlockState(),FLAGS);
-        deny("damaged I",()->fixtureApproval(actor,true));
+        deny("damaged I",()->fixtureApproval(actor,beforeDamage,true));
         l.setBlock(ORIGIN,oldBase,FLAGS);
+        var beforeMarket=ticket(actor);
         core.setMarketZone(MarketZone.fromCorners(layout.at(7,0,0),layout.at(10,0,3),BOOK));
-        deny("market",()->fixtureApproval(actor,true));
+        deny("market",()->fixtureApproval(actor,beforeMarket,true));
         core.setMarketZone(market);
         require(YardLand.registered(l,BOOK)==null && old.equals(survey.at(intake)),"rejection changed title");
 
         var before=core.saveCustomOnly(l.registryAccess());
-        var id=fixtureApproval(actor,true);
+        var confirmed=ticket(actor);
+        var id=fixtureApproval(actor,confirmed,true);
         require(id.equals(YardLand.registered(l,BOOK)) && land.parcel(id).cells().size()==1521
                 && land.parcel(id).kind()==Territory.Kind.BUILDING && survey.at(intake)==null
                 && original.equals(survey.at(layout.stock())),"bad handover");
         chest.setItem(0,new ItemStack(Items.STICK,7));
         chest.setChanged();
-        require(id.equals(fixtureApproval(actor,true)) && chest.countItem(Items.STICK)==7,"replay");
+        deny("replay",()->fixtureApproval(actor,confirmed,true));
+        actor.containerMenu=actor.inventoryMenu;
+        require(id.equals(fixtureApproval(actor,LandBook.NONE,false)) && chest.countItem(Items.STICK)==7,"existing title");
         require(kept.size()==170 && core.isActivePost() && l.getBlockEntity(BOOK)==core
                 && before.equals(core.saveCustomOnly(l.registryAccess())) && stock.countItem(Items.STICK)==3,"shop changed");
         kept.forEach((p,state)->require(l.getBlockState(p)==state && land.at(p)==null,"changed I "+p));
-        result="FRONTIER T5 SEED PASS readiness=fixture retained=170 cells=1521 stock=3 intake=7 id="+id;
+        result="FRONTIER T5 SEED PASS readiness=fixture retained=170 cells=1521 stock=3 intake=7 gallery=8 replay=blocked id="+id;
     }
 
     private static void resume(ServerLevel l) {
@@ -194,7 +243,7 @@ public final class TerritoryT5 {
         var actor=owner(l);
         var report=YardLand.preview(actor,BOOK);
         require(report.clear() && id.equals(report.parcel()),report.summary());
-        require(id.equals(fixtureApproval(actor,true)) && land.at(layout.at(14,10,8)).id().equals(id)
+        require(id.equals(fixtureApproval(actor,LandBook.NONE,false)) && land.at(layout.at(14,10,8)).id().equals(id)
                 && land.at(BOOK)==null && land.parcel(id).cells().size()==1521,"lost yard");
         require(((ChestBlockEntity)l.getBlockEntity(layout.at(6,1,10))).countItem(Items.STICK)==7
                 && ((ChestBlockEntity)l.getBlockEntity(layout.stock())).countItem(Items.STICK)==3,"inventory changed");
