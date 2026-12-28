@@ -744,13 +744,14 @@ public final class KitchenJob extends SettlementData {
         var missing=new ArrayList<String>();
         var inputs=KitchenTfc.INPUTS.subList(refill ? 4 : 0,4+count);
         for (String id:inputs) {
-            int i=0;
-            while (i<n && (!valid.test(image.get(i),id)
-                    || count==1 && id.equals(KitchenTfc.BOWL) && !KitchenTfc.plainBowl(image.get(i)))) i++;
             ItemStack item;
-            if (i<n) item=image.takeGoods(i,1);
-            else if (local && id.startsWith("tfc:food/")) item=KitchenVessel.take(image,n,id,valid);
-            else item=ItemStack.EMPTY;
+            if (local && id.startsWith("tfc:food/")) item=KitchenVessel.ingredient(image,n,id,valid);
+            else {
+                int i=0;
+                while (i<n && (!valid.test(image.get(i),id)
+                        || count==1 && id.equals(KitchenTfc.BOWL) && !KitchenTfc.plainBowl(image.get(i)))) i++;
+                item=i<n?image.takeGoods(i,1):ItemStack.EMPTY;
+            }
             if (item.getCount()!=1 || !valid.test(item,id)) missing.add(id);
             else result.add(item);
         }
