@@ -1,5 +1,6 @@
 package frontier;
 
+import java.lang.ref.WeakReference;
 import java.util.UUID;
 import frontier.CourierAccess.Binding;
 import frontier.CourierJob.Phase;
@@ -10,6 +11,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /** A reservation is a comparison key only. Only removeItem can create cargo. */
 final class CourierOrder {
@@ -27,6 +29,31 @@ final class CourierOrder {
             var n = data.getCompound(KEY);
             return n.hasUUID("Order") && id.equals(n.getUUID("Order")) && step.equals(n.getString("Step"));
         }
+    }
+
+    // A copied stamp cannot substitute for a different object within a still-loaded chunk.
+    private static final class Witness {
+        private WeakReference<LevelChunk> chunk;
+        private WeakReference<Container> chest;
+        boolean matches(Port port) {
+            if (!(port.items instanceof ChestBlockEntity be)) return false;
+            var pos = be.getBlockPos();
+            var level = be.getLevel();
+            LevelChunk current = null;
+            if (level instanceof net.minecraft.server.level.ServerLevel server) {
+                current = server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+                if (current == null) return false;
+            }
+            if (chunk != null && chunk.get() == current) return chest.get() == be;
+            chunk = new WeakReference<>(current);
+            chest = new WeakReference<>(be);
+            return true;
+        }
+    }
+
+    private final Witness from = new Witness(), to = new Witness();
+    boolean sameChests(Port source, Port receiver) {
+        return from.matches(source) && to.matches(receiver);
     }
 
     final UUID id;
@@ -73,7 +100,26 @@ final class CourierOrder {
     }
 
     boolean confirmed(Port source, Port receiver) {
-        return source.matches(id, phase == Phase.RESERVED ? "Reserved" : "Taken") && receiver.matches(id, "Open");
+        return source.matches(id, phase == Phase.RESERVED ? "Reserved" : "Taken") && receiver.matches(id, "Open")
+                && sameChests(source, receiver);
+    }
+
+    private boolean enough(ItemStack stack, HolderLookup.Provider lookup) {
+        return !stack.isEmpty() && stack.getCount() >= count && stack.getCount() <= stack.getMaxStackSize()
+                && reserved.equals(stack.copyWithCount(count).save(lookup));
+    }
+
+    // Keep an actionable reason visible until replenishment or a slot is actually available.
+    boolean ready(Port source, Port receiver, HolderLookup.Provider lookup) {
+        if (phase == Phase.RESERVED) {
+            if (enough(source.items.getItem(0), lookup)) return true;
+            reason = "Не хватает товара или изменились компоненты";
+        } else {
+            boolean back = phase == Phase.RETURNING;
+            if (space(back ? source.items : receiver.items, back, lookup) >= 0) return true;
+            reason = back ? "Нет места для возврата в слот 0" : "Нет места для всей партии";
+        }
+        return false;
     }
 
     /** At most one container mutation per visit. Never retry a write with an uncertain result. */
@@ -85,8 +131,7 @@ final class CourierOrder {
         }
         if (phase == Phase.RESERVED) {
             var stack = source.items.getItem(0);
-            if (stack.isEmpty() || stack.getCount() < count || stack.getCount() > stack.getMaxStackSize()
-                    || !reserved.equals(stack.copyWithCount(count).save(lookup))) {
+            if (!enough(stack, lookup)) {
                 reason = "Не хватает товара или изменились компоненты";
                 return;
             }
@@ -129,7 +174,7 @@ final class CourierOrder {
     private int space(Container dest, boolean back, HolderLookup.Provider lookup) {
         for (int i = 0; i < (back ? 1 : dest.getContainerSize()); i++) {
             var stack = dest.getItem(i);
-            if (stack.getCount() + count > Math.min(cargo.getMaxStackSize(), dest.getMaxStackSize())
+            if (stack.getCount() + count > dest.getMaxStackSize(cargo)
                     || !dest.canPlaceItem(i, cargo)) continue;
             if (stack.isEmpty() || ItemStack.isSameItemSameComponents(stack, cargo)
                     && stack.copyWithCount(count).save(lookup).equals(cargo.save(lookup))) return i;
@@ -157,6 +202,8 @@ final class CourierOrder {
     }
 
     static CourierOrder read(CompoundTag n, HolderLookup.Provider lookup) {
+        for (String key : new String[]{"Order","Town","Founder","Owner","Worker","Job"})
+            if (!n.hasUUID(key)) throw new IllegalArgumentException("missing courier UUID " + key);
         var b = new Binding(n.getUUID("Town"), n.getUUID("Founder"), BlockPos.of(n.getLong("Core")),
                 n.getUUID("Owner"), n.getUUID("Worker"), SettlementResidency.Form.valueOf(n.getString("Form")),
                 n.getUUID("Job"), BlockPos.of(n.getLong("Source")), BlockPos.of(n.getLong("Receiver")));

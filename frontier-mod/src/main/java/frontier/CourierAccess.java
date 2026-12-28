@@ -7,6 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -98,7 +100,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
             if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                     || level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null
                     || !level.mayInteract(actor, pos)) return null;
-        if (!unclaimed(level, positions)
+        if (!permitted(level, actor, positions)
                 || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
                 || !b.founder.equals(be.owner()) || !SettlementService.hiringOpen(be)) return null;
         var source = chest(level, actor, b.source);
@@ -121,7 +123,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
     }
 
     // Same pilot boundary as FreeFarmCounter. A claim, including the operator's, requires a separate grant.
-    private static boolean unclaimed(ServerLevel level, BlockPos[] positions) {
+    private static boolean permitted(ServerLevel level, ServerPlayer actor, BlockPos[] positions) {
         if (!ModList.get().isLoaded("ftbchunks")) return true;
         try {
             String prefix = "dev.ftb.mods.ftbchunks.api.";
@@ -130,9 +132,15 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
             if (!(boolean) type.getMethod("isManagerLoaded").invoke(api)) return false;
             Object manager = type.getMethod("getManager").invoke(api);
             var key = Class.forName("dev.ftb.mods.ftblibrary.math.ChunkDimPos");
-            var getter = Class.forName(prefix+"ClaimedChunkManager").getMethod("getChunk", key);
+            var managerType = Class.forName(prefix+"ClaimedChunkManager");
+            var getter = managerType.getMethod("getChunk", key);
+            var policy = Class.forName(prefix+"Protection");
+            var interact = policy.getField("INTERACT_BLOCK").get(null);
+            var denied = managerType.getMethod("shouldPreventInteraction", Entity.class, InteractionHand.class,
+                    BlockPos.class, policy, Entity.class);
             for (var pos : positions)
-                if (getter.invoke(manager, key.getConstructor(Level.class, BlockPos.class).newInstance(level,pos)) != null)
+                if (getter.invoke(manager, key.getConstructor(Level.class, BlockPos.class).newInstance(level,pos)) != null
+                        || (boolean) denied.invoke(manager, actor, InteractionHand.MAIN_HAND, pos, interact, null))
                     return false;
             return true;
         } catch (ReflectiveOperationException | LinkageError incompatible) {

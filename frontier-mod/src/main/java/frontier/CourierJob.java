@@ -135,6 +135,7 @@ public final class CourierJob extends SettlementData {
         reusable(source, b.owner(), b.source());
         reusable(receiver, b.owner(), b.receiver());
         var o = new CourierOrder(id, b, count);
+        if (!o.sameChests(source, receiver)) throw new IllegalStateException("Склад выгружен");
         o.reserve(source, lookup);
         index(o);
         setDirty();
@@ -179,6 +180,10 @@ public final class CourierJob extends SettlementData {
         if (!o.confirmed(source, receiver)) {
             o.walk.stop();
             o.reason = "Изменилась метка склада, нужна сверка";
+            return;
+        }
+        if (!o.ready(source, receiver, lookup)) {
+            o.walk.stop();
             return;
         }
         var target = o.target();
