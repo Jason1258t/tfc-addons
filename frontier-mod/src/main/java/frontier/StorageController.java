@@ -1,6 +1,7 @@
 package frontier;
 
 import java.lang.reflect.Field;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -24,7 +25,9 @@ public final class StorageController {
 
     private StorageController() {}
 
-    public record Root(BlockPos pos,String block,BlockEntity entity,String kind,int links) {}
+    public record Root(BlockPos pos,String block,BlockEntity entity,String kind,int links,Set<BlockPos> sections) {
+        public Root { sections=Set.copyOf(sections); }
+    }
 
     /** Saved FS address count or verified Create volume including the controller. Never stock. */
     public static int links(Root root) {
@@ -62,7 +65,7 @@ public final class StorageController {
 
     record Part(String id,BlockEntity entity) {
         BlockPos pos() { return entity.getBlockPos(); }
-        Root root(String kind,int count) { return new Root(pos().immutable(),id,entity,kind,count); }
+        Root root(String kind,int count) { return new Root(pos().immutable(),id,entity,kind,count,Set.of()); }
     }
 
     static Part loaded(ServerLevel level,BlockPos pos) {
@@ -145,7 +148,7 @@ public final class StorageController {
         var isController=type.getMethod("isController");
         var end=origin.offset((axis==Direction.Axis.X ? length : width)-1,
                 (axis==Direction.Axis.Y ? length : width)-1,(axis==Direction.Axis.Z ? length : width)-1);
-        boolean found=false;
+        var sections=new HashSet<BlockPos>();
         for (BlockPos pos:BlockPos.betweenClosed(origin,end)) {
             var section=loaded(level,pos);
             if (section==null || !section.id().equals(main.id())) return null;
@@ -155,8 +158,9 @@ public final class StorageController {
             if (be.getClass()!=type || pending.getBoolean(be) || !pos.equals(last.invoke(be))
                     || axisOf.invoke(be)!=axis || !origin.equals(controller.invoke(be))
                     || (boolean)isController.invoke(be)!=pos.equals(origin)) return null;
-            if (be==selected.entity()) found=true;
+            sections.add(pos.immutable());
         }
-        return found ? main.root(kind,width*width*length) : null;
+        if (!sections.contains(selected.pos()) || sections.size()!=width*width*length) return null;
+        return new Root(main.pos().immutable(),main.id(),root,kind,sections.size(),sections);
     }
 }
