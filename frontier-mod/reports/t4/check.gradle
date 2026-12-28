@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('t4/classes')
+        tasks.register('compileWarehouseChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/t4/WarehouseChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        def state = layout.buildDirectory.file('t4/' + UUID.randomUUID() + '.nbt').get().asFile
+        ['warehouseSave','warehouseChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileWarehouseChecks')
+                if (name == 'warehouseChecks') dependsOn tasks.named('warehouseSave')
+                maxHeapSize = "384m"
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.WarehouseChecks'
+                args(name, state.absolutePath)
+            }
+        }
+    }
+}
