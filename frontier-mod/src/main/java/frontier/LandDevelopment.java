@@ -93,11 +93,17 @@ public final class LandDevelopment {
         }
         require(CourierAccess.permitted(l,c.actor(),chunks.toArray(BlockPos[]::new)),"Проверьте приваты участка");
     }
+    private static BlockPos min(BlockPos a,BlockPos b) {
+        return new BlockPos(Math.min(a.getX(),b.getX()),Math.min(a.getY(),b.getY()),Math.min(a.getZ(),b.getZ()));
+    }
+    private static BlockPos max(BlockPos a,BlockPos b) {
+        return new BlockPos(Math.max(a.getX(),b.getX()),Math.max(a.getY(),b.getY()),Math.max(a.getZ(),b.getZ()));
+    }
     private static SurveyOrder draft(Context c,UUID id,UUID worker,BlockPos a,BlockPos b) {
         var land=access(c);
         var town=c.town();
-        var lo=new BlockPos(Math.min(a.getX(),b.getX()),Math.min(a.getY(),b.getY()),Math.min(a.getZ(),b.getZ()));
-        var hi=new BlockPos(Math.max(a.getX(),b.getX()),Math.max(a.getY(),b.getY()),Math.max(a.getZ(),b.getZ()));
+        var lo=min(a,b);
+        var hi=max(a,b);
         int extra=land.previewExpand(town.id(),lo,hi,limit(c))-land.area(town.id());
         require(!land.holds(town.id()) && !pending(c.level(),worker),"Сначала завершите предыдущий выезд");
         var v=artisan(c,worker);
@@ -118,8 +124,8 @@ public final class LandDevelopment {
         Objects.requireNonNull(id);
         if (access(c).survey(id)!=null) {
             var j=owned(c,id);
-            require(j.worker.equals(worker) && (j.low.equals(low) && j.high.equals(high)
-                    || j.low.equals(high) && j.high.equals(low)),"Номер выезда уже использован");
+            require(j.worker.equals(worker) && j.low.equals(min(low,high)) && j.high.equals(max(low,high)),
+                    "Номер выезда уже использован");
             return view(j);
         }
         var j=draft(c,id,worker,low,high);
@@ -227,6 +233,7 @@ public final class LandDevelopment {
         stop(level,c.town(),j);
         if (!j.kit) {
             SurveyFunds.collect(c,j);
+            j.phase=Phase.WALKING;
             j.status="Рейка и бумага получены";
         } else if (returning) {
             SurveyFunds.deposit(c,j);
@@ -234,6 +241,7 @@ public final class LandDevelopment {
             j.status=j.live()?"Нужно утверждение границы":"Инструмент возвращён";
         } else {
             site(c,j);
+            SurveyFunds.verifyKit(c,j);
             j.phase=Phase.WALKING;
             j.mark();
         }

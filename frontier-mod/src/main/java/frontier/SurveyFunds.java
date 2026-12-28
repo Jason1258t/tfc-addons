@@ -12,7 +12,8 @@ import static frontier.Territory.require;
 
 /** Exact unmodified spur and plain supplies only. The escrow and earnings are in the survey ledger. */
 final class SurveyFunds {
-    private static final String DEBIT="FrontierSurveyDebit", TOOLS="FrontierSurveyKit";
+    private static final String DEBIT="FrontierSurveyDebit", TOOLS="FrontierSurveyKit",
+            CARRIED="FrontierSurveyCarried";
 
     private static Item spur() {
         return BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("numismatics:spur"))
@@ -31,10 +32,10 @@ final class SurveyFunds {
         return chest;
     }
 
-    private static ChestBlockEntity treasury(Context c,SurveyOrder j) {
+    private static ChestBlockEntity treasury(Context c,SurveyOrder j,boolean reconcile) {
         require(c.town().treasury()!=null && c.town().treasury()==j.till.asLong()
                 && !SettlementPayroll.get(c.level()).held(c.town().core())
-                && SettlementService.checkEvidence(c.level(),c.town(),false),"Проверьте муниципальную кассу");
+                && (!reconcile || SettlementService.checkEvidence(c.level(),c.town(),false)),"Проверьте муниципальную кассу");
         return box(c,j.till);
     }
     private static void signature(ChestBlockEntity box,String key,SurveyOrder j) {
@@ -53,8 +54,9 @@ final class SurveyFunds {
     static void fund(Context c,SurveyOrder j,boolean apply) {
         var work=box(c,j.work);
         supplies(work);
-        var till=treasury(c,j);
-        require(!till.getPersistentData().contains(DEBIT) && !work.getPersistentData().contains(TOOLS),
+        var till=treasury(c,j,apply);
+        require(!till.getPersistentData().contains(DEBIT) && !work.getPersistentData().contains(TOOLS)
+                && !work.getPersistentData().contains(CARRIED),
                 "Сначала завершите предыдущий выезд");
         require(SettlementService.balance(c)>=SettlementRoster.required(c.town().vacancies().size())+j.held(),
                 "Нужно 4 spur сверх обеспечения зарплат");
@@ -79,7 +81,7 @@ final class SurveyFunds {
     }
 
     static ChestBlockEntity verifyTill(Context c,SurveyOrder j) {
-        var till=treasury(c,j);
+        var till=treasury(c,j,true);
         signature(till,DEBIT,j);
         return till;
     }
@@ -111,13 +113,21 @@ final class SurveyFunds {
     private static ChestBlockEntity verifiedWork(Context c,SurveyOrder j) {
         var work=box(c,j.work);
         signature(work,TOOLS,j);
+        // A mismatched chunk/territory save must not issue or restore equipment twice.
+        if (j.kit) signature(work,CARRIED,j);
+        else require(!work.getPersistentData().contains(CARRIED),"Проверьте квитанцию выдачи инструмента");
         return work;
+    }
+    static void verifyKit(Context c,SurveyOrder j) {
+        require(j.kit,"Землемер ещё не получил инструмент");
+        verifiedWork(c,j);
     }
     static void collect(Context c,SurveyOrder j) {
         var work=verifiedWork(c,j);
         supplies(work);
         work.getItem(0).shrink(1);
         work.getItem(1).shrink(1);
+        work.getPersistentData().putUUID(CARRIED,j.id);
         j.kit=true;
         work.setChanged();
     }
@@ -130,6 +140,7 @@ final class SurveyFunds {
                 "Освободите рабочие ячейки для возврата рейки и бумаги");
         restore(work,0,Items.STICK,1);
         if (j.visited==0) restore(work,1,Items.PAPER,1);
+        clear(work,CARRIED);
         clear(work,TOOLS);
         j.kit=false;
     }
