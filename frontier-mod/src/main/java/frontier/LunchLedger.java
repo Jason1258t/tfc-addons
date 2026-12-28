@@ -8,7 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 
 /**
- * Private worker's expenses in the same forced checkpoint as the wage history.
+ * Worker's expenses in the same forced checkpoint as the wage history.
  * Only the last receipt may be in progress. PAYING is a durable hold on funds,
  * never an instruction to issue coins again after a crash.
  */
@@ -43,11 +43,11 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
     }
 
     LunchLedger begin(UUID id,UUID meal,long window,int price,long available) {
-        if (pending()) throw new IllegalArgumentException("У кладовщика уже есть заказ");
+        if (pending()) throw new IllegalArgumentException("У работника уже есть заказ");
         if (receipts.size()>=LIMIT) throw new IllegalStateException("Журнал заказов заполнен");
         if (available<price) throw new IllegalArgumentException("Не хватает заработка на обед");
         if (!receipts.isEmpty() && receipts.getLast().window()>=window)
-            throw new IllegalArgumentException("Кладовщик уже обедал в этот перерыв");
+            throw new IllegalArgumentException("Работник уже обедал в этот перерыв");
         var next=new ArrayList<>(receipts);
         next.add(new Receipt(id,meal,window,price));
         return new LunchLedger(next,Phase.WALKING,new CompoundTag());

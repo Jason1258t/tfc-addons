@@ -24,6 +24,21 @@ public final class SettlementPayroll extends SettlementData {
 
     private final Map<Long,Book> books=new LinkedHashMap<>();
     private final Map<UUID,Account> accounts=new LinkedHashMap<>();
+    private final Map<UUID,MunicipalWallet> wallets=new LinkedHashMap<>();
+    MunicipalWallet wallet(UUID worker) { return wallets.getOrDefault(worker,MunicipalWallet.EMPTY); }
+    boolean claimed(UUID receipt) {
+        return wallets.values().stream().flatMap(w->w.lunches().receipts().stream()).anyMatch(r->r.id().equals(receipt));
+    }
+    void updateLunch(Account a,MunicipalWallet before,int surveys,LunchLedger next) {
+        mutable();
+        if (accounts.get(a.npc())!=a || held(a.core()) || wallet(a.npc())!=before)
+            throw new IllegalStateException("Сверьте последнюю ведомость работника");
+        if (next.phase()==LunchLedger.Phase.WALKING && claimed(next.receipts().getLast().id()))
+            throw new IllegalArgumentException("Номер покупки занят");
+        wallets.put(a.npc(),before.update(a,surveys,next));
+        changed();
+    }
+
     // Keep an irreversible fence even when a detailed CLOSED row ages out.
     private record Retired(long core, long throughDay) {}
     private final Map<UUID,Retired> retired = new LinkedHashMap<>();
@@ -194,6 +209,11 @@ public final class SettlementPayroll extends SettlementData {
             });
             root.put("Retired",history);
         }
+        if (!wallets.isEmpty()) {
+            var rows=new ListTag();
+            wallets.forEach((worker,wallet)->rows.add(wallet.write(worker)));
+            root.put("Wallets",rows);
+        }
         ListTag bs=new ListTag();
         books.forEach((core,b)->{CompoundTag n=new CompoundTag();n.putLong("Core",core);n.putLong("Rev",b.rev);n.putLong("Floor",b.evidenceFloor);n.putLong("Paid",b.paidTotal);n.putLong("WrittenOff",b.writtenOff);n.putBoolean("Held",b.held);bs.add(n);});
         root.put("Books",bs);ListTag as=new ListTag();for(Account a:accounts.values())as.add(write(a));root.put("Accounts",as);return root;
@@ -261,6 +281,19 @@ public final class SettlementPayroll extends SettlementData {
                 long core=number(row,"Core"),day=number(row,"Day");
                 if (!out.hasBook(core)||out.used(id)||day< -1) throw new IllegalArgumentException("invalid retired contract");
                 out.retired.put(id,new Retired(core,day));
+            }
+            if (root.contains("Wallets")) {
+                var ids=new HashSet<UUID>();
+                for (Tag item:rows(root,"Wallets",MAX_ACCOUNTS+MAX_RETIRED)) {
+                    var row=(CompoundTag)item;
+                    var id=row.getUUID("Npc");
+                    var account=out.account(id);
+                    var wallet=MunicipalWallet.read(row);
+                    if (!out.used(id) || account!=null && account.paidTotal()<wallet.wageFloor()
+                            || out.wallets.putIfAbsent(id,wallet)!=null
+                            || wallet.lunches().receipts().stream().anyMatch(r->!ids.add(r.id())))
+                        throw new IllegalArgumentException("invalid wallet account");
+                }
             }
         } catch(RuntimeException invalid) {
             out=new SettlementPayroll();

@@ -134,8 +134,8 @@ public final class KitchenJob extends SettlementData {
         var seen=new KitchenAccess.Witness();
         if (!seen.observe(level,a)) throw new IllegalArgumentException("Кухня недоступна");
         var tray=a.store().getPersistentData().getCompound(RestaurantCounter.KEY);
-        if (tray.hasUUID("Meal") && KeeperLunch.serving(town,tray.getUUID("Meal")))
-            throw new IllegalStateException("Дождитесь возврата миски кладовщиком");
+        if (tray.hasUUID("Meal") && KeeperLunch.serving(level,town,tray.getUUID("Meal")))
+            throw new IllegalStateException("Дождитесь возврата миски работником");
         job.begin(b,a.store().getPersistentData());
         job.witness=seen;
         a.store().setChanged();
