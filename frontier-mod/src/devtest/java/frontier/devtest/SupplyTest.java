@@ -59,6 +59,9 @@ public final class SupplyTest {
     }
     private static void plot() throws Exception {
         var soil=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:farmland/mollisol")).orElseThrow();
+        // TFC soil can collapse into the void under a one-block test platform after planting.
+        for (var p:BlockPos.betweenClosed(SOIL.offset(-2,-1,-2),SOIL.offset(2,-1,2)))
+            level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
         level.setBlock(SOIL,soil.defaultBlockState(),3);
         var moisture=Class.forName("net.dries007.tfc.common.blocks.soil.FarmlandBlock")
                 .getMethod("getInstantHydration",Level.class,BlockPos.class);
@@ -109,7 +112,7 @@ public final class SupplyTest {
         var state=level.getBlockState(p);
         var be=level.getBlockEntity(p);
         require(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("tfc:crop/cabbage")
-                && chest(FARM).countItem(item(SEED).getItem())==0,"actual sowing");
+                && chest(FARM).countItem(item(SEED).getItem())==0,"actual sowing "+level.getBlockState(SOIL)+" crop="+state);
         var type=Class.forName("net.dries007.tfc.common.blockentities.CropBlockEntity");
         type.getMethod("setGrowth",float.class).invoke(be,1f);
         type.getMethod("setYield",float.class).invoke(be,1f);
@@ -172,7 +175,13 @@ public final class SupplyTest {
         if (phase<=2) {
             var f=FieldWork.view(level,farmer);
             if (!last.equals(f.phase()) || ticks%240==0) {
-                trace("field "+f);
+                trace("field "+f+" soil="+level.getBlockState(SOIL)+" crop="+level.getBlockState(SOIL.above()));
+                if (f.phase().equals("HELD") || f.phase().equals("PICKUP"))
+                    for (var drop:level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(SOIL).inflate(4)))
+                        trace("drop "+drop.getUUID()+" "+drop.getItem().save(level.registryAccess()));
+                if (f.phase().equals("DONE"))
+                    trace("store "+chest(FARM).saveCustomOnly(level.registryAccess()));
                 last=f.phase();
             }
             var current=level.getEntity(farmer).position();
