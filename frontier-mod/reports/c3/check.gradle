@@ -1,0 +1,16 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileC3Checks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/c3/ResidencyChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('c3/classes')
+        }
+        tasks.register('c3Checks', JavaExec) {
+            dependsOn tasks.named('compileC3Checks')
+            maxHeapSize = "256m"
+            classpath = files(layout.buildDirectory.dir('c3/classes'),sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.ResidencyChecks'
+        }
+    }
+}
