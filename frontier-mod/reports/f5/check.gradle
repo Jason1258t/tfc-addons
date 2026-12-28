@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f5/classes')
+        tasks.register('compileSowingChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f5/SowingChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        def state = layout.buildDirectory.file('f5/' + UUID.randomUUID() + '.nbt').get().asFile
+        ['sowingSave','sowingChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileSowingChecks')
+                if (name == 'sowingChecks') dependsOn tasks.named('sowingSave')
+                maxHeapSize = "384m"
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.SowingChecks'
+                args(name, state.absolutePath)
+            }
+        }
+    }
+}
