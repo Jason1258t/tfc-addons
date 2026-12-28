@@ -60,6 +60,7 @@ final class CourierOrder {
     final Binding b;
     final int count;
     SupplyOrder.Purchase purchase;
+    FreightOrder freight;
     private Tag reserved;
     private ItemStack cargo = ItemStack.EMPTY;
     private Phase phase;
@@ -110,6 +111,79 @@ final class CourierOrder {
                 && reserved.equals(stack.copyWithCount(count).save(lookup));
     }
 
+    /** The sealed bill of lading is a comparison key, never a source of deliverable items. */
+    boolean freightReady(Port source, Port receiver, Container cart, HolderLookup.Provider lookup) {
+        if (freight == null || !moving() || !confirmed(source, receiver)) {
+            reason = "Проверьте бронь складов";
+            return false;
+        }
+        if (phase == Phase.RESERVED) {
+            if (!cart.isEmpty()) {
+                reason = "Освободите грузовую повозку";
+                return false;
+            }
+            if (!ready(source, receiver, lookup)) return false;
+            var offered = source.items.getItem(0).copyWithCount(count);
+            if (space(cart, true, offered, lookup) < 0) {
+                reason = "Нет места для всей партии";
+                return false;
+            }
+            return true;
+        }
+        var actual = cart.getItem(0);
+        if (actual.isEmpty() || !reserved.equals(actual.save(lookup))) {
+            reason = "Состав партии изменён. Проверьте груз";
+            return false;
+        }
+        for (int i=1; i<cart.getContainerSize(); i++) {
+            if (!cart.getItem(i).isEmpty()) {
+                reason = "Уберите посторонний груз";
+                return false;
+            }
+        }
+        boolean back = phase == Phase.RETURNING;
+        if (space(back ? source.items : receiver.items, back, actual, lookup) >= 0) return true;
+        reason = back ? "Нет места для возврата в слот 0" : "Нет места для всей партии";
+        return false;
+    }
+
+    void transferFreight(Port source, Port receiver, Container cart, HolderLookup.Provider lookup) {
+        if (!freightReady(source, receiver, cart, lookup)) return;
+        boolean load = phase == Phase.RESERVED;
+        boolean back = phase == Phase.RETURNING;
+        var origin = load ? source.items : cart;
+        var dest = load ? cart : back ? source.items : receiver.items;
+        int slot = load ? 0 : space(dest, back, cart.getItem(0), lookup);
+        if (slot < 0) return;
+        int remainder = origin.getItem(0).getCount() - count;
+        int total = dest.getItem(slot).getCount() + count;
+        phase = Phase.HELD;
+        reason = "Требуется сверка перегрузки";
+        // Never reconstruct the shipment from the manifest, including after reload.
+        var moved = origin.removeItem(0, count);
+        origin.setChanged();
+        if (moved.isEmpty() || !reserved.equals(moved.save(lookup)) || origin.getItem(0).getCount() != remainder
+                || remainder > 0 && !enoughRemainder(origin.getItem(0), lookup)) return;
+        moved.setCount(total);
+        var expected = moved.save(lookup);
+        dest.setItem(slot, moved);
+        dest.setChanged();
+        if (!expected.equals(dest.getItem(slot).saveOptional(lookup))) return;
+        if (load) {
+            source.mark(id, "Taken");
+            phase = Phase.CARRYING;
+        } else {
+            (back ? source : receiver).mark(id, back ? "Returned" : "Delivered");
+            reserved = null;
+            phase = back ? Phase.CANCELLED : Phase.DONE;
+        }
+        reason = "";
+    }
+
+    private boolean enoughRemainder(ItemStack stack, HolderLookup.Provider lookup) {
+        return !stack.isEmpty() && reserved.equals(stack.copyWithCount(count).save(lookup));
+    }
+
     // Keep an actionable reason visible until replenishment or a slot is actually available.
     boolean ready(Port source, Port receiver, HolderLookup.Provider lookup) {
         if (phase == Phase.RESERVED) {
@@ -125,7 +199,7 @@ final class CourierOrder {
 
     /** At most one container mutation per visit. Never retry a write with an uncertain result. */
     void arrive(Port source, Port receiver, HolderLookup.Provider lookup) {
-        if (!moving()) return;
+        if (!moving() || freight != null) return;
         if (!confirmed(source, receiver)) {
             reason = "Метка склада изменилась";
             return;
@@ -203,7 +277,8 @@ final class CourierOrder {
         n.putInt("Count", count);
         n.putString("Phase", phase.name());
         if (purchase != null) n.put("Supply", purchase.write());
-        if (reserved != null) n.put("Reserved", reserved.copy());
+        if (freight != null) n.put("Freight", freight.write());
+        if (reserved != null) n.put(freight != null && phase != Phase.RESERVED ? "Manifest" : "Reserved", reserved.copy());
         if (!cargo.isEmpty()) n.put("Cargo", cargo.save(lookup));
         return n;
     }
@@ -221,20 +296,24 @@ final class CourierOrder {
             if (b.form() != SettlementResidency.Form.PRIVATE || o.purchase.farmer().equals(b.worker()))
                 throw new IllegalArgumentException("invalid supplier");
         }
-        if (n.contains("Reserved")) {
-            o.reserved = n.get("Reserved").copy();
+        if (n.contains("Freight")) o.freight = FreightOrder.read(n.getCompound("Freight"), b);
+        String proof = o.freight != null && o.phase != Phase.RESERVED ? "Manifest" : "Reserved";
+        if (n.contains(proof)) {
+            o.reserved = n.get(proof).copy();
             var stack = ItemStack.parse(lookup, o.reserved).orElseThrow();
             if (stack.getCount() != o.count || stack.getMaxStackSize() < o.count
                     || !o.reserved.equals(stack.save(lookup))) throw new IllegalArgumentException("invalid reservation");
         }
         if (n.contains("Cargo")) o.cargo = ItemStack.parse(lookup, n.get("Cargo")).orElseThrow();
+        if (o.freight != null && (!o.cargo.isEmpty() || o.pending() != (o.reserved != null)))
+            throw new IllegalArgumentException("invalid freight");
         if (o.phase == Phase.HELD) o.reason = "Требуется сверка";
-        else if ((o.phase == Phase.RESERVED) != (o.reserved != null)
+        else if (o.freight == null && ((o.phase == Phase.RESERVED) != (o.reserved != null)
                 || (o.phase == Phase.CARRYING || o.phase == Phase.RETURNING) != !o.cargo.isEmpty()
-                || !o.cargo.isEmpty() && (o.cargo.getCount() != o.count || o.cargo.getMaxStackSize() < o.count))
+                || !o.cargo.isEmpty() && (o.cargo.getCount() != o.count || o.cargo.getMaxStackSize() < o.count)))
             throw new IllegalArgumentException("invalid cargo state");
         if (o.purchase != null) {
-            for (String key : new String[]{"Cargo", "Reserved"}) {
+            for (String key : new String[]{"Cargo", proof}) {
                 if (n.contains(key) && !o.purchase.item().equals(n.getCompound(key).getString("id")))
                     throw new IllegalArgumentException("wrong supply item");
             }

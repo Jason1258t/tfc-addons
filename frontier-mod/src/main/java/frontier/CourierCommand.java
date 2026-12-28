@@ -27,7 +27,10 @@ public final class CourierCommand {
                         .then(Commands.argument("worker", UuidArgument.uuid())
                         .then(Commands.argument("receiver", BlockPosArgument.blockPos())
                         .then(Commands.argument("count", IntegerArgumentType.integer(1,99))
-                        .executes(c -> run(c, "send")))))))));
+                        .executes(c -> run(c, "send"))
+                        .then(Commands.argument("horse", UuidArgument.uuid())
+                        .then(Commands.argument("cart", UuidArgument.uuid())
+                        .executes(c -> run(c, "freight")))))))))));
     }
 
     private static int run(CommandContext<CommandSourceStack> c, String action) {
@@ -39,12 +42,18 @@ public final class CourierCommand {
                 case "send" -> CourierJob.assign(actor, BlockPosArgument.getBlockPos(c, "core"), id,
                         UuidArgument.getUuid(c, "worker"), BlockPosArgument.getBlockPos(c, "receiver"),
                         IntegerArgumentType.getInteger(c, "count"));
+                case "freight" -> CourierJob.assignFreight(actor, BlockPosArgument.getBlockPos(c, "core"), id,
+                        UuidArgument.getUuid(c, "worker"), BlockPosArgument.getBlockPos(c, "receiver"),
+                        IntegerArgumentType.getInteger(c, "count"), UuidArgument.getUuid(c, "horse"),
+                        UuidArgument.getUuid(c, "cart"));
                 case "cancel" -> CourierJob.cancel(actor, id);
                 default -> CourierJob.status(actor, id);
             };
+            var freight = CourierJob.book(actor.serverLevel()).owned(actor.getUUID(),id).freight;
+            var mode = freight == null ? "у работника " + v.cargo().getCount() : "повозка " + freight.cart;
             c.getSource().sendSuccess(() -> Component.literal("Доставка " + id + " " + v.phase()
                     + " · " + v.source().toShortString() + " → " + v.receiver().toShortString()
-                    + " · заказано " + v.count() + ", в пути " + v.cargo().getCount() + " " + v.reason()), false);
+                    + " · заказано " + v.count() + ", " + mode + " " + v.reason()), false);
             return 1;
         } catch (IllegalArgumentException | IllegalStateException failure) {
             c.getSource().sendFailure(Component.literal("Доставка недоступна. " + failure.getMessage()));

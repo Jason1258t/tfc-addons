@@ -67,12 +67,31 @@ public final class CourierJob extends SettlementData {
         }
     }
 
+    /** Attach before the first walking tick. A failed new request must never depart on foot. */
+    public static View assignFreight(ServerPlayer actor, BlockPos core, UUID order, UUID worker, BlockPos receiver,
+                                     int count, UUID horse, UUID cart) {
+        var job = book(actor.serverLevel());
+        boolean created = !job.orders.containsKey(order);
+        assign(actor, core, order, worker, receiver, count);
+        try {
+            return FreightOrder.hitch(actor, order, horse, cart);
+        } catch (RuntimeException failure) {
+            if (created) cancel(actor, order);
+            throw failure;
+        }
+    }
+
     public static View status(ServerPlayer actor, UUID order) {
         return book(actor.serverLevel()).owned(actor.getUUID(), order).view(actor.getUUID());
     }
 
     public static View cancel(ServerPlayer actor, UUID order) {
-        return book(actor.serverLevel()).cancelOwned(actor.getUUID(), order);
+        var level = actor.serverLevel();
+        var job = book(level);
+        var o = job.owned(actor.getUUID(), order);
+        if (o.freight != null && o.phase() == Phase.RESERVED && !o.freight.release(level, order))
+            throw new IllegalStateException("Дождитесь загрузки упряжки для снятия брони");
+        return job.cancelOwned(actor.getUUID(), order);
     }
 
     private void available() {
@@ -215,6 +234,16 @@ public final class CourierJob extends SettlementData {
             o.reason = "Изменилась метка склада, нужна сверка";
             return;
         }
+        if (o.freight != null) {
+            var before = o.phase();
+            try {
+                o.freight.advance(owner, o, access, source, receiver);
+            } finally {
+                if (before != o.phase()) setDirty();
+                if (!o.pending()) open.remove(o.b.worker(), o);
+            }
+            return;
+        }
         if (!o.ready(source, receiver, lookup)) {
             o.walk.stop();
             return;
@@ -224,12 +253,13 @@ public final class CourierJob extends SettlementData {
     }
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % 20 != 0) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
         var job = book(level);
         if (job.quarantined() || job.busy || job.open.isEmpty()) return;
         job.busy = true;
         try {
             for (var o : java.util.List.copyOf(job.open.values())) {
+                if (o.freight == null && level.getGameTime() % 20 != 0) continue;
                 try {
                     job.advance(level, o);
                 } catch (RuntimeException failure) {
