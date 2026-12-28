@@ -26,9 +26,9 @@ import static frontier.devtest.SupplyTest.*;
 public final class WaveEightTest {
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var test=Commands.literal("frontier-w8-test").requires(src->src.hasPermission(2));
-        for (String action:List.of("stop","restart")) test.then(Commands.literal(action).executes(c->{
+        for (String action:List.of("stop","restart","move")) test.then(Commands.literal(action).executes(c->{
             try {
-                String report=checkLand(action);
+                String report=action.equals("move") ? move() : checkLand(action);
                 c.getSource().sendSuccess(()->Component.literal(report),false);
                 return 1;
             } catch (Throwable ex) {
@@ -44,6 +44,25 @@ public final class WaveEightTest {
         try { action.run(); } catch (IllegalArgumentException|IllegalStateException expected) { return; }
         throw new AssertionError("action was not rejected");
     }
+    private static int previousSlot=-1;
+
+    // Let the cancelled hand interaction finish before issuing another placement.
+    private static String move() {
+        var c=context();
+        var land=Territory.get(level);
+        var free=BASE.offset(16,0,4);
+        require(previousSlot>=0 && owner.getInventory().selected==7 && owner.getMainHandItem().is(Items.CHEST)
+                && owner.getMainHandItem().getCount()==1 && land.at(free)==null,"no retained chest or occupied");
+        near(free);
+        PrivateEmployment.placeChest(c,free);
+        require(owner.getMainHandItem().isEmpty() && chest(free)!=null
+                && land.at(free).kind()==Territory.Kind.STORAGE,"move failed");
+        owner.getInventory().selected=previousSlot;
+        previousSlot=-1;
+        near(FARM);
+        return "FRONTIER W8 MOVE PASS relocated=true at="+free.toShortString()+" spent=1";
+    }
+
     private static String checkLand(String action) {
         var c=context();
         var land=Territory.get(level);
@@ -71,16 +90,13 @@ public final class WaveEightTest {
         denied(()->land.reserve(c.town().id(),OWNER,Territory.Kind.STORAGE,List.of(soil.below(),target)));
         require(owner.getMainHandItem().getCount()==1 && level.isEmptyBlock(target)
                 && field.equals(land.at(soil)) && SettlementService.balance(c)==0,"changed field or paid on denial");
-        BlockPos free=BASE.offset(28,0,13);
-        if (action.equals("restart")) {
-            near(free);
-            PrivateEmployment.placeChest(c,free);
-            require(owner.getMainHandItem().isEmpty() && chest(free)!=null
-                    && land.at(free).kind()==Territory.Kind.STORAGE,"move failed");
-        } else owner.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
-        owner.getInventory().selected=selected;
+        if (action.equals("restart")) previousSlot=selected;
+        else {
+            owner.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            owner.getInventory().selected=selected;
+        }
         near(FARM);
         return "FRONTIER W8 LAND "+action+" PASS parcel="+field.id()+" farmer="+farmer
-                +" beds=12 stopped=true blocked=true lost=0 relocated="+action.equals("restart")+" hand=blocked";
+                +" beds=12 stopped=true blocked=true lost=0 hand=blocked";
     }
 }
