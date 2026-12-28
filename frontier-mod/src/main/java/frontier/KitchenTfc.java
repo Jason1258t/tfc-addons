@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 /** Narrow 4.2.9 adapter. Cooking, output count and bowl components are owned by TFC. */
 final class KitchenTfc {
@@ -86,24 +87,21 @@ final class KitchenTfc {
         if (!canLoad(pot,cargo)) return false;
         var recipe=level.getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElse(null);
         if (recipe==null || !recipe.value().getClass().getName().equals(TFC+"recipes.SoupPotRecipe")) return false;
-        try {
-            var type=Class.forName(TFC+"blockentities.IPotInventory");
-            var water=((IFluidHandler)DairyTfc.read(pot,"getInventory")).getFluidInTank(0).copy();
-            var input=(RecipeInput)java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(),new Class<?>[]{type},
-                    (proxy,method,args)->switch(method.getName()) {
-                        case "inputStart" -> 4;
-                        case "inputEnd" -> 8;
-                        case "getFluidInTank" -> water;
-                        case "getStackInSlot" -> {
-                            int i=(int)args[0];
-                            yield i>=4 && i<7 ? cargo.get(i-4) : ItemStack.EMPTY;
-                        }
-                        default -> throw new IllegalStateException("Изменился интерфейс рецепта котелка");
-                    });
-            return matches(recipe.value(),input,level);
-        } catch (ClassNotFoundException incompatible) {
-            throw new IllegalStateException("Не найден интерфейс котелка TFC",incompatible);
-        }
+        // KubeJS adds incompatible kjs$self bridges to RecipeInput and IItemHandler.
+        // Use the pack's own PotInventory on a detached block entity. Deserialization
+        // avoids slot callbacks that would try to update a recipe in a live world.
+        var preview=pot.getType().create(pot.getBlockPos(),pot.getBlockState());
+        if (preview==null || preview==pot || preview.hasLevel()) return false;
+        var image=DairyTfc.read(preview,"getInventory");
+        var live=DairyTfc.read(pot,"getInventory");
+        if (image==live || !(image instanceof RecipeInput input) || !(image instanceof IFluidHandler tank)
+                || !(DairyTfc.read(image,"getItemHandler") instanceof ItemStackHandler slots)) return false;
+        var water=((IFluidHandler)live).getFluidInTank(0).copy();
+        if (tank.fill(water,IFluidHandler.FluidAction.EXECUTE)!=1000) return false;
+        var ingredients=new ItemStackHandler(9);
+        for (int i=0;i<3;i++) ingredients.setStackInSlot(SLOTS[i],cargo.get(i).copy());
+        slots.deserializeNBT(level.registryAccess(),ingredients.serializeNBT(level.registryAccess()));
+        return matches(recipe.value(),input,level);
     }
 
     static void load(ServerLevel level, BlockEntity pot, List<ItemStack> cargo) {

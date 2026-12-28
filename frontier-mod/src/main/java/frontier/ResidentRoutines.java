@@ -67,7 +67,9 @@ public final class ResidentRoutines {
   else {
    var v=town.vacancy(resident.vacancy());
    var dairy=phase.activity()==Activity.WORK&&v.role().equals("husbandry")?DairyJob.active(level,resident.npc()):null;
-   var kitchen=phase.activity()==Activity.WORK&&v.role().equals("cook")?KitchenJob.active(level,resident.npc()):null;
+   var kitchen=(phase.activity()==Activity.WORK || phase.activity()==Activity.FOOD) && v.role().equals("cook")
+           ?KitchenJob.active(level,resident.npc()):null;
+   if (kitchen!=null && phase.activity()==Activity.FOOD && !kitchen.mealtime()) kitchen=null;
    Destination dest;
    if(dairy==null && kitchen==null)dest=destination(level,core,v,places,phase,food);
    else {

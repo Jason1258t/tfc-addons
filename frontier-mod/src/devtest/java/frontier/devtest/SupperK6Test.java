@@ -84,7 +84,7 @@ public final class SupperK6Test {
         require(tank.fill(new FluidStack(Fluids.WATER,1000),IFluidHandler.FluidAction.EXECUTE)==1000,"fill pot");
     }
 
-    private static void setup() throws Exception {
+    static UUID kitchen() throws Exception {
         ColdStorageProbe.log(level);
         KitchenVesselF7.check(level);
         for (var p:BlockPos.betweenClosed(BASE.offset(0,-1,-3),BASE.offset(31,-1,15)))
@@ -113,8 +113,14 @@ public final class SupperK6Test {
         pantry.setItem(0,KitchenVesselF7.pack(item(FOOD),item(CARROT).copyWithCount(2)));
         pantry.setItem(2,item("tfc:wood/log/oak"));
         pantry.setItem(3,item(BOWL));
+        return cook;
+    }
+
+    private static void setup() throws Exception {
+        kitchen();
+        var pantry=chest(TARGET);
         var one=pantry.saveCustomOnly(level.registryAccess());
-        require(!read().canPrepare(),"one bowl");
+        require(read().canPrepare() && !KitchenReadiness.canPreparePair(owner,CORE,cook,TARGET),"one bowl");
         refuse(()->order(MEAL));
         require(one.equals(pantry.saveCustomOnly(level.registryAccess())),"rejected order took food");
         pantry.setItem(3,item(BOWL).copyWithCount(2));
@@ -135,7 +141,7 @@ public final class SupperK6Test {
     }
 
     // Verify the exact server-generated chat commands, without simulating a client click.
-    private static java.util.List<String> menuActions() throws Exception {
+    static java.util.List<String> menuActions() throws Exception {
         var method=Class.forName("frontier.SupperMenu").getDeclaredMethod("at",
                 net.minecraft.server.level.ServerPlayer.class,BlockPos.class);
         method.setAccessible(true);
@@ -153,8 +159,9 @@ public final class SupperK6Test {
     private static void startOrder() throws Exception {
         var pantry=chest(TARGET);
         var offered=menuActions();
-        require(offered.size()==1 && offered.getFirst().startsWith("/frontier-supper order ")
-                && offered.getFirst().contains(cook.toString()) && offered.getFirst().endsWith(" 12"),
+        require(offered.size()==2 && offered.stream().anyMatch(s->s.startsWith("/frontier-supper order ")
+                && s.contains(cook.toString()) && s.endsWith(" 12")) && offered.stream().anyMatch(s->
+                s.startsWith("/frontier-supper single ") && s.contains(cook.toString()) && s.endsWith(" 6")),
                 "missing counter offer "+offered);
         require(pantry.countItem(item(SOUP).getItem())==0 && pantry.countItem(item(BOWL).getItem())==2
                 && pantry.countItem(item("tfc:wood/log/oak").getItem())==1 && read().canPrepare(),"speculative cooking");

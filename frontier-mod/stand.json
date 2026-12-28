@@ -55,6 +55,32 @@
     }
   },
   "chains": {
+    "frontier-k7": {
+      "steps": [
+        {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-k7-test start","sleep 190","frontier-k7-test report"],
+         "expect":["FRONTIER K7 FIRST","served=1 till=6 pot=1 bowls=0"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"start","save":true,
+         "cmd":["frontier-k7-test resume","sleep 32","frontier-k7-test report"],
+         "expect":["FRONTIER K7 RESUMED","served=2 till=12 pot=0 replay=stable"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"expired","kind":"server","world":"start","save":true,
+         "cmd":["frontier-k7-test expired","sleep 18","frontier-k7-test report"],
+         "expect":["FRONTIER K7 EXPIRED","sales=1 till=6 pot=0 waste=1 replay=stable"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-k8": {
+      "steps": [
+        {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-k8-test start","sleep 190","frontier-k8-test report"],
+         "expect":["FRONTIER K8 WAITING"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"start","save":true,
+         "cmd":["frontier-k8-test resume","sleep 32","frontier-k8-test report"],
+         "expect":["FRONTIER K8 RESUMED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"expired","kind":"server","world":"start","save":true,
+         "cmd":["frontier-k8-test expired","sleep 22","frontier-k8-test report"],
+         "expect":["FRONTIER K8 EXPIRED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-a1": {
       "steps": [
         {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,

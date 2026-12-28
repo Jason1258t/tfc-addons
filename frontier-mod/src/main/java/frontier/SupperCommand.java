@@ -29,12 +29,24 @@ public final class SupperCommand {
                 return 0;
             }
         }));
-        root.then(Commands.literal("order")
+        for (String action:new String[]{"single","order"}) root.then(Commands.literal(action)
                 .then(Commands.argument("core",BlockPosArgument.blockPos())
                 .then(Commands.argument("order",UuidArgument.uuid())
                 .then(Commands.argument("cook",UuidArgument.uuid())
                 .then(Commands.argument("store",BlockPosArgument.blockPos())
-                .then(Commands.argument("total",IntegerArgumentType.integer(1)).executes(c->run(c,"order"))))))));
+                .then(Commands.argument("total",IntegerArgumentType.integer(1)).executes(c->run(c,action))))))));
+        root.then(Commands.literal("worker")
+                .then(Commands.argument("core",BlockPosArgument.blockPos())
+                .then(Commands.argument("order",UuidArgument.uuid())
+                .then(Commands.argument("cook",UuidArgument.uuid())
+                .then(Commands.argument("store",BlockPosArgument.blockPos())
+                .then(Commands.argument("worker",UuidArgument.uuid())
+                .then(Commands.argument("price",IntegerArgumentType.integer(1)).executes(c->run(c,"worker")))))))));
+        for (String action:new String[]{"track","withdraw"})
+            root.then(Commands.literal(action).then(Commands.argument("order",UuidArgument.uuid())
+                    .then(Commands.argument("worker",UuidArgument.uuid()).executes(c->run(c,action)))));
+        root.then(Commands.literal("discard-pot").then(Commands.argument("order",UuidArgument.uuid())
+                .then(Commands.literal("confirm").executes(c->run(c,"discard-pot")))));
         root.then(Commands.literal("collect").then(Commands.argument("order",UuidArgument.uuid())
                 .then(Commands.argument("portion",IntegerArgumentType.integer(1,2))
                 .then(Commands.argument("price",IntegerArgumentType.integer(1)).executes(c->run(c,"collect"))))));
@@ -51,6 +63,28 @@ public final class SupperCommand {
         if (actor==null) return 0;
         var id=UuidArgument.getUuid(c,"order");
         try {
+            if (action.equals("discard-pot")) {
+                var result=Supper.discardRemainder(actor,id);
+                c.getSource().sendSuccess(()->Component.literal("OK".equals(result)
+                        ?"Остаток из котелка списан без оплаты. Заберите испорченное блюдо из сундука."
+                        :"Остаток уже списан."),false);
+                return 1;
+            }
+            if (action.equals("worker") || action.equals("track") || action.equals("withdraw")) {
+                var worker=UuidArgument.getUuid(c,"worker");
+                if (action.equals("worker")) {
+                    MunicipalLunch.order(actor,BlockPosArgument.getBlockPos(c,"core"),id,worker,
+                            UuidArgument.getUuid(c,"cook"),BlockPosArgument.getBlockPos(c,"store"),
+                            IntegerArgumentType.getInteger(c,"price"));
+                } else if (action.equals("withdraw")) {
+                    MunicipalLunch.cancel(actor,worker,id);
+                    c.getSource().sendSuccess(()->Component.literal("Заказ работника снят без оплаты."),false);
+                    return 1;
+                }
+                var text=SupperMenu.worker(actor,worker,id);
+                c.getSource().sendSuccess(()->text,false);
+                return 1;
+            }
             if (action.equals("discard")) {
                 int portion=IntegerArgumentType.getInteger(c,"portion");
                 var result=Supper.discard(actor,id,portion);
@@ -68,6 +102,9 @@ public final class SupperCommand {
                 return 1;
             }
             var v=switch(action) {
+                case "single" -> Supper.single(actor,BlockPosArgument.getBlockPos(c,"core"),id,
+                        UuidArgument.getUuid(c,"cook"),BlockPosArgument.getBlockPos(c,"store"),
+                        IntegerArgumentType.getInteger(c,"total"));
                 case "order" -> Supper.order(actor,BlockPosArgument.getBlockPos(c,"core"),id,
                         UuidArgument.getUuid(c,"cook"),BlockPosArgument.getBlockPos(c,"store"),
                         IntegerArgumentType.getInteger(c,"total"));
@@ -83,7 +120,7 @@ public final class SupperCommand {
                 case HELD -> "нужна сверка";
             };
             var text=Component.literal("Овощной суп · "+stage+" · получено "+v.sold()
-                    +"/2 · списано "+v.discarded()+" · по "+Supper.EACH+" spur при выдаче "+v.reason());
+                    +"/"+SupperMenu.size(v)+" · списано "+v.discarded()+" · по "+Supper.EACH+" spur при выдаче "+v.reason());
             text.append(SupperMenu.actions(actor,v));
             c.getSource().sendSuccess(()->text,false);
             return 1;
