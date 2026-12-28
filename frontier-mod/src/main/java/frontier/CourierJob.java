@@ -53,6 +53,19 @@ public final class CourierJob extends SettlementData {
         return open.values().stream().anyMatch(o->o.b.source().equals(pos) || o.b.receiver().equals(pos));
     }
 
+    // The book only shows the last municipal receipt for this address and settlement.
+    CourierOrder inbound(UUID town,UUID founder,BlockPos receiver) {
+        available();
+        CourierOrder last=null;
+        for (var o:orders.values()) {
+            if (o.b.form()!=SettlementResidency.Form.MUNICIPAL || !o.b.town().equals(town)
+                    || !o.b.owner().equals(founder) || !o.b.receiver().equals(receiver)) continue;
+            if (o.pending()) return o;
+            last=o;
+        }
+        return last;
+    }
+
     public static View assign(ServerPlayer actor, BlockPos core, UUID order, UUID worker, BlockPos receiver, int count) {
         var level = actor.serverLevel();
         var job = book(level);

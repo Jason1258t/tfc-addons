@@ -22,7 +22,7 @@ public final class LandBook {
         READ, INSPECT, FOUND, SCAN, REVISE, QUOTE, START, PAUSE, RESUME, APPROVE, ABORT,
         ROAD, STORE, RECONCILE, DEMOLISH, CANCEL, FINISH, PREVIEW, PLAN, BOOK, WITHDRAW, YARD, UPGRADE, WALLET,
         ADVANCE_REVIEW, ADVANCE, KITCHENS, REMOVE_COUNTER, MARK_COUNTER, PERMIT_CANOPY, ACCEPT_CANOPY,
-        CONNECT_BIN, DISCONNECT_BIN
+        CONNECT_BIN, DISCONNECT_BIN, DELIVERY_LIST, DELIVERY_SEND, DELIVERY_CANCEL
     }
     private LandBook() {}
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */

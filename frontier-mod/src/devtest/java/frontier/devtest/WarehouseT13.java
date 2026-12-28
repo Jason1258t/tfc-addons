@@ -25,7 +25,7 @@ import static frontier.devtest.SupplyTest.*;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class WarehouseT13 {
     private static final BlockPos SITE=BASE.offset(20,0,4), FIRST=SITE.offset(1,0,3), SECOND=FIRST.east(2);
-    private static final UUID SHIPMENT=new UUID(15,100);
+    private static UUID shipment;
     private static String mode,outcome="IDLE";
     private static int clock;
     private static UUID parcel;
@@ -63,7 +63,26 @@ public final class WarehouseT13 {
         }
         if (!success) require(before.equals(Territory.get(level).save(new CompoundTag(),level.registryAccess())),
                 "denied action mutated land");
-        return reply.getCompound("Supply");
+        return action.name().startsWith("DELIVERY_")?reply:reply.getCompound("Supply");
+    }
+
+    private static CompoundTag row(CompoundTag page,String phase) {
+        var records=page.getList("Deliveries",Tag.TAG_COMPOUND);
+        for (int i=0;i<records.size();i++) {
+            var r=records.getCompound(i);
+            if (r.getString("Phase").equals(phase) && r.getLong("Source")==SOURCE.asLong()) return r;
+        }
+        throw new AssertionError("no delivery "+phase+" "+page);
+    }
+
+    private static long ready() throws Exception {
+        var r=row(page(DELIVERY_LIST,FIRST,0,0,true),"READY");
+        require(r.getInt("Max")==6 && r.getLong("Signature")!=0 && !r.getString("Item").isBlank(),"batch "+r);
+        return r.getLong("Signature");
+    }
+
+    private static UUID order() {
+        return chest(SOURCE).getPersistentData().getCompound("FrontierCourier").getUUID("Order");
     }
 
     private static long inspect(boolean first,boolean second) throws Exception {
@@ -97,7 +116,8 @@ public final class WarehouseT13 {
         parcel=title.id();
         if ("resume".equals(mode)) {
             inspect(true,false);
-            var view=CourierJob.status(owner,SHIPMENT);
+            var view=CourierJob.status(owner,order());
+            require(row(page(DELIVERY_LIST,FIRST,0,0,true),"DONE").getInt("Count")==4,"missing book receipt");
             worker=view.worker();
             require(view.phase()==CourierJob.Phase.DONE && chest(FIRST).countItem(Items.PAPER)==4
                     && chest(SECOND).countItem(Items.PAPER)==3,"missing goods");
@@ -135,7 +155,19 @@ public final class WarehouseT13 {
         page(CONNECT_BIN,FIRST,0,sig,false);
         inspect(true,false);
         denied(SECOND);
-        var v=CourierJob.assign(owner,CORE,SHIPMENT,worker,FIRST,4);
+        page(DELIVERY_LIST,SECOND,0,0,false);
+        long stale=ready();
+        chest(SOURCE).setItem(0,new ItemStack(Items.STICK,6));
+        page(DELIVERY_SEND,FIRST,4,stale,false);
+        chest(SOURCE).setItem(0,new ItemStack(Items.PAPER,6));
+        page(DELIVERY_SEND,FIRST,7,ready(),false);
+        var trial=row(page(DELIVERY_SEND,FIRST,1,ready(),true),"RESERVED");
+        row(page(DELIVERY_CANCEL,FIRST,0,trial.getLong("Signature"),true),"CANCELLED");
+        long permit=ready();
+        row(page(DELIVERY_SEND,FIRST,4,permit,true),"RESERVED");
+        shipment=order();
+        page(DELIVERY_SEND,FIRST,4,permit,false);
+        var v=CourierJob.status(owner,shipment);
         require(v.phase()==CourierJob.Phase.RESERVED,"no reservation");
         page(DISCONNECT_BIN,FIRST,0,inspect(true,false),false);
         require(chest(SOURCE).countItem(Items.PAPER)==6 && chest(SECOND).countItem(Items.PAPER)==3,"premature withdrawal");
@@ -149,7 +181,7 @@ public final class WarehouseT13 {
         var pos=level.getEntity(worker).position();
         distance+=previous.distanceTo(pos);
         previous=pos;
-        var v=CourierJob.status(owner,SHIPMENT);
+        var v=CourierJob.status(owner,shipment);
         if (clock%100==0) System.out.println("FRONTIER T13 "+v+" "+pos);
         if (v.phase()!=CourierJob.Phase.DONE) return;
         require(distance>3 && chest(FIRST).countItem(Items.PAPER)==4 && chest(SECOND).countItem(Items.PAPER)==3

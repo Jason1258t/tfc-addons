@@ -56,6 +56,26 @@ public final class BinChecks {
         var q=new LandBook.Request(1,CONNECT_BIN,corner,a,a,parcel,101,0);
         test(offer.matches(q,cert,499));
         test(!offer.matches(q,cert,500));
+        var ready=new DeliveryBook.Dispatch(B,null,null,null,6,null,null);
+        var send=new LandBook.Request(1,DELIVERY_SEND,corner,DEST,DEST,parcel,75,4);
+        var form=new DeliveryBook.Offer(parcel,cert,499,Map.of(75L,ready));
+        test(form.choose(send,cert,498)==ready);
+        refuse(()->form.choose(send,cert,499));
+        refuse(()->form.choose(send,cert.update(0,x,true),498));
+        for (var bad:List.of(
+                new LandBook.Request(1,DELIVERY_SEND,corner,DEST,DEST,parcel,75,0),
+                new LandBook.Request(1,DELIVERY_SEND,corner,DEST,DEST,parcel,75,7),
+                new LandBook.Request(1,DELIVERY_SEND,corner,DEST,DEST,parcel,76,1),
+                new LandBook.Request(1,DELIVERY_SEND,corner,DEST,WORK,parcel,75,1),
+                new LandBook.Request(1,DELIVERY_SEND,corner,WORK,WORK,parcel,75,1),
+                new LandBook.Request(1,DELIVERY_CANCEL,corner,DEST,DEST,parcel,75,0)))
+            refuse(()->form.choose(bad,cert,498));
+        for (var phase:CourierJob.Phase.values()) {
+            var stop=new DeliveryBook.Dispatch(B,null,null,null,0,ORDER,phase);
+            test(!stop.matches(send));
+            test(stop.matches(new LandBook.Request(1,DELIVERY_CANCEL,corner,DEST,DEST,parcel,75,0))
+                    == (phase==CourierJob.Phase.RESERVED || phase==CourierJob.Phase.CARRYING));
+        }
         test(!offer.matches(q,Territory.load(null,legacy).certificate(parcel),499));
         for (var bad:List.of(
                 new LandBook.Request(1,CONNECT_BIN,corner,b,b,parcel,101,0),
@@ -97,11 +117,14 @@ public final class BinChecks {
         var f=new Scene();
         test(!f.book.occupied(WORK));
         f.reserve(); f.reload();
+        test(f.book.inbound(TOWN,OWNER,DEST)==f.o() && f.book.inbound(TOWN,OTHER,DEST)==null
+                && f.book.inbound(OTHER,OWNER,DEST)==null && f.book.inbound(TOWN,OWNER,WORK)==null);
         test(f.book.occupied(WORK) && f.book.occupied(DEST));
         f.visit(WORK); f.reload();
         test(f.book.occupied(WORK) && f.book.occupied(DEST));
         f.visit(DEST); f.reload();
         test(!f.book.occupied(WORK) && !f.book.occupied(DEST));
+        test(f.book.inbound(TOWN,OWNER,DEST).phase()==CourierJob.Phase.DONE);
         var restricted=new SimpleContainer(18) {
             @Override public boolean canPlaceItem(int slot,ItemStack stack) {return slot==17;}
         };

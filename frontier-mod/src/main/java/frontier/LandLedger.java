@@ -21,6 +21,12 @@ final class LandLedger {
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
+            if (q.action()==Action.DELIVERY_LIST || q.action()==Action.DELIVERY_SEND || q.action()==Action.DELIVERY_CANCEL) {
+                DeliveryBook.page(c,q,out);
+                out.putBoolean("Success",true);
+                return out;
+            }
+            if (player.containerMenu instanceof FactoriaCoreMenu menu) menu.deliveryOffer=null;
             if (q.action()==Action.KITCHENS || q.action()==Action.REMOVE_COUNTER || q.action()==Action.MARK_COUNTER) {
                 KitchenBook.page(c,q,out);
                 out.putBoolean("Success",true);
@@ -153,7 +159,8 @@ final class LandLedger {
         var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
         var land=Territory.get(c.level());
         return switch (q.action()) {
-            case KITCHENS,REMOVE_COUNTER,MARK_COUNTER -> throw new IllegalStateException("Откройте раздел кухни");
+            case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL ->
+                    throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);
             case READ -> "";
