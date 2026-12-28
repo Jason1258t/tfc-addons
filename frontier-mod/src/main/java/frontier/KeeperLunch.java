@@ -102,6 +102,7 @@ public final class KeeperLunch {
         if (CourierJob.pending(level,worker))
             throw new IllegalArgumentException("Сначала завершите доставку или верните груз.");
         var counter=Restaurant.counter(owner,meal,true,false);
+        if (counter.binding().reservation()!=null) throw new IllegalArgumentException("Обе порции забронированы");
         var menu=counter.till().menu();
         long now=window(level);
         if (now<0 || !town.id().equals(counter.binding().town())

@@ -58,6 +58,7 @@ public final class MunicipalLunch {
         long window=KeeperLunch.window(level);
         if (window<0) throw new IllegalArgumentException("Дождитесь перерыва на еду");
         var counter=Restaurant.counter(owner,meal,true,false);
+        if (counter.binding().reservation()!=null) throw new IllegalArgumentException("Обе порции забронированы");
         guest.approach(owner,counter);
         var menu=counter.till().inspect(item->KitchenReadiness.detached(level,item));
         if (menu.available()<1) throw new IllegalArgumentException("Нет свежей порции");
