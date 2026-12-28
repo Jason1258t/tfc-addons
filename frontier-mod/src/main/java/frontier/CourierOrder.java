@@ -1,0 +1,180 @@
+package frontier;
+
+import java.util.UUID;
+import frontier.CourierAccess.Binding;
+import frontier.CourierJob.Phase;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+
+/** A reservation is a comparison key only. Only removeItem can create cargo. */
+final class CourierOrder {
+    static final String KEY = "FrontierCourier";
+    record Port(Container items, CompoundTag data) {
+        Port(ChestBlockEntity chest) { this(chest, chest.getPersistentData()); }
+        void mark(UUID id, String step) {
+            var n = new CompoundTag();
+            n.putUUID("Order", id);
+            n.putString("Step", step);
+            data.put(KEY, n);
+            items.setChanged();
+        }
+        boolean matches(UUID id, String step) {
+            var n = data.getCompound(KEY);
+            return n.hasUUID("Order") && id.equals(n.getUUID("Order")) && step.equals(n.getString("Step"));
+        }
+    }
+
+    final UUID id;
+    final Binding b;
+    final int count;
+    private Tag reserved;
+    private ItemStack cargo = ItemStack.EMPTY;
+    private Phase phase;
+    String reason = "";
+    final CourierWalk walk = new CourierWalk();
+
+    CourierOrder(UUID id, Binding b, int count) {
+        if (count < 1 || count > 99) throw new IllegalArgumentException("Недопустимое количество");
+        this.id = id;
+        this.b = b;
+        this.count = count;
+        phase = Phase.RESERVED;
+    }
+
+    Phase phase() { return phase; }
+    boolean pending() { return phase != Phase.DONE && phase != Phase.CANCELLED; }
+    boolean moving() { return pending() && phase != Phase.HELD; }
+    BlockPos target() { return phase == Phase.CARRYING ? b.receiver() : b.source(); }
+
+    CourierJob.View view(UUID actor) {
+        if (!b.owner().equals(actor)) throw new IllegalArgumentException("Заказ недоступен");
+        return new CourierJob.View(id, b.worker(), b.source(), b.receiver(), count, phase, cargo.copy(), reason);
+    }
+
+    void cancel() {
+        if (phase == Phase.HELD || phase == Phase.DONE) throw new IllegalStateException("Отмена недоступна");
+        if (phase == Phase.RESERVED) {
+            reserved = null;
+            phase = Phase.CANCELLED;
+        } else if (phase == Phase.CARRYING) phase = Phase.RETURNING;
+        reason = "";
+    }
+
+    void reserve(Port source, HolderLookup.Provider lookup) {
+        var stack = source.items.getItem(0);
+        if (stack.isEmpty() || stack.getCount() < count || stack.getCount() > stack.getMaxStackSize())
+            throw new IllegalArgumentException("В первом слоте недостаточно товара");
+        reserved = stack.copyWithCount(count).save(lookup);
+    }
+
+    boolean confirmed(Port source, Port receiver) {
+        return source.matches(id, phase == Phase.RESERVED ? "Reserved" : "Taken") && receiver.matches(id, "Open");
+    }
+
+    /** At most one container mutation per visit. Never retry a write with an uncertain result. */
+    void arrive(Port source, Port receiver, HolderLookup.Provider lookup) {
+        if (!moving()) return;
+        if (!confirmed(source, receiver)) {
+            reason = "Метка склада изменилась";
+            return;
+        }
+        if (phase == Phase.RESERVED) {
+            var stack = source.items.getItem(0);
+            if (stack.isEmpty() || stack.getCount() < count || stack.getCount() > stack.getMaxStackSize()
+                    || !reserved.equals(stack.copyWithCount(count).save(lookup))) {
+                reason = "Не хватает товара или изменились компоненты";
+                return;
+            }
+            int left = stack.getCount() - count;
+            phase = Phase.HELD;
+            reason = "Требуется сверка выдачи";
+            cargo = source.items.removeItem(0, count);
+            var after = source.items.getItem(0);
+            if (cargo.isEmpty() || !reserved.equals(cargo.save(lookup)) || after.getCount() != left
+                    || left > 0 && !reserved.equals(after.copyWithCount(count).save(lookup))) return;
+            source.mark(id, "Taken");
+            reserved = null;
+            phase = Phase.CARRYING;
+        } else {
+            boolean back = phase == Phase.RETURNING;
+            var dest = back ? source : receiver;
+            int slot = space(dest.items, back, lookup);
+            if (slot < 0) {
+                reason = back ? "Нет места для возврата в слот 0" : "Нет места для всей партии";
+                return;
+            }
+            int total = dest.items.getItem(slot).getCount() + count;
+            ItemStack merged = cargo.copyWithCount(total);
+            Tag expected = merged.save(lookup);
+            phase = Phase.HELD;
+            reason = "Требуется сверка приёмки";
+            try {
+                dest.items.setItem(slot, merged);
+            } finally {
+                var actual = dest.items.getItem(slot);
+                if (!actual.isEmpty() && expected.equals(actual.save(lookup))) cargo = ItemStack.EMPTY;
+            }
+            if (!cargo.isEmpty()) return;
+            dest.mark(id, back ? "Returned" : "Delivered");
+            phase = back ? Phase.CANCELLED : Phase.DONE;
+        }
+        reason = "";
+    }
+
+    private int space(Container dest, boolean back, HolderLookup.Provider lookup) {
+        for (int i = 0; i < (back ? 1 : dest.getContainerSize()); i++) {
+            var stack = dest.getItem(i);
+            if (stack.getCount() + count > Math.min(cargo.getMaxStackSize(), dest.getMaxStackSize())
+                    || !dest.canPlaceItem(i, cargo)) continue;
+            if (stack.isEmpty() || ItemStack.isSameItemSameComponents(stack, cargo)
+                    && stack.copyWithCount(count).save(lookup).equals(cargo.save(lookup))) return i;
+        }
+        return -1;
+    }
+
+    CompoundTag write(HolderLookup.Provider lookup) {
+        var n = new CompoundTag();
+        n.putUUID("Order", id);
+        n.putUUID("Town", b.town());
+        n.putUUID("Founder", b.founder());
+        n.putLong("Core", b.core().asLong());
+        n.putUUID("Owner", b.owner());
+        n.putUUID("Worker", b.worker());
+        n.putString("Form", b.form().name());
+        n.putUUID("Job", b.job());
+        n.putLong("Source", b.source().asLong());
+        n.putLong("Receiver", b.receiver().asLong());
+        n.putInt("Count", count);
+        n.putString("Phase", phase.name());
+        if (reserved != null) n.put("Reserved", reserved.copy());
+        if (!cargo.isEmpty()) n.put("Cargo", cargo.save(lookup));
+        return n;
+    }
+
+    static CourierOrder read(CompoundTag n, HolderLookup.Provider lookup) {
+        var b = new Binding(n.getUUID("Town"), n.getUUID("Founder"), BlockPos.of(n.getLong("Core")),
+                n.getUUID("Owner"), n.getUUID("Worker"), SettlementResidency.Form.valueOf(n.getString("Form")),
+                n.getUUID("Job"), BlockPos.of(n.getLong("Source")), BlockPos.of(n.getLong("Receiver")));
+        var o = new CourierOrder(n.getUUID("Order"), b, n.getInt("Count"));
+        o.phase = Phase.valueOf(n.getString("Phase"));
+        if (n.contains("Reserved")) {
+            o.reserved = n.get("Reserved").copy();
+            var stack = ItemStack.parse(lookup, o.reserved).orElseThrow();
+            if (stack.getCount() != o.count || stack.getMaxStackSize() < o.count
+                    || !o.reserved.equals(stack.save(lookup))) throw new IllegalArgumentException("invalid reservation");
+        }
+        if (n.contains("Cargo")) o.cargo = ItemStack.parse(lookup, n.get("Cargo")).orElseThrow();
+        if (o.phase == Phase.HELD) o.reason = "Требуется сверка";
+        else if ((o.phase == Phase.RESERVED) != (o.reserved != null)
+                || (o.phase == Phase.CARRYING || o.phase == Phase.RETURNING) != !o.cargo.isEmpty()
+                || !o.cargo.isEmpty() && (o.cargo.getCount() != o.count || o.cargo.getMaxStackSize() < o.count))
+            throw new IllegalArgumentException("invalid cargo state");
+        if (!n.equals(o.write(lookup))) throw new IllegalArgumentException("invalid courier order");
+        return o;
+    }
+}
