@@ -99,6 +99,7 @@ public final class Earthworks extends SettlementData {
             var chest=a.chest();
             var s=survey(l,chest,beds,min,max,outlet);
             status=s.summary();
+            if (s.pending()>0) { stop(); return; }
             var plan=s.plan();
             for (var p:beds) {
                 if (!l.isEmptyBlock(p.above())) {
@@ -203,6 +204,30 @@ public final class Earthworks extends SettlementData {
             data.changed();
         }
         return s.summary();
+    }
+
+    record Watering(SettlementService.Context context,List<BlockPos> doses) {}
+
+    static Watering watering(ServerPlayer owner,BlockPos outlet,FieldCrop crop) {
+        var level=owner.serverLevel();
+        var data=book(level);
+        data.mutable();
+        var sites=data.sites.values().stream().filter(s->outlet.equals(s.outlet)
+                && owner.getUUID().equals(s.plot.owner())).toList();
+        if (data.stepping || sites.size()!=1)
+            throw new IllegalArgumentException("Назначьте эту точку водозабором ровно одного своего поля");
+        var s=sites.getFirst();
+        var land=Territory.get(level);
+        var p=land.at(outlet);
+        var ctx=SettlementService.context(owner,s.plot.core(),true);
+        if (p==null || p.kind()!=Territory.Kind.WATER || p.state()!=Territory.State.ACTIVE
+                || !p.town().equals(ctx.town().id()) || !p.owner().equals(owner.getUUID())
+                || !p.town().equals(s.plot.town()) || land.field(p.town(),p.owner(),s.plot.farmer(),s.beds,outlet,false)==null)
+            throw new IllegalArgumentException("Проверьте границы поля и водозабора");
+        s.access(owner);
+        var doses=new ArrayList<BlockPos>();
+        IrrigationForecast.assess(level,s.beds,outlet,s.min,s.max,crop,doses);
+        return new Watering(ctx,List.copyOf(doses));
     }
 
     static String forecast(ServerPlayer owner,BlockPos core,UUID farmer,FieldCrop crop) {

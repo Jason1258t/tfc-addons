@@ -42,6 +42,13 @@ public class Frontier {
             () -> new MarketStallBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 2.0f)
                     .noOcclusion().sound(SoundType.WOOD)));
 
+    public static final DeferredBlock<IrrigationValveBlock> IRRIGATION_VALVE = BLOCKS.register("irrigation_valve",
+            () -> new IrrigationValveBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD)
+                    .strength(2.0f).sound(SoundType.WOOD).noOcclusion()));
+    public static final DeferredItem<BlockItem> VALVE_ITEM = ITEMS.registerSimpleBlockItem(IRRIGATION_VALVE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<IrrigationValve>> IRRIGATION_VALVE_BE =
+            BLOCK_ENTITIES.register("irrigation_valve", () -> BlockEntityType.Builder
+                    .of(IrrigationValve::new, IRRIGATION_VALVE.get()).build(null));
     public static final DeferredItem<BlockItem> FRAME_ITEM = ITEMS.registerSimpleBlockItem(FACTORIA_FRAME);
     public static final DeferredItem<BlockItem> ROOF_ITEM = ITEMS.registerSimpleBlockItem(FACTORIA_ROOF);
     public static final DeferredItem<BlockItem> CORE_ITEM = ITEMS.registerSimpleBlockItem(FACTORIA_CORE);
@@ -67,6 +74,7 @@ public class Frontier {
                 event.accept(FRAME_ITEM);
                 event.accept(ROOF_ITEM);
                 event.accept(STALL_ITEM);
+                event.accept(VALVE_ITEM);
             } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
                 event.accept(MARKET_PLANNER);
             }

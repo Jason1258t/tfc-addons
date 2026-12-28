@@ -27,6 +27,18 @@ final class WaterPlan {
     }
     record Design(List<Layer> layers, boolean water, int edits) {}
 
+    // A fitted valve can serve an existing dry bed without excavating the soil.
+    // This is a forecast only. The site stays pending until TFC reports actual moisture.
+    static int doses(List<Cell> beds,int low,int high) {
+        int n=0;
+        for (var bed:beds) {
+            if (within(bed.actual(),low,high)) continue;
+            if (!within(bed.moisture(bed.current,true),low,high)) return -1;
+            n++;
+        }
+        return n;
+    }
+
     static boolean within(int value,int min,int max) {
         return value>=min && value<=max;
     }

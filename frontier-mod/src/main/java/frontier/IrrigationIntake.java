@@ -87,7 +87,7 @@ public final class IrrigationIntake {
                     || StorageController.linked(level,source).isEmpty()) return 0;
             var be=part.entity();
             var handler=level.getCapability(Capabilities.FluidHandler.BLOCK,source,
-                    be.getBlockState(),be,towardTank.getOpposite());
+                    part.state(),be,towardTank.getOpposite());
             if (handler==null) return 0;
             var offer=preview(handler,room);
             if (!execute || offer.isEmpty()) return offer.getAmount();

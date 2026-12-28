@@ -9,6 +9,9 @@ displayName = "Frontier — Фактория"
 authors = "TFC Studio"
 description = '''Фактория: изготовление частей павильона и торговой лавки, сборка мультиблока, сохранение владельца и данных рынка. Разметка площади, торговцы и экономика — в разработке.'''
 
+[[mixins]]
+config = "frontier.mixins.json"
+
 [[dependencies.frontier]]
 modId = "neoforge"
 type = "required"

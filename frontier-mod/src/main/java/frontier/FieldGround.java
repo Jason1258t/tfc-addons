@@ -79,8 +79,10 @@ final class FieldGround {
         return s.getFluidState().isEmpty() && !s.hasBlockEntity() && s.isCollisionShapeFullBlock(l,p);
     }
 
-    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int cut, int fill) {
+    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int cut, int fill,int pending) {
         String summary() {
+            if (pending>0) return "Ожидается полив через вентиль · грядок "+pending+
+                    " · до "+(pending*FieldMoisture.DOSE)+" мБ. Проверьте культуру перед подачей";
             int low=100,high=0,afterLow=100,afterHigh=0;
             int[] need=new int[3];
             for (int i=0;i<cells.size();i++) {
@@ -111,6 +113,7 @@ final class FieldGround {
             var instant=type.getMethod("getInstantHydration",Level.class,BlockPos.class);
             var rain=type.getMethod("getInstantRainHydration",Level.class,BlockPos.class);
             var wet=type.getMethod("isSourceBlockPresent",Level.class,BlockPos.class);
+            long now=FieldMoisture.now();
             for (var p:beds) {
                 var top=l.getBlockState(p);
                 var above=l.getBlockState(p.above());
@@ -124,7 +127,7 @@ final class FieldGround {
                 if (top.isAir()) fill++;
                 boolean reach=outlet!=null && Math.max(Math.abs(outlet.getX()-p.getX()),Math.abs(outlet.getZ()-p.getZ()))<=4;
                 int r=(int)rain.invoke(null,l,p);
-                boolean w=(boolean)wet.invoke(null,l,p);
+                boolean w=(boolean)wet.invoke(null,l,p) || farm && FieldMoisture.paid(l,p,now);
                 int h=(int)instant.invoke(null,l,p);
                 if (layer(sub).moisture(r,w)!=h) throw new IllegalStateException("Изменилась модель TFC");
                 cells.add(new WaterPlan.Cell(r,layer(sub),w,reach,terrain(sub) && solid(l,p.below(2))));
@@ -133,6 +136,12 @@ final class FieldGround {
             throw new IllegalStateException("Недоступен расчёт влажности TFC",failure);
         }
         if ((stock[Layer.SOIL.ordinal()]-=fill)<0) throw new IllegalStateException("Для выравнивания нужна земля TFC");
+        if (outlet!=null && l.getBlockEntity(outlet) instanceof IrrigationValve
+                && beds.stream().allMatch(p->kind(l.getBlockState(p),"farmland"))) {
+            int pending=WaterPlan.doses(cells,low,high);
+            if (pending>0) return new Survey(cells,
+                    new WaterPlan.Design(cells.stream().map(WaterPlan.Cell::current).toList(),false,0),cut,fill,pending);
+        }
         boolean place=outlet!=null && l.isEmptyBlock(outlet) && l.isEmptyBlock(outlet.above())
                 && solid(l,outlet.below()) && channel(chest)>=0 && feed(l,outlet);
         var plan=WaterPlan.solve(cells,low,high,stock,place);
@@ -147,6 +156,6 @@ final class FieldGround {
             throw new IllegalStateException("Вне границ "+low+"–"+high+"% · "+bad+" из "+beds.size()
                     +". Первая грядка "+first+". Проверьте подслой, запасы и подвод воды");
         }
-        return new Survey(cells,plan,cut,fill);
+        return new Survey(cells,plan,cut,fill,0);
     }
 }

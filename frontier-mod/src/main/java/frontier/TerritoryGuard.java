@@ -177,7 +177,7 @@ public final class TerritoryGuard {
                 || FieldGround.kind(state,"crop") || state.is(Blocks.FARMLAND) || FieldGround.kind(state,"farmland"))
             return false;
         // A container or part of a building may also be sunk into an excavated bed or its subsoil.
-        if (block instanceof ShulkerBoxBlock || block instanceof EnderChestBlock || state.is(Blocks.HOPPER)
+        if (block instanceof IrrigationValveBlock || block instanceof ShulkerBoxBlock || block instanceof EnderChestBlock || state.is(Blocks.HOPPER)
                 || block instanceof BedBlock || block instanceof DoorBlock
                 || state.hasBlockEntity() && level.getBlockEntity(pos) instanceof Container) return true;
         // Known structural obstructions in the planting layer. A stone foundation under the soil is valid.
