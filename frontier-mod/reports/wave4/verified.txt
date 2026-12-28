@@ -1,0 +1,31 @@
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 10s
+PASS two processes, same farmer and lot, 30 = 18 + 11 + 1 spur, 6 = 4 + 2 seeds, no wages, replacement denied
+C3 PASS consent, foreign/missing marker, interest, interrupted import x2, UUID recovery x2, 30 days without payroll
+C3 PASS last bed and work in both orders, cancellation, stale claim, other town, treasury and move conflicts
+C3 PASS C2 municipal migration, private payer+chest, 3 forms, foreign contract denial, 8 corruptions quarantined
+C3 PASS failed journal before spawn, confirmed single recovery, payroll conflict quarantined
+C3 PASS delayed neighbour, market owner marker distinct from lot owner, existing HELD preserved
+PASS stock=18 personal=8 promised=4 reserved=6 buyer=-96 seeds=16 farmer=72 tax=8 total=192 replay=stable
+PASS reserve/cancel, refund=6 with component match, carry=6000 -> loss -16 -> carry=6000 -> tax=1 carry=0
+PASS exact change unavailable -> physical change=6, tax DUE=1 twice -> funded -> paid once
+PASS C3 explicit owner required before STOCK, no implicit claim, foreign owner HELD before and after acceptance
+PASS consent, no space, wrong lot/owner, stale chest/player, corrupt journal, interrupted transfer -> HELD
+PASS missing treasury zero tax OK, positive tax DUE, full treasury DUE, cleared slot paid once
+PASS first JVM saved STOCK, BUY, CLOSE, endpoint NBT
+PASS second JVM replayed STOCK, BUY, CLOSE, unchanged journal, buyer goods=1 farmer=9 tax=1, replaced treasury HELD
+BUILD SUCCESSFUL in 17s
