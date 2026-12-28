@@ -149,7 +149,8 @@ final class MealClaims {
         guest.replace(guest.lunches().refund(claim.id()));
     }
 
-    static UUID replace(ServerPlayer owner,Claim claim) {
+    /** False is a pre-order refusal only. Never turn a failed write into a cash payment. */
+    static boolean tryReplace(ServerPlayer owner,Claim claim) {
         var level=owner.serverLevel();
         if (!claim.replaceable() || !claim.equals(require(owner,claim.worker(),claim.id()))
                 || MealRefund.locked(level,claim.id())) throw new IllegalStateException("Замена недоступна");
@@ -158,9 +159,15 @@ final class MealClaims {
         var worker=guest.npc();
         var book=guest.lunches();
         KitchenJob.checkLunchHistory(level,town.id(),worker,book,guest.privatePayer());
-        LunchChoice.find(owner,town,worker,store->guest.access(owner,town.id(),store.getBlockPos(),store),claim);
-        return WorkerMeal.place(owner,guest,BlockPos.of(town.core()),UUID.randomUUID(),claim.cook(),claim.store(),
-                claim.amount(),true,claim.id()).meal();
+        if (book.receipts().size()>=LunchLedger.LIMIT || KitchenJob.remainingOrders(level)==0) return false;
+        try {
+            LunchChoice.find(owner,town,worker,store->guest.access(owner,town.id(),store.getBlockPos(),store),claim);
+        } catch (IllegalArgumentException noCounter) {
+            return false;
+        }
+        WorkerMeal.place(owner,guest,BlockPos.of(town.core()),UUID.randomUUID(),claim.cook(),claim.store(),
+                claim.amount(),true,claim.id());
+        return true;
     }
 
     static void checkIssue(ServerPlayer owner,Diner guest,Receipt r,Restaurant.Counter sale) {

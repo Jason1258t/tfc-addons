@@ -95,11 +95,8 @@ final class MealRefund {
                     && DiningRoom.open(level,town.id(),claim.cook(),claim.store())) {
                 // A short queue is not a refusal. A missing ingredient or a closed counter is.
                 if (KitchenJob.cooking(level)) return true;
-                var ready=KitchenReadiness.orders(owner,BlockPos.of(town.core()),claim.cook(),claim.store());
-                if (ready.canPrepare() && ready.route()) {
-                    MealClaims.replace(owner,claim);
-                    return true;
-                }
+                // LunchChoice checks both the cook's route and this customer's approach.
+                if (MealClaims.tryReplace(owner,claim)) return true;
             }
             // A confirmed unpaid debt does not freeze the worker's other money.
             if (refund(owner,claim)) return true;
