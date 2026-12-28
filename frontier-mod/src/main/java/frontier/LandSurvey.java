@@ -58,7 +58,7 @@ public final class LandSurvey extends SettlementData {
         long w=1L+b.getX()-a.getX(),h=1L+b.getY()-a.getY(),d=1L+b.getZ()-a.getZ();
         return w>MAX_VOLUME || h>MAX_VOLUME || d>MAX_VOLUME ? Long.MAX_VALUE : w*h*d;
     }
-    private static Use hint(BlockState s) {
+    static Use hint(BlockState s) {
         if (s.isAir()) return null;
         if (s.is(Blocks.FARMLAND) || FieldGround.kind(s,"farmland")) return Use.FIELD;
         if (s.getBlock() instanceof ChestBlock || s.getBlock() instanceof BarrelBlock) return Use.STORAGE;
