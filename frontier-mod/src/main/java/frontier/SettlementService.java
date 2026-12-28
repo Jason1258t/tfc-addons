@@ -122,7 +122,7 @@ public final class SettlementService {
         c.roster.transition(c.town,npc,SettlementRoster.Phase.INVITED,SettlementRoster.Phase.HIRED);
     }
     public static void move(Context c,UUID vacancy,BlockPos bed){
-        var head=bedHead(c.level,bed);var v=c.town.vacancy(vacancy);if(v==null||!c.town.homes().contains(head.asLong())||c.town.vacancies().stream().anyMatch(x->!x.id().equals(vacancy)&&x.bed()==head.asLong()))throw new IllegalArgumentException("destination not registered/free");
+        var head=bedHead(c.level,bed);var v=c.town.vacancy(vacancy);if(v==null||(v.bed()!=head.asLong()&&!c.town.freeHome(head.asLong())))throw new IllegalArgumentException("destination not registered/free");
         if(v.bed()==head.asLong())return;
         var r=c.roster.inhabitant(c.town,vacancy);if(r!=null){if(r.phase()==SettlementRoster.Phase.PENDING||r.phase()==SettlementRoster.Phase.RETIRING||!EasyNpcBridge.changeHome(identity(c.level,c.town,r.npc()),c.level(),access(c.level,head)))throw new IllegalArgumentException("resident home change not confirmed");}
         c.roster.move(c.town,vacancy,head.asLong());
@@ -144,7 +144,7 @@ public final class SettlementService {
         boolean valid;try{valid=bedHead(level,bed).equals(bed);}catch(IllegalArgumentException ex){valid=false;}
         if(valid){if(r.missingSince()!=-1)roster.missing(town,r.npc(),-1);}else if(r.missingSince()<0)roster.missing(town,r.npc(),level.getGameTime());else if(level.getGameTime()-r.missingSince()>=SettlementRoles.get().homeGraceTicks){reason(level,town,r.npc(),SettlementPayroll.Reason.NO_HOME);roster.transition(town,r.npc(),r.phase(),SettlementRoster.Phase.RETIRING);}
     }
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void death(LivingDeathEvent event){if(event.isCanceled()||!(event.getEntity().level() instanceof ServerLevel level))return;var roster=SettlementRoster.get(level);if(roster.quarantined())return;UUID npc=event.getEntity().getUUID();for(var t:roster.towns()){var r=t.resident(npc);if(r==null||r.phase()==SettlementRoster.Phase.RETIRING)continue;var found=EasyNpcBridge.find(npc,level);if(found.ok()&&found.handle()!=null&&EasyNpcBridge.owned(identity(level,t,npc),level,found.handle())){reason(level,t,npc,SettlementPayroll.Reason.DIED);roster.transition(t,npc,r.phase(),SettlementRoster.Phase.RETIRING);}return;}}
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void death(LivingDeathEvent event){if(event.isCanceled()||!(event.getEntity().level() instanceof ServerLevel level))return;var roster=SettlementRoster.get(level);if(roster.quarantined())return;UUID npc=event.getEntity().getUUID();var t=roster.townOf(npc);if(t==null)return;var r=t.resident(npc);if(r.phase()==SettlementRoster.Phase.RETIRING)return;var found=EasyNpcBridge.find(npc,level);if(found.ok()&&found.handle()!=null&&EasyNpcBridge.owned(identity(level,t,npc),level,found.handle())){reason(level,t,npc,SettlementPayroll.Reason.DIED);roster.transition(t,npc,r.phase(),SettlementRoster.Phase.RETIRING);}}
 
     /** Once per game day per hired resident, while the whole settlement is loaded and confirmed; one day is never settled twice. */
     @SubscribeEvent public static void payroll(LevelTickEvent.Post event){

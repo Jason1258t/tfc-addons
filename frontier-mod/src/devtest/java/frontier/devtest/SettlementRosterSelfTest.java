@@ -31,9 +31,10 @@ public final class SettlementRosterSelfTest {
   check(SettlementRoles.get().dailyWageSpur==64&&SettlementRoster.required(3)==192);
   var full=new SettlementRoster();var town=full.ensure(core,owner);full.treasury(town,cash);
   for(int i=1;i<=16;i++){full.addHome(town,p(i,2));full.addVacancy(town,"artisan",p(i,2),p(i,3),"minecraft:barrel",1024);}
-  reject(()->full.addHome(town,p(17,2)));
+
   var reloaded=SettlementRoster.load(full.save(new CompoundTag(),null),null);
   check(!reloaded.quarantined()&&reloaded.town(core).homes().size()==16&&reloaded.town(core).vacancies().size()==16);
+  C1RosterChecks.run();
   System.out.println("FRONTIER SETTLEMENT ROSTER SELFTEST PASS");
  }
  private static long p(int x,int z){return new BlockPos(x,70,z).asLong();}

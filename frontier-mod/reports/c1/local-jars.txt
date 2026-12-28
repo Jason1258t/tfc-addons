@@ -1,0 +1,6 @@
+d33a33b46f923462ae6806a024851afaefa473ced0e95bf405f8ebc13abce767  build/c1/local/mods/CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar
+ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a  build/c1/local/mods/create-1.21.1-6.0.10.jar
+b64cb27539108c4874274f4813bdb1622b873fff2e760aad34e6954d4625a4c1  build/c1/local/mods/easy_npc-neoforge-1.21.1-7.20.0.jar
+4bcdf7c21d096e64ca9de3e1523d8254412766449566f47461e0accd25c13dda  build/c1/local/mods/easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar
+6f0f87a6ba0fd4d5bb61238c1b2a7899071b1d877a3fac1c43e2dba1ac2e9f92  build/c1/local/mods/frontier-0.1.0-beta.1-devtest.jar
+184a102d8be722f7cae968da3bcca3cf8dbf64ec563adf2f4a8f510923a4edc5  build/c1/local/mods/frontier-0.1.0-beta.1.jar
