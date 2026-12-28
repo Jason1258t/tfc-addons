@@ -38,7 +38,7 @@ import org.slf4j.LoggerFactory;
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class SettlementService {
     private static final Logger LOG=LoggerFactory.getLogger("frontier");
-    private static final ResourceLocation APPLICANT=ResourceLocation.parse("frontier:easy_npc/preset/guest_job_seeker.npc.snbt");
+    static final ResourceLocation APPLICANT=ResourceLocation.parse("frontier:easy_npc/preset/guest_job_seeker.npc.snbt");
     private static final int PAYROLL_PER_SECOND=8,APPLICANT_PLAYER_RADIUS=64;
     /** Session-only cursors and cadences: nothing is simulated while the level is closed. */
     private static final Map<String,Integer> PAYROLL_CURSOR=new HashMap<>(),ATTRACTION_CURSOR=new HashMap<>(),EVIDENCE_CURSOR=new HashMap<>();
@@ -95,7 +95,7 @@ public final class SettlementService {
     /** Bound payroll chest: loaded, single, initialized, unlocked. Null means unknown or unusable; nothing is loaded, changed or consumed then. */
     private static @Nullable ChestBlockEntity treasury(ServerLevel level,@Nullable ServerPlayer actor,BlockPos pos){
         var chest=singleChest(level,actor,pos);
-        return chest!=null && !chest.getPersistentData().contains(SettlementImmigration.OWNER) ? chest : null;
+        return chest!=null && !PrivateEmployment.marked(chest) && !chest.getPersistentData().contains(SettlementImmigration.OWNER) ? chest : null;
     }
     private static @Nullable ChestBlockEntity singleChest(ServerLevel level,@Nullable ServerPlayer actor,BlockPos pos){
         if(!level.hasChunkAt(pos))return null;var state=level.getBlockState(pos);
@@ -108,7 +108,7 @@ public final class SettlementService {
     private record Removal(int slot,int denomination,int count){}
     private static List<Removal> removals(ChestBlockEntity chest,int[] plan){int[] left=plan.clone();List<Removal> out=new ArrayList<>();for(int i=0;i<chest.getContainerSize();i++){ItemStack stack=chest.getItem(i);int d=denomination(stack);if(d<0)continue;int count=Math.min(left[d],stack.getCount());if(count>0){left[d]-=count;out.add(new Removal(i,d,count));}}return out;}
     public static SettlementRoster.Vacancy vacancy(Context c,String role,BlockPos bed,BlockPos work){
-        if(!c.level.hasChunkAt(work)||c.level.getBlockState(work).isAir()||c.level.getBlockState(work).getBlock() instanceof BedBlock)throw new IllegalArgumentException("real workplace block required");return c.roster.addVacancy(c.town,role,bedHead(c.level,bed).asLong(),work.asLong(),BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString(),balance(c));
+        if(!c.level.hasChunkAt(work)||c.level.getBlockEntity(work) instanceof ChestBlockEntity chest && PrivateEmployment.marked(chest)||c.level.getBlockState(work).isAir()||c.level.getBlockState(work).getBlock() instanceof BedBlock)throw new IllegalArgumentException("real workplace block required");return c.roster.addVacancy(c.town,role,bedHead(c.level,bed).asLong(),work.asLong(),BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString(),balance(c));
     }
     private static SettlementRoster.Vacancy verifyVacancy(Context c,UUID id){var v=c.town.vacancy(id);if(v==null)throw new IllegalArgumentException("unknown vacancy");verifyAnchors(c.level,v);if(balance(c)<SettlementRoster.required(c.town.vacancies().size()))throw new IllegalArgumentException("insufficient physical treasury");return v;}
     private static void verifyAnchors(ServerLevel level,SettlementRoster.Vacancy vacancy){
@@ -117,12 +117,12 @@ public final class SettlementService {
     }
     private static boolean validWork(ServerLevel level,SettlementRoster.Vacancy v){var p=BlockPos.of(v.work());return level.hasChunkAt(p)&&BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString().equals(v.workBlock());}
     private static boolean validBed(ServerLevel level,SettlementRoster.Vacancy v){BlockPos bed=BlockPos.of(v.bed());if(!level.hasChunkAt(bed))return false;var state=level.getBlockState(bed);if(!(state.getBlock() instanceof BedBlock)||!level.hasChunkAt(bed.relative(state.getValue(BedBlock.FACING).getOpposite())))return false;try{return bedHead(level,bed).equals(bed);}catch(IllegalArgumentException broken){return false;}}
-    private static BlockPos access(ServerLevel level,BlockPos bed){
+    static BlockPos access(ServerLevel level,BlockPos bed){
         for(Direction d:Direction.Plane.HORIZONTAL){BlockPos p=bed.relative(d);if(level.hasChunkAt(p)&&level.getBlockState(p).isAir()&&level.getBlockState(p.above()).isAir()&&level.getBlockState(p.below()).isFaceSturdy(level,p.below(),Direction.UP)&&level.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(0.2)).isEmpty())return p;}
         throw new IllegalArgumentException("bed has no safe nearby spawn/access cell");
     }
     private static boolean nearbyPlayer(ServerLevel level,BlockPos core,int range){for(var player:level.players())if(!player.isSpectator()&&player.distanceToSqr(Vec3.atCenterOf(core))<=(double)range*range)return true;return false;}
-    private static VisitorIdentity identity(ServerLevel level,SettlementRoster.Town town,UUID npc){return new VisitorIdentity(npc,town.owner(),level.dimension().location().toString(),BlockPos.of(town.core()));}
+    static VisitorIdentity identity(ServerLevel level,SettlementRoster.Town town,UUID npc){return new VisitorIdentity(npc,town.owner(),level.dimension().location().toString(),BlockPos.of(town.core()));}
     private static long day(ServerLevel level){return Math.floorDiv(level.getDayTime(),24000L);}
     private static final ResourceLocation FARMER=ResourceLocation.parse("frontier:easy_npc/preset/guest_traveler.npc.snbt");
 
@@ -148,7 +148,7 @@ public final class SettlementService {
         BlockPos head=bedHead(c.level,bed);
         authorizeFarm(c,head,work,true);
         var chest=farmChest(c.level,work,c.actor);
-        SettlementImmigration.requireEmpty(chest.isEmpty(),chest.getPersistentData());
+        SettlementImmigration.requireEmpty(chest.isEmpty() && !PrivateEmployment.marked(chest),chest.getPersistentData());
         UUID npc=UUID.randomUUID();
         if (!EasyNpcBridge.fresh(identity(c.level,c.town,npc),c.level))
             throw new IllegalArgumentException("не подтверждён свободный UUID фермера");
