@@ -409,7 +409,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             print(g,tab>=3?tr("floor",center.getY()):tr("selected",count,center.getY()),85,0xff655537);
             if (tab==3 && selection.contains("Warehouse")) {
                 var card=selection.getCompound("Warehouse");
-                print(g,card.getBoolean("Started")?tr("shed_started"):tr("shed_held"),173,INK);
+                print(g,card.getBoolean("Signed")?tr("shed_progress",card.getInt("Installed"))
+                        :card.getBoolean("Started")?tr("shed_started"):tr("shed_held"),173,INK);
                 print(g,tr("shed_faults",card.getList("Faults",Tag.TAG_COMPOUND).size()),184,INK);
             } else if (tab>=3 && selection.contains("Issue")) {
                 print(g,tr("issue",selection.getInt("Issue")+1,selection.getInt("Issues")),173,0xff862823);

@@ -100,6 +100,9 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
         if (depth<0 || depth==0 && across==2 && relative<2) return Part.ENTRY;
         return Part.OPEN;
     }
+    private Component remaining() {
+        return tr("shed_remaining",card.getInt("Logs"),card.getInt("Planks"),card.getInt("Chests"));
+    }
     private void line(GuiGraphics g,Component text,int top,int color) {
         g.drawString(font,font.plainSubstrByWidth(text.getString(),153),x+150,y+top,color,false);
     }
@@ -114,6 +117,7 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.render(g,mx,my,dt);
         g.drawCenteredString(font,title,x+156,y+10,0xffffe8ba);
+        boolean signed=card.getBoolean("Signed");
         if (materials) {
             g.drawString(font,tr("shed_wood"),x+12,y+36,INK,false);
             var key=card.getString("WoodKey");
@@ -122,8 +126,8 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
             g.fill(x+10,y+74,x+302,y+102,0xffdac79e);
             g.drawWordWrap(font,Component.literal(card.getString("Bill")),x+12,y+79,286,INK);
             g.drawWordWrap(font,Component.literal(card.getString("Shortage")),x+12,y+111,286,INK);
-            g.drawWordWrap(font,tr("shed_estimate"),x+12,y+138,286,INK);
-            g.drawWordWrap(font,tr("shed_return"),x+10,y+201,291,INK);
+            g.drawWordWrap(font,signed?remaining():tr("shed_estimate"),x+12,y+138,286,INK);
+            g.drawWordWrap(font,signed?tr("shed_fixed"):tr("shed_return"),x+10,y+201,291,INK);
             return;
         }
         g.drawCenteredString(font,tr("shed_north"),x+74,y+28,INK);
@@ -139,15 +143,18 @@ public final class WarehouseScreen extends Screen implements MenuAccess<Factoria
         line(g,tr("shed_drive",BlockPos.of(card.getLong("Lane")).toShortString()),84,INK);
         line(g,tr("shed_samples",card.getInt("Samples"),cells.size()),100,INK);
         line(g,tr("shed_faults",faults.size()),112,faults.isEmpty()?INK:RED);
-        line(g,card.getBoolean("Started")?tr("shed_started"):tr("shed_held"),127,INK);
+        line(g,signed?tr("shed_progress",card.getInt("Installed"))
+                :card.getBoolean("Started")?tr("shed_started"):tr("shed_held"),127,INK);
         if (selected!=null) {
             line(g,tr("shed_issue",index+1,faults.size()),167,RED);
             line(g,Component.literal(selected.toShortString()),179,INK);
         } else if (faults.isEmpty()) {
-            g.drawWordWrap(font,tr("shed_budget"),x+150,y+145,151,INK);
+            g.drawWordWrap(font,signed?remaining():tr("shed_budget"),x+150,y+145,151,INK);
         }
         Component hint=selected!=null?Component.literal(faults.get(selected))
-                : !faults.isEmpty()?tr("shed_blocked"):card.getBoolean("Started")?tr("shed_pause"):tr("shed_next");
+                : !faults.isEmpty()?tr("shed_blocked")
+                : signed?(card.getBoolean("Ready")?tr("shed_ready"):tr("shed_fixed"))
+                : card.getBoolean("Started")?tr("shed_pause"):tr("shed_next");
         var lines=font.split(hint,291);
         for (int i=0;i<Math.min(2,lines.size());i++)
             g.drawString(font,lines.get(i),x+10,y+201+10*i,faults.isEmpty()?INK:RED,false);

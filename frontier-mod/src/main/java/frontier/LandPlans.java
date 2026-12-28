@@ -34,6 +34,9 @@ final class LandPlans {
             var booking=at(actor,core,a);
             require(same(booking,a,front) && booking.id().equals(q.id()),
                     "Бронь изменилась или выбран другой проект. Снова примерьте склад");
+            var land=Territory.get(actor.serverLevel());
+            require(land.warehouse(land.at(a).town(),actor.getUUID(),q.id()).wood()==null,
+                    "Смета навеса уже подписана. Снятие обычной брони недоступно");
             WarehousePlan.cancel(actor,core,q.id());
             return "Бронь склада снята";
         }
