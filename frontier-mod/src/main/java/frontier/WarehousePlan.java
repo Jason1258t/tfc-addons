@@ -42,18 +42,22 @@ public final class WarehousePlan {
         return "помещение";
     }
 
+    /** v1 local axes. Width increases to the right looking out, depth increases into the warehouse. */
+    public static BlockPos at(BlockPos corner,Direction front,int x,int y,int depth) {
+        require(corner!=null && front!=null && front.getAxis()!=Direction.Axis.Y,"Нужен горизонтальный фасад");
+        var p=corner.relative(front.getClockWise(),x).relative(front,-depth).above(y).immutable();
+        require(BlockPos.of(p.asLong()).equals(p),"Проект за пределами координат мира");
+        return p;
+    }
+
     /** Do not reorder v1 samples. Saved reservations compare these cells one for one. */
     public static List<Cell> layout(BlockPos corner,Direction front) {
         require(corner!=null && front!=null && front.getAxis()!=Direction.Axis.Y,"Нужен горизонтальный фасад");
         var cells=new ArrayList<Cell>(SIZE);
         for (int d=-2;d<=4;d++) for (int x=0;x<=4;x++) {
             if (d<0 && (x==0 || x==4)) continue;
-            var at=corner.relative(front.getClockWise(),x).relative(front,-d);
-            for (int y=d<0?-1:-2;y<=(d<0?2:3);y++) {
-                var p=at.above(y).immutable();
-                require(BlockPos.of(p.asLong()).equals(p),"Проект за пределами координат мира");
-                cells.add(new Cell(p,part(x,y,d)));
-            }
+            for (int y=d<0?-1:-2;y<=(d<0?2:3);y++)
+                cells.add(new Cell(at(corner,front,x,y,d),part(x,y,d)));
         }
         return List.copyOf(cells);
     }
