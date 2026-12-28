@@ -134,6 +134,7 @@
   "frontier.land.kitchen_retired": "Запись прилавка удалена",
   "frontier.land.kitchen_mark": "Выбрать место для именного сундука",
   "frontier.land.kitchen_armed": "В течение минуты присядьте и нажмите ПКМ по верху опоры с обычным сундуком в основной руке. Поставьте его на уровне котелка в том же чанке. Приём заказов откроется только по вашему решению.",
+  "frontier.land.kitchen_claims": "Возвраты · %s    Работники · %s",
   "frontier.land.tab2": "Выезд",
   "frontier.land.use0": "Поле",
   "frontier.land.use1": "Склад",

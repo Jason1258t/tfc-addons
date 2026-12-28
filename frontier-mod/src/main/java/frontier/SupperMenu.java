@@ -39,6 +39,7 @@ final class SupperMenu {
             case "PAID" -> "обед оплачен";
             case "EATING" -> "работник ест";
             case "EATEN" -> "работник возвращает миску";
+            case "SPOILED" -> "сдана испорченная порция";
             case "DONE" -> "обед завершён";
             case "CANCELLED" -> "заказ отменён";
             default -> "проверьте заказ и кассу";
@@ -138,6 +139,8 @@ final class SupperMenu {
         if (remaining<100) out.append(remaining==0?"\nЖурнал кухни заполнен. Новые заказы недоступны."
                 :"\nВ журнале осталось мест для заказов · "+remaining);
         var registered=DiningRoom.registered(level,store);
+        for (var claim:MealClaims.town(owner,town.id()))
+            if (claim.store().equals(store)) out.append("\n"+MealRefund.describe(level,claim));
         if (registered!=null && registered.town().equals(town.id())) {
             boolean open=DiningRoom.open(level,town.id(),registered.cook(),store);
             out.append(open?"\nЗаказы жителей принимаются":"\nПроверьте назначение повара");

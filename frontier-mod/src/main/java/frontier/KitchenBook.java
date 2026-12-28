@@ -73,6 +73,19 @@ final class KitchenBook {
             if (!a.employer().equals(owner.getUUID()) || (!a.available() && !a.lunches().pending())) continue;
             diner(people,"Частный кладовщик",a.person().work(),ResidentDining.report(level,a.npc(),a.lunches(),a.balance()));
         }
+        int returns=0;
+        if (SettlementService.hiringOpen(c.core())) {
+            var claims=MealClaims.town(owner,town.id());
+            for (var entry:claims) {
+                var row=new CompoundTag();
+                row.putString("Role","Возврат · прилавок");
+                row.putLong("Work",entry.store().asLong());
+                row.putString("State",MealRefund.describe(level,entry));
+                people.add(0,row);
+                returns++;
+            }
+        }
+        out.putInt("Returns",returns);
         out.put("People",people);
         out.putInt("Cooks",cooks);
         if (q.action()==LandBook.Action.MARK_COUNTER) {

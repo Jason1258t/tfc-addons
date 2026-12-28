@@ -37,7 +37,8 @@ public final class ResidentDining {
 
     static Need need(LunchLedger book,long day,long money) {
         if (book.pending()) return Need.ORDERED;
-        if (!book.receipts().isEmpty() && Math.floorDiv(book.receipts().getLast().window(),24000L)>=day)
+        if (!book.receipts().isEmpty() && !book.receipts().getLast().spoiled()
+                && Math.floorDiv(book.receipts().getLast().window(),24000L)>=day)
             return Need.FED;
         if (book.receipts().size()>=LunchLedger.LIMIT) return Need.FULL_LEDGER;
         return money<RestaurantCounter.PRICE ? Need.SHORT : Need.HUNGRY;
@@ -83,6 +84,11 @@ public final class ResidentDining {
                 && p.isAlive() && !p.isSpectator() && p.mayBuild() && p.distanceToSqr(Vec3.atCenterOf(core))<=4096)
                 .findFirst().orElse(null);
         if (owner==null) return;
+        var previous=choice.municipal()?SettlementPayroll.get(level).wallet(worker).lunches()
+                :town.privateAccounts.get(worker).lunches();
+        if (previous.pending()) return;
+        if (MealRefund.outstanding(previous) && MealRefund.settle(owner,town,worker)) return;
+        if (DiningRoom.list(level,town.id()).isEmpty()) return;
         if (choice.municipal()) {
             var book=SettlementPayroll.get(level).wallet(worker).lunches();
             if (book.pending() || need(book,phase.day(),MunicipalLunch.wallet(owner,worker).balance())!=Need.HUNGRY) return;
@@ -106,15 +112,17 @@ public final class ResidentDining {
         if (now%200==0) turns.last.values().removeIf(note->now-note.tick()>200);
         var workers=new ArrayList<Choice>();
         for (var town:roster.towns()) {
-            if (DiningRoom.list(level,town.id()).isEmpty()) continue;
+            boolean open=!DiningRoom.list(level,town.id()).isEmpty();
             for (var r:town.residents()) {
                 var job=town.vacancy(r.vacancy());
                 if (job!=null && r.phase()==SettlementRoster.Phase.HIRED && r.missingSince()==-1
-                        && LunchChoice.eligible(job.role(),job.workBlock()))
+                        && LunchChoice.eligible(job.role(),job.workBlock())
+                        && (open || MealRefund.outstanding(SettlementPayroll.get(level).wallet(r.npc()).lunches())))
                     workers.add(new Choice(town,r.npc(),true));
             }
             for (var account:town.privateAccounts.values())
-                if (account.available()) workers.add(new Choice(town,account.npc(),false));
+                if (account.available() && (open || MealRefund.outstanding(account.lunches())))
+                    workers.add(new Choice(town,account.npc(),false));
         }
         // At most one resident considers a route per second, with a five-second retry delay.
         for (int i=0;i<workers.size();i++) {

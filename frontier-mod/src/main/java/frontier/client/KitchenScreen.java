@@ -125,7 +125,9 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
             wrap(g,Component.literal(page.getString("Reason")),69,3,
                     page.getBoolean("Ready")?GREEN:RED);
         }
-        g.drawString(font,tr("kitchen_people",size()),x+12,y+123,INK,false);
+        int returns=page.getInt("Returns");
+        g.drawString(font,returns==0?tr("kitchen_people",size()):tr("kitchen_claims",returns,size()-returns),
+                x+12,y+123,INK,false);
         var people=page.getList("People",Tag.TAG_COMPOUND);
         if (people.isEmpty()) wrap(g,tr("kitchen_no_people"),148,5,INK);
         for (int i=first;i<Math.min(first+PER_PAGE,people.size());i++) {

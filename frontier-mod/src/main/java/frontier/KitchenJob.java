@@ -560,6 +560,12 @@ public final class KitchenJob extends SettlementData {
         return job.quarantined() || job.binding!=null && job.binding.cook().equals(npc) || job.pots.pending(npc);
     }
 
+    static boolean cooking(ServerLevel level) {
+        var job=get(level);
+        job.available();
+        return job.binding!=null;
+    }
+
     static @Nullable KitchenJob active(ServerLevel level, UUID npc) {
         var job=get(level);
         return !job.quarantined() && job.binding!=null && job.binding.cook().equals(npc) ? job : null;

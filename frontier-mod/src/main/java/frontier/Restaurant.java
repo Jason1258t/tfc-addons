@@ -27,7 +27,7 @@ public final class Restaurant {
     record Counter(KitchenAccess.Binding binding, ChestBlockEntity store, RestaurantCounter till) {}
     private Restaurant() {}
 
-    private static int denomination(ItemStack stack) {
+    static int denomination(ItemStack stack) {
         int d=PayrollPlan.denomination(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         return d>=0 && !stack.getComponentsPatch().isEmpty() ? -2 : d;
     }

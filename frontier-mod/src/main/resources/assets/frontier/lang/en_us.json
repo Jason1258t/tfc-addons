@@ -134,6 +134,7 @@
   "frontier.land.kitchen_retired": "Counter entry removed",
   "frontier.land.kitchen_mark": "Choose a spot for a titled chest",
   "frontier.land.kitchen_armed": "Within a minute, sneak and right-click the top of a support with a plain chest in your main hand. Place it at pot height in the same chunk. You decide when to open service.",
+  "frontier.land.kitchen_claims": "Returns · %s    Workers · %s",
   "frontier.land.tab2": "Trip",
   "frontier.land.use0": "Field",
   "frontier.land.use1": "Storage",
