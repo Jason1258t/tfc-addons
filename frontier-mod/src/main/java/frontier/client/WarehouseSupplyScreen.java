@@ -48,7 +48,7 @@ final class WarehouseSupplyScreen extends Screen implements MenuAccess<FactoriaC
     @Override protected void init() {
         x=(width-312)/2;y=(height-226)/2;
         confirm=-1;
-        if (waiting==null && seen!=getMenu().landPage()) inspect();
+        if (waiting==null && (seen==null || seen!=getMenu().landPage())) inspect();
         else buttons();
     }
     private void failure(CompoundTag page) {
@@ -57,6 +57,19 @@ final class WarehouseSupplyScreen extends Screen implements MenuAccess<FactoriaC
     }
     private void inspect() {
         send(WarehouseSupplyView.inspect(getMenu().containerId,center,selected));
+    }
+    void resumeDelivery() {
+        // Delivery offers and permissions have different lifetimes. Reinspect the original map point.
+        view=null;seen=null;notice=null;failed=false;
+        minecraft.setScreen(this);
+    }
+    private void delivery(int index) {
+        if (waiting!=null || confirm>=0 || view==null || !view.bins().get(index).enabled()) return;
+        var latest=getMenu().landPage();
+        if (seen!=latest || !view.equals(WarehouseSupplyView.read(latest))) {
+            failed=true;notice=tr("supply_changed");inspect();return;
+        }
+        minecraft.setScreen(new DeliveryScreen(this,center,parcel,index+1,view.bins().get(index).pos()));
     }
     private void submit() {
         if (waiting!=null || view==null || confirm<0) return;
@@ -122,6 +135,9 @@ final class WarehouseSupplyScreen extends Screen implements MenuAccess<FactoriaC
             button(196,59+i*59,103,caption,()->{
                 confirm=index;notice=null;failed=false;buttons();
             }).active=confirm<0 && view.allowed(i);
+            // A busy chest may not be disconnected, but its delivery must still be visible.
+            if (confirm<0)
+                button(12+i*146,200,142,tr("delivery_bin",i+1),()->delivery(index)).active=view.bins().get(i).enabled();
         }
         if (confirm>=0) {
             button(12,200,112,tr("supply_cancel"),()->{confirm=-1;buttons();});
@@ -165,6 +181,6 @@ final class WarehouseSupplyScreen extends Screen implements MenuAccess<FactoriaC
             var prompt=bin.enabled()?tr("supply_stop",confirm+1,bin.pos().toShortString())
                     :tr("supply_start",confirm+1,bin.pos().toShortString());
             wrap(g,prompt,176,2,INK,mx,my);
-        } else if (notice!=null) wrap(g,notice,view==null?72:177,view==null?12:4,failed?RED:GREEN,mx,my);
+        } else if (notice!=null) wrap(g,notice,view==null?72:177,view==null?12:2,failed?RED:GREEN,mx,my);
     }
 }
