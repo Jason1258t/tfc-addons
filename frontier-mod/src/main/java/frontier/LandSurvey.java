@@ -262,16 +262,23 @@ public final class LandSurvey extends SettlementData {
         for (var p:protectedCells(next))
             if (land.at(p)!=null || c.roster().claimed(p.asLong()) || !c.level().mayInteract(c.actor(),p))
                 throw new IllegalArgumentException("Уже занято или нет доступа · "+p.toShortString());
-        var fragments=group(f.town,rest);
-        // All fragment cells belonged to f and are disjoint from next. Check capacity before changing f.
-        long oldSize=f.reviewed?volume(f.low,f.high):f.traces.size();
-        if (data.findings.size()+fragments.size()>MAX_FINDINGS
-                || data.occupied.size()-oldSize+volume(low,high)+rest.size()>MAX_CELLS)
-            throw new IllegalArgumentException("Недостаточно места для разделения объектов");
+        var fragments=stageSplit(data.findings.size(),data.occupied.size(),f,next,rest);
         data.index(next,f);
         for (var part:fragments) data.index(part,null);
         data.changed();
         return next;
+    }
+
+    static List<Finding> stageSplit(int findingCount,int occupiedCount,Finding f,Finding next,Map<BlockPos,Use> rest) {
+        // group consumes its work map. Every excluded trace counts, even when several form one finding.
+        int remainingCells=rest.size();
+        var fragments=group(f.town,rest);
+        // All fragment cells belonged to f and are disjoint from next. Check capacity before changing f.
+        long oldSize=f.reviewed?volume(f.low,f.high):f.traces.size();
+        if (findingCount+fragments.size()>MAX_FINDINGS
+                || occupiedCount-oldSize+volume(next.low,next.high)+remainingCells>MAX_CELLS)
+            throw new IllegalArgumentException("Недостаточно места для разделения объектов");
+        return fragments;
     }
 
     @Override CompoundTag encode(CompoundTag root) {

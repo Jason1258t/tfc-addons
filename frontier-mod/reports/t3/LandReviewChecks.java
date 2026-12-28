@@ -58,7 +58,27 @@ public final class LandReviewChecks {
                 List.of(beds),outlet);
     }
 
+    private static void splitCapacity() {
+        var original=survey(Use.MILL,BED.east(2)).at(BED);
+        var moved=new LandSurvey.Finding(original.id(),TOWN,3,Use.MILL,BED.west(),BED.east(),
+                Set.of(BED),true);
+        // A newly detected chest remains occupied when the 3-cell boundary moves one cell west.
+        var chest=Map.of(BED.east(2),Use.STORAGE);
+        denied(()->LandSurvey.stageSplit(3,262144,original,moved,new java.util.LinkedHashMap<>(chest)));
+        denied(()->LandSurvey.stageSplit(8192,20,original,moved,new java.util.LinkedHashMap<>(chest)));
+        var atLimit=LandSurvey.stageSplit(8191,262143,original,moved,new java.util.LinkedHashMap<>(chest));
+        check(atLimit.size()==1 && atLimit.getFirst().traces().equals(chest.keySet()));
+        var narrowed=new LandSurvey.Finding(original.id(),TOWN,3,Use.MILL,BED,BED,Set.of(BED),true);
+        var adjacent=Map.of(BED.east(),Use.STORAGE,BED.east(2),Use.STORAGE);
+        var grouped=LandSurvey.stageSplit(8191,262144,original,narrowed,new java.util.LinkedHashMap<>(adjacent));
+        check(grouped.size()==1 && grouped.getFirst().traces().equals(adjacent.keySet()));
+        denied(()->LandSurvey.stageSplit(3,262144,original,
+                new LandSurvey.Finding(original.id(),TOWN,3,Use.MILL,BED.west(),BED,Set.of(BED),true),
+                new java.util.LinkedHashMap<>(adjacent)));
+    }
+
     public static void main(String[] args) throws Exception {
+        splitCapacity();
         var field=site(10,null,BED);
         var care=site(11,WATER,BED,BED.east());
         var cross=site(12,null,BED.east(),BED.east(2));
