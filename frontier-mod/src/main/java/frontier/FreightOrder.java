@@ -58,7 +58,7 @@ public final class FreightOrder {
         return new FreightOrder(tag.getUUID("Horse"), tag.getUUID("Cart"), side);
     }
 
-    private record Team(AbstractHorse horse, Entity cart, Container inventory) {}
+    record Team(AbstractHorse horse, Entity cart, Container inventory) {}
 
     private static Team find(ServerLevel level, UUID horseId, UUID cartId) {
         var cart = level.getEntity(cartId);
@@ -141,14 +141,27 @@ public final class FreightOrder {
         o.reason = reason;
     }
 
-    void advance(ServerPlayer owner, CourierOrder o, CourierAccess a, Port source, Port receiver) {
-        var level = owner.serverLevel();
+    Team secure(ServerLevel level, CourierOrder o) {
         var t = find(level, horse, cart);
+        var forward = heading(o.b);
+        var hitch = o.b.source().relative(side, OFFSET).relative(forward, 2);
+        return t != null && HorseTeam.secureFreight(team(o.id), o.b.owner(), t.horse, t.cart, hitch, forward) ? t : null;
+    }
+
+    // Check an extra column ahead of the team. The obstacle that stopped a loaded trip
+    // must not also block backing away from it. Keep the original bounds of the dock.
+    record Span(int first, int last) {}
+    static Span span(Phase phase, int length, double axle, double lead) {
+        int first = (int)Math.round(axle) - 1;
+        int last = (int)Math.round(lead) + 1;
+        if (phase == Phase.RETURNING && first > -1) first--;
+        if (phase == Phase.CARRYING && last < length + 4) last++;
+        return new Span(first, last);
+    }
+
+    void advance(ServerPlayer owner, CourierOrder o, CourierAccess a, Port source, Port receiver, Team t) {
+        var level = owner.serverLevel();
         var key = team(o.id);
-        if (t == null || !HorseTeam.owned(key, t.horse, t.cart) || !HorseTeam.attached(t.horse, t.cart)) {
-            waitFor(o, "Проверьте лошадь, повозку и сцепку");
-            return;
-        }
         if (!o.freightReady(source, receiver, t.inventory, level.registryAccess())) {
             o.walk.stop();
             return;
@@ -161,9 +174,10 @@ public final class FreightOrder {
         var lead = t.horse.position().subtract(dock);
         double x = along(axle, forward);
         double hx = along(lead, forward);
+        var span = span(o.phase(), length, x, hx);
         if (Math.abs(along(axle,side)) > .45 || Math.abs(along(lead,side)) > .45 || Math.abs(axle.y) > .3
                 || Math.abs(lead.y) > .3 || x < -.7 || x > length + .7 || hx < x + .8 || hx > x + 3.5
-                || !clear(owner, start, forward, (int)Math.round(x)-1, (int)Math.round(hx)+1)) {
+                || !clear(owner, start, forward, span.first(), span.last())) {
             waitFor(o, "Освободите и проверьте полосу движения");
             return;
         }
@@ -187,7 +201,7 @@ public final class FreightOrder {
             return;
         }
         if (!parked && a.mob().distanceToSqr(t.cart) <= 25 && leadKeeper > -2.5) {
-            o.reason = HorseTeam.drive(key, t.horse, t.cart, direction) ? "В пути" : "Проверьте упряжку";
+            o.reason = HorseTeam.drive(key, t.horse, t.cart, forward, o.phase() == Phase.RETURNING) ? "В пути" : "Проверьте упряжку";
         } else o.reason = "Ожидается кладовщик";
     }
 }

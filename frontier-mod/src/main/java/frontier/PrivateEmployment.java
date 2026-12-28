@@ -247,7 +247,7 @@ public final class PrivateEmployment {
     }
 
     public static boolean canWork(ServerLevel level,UUID npc,UUID employer) {
-        if (!level.getServer().isSameThread() || !workTime(level)) return false;
+        if (!level.getServer().isSameThread() || !workTime(level) && !CourierJob.active(level,npc)) return false;
         var roster=SettlementRoster.get(level);
         var town=roster.townOf(npc);
         if (roster.quarantined() || town==null) return false;

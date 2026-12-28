@@ -113,14 +113,33 @@ public final class HorseTeam {
         h.setDeltaMovement(0,h.getDeltaMovement().y,0);
     }
 
-    public static boolean drive(UUID order, AbstractHorse h, Entity c, Direction heading) {
-        if (!owned(order,h,c) || !attached(h,c) || !ready(h,c) || !heading.getAxis().isHorizontal()) return false;
+    // Astikor restores PullingUUID itself. Never reattach a detached animal or replace a missing partner.
+    static boolean secureFreight(UUID order, UUID owner, AbstractHorse h, Entity c, BlockPos hitch, Direction forward) {
+        if (!owned(order,h,c) || !attached(h,c) || !ready(h,c)
+                || h.getOwnerUUID()!=null && !owner.equals(h.getOwnerUUID())
+                || !h.getPersistentData().getCompound(KEY).equals(marker(order,owner,c.getUUID(),hitch))) return false;
         hold(h);
+        face(h,forward);
+        return true;
+    }
+
+    private static void face(AbstractHorse h, Direction heading) {
         h.setYRot(heading.toYRot());
         h.setYHeadRot(heading.toYRot());
         h.setYBodyRot(heading.toYRot());
+    }
+
+    public static boolean drive(UUID order, AbstractHorse h, Entity c, Direction heading) {
+        return drive(order,h,c,heading,false);
+    }
+
+    // Back up without swinging the shafts through the horse. Astikor still moves the cart.
+    static boolean drive(UUID order, AbstractHorse h, Entity c, Direction heading, boolean backwards) {
+        if (!owned(order,h,c) || !attached(h,c) || !ready(h,c) || !heading.getAxis().isHorizontal()) return false;
+        hold(h);
+        face(h,heading);
         var start=h.position();
-        var step=Vec3.atLowerCornerOf(heading.getNormal()).scale(.12);
+        var step=Vec3.atLowerCornerOf(heading.getNormal()).scale(backwards ? -.12 : .12);
         h.move(MoverType.SELF,step);
         return h.position().subtract(start).dot(step) > .0001;
     }

@@ -67,14 +67,19 @@ public final class KeeperLunch {
             return old;
         }
         var level=owner.serverLevel();
+        // Reject before opening a till. A queued return still has a loaded cart.
+        var roster=SettlementRoster.get(level);
+        var town=roster.townOf(worker);
+        var a=town==null ? null : town.privateAccounts.get(worker);
+        if (a==null || !owner.getUUID().equals(a.employer()) || a.state()!=PrivatePayroll.State.ACTIVE)
+            throw new IllegalArgumentException("Нужен ваш частный кладовщик.");
+        if (CourierJob.pending(level,worker))
+            throw new IllegalArgumentException("Сначала завершите доставку или верните груз.");
         var counter=Restaurant.counter(owner,meal,true,false);
         var menu=counter.till().menu();
-        var roster=SettlementRoster.get(level);
-        var town=roster.town(counter.binding().town());
-        var a=town.privateAccounts.get(worker);
         long now=window(level);
-        if (now<0 || a==null || !owner.getUUID().equals(a.employer()) || a.state()!=PrivatePayroll.State.ACTIVE
-                || CourierJob.pending(level,worker) || menu.available()==0 || menu.price()!=RestaurantCounter.PRICE)
+        if (now<0 || !town.id().equals(counter.binding().town())
+                || menu.available()==0 || menu.price()!=RestaurantCounter.PRICE)
             throw new IllegalArgumentException("Нужны обеденный перерыв, свободный частный кладовщик и свежий суп");
         access(owner,town,a,counter);
         var next=a.lunches().begin(id,meal,now,menu.price(),a.balance());
