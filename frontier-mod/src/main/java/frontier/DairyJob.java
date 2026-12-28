@@ -1,0 +1,253 @@
+package frontier;
+
+import java.util.UUID;
+import frontier.DairyAccess.Binding;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/** One explicit, single-portion order per dimension. Cargo belongs to the order even when the NPC is absent. */
+public final class DairyJob extends SettlementData {
+    public enum Phase { FREE, PICKUP, MILK, POUR, RETURN, DONE, HELD }
+    private static final String ORDER = "FrontierDairyOrder", STEP = "FrontierDairyStep";
+    private final HolderLookup.Provider lookup;
+    private Binding binding;
+    private Phase phase = Phase.FREE;
+    private ItemStack cargo = ItemStack.EMPTY;
+    // A modded event may put output outside the active hand. Retain the whole remainder for manual review.
+    private ListTag heldInventory = new ListTag();
+    private boolean busy;
+    // Detect a different block entity while this chunk stays live. Across loads use the chunk receipt.
+    private java.lang.ref.WeakReference<net.minecraft.world.level.chunk.LevelChunk> seenChunk;
+    private java.lang.ref.WeakReference<BlockEntity> seenBarrel;
+
+    private boolean sameReceiver(ServerLevel level, BlockEntity barrel) {
+        BlockPos pos = barrel.getBlockPos();
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return false;
+        if (seenChunk != null && seenChunk.get() == chunk) {
+            if (seenBarrel.get() == barrel) return true;
+            change(Phase.HELD);
+            return false;
+        }
+        seenChunk = new java.lang.ref.WeakReference<>(chunk);
+        seenBarrel = new java.lang.ref.WeakReference<>(barrel);
+        return true;
+    }
+
+    private DairyJob(HolderLookup.Provider lookup) { this.lookup = lookup; }
+    public static DairyJob get(ServerLevel level) {
+        return get(level, "frontier_dairy", () -> new DairyJob(level.registryAccess()), DairyJob::load);
+    }
+    public Phase phase() { return phase; }
+    public ItemStack cargo() { return cargo.copy(); }
+    public UUID worker() { return binding.worker(); }
+    public UUID animal() { return binding.animal(); }
+
+    public void assign(SettlementService.Context c, UUID worker, UUID animal, BlockPos receiver) {
+        mutable();
+        var level = c.level();
+        if (!level.getServer().isSameThread() || this != get(level) || busy
+                || phase != Phase.FREE && phase != Phase.DONE) throw new IllegalArgumentException("Поручение занято");
+        var town = c.town();
+        var resident = town.resident(worker);
+        if (resident == null) throw new IllegalArgumentException("Нет жителя");
+        var vacancy = town.vacancy(resident.vacancy());
+        if (vacancy == null) throw new IllegalArgumentException("Нет вакансии");
+        var candidate = new Binding(UUID.randomUUID(), town.id(), town.owner(), BlockPos.of(town.core()),
+                vacancy.id(), worker, BlockPos.of(vacancy.work()), animal, receiver.immutable());
+        var access = DairyAccess.check(level, candidate, c.actor());
+        if (access == null || !DairyTfc.ready(access.cow()) || !DairyTfc.accepts(access.barrel())
+                || !DairyTfc.bucket(access.chest().getItem(0), false))
+            throw new IllegalArgumentException("Проверьте доступ, животновода, корову, ведро и бочку");
+        seenChunk = null;
+        if (!sameReceiver(level, access.barrel())) throw new IllegalArgumentException("Чанк недоступен");
+        binding = candidate;
+        mark(access.chest(), Phase.PICKUP);
+        DairyReceipt.write(level, access.barrel(), binding.order(), false);
+        change(Phase.PICKUP);
+    }
+
+    private void mark(BlockEntity endpoint, Phase stage) {
+        var tag = endpoint.getPersistentData();
+        tag.putUUID(ORDER, binding.order());
+        tag.putString(STEP, stage.name());
+        endpoint.setChanged();
+    }
+
+    private boolean matches(BlockEntity endpoint, Phase stage) {
+        var tag = endpoint.getPersistentData();
+        return tag.hasUUID(ORDER) && binding.order().equals(tag.getUUID(ORDER)) && stage.name().equals(tag.getString(STEP));
+    }
+
+    private void change(Phase next) {
+        phase = next;
+        setDirty();
+    }
+
+    static @Nullable DairyJob active(ServerLevel level, UUID npc) {
+        var job = get(level);
+        return !job.quarantined() && job.binding != null && job.worker().equals(npc) && job.phase != Phase.DONE ? job : null;
+    }
+
+    private @Nullable DairyAccess resolve(ServerLevel level) {
+        if (busy || quarantined() || phase == Phase.HELD || phase == Phase.DONE || phase == Phase.FREE) return null;
+        var owner = level.players().stream().filter(p -> binding.owner().equals(p.getUUID())).findFirst().orElse(null);
+        var a = DairyAccess.check(level, binding, owner);
+        if (a == null || !sameReceiver(level, a.barrel()) || !matches(a.chest(), phase == Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
+                || !DairyReceipt.matches(level, a.barrel(), binding.order(), phase == Phase.RETURN)) return null;
+        if (phase != Phase.RETURN && !DairyTfc.accepts(a.barrel())) return null;
+        var animalData = a.cow().getPersistentData();
+        boolean milked = animalData.hasUUID(ORDER) && binding.order().equals(animalData.getUUID(ORDER));
+        if (milked != (phase == Phase.POUR || phase == Phase.RETURN)) return null;
+        if (!milked && !DairyTfc.ready(a.cow())) return null;
+        var slot = a.chest().getItem(0);
+        if (phase == Phase.PICKUP ? !DairyTfc.bucket(slot, false) : !slot.isEmpty()) return null;
+        return phase == Phase.PICKUP || DairyTfc.bucket(cargo, phase == Phase.POUR) ? a : null;
+    }
+
+    private BlockPos focus(DairyAccess access) {
+        return switch (phase) {
+            case MILK -> access.cow().blockPosition();
+            case POUR -> binding.receiver();
+            default -> binding.work();
+        };
+    }
+
+    @Nullable BlockPos target(ServerLevel level) {
+        var access = resolve(level);
+        return access == null ? null : focus(access);
+    }
+
+    /** Called only after the bridge observed arrival. Check the actual focus as well as the stand cell. */
+    boolean arrive(ServerLevel level, BlockPos expected) {
+        var a = resolve(level);
+        if (a == null || !focus(a).equals(expected)) return false;
+        var npc = a.npc();
+        Vec3 point = phase == Phase.MILK ? a.cow().getBoundingBox().getCenter() : Vec3.atCenterOf(expected);
+        if (npc.distanceToSqr(point) > 9) return false;
+        var hit = level.clip(new ClipContext(npc.getEyePosition(), point, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, npc));
+        if (hit.getType() != HitResult.Type.MISS && (phase == Phase.MILK || !expected.equals(hit.getBlockPos()))) return false;
+        busy = true;
+        var action = phase;
+        change(Phase.HELD); // Any exception or ambiguous effect must not dispatch a second interaction.
+        try {
+            switch (action) {
+                case PICKUP -> {
+                    cargo = a.chest().removeItemNoUpdate(0);
+                    mark(a.chest(), Phase.RETURN);
+                    if (DairyTfc.bucket(cargo, false)) change(Phase.MILK);
+                }
+                case MILK, POUR -> interact(level, a, action);
+                case RETURN -> {
+                    try {
+                        a.chest().setItem(0, cargo);
+                    } finally {
+                        if (ItemStack.matches(cargo, a.chest().getItem(0))) cargo = ItemStack.EMPTY;
+                    }
+                    if (!cargo.isEmpty()) return false;
+                    mark(a.chest(), Phase.DONE);
+                    if (DairyTfc.bucket(a.chest().getItem(0), false)) change(Phase.DONE);
+                }
+                default -> throw new IllegalStateException("inactive dairy order");
+            }
+        } finally {
+            busy = false;
+            setDirty();
+        }
+        return phase != action && phase != Phase.HELD;
+    }
+
+    private void interact(ServerLevel level, DairyAccess a, Phase action) {
+        var actor = DairyTfc.adapter(level, a.npc());
+        var hand = InteractionHand.MAIN_HAND;
+        int uses = DairyTfc.uses(a.cow());
+        var tank = DairyTfc.tank(a.barrel());
+        int before = tank.getFluidInTank(0).getAmount();
+        actor.setItemInHand(hand, cargo);
+        cargo = ItemStack.EMPTY;
+        try {
+            if (action == Phase.MILK) {
+                actor.interactOn(a.cow(), hand);
+            } else {
+                var pos = binding.receiver();
+                var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+                actor.gameMode.useItemOn(actor, level, actor.getMainHandItem(), hand, hit);
+            }
+        } finally {
+            // Always recover the actual post-event item, including a cancelled or exceptional call.
+            cargo = actor.getMainHandItem();
+            actor.setItemInHand(hand, ItemStack.EMPTY);
+            if (!actor.getInventory().isEmpty()) heldInventory = actor.getInventory().save(new ListTag());
+        }
+        if (!heldInventory.isEmpty()) return;
+        if (action == Phase.MILK) {
+            if (DairyTfc.bucket(cargo, true) && DairyTfc.uses(a.cow()) == uses + 1
+                    && DairyTfc.cooldown(a.cow()) == DairyTfc.INTERVAL) {
+                a.cow().getPersistentData().putUUID(ORDER, binding.order());
+                change(Phase.POUR);
+            } else if (DairyTfc.bucket(cargo, false) && DairyTfc.uses(a.cow()) == uses
+                    && DairyTfc.cooldown(a.cow()) == 0) change(Phase.MILK);
+        } else if (level.getBlockEntity(binding.receiver()) == a.barrel()
+                && DairyTfc.bucket(cargo, false) && DairyTfc.poured(tank, before)) {
+            DairyReceipt.write(level, a.barrel(), binding.order(), true);
+            change(Phase.RETURN);
+        } else if (DairyTfc.bucket(cargo, true) && tank.getFluidInTank(0).getAmount() == before) change(Phase.POUR);
+    }
+
+    @Override CompoundTag encode(CompoundTag root) {
+        root.putString("Phase", phase.name());
+        if (binding != null) {
+            root.putUUID("Order", binding.order());
+            root.putUUID("Town", binding.town());
+            root.putUUID("Owner", binding.owner());
+            root.putUUID("Vacancy", binding.vacancy());
+            root.putUUID("Worker", worker());
+            root.putUUID("Cow", animal());
+            root.putLong("Core", binding.core().asLong());
+            root.putLong("Work", binding.work().asLong());
+            root.putLong("Barrel", binding.receiver().asLong());
+        }
+        if (!cargo.isEmpty()) root.put("Cargo", cargo.save(lookup));
+        if (!heldInventory.isEmpty()) root.put("HeldInventory", heldInventory.copy());
+        return root;
+    }
+
+    private static DairyJob load(CompoundTag tag, HolderLookup.Provider lookup) {
+        var job = new DairyJob(lookup);
+        try {
+            header(tag);
+            job.phase = Phase.valueOf(tag.getString("Phase"));
+            if (job.phase != Phase.FREE) job.binding = new Binding(tag.getUUID("Order"), tag.getUUID("Town"),
+                    tag.getUUID("Owner"), BlockPos.of(number(tag,"Core")), tag.getUUID("Vacancy"),
+                    tag.getUUID("Worker"), BlockPos.of(number(tag,"Work")), tag.getUUID("Cow"),
+                    BlockPos.of(number(tag,"Barrel")));
+            if (tag.contains("Cargo")) job.cargo = ItemStack.parse(lookup, tag.get("Cargo")).orElseThrow();
+            if (tag.contains("HeldInventory")) {
+                if (job.phase != Phase.HELD) throw new IllegalArgumentException("unexpected held items");
+                job.heldInventory = rows(tag, "HeldInventory", 41).copy();
+            }
+            boolean valid = switch (job.phase) {
+                case FREE, PICKUP, DONE -> job.cargo.isEmpty();
+                case HELD -> true;
+                case MILK, RETURN, POUR -> DairyTfc.bucket(job.cargo, job.phase == Phase.POUR);
+            };
+            if (!valid) throw new IllegalArgumentException("invalid dairy cargo");
+        } catch (RuntimeException error) {
+            job.quarantine(tag, error);
+        }
+        return job;
+    }
+}
