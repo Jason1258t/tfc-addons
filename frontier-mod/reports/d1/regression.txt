@@ -1,0 +1,158 @@
+base
+> Task :jarJar NO-SOURCE
+> Task :devtestJarJar NO-SOURCE
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :test NO-SOURCE
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+[10:43:51] [main/WARN] [Easy NPC: Core/]: Rejected preset frontier:trader_supplier, because trader_supplier is not a known preset file format.
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 22s
+72bdf5e38a4ffa13d2218ac98e9e0b96e5c7efc94640f54ab22b1b3d962b646b  build/libs/frontier-0.1.0-beta.1-devtest.jar
+602c86d1ed996517085e372fdac5523460ef2c4a81d7feff5eb8c3bd34c98d1f  build/libs/frontier-0.1.0-beta.1.jar
+final
+> Task :jarJar NO-SOURCE
+> Task :devtestJarJar NO-SOURCE
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :test NO-SOURCE
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+[11:07:13] [main/WARN] [Easy NPC: Core/]: Rejected preset frontier:trader_supplier, because trader_supplier is not a known preset file format.
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 8s
+b8fa051f6bbae7e4682e45c14d4bd9bddc32b4d8ad0c8aa4c5106aa263e9a83a  build/libs/frontier-0.1.0-beta.1-devtest.jar
+41ffea08da0354f3e6dabee6197f3363e31574521531d15d249c862e4d51bdb9  build/libs/frontier-0.1.0-beta.1.jar
+B, D0
+PASS 12 assemblies, 8 transitions, 60 negative tests
+PASS 12 birch + 4 maple
+PASS order
+PASS 3 fixed + 1
+PASS short 1 strict
+PASS no reselection on confirm
+PASS no mixing started
+PASS mix consent
+PASS save
+PASS stock
+PASS tie
+PASS project
+PASS slot over source
+PASS backtrack
+PASS occupied
+PASS shape tfc:wood/chest/maple
+PASS shape tfc:wood/log/maple
+PASS shape tfc:wood/door/maple
+PASS shape tfc:wood/planks/maple_stairs
+PASS shape tfc:wood/planks/maple_slab
+PASS optional absent
+PASS skin bill
+PASS turn 0 170/168
+PASS turn 0 state
+PASS turn 0 preserve 170
+PASS bad axis 0
+PASS turn 1 170/168
+PASS turn 1 state
+PASS turn 1 preserve 170
+PASS bad axis 1
+PASS turn 2 170/168
+PASS turn 2 state
+PASS turn 2 preserve 170
+PASS bad axis 2
+PASS turn 3 170/168
+PASS turn 3 state
+PASS turn 3 preserve 170
+PASS bad axis 3
+PASS 47 groups, 768 concrete choices
+PASS 1680 automatic I plans (20 woods x 21 rocks x 4 rotations)
+PASS reference 0aad5150cfc66c7b1e77e7bcec7279c7d5eba8216c71d2ec701918806a866897
+PASS local 8163f7c970e3c58a475bc3cde770010a847ddf1762153e72a7639ce9531e29c4
+PASS accent 3e996ea4341027cf65362f1acf7b86059ad110172a4127c40ac8ed4621796c57
+PASS stale approval
+PASS strict deficit
+PASS local I -> II only 398 new a60f2f87e890c95a578660f6c7fc2297681e6a3021536f8c54a74b2faea2fa6e
+PASS I wall 12 birch + 4 maple, 3 kept + 1 new
+PASS I wall lock after reload, extra birch used only with mix consent
+compact1
+[11:07:40] [Server thread/INFO] [minecraft/MinecraftServer]: FRONTIER FIRST STEPS PASS: рецепты, владелец, площадь, NPC, оборот, расписание, сформированность
+FRONTIER D1 seed PASS candidate=book+planner owner=placement turns=4
+FRONTIER D1 settle PASS turns=4 stages=3 keep=169/167 stock=7 trader=78ca72db-910e-4105-890a-b31dd2bf4334 rope=4 bevel=1 turnover=1 uses=1
+FRONTIER D1 restart PASS turns=4 stages=3 keep=169/167 stock=7 trader=78ca72db-910e-4105-890a-b31dd2bf4334 rope=4 bevel=1 turnover=1 uses=1 repairedAfterTrade=true
+Проверка ресурсов: аддон ../Frontier-d1/frontier-mod; namespace frontier
+проверено: блоков 4 (состояний 58), предметов 5, моделей 37, ключей перевода 60 (из кода 52), PartialModel 0, моделей из кода 0; классов 129, регистраций в коде 5
+
+✓ Ошибок нет.
+
+⚠ Предупреждения (1):
+• 7 моделей предметов без найденной регистрации и названия — проверены мягко (поломки — не ошибки): frontier:construction_table, frontier:job_board, frontier:market_stall_broker, frontier:market_stall_supplier, frontier:payroll_chest, frontier:stock_ledger, frontier:warehouse_rack
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-d1/frontier-mod); вариант «facing=south,formed=true»
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-d1/frontier-mod); вариант «facing=north,formed=true»
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-d1/frontier-mod); вариант «facing=west,formed=true»
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-d1/frontier-mod); вариант «facing=east,formed=true»
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-d1/frontier-mod); вариант «facing=south,formed=false»
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-d1/frontier-mod); вариант «facing=north,formed=false»
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-d1/frontier-mod); вариант «facing=west,formed=false»
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-d1/frontier-mod); вариант «facing=east,formed=false»
+19056dd
+> Task :jarJar NO-SOURCE
+> Task :devtestJarJar NO-SOURCE
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :test NO-SOURCE
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+[11:11:33] [main/WARN] [Easy NPC: Core/]: Rejected preset frontier:trader_supplier, because trader_supplier is not a known preset file format.
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 14s
+a4b1a0ec8704cc3e29542e36249500c9fcd6d5656daed8f8b32a08bd02834406  build/libs/frontier-0.1.0-beta.1-devtest.jar
+43cf8efa255d68997de20339ea0eeef28fdf6da7c6fde15ddabeb225d32f0672  build/libs/frontier-0.1.0-beta.1.jar
+compact2
+FRONTIER D1 restart PASS turns=4 stages=3 keep=169/167 stock=7 trader=77ac0f96-ad58-4a5c-a8d0-43230df67a35 rope=4 bevel=1 turnover=1 uses=1 repairedAfterTrade=true
+[11:13:07] [Server thread/INFO] [minecraft/MinecraftServer]: FRONTIER FIRST STEPS PASS: рецепты, владелец, площадь, NPC, оборот, расписание, сформированность
+FRONTIER D1 seed PASS candidate=book+planner owner=placement turns=4
+FRONTIER D1 settle PASS turns=4 stages=3 keep=169/167 stock=7 trader=77ac0f96-ad58-4a5c-a8d0-43230df67a35 rope=4 bevel=1 turnover=1 uses=1
+a4b1a0ec8704cc3e29542e36249500c9fcd6d5656daed8f8b32a08bd02834406  build/d1/compact2/mods/frontier-0.1.0-beta.1-devtest.jar
+43cf8efa255d68997de20339ea0eeef28fdf6da7c6fde15ddabeb225d32f0672  build/d1/compact2/mods/frontier-0.1.0-beta.1.jar
+Проверка ресурсов: аддон ../Frontier-d1/frontier-mod; namespace frontier
+проверено: блоков 4 (состояний 58), предметов 5, моделей 37, ключей перевода 60 (из кода 52), PartialModel 0, моделей из кода 0; классов 129, регистраций в коде 5
+
+✓ Ошибок нет.
+
+⚠ Предупреждения (1):
+• 7 моделей предметов без найденной регистрации и названия — проверены мягко (поломки — не ошибки): frontier:construction_table, frontier:job_board, frontier:market_stall_broker, frontier:market_stall_supplier, frontier:payroll_chest, frontier:stock_ledger, frontier:warehouse_rack

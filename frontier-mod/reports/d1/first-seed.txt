@@ -1,0 +1,8 @@
+> frontiertest build
+FRONTIER FIRST STEPS PASS: рецепты, владелец, площадь, NPC, оборот, расписание, сформированность
+
+> frontierd1 seed
+ASSERTFAIL D1 seed java.lang.IllegalStateException: post 1 I Block{frontier:factoria_core}[facing=west,formed=false]
+
+> frontierd1 settle
+ASSERTFAIL D1 settle java.lang.IllegalStateException: verified post 1
