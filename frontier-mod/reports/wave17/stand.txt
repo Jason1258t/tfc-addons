@@ -34,3 +34,10 @@ frontier-t17-20261228-225438-762e7ae7 1545700a64dff6da2e83715c797eff963b193bbc
 forecast 20261228-225443-f123
 frontier-w17-20261228-225417-d871ecbc 1545700a64dff6da2e83715c797eff963b193bbc
 water 20261228-225423-f902
+20261228-225423-f902 854795c2df235c6eb2a23bf275154bd97005ee7045e9c9c8951726edb0ed5594
+FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true before=15 after=35 ticks=159
+20261228-224650-6bff 736d7672f450fc68ddca1f6935a937bb867090def6435eaffc66888957f98175
+FRONTIER K15 ASSERTFAIL mode=resume tick=3500 java.lang.AssertionError: timeout mode=resume tick=3450 A=View[order=00000000-0000-000f-0000-000000000001, cook=6ea3fba6-b3fd-452d-b51c-ed5e9678b919, phase=COOK, served=0, reason=Проверьте огонь и топливо] B=View[order=00000000-0000-000f-0000-000000000002, cook=21cd826e-d870-4e5b-9f92-59c76c51b54b, phase=COOK, served=0, reason=Проверьте огонь и топливо] day=9676723 contact=true,true
+20261228-225430-ed6a b5d518d522996e43ab31bc054000c49109f11af6fe7d31e03c446089a7279c5a
+FRONTIER F17 PASS start create=146+200 better=146+200 ticks=90
+FRONTIER F16 ASSERTFAIL java.lang.AssertionError: missing device BlockPos{x=1620, y=206, z=1609} ticks=140
