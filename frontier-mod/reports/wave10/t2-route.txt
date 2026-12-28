@@ -1,0 +1,24 @@
+source=f6cdb66 seed=20261228-184152-c98e resume=20261228-184200-0469 cancel=20261228-184206-ba47
+> frontier-t2-test seed
+T2 START seed
+
+> frontier-t2-test report
+ASSERTFAIL T2 seed java.lang.AssertionError: broken escrow View[id=00000000-0000-0009-0000-000000000002, worker=2d04345b-7c17-4160-b6b0-571414e4d25f, low=BlockPos{x=1612, y=199, z=1620}, high=BlockPos{x=1616, y=202, z=1624}, area=25, budget=4, held=4, paid=0, visited=0, total=4, phase=BLOCKED, status=Нет пути к точке 1612, 200, 1605] phase=0 ticks=-1 BLOCKED 0 Нет пути к точке 1612, 200, 1605
+
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОВАЛЕНА.
+свои sha256: frontier-0.1.0-beta.1-070bbdd8.jar 070bbdd83b82c5546f2e6e233502fb6937acd35e6f219a9af04cd1ba8d6f4015; frontier-0.1.0-beta.1-devtest-082ae7c8.jar 082ae7c84a05c74c7a86e35930b8ec30c646934bef0dbe21decfa274d8816dc3
+[28Dec2026 18:49:36.534] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused wages Нужно 4 spur сверх обеспечения зарплат tick=90
+[28Dec2026 18:49:36.536] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused named stick В рабочем сундуке нужны палка и лист бумаги в первых двух ячейках tick=90
+[28Dec2026 18:49:36.538] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused too large Недостаточно доступной площади tick=90
+[28Dec2026 18:49:36.541] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused competing post Бронь площади другого проекта tick=90
+[28Dec2026 18:49:36.542] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused outside border Занята или недоступна земля: 1612, 200, 1620 вне границы tick=90
+[28Dec2026 18:49:36.542] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused early approval Сначала дождитесь возвращения землемера tick=90
+[28Dec2026 18:49:36.542] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 refused dismissal Землемер ещё выполняет заказ tick=90
+[28Dec2026 18:49:36.547] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 WALKING 0 Получить рейку и бумагу tick=90
+[28Dec2026 18:49:36.684] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 BLOCKED 0 Нет пути к точке 1612, 200, 1605 tick=99
+world/region/r.3.3.mca y=200 (x-1600,z-1600), expedition (phase,status,visited,held,kit), entity (UUID,Pos,OnGround)
+(12, 6) List[Compound]([Compound({'count': Int(1), 'Slot': Byte(0), 'components': Compound({'tfc:heat': Compound({})}), 'id': String('minecraft:stick')}), Compound({'count': Int(2), 'Slot': Byte(1), 'id': String('minecraft:paper')})])
+(12, 11) List[Compound]([Compound({'count': Int(64), 'Slot': Byte(1), 'id': String('numismatics:spur')})])
+[('CANCELLED', 'Освоение отменено', 0, 0, 0), ('BLOCKED', 'Ожидание владельца', 0, 4, 0)]
+2d04345b-7c17-4160-b6b0-571414e4d25f [1613.5, 200.0, 1601.5] 1
