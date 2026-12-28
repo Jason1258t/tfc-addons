@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileFarmChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f2/FarmChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('f2/classes')
+        }
+        def restartDir = layout.buildDirectory.dir('f2/restart-' + UUID.randomUUID()).get().asFile
+        ['farmChecks', 'farmSeed', 'farmReload'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileFarmChecks')
+                if (name == 'farmReload') dependsOn tasks.named('farmSeed')
+                maxHeapSize = "512m"
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('f2/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.FarmChecks'
+                if (name != 'farmChecks') args(name == 'farmSeed' ? 'seed' : 'reload', restartDir.absolutePath)
+            }
+        }
+    }
+}
