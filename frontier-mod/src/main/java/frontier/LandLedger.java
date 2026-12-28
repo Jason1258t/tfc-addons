@@ -43,6 +43,11 @@ final class LandLedger {
                 return out;
             }
             if (player.containerMenu instanceof FactoriaCoreMenu menu) menu.deliveryOffer=null;
+            if (q.action()==Action.FIELD_FORECAST) {
+                FieldBook.forecast(c,q,out);
+                out.putBoolean("Success",true);
+                return out;
+            }
             if (q.action()==Action.KITCHENS || q.action()==Action.REMOVE_COUNTER || q.action()==Action.MARK_COUNTER) {
                 KitchenBook.page(c,q,out);
                 out.putBoolean("Success",true);
@@ -177,7 +182,7 @@ final class LandLedger {
         var land=Territory.get(c.level());
         return switch (q.action()) {
             case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
-                    KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK ->
+                    KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST ->
                     throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);
@@ -213,6 +218,11 @@ final class LandLedger {
                         yield "Навес принят · сундуки "+bins.getFirst().toShortString()+" и "+bins.getLast().toShortString();
                     }
                     out.putBoolean("Field",p.kind()==Territory.Kind.FIELD);
+                    FieldBook.inspect(c,p,a,out);
+                    if (out.contains("FieldCare")) {
+                        var reason=out.getCompound("FieldCare").getString("Reason");
+                        yield reason.isEmpty()?"Поле · доступен прогноз полива":reason;
+                    }
                     yield p.kind().label+" · "+p.cells().size()+" · "+p.owner().toString().substring(0,8);
                 }
                 yield c.roster().claimed(a.asLong())?"Рабочая точка поселения":"Участок не зарегистрирован";
