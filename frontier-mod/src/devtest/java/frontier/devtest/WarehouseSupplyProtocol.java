@@ -61,6 +61,11 @@ public final class WarehouseSupplyProtocol {
         check(view.change(MENU,CENTER,0,blocked)==null && locked.change(MENU,CENTER,0,blocked)==null
                 && locked.change(MENU,CENTER,1,blocked)!=null && "busy".equals(locked.bins().getFirst().reason()),
                 "permission revoked only for A");
+        var unavailable=bin(A,false,false);
+        unavailable.remove("CanChange"); // review() can fail before the server sets the flag.
+        var partial=page(17,unavailable,second);
+        var restricted=WarehouseSupplyView.read(partial);
+        check(!restricted.allowed(0) && restricted.allowed(1),"omitted permission affects only A");
         var rejected=blocked.copy();
         rejected.putString("Error","stale");
         rejected.putBoolean("Success",false);

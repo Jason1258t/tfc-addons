@@ -28,7 +28,7 @@ public record WarehouseSupplyView(UUID parcel,long signature,List<Bin> bins,bool
         for (int i=0;i<2;i++) {
             var row=rows.getCompound(i);
             if (!row.contains("Pos",Tag.TAG_LONG) || !row.contains("Enabled",Tag.TAG_BYTE)
-                    || !row.contains("CanChange",Tag.TAG_BYTE)) return null;
+                    || row.contains("CanChange") && !row.contains("CanChange",Tag.TAG_BYTE)) return null;
             bins.add(new Bin(BlockPos.of(row.getLong("Pos")),row.getBoolean("Enabled"),
                     row.getBoolean("CanChange"),row.getString("Reason")));
         }
