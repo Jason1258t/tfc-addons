@@ -203,6 +203,26 @@ public final class EasyNpcBridge {
         if(!(actual instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation ground)||ground!=mob.getNavigation())return null;
         return new GroundAgent(raw,mob,ground);
     }
+    /** A transient service goal on the authenticated Easy NPC. Reuse it for the return leg. */
+    public static Optional<PostRoute> walkPost(VisitorIdentity id, ServerLevel level, BlockPos feet, int dwell) {
+        try {
+            var agent = groundAgent(id, level);
+            if (agent == null) return Optional.empty();
+            var selector = agent.mob.goalSelector;
+            for (var wrapped : selector.getAvailableGoals()) {
+                if (wrapped.getGoal() instanceof PostRoute route)
+                    return route.request(feet, dwell) ? Optional.of(route) : Optional.empty();
+            }
+            var route = new PostRoute(level, agent.mob, id.core());
+            if (!route.request(feet, dwell)) return Optional.empty();
+            selector.addGoal(0, route);
+            return Optional.of(route);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
+            LOGGER.warn("Post walk unavailable for {}: {}", id.npc(), error.toString());
+            return Optional.empty();
+        }
+    }
+
     public static RoutineMotion observeRoutine(VisitorIdentity id,ServerLevel level,BlockPos target){
         try { if(!hired(id,level))return RoutineMotion.MISSING;var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;
             if(a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25){
