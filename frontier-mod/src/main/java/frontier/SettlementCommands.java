@@ -26,6 +26,11 @@ public final class SettlementCommands {
             .then(Commands.literal("bed").then(Commands.argument("bed",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{SettlementService.registerHome(s,BlockPosArgument.getBlockPos(c,"bed"));return "Bed registered";}))))
             .then(Commands.literal("remove-bed").then(Commands.argument("bed",BlockPosArgument.blockPos()).executes(c->run(c,false,s->{SettlementService.removeHome(s,BlockPosArgument.getBlockPos(c,"bed"));return "Bed released";}))))
             .then(Commands.literal("treasury").then(Commands.argument("chest",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{SettlementService.bindTreasury(s,BlockPosArgument.getBlockPos(c,"chest"));return "Physical treasury bound";}))))
+            .then(Commands.literal("farmstead").then(Commands.argument("bed",BlockPosArgument.blockPos())
+                .then(Commands.argument("chest",BlockPosArgument.blockPos()).executes(c->run(c,true,s->
+                    "Хозяйство зарезервировано "+SettlementService.approveFarm(s,BlockPosArgument.getBlockPos(c,"bed"),BlockPosArgument.getBlockPos(c,"chest")))))))
+            .then(Commands.literal("cancel-farm").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,false,s->{
+                SettlementService.cancelFarm(s,id(c,"npc"));return "Согласие на заселение отозвано";}))))
             .then(Commands.literal("vacancy").then(Commands.argument("role",StringArgumentType.word()).suggests((c,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(SettlementRoles.get().labels().keySet(),b)).then(Commands.argument("bed",BlockPosArgument.blockPos()).then(Commands.argument("work",BlockPosArgument.blockPos()).executes(c->run(c,true,s->"Vacancy "+SettlementService.vacancy(s,StringArgumentType.getString(c,"role"),BlockPosArgument.getBlockPos(c,"bed"),BlockPosArgument.getBlockPos(c,"work")).id()))))))
             .then(Commands.literal("invite").then(Commands.argument("vacancy",StringArgumentType.word()).executes(c->run(c,true,s->"Applicant "+SettlementService.invite(s,id(c,"vacancy"))))))
             .then(Commands.literal("hire").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,true,s->{SettlementService.hire(s,id(c,"npc"));return "Resident hired; wage is debited each game day from the treasury";}))))

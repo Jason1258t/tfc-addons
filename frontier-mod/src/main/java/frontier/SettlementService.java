@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -93,6 +94,10 @@ public final class SettlementService {
     }
     /** Bound payroll chest: loaded, single, initialized, unlocked. Null means unknown or unusable; nothing is loaded, changed or consumed then. */
     private static @Nullable ChestBlockEntity treasury(ServerLevel level,@Nullable ServerPlayer actor,BlockPos pos){
+        var chest=singleChest(level,actor,pos);
+        return chest!=null && !chest.getPersistentData().contains(SettlementImmigration.OWNER) ? chest : null;
+    }
+    private static @Nullable ChestBlockEntity singleChest(ServerLevel level,@Nullable ServerPlayer actor,BlockPos pos){
         if(!level.hasChunkAt(pos))return null;var state=level.getBlockState(pos);
         if(!(state.getBlock() instanceof ChestBlock)||state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE||!(level.getBlockEntity(pos) instanceof ChestBlockEntity chest)||chest.getLootTable()!=null||chest.components().has(DataComponents.LOCK)||(actor!=null&&!chest.canOpen(actor)))return null;
         return chest;
@@ -119,6 +124,132 @@ public final class SettlementService {
     private static boolean nearbyPlayer(ServerLevel level,BlockPos core,int range){for(var player:level.players())if(!player.isSpectator()&&player.distanceToSqr(Vec3.atCenterOf(core))<=(double)range*range)return true;return false;}
     private static VisitorIdentity identity(ServerLevel level,SettlementRoster.Town town,UUID npc){return new VisitorIdentity(npc,town.owner(),level.dimension().location().toString(),BlockPos.of(town.core()));}
     private static long day(ServerLevel level){return Math.floorDiv(level.getDayTime(),24000L);}
+    private static final ResourceLocation FARMER=ResourceLocation.parse("frontier:easy_npc/preset/guest_traveler.npc.snbt");
+
+    private static void authorizeFarm(Context c,BlockPos bed,BlockPos work,boolean progression) {
+        var current=context(c.actor,BlockPos.of(c.town.core()),progression);
+        if (current.town!=c.town || current.roster!=c.roster || current.level!=c.level
+                || !c.actor.getUUID().equals(c.town.owner()) || !c.actor.mayBuild()
+                || !c.level.getWorldBorder().isWithinBounds(bed) || !c.level.getWorldBorder().isWithinBounds(work)
+                || !c.level.mayInteract(c.actor,bed) || !c.level.mayInteract(c.actor,work))
+            throw new IllegalArgumentException("требуется согласие владельца с доступом к кровати и участку");
+    }
+
+    private static ChestBlockEntity farmChest(ServerLevel level,BlockPos pos,@Nullable ServerPlayer actor) {
+        var chest=singleChest(level,actor,pos);
+        if (chest==null || !level.getBlockState(pos).is(Blocks.CHEST) || ChestBlock.isChestBlockedAt(level,pos)
+                || chest.saveCustomOnly(level.registryAccess()).contains("Lock"))
+            throw new IllegalArgumentException("нужен доступный одиночный minecraft:chest");
+        return chest;
+    }
+
+    /** Explicit consent. The chest is stamped only here, after the UUID and both claims are durable. */
+    public static UUID approveFarm(Context c,BlockPos bed,BlockPos work) {
+        BlockPos head=bedHead(c.level,bed);
+        authorizeFarm(c,head,work,true);
+        var chest=farmChest(c.level,work,c.actor);
+        SettlementImmigration.requireEmpty(chest.isEmpty(),chest.getPersistentData());
+        UUID npc=UUID.randomUUID();
+        if (!EasyNpcBridge.fresh(identity(c.level,c.town,npc),c.level))
+            throw new IllegalArgumentException("не подтверждён свободный UUID фермера");
+        c.roster.approveFarm(c.town,npc,head.asLong(),work.asLong(),"minecraft:chest",c.level.getGameTime());
+        SettlementImmigration.stamp(chest.getPersistentData(),npc);
+        chest.setChanged();
+        return npc;
+    }
+
+    public static void cancelFarm(Context c,UUID npc) {
+        var p=c.town.settler(npc);
+        if (p==null || p.stage()!=SettlementResidency.Stage.APPROVED)
+            throw new IllegalArgumentException("отменить можно только до начала переезда");
+        BlockPos work=BlockPos.of(p.work());
+        authorizeFarm(c,BlockPos.of(p.bed()),work,false);
+        if (!c.level.hasChunkAt(work)) throw new IllegalArgumentException("участок не загружен");
+        if (c.level.getBlockEntity(work) instanceof ChestBlockEntity chest
+                && SettlementImmigration.owns(chest.getPersistentData(),npc)) {
+            farmChest(c.level,work,c.actor);
+            if (!chest.isEmpty()) throw new IllegalArgumentException("рабочий сундук уже содержит вещи");
+            chest.getPersistentData().remove(SettlementImmigration.OWNER);
+            chest.setChanged();
+        }
+        c.roster.cancelFarm(c.town,npc);
+    }
+
+    private static void verifyFarm(ServerLevel level,SettlementRoster.Town town,SettlementResidency.Person p) {
+        BlockPos core=BlockPos.of(town.core()),bed=BlockPos.of(p.bed()),work=BlockPos.of(p.work());
+        if (!level.hasChunkAt(core) || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
+                || !town.owner().equals(be.owner()) || !hiringOpen(be))
+            throw new IllegalArgumentException("нет действующего рынка");
+        if (!level.getWorldBorder().isWithinBounds(bed) || !level.getWorldBorder().isWithinBounds(work)
+                || !bedHead(level,bed).equals(bed) || level.getBlockState(bed).getValue(BedBlock.OCCUPIED))
+            throw new IllegalArgumentException("жильё недоступно");
+        if (!SettlementImmigration.owns(farmChest(level,work,null).getPersistentData(),p.npc()))
+            throw new IllegalArgumentException("на сундуке нет метки этого хозяйства");
+    }
+
+    private static BlockPos farmCell(ServerLevel level,SettlementRoster.Town town,SettlementResidency.Person p) {
+        verifyFarm(level,town,p);
+        access(level,BlockPos.of(p.bed()));
+        BlockPos cell=access(level,BlockPos.of(p.work()));
+        if (!level.getWorldBorder().isWithinBounds(cell)
+                || !EasyNpcBridge.fresh(identity(level,town,p.npc()),level)
+                || level.getServer().getResourceManager().getResource(FARMER).isEmpty())
+            throw new IllegalArgumentException("нет безопасного места или не подтверждён новый житель");
+        return cell;
+    }
+
+    private static void immigrate(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town) {
+        var p=town.immigration.next(town);
+        if (p==null) return;
+        var id=identity(level,town,p.npc());
+        try {
+            town.immigration.observe(roster,town,p,level.getGameTime(),new SettlementImmigration.Arrival() {
+                private BlockPos cell;
+                public boolean ready() {
+                    try {
+                        cell=farmCell(level,town,p);
+                        return true;
+                    } catch (IllegalArgumentException wait) { return false; }
+                }
+                public void spawn() {
+                    EasyNpcBridge.spawn(FARMER,level,Vec3.atBottomCenterOf(cell),id);
+                }
+                public boolean confirmed() {
+                    try { verifyFarm(level,town,p); } catch (IllegalArgumentException wait) { return false; }
+                    var found=EasyNpcBridge.find(p.npc(),level);
+                    if (!found.ok() || found.handle()==null || !EasyNpcBridge.owned(id,level,found.handle())) return false;
+                    var entity=EasyNpcBridge.entity(found.handle());
+                    if (entity==null || entity.isRemoved() || !entity.isAlive() || !entity.getUUID().equals(p.npc())) return false;
+                    entity.setCustomName(Component.literal("Самостоятельный фермер"));
+                    return true;
+                }
+            });
+        } catch (IllegalStateException failure) {
+            LOG.warn("Settlement arrival {} paused: {}",p.npc(),failure.toString());
+        }
+    }
+
+    private static String farmStatus(Context c) {
+        StringBuilder text=new StringBuilder();
+        for (var p:c.town.settlers()) {
+            text.append("\n").append(p.form()).append(" ").append(p.profession()).append(" ").append(p.npc())
+                .append(" · кровать ").append(BlockPos.of(p.bed()).toShortString())
+                .append(" · участок ").append(BlockPos.of(p.work()).toShortString()).append(" · ").append(p.stage());
+            if (p.form()!=SettlementResidency.Form.INDEPENDENT) continue;
+            try {
+                if (p.stage()==SettlementResidency.Stage.APPROVED) {
+                    farmCell(c.level,c.town,p);
+                    text.append(" · условия подходят, наблюдение");
+                } else {
+                    verifyFarm(c.level,c.town,p);
+                    if (p.stage()==SettlementResidency.Stage.ARRIVING)
+                        text.append(" · ждём подтверждения UUID, повторного спавна нет");
+                }
+            } catch (IllegalArgumentException wait) { text.append(" · ").append(wait.getMessage()); }
+        }
+        return text.toString();
+    }
+
     public static UUID invite(Context c,UUID vacancy){verifyVacancy(c,vacancy);return invite(c.level(),c.roster(),c.town(),vacancy);}
     /** The one applicant path for the owner command and for automatic attraction; no nearby player is used as owner context. */
     static UUID invite(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town,UUID vacancy){
@@ -188,7 +319,21 @@ public final class SettlementService {
         boolean valid;try{valid=bedHead(level,bed).equals(bed);}catch(IllegalArgumentException ex){valid=false;}
         if(valid){if(r.missingSince()!=-1)roster.missing(town,r.npc(),-1);}else if(r.missingSince()<0)roster.missing(town,r.npc(),level.getGameTime());else if(level.getGameTime()-r.missingSince()>=SettlementRoles.get().homeGraceTicks){leaving(level,town,r,SettlementPayroll.Reason.NO_HOME);}
     }
-    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void death(LivingDeathEvent event){if(event.isCanceled()||!(event.getEntity().level() instanceof ServerLevel level))return;var roster=SettlementRoster.get(level);if(roster.quarantined())return;UUID npc=event.getEntity().getUUID();var t=roster.townOf(npc);if(t==null)return;var r=t.resident(npc);if(r.phase()==SettlementRoster.Phase.RETIRING)return;var found=EasyNpcBridge.find(npc,level);if(found.ok()&&found.handle()!=null&&EasyNpcBridge.owned(identity(level,t,npc),level,found.handle())){leaving(level,t,r,SettlementPayroll.Reason.DIED);}}
+    @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void death(LivingDeathEvent event) {
+        if (event.isCanceled() || !(event.getEntity().level() instanceof ServerLevel level)) return;
+        var roster=SettlementRoster.get(level);
+        if (roster.quarantined()) return;
+        UUID npc=event.getEntity().getUUID();
+        var town=roster.townOf(npc);
+        if (town==null) return;
+        // Only municipal residents can leave a payroll contract through this handler.
+        var employee=town.resident(npc);
+        if (employee==null || employee.phase()==SettlementRoster.Phase.RETIRING) return;
+        var found=EasyNpcBridge.find(npc,level);
+        if (found.ok() && found.handle()!=null && EasyNpcBridge.owned(identity(level,town,npc),level,found.handle()))
+            leaving(level,town,employee,SettlementPayroll.Reason.DIED);
+    }
 
     /** Once per game day per hired resident, while the whole settlement is loaded and confirmed; one day is never settled twice. */
     @SubscribeEvent public static void payroll(LevelTickEvent.Post event){
@@ -283,7 +428,8 @@ public final class SettlementService {
         var roster=SettlementRoster.get(level);if(roster.quarantined()||SettlementPayroll.get(level).quarantined()||!EasyNpcBridge.availability().available())return;
         List<SettlementRoster.Town> towns=roster.towns();if(towns.isEmpty())return;String dimension=level.dimension().location().toString();
         int cursor=Math.floorMod(ATTRACTION_CURSOR.getOrDefault(dimension,0),towns.size());ATTRACTION_CURSOR.put(dimension,(cursor+1)%towns.size());
-        attract(level,roster,towns.get(cursor));
+        immigrate(level,roster,towns.get(cursor));
+        if (!roster.quarantined()) attract(level,roster,towns.get(cursor));
     }
     private static void attract(ServerLevel level,SettlementRoster roster,SettlementRoster.Town town){
         BlockPos core=BlockPos.of(town.core());
@@ -302,7 +448,7 @@ public final class SettlementService {
         if(!(event.getLevel() instanceof ServerLevel level))return;String dimension=level.dimension().location().toString();
         PAYROLL_CURSOR.remove(dimension);ATTRACTION_CURSOR.remove(dimension);EVIDENCE_CURSOR.remove(dimension);EVIDENCE_CHECKED.removeIf(key->key.startsWith(dimension+"|"));
     }
-    public static String status(Context c){long funds;try{funds=balance(c);}catch(IllegalArgumentException missing){funds=-1;}StringBuilder b=new StringBuilder("Housing "+c.town.homes().size()+", vacancies "+c.town.vacancies().size()+", treasury "+funds+" spur / required "+SettlementRoster.required(c.town.vacancies().size())+"; wage "+SettlementRoles.get().dailyWageSpur+" spur per game day is debited from the treasury as exact coins; no production.");for(var v:c.town.vacancies()){var r=c.roster.inhabitant(c.town,v.id());b.append("\n").append(v.id()).append(" ").append(v.role()).append(" bed ").append(BlockPos.of(v.bed()).toShortString()).append(" workplace ").append(validWork(c.level,v)?"present":"unavailable").append(" — ").append(r==null?"open":r.phase()+" "+r.npc()+(r.missingSince()>=0?" NO_HOME":""));}return b.toString();}
+    public static String status(Context c){long funds;try{funds=balance(c);}catch(IllegalArgumentException missing){funds=-1;}StringBuilder b=new StringBuilder("Housing "+c.town.homes().size()+", vacancies "+c.town.vacancies().size()+", treasury "+funds+" spur / required "+SettlementRoster.required(c.town.vacancies().size())+"; municipal wage "+SettlementRoles.get().dailyWageSpur+" spur per game day is debited from the treasury as exact coins; no production.");for(var v:c.town.vacancies()){var r=c.roster.inhabitant(c.town,v.id());b.append("\n").append(v.id()).append(" ").append(v.role()).append(" bed ").append(BlockPos.of(v.bed()).toShortString()).append(" workplace ").append(validWork(c.level,v)?"present":"unavailable").append(" — ").append(r==null?"open":r.phase()+" "+r.npc()+(r.missingSince()>=0?" NO_HOME":""));}return b.append(farmStatus(c)).toString();}
     public static String payrollStatus(Context c){
         var payroll=SettlementPayroll.get(c.level());long today=day(c.level());
         if (payroll.quarantined()) return "Книга заблокирована. Восстановите согласованную копию мира.";
