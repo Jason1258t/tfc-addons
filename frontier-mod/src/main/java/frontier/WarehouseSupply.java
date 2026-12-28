@@ -145,7 +145,7 @@ final class WarehouseSupply {
                 chest=on?connected(actor,p.town(),pos):candidate(c,p,cert,i);
                 row.putBoolean("CanChange",true);
                 row.putString("Reason",on?"Доступен кладовщику":matches(cert.bin(i),chest.getPersistentData())
-                        ?"Только для владельца":"Новый пустой сундук");
+                        ?"Не участвует в снабжении":"Новый пустой сундук");
             } catch (IllegalStateException|IllegalArgumentException ex) {
                 row.putString("Reason",String.valueOf(ex.getMessage()));
             }

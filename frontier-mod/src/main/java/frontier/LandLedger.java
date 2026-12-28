@@ -124,6 +124,31 @@ final class LandLedger {
         return out;
     }
 
+    // Never use arbitrary map coordinates to prospect for hidden containers. Only an
+    // actual surveyed trace or a cell already assigned to this owner can show a card.
+    private static void device(Context c,BlockPos pos,LandSurvey.Finding f,Territory.Parcel p,CompoundTag out) {
+        var town=c.town().id();
+        if (p!=null) {
+            if (!town.equals(p.town()) || !c.actor().getUUID().equals(p.owner())
+                    || p.state()!=Territory.State.ACTIVE) return;
+        } else if (f==null || !town.equals(f.town()) || f.use()==LandSurvey.Use.PRIVATE
+                || !f.traces().contains(pos)) return;
+        StorageSurvey.at(c.level(),pos).ifPresent(d->{
+            if (!c.level().mayInteract(c.actor(),pos)
+                    || !CourierAccess.permitted(c.level(),c.actor(),new BlockPos[]{pos})) return;
+            var card=new CompoundTag();
+            card.putLong("Pos",pos.asLong());
+            card.putString("Id",d.id().toString());
+            card.putString("Name",d.name());
+            card.putString("Kind",d.kind());
+            card.putString("Resource",d.resource());
+            card.putString("Cooling",d.cooling());
+            card.putString("Stage",d.stage());
+            card.putString("Hint",d.hint());
+            out.put("Device",card);
+        });
+    }
+
     private static String apply(Context c,BlockPos core,Request q,CompoundTag out) {
         var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
         var land=Territory.get(c.level());
@@ -136,6 +161,7 @@ final class LandLedger {
                 require(land.inside(c.town().id(),a),"Точка за границей");
                 var f=LandSurvey.get(c.level()).at(a);
                 var p=land.at(a);
+                device(c,a,f,p,out);
                 if (p==null) for (var old:LandReview.pending(player,core)) if (old.beds().contains(a)
                         || old.beds().contains(a.below()) || old.beds().contains(a.above())) {
                     out.putUUID("OldOrder",old.order()); out.putUUID("Farmer",old.farmer());

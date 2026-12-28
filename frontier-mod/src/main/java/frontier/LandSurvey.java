@@ -65,6 +65,12 @@ public final class LandSurvey extends SettlementData {
         if (s.getBlock() instanceof BedBlock) return Use.HOME;
         if (FieldGround.kind(s,"rock/aqueduct")) return Use.WATER;
         var id=BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        var device=StorageCatalog.find(id.toString());
+        if (device!=null) return switch(device) {
+            case LINK, CONTROLLER, EXTENSION, ITEM_PORT, FLUID_PORT, TICKER, TAP, GAS_CORE -> Use.WORKSHOP;
+            case BAG, PERSONAL, ENDER -> Use.PRIVATE;
+            default -> Use.STORAGE;
+        };
         if (id.getNamespace().equals("create")) return id.getPath().contains("water_wheel") ? Use.MILL : Use.WORKSHOP;
         if (id.getNamespace().equals("frontier") || FieldGround.kind(s,"crop")) return null;
         return s.hasBlockEntity() ? Use.UNKNOWN : null;
