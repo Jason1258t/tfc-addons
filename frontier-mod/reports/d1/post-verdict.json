@@ -1,0 +1,126 @@
+{
+  "ok": true,
+  "chain": "frontier-d1-post",
+  "jobs": [
+    {
+      "step": "seed",
+      "kind": "server",
+      "job": "20261228-080058-da12",
+      "argv": [
+        "--mod",
+        "/Users/ivan/.cache/tfc-plans/addon-stand/frontier-d1-post-20261228-080051-1ffef075/frontier-0.1.0-beta.1-41ffea08.jar",
+        "--mod",
+        "/Users/ivan/.cache/tfc-plans/addon-stand/frontier-d1-post-20261228-080051-1ffef075/frontier-0.1.0-beta.1-devtest-b8fa051f.jar",
+        "--overlay",
+        "/Users/ivan/.cache/tfc-plans/addon-stand/frontier-d1-post-20261228-080051-1ffef075/overlay",
+        "--save-world",
+        "--cmd",
+        "frontiertest build",
+        "--cmd",
+        "frontierd1 seed",
+        "--cmd",
+        "sleep 8",
+        "--cmd",
+        "frontierd1 settle",
+        "--level-type",
+        "tfc:overworld",
+        "--fail-on",
+        "ASSERTFAIL",
+        "--timeout",
+        "1800"
+      ],
+      "worldJob": null,
+      "attempts": []
+    },
+    {
+      "step": "restart",
+      "kind": "server",
+      "job": "20261228-080104-f291",
+      "argv": [
+        "--mod",
+        "/Users/ivan/.cache/tfc-plans/addon-stand/frontier-d1-post-20261228-080051-1ffef075/frontier-0.1.0-beta.1-41ffea08.jar",
+        "--mod",
+        "/Users/ivan/.cache/tfc-plans/addon-stand/frontier-d1-post-20261228-080051-1ffef075/frontier-0.1.0-beta.1-devtest-b8fa051f.jar",
+        "--overlay",
+        "/Users/ivan/.cache/tfc-plans/addon-stand/frontier-d1-post-20261228-080051-1ffef075/overlay",
+        "--save-world",
+        "--cmd",
+        "sleep 12",
+        "--cmd",
+        "frontierd1 restart",
+        "--fail-on",
+        "ASSERTFAIL",
+        "--timeout",
+        "1800",
+        "--world-job",
+        "20261228-080058-da12"
+      ],
+      "worldJob": "20261228-080058-da12",
+      "attempts": []
+    }
+  ],
+  "main": {
+    "file": "frontier-0.1.0-beta.1-41ffea08.jar",
+    "sha256": "41ffea08da0354f3e6dabee6197f3363e31574521531d15d249c862e4d51bdb9"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-b8fa051f.jar",
+    "sha256": "b8fa051f6bbae7e4682e45c14d4bd9bddc32b4d8ad0c8aa4c5106aa263e9a83a"
+  },
+  "git": {
+    "commit": "456fcc0a9111a522bbfabeb67054026ca9079f9d",
+    "dirty": 5
+  },
+  "steps": [
+    {
+      "step": "seed",
+      "kind": "server",
+      "job": "20261228-080058-da12",
+      "ok": true,
+      "checks": [
+        "✓ SHA256 frontier-0.1.0-beta.1-41ffea08.jar на стенде совпал",
+        "✓ SHA256 frontier-0.1.0-beta.1-devtest-b8fa051f.jar на стенде совпал",
+        "✓ прогон кончился штатно (done)",
+        "✓ сервер загрузился",
+        "✓ нет краш-отчёта",
+        "✓ сценарий RCON: пройден",
+        "✓ полный протокол RCON вернулся (rcon.txt, 367 симв.)",
+        "✓ в ответах RCON есть /FRONTIER FIRST STEPS PASS/",
+        "✓ в ответах RCON есть /FRONTIER D1 seed PASS/",
+        "✓ в ответах RCON есть /FRONTIER D1 settle PASS/",
+        "✓ в ответах RCON есть /turnover=1 uses=1/",
+        "✓ неожиданных строк отказа в журнале: 0",
+        "✓ стенд сохранил мир, он вернулся (world/level.dat)"
+      ],
+      "fails": [],
+      "results": "/Users/ivan/.cache/tfc-plans/stand-queue/20261228-080058-da12",
+      "attempts": [],
+      "shots": []
+    },
+    {
+      "step": "restart",
+      "kind": "server",
+      "job": "20261228-080104-f291",
+      "ok": true,
+      "checks": [
+        "✓ SHA256 frontier-0.1.0-beta.1-41ffea08.jar на стенде совпал",
+        "✓ SHA256 frontier-0.1.0-beta.1-devtest-b8fa051f.jar на стенде совпал",
+        "✓ прогон кончился штатно (done)",
+        "✓ сервер загрузился",
+        "✓ нет краш-отчёта",
+        "✓ сервер запущен на мире шага seed (20261228-080058-da12)",
+        "✓ сценарий RCON: пройден",
+        "✓ полный протокол RCON вернулся (rcon.txt, 186 симв.)",
+        "✓ в ответах RCON есть /FRONTIER D1 restart PASS/",
+        "✓ в ответах RCON есть /turnover=1 uses=1/",
+        "✓ неожиданных строк отказа в журнале: 0",
+        "✓ стенд сохранил мир, он вернулся (world/level.dat)"
+      ],
+      "fails": [],
+      "results": "/Users/ivan/.cache/tfc-plans/stand-queue/20261228-080104-f291",
+      "attempts": [],
+      "shots": []
+    }
+  ],
+  "judgedAt": "2026-12-28T08:37:21.167Z"
+}
