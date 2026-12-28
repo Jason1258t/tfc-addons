@@ -141,6 +141,10 @@ public final class PrivateChecks {
         w.save();w.restart();
         check(w.a().owed()==1 && !w.j.roster.knownNpc(NPC) && w.t().freeHome(BED)
                 && !w.j.roster.claimed(WORK) && w.j.roster.claimed(CASH),"debt survives closure");
+        var route = new CourierAccess.Binding(w.t().id(), OWNER, BlockPos.of(CORE), OWNER, CITY,
+                MUNICIPAL, id(51), BlockPos.of(at(6)), BlockPos.of(CASH));
+        check(!CourierAccess.dedicated(w.j.roster,new ResidentRoutineData(),route),"closed payroll destination");
+        System.out.println("PASS L1 cannot deliver to a dismissed C4 employee's outstanding cash box");
         check(PrivateEmployment.unused(w.t(),WORK,w.source,true) && !PrivateEmployment.unused(w.t(),CASH,w.box,true),"reusable work only");
         reject(()->w.j.book.open(CORE,NPC,1));
         reject(()->w.j.roster.approveFarm(w.t(),NPC,BED,WORK,CHEST,1000));

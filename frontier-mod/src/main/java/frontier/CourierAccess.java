@@ -64,7 +64,8 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
 
     static boolean dedicated(SettlementRoster roster, ResidentRoutineData routines, Binding b) {
         long dest = b.receiver.asLong(), work = b.source.asLong();
-        if (roster.quarantined() || routines.quarantined()) return false;
+        // An unpaid private cash box remains reserved after its employee leaves the census.
+        if (roster.quarantined() || routines.quarantined() || roster.claimed(dest)) return false;
         for (var t : roster.towns()) {
             if (t.core() == dest || t.homes().contains(dest) || Objects.equals(t.treasury(), dest)
                     || Objects.equals(t.treasury(), work)) return false;
@@ -105,7 +106,8 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
                 || !b.founder.equals(be.owner()) || !SettlementService.hiringOpen(be)) return null;
         var source = chest(level, actor, b.source);
         var receiver = chest(level, actor, dest);
-        if (source == null || receiver == null || source == receiver) return null;
+        if (source == null || receiver == null || source == receiver || PrivateEmployment.marked(receiver)
+                || b.form == Form.MUNICIPAL && PrivateEmployment.marked(source)) return null;
         return new CourierAccess(b, mob, source, receiver);
     }
 

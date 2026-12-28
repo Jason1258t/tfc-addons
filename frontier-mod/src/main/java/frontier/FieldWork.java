@@ -245,12 +245,13 @@ public final class FieldWork {
         if (event.isCanceled() || event.getState() != state || event.getBlockEntity() != be) return;
         if (event.getDrops().isEmpty() || event.getDrops().size() > 64) return;
         for (ItemEntity item : event.getDrops()) {
+            // Pack loot modifiers can add unrelated items (e.g. caterpillars). Leave them in the world.
+            if (!j.crop.seed(item.getItem()) && !j.crop.food(item.getItem())) continue;
             if (level.getEntity(item.getUUID()) != item || !item.isAlive() || item.distanceToSqr(actor) > 9
-                    || j.drops.stream().anyMatch(d -> d.id().equals(item.getUUID()))
-                    || !(j.crop.seed(item.getItem()) || j.crop.food(item.getItem()))) return;
+                    || j.drops.stream().anyMatch(d -> d.id().equals(item.getUUID()))) return;
             j.drops.add(new FieldLedger.Drop(item.getUUID(), (CompoundTag) item.getItem().save(level.registryAccess())));
         }
-        j.stamp(a.chest(), Phase.PICKUP);
+        if (!j.drops.isEmpty()) j.stamp(a.chest(), Phase.PICKUP);
     }
 
     // Wait for the world's pickup delay. Never override ownership, cancellation or a merged/replaced stack.
