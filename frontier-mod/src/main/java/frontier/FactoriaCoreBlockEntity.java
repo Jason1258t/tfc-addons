@@ -25,7 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import org.jetbrains.annotations.Nullable;
 
-/** Проверка неподвижной схемы 3×3×3 и синхронное переключение визуального состояния всех частей. */
+/** Контроллер павильона 3×3×3 и вложенного торгового поста I. */
 public class FactoriaCoreBlockEntity extends BlockEntity {
     private static final List<Part> PARTS = createParts();
     private static final List<BlockPos> EMPTY_MIDDLE_CELLS = List.of(
@@ -33,6 +33,35 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
             new BlockPos(0, 0, 1), new BlockPos(0, 0, -1));
     private int ticks;
     private int marketTicks;
+    private boolean deferred;
+    private @Nullable TradePost.Result inspection;
+    private @Nullable TradePost.Layout accepted;
+    private List<String> palette = List.of();
+
+    public @Nullable TradePost.Layout postLayout() { return accepted; }
+    public List<String> postPalette() { return palette; }
+
+    /** Server authority for progression decisions. Never trust a saved FORMED bit or plan alone. */
+    public boolean isActivePost() {
+        return owner != null && isFormed() && level instanceof ServerLevel server && !isRemoved()
+                && server.getBlockEntity(worldPosition) == this && accepted != null
+                && inspection != null && inspection.valid() && accepted.equals(layout())
+                && TradePost.inspect(server,accepted).valid();
+    }
+
+    private TradePost.Layout layout() {
+        return TradePost.Layout.fromBook(worldPosition,getBlockState().getValue(FactoriaCoreBlock.FACING));
+    }
+
+    Component inspectMessage() {
+        refresh();
+        if (deferred) return Component.translatable("frontier.post.pending");
+        if (inspection != null) {
+            if (owner == null && inspection.valid()) return Component.translatable("frontier.post.unowned");
+            return inspection.message();
+        }
+        return Component.translatable(isFormed() ? "frontier.factoria.formed" : "frontier.factoria.unformed");
+    }
     private @Nullable UUID owner;
     private @Nullable MarketZone marketZone;
     private List<ActiveNpc> activeNpcs = List.of();
@@ -63,7 +92,9 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     }
 
     public boolean isFormed() {
-        if (level == null) return false;
+        if (level == null || deferred || !level.hasChunkAt(worldPosition)) return false;
+        if (level instanceof ServerLevel server && accepted != null
+                && (inspection == null || !inspection.valid() || owner == null || !accepted.loaded(server))) return false;
         BlockState state = level.getBlockState(worldPosition);
         return state.is(Frontier.FACTORIA_CORE.get()) && state.getValue(FactoriaCoreBlock.FORMED);
     }
@@ -84,7 +115,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
             return;
         }
         if (level == null) throw new IllegalStateException("Ядро ещё не привязано к миру");
-        if (!isFormed()) throw new ZoneRejectedException(ZoneError.UNFORMED);
+        if (!refresh()) throw new ZoneRejectedException(ZoneError.UNFORMED);
         validateZone(level, worldPosition, zone);
         if (level instanceof ServerLevel serverLevel) MarketZoneRegistry.get(serverLevel).claim(worldPosition, zone);
         marketZone = zone;
@@ -100,6 +131,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
                 new BlockPos(zone.minX(), zone.y(), zone.maxZ()),
                 new BlockPos(zone.maxX(), zone.y(), zone.maxZ())};
         for (BlockPos corner : corners) {
+            if (!level.hasChunkAt(corner)) throw new ZoneRejectedException(ZoneError.UNLOADED);
             if (!level.isInWorldBounds(corner) || !border.isWithinBounds(corner)) {
                 throw new ZoneRejectedException(ZoneError.OUT_OF_WORLD);
             }
@@ -179,6 +211,14 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        if (accepted != null) {
+            tag.putInt("PostRevision",TradePost.REVISION);
+            tag.putLong("PostAnchor",accepted.anchor().asLong());
+            tag.putString("PostFront",accepted.front().getName());
+            ListTag blocks = new ListTag();
+            for (String id : palette) blocks.add(net.minecraft.nbt.StringTag.valueOf(id));
+            tag.put("PostPalette",blocks);
+        }
         if (owner != null) tag.putUUID("Owner", owner);
         if (marketZone != null) tag.put("MarketZone", marketZone.save());
         ListTag npcs = new ListTag();
@@ -201,6 +241,18 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        accepted = null;
+        inspection = null;
+        palette = List.of();
+        if (tag.getInt("PostRevision")==TradePost.REVISION && tag.contains("PostAnchor",Tag.TAG_LONG)) {
+            var post=layout();
+            var blocks=tag.getList("PostPalette",Tag.TAG_STRING);
+            if (post.anchor().asLong()==tag.getLong("PostAnchor") && post.front().getName().equals(tag.getString("PostFront"))
+                    && blocks.size()==170) {
+                accepted=post;
+                palette=blocks.stream().map(Tag::getAsString).toList();
+            }
+        }
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         marketZone = null;
         if (tag.contains("MarketZone", Tag.TAG_COMPOUND)) {
@@ -246,6 +298,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel serverLevel) {
+            if (accepted!=null) ticks=39;
             VisitorLifecycle.onCoreLoaded(serverLevel, worldPosition);
             if (marketZone != null) {
                 try {
@@ -299,10 +352,37 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     }
 
     public boolean refresh() {
-        if (level == null || level.isClientSide) return false;
-        boolean wasFormed = isFormed();
-        boolean formed = matches(level, worldPosition);
-        applyFormed(level, worldPosition, formed);
+        if (!(level instanceof ServerLevel server) || isRemoved() || !server.hasChunkAt(worldPosition)
+                || server.getBlockEntity(worldPosition)!=this) return false;
+        ticks=0;
+        boolean wasFormed=getBlockState().getValue(FactoriaCoreBlock.FORMED);
+        boolean pavilion=server.getBlockState(worldPosition.below()).is(Frontier.FACTORIA_FRAME.get());
+        inspection=null;
+        boolean formed;
+        if (pavilion) {
+            deferred=!server.hasChunksAt(worldPosition.offset(-1,-1,-1),worldPosition.offset(1,1,1));
+            if (deferred) return false;
+            formed=matches(server,worldPosition);
+            applyFormed(server,worldPosition,formed);
+            if (formed && accepted!=null) {
+                accepted=null;
+                palette=List.of();
+                changed();
+            }
+        } else {
+            inspection=TradePost.inspect(server,layout());
+            deferred=inspection.pending();
+            if (deferred) return false;
+            formed=owner!=null && inspection.valid();
+            if (formed && (!inspection.layout().equals(accepted) || !inspection.palette().equals(palette))) {
+                accepted=inspection.layout();
+                palette=inspection.palette();
+                changed();
+            }
+            if (!formed && accepted==null && wasFormed) applyFormed(server,worldPosition,false);
+            else if (wasFormed!=formed) server.setBlock(worldPosition,
+                    getBlockState().setValue(FactoriaCoreBlock.FORMED,formed),Block.UPDATE_CLIENTS);
+        }
         if (formed && !wasFormed) {
             notifyOwnerFormed();
         } else if (!formed) {
@@ -337,6 +417,12 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         activeNpcs = List.of();
     }
 
+    /** Coalesce bursts while the cannon or neighbours update the same building. */
+    void neighborUpdate() {
+        if (level!=null && level.getBlockState(worldPosition.below()).is(Frontier.FACTORIA_FRAME.get())) refresh();
+        else ticks=Math.max(ticks,35);
+    }
+
     public static void tick(Level level, BlockPos pos, FactoriaCoreBlockEntity core) {
         if (level.isClientSide) return;
         if (++core.ticks >= 40) {
@@ -345,7 +431,8 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
         }
         if (++core.marketTicks >= VisitorRules.TICK_INTERVAL) {
             core.marketTicks = 0;
-            if (level instanceof ServerLevel serverLevel) VisitorLifecycle.tick(serverLevel, core);
+            if (level instanceof ServerLevel serverLevel && !core.deferred
+                    && (core.accepted==null || core.accepted.loaded(serverLevel))) VisitorLifecycle.tick(serverLevel, core);
         }
     }
 
@@ -368,6 +455,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
     }
 
     private static void setFormed(Level level, BlockPos pos, Part part, boolean formed) {
+        if (!level.hasChunkAt(pos)) return;
         BlockState state = level.getBlockState(pos);
         if (!state.is(part.block) || !state.hasProperty(FormedBlock.FORMED)) return;
         BlockState next = state.setValue(FormedBlock.FORMED, formed);

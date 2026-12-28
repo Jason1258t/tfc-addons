@@ -7,6 +7,7 @@ public enum ZoneError {
     DISTANCE("frontier.zone.distance"),
     OUT_OF_WORLD("frontier.zone.out_of_world"),
     NOT_SOLID("frontier.zone.not_solid"),
+    UNLOADED("frontier.post.pending"),
     UNFORMED("frontier.zone.unformed"),
     DENIED("frontier.zone.denied"),
     OVERLAP("frontier.zone.overlap");

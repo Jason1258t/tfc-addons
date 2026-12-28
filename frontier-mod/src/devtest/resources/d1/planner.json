@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" P ", "PSP", " P "],
+  "key": {
+    "S": {"item":"minecraft:stick"},
+    "P": {"item":"minecraft:paper"}
+  },
+  "result": {"id":"frontier:market_planner"}
+}
