@@ -95,14 +95,16 @@ final class LandLedger {
                 if (p==null) for (var old:LandReview.pending(player,core)) if (old.beds().contains(a)
                         || old.beds().contains(a.below()) || old.beds().contains(a.above())) {
                     out.putUUID("OldOrder",old.order()); out.putUUID("Farmer",old.farmer());
-                    yield "Прежнее поле · "+old.beds().size()+" грядок";
+                    out.putInt("Beds",old.beds().size());
+                    break;
                 }
                 if (f!=null && f.town().equals(c.town().id())) {
                     out.putUUID("Finding",f.id());out.putLong("Version",f.version());
                     out.putInt("Use",f.use().ordinal());
                     out.putLong("First",f.low().asLong());out.putLong("Last",f.high().asLong());
-                    yield f.reviewed()?"Контур уже уточнён":"Проверьте границы и назначение";
+                    if (!out.hasUUID("OldOrder")) yield f.reviewed()?"Контур уже уточнён":"Проверьте границы и назначение";
                 }
+                if (out.hasUUID("OldOrder")) yield "Прежнее поле · "+out.getInt("Beds")+" грядок";
                 if (p!=null && p.town().equals(c.town().id())) {
                     out.putUUID("Parcel",p.id());out.putLong("Version",p.version());
                     if (p.order()!=null) out.putUUID("Decree",p.order());
@@ -112,6 +114,10 @@ final class LandLedger {
                 yield c.roster().claimed(a.asLong())?"Рабочая точка поселения":"Участок не зарегистрирован";
             }
             case FOUND -> LandCommand.found(player,core,a,b);
+            case PREVIEW -> {
+                out.putLong("CornerA",a.asLong());out.putLong("CornerB",b.asLong());
+                yield LandCommand.firstBoundary(player,core,a,b,false);
+            }
             case SCAN -> "Новых объектов · "+LandSurvey.scan(c,a,b,false).size();
             case REVISE -> {
                 var uses=LandSurvey.Use.values();

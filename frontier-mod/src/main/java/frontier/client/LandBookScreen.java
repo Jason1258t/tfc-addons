@@ -155,7 +155,12 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if (tab==i) button.active=false;
         }
         if (tab==0) {
-            if (view.getInt("Area")==0) act(0,"found",FOUND,true);
+            if (view.getInt("Area")==0) {
+                act(0,"preview",PREVIEW,false);
+                if ("PREVIEW".equals(view.getString("Action"))
+                        && a.asLong()==view.getLong("CornerA") && b.asLong()==view.getLong("CornerB"))
+                    act(1,"found",FOUND,true);
+            }
             else { act(0,"inspect",INSPECT,false);act(1,"scan",SCAN,false);act(2,"road",ROAD,true); }
             btn(164,153,139,tr("home"),()->{
                 resetSelection();a=BlockPos.of(view.getLong("ProposedA"));b=BlockPos.of(view.getLong("ProposedB"));
@@ -166,7 +171,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if (selection.hasUUID("Finding")) {
                 btn(164,115,139,tr("use"+use),()->{use=(use+1)%LandSurvey.Use.values().length;confirm=null;buttons();});
                 act(2,"revise",REVISE,true);
-                act(3,"store",STORE,true);
+                if (selection.hasUUID("OldOrder")) act(3,"reconcile",RECONCILE,true);
+                else act(3,"store",STORE,true);
             } else if (selection.getBoolean("Field")) {
                 if (selection.hasUUID("Decree")) {
                     act(1,"finish",FINISH,true);act(2,"cancel",CANCEL,true);
@@ -238,7 +244,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             if (tab==2 && view.hasUUID("Project")) {
                 print(g,tr("progress",view.getInt("Visited"),view.getInt("Held")),157,INK);
                 print(g,Component.literal(view.getString("Status")),168,INK);
-            } else if (tab==2 && quote!=null) print(g,tr("cost",quote.getInt("Added"),quote.getInt("Budget")),157,INK);
+            } else if (tab==2 && quote!=null) {
+                print(g,tr("cost",quote.getInt("Added"),quote.getInt("Budget")),157,INK);
+                print(g,tr("route",BlockPos.of(worker().getLong("Work")).getY()),168,INK);
+            }
             else if (tab==2 && !worker().hasUUID("Id")) {
                 g.drawWordWrap(font,tr("hire"),x+164,y+102,139,INK);
             } else if (tab==2) print(g,Component.literal(BlockPos.of(worker().getLong("Work")).toShortString()),159,INK);

@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('wave9/classes')
+        tasks.register('compileBookChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/wave9/BookChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('bookChecks', JavaExec) {
+            dependsOn tasks.named('compileBookChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.BookChecks'
+            args System.getenv('FRONTIER_STAND_CACHE') ?: System.getProperty('user.home')+'/.cache/tfc-plans/stand-queue'
+        }
+    }
+}

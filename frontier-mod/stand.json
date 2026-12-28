@@ -62,7 +62,10 @@
          "expect":["FRONTIER T2 SEED PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"resume","kind":"server","world":"seed","save":true,
          "cmd":["frontier-t2-test resume","sleep 120","frontier-t2-test report"],
-         "expect":["FRONTIER T2 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T2 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"cancel","kind":"server","world":"seed","save":true,
+         "cmd":["frontier-t2-test cancel","sleep 120","frontier-t2-test report"],
+         "expect":["FRONTIER T2 CANCEL PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-t3": {

@@ -5,6 +5,8 @@
   "frontier.land.refresh": "Refresh",
   "frontier.land.timeout": "No response. Refresh the map before retrying.",
   "frontier.land.confirm": "Confirm",
+  "frontier.land.preview": "Check boundary",
+  "frontier.land.route": "4 corners, return · Y %s",
   "frontier.land.found": "Confirm boundary",
   "frontier.land.inspect": "Inspect point A",
   "frontier.land.scan": "Survey A–B",

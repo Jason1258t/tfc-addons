@@ -95,6 +95,9 @@ public final class LandCommand {
     }
 
     static String found(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b) {
+        return firstBoundary(actor,core,a,b,true);
+    }
+    static String firstBoundary(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b,boolean apply) {
         var c=SettlementService.context(actor,core,true);
         require(c.town().owner().equals(actor.getUUID()) && actor.isAlive() && actor.mayBuild(),
                 "Нужен владелец поселения");
@@ -116,6 +119,10 @@ public final class LandCommand {
         require(CourierAccess.permitted(c.level(),actor,points.toArray(BlockPos[]::new)),"Участок закрыт приватом");
         var land=Territory.get(c.level());
         UUID town=c.town().id();
+        if (!apply) {
+            int count=LandSurvey.preview(c,first.below(7),last.above(8)).size();
+            return "Площадь "+(width*depth)+" · объектов "+count+". Бесплатно. Земля ещё не занята";
+        }
         int found=LandSurvey.scan(c,first.below(7),last.above(8),true).size();
         return "Граница утверждена. Площадь "+land.area(town)+" блоков. Объектов для сверки · "+found;
     }

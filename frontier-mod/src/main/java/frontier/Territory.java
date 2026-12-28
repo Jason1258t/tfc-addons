@@ -158,6 +158,12 @@ public final class Territory extends SettlementData {
         return next;
     }
 
+    int previewFirst(UUID town,BlockPos first,BlockPos last) {
+        require(!bounded(town),"Первая граница уже утверждена");
+        var r=new Region(first,last);
+        checkSurvey(town,r,null);
+        return extendedArea(town,r,FIRST_LIMIT);
+    }
     public void found(UUID town,BlockPos first,BlockPos last) {
         require(!bounded(town),"Первая граница уже утверждена");
         checkSurvey(town,new Region(first,last),null);

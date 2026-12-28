@@ -20,7 +20,7 @@ public final class LandBook {
     public static final UUID NONE=new UUID(0,0);
     public enum Action {
         READ, INSPECT, FOUND, SCAN, REVISE, QUOTE, START, PAUSE, RESUME, APPROVE, ABORT,
-        ROAD, STORE, RECONCILE, DEMOLISH, CANCEL, FINISH
+        ROAD, STORE, RECONCILE, DEMOLISH, CANCEL, FINISH, PREVIEW
     }
     private LandBook() {}
     public record Request(int menu,Action action,BlockPos center,BlockPos first,BlockPos last,

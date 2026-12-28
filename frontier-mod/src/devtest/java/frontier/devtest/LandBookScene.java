@@ -79,7 +79,14 @@ public final class LandBookScene {
         scene.client("войти в ведомость",()->press("open"));
         scene.until("первоначальная карта",200,()->ready("READ"));
         scene.shot("proposal");
-        scene.client("сдвинуть первый угол",()->{choose(-8,-8,0);press("found");press("confirm");});
+        scene.client("сдвинуть первый угол",()->{choose(-8,-8,0);press("preview");});
+        scene.until("предварительная проверка",200,()->ready("PREVIEW"));
+        scene.server("примерка не занимает землю",c->{
+            var town=SettlementService.context(c.player(),book,true).town();
+            scene.check("участок свободен",!Territory.get(c.level()).bounded(town.id())
+                    && LandSurvey.get(c.level()).at(site)==null);
+        });
+        scene.client("утвердить проверенный участок",()->{press("found");press("confirm");});
         scene.until("граница утверждена",200,()->ready("FOUND"));
         scene.server("проверить площадь",c->{
             var town=SettlementService.context(c.player(),book,true).town();

@@ -5,6 +5,8 @@
   "frontier.land.refresh": "Обновить",
   "frontier.land.timeout": "Нет ответа. Обновите карту перед повтором.",
   "frontier.land.confirm": "Подтвердить",
+  "frontier.land.preview": "Проверить границу",
+  "frontier.land.route": "4 угла и домой · Y %s",
   "frontier.land.found": "Утвердить границу",
   "frontier.land.inspect": "Осмотреть точку A",
   "frontier.land.scan": "Обследовать A–B",

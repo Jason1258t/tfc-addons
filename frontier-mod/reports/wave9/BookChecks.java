@@ -1,0 +1,85 @@
+package frontier;
+
+import io.netty.buffer.Unpooled;
+import java.nio.file.Path;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+
+/** No game process. Historical data is read from the stand cache, never written back. */
+public final class BookChecks {
+    private static void check(boolean ok,String context) {
+        if (!ok) throw new AssertionError(context);
+    }
+    private static CompoundTag read(Path root,String job,String file) throws Exception {
+        return NbtIo.readCompressed(root.resolve(job+"/world/data/frontier_"+file+".dat"),
+                NbtAccounter.unlimitedHeap()).getCompound("data");
+    }
+    private static void oldWorld(Path root) throws Exception {
+        var old=read(root,"20261228-153124-dbf0","territory");
+        check("minecraft:overworld".equals(old.getString("Dimension")),"dimension");
+        var copy=old.copy();
+        copy.putString("Dimension","offline");
+        var map=Territory.load(null,copy);
+        check(!map.quarantined() && map.history().isEmpty(),"old registry");
+        var field=map.parcel(UUID.fromString("4093490a-8abc-4069-8c57-734c55c2fa65"));
+        check(field.cells().size()==36 && field.kind()==Territory.Kind.FIELD
+                && field.state()==Territory.State.ACTIVE,"old field");
+        var before=map.save(new CompoundTag(),null);
+        for (var p:field.cells()) {
+            check(map.at(p)==field && map.inside(field.town(),p),"lost cell "+p);
+            try {
+                map.chest(field.town(),field.owner(),p,true);
+                throw new AssertionError("permitted storage "+p);
+            } catch (IllegalArgumentException expected) { }
+        }
+        check(before.equals(map.save(new CompoundTag(),null)) && !map.isDirty(),"mutated after refusal");
+        var survey=LandSurvey.load(read(root,"20261228-152104-c53b","land_survey"));
+        var site=survey.at(new BlockPos(1628,200,1613));
+        check(site!=null && site.id().equals(UUID.fromString("a6785c6a-c44d-416b-bd75-7e21b2084962"))
+                && site.version()==2 && site.reviewed() && site.use()==LandSurvey.Use.MILL,"old annotation");
+        System.out.println("PASS wave8 saved field 36/36 protected, no new orders, manual MILL v2 intact");
+    }
+    public static void main(String[] args) throws Exception {
+        var empty=new Territory(null);
+        var id=new UUID(11,21);
+        var p=new BlockPos(63,0,63);
+        check(empty.previewFirst(id,p,BlockPos.ZERO)==4096 && !empty.bounded(id)
+                && !empty.isDirty(),"preview changed map");
+        empty.found(id,p,BlockPos.ZERO);
+        var other=new UUID(12,21);
+        try {
+            empty.previewFirst(other,p,p.east());
+            throw new AssertionError("overlap");
+        } catch (IllegalArgumentException denied) {
+            check(!empty.bounded(other),"second owner");
+        }
+        System.out.println("PASS first boundary preview, 4096 free cells, overlapping owner blocked");
+        var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
+        try {
+            var a=new BlockPos(-29999999,-64,29999999);
+            var b=new BlockPos(187,319,-814);
+            for (var action:LandBook.Action.values()) {
+                var q=new LandBook.Request(123,action,BlockPos.ZERO,a,b,new UUID(-1,4),Long.MAX_VALUE,4096);
+                LandBook.Request.CODEC.encode(buf,q);
+                check(q.equals(LandBook.Request.CODEC.decode(buf)) && !buf.isReadable(),action.name());
+            }
+            var data=new CompoundTag();
+            byte[] cells=new byte[LandBook.SIDE*LandBook.SIDE];
+            for (int i=0;i<cells.length;i++) cells[i]=(byte)(i%17);
+            data.putByteArray("Cells",cells);
+            data.putInt("Area",4096);data.putInt("Budget",4);
+            data.putUUID("Finding",new UUID(2,-3));
+            data.putString("Message","Общий проход защищён");
+            var page=new LandBook.Page(123,data);
+            LandBook.Page.CODEC.encode(buf,page);
+            check(page.equals(LandBook.Page.CODEC.decode(buf)) && !buf.isReadable(),"page");
+            System.out.println("PASS land book "+LandBook.Action.values().length+" actions and "+cells.length+" cells");
+        } finally { buf.release(); }
+        oldWorld(Path.of(args[0]));
+    }
+}
