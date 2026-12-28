@@ -106,6 +106,26 @@
          "expect":["FRONTIER K15 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-f16": {
+      "steps": [
+        {"name":"networks","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f16-test book","sleep 20","frontier-f16-test report"],
+         "expect":["FRONTIER F16 PASS create=1-2-3-split moved=true fs=0-2-0 iron=joined-cut-joined unloaded=true book=3 replay=blocked revoked=3"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-t16": {
+      "steps": [
+        {"name":"visit","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t12-test start","sleep 75","frontier-t12-test report"],
+         "expect":["FRONTIER T12 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"hire","kind":"server","world":"visit","save":true,
+         "cmd":["frontier-t16-test start","sleep 20","frontier-t16-test report"],
+         "expect":["FRONTIER T16 PASS hired=1 waiting=1 explicitInvite=true noDebit=192 stale=blocked receiver=protected"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"expiry","kind":"server","world":"visit","save":true,
+         "cmd":["frontier-t16-test expiry","sleep 90","frontier-t16-test report"],
+         "expect":["FRONTIER T16 PASS expired=blocked fresh=accepted"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-t12": {
       "steps": [
         {"name":"visit","kind":"server","levelType":"minecraft:flat","save":true,

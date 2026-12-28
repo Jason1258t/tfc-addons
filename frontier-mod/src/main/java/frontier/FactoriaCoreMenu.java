@@ -25,6 +25,8 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
     WarehouseAgreement.Offer warehouseOffer;
     WarehouseSupply.Offer supplyOffer;
     DeliveryBook.Offer deliveryOffer;
+    KeeperBook.Offer keeperOffer;
+    StorageNetworks.Offer networkOffer;
 
     public net.minecraft.nbt.CompoundTag landPage() { return landPage; }
     void receiveLandPage(net.minecraft.nbt.CompoundTag page) { landPage=page; }

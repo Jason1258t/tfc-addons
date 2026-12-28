@@ -62,8 +62,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (!waiting && !returningFromDevice) request(tab==3 && selection.contains("Warehouse")?PLAN:READ);
         returningFromDevice=false;
     }
-    void resumeDevice() {
-        // Keep any draft corners on an inspected finding. This card sends no requests.
+    void resumeDevice(boolean requested) {
+        // A network acknowledgement contains no map. Preserve the current draft and require
+        // another inspection before offering a second change.
+        if (requested) seen=menu.landPage();
         returningFromDevice=true;
         minecraft.setScreen(this);
     }
@@ -169,6 +171,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             return;
         }
         seen=result;waiting=false;
+        if (result!=null && (CONNECT_NETWORK.name().equals(result.getString("Action"))
+                || DISCONNECT_NETWORK.name().equals(result.getString("Action")))) {
+            failed=result.contains("Error");
+            message=result.getString(failed?"Error":"Message");
+            buttons();
+            return;
+        }
         if (gallery) {gallery=false;resetSelection();}
         if (result==null) return;
         failed=result.contains("Error");

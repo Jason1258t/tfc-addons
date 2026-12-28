@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('wave16/classes')
+        tasks.register('compileNetworkChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/wave16/NetworkChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('networkChecks', JavaExec) {
+            dependsOn tasks.named('compileNetworkChecks')
+            maxHeapSize = "256m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target,sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.NetworkChecks'
+        }
+    }
+}

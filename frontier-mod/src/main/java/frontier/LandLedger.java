@@ -21,6 +21,22 @@ final class LandLedger {
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
+            boolean keeper=q.action()==Action.KEEPER_LIST || q.action()==Action.KEEPER_OPEN || q.action()==Action.KEEPER_HIRE;
+            boolean network=q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
+            if (player.containerMenu instanceof FactoriaCoreMenu menu) {
+                if (!keeper) menu.keeperOffer=null;
+                if (!network) menu.networkOffer=null;
+                if (keeper || network) {
+                    menu.deliveryOffer=null;
+                    menu.supplyOffer=null;
+                }
+            }
+            if (keeper || network) {
+                if (keeper) KeeperBook.page(c,q,out);
+                else StorageNetworks.apply(c,q,out);
+                out.putBoolean("Success",true);
+                return out;
+            }
             if (q.action()==Action.DELIVERY_LIST || q.action()==Action.DELIVERY_SEND || q.action()==Action.DELIVERY_CANCEL) {
                 DeliveryBook.page(c,q,out);
                 out.putBoolean("Success",true);
@@ -151,6 +167,7 @@ final class LandLedger {
             card.putString("Cooling",d.cooling());
             card.putString("Stage",d.stage());
             card.putString("Hint",d.hint());
+            StorageNetworks.review(c,pos,card);
             out.put("Device",card);
         });
     }
@@ -159,7 +176,8 @@ final class LandLedger {
         var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
         var land=Territory.get(c.level());
         return switch (q.action()) {
-            case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL ->
+            case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
+                    KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK ->
                     throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);
@@ -169,6 +187,7 @@ final class LandLedger {
                 var f=LandSurvey.get(c.level()).at(a);
                 var p=land.at(a);
                 device(c,a,f,p,out);
+                StorageNetworks.withdrawal(c,a,out);
                 if (p==null) for (var old:LandReview.pending(player,core)) if (old.beds().contains(a)
                         || old.beds().contains(a.below()) || old.beds().contains(a.above())) {
                     out.putUUID("OldOrder",old.order()); out.putUUID("Farmer",old.farmer());

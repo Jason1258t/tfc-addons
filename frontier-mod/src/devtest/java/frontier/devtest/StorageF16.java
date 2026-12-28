@@ -20,7 +20,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class StorageF16 {
     private static final String PREFIX="FRONTIER F16 ", TANK="create:fluid_tank";
-    private static final BlockPos MID=new BlockPos(1702,225,1702), LOW=MID.below(), HIGH=MID.above();
+    private static final BlockPos MID=SupplyTest.BASE.offset(20,6,9), LOW=MID.below(), HIGH=MID.above();
+    private static NetworkBookF16 book;
     private static final BlockPos FS=MID.south(4), EXT=FS.east(), DRAWER=EXT.east();
     private static final BlockPos IRON=MID.east(4), PLATE=IRON.east(), COLD=MID.offset(64000,0,0);
     private static final int X=MID.getX()>>4,Z=MID.getZ()>>4;
@@ -32,9 +33,10 @@ public final class StorageF16 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-f16-test").requires(src->src.hasPermission(4));
-        cmd.then(Commands.literal("start").executes(c->{
+        for (String mode:new String[]{"start","book"}) cmd.then(Commands.literal(mode).executes(c->{
             if (!"IDLE".equals(outcome)) return 0;
             level=c.getSource().getServer().overworld();
+            if (mode.equals("book")) book=new NetworkBookF16(level,MID);
             outcome="RUNNING";
             c.getSource().sendSuccess(()->Component.literal(PREFIX+"START"),false);
             return 1;
@@ -114,8 +116,12 @@ public final class StorageF16 {
 
     private static void step() throws Throwable {
         switch (ticks) {
-            case 1 -> ticket=level.setChunkForced(X,Z,true);
+            case 1 -> {
+                if (book!=null) book.force();
+                else ticket=level.setChunkForced(X,Z,true);
+            }
             case 60 -> {
+                if (book!=null) book.post();
                 for (var pos:BlockPos.betweenClosed(MID.offset(-1,-2,-1),MID.offset(6,2,5)))
                     require(level.isEmptyBlock(pos) && level.getBlockEntity(pos)==null,"occupied fixture "+pos);
                 require(unloaded() && StorageController.at(level,COLD).isEmpty()
@@ -131,6 +137,11 @@ public final class StorageF16 {
             }
             case 80 -> {
                 tank(MID,MID);
+                if (book!=null) {
+                    book.scan();
+                    for (var p:new BlockPos[]{MID,FS,IRON}) book.connect(p);
+                    book.live(PLATE,IRON);
+                }
                 place(HIGH,TANK);
                 drawers(false);
                 link("ADD");
@@ -139,6 +150,13 @@ public final class StorageF16 {
             }
             case 100 -> {
                 tank(MID,MID,HIGH);
+                if (book!=null) {
+                    book.scan();
+                    book.live(HIGH,MID);
+                    book.live(DRAWER,FS);
+                    book.live(EXT,FS);
+                    book.blocked(PLATE);
+                }
                 place(LOW,TANK);
                 drawers(true);
                 link("REMOVE");
@@ -147,6 +165,14 @@ public final class StorageF16 {
             }
             case 120 -> {
                 tank(LOW,LOW,MID,HIGH);
+                if (book!=null) {
+                    book.scan();
+                    book.live(LOW,MID);
+                    book.blocked(DRAWER);
+                    book.live(PLATE,IRON);
+                    book.revoke(PLATE,IRON);
+                    book.revoke(FS,FS);
+                }
                 drawers(false);
                 iron(true);
                 require(level.removeBlock(MID,false),"cannot split");
@@ -156,6 +182,13 @@ public final class StorageF16 {
                 tank(HIGH,HIGH);
                 require(StorageController.at(level,MID).isEmpty() && unloaded(),"stale section or chunk loaded");
                 outcome="PASS create=1-2-3-split moved=true fs=0-2-0 iron=joined-cut-joined unloaded=true";
+                if (book!=null) {
+                    book.blocked(HIGH);
+                    book.blocked(LOW);
+                    book.revoke(MID,MID);
+                    book.blocked(MID);
+                    outcome+=" book=3 replay=blocked revoked=3";
+                }
             }
         }
     }
@@ -171,6 +204,7 @@ public final class StorageF16 {
             ex.printStackTrace();
         }
         if (ticket) level.setChunkForced(X,Z,false);
+        if (book!=null) book.close();
         System.out.println(PREFIX+outcome+" ticks="+ticks);
         anchor=null;
         level=null;

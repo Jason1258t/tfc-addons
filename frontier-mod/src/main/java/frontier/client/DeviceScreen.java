@@ -1,6 +1,7 @@
 package frontier.client;
 
 import frontier.FactoriaCoreMenu;
+import frontier.LandBook;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,8 +12,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Read-only details of the block at INSPECT time, independent of land and delivery rights. */
+/** A device card never grants access by itself. A separate confirmation names the whole network. */
 final class DeviceScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static final int INK=0xff312e26,GREEN=0xff24522d,BROWN=0xff684426,LINES=13;
     private record Row(FormattedCharSequence text,int color) {}
@@ -20,6 +22,10 @@ final class DeviceScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
     private final CompoundTag device;
     private final List<List<Row>> pages=new ArrayList<>();
     private int x,y,page;
+    private final CompoundTag inspected;
+    private boolean confirming,requested,waiting;
+    private int ticks;
+    private Component result;
 
     private static Component tr(String key,Object... values) {
         return Component.translatable("frontier.land."+key,values);
@@ -28,18 +34,61 @@ final class DeviceScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         super(tr("device_title"));
         this.parent=parent;
         this.device=device;
+        this.inspected=parent.getMenu().landPage();
     }
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
     @Override public boolean isPauseScreen() {return false;}
-    @Override public void onClose() {parent.resumeDevice();}
+    @Override public void onClose() {
+        if (confirming) {confirming=false;buttons();return;}
+        parent.resumeDevice(requested);
+    }
+
+    private LandBook.Action action() {
+        return device.getBoolean("Enable")?LandBook.Action.CONNECT_NETWORK:LandBook.Action.DISCONNECT_NETWORK;
+    }
+
+    private void send() {
+        if (!confirming || requested) return;
+        confirming=false;
+        requested=true;
+        if (inspected!=getMenu().landPage()) {result=tr("network_stale");buttons();return;}
+        waiting=true;
+        var target=BlockPos.of(device.getLong("Pos"));
+        PacketDistributor.sendToServer(new LandBook.Request(getMenu().containerId,action(),target,target,
+                BlockPos.of(device.getLong("Anchor")),device.getUUID("Town"),device.getLong("Signature"),0));
+        buttons();
+    }
     @Override public void tick() {
-        if (minecraft.player==null || minecraft.player.containerMenu!=getMenu()) minecraft.setScreen(null);
+        if (minecraft.player==null || minecraft.player.containerMenu!=getMenu()) {minecraft.setScreen(null);return;}
+        if (!waiting) return;
+        var reply=getMenu().landPage();
+        if (reply!=null && reply!=inspected && action().name().equals(reply.getString("Action"))) {
+            waiting=false;
+            if (reply.contains("Error")) result=Component.literal(reply.getString("Error"));
+            else if (reply.getBoolean("Success") && reply.contains("Anchor")
+                    && reply.getLong("Anchor")==device.getLong("Anchor"))
+                result=device.getBoolean("Enable")?tr("network_on"):tr("network_off");
+            else result=tr("network_stale");
+            buttons();
+        } else if (++ticks>=100) {
+            waiting=false;
+            result=tr("timeout");
+            buttons();
+        }
     }
     @Override protected void init() {
         x=(width-312)/2;y=(height-226)/2;
         pages.clear();
         pages.add(new ArrayList<>());
         add(Component.literal(value("Name")),GREEN);
+        if (device.contains("Access")) {
+            add(Component.literal(value("Access")),BROWN);
+            if (device.contains("Network")) add(Component.literal(value("Network")),INK);
+            if (device.contains("Links") && device.getInt("Links")>=0) {
+                boolean fs=device.getString("Id").startsWith("functionalstorage:");
+                add(fs?tr("network_addresses",device.getInt("Links")):tr("network_sections",device.getInt("Links")),INK);
+            }
+        }
         add(tr("device_kind",value("Kind")),INK);
         add(tr("device_resource",value("Resource")),INK);
         add(tr("device_cooling",value("Cooling")),INK);
@@ -64,6 +113,16 @@ final class DeviceScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
     private void buttons() {
         clearWidgets();
         addRenderableWidget(Button.builder(tr("back"),b->onClose()).bounds(x+7,y+6,49,18).build());
+        if (requested) return;
+        if (confirming) {
+            addRenderableWidget(Button.builder(tr("supply_cancel"),b->onClose()).bounds(x+9,y+201,112,18).build());
+            addRenderableWidget(Button.builder(tr("confirm"),b->send()).bounds(x+127,y+201,176,18).build());
+            return;
+        }
+        if (device.getLong("Signature")!=0 && device.hasUUID("Town") && device.contains("Anchor")) {
+            var label=device.getBoolean("Enable")?tr("network_connect"):tr("network_disconnect");
+            addRenderableWidget(Button.builder(label,b->{confirming=true;buttons();}).bounds(x+205,y+6,100,18).build());
+        }
         if (page>0) addRenderableWidget(Button.builder(tr("device_previous"),b->{
             page--;buttons();
         }).bounds(x+10,y+201,86,18).build());
@@ -81,10 +140,20 @@ final class DeviceScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
     }
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.render(g,mx,my,dt);
-        g.drawCenteredString(font,title,x+156,y+11,0xffffe8ba);
+        g.drawCenteredString(font,title,x+131,y+11,0xffffe8ba);
         String at=BlockPos.of(device.getLong("Pos")).toShortString();
         g.drawString(font,at,x+156-font.width(at)/2,y+35,INK,false);
         int top=y+53;
+        if (confirming || requested) {
+            String anchor=BlockPos.of(device.getLong("Anchor")).toShortString();
+            var note=confirming?(device.getBoolean("Enable")?tr("network_start",anchor):tr("network_stop",anchor))
+                    :waiting?tr("waiting"):result;
+            for (var line:font.split(note,280)) {
+                g.drawString(font,line,x+15,top,INK,false);
+                top+=12;
+            }
+            return;
+        }
         for (var row:pages.get(page)) {
             g.drawString(font,row.text(),x+13,top,row.color(),false);
             top+=11;
