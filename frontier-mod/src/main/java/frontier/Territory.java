@@ -170,7 +170,7 @@ public final class Territory extends SettlementData {
                 errors.add(pos.toShortString()+" "+p.kind.label+" "+p.id+" владелец "+p.owner);
         }
         if (!errors.isEmpty()) throw new IllegalArgumentException("Занята или недоступна земля: "+String.join(" · ",errors));
-        // TerritoryGuard.check(level, town, cells);
+        if (level!=null) TerritoryGuard.check(level,cells,existing==null);
     }
 
     private void capacity(int count,int cells) {

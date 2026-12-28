@@ -101,7 +101,10 @@ public final class FieldWork {
                 throw new IllegalStateException("Недоступны данные TFC", incompatible);
             }
         }
+        var land=Territory.get(level);
+        land.field(p.town(),p.owner(),farmer,soils,null,false);
         var job = book.accept(p, soils, cycles);
+        land.field(p.town(),p.owner(),farmer,soils,null,true);
         job.stamp(a.chest(), Phase.SCOUT);
         return job.plan.view();
     }
@@ -130,6 +133,7 @@ public final class FieldWork {
 
     private static void step(ServerLevel level, Job j) throws ReflectiveOperationException {
         var p = j.plot;
+        TerritoryGuard.active(p,level);
         var owner = level.players().stream().filter(o -> p.owner().equals(o.getUUID())).findFirst().orElse(null);
         var a = FieldAccess.check(level, p, owner);
         if (a == null || !j.matches(a.chest().getPersistentData())) { j.status = "ACCESS"; return; }

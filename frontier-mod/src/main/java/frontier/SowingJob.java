@@ -85,7 +85,7 @@ public final class SowingJob extends SettlementData {
                 return;
             }
             var access=p.access(owner);
-            if (access==null || !p.free(level)) { pause(h,c,"ACCESS",false); return; }
+            if (access==null || !p.free(level) || p.field(level,false)==null) { pause(h,c,"ACCESS",false); return; }
             if (!p.aligned(h,c)) { pause(h,c,"ALIGN",false); return; }
             var survey=p.survey(owner);
             if (survey.problem()!=null) { pause(h,c,survey.problem(),false); return; }
@@ -175,8 +175,15 @@ public final class SowingJob extends SettlementData {
         } catch (ReflectiveOperationException | LinkageError failure) {
             throw new IllegalStateException("Недоступна сеялка или климат TFC", failure);
         }
+        p.field(level,false);
         if (!HorseTeam.claim(owner,p.reservation(),h,c,first.above()))
             throw new IllegalArgumentException("Нельзя запрячь эту лошадь или сеялку");
+        try {
+            p.field(level,true);
+        } catch (RuntimeException denied) {
+            HorseTeam.release(p.reservation(),h,c);
+            throw denied;
+        }
         var run=new Run(p);
         book.jobs.put(order,run);
         book.setDirty();

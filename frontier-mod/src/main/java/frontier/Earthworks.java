@@ -93,6 +93,8 @@ public final class Earthworks extends SettlementData {
         }
         void advance(ServerPlayer owner) {
             var l=owner.serverLevel();
+            if (Territory.get(l).field(plot.town(),plot.owner(),plot.farmer(),beds,outlet,false)==null)
+                throw new IllegalStateException("Нужно повторно сверить границы поля");
             var a=access(owner);
             var chest=a.chest();
             var s=survey(l,chest,beds,min,max,outlet);
@@ -188,8 +190,11 @@ public final class Earthworks extends SettlementData {
         if (data.stepping || site.occupied(l) || data.sites.size()>=1024 && !data.sites.containsKey(farmer)
                 || data.sites.values().stream().anyMatch(s->!s.plot.farmer().equals(farmer) && !Collections.disjoint(s.area,site.area)))
             throw new IllegalArgumentException("Участок или фермер заняты");
+        var land=Territory.get(l);
+        land.field(t.id(),t.owner(),farmer,site.beds,outlet,false);
         var s=survey(l,a.chest(),site.beds,min,max,outlet);
         if (apply) {
+            land.field(t.id(),t.owner(),farmer,site.beds,outlet,true);
             var old=data.sites.put(farmer,site);
             if (old!=null) old.stop();
             data.changed();

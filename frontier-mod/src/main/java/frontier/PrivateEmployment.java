@@ -96,6 +96,7 @@ public final class PrivateEmployment {
     public static void placeChest(Context c,BlockPos pos) {
         authorize(c,true);
         access(c,pos);
+        TerritoryGuard.storage(c.actor(),c.town().id(),pos,false);
         var level=c.level();
         var actor=c.actor();
         var hand=actor.getMainHandItem();
@@ -114,6 +115,7 @@ public final class PrivateEmployment {
                 "установка не разрешена");
         var chest=SettlementService.farmChest(level,pos,actor);
         require(chest.isEmpty() && chest.getPersistentData().isEmpty(),"не удалось подтвердить новый сундук");
+        TerritoryGuard.storage(actor,c.town().id(),pos,true);
         chest.getPersistentData().put(KEY,marker(c.town().id(),actor.getUUID(),pos.asLong()));
         chest.setChanged();
     }
@@ -137,6 +139,7 @@ public final class PrivateEmployment {
 
     private static ChestBlockEntity initial(Context c,BlockPos pos) {
         access(c,pos);
+        TerritoryGuard.storage(c.actor(),c.town().id(),pos,false);
         var chest=SettlementService.farmChest(c.level(),pos,c.actor());
         require(unused(c.town(),pos.asLong(),chest.getPersistentData(),chest.isEmpty()),
                 "нужен свой пустой сундук, установленный через private-place");

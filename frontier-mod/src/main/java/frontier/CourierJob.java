@@ -61,7 +61,9 @@ public final class CourierJob extends SettlementData {
         try {
             var a = CourierAccess.resolve(level, actor, core, worker, receiver);
             if (a == null) throw new IllegalArgumentException("Проверьте наём, владельца, доступ и адреса складов");
-            return job.reserve(order, a.binding(), count, new Port(a.source()), new Port(a.receiver()));
+            var result=job.reserve(order, a.binding(), count, new Port(a.source()), new Port(a.receiver()));
+            TerritoryGuard.storage(actor,a.binding().town(),receiver,true);
+            return result;
         } finally {
             job.busy = false;
         }

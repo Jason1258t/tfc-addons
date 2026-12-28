@@ -27,6 +27,12 @@ public class MarketZoneRegistry extends SavedData {
         return zones.get(core.asLong());
     }
 
+    boolean protectedAt(BlockPos p) {
+        for (var z:zones.values()) if (p.getY()>=z.y() && p.getY()<=z.y()+2
+                && p.getX()>=z.minX() && p.getX()<=z.maxX() && p.getZ()>=z.minZ() && p.getZ()<=z.maxZ()) return true;
+        return false;
+    }
+
     /** Атомарно занимает зону за ядром: при пересечении с чужой зоной ничего не меняется. */
     public void claim(BlockPos core, MarketZone zone) {
         if (!zone.isNear(core)) throw new ZoneRejectedException(ZoneError.DISTANCE);

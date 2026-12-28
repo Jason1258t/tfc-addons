@@ -108,7 +108,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
         var receiver = chest(level, actor, dest);
         if (source == null || receiver == null || source == receiver || PrivateEmployment.marked(receiver)
                 || b.form == Form.MUNICIPAL && PrivateEmployment.marked(source)) return null;
-        return new CourierAccess(b, mob, source, receiver);
+        return TerritoryGuard.stores(actor,b,false) ? new CourierAccess(b, mob, source, receiver) : null;
     }
 
     private static ChestBlockEntity chest(ServerLevel level, ServerPlayer actor, BlockPos pos) {

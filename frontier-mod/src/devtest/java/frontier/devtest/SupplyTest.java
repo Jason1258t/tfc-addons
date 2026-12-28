@@ -95,6 +95,7 @@ public final class SupplyTest {
         for (var p:BlockPos.betweenClosed(BASE.below(),BASE.offset(31,-1,15)))
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
         Wave3Post.seed(level,owner,CORE);
+        Territory.get(level).found(context().town().id(),BASE,BASE.offset(31,0,15));
         bed(HOME);
         bed(BED);
         level.setBlock(CITY,Blocks.CHEST.defaultBlockState(),3);

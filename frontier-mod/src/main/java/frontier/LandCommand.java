@@ -95,8 +95,8 @@ public final class LandCommand {
         require(CourierAccess.permitted(c.level(),actor,points.toArray(BlockPos[]::new)),"Участок закрыт приватом");
         var land=Territory.get(c.level());
         UUID town=c.town().id();
-        land.found(town,first,last);
-        return "Граница утверждена. Площадь "+land.area(town)+" блоков";
+        int found=LandSurvey.scan(c,first.below(7),last.above(8),true).size();
+        return "Граница утверждена. Площадь "+land.area(town)+" блоков. Объектов для сверки · "+found;
     }
 
     private static String inspect(ServerPlayer actor,BlockPos core,BlockPos pos) {
@@ -105,6 +105,12 @@ public final class LandCommand {
         if (p==null) {
             var town=SettlementService.context(actor,core,false).town();
             require(town.owner().equals(actor.getUUID()),"Чужое поселение");
+            var finding=LandSurvey.get(actor.serverLevel()).at(pos);
+            if (finding!=null && finding.town().equals(town.id())) return "Обнаружено · "+finding.describe();
+            if (SettlementRoster.get(actor.serverLevel()).claimed(pos.asLong())
+                    || MarketZoneRegistry.get(actor.serverLevel()).protectedAt(pos)
+                    || MarketStallRegistry.get(actor.serverLevel()).claimAt(pos)!=null)
+                return "Занято поселением или рынком";
             return land.inside(town.id(),pos)?"Свободно на карте. Нужна проверка места.":"Вне границы поселения";
         }
         authorize(actor,core,p);

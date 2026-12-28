@@ -85,6 +85,7 @@ record KitchenAccess(Mob npc, ChestBlockEntity store, BlockEntity pot) {
         if (pot==null || pot.isRemoved()
                 || !BuiltInRegistries.BLOCK.getKey(pot.getBlockState().getBlock()).toString().equals("tfc:pot")) return null;
         try {
+            TerritoryGuard.storage(owner,b.town,b.store,false);
             var chest = SettlementService.farmChest(level, b.store, owner);
             var data = chest.getPersistentData();
             var stamp = data.getCompound(CourierOrder.KEY);

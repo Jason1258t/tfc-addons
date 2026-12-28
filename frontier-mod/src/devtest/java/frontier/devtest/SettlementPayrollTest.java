@@ -130,6 +130,9 @@ public final class SettlementPayrollTest {
         chest.setItem(7, keepsake);
         chest.setChanged();
         var context = SettlementService.context(owner, pos, true);
+        var land = frontier.Territory.get(level);
+        if (!land.bounded(context.town().id()))
+            land.found(context.town().id(),pos.offset(-16,0,-16),pos.offset(15,0,15));
         for (int i = 0; i < ROLES.length; i++) {
             BlockPos foot = pos.offset(-7, -1, -5 + 3 * i);
             var bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST);

@@ -106,6 +106,7 @@ public final class SupplyOrder {
                         return current != null && a.equals(current)
                                 && buyer.distanceToSqr(Vec3.atCenterOf(a.binding().source())) <= 36;
                     }));
+            TerritoryGuard.storage(buyer,a.binding().town(),receiver,true);
             buyer.containerMenu.broadcastChanges();
             return view;
         });

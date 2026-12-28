@@ -28,6 +28,25 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
     }
 
     int total() { return length*3; }
+    UUID field(ServerLevel level,boolean apply) {
+        var beds=new java.util.ArrayList<BlockPos>(total());
+        var land=Territory.get(level);
+        for (int row=-3;row<=length+3;row++) for (int x=-2;x<=2;x++) {
+            var p=soil(x,row);
+            if (row>=0 && row<length && Math.abs(x)<2) beds.add(p);
+            else {
+                if (!land.inside(town,p)) throw new IllegalArgumentException("Выезд за границу · "+p.toShortString());
+                for (int y=0;y<=3;y++) {
+                    var q=p.above(y);
+                    var parcel=land.at(q);
+                    if (parcel!=null && (parcel.kind()!=Territory.Kind.ROAD || parcel.state()!=Territory.State.ACTIVE)
+                            || LandSurvey.get(level).at(q)!=null)
+                        throw new IllegalArgumentException("Проезд занят · "+q.toShortString());
+                }
+            }
+        }
+        return land.field(town,owner,farmer,beds,null,apply);
+    }
     UUID reservation() { return UUID.nameUUIDFromBytes(("frontier:sowing/"+order).getBytes(StandardCharsets.UTF_8)); }
     BlockPos soil(int x,int row) { return first.offset(x,0,row*heading.getStepZ()); }
     boolean covers(BlockPos p) {

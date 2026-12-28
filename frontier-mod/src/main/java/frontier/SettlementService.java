@@ -108,10 +108,28 @@ public final class SettlementService {
     private record Removal(int slot,int denomination,int count){}
     private static List<Removal> removals(ChestBlockEntity chest,int[] plan){int[] left=plan.clone();List<Removal> out=new ArrayList<>();for(int i=0;i<chest.getContainerSize();i++){ItemStack stack=chest.getItem(i);int d=denomination(stack);if(d<0)continue;int count=Math.min(left[d],stack.getCount());if(count>0){left[d]-=count;out.add(new Removal(i,d,count));}}return out;}
     public static SettlementRoster.Vacancy vacancy(Context c,String role,BlockPos bed,BlockPos work){
+        boolean warehouse="warehouse_keeper".equals(role);
+        if (warehouse) TerritoryGuard.storage(c.actor,c.town.id(),work,false);
         if ("cook".equals(role) && (!c.level.hasChunkAt(work)
                 || !"tfc:pot".equals(BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString())))
             throw new IllegalArgumentException("Для повара нужен установленный котелок TFC.");
-        if(!c.level.hasChunkAt(work)||c.level.getBlockEntity(work) instanceof ChestBlockEntity chest && PrivateEmployment.marked(chest)||c.level.getBlockState(work).isAir()||c.level.getBlockState(work).getBlock() instanceof BedBlock)throw new IllegalArgumentException("real workplace block required");return c.roster.addVacancy(c.town,role,bedHead(c.level,bed).asLong(),work.asLong(),BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString(),balance(c));
+        if(!c.level.hasChunkAt(work)||c.level.getBlockEntity(work) instanceof ChestBlockEntity chest && PrivateEmployment.marked(chest)||c.level.getBlockState(work).isAir()||c.level.getBlockState(work).getBlock() instanceof BedBlock)throw new IllegalArgumentException("real workplace block required");
+        var spot=bedHead(c.level,bed);
+        var block=BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString();
+        var funds=balance(c);
+        if (!warehouse) return c.roster.addVacancy(c.town,role,spot.asLong(),work.asLong(),block,funds);
+        var land=Territory.get(c.level);
+        if (land.chest(c.town.id(),c.actor.getUUID(),work,false)!=null)
+            return c.roster.addVacancy(c.town,role,spot.asLong(),work.asLong(),block,funds);
+        var reservation=land.reserve(c.town.id(),c.actor.getUUID(),Territory.Kind.STORAGE,List.of(work.below(),work,work.above()));
+        try {
+            var v=c.roster.addVacancy(c.town,role,spot.asLong(),work.asLong(),block,funds);
+            land.activate(reservation,c.actor.getUUID());
+            return v;
+        } catch (IllegalArgumentException ex) {
+            land.cancelUnstarted(reservation,c.actor.getUUID());
+            throw ex;
+        }
     }
     private static SettlementRoster.Vacancy verifyVacancy(Context c,UUID id){var v=c.town.vacancy(id);if(v==null)throw new IllegalArgumentException("unknown vacancy");verifyAnchors(c.level,v);if(balance(c)<SettlementRoster.required(c.town.vacancies().size()))throw new IllegalArgumentException("insufficient physical treasury");return v;}
     private static void verifyAnchors(ServerLevel level,SettlementRoster.Vacancy vacancy){
