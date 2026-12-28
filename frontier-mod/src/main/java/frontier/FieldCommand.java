@@ -24,6 +24,10 @@ public final class FieldCommand {
                     .executes(c -> run(c, mode))));
         for (var mode : new String[]{"inspect", "stop"})
             farmer.then(Commands.literal(mode).executes(c -> irrigation(c, mode, false)));
+        var forecast=Commands.literal("forecast");
+        for (var crop:FieldCrop.values())
+            forecast.then(Commands.literal(crop.id).executes(c -> irrigation(c,crop.id,false)));
+        farmer.then(forecast);
         for (var mode : new String[]{"preview", "prepare"}) {
             var max = Commands.argument("max", IntegerArgumentType.integer(0,100))
                     .executes(c -> irrigation(c, mode, false))
@@ -52,6 +56,8 @@ public final class FieldCommand {
         var farmer = UuidArgument.getUuid(c,"farmer");
         try {
             var text = switch (mode) {
+                case "cabbage","carrot" -> Earthworks.forecast(owner,core,farmer,
+                        mode.equals("cabbage")?FieldCrop.CABBAGE:FieldCrop.CARROT);
                 case "inspect","stop" -> Earthworks.status(owner,core,farmer,mode.equals("stop"));
                 default -> Earthworks.plan(owner,core,farmer,BlockPosArgument.getBlockPos(c,"soil"),
                         BlockPosArgument.getBlockPos(c,"end"),IntegerArgumentType.getInteger(c,"min"),

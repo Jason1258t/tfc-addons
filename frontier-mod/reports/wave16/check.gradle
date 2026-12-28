@@ -4,8 +4,16 @@ allprojects {
         tasks.register('compileNetworkChecks', JavaCompile) {
             dependsOn tasks.named('classes')
             source(project.file('reports/wave16/NetworkChecks.java'))
+            source(project.file('reports/wave16/ForecastChecks.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
+        }
+        tasks.register('forecastChecks', JavaExec) {
+            dependsOn tasks.named('compileNetworkChecks')
+            maxHeapSize = "128m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target,sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.ForecastChecks'
         }
         tasks.register('networkChecks', JavaExec) {
             dependsOn tasks.named('compileNetworkChecks')

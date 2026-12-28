@@ -205,6 +205,19 @@ public final class Earthworks extends SettlementData {
         return s.summary();
     }
 
+    static String forecast(ServerPlayer owner,BlockPos core,UUID farmer,FieldCrop crop) {
+        var level=owner.serverLevel();
+        var data=book(level);
+        data.mutable();
+        var site=data.sites.get(farmer);
+        if (data.stepping || site==null || !site.plot.owner().equals(owner.getUUID()) || !site.plot.core().equals(core))
+            throw new IllegalArgumentException("Нет такого поручения");
+        site.access(owner);
+        if (Territory.get(level).field(site.plot.town(),owner.getUUID(),farmer,site.beds,site.outlet,false)==null)
+            throw new IllegalArgumentException("Сначала сверьте участок");
+        return IrrigationForecast.describe(level,site.beds,site.outlet,site.min,site.max,crop);
+    }
+
     public static String status(ServerPlayer owner,BlockPos core,UUID farmer,boolean cancel) {
         var data=book(owner.serverLevel());
         data.mutable();
