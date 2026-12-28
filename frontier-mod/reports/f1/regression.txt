@@ -1,0 +1,44 @@
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :jarJar NO-SOURCE
+> Task :jar UP-TO-DATE
+> Task :assemble UP-TO-DATE
+> Task :compileDevtestJava UP-TO-DATE
+> Task :processDevtestResources UP-TO-DATE
+> Task :devtestClasses UP-TO-DATE
+> Task :devtestJarJar NO-SOURCE
+> Task :devtestJar UP-TO-DATE
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+> Task :check UP-TO-DATE
+> Task :build UP-TO-DATE
+> Task :foundationSelfTest
+FRONTIER FOUNDATION SELFTEST PASS
+> Task :visitorSelfTest
+FRONTIER VISITOR SELFTEST PASS
+> Task :tradeAccountingSelfTest
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+> Task :marketCatalogSelfTest
+FRONTIER MARKET CATALOG SELFTEST PASS
+> Task :settlementRosterSelfTest
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+> Task :settlementPayrollSelfTest
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+> Task :residentRoutineSelfTest
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+> Task :easyNpcContractTest
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 6s
+d24c7a3c943f1f67fdd9d72071544f48cc16ad7816ed995eb06ff8c3ee87ab4e  build/libs/frontier-0.1.0-beta.1-devtest.jar
+aa679be202278f60e6505df8f6ee85ea70b2f1486100d9d52a666af1f6ad74ef  build/libs/frontier-0.1.0-beta.1.jar
