@@ -352,7 +352,7 @@ public final class EasyNpcBridge {
             var markerIds = new ArrayList<UUID>();
             for(int i=0;i<offers.size();i++) {
                 var lot=plan.lots().get(i);
-                UUID marker=UUID.nameUUIDFromBytes(("frontier:market_trade/"+id.npc()+"/"+lot.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                UUID marker=SaleHistory.marker(id.npc(),lot.id());
                 Object entry=api.actionDataClass.getConstructor(actionType,String.class).newInstance(api.customActionDataType,MarketTradeContract.MARKER_COMMAND);
                 entry=api.actionDataClass.getMethod("withId",UUID.class).invoke(entry,marker);
                 Object actions=dataSetClass.getConstructor().newInstance();
@@ -500,7 +500,7 @@ public final class EasyNpcBridge {
                 || TradeAccounting.validateTrader(validation.facts()) != TradeAccounting.RejectReason.OK) {
             return;
         }
-        validation.core().recordCompletedDeal(npcUuid, slot, actionId, uses);
+        validation.core().recordCompletedDeal(npcUuid, slot, actionId, uses, offers);
     }
 
     private static @Nullable TradeAccounting.ConfigView readConfig(Api api, Object easyNpc)
