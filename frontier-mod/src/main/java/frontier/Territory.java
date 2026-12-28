@@ -211,6 +211,10 @@ public final class Territory extends SettlementData {
 
     /** Preview and commit use the same spatial check. Ignore only the object's own existing cells. */
     private void check(UUID town,Collection<BlockPos> cells,UUID existing) {
+        check(town,cells,existing,null);
+    }
+
+    private void check(UUID town,Collection<BlockPos> cells,UUID existing,LandReview review) {
         mutable();
         var errors=new ArrayList<String>();
         for (var pos:cells) {
@@ -222,7 +226,7 @@ public final class Territory extends SettlementData {
                 errors.add(pos.toShortString()+" "+p.kind.label+" "+p.id+" владелец "+p.owner);
         }
         if (!errors.isEmpty()) throw new IllegalArgumentException("Занята или недоступна земля: "+String.join(" · ",errors));
-        if (level!=null) TerritoryGuard.check(level,cells,existing==null);
+        if (level!=null) TerritoryGuard.check(level,cells,existing==null?null:parcel(existing),review);
     }
 
     private void capacity(int count,int cells) {
@@ -277,13 +281,42 @@ public final class Territory extends SettlementData {
         return p.id;
     }
 
-    private static Set<BlockPos> columns(Collection<BlockPos> anchors) {
+    static Set<BlockPos> columns(Collection<BlockPos> anchors) {
         require(!anchors.isEmpty() && anchors.size()<=MAX_CELLS/3,"Нужны клетки участка");
         var positions=new ArrayList<BlockPos>();
         for (var p:anchors) {
             positions.add(p.below()); positions.add(p); positions.add(p.above());
         }
         return volume(positions);
+    }
+
+    /** Entire pre-territory operation, with its separately titled water, or nothing. */
+    UUID reconcile(LandReview review) {
+        var proposed=new ArrayList<Parcel>();
+        int size=0;
+        UUID result=null;
+        for (var entry:review.parts().entrySet()) {
+            Kind kind=entry.getKey();
+            var cells=entry.getValue();
+            var operator=kind==Kind.FIELD?review.farmer():review.owner();
+            var current=at(cells.iterator().next());
+            if (current!=null) {
+                require(current.town.equals(review.town()) && current.owner.equals(review.owner())
+                        && current.operator.equals(operator) && current.state==State.ACTIVE
+                        && current.kind==kind && current.cells.containsAll(cells),"Участок уже имеет другое назначение");
+            }
+            check(review.town(),cells,current==null?null:current.id,review);
+            if (current==null) {
+                size+=cells.size();
+                current=fresh(review.town(),review.owner(),operator,kind,cells,State.ACTIVE);
+                proposed.add(current);
+            }
+            if (kind!=Kind.WATER) result=current.id;
+        }
+        require(!proposed.isEmpty(),"Участок уже оформлен");
+        capacity(proposed.size(),size);
+        proposed.forEach(this::insert);
+        return result;
     }
     private Parcel reuse(UUID town,UUID owner,UUID operator,Kind kind,Set<BlockPos> cells) {
         var p=at(cells.iterator().next());
