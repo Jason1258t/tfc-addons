@@ -249,6 +249,16 @@ public final class LandSurvey extends SettlementData {
         if (chosen.isEmpty()) throw new IllegalArgumentException("Оставьте в контуре хотя бы одну найденную клетку");
         var next=new Finding(id,f.town,Math.addExact(version,1),Objects.requireNonNull(use),low,high,chosen,true);
         var land=Territory.get(c.level());
+        // A rescan skips an entire reviewed footprint. A chest or workshop inside the added
+        // volume may not have been present in the original traces. Check the excluded cells
+        // while the old contour still protects them, before replacing either index.
+        if (f.reviewed) for (var p:protectedCells(f)) {
+            if (contains(low,high,p) || rest.containsKey(p) || land.at(p)!=null || c.roster().claimed(p.asLong())) continue;
+            if (!c.level().mayInteract(c.actor(),p))
+                throw new IllegalArgumentException("Нет доступа к прежнему контуру · "+p.toShortString());
+            var detected=hint(c.level().getBlockState(p));
+            if (detected!=null) rest.put(p.immutable(),detected);
+        }
         for (var p:protectedCells(next))
             if (land.at(p)!=null || c.roster().claimed(p.asLong()) || !c.level().mayInteract(c.actor(),p))
                 throw new IllegalArgumentException("Уже занято или нет доступа · "+p.toShortString());
@@ -256,7 +266,7 @@ public final class LandSurvey extends SettlementData {
         // All fragment cells belonged to f and are disjoint from next. Check capacity before changing f.
         long oldSize=f.reviewed?volume(f.low,f.high):f.traces.size();
         if (data.findings.size()+fragments.size()>MAX_FINDINGS
-                || data.occupied.size()-oldSize+volume(low,high)+f.traces.size()-chosen.size()>MAX_CELLS)
+                || data.occupied.size()-oldSize+volume(low,high)+rest.size()>MAX_CELLS)
             throw new IllegalArgumentException("Недостаточно места для разделения объектов");
         data.index(next,f);
         for (var part:fragments) data.index(part,null);
