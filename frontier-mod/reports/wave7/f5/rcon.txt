@@ -1,0 +1,5 @@
+> frontier-f5-test start
+FRONTIER F5 START
+
+> frontier-f5-test report
+FRONTIER F5 PASS planted=12 seeds=0 outside=0 replay=true released=true npc=19.91457581547929 drill=4.801757812496135

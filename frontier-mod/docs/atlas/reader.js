@@ -27,7 +27,7 @@ for(const [x,y,id,label] of [[15,19,'food','Поля'],[13,52,'people','Жите
   get('.picture',photo).append(a)
 }
 photo.insertAdjacentHTML('afterend','<div class="shortcuts">'+[['first-settlement','Первое поселение','Сценарий выпуска'],['state','Что уже работает','Сводка проверок'],['releases','План развития','13 этапов']].map(([id,t,s])=>ref(id,'<small>'+s+'</small>'+t+' ↗')).join('')+'</div>')
-get('#home').insertAdjacentHTML('beforeend','<p class="note">Игровой дизайн для TerraFirmaCraft Real World · Редакция документа 1.1 от 28 декабря 2026 года. Номер редакции не связан с версией мода.</p>')
+get('#home').insertAdjacentHTML('beforeend','<p class="note">Игровой дизайн для TerraFirmaCraft Real World · Редакция документа 1.2 от 28 декабря 2026 года. Номер редакции не связан с версией мода.</p>')
 
 function toggle(buttons,selected){
   buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===selected)))
