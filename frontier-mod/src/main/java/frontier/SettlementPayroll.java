@@ -210,6 +210,8 @@ public final class SettlementPayroll extends SettlementData {
             root.put("Retired",history);
         }
         if (!wallets.isEmpty()) {
+            // Older readers must not drop expenses and make the same wages spendable again.
+            root.putInt("Schema",2);
             var rows=new ListTag();
             wallets.forEach((worker,wallet)->rows.add(wallet.write(worker)));
             root.put("Wallets",rows);
@@ -251,7 +253,14 @@ public final class SettlementPayroll extends SettlementData {
     public static SettlementPayroll load(CompoundTag root,HolderLookup.Provider lookup) {
         var out=new SettlementPayroll();
         try {
-            header(root);
+            boolean expenses=root.contains("Schema",Tag.TAG_INT) && root.getInt("Schema")==2;
+            if (expenses) {
+                if (!root.contains("Quarantined",Tag.TAG_BYTE) || root.getBoolean("Quarantined"))
+                    throw new IllegalArgumentException("invalid municipal payroll header");
+            } else {
+                header(root);
+                if (root.contains("Wallets")) throw new IllegalArgumentException("unexpected municipal wallets");
+            }
             out.generation(root);
             Map<Long,Long> remaining=new HashMap<>();
             Map<Long,Integer> open=new HashMap<>(),closed=new HashMap<>();
@@ -282,7 +291,7 @@ public final class SettlementPayroll extends SettlementData {
                 if (!out.hasBook(core)||out.used(id)||day< -1) throw new IllegalArgumentException("invalid retired contract");
                 out.retired.put(id,new Retired(core,day));
             }
-            if (root.contains("Wallets")) {
+            if (expenses) {
                 var ids=new HashSet<UUID>();
                 for (Tag item:rows(root,"Wallets",MAX_ACCOUNTS+MAX_RETIRED)) {
                     var row=(CompoundTag)item;
@@ -294,6 +303,7 @@ public final class SettlementPayroll extends SettlementData {
                             || wallet.lunches().receipts().stream().anyMatch(r->!ids.add(r.id())))
                         throw new IllegalArgumentException("invalid wallet account");
                 }
+                if (out.wallets.isEmpty()) throw new IllegalArgumentException("missing municipal wallets");
             }
         } catch(RuntimeException invalid) {
             out=new SettlementPayroll();
