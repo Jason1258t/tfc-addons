@@ -297,7 +297,7 @@ public final class KeeperLunch {
             var previous=MealClaims.till(sale.store());
             var till=previous==null ? UUID.randomUUID() : previous;
             var returned=a.lunches().spoiled(till,i);
-            counter.returnSpoiled(a.npc(),r.id(),i,till,dish,()->{
+            counter.returnSpoiled(a.npc(),r.id(),i,till,dish,item->KitchenReadiness.detached(level,item),KitchenTfc::rottenSoup,()->{
                 if (!packed) mob.setItemInHand(hand,ItemStack.EMPTY);
                 a.replace(returned);
             });

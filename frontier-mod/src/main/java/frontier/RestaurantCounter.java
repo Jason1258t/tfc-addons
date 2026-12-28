@@ -350,9 +350,12 @@ final class RestaurantCounter {
     }
 
     /** The actual spoiled meal, including the TFC bowl, goes back as one item. */
-    void returnSpoiled(UUID buyer,UUID id,int i,UUID till,ItemStack dish,Runnable release) {
-        if (tray!=pantry.data().get(KEY) || !tray.getBoolean("Open") || tray.contains("Pending")
-                || prior(id,buyer)!=i || !outstanding(id,buyer) || pantry.data().contains(MealClaims.proof(id)))
+    void returnSpoiled(UUID buyer,UUID id,int i,UUID till,ItemStack dish,Function<ItemStack,ItemStack> detach,
+                       Predicate<ItemStack> rotten,Runnable release) {
+        if (verifyServing(buyer,id,dish,detach,rotten,true)!=i || tray!=pantry.data().get(KEY) || !tray.getBoolean("Open") || tray.contains("Pending")
+                || pantry.data().contains(MealClaims.TILL) && (!pantry.data().hasUUID(MealClaims.TILL)
+                    || !till.equals(pantry.data().getUUID(MealClaims.TILL)))
+                || pantry.data().contains(MealClaims.proof(id)))
             throw new IllegalStateException("Нет подлежащей возврату порции");
         int slot=0;
         var store=pantry.container();

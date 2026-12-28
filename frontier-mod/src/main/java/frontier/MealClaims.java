@@ -72,6 +72,8 @@ final class MealClaims {
     static boolean pending(Claim claim,ServerLevel level) {
         var town=SettlementRoster.get(level).town(claim.town());
         if (town==null) throw new IllegalArgumentException("Нет поселения");
+        if (claim.keeper()!=town.privateAccounts.containsKey(claim.worker()))
+            throw new IllegalStateException("Договор работника изменился");
         var book=claim.keeper() ? town.privateAccounts.get(claim.worker()).lunches()
                 : SettlementPayroll.get(level).wallet(claim.worker()).lunches();
         var other=book.replacement(claim.id());
