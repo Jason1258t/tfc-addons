@@ -131,6 +131,27 @@ public final class KitchenJob extends SettlementData {
         return receipt==null ? job.binding : receipt.binding();
     }
 
+    /** Missing payroll evidence for an earlier kitchen reservation must not create another purchase. */
+    static void checkLunchHistory(ServerLevel level,UUID town,UUID worker,LunchLedger book) {
+        get(level).checkLunchHistory(town,worker,book);
+    }
+
+    void checkLunchHistory(UUID town,UUID worker,LunchLedger book) {
+        available();
+        if (binding!=null) throw new IllegalStateException("Повар занят");
+        var paid=new java.util.HashMap<UUID,UUID>();
+        for (var r:book.receipts()) if (r.reserved()) paid.put(r.meal(),r.id());
+        for (var entry:closed.values()) {
+            var b=entry.binding();
+            var seats=b.reservation();
+            if (entry.phase()!=Phase.DONE || seats==null || !seats.worker() || !b.town().equals(town)
+                    || !seats.first().buyer().equals(worker) || discarded.getOrDefault(b.order(),0)!=0) continue;
+            if (issued.getOrDefault(b.order(),0)!=1 || !seats.first().receipt().equals(paid.remove(b.order())))
+                throw new IllegalStateException("Сверьте прежнюю бронь кухни и расходы работника");
+        }
+        if (!paid.isEmpty()) throw new IllegalStateException("Не найдена прежняя покупка работника");
+    }
+
     static Binding ordered(ServerPlayer actor,UUID order) {
         var b=ownedBinding(actor,order);
         if (b.reservation()==null) throw new IllegalArgumentException("Это не адресный заказ");
@@ -358,8 +379,18 @@ public final class KitchenJob extends SettlementData {
         return assign(owner,core,order,cook,store,true,seats);
     }
 
+    static View chosen(ServerPlayer owner,BlockPos core,UUID order,UUID cook,BlockPos store,Supper.Reservation seats) {
+        if (!seats.worker()) throw new IllegalArgumentException("Нужен билет жителя");
+        return assign(owner,core,order,cook,store,true,seats,true);
+    }
+
     private static View assign(ServerPlayer owner, BlockPos core, UUID order, UUID cook, BlockPos store, boolean local,
                                Supper.Reservation seats) {
+        return assign(owner,core,order,cook,store,local,seats,false);
+    }
+
+    private static View assign(ServerPlayer owner, BlockPos core, UUID order, UUID cook, BlockPos store, boolean local,
+                               Supper.Reservation seats,boolean autonomous) {
         var level=owner.serverLevel();
         var job=get(level);
         job.available();
@@ -372,7 +403,7 @@ public final class KitchenJob extends SettlementData {
                 throw new IllegalArgumentException("Для этого заказа назначен другой покупатель или число порций");
             return job.replay(owner.getUUID(),core,order,cook,store);
         }
-        if (local && owner.distanceToSqr(Vec3.atCenterOf(store))>36)
+        if (local && !autonomous && owner.distanceToSqr(Vec3.atCenterOf(store))>36)
             throw new IllegalArgumentException("Подойдите к своему кухонному сундуку");
         var town=SettlementService.context(owner,core,true).town();
         var worker=town.resident(cook);
@@ -382,6 +413,8 @@ public final class KitchenJob extends SettlementData {
             var diner=town.resident(seats.first().buyer());
             if (diner==null || diner.phase()!=SettlementRoster.Phase.HIRED || diner.missingSince()!=-1)
                 throw new IllegalArgumentException("Нет действующего договора получателя обеда");
+            if (autonomous && !DiningRoom.open(level,town.id(),cook,store))
+                throw new IllegalArgumentException("Прилавок закрыт для новых заказов");
         }
         var pot=BlockPos.of(role.work());
         var reserve=job.pots.at(pot,store);

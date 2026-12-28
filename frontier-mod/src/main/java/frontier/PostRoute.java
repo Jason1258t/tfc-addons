@@ -37,6 +37,12 @@ public final class PostRoute extends Goal {
     public int plans() { return plans; }
     public List<BlockPos> path() { return List.copyOf(steps); }
 
+    /** Probe the real planner without installing a goal, starting movement or changing the mob. */
+    static boolean reaches(ServerLevel level,Mob mob,BlockPos center,BlockPos destination) {
+        var probe=new PostRoute(level,mob,center);
+        return probe.request(destination,60) && probe.plan();
+    }
+
     boolean request(BlockPos destination, int wait) {
         if (wait < 1 || wait > 600 || destination.getY() != book.getY()
                 || !within(destination) || !within(mob.blockPosition())) return false;
