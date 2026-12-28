@@ -164,9 +164,37 @@ public final class EasyNpcBridge {
     private static volatile Object routineFactory;
     private static final String OBJ_PREFIX="de.markusbordihn.easynpc.";
     private static boolean hired(VisitorIdentity id,ServerLevel level){var roster=SettlementRoster.get(level);if(roster.quarantined())return false;var town=roster.town(id.core().asLong());if(town==null||!town.owner().equals(id.owner()))return false;var r=town.resident(id.npc());return r!=null&&r.phase()==SettlementRoster.Phase.HIRED;}
-    private static boolean factoryCompatible(Object raw){try{Api api=apiOrNull();if(api==null||!(api.getEntity.invoke(raw) instanceof net.minecraft.world.entity.Mob mob)||!(mob.level() instanceof ServerLevel level))return false;
-        var roster=SettlementRoster.get(level);if(roster.quarantined())return false;for(var town:roster.towns()){var r=town.resident(mob.getUUID());if(r!=null&&r.phase()==SettlementRoster.Phase.HIRED){var id=new VisitorIdentity(mob.getUUID(),town.owner(),level.dimension().location().toString(),BlockPos.of(town.core()));return ownedLive(api,id,level,raw);}}return false;
-    }catch(ReflectiveOperationException|LinkageError|RuntimeException e){return false;}}
+    private static boolean factoryCompatible(Object raw) {
+        try {
+            Api api = apiOrNull();
+            if (api == null || !(api.getEntity.invoke(raw) instanceof net.minecraft.world.entity.Mob mob)
+                    || !(mob.level() instanceof ServerLevel level)) return false;
+            var roster = SettlementRoster.get(level);
+            var town = roster.townOf(mob.getUUID());
+            if (roster.quarantined() || town == null) return false;
+            var id = new VisitorIdentity(mob.getUUID(), town.owner(), level.dimension().location().toString(),
+                    BlockPos.of(town.core()));
+            if (!hired(id, level)) {
+                var person = town.residence(id.npc());
+                if (person == null || person.form() != SettlementResidency.Form.PRIVATE
+                        || !"warehouse_keeper".equals(person.profession())
+                        || !CourierJob.active(level, id.npc())) return false;
+            }
+            return ownedLive(api, id, level, raw);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            return false;
+        }
+    }
+
+    // Stationary job-seeker presets require an Easy NPC travel objective even for a custom MOVE goal.
+    static boolean enableCourierTravel(VisitorIdentity id, ServerLevel level, net.minecraft.world.entity.Mob mob) {
+        try {
+            var agent = groundAgent(id, level);
+            return agent != null && agent.mob == mob && CourierJob.active(level, id.npc()) && enableRoutine(agent);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            return false;
+        }
+    }
     /** Official EasyNPC extension: a travel-capable but never-running goal, so VillagerBase.travel delegates to real movement. */
     private static synchronized boolean registerRoutineObjective() throws ReflectiveOperationException {
         ClassLoader loader=EasyNpcBridge.class.getClassLoader();Class<?> registry=Class.forName(OBJ_PREFIX+"api.objective.EasyNPCObjectiveRegistry",false,loader),factory=Class.forName(OBJ_PREFIX+"data.objective.ObjectiveGoalFactory",false,loader);

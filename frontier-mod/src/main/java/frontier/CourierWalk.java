@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 final class CourierWalk {
     private WeakReference<Mob> actor = new WeakReference<>(null);
     private PostRoute route;
+    private VisitorIdentity identity;
     private BlockPos stand;
     private int attempts;
     private long retryAt;
@@ -22,6 +23,9 @@ final class CourierWalk {
     void stop() {
         var mob = actor.get();
         if (route != null && mob != null) mob.goalSelector.removeGoal(route);
+        if (identity != null && mob != null && mob.level() instanceof ServerLevel level && level.getEntity(identity.npc()) == mob)
+            EasyNpcBridge.deactivateRoutine(identity, level);
+        identity = null;
         actor.clear();
         route = null;
         stand = null;
@@ -39,8 +43,13 @@ final class CourierWalk {
     boolean arrived(ServerLevel level, CourierAccess access, BlockPos target) {
         var mob = access.mob();
         var center = access.binding().core().atY(target.getY());
-        if (actor.get() != mob) {
+        if (actor.get() != mob || route != null && mob.goalSelector.getAvailableGoals().stream()
+                .noneMatch(goal -> goal.getGoal() == route)) {
             stop();
+            var b = access.binding();
+            var id = new VisitorIdentity(b.worker(), b.founder(), level.dimension().location().toString(), b.core());
+            if (!EasyNpcBridge.enableCourierTravel(id, level, mob)) return false;
+            identity = id;
             actor = new WeakReference<>(mob);
         }
         if (route != null && stand != null && route.canUse()) {
