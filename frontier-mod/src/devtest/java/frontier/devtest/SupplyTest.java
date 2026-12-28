@@ -28,62 +28,62 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class SupplyTest {
     private static final String STEP=System.getProperty("frontier.wave5");
-    private static final UUID OWNER=new UUID(5,1), FIELD=new UUID(5,2), ORDER=new UUID(5,3);
-    private static final BlockPos BASE=new BlockPos(1600,200,1600), CORE=BASE.offset(6,1,11),
+    static final UUID OWNER=new UUID(5,1), FIELD=new UUID(5,2), ORDER=new UUID(5,3);
+    static final BlockPos BASE=new BlockPos(1600,200,1600), CORE=BASE.offset(6,1,11),
             FARM=BASE.offset(7,0,4), CITY=BASE.offset(12,0,11), HOME=BASE.offset(2,0,4),
             BED=BASE.offset(12,0,2), SOURCE=BASE.offset(14,0,11), CASH=BASE.offset(15,0,6),
             TARGET=BASE.offset(25,0,7), SOIL=BASE.offset(19,-1,4);
-    private static final String SEED="tfc:seeds/cabbage", FOOD="tfc:food/cabbage", SPUR="numismatics:spur";
-    private static ServerLevel level;
-    private static ServerPlayer owner;
-    private static int ticks, phase, wait, walked, fieldSteps;
-    private static UUID farmer,worker;
-    private static ItemStack cargo;
-    private static String last="";
-    private static Vec3 previous;
-    private static boolean resumed;
+    static final String SEED="tfc:seeds/cabbage", FOOD="tfc:food/cabbage", SPUR="numismatics:spur";
+    static ServerLevel level;
+    static ServerPlayer owner;
+    static int ticks, phase, wait, walked, fieldSteps;
+    static UUID farmer,worker;
+    static ItemStack cargo;
+    static String last="";
+    static Vec3 previous;
+    static boolean resumed;
 
-    private static void trace(String line) { System.out.println("Wave5 "+line+" tick="+ticks); }
-    private static void require(boolean ok,String message) { if (!ok) throw new AssertionError(message); }
-    private static SettlementService.Context context() { return SettlementService.context(owner,CORE,true); }
-    private static ChestBlockEntity chest(BlockPos p) { return (ChestBlockEntity)level.getBlockEntity(p); }
-    private static ItemStack item(String name) {
+    static void trace(String line) { System.out.println((STEP==null?"Wave6 ":"Wave5 ")+line+" tick="+ticks); }
+    static void require(boolean ok,String message) { if (!ok) throw new AssertionError(message); }
+    static SettlementService.Context context() { return SettlementService.context(owner,CORE,true); }
+    static ChestBlockEntity chest(BlockPos p) { return (ChestBlockEntity)level.getBlockEntity(p); }
+    static ItemStack item(String name) {
         return new ItemStack(BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(name)).orElseThrow());
     }
-    private static void near(BlockPos pos) { owner.setPos(Vec3.atBottomCenterOf(pos.south(2))); }
-    private static void bed(BlockPos pos) {
+    static void near(BlockPos pos) { owner.setPos(Vec3.atBottomCenterOf(pos.south(2))); }
+    static void bed(BlockPos pos) {
         var b=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
         level.setBlock(pos,b.setValue(BedBlock.PART,BedPart.FOOT),2);
         level.setBlock(pos.east(),b.setValue(BedBlock.PART,BedPart.HEAD),2);
         SettlementService.registerHome(context(),pos);
     }
-    private static void plot() throws Exception {
+    static void plot(BlockPos soilPos) throws Exception {
         var soil=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:farmland/mollisol")).orElseThrow();
         // TFC soil can collapse into the void under a one-block test platform after planting.
-        for (var p:BlockPos.betweenClosed(SOIL.offset(-2,-1,-2),SOIL.offset(2,-1,2)))
+        for (var p:BlockPos.betweenClosed(soilPos.offset(-2,-1,-2),soilPos.offset(2,-1,2)))
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
-        level.setBlock(SOIL,soil.defaultBlockState(),3);
+        level.setBlock(soilPos,soil.defaultBlockState(),3);
         var moisture=Class.forName("net.dries007.tfc.common.blocks.soil.FarmlandBlock")
                 .getMethod("getInstantHydration",Level.class,BlockPos.class);
-        int h=(int)moisture.invoke(null,level,SOIL);
+        int h=(int)moisture.invoke(null,level,soilPos);
         if (h<10) {
-            var water=SOIL.south(2);
+            var water=soilPos.south(2);
             level.setBlock(water.below(),Blocks.STONE.defaultBlockState(),3);
             level.setBlock(water,Blocks.WATER.defaultBlockState(),3);
-            h=(int)moisture.invoke(null,level,SOIL);
+            h=(int)moisture.invoke(null,level,soilPos);
         }
         var climate=Class.forName("net.dries007.tfc.util.climate.Climate");
         float t=(float)climate.getMethod("getInstantTemperature",Level.class,BlockPos.class)
-                .invoke(null,level,SOIL.above());
+                .invoke(null,level,soilPos.above());
         trace("plot moisture="+h+" temperature="+t);
     }
 
-    private static void start() throws Exception {
-        StandCalendar.set(level,3000);
+    static void start() throws Exception {
+        StandCalendar.set(level,STEP==null?1200:3000);
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         near(FARM);
         level.players().add(owner);
-        if (STEP.equals("delivery")) {
+        if ("delivery".equals(STEP) || "serve".equals(System.getProperty("frontier.wave6"))) {
             for (var p:context().town().residences()) {
                 if (p.form()==SettlementResidency.Form.PRIVATE) worker=p.npc();
                 if (p.form()==SettlementResidency.Form.INDEPENDENT) farmer=p.npc();
@@ -107,12 +107,11 @@ public final class SupplyTest {
     }
 
     // Only the test advances the planted TFC crop to maturity. No replacement or injected harvest.
-    private static void mature() throws Exception {
-        var p=SOIL.above();
+    static void mature(BlockPos p) throws Exception {
         var state=level.getBlockState(p);
         var be=level.getBlockEntity(p);
         require(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("tfc:crop/cabbage")
-                && chest(FARM).countItem(item(SEED).getItem())==0,"actual sowing "+level.getBlockState(SOIL)+" crop="+state);
+                && (STEP==null || chest(FARM).countItem(item(SEED).getItem())==0),"actual sowing "+level.getBlockState(SOIL)+" crop="+state);
         var type=Class.forName("net.dries007.tfc.common.blockentities.CropBlockEntity");
         type.getMethod("setGrowth",float.class).invoke(be,1f);
         type.getMethod("setYield",float.class).invoke(be,1f);
@@ -121,7 +120,22 @@ public final class SupplyTest {
         var age=(IntegerProperty)crop.getMethod("getAgeProperty").invoke(state.getBlock());
         level.setBlockAndUpdate(p,state.setValue(age,(int)crop.getMethod("getMaxAge").invoke(state.getBlock())));
         require(level.getBlockEntity(p)==be,"same crop");
-        trace("maturity fixture sameBE=true crop=cabbage seedConsumed=1 growth=1 yield=1");
+        trace("maturity fixture sameBE=true crop=cabbage seedConsumed=1 growth=1 yield=1 pos="+p);
+    }
+
+    static void hireKeeper(int spurs) {
+        for (var p:new BlockPos[]{SOURCE,CASH}) {
+            near(p);
+            int slot=owner.getInventory().selected;
+            owner.getInventory().selected=7;
+            owner.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.CHEST));
+            PrivateEmployment.placeChest(context(),p);
+            owner.getInventory().selected=slot;
+        }
+        near(SOURCE);
+        worker=PrivateEmployment.sign(context(),BED,SOURCE,CASH);
+        require(PrivateEmployment.canWork(level,worker,OWNER),"private contract");
+        chest(CASH).setItem(0,item(SPUR).copyWithCount(spurs));
     }
 
     private static void payAndLoad() {
@@ -139,18 +153,7 @@ public final class SupplyTest {
                 && owner.getInventory().countItem(item(SPUR).getItem())==0,"paid once "+buy+" "+repeat);
         require(owner.getInventory().countItem(cargo.getItem())==1,"one purchase");
         trace("sale farmer="+farmer+" stock=0 income=3 replay=REPLAY item="+cargo.save(level.registryAccess()));
-        for (var p:new BlockPos[]{SOURCE,CASH}) {
-            near(p);
-            int slot=owner.getInventory().selected;
-            owner.getInventory().selected=7;
-            owner.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.CHEST));
-            PrivateEmployment.placeChest(context(),p);
-            owner.getInventory().selected=slot;
-        }
-        near(SOURCE);
-        worker=PrivateEmployment.sign(context(),BED,SOURCE,CASH);
-        require(PrivateEmployment.canWork(level,worker,OWNER),"private contract");
-        chest(CASH).setItem(0,item(SPUR));
+        hireKeeper(1);
         // Simulate the purchaser putting only the stack they actually received into their warehouse.
         int slot=owner.getInventory().findSlotMatchingItem(cargo);
         require(slot>=0 && chest(SOURCE).isEmpty(),"received stack");
@@ -166,7 +169,7 @@ public final class SupplyTest {
     private static boolean pickup() throws Exception {
         if (phase==0) {
             if (context().town().independent(farmer)==null) return false;
-            plot();
+            plot(SOIL);
             chest(FARM).setItem(1,item(SEED));
             FieldWork.assignForMarket(owner,CORE,farmer,SOIL,FIELD);
             phase=1;
@@ -189,7 +192,7 @@ public final class SupplyTest {
             previous=current;
             require(!f.phase().equals("HELD"),"field held "+f);
             if (phase==1 && f.phase().equals("GROW") && ++wait>=22) {
-                mature();
+                mature(SOIL.above());
                 phase=2;
             }
             if (f.phase().equals("DONE")) {

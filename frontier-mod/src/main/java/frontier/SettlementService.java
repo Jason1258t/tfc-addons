@@ -108,6 +108,9 @@ public final class SettlementService {
     private record Removal(int slot,int denomination,int count){}
     private static List<Removal> removals(ChestBlockEntity chest,int[] plan){int[] left=plan.clone();List<Removal> out=new ArrayList<>();for(int i=0;i<chest.getContainerSize();i++){ItemStack stack=chest.getItem(i);int d=denomination(stack);if(d<0)continue;int count=Math.min(left[d],stack.getCount());if(count>0){left[d]-=count;out.add(new Removal(i,d,count));}}return out;}
     public static SettlementRoster.Vacancy vacancy(Context c,String role,BlockPos bed,BlockPos work){
+        if ("cook".equals(role) && (!c.level.hasChunkAt(work)
+                || !"tfc:pot".equals(BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString())))
+            throw new IllegalArgumentException("Для повара нужен установленный котелок TFC.");
         if(!c.level.hasChunkAt(work)||c.level.getBlockEntity(work) instanceof ChestBlockEntity chest && PrivateEmployment.marked(chest)||c.level.getBlockState(work).isAir()||c.level.getBlockState(work).getBlock() instanceof BedBlock)throw new IllegalArgumentException("real workplace block required");return c.roster.addVacancy(c.town,role,bedHead(c.level,bed).asLong(),work.asLong(),BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString(),balance(c));
     }
     private static SettlementRoster.Vacancy verifyVacancy(Context c,UUID id){var v=c.town.vacancy(id);if(v==null)throw new IllegalArgumentException("unknown vacancy");verifyAnchors(c.level,v);if(balance(c)<SettlementRoster.required(c.town.vacancies().size()))throw new IllegalArgumentException("insufficient physical treasury");return v;}
@@ -286,6 +289,8 @@ public final class SettlementService {
         var r=c.town.resident(npc);
         if (r==null) throw new IllegalArgumentException("unknown resident");
         if (SettlementPayroll.get(c.level).held(c.town.core())) throw new IllegalStateException("payroll held");
+        if (c.town.vacancy(r.vacancy()).role().equals("cook") && KitchenJob.pending(c.level,npc))
+            throw new IllegalStateException("Сначала завершите заказ на кухне.");
         if (c.town.vacancy(r.vacancy()).role().equals("warehouse_keeper") && CourierJob.pending(c.level,npc))
             throw new IllegalStateException("Сначала завершите доставку или верните груз.");
         if (r.phase()!=SettlementRoster.Phase.RETIRING) leaving(c.level,c.town,r,SettlementPayroll.Reason.DISMISSED);

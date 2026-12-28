@@ -66,10 +66,11 @@ public final class ResidentRoutines {
   else {
    var v=town.vacancy(resident.vacancy());
    var dairy=phase.activity()==Activity.WORK&&v.role().equals("husbandry")?DairyJob.active(level,resident.npc()):null;
+   var kitchen=phase.activity()==Activity.WORK&&v.role().equals("cook")?KitchenJob.active(level,resident.npc()):null;
    Destination dest;
-   if(dairy==null)dest=destination(level,core,v,places,phase,food);
+   if(dairy==null && kitchen==null)dest=destination(level,core,v,places,phase,food);
    else {
-    var focus=dairy.target(level);
+    var focus=dairy!=null?dairy.target(level):kitchen.target(level);
     dest=focus==null?new Destination(null,null,State.PAUSED):new Destination(adjacent(level,focus),focus,State.UNREACHABLE);
    }
    if(dest.stand==null)state=dest.failure;
@@ -77,8 +78,9 @@ public final class ResidentRoutines {
     target=dest.stand.asLong();if(old!=null&&old.target()!=null&&!old.target().equals(target))EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
     var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand);
     if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);
-     if(dairy!=null){
-      if(dairy.arrive(level,dest.focus))retry=policy.retry(phase,null,now);
+     if(dairy!=null || kitchen!=null){
+      boolean advanced=dairy!=null?dairy.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);
+      if(advanced)retry=policy.retry(phase,null,now);
       else state=State.PAUSED;
      }
     }
