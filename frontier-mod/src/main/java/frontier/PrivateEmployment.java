@@ -4,6 +4,7 @@ import frontier.PrivatePayroll.Account;
 import frontier.PrivatePayroll.State;
 import frontier.SettlementService.Context;
 import frontier.SettlementRoster.Town;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -12,23 +13,27 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import org.jetbrains.annotations.Nullable;
 
 /** Server commands and shift checks for personally owned warehouse contracts. */
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class PrivateEmployment {
-    private static final String KEY="FrontierPrivate";
+    static final String KEY="FrontierPrivate";
     private PrivateEmployment() {}
     public record View(long paid,long owed,long balance,int worked,String state) {}
 
@@ -53,6 +58,31 @@ public final class PrivateEmployment {
     }
 
     static boolean marked(ChestBlockEntity chest) { return chest.getPersistentData().contains(KEY); }
+
+    static boolean foreign(CompoundTag data,UUID player) {
+        var tag=data.getCompound(KEY);
+        return data.contains(KEY) && (!tag.hasUUID("Owner") || !player.equals(tag.getUUID("Owner")));
+    }
+
+    private static boolean foreign(ServerLevel level,BlockPos pos,UUID player) {
+        if (!level.hasChunkAt(pos) || !(level.getBlockEntity(pos) instanceof ChestBlockEntity chest)) return false;
+        if (foreign(chest.getPersistentData(),player)) return true;
+        var state=chest.getBlockState();
+        if (!state.hasProperty(ChestBlock.TYPE) || state.getValue(ChestBlock.TYPE)==ChestType.SINGLE) return false;
+        var other=pos.relative(ChestBlock.getConnectedDirection(state));
+        return !level.hasChunkAt(other) || level.getBlockEntity(other) instanceof ChestBlockEntity second
+                && foreign(second.getPersistentData(),player);
+    }
+
+    @SubscribeEvent public static void open(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel() instanceof ServerLevel level && foreign(level,event.getPos(),event.getEntity().getUUID()))
+            event.setCanceled(true);
+    }
+
+    @SubscribeEvent public static void breakChest(BlockEvent.BreakEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && foreign(level,event.getPos(),event.getPlayer().getUUID()))
+            event.setCanceled(true);
+    }
 
     static CompoundTag marker(UUID town,UUID owner,long pos) {
         var tag=new CompoundTag();
@@ -160,15 +190,22 @@ public final class PrivateEmployment {
         return chest;
     }
 
-    private record Box(ChestBlockEntity chest) implements PrivatePayroll.Cash {
-        public long receipt() { return SettlementData.number(chest.getPersistentData().getCompound(KEY),"Paid"); }
+    record Box(Town town,Account account,Container chest,CompoundTag data,String spur) implements PrivatePayroll.Cash {
+        Box(ServerLevel level,Town town,Account a) { this(town,a,PrivateEmployment.chest(level,town,a,a.cash())); }
+        private Box(Town town,Account a,ChestBlockEntity chest) {
+            this(town,a,chest,chest.getPersistentData(),"numismatics:spur");
+        }
+        public long receipt() {
+            require(bound(town,account,account.cash(),data),"чужая или заменённая касса");
+            return SettlementData.number(data.getCompound(KEY),"Paid");
+        }
         public boolean debitOne(long next) {
             for (int i=0;i<chest.getContainerSize();i++) {
                 var stack=chest.getItem(i);
                 if (stack.isEmpty() || !stack.getComponentsPatch().isEmpty() || stack.getCount()>stack.getMaxStackSize()
-                        || !BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("numismatics:spur")) continue;
+                        || !BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(spur)) continue;
                 stack.shrink(1);
-                chest.getPersistentData().getCompound(KEY).putLong("Paid",next);
+                data.getCompound(KEY).putLong("Paid",next);
                 chest.setChanged();
                 return true;
             }
@@ -186,7 +223,7 @@ public final class PrivateEmployment {
                 || !level.getWorldBorder().isWithinBounds(BlockPos.of(a.person().work()))
                 || !level.getWorldBorder().isWithinBounds(BlockPos.of(a.cash()))) return null;
         chest(level,town,a,a.person().work());
-        if (new Box(chest(level,town,a,a.cash())).receipt()!=a.paid()) return null;
+        if (new Box(level,town,a).receipt()!=a.paid()) return null;
         var found=EasyNpcBridge.find(a.npc(),level);
         if (!found.ok() || found.handle()==null || !EasyNpcBridge.owned(
                 SettlementService.identity(level,town,a.npc()),level,found.handle())) return null;
@@ -227,11 +264,18 @@ public final class PrivateEmployment {
 
     public static View view(Context c,UUID npc) {
         var a=account(c,npc);
-        return new View(a.paid(),a.owed(),a.paid(),a.worked(),a.state().name());
+        String state=a.state().name();
+        if (a.retainsCash()) {
+            try {
+                if (new Box(c.level(),c.town(),a).receipt()!=a.paid()) state="HELD";
+            } catch (IllegalArgumentException unavailable) { state="HELD"; }
+        }
+        // The wallet holds only spurs. No withdrawals or purchases exist in this slice.
+        return new View(a.paid(),a.owed(),a.paid(),a.worked(),state);
     }
 
     private static void settle(ServerLevel level,Town town,Account a) {
-        var cash=new Box(chest(level,town,a,a.cash()));
+        var cash=new Box(level,town,a);
         PrivatePayroll.pay(SettlementRoster.get(level),town,a,cash);
     }
 
@@ -263,6 +307,7 @@ public final class PrivateEmployment {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime()%PrivatePayroll.STEP!=0) return;
         var roster=SettlementRoster.get(level);
         if (roster.quarantined()) return;
+        var shifts=new ArrayList<Account>();
         for (var town:roster.towns()) for (var p:town.settlers()) {
             var a=town.privateAccounts.get(p.npc());
             if (a==null) continue;
@@ -272,16 +317,30 @@ public final class PrivateEmployment {
                     case RETIRING -> retire(level,town,a);
                     case ACTIVE -> {
                         if (!a.available() || a.last()>=level.getGameTime()) continue;
-                        boolean onDuty=canWork(level,a.npc(),a.employer());
-                        if (!onDuty) continue;
-                        var next=roster.updatePrivate(town,a,a.observe(level.getGameTime(),true));
-                        if (next.owed()>0) settle(level,town,next);
+                        if (canWork(level,a.npc(),a.employer())) shifts.add(a);
                     }
                     case CLOSED -> {}
                 }
             } catch (IllegalArgumentException unavailable) {
                 // A missing anchor is never recreated and a missed observation earns no retroactive pay.
             }
+        }
+        if (shifts.isEmpty()) return;
+        // Persist all observed work and newly earned obligations before touching any physical money.
+        var due=new ArrayList<Account>();
+        roster.journal.atomic(()->{
+            for (var a:shifts) {
+                var town=roster.townOf(a.npc());
+                if (town==null || town.privateAccounts.get(a.npc())!=a) continue;
+                var next=roster.updatePrivate(town,a,a.observe(level.getGameTime(),true));
+                if (next.owed()>0) due.add(next);
+            }
+        });
+        for (var a:due) {
+            var town=roster.townOf(a.npc());
+            if (town==null || town.privateAccounts.get(a.npc())!=a) continue;
+            try { settle(level,town,a); }
+            catch (IllegalArgumentException unavailable) { /* obligation remains until explicit repayment */ }
         }
     }
 }
