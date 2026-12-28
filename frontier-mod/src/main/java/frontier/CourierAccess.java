@@ -125,7 +125,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
     }
 
     // Same pilot boundary as FreeFarmCounter. A claim, including the operator's, requires a separate grant.
-    private static boolean permitted(ServerLevel level, ServerPlayer actor, BlockPos[] positions) {
+    static boolean permitted(ServerLevel level, ServerPlayer actor, BlockPos[] positions) {
         if (!ModList.get().isLoaded("ftbchunks")) return true;
         try {
             String prefix = "dev.ftb.mods.ftbchunks.api.";
