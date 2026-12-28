@@ -65,6 +65,12 @@ if [[ "${FRONTIER_WAVE5:-}" == 1 ]]; then
         grep 'Wave5 ' "$step.log" | tee -a evidence.txt
         grep -q "Wave5 PASS $step " "$step.log"
         grep -q 'All dimensions are saved' "$step.log"
+        if [[ "$step" == pickup ]]; then
+            mkdir -p pickup-check/world/{data,region}
+            cp world/data/frontier_{courier,fields,settlement_roster}.dat pickup-check/world/data/
+            cp world/region/r.3.3.mca pickup-check/world/region/
+            cp evidence.txt pickup-check/
+        fi
     done
     exit 0
 fi
