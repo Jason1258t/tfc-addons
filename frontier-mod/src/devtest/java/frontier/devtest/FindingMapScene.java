@@ -112,9 +112,12 @@ public final class FindingMapScene {
                 && mark(site)==2 && mark(site.north())==2 && mark(site.west())==2 && mark(site.east(2))==0
                 && button("trace_jump")!=null));
         scene.shot("trace");
-        step(scene,"Угол A и слой выше",()->{choose(site,0);press("Y+");},"READ",true);
-        step(scene,"Угол B и назначение мельницы",()->{
-            choose(late.above(),1);press("use1");press("use2");press("use3");save();
+        step(scene,"Угол A, назначение мельницы и слой выше",()->{
+            choose(site,0);press("use1");press("use2");press("use3");press("Y+");
+        },"READ",true);
+        step(scene,"Назначение сохранено при выборе угла B",()->{
+            scene.check("На другом слое выбрана мельница",button("use4")!=null);
+            choose(late.above(),1);save();
         },"REVISE",true);
         scene.server("Контур принят в трёх измерениях",c->{
             var map=LandSurvey.get(c.level());
