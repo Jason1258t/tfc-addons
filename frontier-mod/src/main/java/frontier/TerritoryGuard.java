@@ -69,8 +69,8 @@ public final class TerritoryGuard {
                         || claim.state()!=Territory.State.ACTIVE) || SowingJob.reserved(l,pos))
                     throw new IllegalArgumentException("Земля занята · "+pos.toShortString());
                 var found=LandSurvey.get(l).at(pos);
-                if (found!=null && found.use()==LandSurvey.Use.FIELD)
-                    throw new IllegalArgumentException("Обнаруженное поле · "+pos.toShortString());
+                if (found!=null)
+                    throw new IllegalArgumentException("Обнаруженный объект · "+pos.toShortString()+" · "+found.use());
             }
         } catch (IllegalStateException|IllegalArgumentException denied) {
             event.setCanceled(true);

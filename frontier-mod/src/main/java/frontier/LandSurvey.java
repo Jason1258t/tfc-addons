@@ -126,6 +126,17 @@ public final class LandSurvey extends SettlementData {
             var hint=hint(l.getBlockState(p));
             if (hint!=null) hints.put(p.immutable(),hint);
         }
+        var batch=group(town,hints);
+        if (batch.size()+data.findings.size()>MAX_FINDINGS
+                || data.occupied.size()+batch.stream().mapToInt(f->f.traces.size()).sum()>MAX_CELLS)
+            throw new IllegalStateException("Слишком много объектов для сверки");
+        if (initial) land.found(town,lo,hi);
+        for (var f:batch) data.index(f,null);
+        if (!batch.isEmpty()) data.changed();
+        return List.copyOf(batch);
+    }
+
+    private static List<Finding> group(UUID town,Map<BlockPos,Use> hints) {
         var batch=new ArrayList<Finding>();
         var pending=new ArrayDeque<BlockPos>();
         for (var start:new ArrayList<>(hints.keySet())) {
@@ -145,16 +156,10 @@ public final class LandSurvey extends SettlementData {
             }
             batch.add(new Finding(UUID.randomUUID(),town,1,use,low,high,traces,false));
         }
-        if (batch.size()+data.findings.size()>MAX_FINDINGS
-                || data.occupied.size()+batch.stream().mapToInt(f->f.traces.size()).sum()>MAX_CELLS)
-            throw new IllegalStateException("Слишком много объектов для сверки");
-        if (initial) land.found(town,lo,hi);
-        for (var f:batch) data.index(f,null);
-        if (!batch.isEmpty()) data.changed();
-        return List.copyOf(batch);
+        return batch;
     }
 
-    /** Corrections may shrink a prior hand-drawn envelope. Every original trace stays protected. */
+    /** Keep the edited ID on the selected part. Unselected traces remain protected for review. */
     public static Finding revise(Context c,UUID id,long version,BlockPos a,BlockPos b,Use use) {
         authorize(c);
         var data=get(c.level());
@@ -162,13 +167,29 @@ public final class LandSurvey extends SettlementData {
         var f=data.findings.get(id);
         if (f==null || !f.town.equals(c.town().id()) || f.version!=version)
             throw new IllegalArgumentException("Объект изменился или недоступен");
-        var next=new Finding(id,f.town,Math.addExact(version,1),Objects.requireNonNull(use),min(a,b),max(a,b),f.traces,true);
-        checkArea(c,next.low,next.high,false);
+        var low=min(a,b); var high=max(a,b);
+        checkArea(c,f.low,f.high,false);
+        checkArea(c,low,high,false);
+        var chosen=new LinkedHashSet<BlockPos>();
+        var rest=new LinkedHashMap<BlockPos,Use>();
+        for (var p:f.traces) {
+            if (contains(low,high,p)) chosen.add(p);
+            else rest.put(p,f.reviewed ? Use.UNKNOWN : f.use);
+        }
+        if (chosen.isEmpty()) throw new IllegalArgumentException("Оставьте в контуре хотя бы одну найденную клетку");
+        var next=new Finding(id,f.town,Math.addExact(version,1),Objects.requireNonNull(use),low,high,chosen,true);
         var land=Territory.get(c.level());
         for (var p:protectedCells(next))
             if (land.at(p)!=null || c.roster().claimed(p.asLong()) || !c.level().mayInteract(c.actor(),p))
                 throw new IllegalArgumentException("Уже занято или нет доступа · "+p.toShortString());
+        var fragments=group(f.town,rest);
+        // All fragment cells belonged to f and are disjoint from next. Check capacity before changing f.
+        long oldSize=f.reviewed?volume(f.low,f.high):f.traces.size();
+        if (data.findings.size()+fragments.size()>MAX_FINDINGS
+                || data.occupied.size()-oldSize+volume(low,high)+f.traces.size()-chosen.size()>MAX_CELLS)
+            throw new IllegalArgumentException("Недостаточно места для разделения объектов");
         data.index(next,f);
+        for (var part:fragments) data.index(part,null);
         data.changed();
         return next;
     }
