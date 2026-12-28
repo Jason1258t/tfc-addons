@@ -26,7 +26,7 @@ final class WarehouseSite {
         for (var c:cells) drawing.put(c.pos(),c);
     }
 
-    private void add(BlockPos p,String use,UUID owner) {
+    void add(BlockPos p,String use,UUID owner) {
         var c=drawing.get(p);
         if (c!=null) conflicts.add(new Conflict(p,c.part(),use,owner));
     }
@@ -123,7 +123,7 @@ final class WarehouseSite {
         }
     }
 
-    private void physical(Context c,BlockPos corner,List<Cell> cells,List<CompoundTag> samples) {
+    List<BlockPos> accessible(Context c,List<Cell> cells) {
         var l=c.level();
         var actor=c.actor();
         var accessible=new ArrayList<BlockPos>();
@@ -134,12 +134,19 @@ final class WarehouseSite {
             else if (!l.mayInteract(actor,p)) add(p,"нет права строительства",null);
             else accessible.add(p);
         }
-        boolean all=CourierAccess.permitted(l,actor,accessible.toArray(BlockPos[]::new));
-        for (var p:accessible) {
-            if (!all && !CourierAccess.permitted(l,actor,new BlockPos[]{p})) {
+        if (!CourierAccess.permitted(l,actor,accessible.toArray(BlockPos[]::new))) {
+            accessible.removeIf(p->{
+                if (CourierAccess.permitted(l,actor,new BlockPos[]{p})) return false;
                 add(p,"приват или доступ не подтверждён",null);
-                continue;
-            }
+                return true;
+            });
+        }
+        return accessible;
+    }
+
+    private void physical(Context c,BlockPos corner,List<Cell> cells,List<CompoundTag> samples) {
+        var l=c.level();
+        for (var p:accessible(c,cells)) {
             var state=l.getBlockState(p);
             if (samples!=null) samples.add(NbtUtils.writeBlockState(state));
             boolean support=p.getY()<corner.getY();
@@ -158,12 +165,17 @@ final class WarehouseSite {
 
     Preview report(List<Cell> cells) { return new Preview(cells,List.copyOf(conflicts)); }
 
-    static Preview inspect(Context c,BlockPos corner,Direction front,UUID own,List<CompoundTag> samples) {
-        var cells=WarehousePlan.layout(corner,front);
+    static WarehouseSite claims(Context c,List<Cell> cells,UUID own) {
         var site=new WarehouseSite(cells);
         site.map(Territory.get(c.level()),LandSurvey.get(c.level()),c.roster(),c.town().id(),cells,own);
         site.occupied(c,cells);
         site.works(c.level());
+        return site;
+    }
+
+    static Preview inspect(Context c,BlockPos corner,Direction front,UUID own,List<CompoundTag> samples) {
+        var cells=WarehousePlan.layout(corner,front);
+        var site=claims(c,cells,own);
         site.physical(c,corner,cells,samples);
         return site.report(cells);
     }
