@@ -8,6 +8,8 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.ChestBlock;
@@ -178,6 +180,14 @@ public final class TerritoryGuard {
             } else placed(actor,event.getPos());
         } catch (IllegalStateException|IllegalArgumentException denied) {
             event.setCanceled(true);
+            // CommonHooks restores the stack before EntityPlaceEvent. The server sees
+            // no inventory delta, but the client may have predicted using its last item.
+            if (!(actor instanceof FakePlayer) && !actor.isCreative()) {
+                var inventory=actor.getInventory();
+                for (int slot:new int[]{inventory.selected,Inventory.SLOT_OFFHAND})
+                    actor.connection.send(new ClientboundContainerSetSlotPacket(
+                            ClientboundContainerSetSlotPacket.PLAYER_INVENTORY,0,slot,inventory.getItem(slot)));
+            }
             actor.displayClientMessage(Component.literal(denied.getMessage()),true);
         }
     }

@@ -78,7 +78,7 @@ public final class LandBookScene {
         scene.until("клиент получил меню",200,()->mc().screen instanceof FactoriaCoreScreen s && s.getMenu().accessGranted());
         scene.client("войти в ведомость",()->press("open"));
         scene.until("первоначальная карта",200,()->ready("READ"));
-        scene.shot("proposal");
+        scene.ticks(8).shot("proposal");
         scene.client("сдвинуть первый угол",()->{choose(-8,-8,0);press("preview");});
         scene.until("предварительная проверка",200,()->ready("PREVIEW"));
         scene.server("примерка не занимает землю",c->{
@@ -104,7 +104,7 @@ public final class LandBookScene {
         scene.client("найти три бочки",()->{choose(6,-5,0);press("inspect");});
         scene.until("карточка находки",200,()->ready("INSPECT")
                 && ((LandBookScreen)mc().screen).getMenu().landPage().hasUUID("Finding"));
-        scene.shot("found");
+        scene.ticks(8).shot("found");
         scene.client("выделить среднюю бочку как мастерскую",()->{
             choose(6,-5,0);choose(6,-5,1);
             press("use1");press("use2");press("revise");press("confirm");
@@ -120,25 +120,31 @@ public final class LandBookScene {
         });
         scene.client("обновить",()->press("refresh"));
         scene.until("карта обновлена",200,()->ready("READ"));
-        scene.shot("corrected");
+        scene.ticks(8).shot("corrected");
         scene.client("попытка перекрыть поле",()->{press("tab3");choose(-6,-6,0);press("plan");});
         scene.until("пересечение с полем",200,()->ready("PLAN")
                 && ((LandBookScreen)mc().screen).getMenu().landPage().getInt("Issues")>0);
-        scene.shot("conflicts");
-        scene.client("перенести на свободную землю",()->{choose(0,-6,0);press("plan");});
+        scene.ticks(8).shot("conflicts");
+        // The post itself occupies part of the northern strip. Check the entire
+        // southern footprint and entrance independently of the client response.
+        scene.server("контроль свободного объёма",c->{
+            var sample=WarehousePlan.preview(c.player(),book,book.offset(4,-1,5),Direction.NORTH);
+            scene.check(sample.summary(),sample.clear() && sample.cells().size()==174);
+        });
+        scene.client("перенести на свободную землю",()->{choose(4,5,0);press("plan");});
         scene.until("свободная площадка",200,()->ready("PLAN")
                 && ((LandBookScreen)mc().screen).getMenu().landPage().getInt("Issues")==0);
         scene.ticks(2).client("бронировать",()->{press("book");press("confirm");});
         scene.until("бронь получена",200,()->ready("BOOK"));
         scene.server("проверить размер",c->scene.check("объём 174",Territory.get(c.level())
-                .at(book.offset(0,-1,-6)).cells().size()==174));
+                .at(book.offset(4,-1,5)).cells().size()==174));
         scene.client("проверить бронь",()->press("plan"));
         scene.until("бронь видна владельцу",200,()->ready("PLAN")
                 && ((LandBookScreen)mc().screen).getMenu().landPage().hasUUID("Booking"));
         scene.ticks(2).client("освободить нетронутую площадку",()->{press("withdraw");press("confirm");});
         scene.until("отмена брони",200,()->ready("WITHDRAW"));
         scene.server("участки раздельны",c->scene.check("поле осталось",Territory.get(c.level())
-                .at(book.offset(0,-1,-6))==null && Territory.get(c.level()).at(field)!=null));
+                .at(book.offset(4,-1,5))==null && Territory.get(c.level()).at(field)!=null));
         scene.client("закрыть меню",()->{mc().screen.onClose();mc().screen.onClose();});
         scene.ticks(12).server("игрок в выживании",c->{
             c.player().setGameMode(GameType.SURVIVAL);
@@ -150,6 +156,11 @@ public final class LandBookScene {
         scene.ticks(6).client("установка на поле",()->click(field));
         scene.ticks(20).server("отказ без расхода",c->scene.check("поле защищено",blockedClick
                 && c.level().isEmptyBlock(field) && c.player().getMainHandItem().getCount()==1));
+        scene.client("тот же сундук у клиента",()->{
+            var hand=mc().player.getMainHandItem();
+            scene.check("виден один сундук после отказа",hand.is(Items.CHEST) && hand.getCount()==1
+                    && mc().level.isEmptyBlock(field));
+        });
         scene.client("установка рядом",()->click(field.east(2)));
         scene.ticks(20).server("установка подтверждена сервером",c->scene.check("установлен один сундук",
                 c.level().getBlockState(field.east(2)).is(Blocks.CHEST) && c.level().isEmptyBlock(field)
