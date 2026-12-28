@@ -94,7 +94,7 @@ public final class LandCommand {
         }
     }
 
-    static String found(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b) {
+    public static String found(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b) {
         return firstBoundary(actor,core,a,b,true);
     }
     static String firstBoundary(ServerPlayer actor,BlockPos core,BlockPos a,BlockPos b,boolean apply) {

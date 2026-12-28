@@ -194,6 +194,9 @@ public final class D1PostTest {
             owner.setPos(Vec3.atBottomCenterOf(p(2,1,-1)));
             check(be.turnover()==0 && be.activeNpcs().isEmpty(),"new market");
             check(VisitorLifecycle.manualTrader(other,level,be)==VisitorLifecycle.ManualResult.DENIED,"stranger invite");
+            check(VisitorLifecycle.manualTrader(owner,level,be)==VisitorLifecycle.ManualResult.NO_LAND
+                    && be.activeNpcs().isEmpty(),"approve the boundary first");
+            frontier.LandCommand.found(owner,be.getBlockPos(),p(0,0,-7),p(6,0,6));
             PlannerService.useOnBlock(level,owner,be.getBlockPos(),false);
             owner.setItemInHand(HAND,new ItemStack(Frontier.MARKET_PLANNER.get()));
             owner.setShiftKeyDown(true);

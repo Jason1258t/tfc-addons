@@ -156,7 +156,8 @@ public final class PlannerService {
             core.setMarketZone(zone);
             SESSIONS.put(player.getUUID(), new Session(session.dimension(), session.corePos(), null));
             player.displayClientMessage(Component.translatable("frontier.planner.saved", zone.width(), zone.depth()), true);
-            if (core.isActivePost()) player.displayClientMessage(Component.translatable("frontier.post.invite"),false);
+            if (core.isActivePost()) player.displayClientMessage(Component.translatable(
+                    LandFoundation.firstVisit(level,core)?"frontier.post.invite":"frontier.post.boundary"),false);
             showSavedZone(level, zone);
         } catch (ZoneRejectedException rejected) {
             reject(player, rejected.error());

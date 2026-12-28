@@ -36,7 +36,7 @@ public final class VisitorLifecycle {
     private static final Map<CoreKey, Map<UUID, Integer>> GUEST_IDLE = new HashMap<>();
 
     public enum ManualResult {
-        SPAWNED, DENIED, UNAVAILABLE, UNFORMED, NO_ZONE, NO_OWNER, COOLDOWN, NIGHT, NO_PLAYER, LIMIT, NO_SITE, SPAWN_FAILED
+        SPAWNED, DENIED, UNAVAILABLE, UNFORMED, NO_ZONE, NO_LAND, NO_OWNER, COOLDOWN, NIGHT, NO_PLAYER, LIMIT, NO_SITE, SPAWN_FAILED
     }
 
     private enum SpawnOutcome { SPAWNED, NO_OWNER, NO_SITE, SPAWN_FAILED }
@@ -78,6 +78,7 @@ public final class VisitorLifecycle {
         }
 
         if (reconcileOne(level, core, registry, now, dayTime, seed)) return;
+        if (!LandFoundation.firstVisit(level,core)) return;
         if (now >= traderAt) {
             tryTrader(level, core, registry, now, dayTime, seed, traderAt);
             return;
@@ -140,6 +141,7 @@ public final class VisitorLifecycle {
         if (!core.isFormed()) return notify(player, ManualResult.UNFORMED);
         if (core.marketZone() == null) return notify(player, ManualResult.NO_ZONE);
         if (core.owner() == null) return notify(player, ManualResult.NO_OWNER);
+        if (!LandFoundation.firstVisit(level,core)) return notify(player,ManualResult.NO_LAND);
         long now = level.getGameTime();
         if (!VisitorRules.manualReady(now, core.manualTraderReadyAt())) return notify(player, ManualResult.COOLDOWN);
         if (VisitorRules.isNight(level.getDayTime())) return notify(player, ManualResult.NIGHT);
@@ -479,6 +481,7 @@ public final class VisitorLifecycle {
             case UNAVAILABLE -> "frontier.market.unavailable";
             case UNFORMED -> "frontier.factoria.unformed";
             case NO_ZONE -> "frontier.planner.no_zone";
+            case NO_LAND -> "frontier.post.boundary";
             case NO_OWNER -> "frontier.market.manual.no_owner";
             case COOLDOWN -> "frontier.market.manual.cooldown";
             case NIGHT -> "frontier.market.manual.night";

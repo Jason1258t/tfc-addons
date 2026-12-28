@@ -37,6 +37,16 @@ final class LandFoundation {
                 "Проверьте права на книгу и поселение");
     }
 
+    // Keep established markets and the historical pavilion operable during migration.
+    static boolean firstVisit(ServerLevel level,FactoriaCoreBlockEntity core) {
+        if (core.postLayout()==null || core.turnover()>0) return true;
+        var roster=SettlementRoster.get(level);
+        var town=roster.town(core.getBlockPos().asLong());
+        var land=Territory.get(level);
+        return town!=null && !roster.quarantined() && !land.quarantined()
+                && town.owner().equals(core.owner()) && land.inside(town.id(),core.getBlockPos());
+    }
+
     static TradePost.Layout layout(FactoriaCoreBlockEntity core) {
         return TradePost.Layout.fromBook(core.getBlockPos(),core.getBlockState().getValue(FactoriaCoreBlock.FACING));
     }
