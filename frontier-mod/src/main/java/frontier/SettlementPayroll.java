@@ -14,9 +14,27 @@ public final class SettlementPayroll extends SettlementData {
     public enum Status { OPEN, CLOSED }
     public enum Reason { NONE, LEFT_UNPAID, NO_HOME, CORE_CHANGED, DISMISSED, DIED, RELEASED }
     public enum Outcome { PAID, UNPAID, LEAVE, SKIPPED }
-    /** rev: settlement revision of the account; lastPaidRev: revision of its last paid day, which the treasury chunk must prove. */
-    public record Account(UUID npc,long core,long settledDay,int streak,long owed,long paidTotal,long unpaidTotal,long rev,long lastPaidRev,Status status,Reason reason){
-        public Account{if(settledDay<-1||streak<0||owed<0||paidTotal<0||unpaidTotal<0||rev<0||lastPaidRev<0||lastPaidRev>rev||(status==Status.CLOSED&&owed!=0))throw new IllegalArgumentException("payroll account");}
+    /** lastPaidRev refers to a physical debit. An advance never moves the settled-day boundary. */
+    public record Account(UUID npc,long core,long settledDay,int streak,long owed,long paidTotal,long unpaidTotal,
+                          long rev,long lastPaidRev,Status status,Reason reason,int advance,long advanceDay) {
+        public Account(UUID npc,long core,long settledDay,int streak,long owed,long paidTotal,long unpaidTotal,
+                       long rev,long lastPaidRev,Status status,Reason reason) {
+            this(npc,core,settledDay,streak,owed,paidTotal,unpaidTotal,rev,lastPaidRev,status,reason,0,-1);
+        }
+        public Account {
+            if (settledDay< -1 || streak<0 || owed<0 || paidTotal<0 || unpaidTotal<0 || rev<0 || lastPaidRev<0
+                    || lastPaidRev>rev || status==Status.CLOSED && owed!=0) throw new IllegalArgumentException("payroll account");
+            if (advance<0 || advance==0 && advanceDay!= -1 || advance>0 && (advance>SettlementRoles.get().dailyWageSpur
+                    || advanceDay<0 || advanceDay>settledDay || lastPaidRev==0 || advance>paidTotal
+                    || advanceDay==settledDay && (paidTotal!=advance || rev!=lastPaidRev || unpaidTotal!=0 || owed!=0 || streak!=0)))
+                throw new IllegalArgumentException("invalid advance");
+        }
+        public boolean advancePending() { return advance>0 && advanceDay==settledDay; }
+        boolean canAdvance(long day) {
+            return day>=0 && day==settledDay && status==Status.OPEN && reason==Reason.NONE
+                    && advance==0 && rev==0 && paidTotal==0 && unpaidTotal==0 && owed==0 && streak==0;
+        }
+        long due(long wage) { return Math.addExact(wage-(advancePending()?advance:0),owed); }
     }
     private record Book(long rev,long evidenceFloor,long paidTotal,long writtenOff,boolean held){}
     /** Open accounts copied into the treasury chunk, so the last debit is stored in the same chunk NBT as the coins. */
@@ -72,6 +90,21 @@ public final class SettlementPayroll extends SettlementData {
         book(core);
         accounts.put(npc,new Account(npc,core,settledDay,0,0,0,0,0,0,Status.OPEN,Reason.NONE));changed();
     }
+    /** Accounting side of a proven debit. It becomes wallet income in the same journal checkpoint. */
+    void advance(long core,UUID npc,long day,long amount) {
+        mutable();
+        Account a=accounts.get(npc);
+        if (a==null || a.core!=core || !a.canAdvance(day) || frozen(core)
+                || amount<=0 || amount>SettlementRoles.get().dailyWageSpur)
+            throw new IllegalArgumentException("Аванс недоступен для этого договора");
+        Book b=book(core);
+        long rev=Math.incrementExact(b.rev);
+        var next=new Account(npc,core,a.settledDay,0,0,amount,0,rev,rev,Status.OPEN,a.reason,(int)amount,day);
+        books.put(core,new Book(rev,b.evidenceFloor,Math.addExact(b.paidTotal,amount),b.writtenOff,false));
+        accounts.put(npc,next);
+        changed();
+    }
+
     /** One settlement per game day and resident. paidDue is the value already debited from the treasury for this day. */
     public Outcome settle(long core,UUID npc,long day,long wage,int maxUnpaid,@Nullable Long paidDue){
         mutable();Account a=accounts.get(npc);
@@ -79,14 +112,18 @@ public final class SettlementPayroll extends SettlementData {
         Book b=book(core);
         if(b.held)return Outcome.SKIPPED;
         if(wage<=0||maxUnpaid<1||day<0)throw new IllegalArgumentException("payroll policy");
-        long rev=b.rev+1;Account next;Outcome outcome;
+        long due=a.due(wage);
+        if (due<0 || due==0 && paidDue==null) throw new IllegalArgumentException("invalid wage remainder");
+        long rev=Math.incrementExact(b.rev);Account next;Outcome outcome;
         if(paidDue!=null){
-            if(paidDue!=wage+a.owed)throw new IllegalArgumentException("paid value differs from wage and owed");
-            next=new Account(npc,core,day,0,0,a.paidTotal+paidDue,a.unpaidTotal,rev,rev,Status.OPEN,a.reason);
-            books.put(core,new Book(rev,b.evidenceFloor,b.paidTotal+paidDue,b.writtenOff,b.held));outcome=Outcome.PAID;
+            if(paidDue!=due)throw new IllegalArgumentException("paid value differs from wage and owed");
+            next=new Account(npc,core,day,0,0,Math.addExact(a.paidTotal,due),a.unpaidTotal,rev,
+                    due==0?a.lastPaidRev:rev,Status.OPEN,a.reason,a.advance,a.advanceDay);
+            books.put(core,new Book(rev,b.evidenceFloor,Math.addExact(b.paidTotal,due),b.writtenOff,b.held));outcome=Outcome.PAID;
         }else{
-            int streak=a.streak+1;long owed=Math.min(a.owed+wage,wage*(long)maxUnpaid);
-            next=new Account(npc,core,day,streak,owed,a.paidTotal,a.unpaidTotal+wage,rev,a.lastPaidRev,Status.OPEN,streak>=maxUnpaid?Reason.LEFT_UNPAID:a.reason);
+            int streak=a.streak+1;long owed=Math.min(due,wage*(long)maxUnpaid);
+            next=new Account(npc,core,day,streak,owed,a.paidTotal,Math.addExact(a.unpaidTotal,due-a.owed),
+                    rev,a.lastPaidRev,Status.OPEN,streak>=maxUnpaid?Reason.LEFT_UNPAID:a.reason,a.advance,a.advanceDay);
             books.put(core,new Book(rev,b.evidenceFloor,b.paidTotal,b.writtenOff,b.held));outcome=streak>=maxUnpaid?Outcome.LEAVE:Outcome.UNPAID;
         }
         accounts.put(npc,next);changed();return outcome;
@@ -94,7 +131,7 @@ public final class SettlementPayroll extends SettlementData {
     /** Why the resident is leaving; kept when the account closes. */
     public void reason(long core,UUID npc,Reason reason){
         mutable();Account a=accounts.get(npc);if(a==null||a.core!=core||a.status==Status.CLOSED||a.reason!=Reason.NONE||reason==Reason.NONE)return;
-        accounts.put(npc,new Account(npc,core,a.settledDay,a.streak,a.owed,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.OPEN,reason));changed();
+        accounts.put(npc,new Account(npc,core,a.settledDay,a.streak,a.owed,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.OPEN,reason,a.advance,a.advanceDay));changed();
     }
     /** Accounts of residents that left the roster are closed; their owed value is written off, never paid or minted. */
     public int release(long core,Set<UUID> residents){
@@ -138,6 +175,7 @@ public final class SettlementPayroll extends SettlementData {
             if (a==null) return false; // no matching contract, never resurrect from a stale chunk
             if (a.core!=core || proof.rev>a.rev || proof.settledDay>a.settledDay
                     || proof.paidTotal!=a.paidTotal || proof.lastPaidRev!=a.lastPaidRev
+                    || proof.advance!=a.advance || proof.advanceDay!=a.advanceDay
                     || proof.unpaidTotal>a.unpaidTotal || (a.status==Status.OPEN && proof.rev==a.rev
                     && (proof.owed!=a.owed || proof.streak!=a.streak || proof.settledDay!=a.settledDay))) return false;
         }
@@ -168,6 +206,14 @@ public final class SettlementPayroll extends SettlementData {
             if(current==null&&++open>SettlementRoster.RECORD_LIMIT)throw new IllegalArgumentException("merged snapshot too large");
             proven.put(a.npc,a);
         }
+        for (Account a:accounts(snapshot.core)) {
+            Account row=proven.get(a.npc);
+            if (a.advance>0 && (snapshot.rev<a.lastPaidRev || row==null && a.status==Status.OPEN
+                    || row!=null && (row.advance!=a.advance || row.advanceDay!=a.advanceDay || row.paidTotal<a.paidTotal))) {
+                hold(snapshot.core);
+                return;
+            }
+        }
         book(snapshot.core);
         boolean changed=snapshot.rev>b.rev;if(changed)books.put(snapshot.core(),new Book(snapshot.rev,b.evidenceFloor,b.paidTotal,b.writtenOff,b.held));
         long provenRev=Math.max(snapshot.rev,b.evidenceFloor);Set<UUID> seen=new HashSet<>();
@@ -184,7 +230,7 @@ public final class SettlementPayroll extends SettlementData {
 
     private void close(Account a,Reason reason){
         if (retired.size()>=MAX_RETIRED) throw new IllegalStateException("contract archive full");
-        Book b=book(a.core);Account closed=new Account(a.npc(),a.core,a.settledDay,a.streak,0,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.CLOSED,reason);
+        Book b=book(a.core);Account closed=new Account(a.npc(),a.core,a.settledDay,a.streak,0,a.paidTotal,a.unpaidTotal,a.rev,a.lastPaidRev,Status.CLOSED,reason,a.advance,a.advanceDay);
         accounts.put(a.npc(),closed);books.put(a.core(),new Book(b.rev,b.evidenceFloor,b.paidTotal,b.writtenOff+a.owed,b.held));
         List<Account> history=new ArrayList<>();for(Account x:accounts.values())if(x.core==a.core&&x.status==Status.CLOSED)history.add(x);
         if(history.size()>MAX_CLOSED_PER_TOWN) {
@@ -209,24 +255,36 @@ public final class SettlementPayroll extends SettlementData {
             });
             root.put("Retired",history);
         }
-        if (!wallets.isEmpty()) {
-            // Older readers must not drop expenses and make the same wages spendable again.
-            root.putInt("Schema",2);
+        boolean advances=accounts.values().stream().anyMatch(a->a.advance>0);
+        if (advances || !wallets.isEmpty()) {
+            // Older readers must not drop expenses or lose the deduction from the first wage.
+            root.putInt("Schema",advances?3:2);
+            if (advances) root.putInt("WalletCount",wallets.size());
             var rows=new ListTag();
             wallets.forEach((worker,wallet)->rows.add(wallet.write(worker)));
             root.put("Wallets",rows);
         }
         ListTag bs=new ListTag();
         books.forEach((core,b)->{CompoundTag n=new CompoundTag();n.putLong("Core",core);n.putLong("Rev",b.rev);n.putLong("Floor",b.evidenceFloor);n.putLong("Paid",b.paidTotal);n.putLong("WrittenOff",b.writtenOff);n.putBoolean("Held",b.held);bs.add(n);});
-        root.put("Books",bs);ListTag as=new ListTag();for(Account a:accounts.values())as.add(write(a));root.put("Accounts",as);return root;
+        root.put("Books",bs);ListTag as=new ListTag();for(Account a:accounts.values())as.add(write(a,advances));root.put("Accounts",as);return root;
     }
     public CompoundTag writeSnapshot(Snapshot s){
         validate(s);
-        CompoundTag n=new CompoundTag();n.putInt("Schema",SCHEMA);n.putLong("Core",s.core);n.putUUID("Owner",s.owner);n.putLong("Rev",s.rev);n.putLong("Paid",s.paidTotal);ListTag as=new ListTag();for(Account a:s.accounts)as.add(write(a));n.put("Accounts",as);return n;}
-    private static CompoundTag write(Account a){CompoundTag n=new CompoundTag();n.putUUID("Npc",a.npc);n.putLong("Core",a.core);n.putLong("Day",a.settledDay);n.putInt("Streak",a.streak);n.putLong("Owed",a.owed);n.putLong("Paid",a.paidTotal);n.putLong("Unpaid",a.unpaidTotal);n.putLong("Rev",a.rev);n.putLong("LastPaidRev",a.lastPaidRev);n.putString("Status",a.status.name());n.putString("Reason",a.reason.name());return n;}
-    private static Account readAccount(CompoundTag n){
+        boolean advances=s.accounts.stream().anyMatch(a->a.advance>0);
+        CompoundTag n=new CompoundTag();n.putInt("Schema",advances?3:SCHEMA);n.putLong("Core",s.core);n.putUUID("Owner",s.owner);n.putLong("Rev",s.rev);n.putLong("Paid",s.paidTotal);ListTag as=new ListTag();for(Account a:s.accounts)as.add(write(a,advances));n.put("Accounts",as);return n;}
+    private static CompoundTag write(Account a,boolean advances){
+        CompoundTag n=new CompoundTag();
+        if (advances) {
+            n.putInt("Advance",a.advance);
+            n.putLong("AdvanceDay",a.advanceDay);
+        }
+        n.putUUID("Npc",a.npc);n.putLong("Core",a.core);n.putLong("Day",a.settledDay);n.putInt("Streak",a.streak);n.putLong("Owed",a.owed);n.putLong("Paid",a.paidTotal);n.putLong("Unpaid",a.unpaidTotal);n.putLong("Rev",a.rev);n.putLong("LastPaidRev",a.lastPaidRev);n.putString("Status",a.status.name());n.putString("Reason",a.reason.name());return n;}
+    private static Account readAccount(CompoundTag n,boolean advances){
+        if (advances ? !n.contains("Advance",Tag.TAG_INT) || !n.contains("AdvanceDay",Tag.TAG_LONG)
+                : n.contains("Advance") || n.contains("AdvanceDay"))
+            throw new IllegalArgumentException("payroll advance schema");
         if(!n.hasUUID("Npc")||!n.contains("Core",Tag.TAG_LONG)||!n.contains("Day",Tag.TAG_LONG)||!n.contains("Streak",Tag.TAG_INT)||!n.contains("Owed",Tag.TAG_LONG)||!n.contains("Paid",Tag.TAG_LONG)||!n.contains("Unpaid",Tag.TAG_LONG)||!n.contains("Rev",Tag.TAG_LONG)||!n.contains("LastPaidRev",Tag.TAG_LONG)||!n.contains("Status",Tag.TAG_STRING)||!n.contains("Reason",Tag.TAG_STRING))throw new IllegalArgumentException("payroll account record");
-        return new Account(n.getUUID("Npc"),n.getLong("Core"),n.getLong("Day"),n.getInt("Streak"),n.getLong("Owed"),n.getLong("Paid"),n.getLong("Unpaid"),n.getLong("Rev"),n.getLong("LastPaidRev"),Status.valueOf(n.getString("Status")),Reason.valueOf(n.getString("Reason")));
+        return new Account(n.getUUID("Npc"),n.getLong("Core"),n.getLong("Day"),n.getInt("Streak"),n.getLong("Owed"),n.getLong("Paid"),n.getLong("Unpaid"),n.getLong("Rev"),n.getLong("LastPaidRev"),Status.valueOf(n.getString("Status")),Reason.valueOf(n.getString("Reason")),advances?n.getInt("Advance"):0,advances?n.getLong("AdvanceDay"):-1);
     }
     private static void validate(Snapshot s) {
         if(s.rev<0||s.paidTotal<0||s.accounts.size()>SettlementRoster.RECORD_LIMIT)
@@ -241,10 +299,12 @@ public final class SettlementPayroll extends SettlementData {
     }
 
     public static Snapshot readSnapshot(CompoundTag n) {
-        checkSchema(n);
+        boolean advances=n.contains("Schema",Tag.TAG_INT) && n.getInt("Schema")==3;
+        if (!advances) checkSchema(n);
         if(!n.hasUUID("Owner"))throw new IllegalArgumentException("payroll owner");
         List<Account> accounts=new ArrayList<>();
-        for(Tag item:rows(n,"Accounts",SettlementRoster.RECORD_LIMIT))accounts.add(readAccount((CompoundTag)item));
+        for(Tag item:rows(n,"Accounts",SettlementRoster.RECORD_LIMIT))accounts.add(readAccount((CompoundTag)item,advances));
+        if (advances && accounts.stream().noneMatch(a->a.advance>0)) throw new IllegalArgumentException("missing receipt advance");
         var s=new Snapshot(number(n,"Core"),n.getUUID("Owner"),number(n,"Rev"),number(n,"Paid"),List.copyOf(accounts));
         validate(s);
         return s;
@@ -253,7 +313,8 @@ public final class SettlementPayroll extends SettlementData {
     public static SettlementPayroll load(CompoundTag root,HolderLookup.Provider lookup) {
         var out=new SettlementPayroll();
         try {
-            boolean expenses=root.contains("Schema",Tag.TAG_INT) && root.getInt("Schema")==2;
+            boolean advances=root.contains("Schema",Tag.TAG_INT) && root.getInt("Schema")==3;
+            boolean expenses=advances || root.contains("Schema",Tag.TAG_INT) && root.getInt("Schema")==2;
             if (expenses) {
                 if (!root.contains("Quarantined",Tag.TAG_BYTE) || root.getBoolean("Quarantined"))
                     throw new IllegalArgumentException("invalid municipal payroll header");
@@ -274,7 +335,7 @@ public final class SettlementPayroll extends SettlementData {
                 remaining.put(core,paid);
             }
             for(Tag item:rows(root,"Accounts",MAX_ACCOUNTS)) {
-                Account a=readAccount((CompoundTag)item);
+                Account a=readAccount((CompoundTag)item,advances);
                 Book b=out.books.get(a.core);
                 if(b==null||out.accounts.containsKey(a.npc)||a.rev>b.rev||a.paidTotal>remaining.get(a.core))
                     throw new IllegalArgumentException("payroll account values");
@@ -303,7 +364,10 @@ public final class SettlementPayroll extends SettlementData {
                             || wallet.lunches().receipts().stream().anyMatch(r->!ids.add(r.id())))
                         throw new IllegalArgumentException("invalid wallet account");
                 }
-                if (out.wallets.isEmpty()) throw new IllegalArgumentException("missing municipal wallets");
+                if (advances ? !root.contains("WalletCount",Tag.TAG_INT) || out.wallets.size()!=root.getInt("WalletCount")
+                        : out.wallets.isEmpty()) throw new IllegalArgumentException("missing municipal wallets");
+                if (advances && out.accounts.values().stream().noneMatch(a->a.advance>0))
+                    throw new IllegalArgumentException("missing contract advance");
             }
         } catch(RuntimeException invalid) {
             out=new SettlementPayroll();
