@@ -58,6 +58,12 @@ for i,(key,job,step) in enumerate(zip(['start','resume','expired'],c['jobs'],v['
     assert count(counter,'numismatics:spur')==sales*6
     assert count(counter,'tfc:ceramic/bowl')==int(worker and i==1)
     assert count(counter,'tfc:food/vegetables_soup')==int(i==2 or worker and not i)
+    if not worker:
+        vessel,=[s for s in counter['Items'] if s['id']=='tfc:ceramic/vessel']
+        assert vessel['count']==1 and not vessel.get('components')
+    if i==2:
+        waste,=[s for s in counter['Items'] if s['id']=='tfc:food/vegetables_soup']
+        assert waste['components']['tfc:food']['creation_date']==-4
     for ingredient in ('tfc:wood/log/oak','tfc:food/carrot','tfc:food/cabbage'):
         assert count(counter,ingredient)==0
     seal='FrontierPotReserve'
@@ -75,6 +81,10 @@ for i,(key,job,step) in enumerate(zip(['start','resume','expired'],c['jobs'],v['
         assert mark['Created']==record['created'] and identity(mark['Seal'])==record['seal']
         if i!=2:
             assert soup['components']['tfc:food']['creation_date']==record['created']
+            clean=soup.copy()
+            clean['components']=soup['components'].copy()
+            del clean['components']['minecraft:custom_data']
+            assert clean==link['Original']
     else:
         assert link is None and 'output' not in pot
         assert bool(first.get('PotDiscarded'))==(i==2)
