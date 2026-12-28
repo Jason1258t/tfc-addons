@@ -54,6 +54,13 @@
     }
   },
   "chains": {
+    "frontier-f6-tools": {
+      "steps": [
+        {"name":"tools","kind":"server","levelType":"minecraft:flat",
+         "cmd":["frontier-f6-tools start","sleep 70","frontier-f6-tools report"],
+         "expect":["FRONTIER F6 TOOLS MEASURED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-f6": {
       "steps": [
         {"name":"sow","kind":"server","levelType":"minecraft:flat","save":true,
