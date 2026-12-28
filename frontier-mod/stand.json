@@ -56,6 +56,13 @@
     }
   },
   "chains": {
+    "frontier-f10": {
+      "steps": [
+        {"name":"shelf","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f10-test start","sleep 28","frontier-f10-test report"],
+         "expect":["FRONTIER F10 PASS","owner=visible guest=denied foreign=hidden otherSession=hidden"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-t9": {
       "steps": [
         {"name":"hands","kind":"server","levelType":"minecraft:flat","save":true,

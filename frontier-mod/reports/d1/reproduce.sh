@@ -8,10 +8,10 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 export PATH="$JAVA_HOME/bin:$PATH"
 export TFC_PLATFORM_JAR="$A/build/moddev/artifacts/neoforge-21.1.251.jar"
 case "${1:-}" in
-  field-hands|land-book|routes|post|print|f5|l3|k2|water|t1|f6|f6-tools|k3|wave8|t2|t3|l4|d2|t4|l5|d3|k4|t5|a1|k6|k7|k8|k9|k10|t9|f9|t8)
+  field-hands|land-book|routes|post|print|f5|l3|k2|water|t1|f6|f6-tools|k3|wave8|t2|t3|l4|d2|t4|l5|d3|k4|t5|a1|k6|k7|k8|k9|k10|f10|t9|f9|t8)
     name="frontier-d1-$1"
     kind=scene
-    case "$1" in f5|l3|k2|water|t1|f6|f6-tools|k3|wave8|t2|t3|l4|d2|t4|l5|d3|k4|t5|a1|k6|k7|k8|k9|k10|t9|f9|t8) name="frontier-$1"; kind=chain;; esac
+    case "$1" in f5|l3|k2|water|t1|f6|f6-tools|k3|wave8|t2|t3|l4|d2|t4|l5|d3|k4|t5|a1|k6|k7|k8|k9|k10|f10|t9|f9|t8) name="frontier-$1"; kind=chain;; esac
     if [[ $1 == land-book || $1 == field-hands ]]; then name="frontier-$1"; fi
     if [[ $1 == post ]]; then kind=chain; fi
     J="$T/.cache/mcp/candidates"
@@ -29,5 +29,5 @@ case "${1:-}" in
     cd "$T"
     node scripts/mcp-call.mjs tfc-pack addon_stand "{\"job\":\"$2\",\"timeout\":2500}" --timeout 2600
     ;;
-  *) echo "Use post, print, routes, f5, l3, k2, water, t1, f6, f6-tools, k3, wave8, t2, t3, l4, d2, t4, l5, d3, k4, t5, a1, k6, k7, k8, k9, k10, t9, f9, t8, field-hands, land-book or judge JOB"; exit 1;;
+  *) echo "Use post, print, routes, f5, l3, k2, water, t1, f6, f6-tools, k3, wave8, t2, t3, l4, d2, t4, l5, d3, k4, t5, a1, k6, k7, k8, k9, k10, f10, t9, f9, t8, field-hands, land-book or judge JOB"; exit 1;;
 esac
