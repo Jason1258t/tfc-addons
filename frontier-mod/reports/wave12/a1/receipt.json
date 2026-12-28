@@ -1,0 +1,24 @@
+{
+  "git": {
+    "commit": "18d4aac09a8e1de71b2b138c03e52a1d20050442",
+    "dirty": 0
+  },
+  "steps": [
+    {
+      "step": "seed",
+      "job": "20261228-191842-dd2e",
+      "worldJob": null
+    },
+    {
+      "step": "resume",
+      "job": "20261228-191848-bffd",
+      "worldJob": "20261228-191842-dd2e"
+    }
+  ],
+  "originalVerdict": false,
+  "main": "3362e8b47bef83a9b8d392ef61904fce9848d013e8498780d04fc26719bb6200",
+  "devtest": "c0198b1b7af02ce8f4b595cdc73cf1c9202de53c78ed47e0de9a40ef62e9eaa7",
+  "originalFails": [
+    "\u0432 \u043e\u0442\u0432\u0435\u0442\u0430\u0445 RCON \u0435\u0441\u0442\u044c /advances=12+64 treasury=52/"
+  ]
+}

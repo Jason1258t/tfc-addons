@@ -59,7 +59,7 @@
       "steps": [
         {"name":"seed","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-a1-test seed","sleep 18","frontier-a1-test report"],
-         "expect":["FRONTIER A1 SEED PASS","advances=12+64 treasury=52"],"failOn":["ASSERTFAIL"],"timeout":1800},
+         "expect":["FRONTIER A1 SEED PASS","advances=12[+]64 treasury=52"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"resume","kind":"server","world":"seed","save":true,
          "cmd":["frontier-a1-test resume","sleep 22","frontier-a1-test report"],
          "expect":["FRONTIER A1 RESUME PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}

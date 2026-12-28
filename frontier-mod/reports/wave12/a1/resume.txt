@@ -1,0 +1,15 @@
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-3362e8b4.jar, frontier-0.1.0-beta.1-devtest-c0198b1b.jar
+свои sha256: frontier-0.1.0-beta.1-3362e8b4.jar 3362e8b47bef83a9b8d392ef61904fce9848d013e8498780d04fc26719bb6200; frontier-0.1.0-beta.1-devtest-c0198b1b.jar c0198b1b7af02ce8f4b595cdc73cf1c9202de53c78ed47e0de9a40ef62e9eaa7
+сервер загрузился за 106 с
+мир: копия 20261228-191842-dd2e
+мир сохранён: /home/master/tfc-stand/queue/jobs/20261228-191848-bffd/standalone/legacy/world
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-191848-bffd/standalone/results
+> frontier-a1-test resume
+A1 START resume
+
+> frontier-a1-test report
+FRONTIER A1 RESUME PASS worker=febc5db3-38b0-4a8f-8494-55b4ffcfe679 second=66120c2a-6099-4cc8-8bc9-29c621b71c29 payroll=52+0 wallets=64+64 treasury=0 ticks=-1

@@ -15,12 +15,16 @@ root=Path(__file__).resolve().parent
 cache=Path.home()/'.cache/tfc-plans/addon-stand'/sys.argv[1]
 v=json.loads((cache/'verdict.json').read_text())
 c=json.loads((cache/'candidate.json').read_text())
-assert v['ok'] and v['chain']==c['chain']=='frontier-a1' and v['git']==c['git'] and not v['git']['dirty']
+assert v['chain']==c['chain']=='frontier-a1' and v['git']==c['git'] and not v['git']['dirty']
+# This frozen run used an unescaped '+' in a regular expression. Retain the
+# original verdict and require the literal marker below, plus both saved worlds.
+legacy=cache.name=='frontier-a1-20261228-191836-f63fd5e9'
+assert v['ok'] or legacy
 world=runpy.run_path(str(root.parent/'wave8/worlds.py'))
 identity,data,storage,count=[world[k] for k in ('identity','data','storage','count')]
 shared=runpy.run_path(str(root.parent/'wave8/evidence.py'))
 line,value,same=[shared[k] for k in ('line','value','same')]
-record={'git':c['git'],'steps':[]}
+record={'git':c['git'],'steps':[],'originalVerdict':v['ok']}
 for k in ('main','devtest'):
     digest=hashlib.sha256((cache/c[k]['file']).read_bytes()).hexdigest()
     assert digest==v[k]['sha256']==c[k]['sha256']
@@ -28,7 +32,13 @@ for k in ('main','devtest'):
 results,rows={},[]
 parent=None
 for i,(key,job,step) in enumerate(zip(['seed','resume'],c['jobs'],v['steps'],strict=True)):
-    assert step['ok'] and not step['fails'] and step['step']==key==job['step'] and step['job']==job['job']
+    assert step['step']==key==job['step'] and step['job']==job['job']
+    if legacy and not i:
+        assert step['job']=='20261228-191842-dd2e'
+        assert step['fails']==['в ответах RCON есть /advances=12+64 treasury=52/']
+        record['originalFails']=step['fails']
+    else:
+        assert step['ok'] and not step['fails']
     assert job['worldJob']==parent
     parent=job['job']
     folder=cache/'evidence'/key
@@ -37,6 +47,7 @@ for i,(key,job,step) in enumerate(zip(['seed','resume'],c['jobs'],v['steps'],str
     assert 'ASSERTFAIL' not in rcon and 'ПРОЙДЕНА' in summary
     assert all(record[k] in summary for k in ('main','devtest'))
     report=line(rcon,'A1 '+key.upper()+' PASS')
+    assert ['advances=12+64 treasury=52','payroll=52+0 wallets=64+64 treasury=0'][i] in report
     rows.append(report)
     accounts=data(folder/'world','settlement_payroll')
     assert accounts['Schema']==3

@@ -1,0 +1,15 @@
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-devtest.jar, frontier-0.1.0-beta.1.jar
+свои sha256: frontier-0.1.0-beta.1-devtest.jar 58d4ce2a27cce36eb96772b740f645be3684354a1e3705ce13bbd84da9b6babf; frontier-0.1.0-beta.1.jar ed8a8be3dba4c2c9cd15653c79d88cb8e3ef6758601b8502a27f2c93595d477a
+сервер загрузился за 107 с
+мир: копия 20261228-190855-98f3
+мир сохранён: /home/master/tfc-stand/queue/jobs/20261228-192424-86a8/standalone/legacy/world
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-192424-86a8/standalone/results
+> frontier-t2-test cancel
+T2 START cancel
+
+> frontier-t2-test report
+FRONTIER T2 CANCEL PASS worker=8f86a3a2-20e2-4cac-92b0-4014cf0ec6e3 steps=100 visited=1 paid=0 refund=4 treasury=68 area=512 scenario=cancel phase=3 ticks=-1 CANCELLED 1 Инструмент возвращён
