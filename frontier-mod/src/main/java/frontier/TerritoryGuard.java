@@ -139,7 +139,7 @@ public final class TerritoryGuard {
         check(l,cells,null,null);
         var building=land.at(pos);
         if (building!=null && building.kind()==Kind.BUILDING && building.cells().containsAll(cells)
-                && YardLand.repair(actor,pos,building)) return;
+                && (YardLand.repair(actor,pos,building) || LandFoundation.fixture(actor,pos,building))) return;
         for (var p:cells) {
             var claim=land.at(p);
             require(claim==null || claim.kind()==Kind.STORAGE && claim.state()==State.ACTIVE

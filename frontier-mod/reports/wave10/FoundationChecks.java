@@ -54,7 +54,33 @@ public final class FoundationChecks {
             check(LandFoundation.includes(post,low,high));
             check(!LandFoundation.includes(post,low.east(),high));
             check(!LandFoundation.includes(post,low,high.north()));
+            var plans=new Territory(null);
+            var draft=plans.preparePost(t.id(),owner,post);
+            check(draft.cells().size()==294 && !plans.bounded(t.id()) && !plans.isDirty());
+            try {
+                plans.found(t.id(),low,high.north(),draft);
+                throw new AssertionError("partial border");
+            } catch (IllegalArgumentException denied) { check(!plans.bounded(t.id()) && plans.at(book)==null); }
+            plans.found(t.id(),low,high,draft);
+            var after=Territory.load(null,plans.save(new CompoundTag(),null));
+            check(!after.quarantined() && after.at(book).equals(draft));
+            after.completePost(other.owner(),post);
+            after.completePost(owner,TradePost.Layout.fromBook(book,front.getOpposite()));
+            check(!after.isDirty());
+            for (var p:draft.cells()) {
+                check(after.at(p).equals(draft) && !after.marketAllowed(t.id(),p));
+                try {
+                    after.reserve(t.id(),owner,Territory.Kind.STORAGE,java.util.List.of(p));
+                    throw new AssertionError("stock over post");
+                } catch (IllegalArgumentException denied) { check(!after.isDirty()); }
+            }
+            after.completePost(owner,post);
+            var saved=Territory.load(null,after.save(new CompoundTag(),null));
+            saved.completePost(owner,post);
+            check(!saved.isDirty() && saved.at(book).id().equals(draft.id()) && saved.at(book).version()==2
+                    && saved.at(book).state()==Territory.State.ACTIVE && saved.at(post.stock()).equals(saved.at(book)));
         }
+        System.out.println("PASS first post 4 x 294 cells, no partial border, wrong owner and turn, reload before and after acceptance");
         var map=new Territory(null);
         map.found(t.id(),book.offset(-9,0,-9),book.offset(9,0,9));
         check(map.marketAllowed(t.id(),book.east()));

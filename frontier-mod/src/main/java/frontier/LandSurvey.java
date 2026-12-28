@@ -180,6 +180,7 @@ public final class LandSurvey extends SettlementData {
             throw new IllegalArgumentException("Сначала утвердите первую границу");
         if (initial && (land.bounded(town) || !contains(lo,hi,BlockPos.of(c.town().core()))))
             throw new IllegalArgumentException("В первую разметку должна входить книга фактории");
+        var post=initial?LandFoundation.checkPost(c,lo,hi):null;
         Map<BlockPos,Use> hints=new LinkedHashMap<>();
         for (var p:BlockPos.betweenClosed(lo,hi)) {
             if (data.at(p)!=null || land.at(p)!=null || c.roster().claimed(p.asLong())) continue;
@@ -197,7 +198,7 @@ public final class LandSurvey extends SettlementData {
         if (initial) {
             land.previewFirst(town,lo,hi);
             c.roster().establish(c.town());
-            land.found(town,lo,hi);
+            land.found(town,lo,hi,post);
         }
         if (expansion!=null) expansion.run();
         for (var f:batch) data.index(f,null);

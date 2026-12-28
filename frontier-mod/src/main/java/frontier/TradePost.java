@@ -117,6 +117,14 @@ public final class TradePost {
         return states;
     }
 
+    static boolean fixture(ServerLevel level,Layout plan,BlockPos pos) {
+        for (var cell:cells(level,plan.front)) {
+            if ((cell.key.equals("C") || cell.key.equals("N")) && plan.at(cell.x,cell.y,cell.z).equals(pos))
+                return matches(level,pos,cell,level.getBlockState(pos));
+        }
+        return false;
+    }
+
     static Result inspect(ServerLevel level, Layout layout) {
         var far=layout.at(6,5,6);
         if (!level.isInWorldBounds(layout.anchor.below()) || !level.isInWorldBounds(far)

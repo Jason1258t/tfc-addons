@@ -110,7 +110,6 @@ public final class LandCommand {
         require(first.getX()<=core.getX() && core.getX()<=last.getX() && first.getZ()<=core.getZ() && core.getZ()<=last.getZ()
                 && (market==null || first.getX()<=market.minX() && first.getZ()<=market.minZ()
                 && last.getX()>=market.maxX() && last.getZ()>=market.maxZ()),"Включите ядро и рынок в границы");
-        LandFoundation.checkPost(c,first,last);
         var points=new ArrayList<BlockPos>();
         for (var pos:BlockPos.betweenClosed(first,last)) {
             require(c.level().hasChunkAt(pos) && c.level().getWorldBorder().isWithinBounds(pos)

@@ -387,6 +387,7 @@ public class FactoriaCoreBlockEntity extends BlockEntity {
             deferred=inspection.pending();
             if (deferred) return false;
             formed=owner!=null && inspection.valid();
+            if (formed) Territory.get(server).completePost(owner,inspection.layout());
             if (formed && (!inspection.layout().equals(accepted) || !inspection.palette().equals(palette))) {
                 accepted=inspection.layout();
                 palette=inspection.palette();

@@ -60,23 +60,48 @@ final class LandFoundation {
         return true;
     }
 
-    static void checkPost(Context c,BlockPos first,BlockPos last) {
+    static java.util.Set<BlockPos> footprint(TradePost.Layout post) {
+        var cells=new java.util.LinkedHashSet<BlockPos>();
+        for (int x=0;x<7;x++) for (int z=0;z<7;z++) for (int y=0;y<6;y++) cells.add(post.at(x,y,z));
+        return java.util.Set.copyOf(cells);
+    }
+
+    static Territory.Parcel checkPost(Context c,BlockPos first,BlockPos last) {
         var core=c.core();
-        if (core.isFormed() && core.postLayout()==null) return; // legacy pavilion
+        if (core.isFormed() && core.postLayout()==null) return null; // legacy pavilion
         var post=layout(core);
         require(includes(post,first,last),"Включите пост целиком · 7×7");
-        if (core.isActivePost()) return;
+        if (core.isActivePost()) return null; // Do not reassign existing chests or jobs on migration.
         var level=c.level();
         require(post.loaded(level),"Дождитесь загрузки поста");
-        for (int x=0;x<7;x++) for (int z=0;z<7;z++) for (int y=0;y<6;y++) {
-            var p=post.at(x,y,z);
-            if (p.equals(core.getBlockPos())) continue;
-            require(level.isInWorldBounds(p) && !c.roster().claimed(p.asLong())
+        var cells=footprint(post);
+        LandReview.protect(level,cells,null);
+        for (var p:cells) {
+            var state=level.getBlockState(p);
+            require(level.isInWorldBounds(p) && level.mayInteract(c.actor(),p)
                     && !MarketZoneRegistry.get(level).protectedAt(p) && MarketStallRegistry.get(level).claimAt(p)==null
                     && LandSurvey.get(level).at(p)==null && Territory.get(level).at(p)==null
-                    && !level.getBlockState(p).hasBlockEntity(),
+                    && (p.equals(core.getBlockPos()) || !c.roster().claimed(p.asLong()) && !state.hasBlockEntity()
+                    && LandSurvey.hint(state)==null && !(state.getBlock() instanceof net.minecraft.world.level.block.CropBlock)
+                    && !FieldGround.kind(state,"crop")),
                     "Пост пересекает занятое место · "+p.toShortString());
         }
+        require(CourierAccess.permitted(level,c.actor(),cells.toArray(BlockPos[]::new)),"Пост пересекает приват");
+        return Territory.get(level).preparePost(c.town().id(),c.town().owner(),post);
+    }
+
+    static boolean fixture(ServerPlayer actor,BlockPos pos,Territory.Parcel p) {
+        var l=actor.serverLevel();
+        var t=SettlementRoster.get(l).town(p.town());
+        if (t==null || !actor.getUUID().equals(p.owner()) || !p.owner().equals(t.owner())) return false;
+        var book=BlockPos.of(t.core());
+        if (!l.hasChunkAt(book) || !(l.getBlockEntity(book) instanceof FactoriaCoreBlockEntity core)
+                || !p.owner().equals(core.owner())) return false;
+        var plan=layout(core);
+        return (pos.equals(plan.stock()) || pos.equals(plan.cash())) && p.cells().equals(footprint(plan))
+                && TradePost.fixture(l,plan,pos)
+                && l.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest
+                && YardLand.unassigned(l,chest,false);
     }
 
     /** Inspect before changing the market registry. A refusal leaves the old market intact. */

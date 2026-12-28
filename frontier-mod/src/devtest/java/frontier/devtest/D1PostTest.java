@@ -42,7 +42,10 @@ public final class D1PostTest {
     private final Materials matrix;
     private final BlockPos origin;
     private int turn;
-    private BlockPos p(int x,int y,int z) { return at(origin.above(15*turn),D0Project.rotate(x,y,z,turn)); }
+    // Keep the second settlement's XZ border disjoint even though the test builds on four floors.
+    private BlockPos p(int x,int y,int z) {
+        return at(origin.above(15*turn).west(turn==2?1:0),D0Project.rotate(x,y,z,turn));
+    }
     private D1PostTest(ServerLevel level) {
         this.level=level;
         matrix=load(level);
@@ -99,6 +102,10 @@ public final class D1PostTest {
         check(((BlockItem)stack.getItem()).place(new BlockPlaceContext(owner,HAND,stack,hit)).consumesAction(),"real placement");
         var be=core();
         check(OWNER.equals(be.owner()) && !be.isActivePost(),"preplaced book");
+        if (turn==2) {
+            LandCommand.found(owner,book,anchor,p(6,0,6));
+            checkPostTitle(Territory.State.RESERVED);
+        }
         var cells=D0Project.cells(matrix,"I",turn);
         var key=cells.stream().filter(c->c.role().equals("anchor")).findFirst().orElseThrow();
         var built=Map.of(key.pos(),key.source());
@@ -131,6 +138,11 @@ public final class D1PostTest {
             }
             check(be==core() && be.refresh() && be.isActivePost(),"post "+turn+" "+stage+" "+be.getBlockState());
             check(be.postLayout().anchor().equals(anchor) && be.postPalette().size()==170,"anchor/palette");
+            if (turn==2) {
+                checkPostTitle(Territory.State.ACTIVE);
+                TerritoryGuard.placement(owner,be.postLayout().cash());
+                TerritoryGuard.placement(owner,be.postLayout().stock());
+            }
             System.out.println("D1 post "+turn+" "+stage+" total="+prior.size()+" palette="+new TreeSet<>(be.postPalette()));
         }
         if(turn==0) {
@@ -159,9 +171,20 @@ public final class D1PostTest {
         level.setBlock(pos,before,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
         check(core().refresh() && core().isActivePost(),"repair "+pos);
     }
+    private void checkPostTitle(Territory.State state) {
+        var title=Territory.get(level).at(p(2,1,1));
+        check(title!=null && title.state()==state && title.kind()==Territory.Kind.BUILDING
+                && title.owner().equals(OWNER) && title.cells().size()==294
+                && title.cells().contains(p(6,5,6)) && title.cells().contains(p(0,0,0)),"post title "+state);
+        try {
+            TerritoryGuard.placement(owner,p(4,1,4));
+            throw new AssertionError("free placement inside post");
+        } catch (IllegalArgumentException denied) { check(denied.getMessage().contains("Земля занята"),"wrong refusal"); }
+    }
     private void verify() {
         var be=core();
         check(be!=null && be.isActivePost() && OWNER.equals(be.owner()) && be.postLayout().anchor().equals(p(0,0,0)),"verified post "+turn);
+        if (turn==2) checkPostTitle(Territory.State.ACTIVE);
         if(turn!=0) return;
         check(be.postPalette().contains(B) && be.postLayout().cash().equals(p(3,1,1)) && be.postLayout().stock().equals(p(1,1,4)),"roles");
         check(((Container)level.getBlockEntity(p(1,1,4))).getItem(0).getCount()==7,"stock");

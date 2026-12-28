@@ -182,9 +182,36 @@ public final class Territory extends SettlementData {
         return extendedArea(town,r,FIRST_LIMIT);
     }
     public void found(UUID town,BlockPos first,BlockPos last) {
+        found(town,first,last,null);
+    }
+
+    Parcel preparePost(UUID town,UUID owner,TradePost.Layout plan) {
+        mutable();
+        var cells=LandFoundation.footprint(plan);
+        capacity(1,cells.size());
+        return fresh(town,owner,owner,Kind.BUILDING,cells,State.RESERVED);
+    }
+
+    void found(UUID town,BlockPos first,BlockPos last,Parcel post) {
         require(!bounded(town),"Первая граница уже утверждена");
+        if (post!=null) {
+            var region=new Region(first,last);
+            require(post.town.equals(town) && post.state==State.RESERVED && post.kind==Kind.BUILDING
+                    && post.cells.stream().allMatch(p->region.has(p.getX(),p.getZ()) && at(p)==null),
+                    "Пост выходит за разрешённую площадку");
+            capacity(1,post.cells.size());
+        }
         checkSurvey(town,new Region(first,last),null);
         addRegion(town,new Region(first,last),FIRST_LIMIT);
+        if (post!=null) insert(post);
+    }
+
+    void completePost(UUID owner,TradePost.Layout plan) {
+        if (quarantined()) return;
+        var p=at(plan.at(2,1,1));
+        if (p==null || p.state!=State.RESERVED || p.kind!=Kind.BUILDING || !p.owner.equals(owner)
+                || !p.cells.equals(LandFoundation.footprint(plan))) return;
+        insert(p.change(State.ACTIVE,null,null,null));
     }
     public int previewExpand(UUID town,BlockPos first,BlockPos last,int limit) {
         require(bounded(town),"Сначала утвердите первую границу");

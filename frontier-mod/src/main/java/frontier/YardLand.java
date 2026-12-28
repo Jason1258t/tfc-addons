@@ -82,7 +82,7 @@ public final class YardLand {
         return slots;
     }
 
-    private static boolean unassigned(ServerLevel l,ChestBlockEntity chest,boolean accepted) {
+    static boolean unassigned(ServerLevel l,ChestBlockEntity chest,boolean accepted) {
         // Loot must be tested before touching inventory. Reading an unopened inventory may generate it.
         if (chest.isRemoved() || chest.getLootTable()!=null || chest.getCustomName()!=null
                 || chest.components().iterator().hasNext() || !chest.getPersistentData().isEmpty()) return false;
