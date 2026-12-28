@@ -92,11 +92,7 @@ final class PotLedger {
         static Disposal plan(ServerLevel level,KitchenAccess a,ItemStack carried) {
             var store=a.store();
             int size=store.getContainerSize();
-            var copy=new SimpleContainer(size);
-            for (int i=0;i<size;i++) {
-                var item=store.getItem(i);
-                if (!item.isEmpty()) copy.setItem(i,KitchenReadiness.detached(level,item));
-            }
+            var copy=KitchenReadiness.pantryCopy(level,store);
             var image=FarmInventory.copy(copy,size,ignored->-1);
             var bowl=new ArrayList<ItemStack>(1);
             if (carried!=null) {

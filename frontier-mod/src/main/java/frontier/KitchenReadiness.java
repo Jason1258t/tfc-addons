@@ -129,11 +129,7 @@ public final class KitchenReadiness {
             if (refill && count==2) return "Сначала разлейте оставшуюся порцию по отдельному заказу";
             if (!refill && !KitchenTfc.ready(a.pot())) return "Подготовьте пустой потушенный котелок с ведром воды";
             int size=a.store().getContainerSize();
-            var copy=new net.minecraft.world.SimpleContainer(size);
-            for (int i=0;i<size;i++) {
-                var item=a.store().getItem(i);
-                if (!item.isEmpty()) copy.setItem(i,detached(level,item));
-            }
+            var copy=pantryCopy(level,a.store());
             var image=FarmInventory.copy(copy,size,ignored->-1);
             var basket=KitchenJob.basket(image,size,true,count,refill,(s,id)->KitchenTfc.is(s,id)
                     && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(s)));
@@ -146,6 +142,16 @@ public final class KitchenReadiness {
         } catch (IllegalStateException|IllegalArgumentException issue) {
             return issue.getMessage()==null ? "Сверьте кухню и квитанции" : issue.getMessage();
         }
+    }
+
+    static net.minecraft.world.SimpleContainer pantryCopy(ServerLevel level,net.minecraft.world.Container store) {
+        int size=store.getContainerSize();
+        var copy=new net.minecraft.world.SimpleContainer(size);
+        for (int i=0;i<size;i++) {
+            var item=store.getItem(i);
+            if (!item.isEmpty()) copy.setItem(i,detached(level,item));
+        }
+        return copy;
     }
 
     private KitchenReadiness() {}

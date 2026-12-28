@@ -7,6 +7,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import java.util.UUID;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -58,11 +60,18 @@ public final class SupperCommand {
         event.getDispatcher().register(root);
     }
 
+    static void requirePlayerAction(ServerPlayer owner,UUID id) {
+        var seats=KitchenJob.ownedBinding(owner,id).reservation();
+        if (seats!=null && seats.worker())
+            throw new IllegalArgumentException("Для заказа работника используйте его кнопку в /frontier-supper menu");
+    }
+
     private static int run(CommandContext<CommandSourceStack> c,String action) {
         var actor=c.getSource().getPlayer();
         if (actor==null) return 0;
         var id=UuidArgument.getUuid(c,"order");
         try {
+            if (action.equals("cancel") || action.equals("discard")) requirePlayerAction(actor,id);
             if (action.equals("discard-pot")) {
                 var result=Supper.discardRemainder(actor,id);
                 c.getSource().sendSuccess(()->Component.literal("OK".equals(result)

@@ -176,7 +176,8 @@ public final class Restaurant {
                 Restaurant::denomination,Restaurant::bowl,commit);
     }
 
-    private static Needs need(ChestBlockEntity store) {
+    private static Needs need(ServerPlayer owner,Counter counter) {
+        var store=counter.store();
         int carrots=2,cabbage=1,bowls=2,logs=1;
         for (int i=0;i<store.getContainerSize();i++) {
             var s=store.getItem(i);
@@ -185,18 +186,25 @@ public final class Restaurant {
             else if (bowl(s)) bowls-=s.getCount();
             else if (KitchenTfc.is(s,"tfc:wood/log/oak")) logs-=s.getCount();
         }
+        if (counter.binding().local() && (carrots>0 || cabbage>0)) {
+            int size=store.getContainerSize();
+            var copy=KitchenReadiness.pantryCopy(owner.serverLevel(),store);
+            var stock=FarmInventory.copy(copy,size,ignored->-1);
+            while (carrots>0 && !KitchenVessel.take(stock,size,"tfc:food/carrot",KitchenTfc::is).isEmpty()) carrots--;
+            if (cabbage>0 && !KitchenVessel.take(stock,size,"tfc:food/cabbage",KitchenTfc::is).isEmpty()) cabbage--;
+        }
         return new Needs(Math.max(0,carrots),Math.max(0,cabbage),Math.max(0,bowls),Math.max(0,logs));
     }
 
     public static Needs needs(ServerPlayer owner, UUID meal) {
-        return need(counter(owner,meal,true,true).store);
+        return need(owner,counter(owner,meal,true,true));
     }
 
     /** The owner must be physically present at the L2 purchase. The restaurant cannot debit the town. */
     public static CourierJob.View restock(ServerPlayer owner, UUID meal, UUID order, UUID keeper,
                                           String item, int ceiling) {
         var counter=counter(owner,meal,true,false);
-        var needs=need(counter.store);
+        var needs=need(owner,counter);
         int requested=switch (item) {
             case "tfc:food/carrot" -> needs.carrots;
             case "tfc:food/cabbage" -> needs.cabbage;

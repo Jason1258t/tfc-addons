@@ -190,7 +190,15 @@ public final class SingleK7Test {
                         && second.equals(Restaurant.menu(owner,NEXT))
                         && !SupperK6Test.menuActions().contains(command) && stock(BOWL)==1 && stock(SPUR)==12
                         && owner.getInventory().countItem(item(BOWL).getItem())==0,"late return changed tray or cash");
-                result="LATE returned=1 till=12 replay=stable";
+                var store=chest(TARGET);
+                var before=Restaurant.needs(owner,NEXT);
+                require(before.carrots()==2 && before.cabbage()==1,"unexpected stock");
+                store.setItem(24,KitchenVesselF7.pack(item(FOOD),item("tfc:food/carrot").copyWithCount(2)));
+                var packed=store.saveCustomOnly(level.registryAccess());
+                var needs=Restaurant.needs(owner,NEXT);
+                require(needs.carrots()==0 && needs.cabbage()==0 && needs.bowls()==1 && needs.logs()==1
+                        && packed.equals(store.saveCustomOnly(level.registryAccess())),"vessel stock preview");
+                result="LATE returned=1 till=12 replay=stable vessel=accounted";
                 return;
             }
             collect(NEXT,12);

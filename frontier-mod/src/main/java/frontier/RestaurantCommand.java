@@ -74,7 +74,7 @@ public final class RestaurantCommand {
                 }
                 case "needs" -> {
                     var n=Restaurant.needs(actor,meal);
-                    yield Component.literal("Для новой партии не хватает моркови × "+n.carrots()+", капусты × "+n.cabbage()
+                    yield Component.literal("Для следующей варки на двоих не хватает моркови × "+n.carrots()+", капусты × "+n.cabbage()
                             +", дубовых поленьев × "+n.logs()+", мисок × "+n.bowls()+". Проверьте воду в котелке.");
                 }
                 case "wallet" -> Component.literal(wallet(MunicipalLunch.wallet(actor,UuidArgument.getUuid(c,"worker"))));

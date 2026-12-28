@@ -34,6 +34,7 @@ public final class KitchenCommand {
         if (owner==null) return 0;
         var order=UuidArgument.getUuid(c,"order");
         try {
+            if (action.equals("cancel")) SupperCommand.requirePlayerAction(owner,order);
             var v=switch (action) {
                 case "soup" -> KitchenJob.assign(owner,BlockPosArgument.getBlockPos(c,"core"),order,
                         UuidArgument.getUuid(c,"cook"),BlockPosArgument.getBlockPos(c,"store"));
@@ -52,7 +53,8 @@ public final class KitchenCommand {
                 case HELD -> "приостановлено";
                 case CANCELLED -> "отменено";
             };
-            c.getSource().sendSuccess(()->Component.literal("Кухня "+order+" · "+stage+" · порций "+v.served()+"/2 "+v.reason()),false);
+            int count=KitchenJob.ownedBinding(owner,order).count();
+            c.getSource().sendSuccess(()->Component.literal("Кухня "+order+" · "+stage+" · порций "+v.served()+"/"+count+" "+v.reason()),false);
             return 1;
         } catch (IllegalArgumentException | IllegalStateException error) {
             c.getSource().sendFailure(Component.literal("Кухня недоступна. "+error.getMessage()));

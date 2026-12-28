@@ -124,11 +124,15 @@ public final class KitchenJob extends SettlementData {
         return job.closed.containsKey(order) || job.binding!=null && job.binding.order().equals(order);
     }
 
-    static Binding ordered(ServerPlayer actor,UUID order) {
+    static Binding ownedBinding(ServerPlayer actor,UUID order) {
         var job=get(actor.serverLevel());
         job.owned(actor.getUUID(),order);
         var receipt=job.closed.get(order);
-        var b=receipt==null ? job.binding : receipt.binding();
+        return receipt==null ? job.binding : receipt.binding();
+    }
+
+    static Binding ordered(ServerPlayer actor,UUID order) {
+        var b=ownedBinding(actor,order);
         if (b.reservation()==null) throw new IllegalArgumentException("Это не адресный заказ");
         return b;
     }
