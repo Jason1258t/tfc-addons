@@ -98,8 +98,14 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 || card.getLong("Signature")==0 || card.getBoolean("Signed") && !card.getBoolean("Ready")) return;
         request(card.getBoolean("Signed")?ACCEPT_CANOPY:PERMIT_CANOPY);
     }
+    void resumeSupply() {
+        seen=menu.landPage();
+        resetSelection();
+        request(INSPECT);
+    }
     private void request(Action action) {
         if (waiting) return;
+        if (action==READ && selection.contains("Supply")) resetSelection();
         if (action==READ && tab==3 && selection.contains("Warehouse")) resetSelection();
         UUID id=NONE;
         long version=selection.getLong("Version");
@@ -155,6 +161,9 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (gallery) {gallery=false;resetSelection();}
         if (result==null) return;
         failed=result.contains("Error");
+        if (failed && "INSPECT".equals(result.getString("Action")) && result.contains("Supply",Tag.TAG_COMPOUND)) {
+            selection=result;tab=1;
+        } else if (failed && selection.contains("Supply")) selection=new CompoundTag();
         if (failed && tab==3 && selection.contains("Warehouse")) selection=new CompoundTag();
         message=result.getString(failed?"Error":"Message");
         quote=null;
@@ -272,6 +281,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 } else act(1,"demolish",DEMOLISH,true);
             } else if (selection.hasUUID("OldOrder")) act(1,"reconcile",RECONCILE,true);
             else act(1,"store",STORE,true);
+            if (selection.contains("Supply",Tag.TAG_COMPOUND) && !selection.hasUUID("Finding") && !selection.getBoolean("Field"))
+                btn(164,134,139,tr("supply_bins"),()->{
+                    confirm=null;
+                    minecraft.setScreen(new WarehouseSupplyScreen(this,center,a,selection));
+                });
         } else if (tab==4) {
             act(0,"yard_check",YARD,false);
             if (selection.getInt("Issues")>1) act(1,"next",YARD,false);
