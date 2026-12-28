@@ -1,0 +1,192 @@
+{
+  "config": {
+    "config/firmalife-server.toml": "4d85a98d66197d4a076eeebe9bdd31befeb80e3095ed8473a860a65615e2699e",
+    "config/firmalifehardcore-server.toml": "512a1cb1014cd6d010a231926aa709d572de52f44450ac10bf9a3c01f6f90f3a",
+    "config/global_packs.toml": "e521baea8cde5a275585c7063fa3272b79a303c73e4efb1d509a638914e1299e",
+    "config/tfc-common.toml": "59c8d53b8d1a23b8f2c1e3d4ccbc0447386694df996ff53d1e5a5adf73b19be3",
+    "config/tfc-server.toml": "a4c33b9872a8ad8ba1ce781a88bc8baed1f16f0d6597105a30298f14b36cb7a4",
+    "world/data/tfc_calendar.dat": "745920ab8dc733bd6f6a2dc2d2cc9009e04e2edd313e43e8e035d8cf8ccd3b2e"
+  },
+  "jars": {
+    "FarmersDelight-1.21.1-1.3.2.jar": "8ff438d62e1fce61542945faae45975d823e04bd6e73a07a121ea05ce2f03de7",
+    "Firmalife-NeoForge-1.21.1-3.0.14.jar": "e86a01f22b242ecd367b7b36599574b4db5895c121f141a6ffb78c175b0fe884",
+    "TFC-Real-World-NeoForge-1.21.1-4.1.4.jar": "828e7e6ee5a34b4fc1825c2bf7020c8e9730815d7e11df39789c154211740613",
+    "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar": "46582bee3ad7f9086abc648970a0d0acb62993bfa30cdaa68a7195f6daae08e3",
+    "cuisinetfc-1.4.1-1.21.1.jar": "c40defc6e87ddc11b04c268a979dd7886f256c6dc177f1fff35688da3b703982",
+    "farmerstfc-2.1.7-1.21.1.jar": "db8ea8ed6c985512cc58d56ec169823af4e45cddac64b93e3298f1d233fa4015",
+    "firmalifehardcore-neoforge-0.3.4-beta.jar": "70a1eb1121298d5140280bec455ff0267889d802e47f4983d242b18061322524",
+    "kaleidoscope_contraption-1.0.3.jar": "4f17ac841f6caafaf32e83746c4034b077093430e02b1b7eb307536bd2a343d7",
+    "kaleidoscopecookery-1.4.1-neoforge+mc1.21.1.jar": "04dd114f975df57fb8bb3f09e8c96d6de18587838ab5a019271b51a2aec24f74",
+    "kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar": "03f35e1e614953b22cd1f5e34345613f3a6a283bf1b1c99659b57d58970edeff",
+    "kaleidoscopetfctavern-1.0.0-neoforge+mc1.21.1.jar": "9c7d498a306e093529646bb626dc008d72dbfc60790b654a183f11041d90aa7b",
+    "ktfcc-1.2.5-1.21.1.jar": "ede1566264d95509138b8ad192071107ee6f51250ebb0fd24b2bd05177eea8b0",
+    "kubejs-create-neoforge-2101.3.1-build.18.jar": "60fab77c339e5757a97a9a1e2d4019ed2a610bd46583d4353c9a13596e01e614",
+    "kubejs-neoforge-2101.7.2-build.368.jar": "28867299e7a9f02cfd74e34745fdbbb073fe4887fddbc98fd6c1ed2e87b01482",
+    "kubejs_tfc-1.21.1-2.0.2.jar": "32f3827910385396ff1031b9311f6518effd2203d9ceb10b93003174b013d427",
+    "tfcr-fixes-1.7.7.jar": "2c1b940811dc689e3d38c5a8b6cf7fd44dadcc302784f831a2a2c3d731fa13cd",
+    "tfctrough-1.4.jar": "5a3f4ff2b8250fe663e0c5fbe1ef90a63ccc87ee42d455291fd32fe907f1c4e7"
+  },
+  "layers": {
+    "datapacks": {
+      "count": 0,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    "global_packs": {
+      "count": 0,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    "kubejs/data": {
+      "count": 743,
+      "sha256": "42c864fdc54b5114c2d16e08fde09145040735c72d1d47731f308764876a1b0e"
+    },
+    "kubejs/server_scripts": {
+      "count": 89,
+      "sha256": "e490b2adc490aa0d207b8e29f25d970804f4bac0f1df3c8b530518be2e48fc41"
+    },
+    "kubejs/startup_scripts": {
+      "count": 9,
+      "sha256": "e10d8119933babd83e8ffcb026c30dec9d914c84167ceef83f3b576c09011196"
+    },
+    "resourcepacks": {
+      "count": 1,
+      "sha256": "26665972fe881a864fadccf9cc6e665716be340c297d3b6484a2686888ee2936"
+    },
+    "world/datapacks": {
+      "count": 0,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
+  },
+  "loader": "neoforge-21.1.251",
+  "mc": "1.21.1",
+  "mods": {
+    "count": 254,
+    "sha256": "670d84b2b28581d3091a88bfeeb4ab4e96aa4b4564f099bd94b209d2365b3cf2"
+  },
+  "resourceProviders": {
+    "data/c/tags/fluid/milks.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/c/tags/item/bowls.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/c/tags/item/foods/vegetable.json": [
+      "Beneath-NeoForge-1.21.1-2.0.4.jar",
+      "FarmersDelight-1.21.1-1.3.2.jar",
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/c/tags/item/tools/knife.json": [
+      "FarmersDelight-1.21.1-1.3.2.jar",
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/firmalife/recipe/barrel_instant_fluid/milk_vinegar.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/recipe/barrel_sealed/cheesecloth.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/recipe/barrel_sealed/curdled_milk.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/recipe/barrel_sealed/food/milk_curd.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/recipe/barrel_sealed/gouda_wheel.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/recipe/crafting/cheesecloth.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/recipe/crafting/climate_station.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+      "firmalifehardcore-neoforge-0.3.4-beta.jar"
+    ],
+    "data/firmalife/tags/entity_type/drops_more_rennet.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/tags/entity_type/drops_rennet.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/tags/fluid/milks.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/firmalife/tfc/food/milk_curd.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+    ],
+    "data/tfc/loot_table/blocks/crop/cabbage.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/loot_table/blocks/crop/carrot.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/loot_table/blocks/wild_crop/cabbage.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/loot_table/blocks/wild_crop/carrot.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/recipe/barrel/curdled_milk.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/recipe/barrel/food/cheese.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/recipe/barrel/milk_vinegar.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/recipe/pot/soup_3.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/recipe/pot/soup_4.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/recipe/pot/soup_5.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tags/fluid/hydrating.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tags/fluid/ingredients.json": [
+      "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+      "afc-2.1.3-1.21.1.jar",
+      "kaleidoscopetfctavern-1.0.0-neoforge+mc1.21.1.jar"
+    ],
+    "data/tfc/tags/fluid/usable_in_wooden_bucket.json": [
+      "TFC-IE-Crossover-NeoForge-1.21.1-2.1.3.jar",
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+      "kaleidoscopetfctavern-1.0.0-neoforge+mc1.21.1.jar",
+      "rnr-1.0.4-1.21.1.jar"
+    ],
+    "data/tfc/tags/item/cow_food.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tags/item/high_quality_cloth.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tags/item/soup_bowls.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tags/item/usable_in_soup.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tfc/climate_range/crop/cabbage.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tfc/climate_range/crop/carrot.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tfc/food/cabbage.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tfc/food/carrot.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ],
+    "data/tfc/tfc/food/soup.json": [
+      "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+    ]
+  },
+  "snapshot": "20261116-131400-c7ed"
+}

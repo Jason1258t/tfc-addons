@@ -1,0 +1,28 @@
+[28Dec2026 00:45:28.305] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar"
+[28Dec2026 00:45:28.347] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "easy_npc-neoforge-1.21.1-7.20.0.jar"
+[28Dec2026 00:45:28.349] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar"
+[28Dec2026 00:45:28.382] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "Firmalife-NeoForge-1.21.1-3.0.14.jar"
+[28Dec2026 00:45:28.383] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "firmalifehardcore-neoforge-0.3.4-beta.jar"
+[28Dec2026 00:45:28.384] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "foodprobe.jar"
+[28Dec2026 00:45:28.386] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "frontier-0.1.0-beta.1.jar"
+[28Dec2026 00:45:28.459] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "kubejs-create-neoforge-2101.3.1-build.18.jar"
+[28Dec2026 00:45:28.462] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "kubejs-neoforge-2101.7.2-build.368.jar"
+[28Dec2026 00:45:28.463] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "kubejs_tfc-1.21.1-2.0.2.jar"
+[28Dec2026 00:45:28.586] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar"
+[28Dec2026 00:45:28.591] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "TFC-Real-World-NeoForge-1.21.1-4.1.4.jar"
+[28Dec2026 00:45:28.606] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "tfcr-fixes-1.7.7.jar"
+[28Dec2026 00:46:24.089] [main/WARN] [net.minecraft.world.item.crafting.RecipeManager/]: Skipping recipe tfc:barrel/food/cheese, not a json object
+[28Dec2026 00:46:24.928] [main/WARN] [net.minecraft.world.item.crafting.RecipeManager/]: Skipping recipe firmalife:crafting/climate_station, not a json object
+[28Dec2026 00:46:26.604] [main/WARN] [net.minecraft.world.item.crafting.RecipeManager/]: Skipping recipe tfc:barrel/milk_vinegar, not a json object
+[28Dec2026 00:46:27.025] [main/WARN] [net.minecraft.world.item.crafting.RecipeManager/]: Skipping recipe tfc:barrel/curdled_milk, not a json object
+[28Dec2026 00:46:32.346] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 21510 recipes
+[28Dec2026 00:46:32.347] [main/INFO] [KubeJS Server/]: Added 1906 recipes, removed 1453 recipes, modified 166 recipes, with 0 failed recipes taking 9.939 s in total
+[28Dec2026 00:46:34.398] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting Minecraft server on 127.0.0.1:0
+[28Dec2026 00:46:39.714] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Done (5.200s)! For help, type "help"
+[28Dec2026 00:46:42.085] [Server thread/INFO] [tfc_aeronautics/]: Removed 3 recipes ([create:crafting/materials/andesite_alloy, create:crafting/materials/andesite_alloy_from_zinc, create:crafting/kinetics/shaft, create:crafting/kinetics/mechanical_press]); kept 21507
+[28Dec2026 00:46:42.363] [Server thread/INFO] [FirmaLife HardCore/]: [CellarTracker] Discovered new space at 7, 90, 10 interior=26 cellarReceivers=1 greenhouseReceivers=0
+[28Dec2026 00:48:05.339] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+[28Dec2026 00:48:05.769] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved
+RecipeManager parse errors: 22
+[00:46:32] [ERROR] ! KubeJSContext.java#84: Error in 'RecipeViewerEvents.removeEntries': java.lang.RuntimeException: Attempted to load class net/minecraft/client/renderer/blockentity/BlockEntityRenderer for invalid dist
+[00:46:32] [ERROR] ! KubeJSContext.java#84: Error in 'RecipeViewerEvents.removeEntries': java.lang.RuntimeException: Attempted to load class net/minecraft/client/renderer/blockentity/BlockEntityRenderer for invalid dist
