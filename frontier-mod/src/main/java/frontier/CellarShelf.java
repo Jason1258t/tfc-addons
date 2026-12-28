@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -35,9 +36,16 @@ public final class CellarShelf {
     private record Witness(WeakReference<ServerPlayer> actor,UUID town,WeakReference<ItemStack> item,CompoundTag content) {}
     private CellarShelf() {}
 
-    static boolean isShelf(BlockEntity be) {
+    private static boolean isShelf(BlockEntity be) {
         return be!=null && !be.isRemoved() && be.getClass().getName()
                 .equals("com.eerussianguy.firmalife.common.blockentities.FoodShelfBlockEntity");
+    }
+
+    static BlockEntity at(ServerLevel level,BlockPos pos) {
+        if (!level.hasChunkAt(pos) || !level.getBlockState(pos).getBlock().getClass().getName()
+                .equals("com.eerussianguy.firmalife.common.blocks.FoodShelfBlock")) return null;
+        var be=level.getBlockEntity(pos);
+        return isShelf(be)?be:null;
     }
 
     private static ItemStack slot(BlockEntity shelf) throws ReflectiveOperationException {
@@ -70,9 +78,9 @@ public final class CellarShelf {
     /** Observers never cancel interaction, consume a stack or write persistent shelf data. */
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void before(PlayerInteractEvent.RightClickBlock event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !level.hasChunkAt(event.getPos())) return;
-        var shelf=level.getBlockEntity(event.getPos());
-        if (!isShelf(shelf)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var shelf=at(level,event.getPos());
+        if (shelf==null) return;
         known.remove(shelf);
         pending.remove(shelf);
         if (!(event.getEntity() instanceof ServerPlayer actor) || !actor.isAlive() || actor.isSpectator()

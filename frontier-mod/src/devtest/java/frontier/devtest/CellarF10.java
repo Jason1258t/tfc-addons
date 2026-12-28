@@ -163,6 +163,12 @@ public final class CellarF10 {
                 "entrance test");
         try { deny(owner,ROOM,"двор II"); }
         finally { level.setBlock(obstruction,Blocks.AIR.defaultBlockState(),FLAGS); }
+        // Change an interior cell in the same tick, before the tracker can refresh its cached geometry.
+        var changed=ROOM.east();
+        require(level.isEmptyBlock(changed) && level.setBlock(changed,Blocks.STONE.defaultBlockState(),FLAGS),
+                "room test");
+        try { deny(owner,ROOM,"Контур погреба"); }
+        finally { level.setBlock(changed,Blocks.AIR.defaultBlockState(),FLAGS); }
         require(probe.shelfItem(shelf).isEmpty(),"empty shelf changed");
         interact(owner,item("tfc:food/carrot"));
         require(owner.getMainHandItem().isEmpty() && probe.shelfItem(shelf).getCount()==1,"deposit");
@@ -193,7 +199,7 @@ public final class CellarF10 {
         var unchanged=raw(level,other);
         require(hidden(owner).equals(unknown) && Arrays.equals(unchanged,raw(level,other)),"foreign stock leaked or changed");
         result="PASS readiness=fixture owner=visible guest=denied foreign=hidden otherSession=hidden "
-                +"outsideWall=denied damagedYard=denied raw=unchanged expires="+sample.expires();
+                +"outsideWall=denied staleRoom=denied damagedYard=denied raw=unchanged expires="+sample.expires();
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
