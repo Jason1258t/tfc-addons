@@ -27,6 +27,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     private int x,y,tab,staff,use,facing;
     private CompoundTag view=new CompoundTag(), seen, selection=new CompoundTag(), quote;
     private BlockPos center,a,b;
+    private record FieldOrigin(BlockPos center,BlockPos a,BlockPos b) {}
+    private FieldOrigin fieldOrigin;
     private boolean waiting, gallery, returningFromDevice;
     private int timer;
     private Action confirm;
@@ -75,6 +77,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 && selection.getCompound("Device").contains("Pos",Tag.TAG_LONG);
     }
     private void resetSelection(){
+        fieldOrigin=null;
         selection=new CompoundTag();quote=null;confirm=null;message="";failed=false;
     }
     private int gx(){return x+8;}
@@ -87,6 +90,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (gallery) return super.mouseClicked(mx,my,key);
         BlockPos p=pos(mx,my);
         if (!waiting && p!=null && key<=1) {
+            fieldOrigin=null;
             if (key==1) b=p; else a=p;
             confirm=null;quote=null;message="";failed=false;
             if (!selection.hasUUID("Finding") || tab!=1) selection=new CompoundTag();
@@ -111,6 +115,19 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 || card.getLong("Signature")==0 || card.getBoolean("Signed") && !card.getBoolean("Ready")) return;
         request(card.getBoolean("Signed")?ACCEPT_CANOPY:PERMIT_CANOPY);
     }
+    void showFieldOutlet(BlockPos outlet) {
+        var origin=new FieldOrigin(center,a,b);
+        seen=menu.landPage();
+        resetSelection();
+        fieldOrigin=origin;
+        center=a=b=outlet;
+        request(READ);
+        minecraft.setScreen(this);
+    }
+    private void returnToField() {
+        center=fieldOrigin.center();a=fieldOrigin.a();b=fieldOrigin.b();
+        resumeInspection();
+    }
     void resumeSupply() {resumeInspection();}
     void resumeInspection() {
         seen=menu.landPage();
@@ -119,6 +136,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     }
     private void request(Action action) {
         if (waiting) return;
+        if (action!=READ) fieldOrigin=null;
         if (action==READ && (selection.contains("Supply") || selection.contains("FieldCare"))) resetSelection();
         if (action==READ && tab==3 && selection.contains("Warehouse")) resetSelection();
         UUID id=NONE;
@@ -193,7 +211,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (!failed) {
             view=result;
             if (a==null) {a=BlockPos.of(view.getLong("ProposedA")); b=BlockPos.of(view.getLong("ProposedB"));}
-            if (result.getString("Action").equals("INSPECT")) {
+            if (fieldOrigin!=null && READ.name().equals(result.getString("Action"))) {
+                var cells=view.getByteArray("Cells");
+                // Only an active water parcel inside this settlement is marked as a water inlet.
+                failed=view.getLong("Center")!=center.asLong() || cells.length!=SIDE*SIDE
+                        || cells[R*SIDE+R]!=10+frontier.Territory.Kind.WATER.ordinal();
+                message=(failed?tr("field_changed"):tr("field_mapped",center.toShortString())).getString();
+            } else if (result.getString("Action").equals("INSPECT")) {
                 selection=result;tab=1;
                 if (selection.hasUUID("Finding")) {
                     a=BlockPos.of(selection.getLong("First"));b=BlockPos.of(selection.getLong("Last"));
@@ -221,6 +245,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         buttons();
     }
     private void move(int dx,int dy,int dz){
+        fieldOrigin=null;
         center=center.offset(dx,dy,dz);
         request(READ);
     }
@@ -292,7 +317,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 if (confirm!=null) {confirm=null;message="";}
                 minecraft.setScreen(new DeviceScreen(this,selection.getCompound("Device")));
             });
-            if (selection.hasUUID("Finding")) {
+            if (fieldOrigin!=null) btn(164,115,139,tr("field_return"),this::returnToField);
+            else if (selection.hasUUID("Finding")) {
                 btn(164,115,139,tr("use"+use),()->{
                     use=(use+1)%LandSurvey.Use.values().length;
                     confirm=null;message="";failed=false;buttons();
