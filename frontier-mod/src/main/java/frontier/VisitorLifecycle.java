@@ -359,6 +359,8 @@ public final class VisitorLifecycle {
             abortFresh(level, core, registry, recovery, id, null);
             return false;
         }
+        // An optional visit to the shop window. Leave general roaming intact if the terrain is unsuitable.
+        if (core.isActivePost()) EasyNpcBridge.walkPost(id, level, core.postLayout().customer(), 160);
         resetGuestIdle(level, core.getBlockPos(), id.npc());
         return true;
     }

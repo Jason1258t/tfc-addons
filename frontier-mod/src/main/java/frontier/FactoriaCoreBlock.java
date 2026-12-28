@@ -85,7 +85,7 @@ public class FactoriaCoreBlock extends BaseEntityBlock {
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from,
             boolean moving) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core) core.refresh();
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core) core.neighborUpdate();
     }
 
     @Override
@@ -106,9 +106,7 @@ public class FactoriaCoreBlock extends BaseEntityBlock {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core)) return InteractionResult.FAIL;
         if (player.isShiftKeyDown()) {
-            boolean formed = core.refresh();
-            player.displayClientMessage(Component.translatable(formed ? "frontier.factoria.formed" : "frontier.factoria.unformed"),
-                    true);
+            player.displayClientMessage(core.inspectMessage(), true);
             return InteractionResult.SUCCESS;
         }
         if (!core.canManage(player)) {

@@ -55,6 +55,19 @@ public final class PlannerService {
         return InteractionResult.SUCCESS;
     }
 
+    /** Sneak-use in the air after binding. Revalidate the server session and the building. */
+    static void invite(ServerLevel level, net.minecraft.server.level.ServerPlayer player) {
+        Session session=SESSIONS.get(player.getUUID());
+        if (session==null || !session.dimension().equals(level.dimension()) || !level.hasChunkAt(session.corePos())
+                || !(level.getBlockEntity(session.corePos()) instanceof FactoriaCoreBlockEntity core)) {
+            message(player,"frontier.planner.no_core");
+            return;
+        }
+        if (!core.canManage(player)) { message(player,"frontier.planner.denied"); return; }
+        if (!core.isActivePost()) { message(player,"frontier.planner.unformed"); return; }
+        VisitorLifecycle.manualTrader(player,level,core);
+    }
+
     private static void bindCore(ServerLevel level, Player player, BlockPos corePos) {
         if (!(level.getBlockEntity(corePos) instanceof FactoriaCoreBlockEntity core)) {
             message(player, "frontier.planner.core_lost");
@@ -103,6 +116,10 @@ public final class PlannerService {
             return;
         }
         BlockPos corePos = session.corePos();
+        if (!level.hasChunkAt(corePos)) {
+            reject(player, ZoneError.UNLOADED);
+            return;
+        }
         BlockState coreState = level.getBlockState(corePos);
         if (!(coreState.getBlock() instanceof FactoriaCoreBlock)
                 || !(level.getBlockEntity(corePos) instanceof FactoriaCoreBlockEntity core)) {
@@ -137,6 +154,7 @@ public final class PlannerService {
             core.setMarketZone(zone);
             SESSIONS.put(player.getUUID(), new Session(session.dimension(), session.corePos(), null));
             player.displayClientMessage(Component.translatable("frontier.planner.saved", zone.width(), zone.depth()), true);
+            if (core.isActivePost()) player.displayClientMessage(Component.translatable("frontier.post.invite"),false);
             showSavedZone(level, zone);
         } catch (ZoneRejectedException rejected) {
             reject(player, rejected.error());

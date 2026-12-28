@@ -53,6 +53,23 @@
     }
   },
   "chains": {
+    "frontier-d1-post": {
+      "note": "B I in II/III, keep, repair, local start, tier-zero sale and restart",
+      "steps": [
+        {
+          "name": "seed", "kind": "server", "levelType": "tfc:overworld",
+          "cmd": ["frontiertest build","frontierd1 seed","sleep 8","frontierd1 settle"],
+          "expect": ["FRONTIER FIRST STEPS PASS","FRONTIER D1 seed PASS","FRONTIER D1 settle PASS","turnover=1 uses=1"],
+          "failOn": ["ASSERTFAIL"], "save": true, "timeout": 1800
+        },
+        {
+          "name": "restart", "kind": "server", "world": "seed",
+          "cmd": ["sleep 12","frontierd1 restart"],
+          "expect": ["FRONTIER D1 restart PASS","turnover=1 uses=1"],
+          "failOn": ["ASSERTFAIL"], "save": true, "timeout": 1800
+        }
+      ]
+    },
     "frontier-first-steps": {
       "note": "Фактория: реальные крафты и установка владельцем → сохранение → новый сервер → клиент и синхронизация",
       "steps": [

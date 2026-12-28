@@ -76,9 +76,7 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
         }
         switch (action) {
             case ACTION_REFRESH -> {
-                boolean formed = core.refresh();
-                serverPlayer.displayClientMessage(
-                        Component.translatable(formed ? "frontier.factoria.formed" : "frontier.factoria.unformed"), true);
+                serverPlayer.displayClientMessage(core.inspectMessage(), true);
                 return true;
             }
             case ACTION_CLEAR_ZONE -> {

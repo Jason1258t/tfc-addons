@@ -9,6 +9,8 @@ export PATH="$JAVA_HOME/bin:$PATH"
 export TFC_PLATFORM_JAR="$A/build/moddev/artifacts/neoforge-21.1.251.jar"
 case "${1:-}" in
   routes|post)
+    kind=scene
+    if [[ $1 == post ]]; then kind=chain; fi
     J="$T/.cache/mcp/candidates"
     O="$A/build/d1-overlay"
     mkdir -p "$O/mods"
@@ -17,7 +19,7 @@ case "${1:-}" in
     shasum -a 256 build/libs/*.jar "$O"/mods/*.jar
     cd "$T"
     node scripts/mcp-call.mjs tfc-pack addon_stand \
-      "{\"addon\":\"$A\",\"scene\":\"frontier-d1-$1\",\"overlay\":\"$O\",\"build\":false}" --timeout 420
+      "{\"addon\":\"$A\",\"$kind\":\"frontier-d1-$1\",\"overlay\":\"$O\",\"build\":false}" --timeout 420
     ;;
   judge)
     [[ "$2" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}$ ]]
