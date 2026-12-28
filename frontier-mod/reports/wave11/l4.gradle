@@ -1,0 +1,25 @@
+allprojects {
+    afterEvaluate {
+        def cache = new File(System.getProperty('user.home'), '.cache/tfc-plans/addon-stand/frontier-l4-20261228-184519-34223f1c')
+        def game = new File(cache,'frontier-0.1.0-beta.1-a508d893.jar')
+        def fixture = new File(cache,'frontier-0.1.0-beta.1-devtest-83524637.jar')
+        def outDir = layout.buildDirectory.dir('wave11/l4')
+        tasks.register('compileLoadProbe', JavaCompile) {
+            source(project.file('src/devtest/java/frontier/devtest/FreightL4Test.java'))
+            classpath = files(game,fixture,configurations.devtestCompileClasspath)
+            destinationDirectory = layout.buildDirectory.dir('wave11/isolated')
+        }
+        tasks.register('loadProbe', Jar) {
+            dependsOn tasks.named('compileLoadProbe')
+            destinationDirectory = outDir
+            archiveFileName = 'frontier-0.1.0-beta.1-devtest.jar'
+            preserveFileTimestamps = false
+            reproducibleFileOrder = true
+            from(zipTree(fixture)) {
+                exclude 'frontier/devtest/FreightL4Test.class', 'META-INF/MANIFEST.MF'
+            }
+            manifest { from { zipTree(fixture).matching { include 'META-INF/MANIFEST.MF' }.singleFile } }
+            from layout.buildDirectory.dir('wave11/isolated')
+        }
+    }
+}

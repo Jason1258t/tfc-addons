@@ -182,20 +182,26 @@ public final class FreightL4Test {
         }
     }
 
+    private static int stonePerSlot;
     private static void decision() {
+        var blocked=chest(back()?WORK:TARGET);
+        require(blocked.isEmpty(),"destination not initially empty");
+        var stone=new ItemStack(Items.STONE);
+        stonePerSlot=Math.min(blocked.getMaxStackSize(),stone.getMaxStackSize());
+        int slots=back()?1:blocked.getContainerSize();
         if (back()) {
             require(CourierJob.cancel(owner,ORDER).phase()==RETURNING
                     && CourierJob.cancel(owner,ORDER).phase()==RETURNING,"cancel twice");
-            chest(WORK).setItem(0,new ItemStack(Items.STONE,64));
         } else {
             wall(false);
-            for (int slot=0;slot<27;slot++) chest(TARGET).setItem(slot,new ItemStack(Items.STONE,64));
         }
+        for (int slot=0;slot<slots;slot++) blocked.setItem(slot,stone.copyWithCount(stonePerSlot));
+        require(stonePerSlot>0 && blocked.countItem(Items.STONE)==slots*stonePerSlot,"fixture failed to fill slots");
         noLunch();
         replay(back()?RETURNING:CARRYING);
         since=clock;
         stage="occupied";
-        trace("wall="+back()+" blockedSlot="+(back()?"source":"target")+" K3=blocked");
+        trace("wall="+back()+" blockedSlot="+(back()?"source":"target")+" K3=blocked slots="+slots+" count="+stonePerSlot);
     }
 
     private static void finish(CourierJob.View job) {
@@ -284,7 +290,11 @@ public final class FreightL4Test {
                         && distance()>3 && distance()<6,"occupied "+job);
                 if (clock-since<20) return;
                 var blocked=chest(back()?WORK:TARGET);
-                require(blocked.countItem(Items.STONE)==(back()?64:27*64),"occupied slot was overwritten");
+                for (int i=0;i<blocked.getContainerSize();i++) {
+                    var stack=blocked.getItem(i);
+                    require(back() && i>0 ? stack.isEmpty() : stack.is(Items.STONE) && stack.getCount()==stonePerSlot,
+                            "occupied slot was overwritten "+i+" "+stack);
+                }
                 blocked.clearContent();
                 moving=pulling=walking=0;
                 stage="travel";
