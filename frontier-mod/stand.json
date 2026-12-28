@@ -56,6 +56,13 @@
     }
   },
   "chains": {
+    "frontier-t9": {
+      "steps": [
+        {"name":"hands","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-t9-test start","sleep 15","frontier-t9-test report"],
+         "expect":["FRONTIER T9 PASS blocked=7","multi=both hands=both"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-k10": {
       "steps": [
         {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,

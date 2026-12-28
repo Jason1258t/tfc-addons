@@ -1,0 +1,69 @@
+package frontier;
+
+import frontier.DiningRoom.Counter;
+import frontier.LunchLedger.Phase;
+import frontier.ResidentDining.Need;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+
+public final class DiningChecks {
+    private static final UUID OWNER=id(1),TOWN=id(2),COOK=id(3),JOB=id(4),SEAL=id(5);
+    private static final BlockPos STORE=new BlockPos(25,70,7),POT=STORE.north(4);
+    private static int checked;
+    private static UUID id(int n) {return new UUID(14,n);}
+    private static void test(boolean ok) {
+        if (!ok) throw new AssertionError("Dining test "+checked);
+        checked++;
+    }
+    private static void refuse(Runnable op) {
+        try { op.run(); } catch (IllegalStateException|IllegalArgumentException denied) {checked++;return;}
+        throw new AssertionError("Unexpected change at "+checked);
+    }
+    public static void main(String[] args) {
+        var c=new Counter(TOWN,OWNER,COOK,JOB,POT,STORE,SEAL);
+        var rooms=new DiningRoom();
+        var original=rooms.save(new CompoundTag(),null);
+        rooms.start(c,0);
+        var saved=rooms.save(new CompoundTag(),null);
+        test(saved.getLong("Revision")==1);
+        test(!saved.equals(original));
+        refuse(()->rooms.start(c,0));
+        refuse(()->rooms.start(new Counter(TOWN,OWNER,COOK,JOB,POT,STORE.east(),id(6)),1));
+        refuse(()->rooms.start(new Counter(TOWN,OWNER,id(8),id(7),POT.east(),STORE,id(6)),1));
+        refuse(()->rooms.stop(TOWN,id(42),COOK,STORE,1));
+        refuse(()->rooms.stop(TOWN,OWNER,COOK,STORE,0));
+        test(saved.equals(rooms.save(new CompoundTag(),null)));
+        var loaded=DiningRoom.load(saved.copy());
+        test(!loaded.quarantined() && loaded.save(new CompoundTag(),null).equals(saved));
+        loaded.stop(TOWN,OWNER,COOK,STORE,1);
+        refuse(()->loaded.start(c,0));
+        refuse(()->loaded.stop(TOWN,OWNER,COOK,STORE,1));
+        test(loaded.save(new CompoundTag(),null).getList("Counters",Tag.TAG_COMPOUND).isEmpty());
+        var broken=saved.copy();
+        broken.getList("Counters",Tag.TAG_COMPOUND).add(c.write());
+        var bad=DiningRoom.load(broken);
+        test(bad.quarantined() && bad.save(new CompoundTag(),null).equals(broken));
+        refuse(()->bad.start(c,1));
+        var empty=LunchLedger.EMPTY;
+        test(ResidentDining.need(empty,1,5)==Need.SHORT);
+        test(ResidentDining.need(empty,1,6)==Need.HUNGRY);
+        var walk=empty.begin(id(11),id(12),24001,6,12,true);
+        test(ResidentDining.need(walk,1,12)==Need.ORDERED && walk.spent()==0);
+        test(ResidentDining.need(walk.cancel(),1,12)==Need.HUNGRY);
+        var pay=walk.defer(48002).advance(Phase.PAYING,new CompoundTag());
+        test(ResidentDining.need(pay,2,6)==Need.ORDERED && pay.spent()==6);
+        var dish=new CompoundTag();
+        dish.putInt("Fixture",1);
+        var eaten=pay.advance(Phase.PAID,dish).advance(Phase.EATING,new CompoundTag())
+                .advance(Phase.EATEN,new CompoundTag());
+        test(ResidentDining.need(eaten,2,6)==Need.ORDERED);
+        var done=LunchLedger.read(eaten.advance(Phase.DONE,new CompoundTag()).write());
+        test(ResidentDining.need(done,2,6)==Need.FED);
+        test(ResidentDining.need(done,1,12)==Need.FED);
+        test(ResidentDining.need(done,3,6)==Need.HUNGRY);
+        test(ResidentDining.need(done,3,5)==Need.SHORT);
+        System.out.println("FRONTIER DINING PASS checks="+checked+" stale=blocked paid=6 nextDay=hungry reload=fed");
+    }
+}

@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('wave14/classes')
+        tasks.register('compileDiningChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/wave14/DiningChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('diningChecks', JavaExec) {
+            dependsOn tasks.named('compileDiningChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.DiningChecks'
+        }
+    }
+}
