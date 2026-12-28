@@ -47,7 +47,25 @@ final class LandLedger {
             out.putLong("Shop",post.anchor().asLong());
             out.putLong("ShopEnd",post.at(6,0,6).asLong());
             out.putLong("YardEnd",post.at(14,0,14).asLong());
+            // An inspection picks a real trace, even if the player clicked the added part of a building.
+            // A later READ uses this point only to revalidate the selection while panning or changing Y.
+            LandSurvey.Finding focus=null;
+            if (working && (q.action()==Action.INSPECT && out.hasUUID("Finding")
+                    || q.action()==Action.READ && !NONE.equals(q.id()))) {
+                var f=survey.at(q.first());
+                if (f!=null && f.town().equals(town) && (q.action()==Action.INSPECT
+                        || f.id().equals(q.id()) && f.version()==q.revision() && f.traces().contains(q.first()))) {
+                    focus=f;
+                    var anchor=f.traces().contains(q.first()) ? q.first() : f.traces().stream().min(
+                            java.util.Comparator.comparingInt((BlockPos p)->p.distManhattan(q.first()))
+                                    .thenComparingLong(BlockPos::asLong)).orElseThrow();
+                    out.putLong("Anchor",anchor.asLong());
+                    out.putUUID("Focus",f.id());
+                    out.putLong("FocusVersion",f.version());
+                }
+            }
             var cells=new byte[SIDE*SIDE];
+            var outline=focus==null?null:new byte[cells.length];
             for (int i=0;i<cells.length;i++) {
                 var p=q.center().offset(i%SIDE-R,0,i/SIDE-R);
                 boolean owned=land.inside(town,p);
@@ -55,6 +73,8 @@ final class LandLedger {
                 if (owned) {
                     var parcel=land.at(p);
                     var finding=survey.at(p);
+                    if (focus!=null && finding==focus)
+                        outline[i]=(byte)(focus.traces().contains(p)?2:1);
                     if (parcel!=null) color=switch (parcel.state()) {
                         case RESERVED -> 3;
                         case CLEARING -> 4;
@@ -69,6 +89,7 @@ final class LandLedger {
                 cells[i]=(byte)color;
             }
             out.putByteArray("Cells",cells);
+            if (outline!=null) out.putByteArray("Outline",outline);
             var people=new ListTag();
             if (working) for (var r:c.town().residents()) {
                 var v=c.town().vacancy(r.vacancy());
