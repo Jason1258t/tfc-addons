@@ -16,6 +16,9 @@ import org.slf4j.LoggerFactory;
 final class SettlementJournal {
     static final String ROSTER="frontier_settlement_roster", PAYROLL="frontier_settlement_payroll";
     private static final int LIMIT=32 << 20;
+    private static final long HEAP_LIMIT=128L << 20;
+    private static final String FULL="Недостаточно места в ведомости для обеда. Деньги не списаны";
+    private long committedBytes, committedHeap;
     private final Path path;
     private final String dimension;
     SettlementRoster roster;
@@ -41,7 +44,12 @@ final class SettlementJournal {
         try {
             roster.mutable();
             book.mutable();
-            if (!Files.notExists(path,LinkOption.NOFOLLOW_LINKS)) restore(read(path));
+            if (!Files.notExists(path,LinkOption.NOFOLLOW_LINKS)) {
+                var root=read(path);
+                restore(root);
+                committedBytes=Files.size(path);
+                committedHeap=root.sizeInBytes();
+            }
             else if (roster.generation!=0 || book.generation!=0)
                 throw new IOException("missing settlement journal");
             else for (long core:book.cores()) if (roster.town(core)==null)
@@ -163,6 +171,36 @@ final class SettlementJournal {
         }
     }
 
+    // Fail before begin() or the .sale fence. Existing tickets may draw on the
+    // reserve for one real serving. PAYING itself has no cargo and cannot grow it.
+    void requireMealBooking() {
+        requireMealSpace(1L<<20,8L<<20);
+    }
+
+    void requireMealPayment(CompoundTag tray) {
+        try {
+            // Expected contains the complete serving. Reserve the entire tray,
+            // plus room for the bill component, phase changes and outstanding work.
+            var out=new DataOutputStream(OutputStream.nullOutputStream());
+            NbtIo.write(tray,out);
+            requireMealSpace((64L<<10)+out.size(),(512L<<10)+tray.sizeInBytes());
+        } catch (IOException bad) {
+            throw new IllegalStateException("Не удалось проверить размер порции",bad);
+        }
+    }
+
+    private void requireMealSpace(long bytes,long heap) {
+        roster.mutable();
+        book.mutable();
+        if (batching || dirty) throw new IllegalStateException("Дождитесь записи ведомости");
+        requireSpace(committedBytes,committedHeap,bytes,heap);
+    }
+
+    static void requireSpace(long stored,long allocated,long bytes,long heap) {
+        if (stored<0 || allocated<0 || bytes<0 || heap<0 || stored>LIMIT-bytes || allocated>HEAP_LIMIT-heap)
+            throw new IllegalStateException(FULL);
+    }
+
     private void checkpoint() {
         try {
             long generation=Math.incrementExact(roster.generation);
@@ -176,7 +214,8 @@ final class SettlementJournal {
             ListTag evidence=new ListTag();
             for (var proof:proofs.values()) evidence.add(proof.save());
             root.put("Evidence",evidence);
-            write(path,root);
+            committedBytes=write(path,root);
+            committedHeap=root.sizeInBytes();
             roster.setDirty();
             book.setDirty();
             dirty=false;
@@ -197,13 +236,13 @@ final class SettlementJournal {
             if (bytes.length!=size-4 || in.read()!=-1 || checksum!=(int)crc.getValue())
                 throw new IOException("journal checksum");
             var payload=new DataInputStream(new ByteArrayInputStream(bytes));
-            var tag=NbtIo.read(payload,NbtAccounter.create(128L << 20));
+            var tag=NbtIo.read(payload,NbtAccounter.create(HEAP_LIMIT));
             if (payload.read()!=-1) throw new IOException("journal trailing data");
             return tag;
         }
     }
 
-    private static void write(Path path,CompoundTag root) throws IOException {
+    private static long write(Path path,CompoundTag root) throws IOException {
         var buffer=new ByteArrayOutputStream();
         NbtIo.write(root,new DataOutputStream(buffer));
         if (buffer.size()>LIMIT-4) throw new IOException("journal full");
@@ -229,5 +268,6 @@ final class SettlementJournal {
         } finally {
             Files.deleteIfExists(tmp);
         }
+        return bytes.length+4L;
     }
 }

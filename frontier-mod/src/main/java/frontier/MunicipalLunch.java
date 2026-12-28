@@ -63,6 +63,7 @@ public final class MunicipalLunch {
         guest.approach(owner,counter);
         var menu=counter.till().inspect(item->KitchenReadiness.detached(level,item));
         if (menu.available()<1) throw new IllegalArgumentException("Нет свежей порции");
+        SettlementJournal.get(level).requireMealBooking();
         guest.replace(book.begin(receipt,meal,window,menu.price(),guest.balance()));
         return new View(worker,meal,receipt,Phase.WALKING.name(),guest.view());
     }

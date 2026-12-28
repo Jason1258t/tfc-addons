@@ -17,7 +17,8 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
     record Receipt(UUID id, UUID meal, long window, int price, boolean reserved) {
         Receipt(UUID id,UUID meal,long window,int price) { this(id,meal,window,price,false); }
     }
-    static final int LIMIT=256;
+    static final int LIMIT=1024;
+    static final String FULL="У работника заполнен журнал обедов ("+LIMIT+" чека)";
     static final LunchLedger EMPTY=new LunchLedger(List.of(),Phase.DONE,new CompoundTag());
 
     LunchLedger {
@@ -50,7 +51,7 @@ record LunchLedger(List<Receipt> receipts, Phase phase, CompoundTag cargo) {
 
     LunchLedger begin(UUID id,UUID meal,long window,int price,long available,boolean reserved) {
         if (pending()) throw new IllegalArgumentException("У работника уже есть заказ");
-        if (receipts.size()>=LIMIT) throw new IllegalStateException("Журнал заказов заполнен");
+        if (receipts.size()>=LIMIT) throw new IllegalStateException(FULL);
         if (available<price) throw new IllegalArgumentException("Не хватает заработка на обед");
         if (!receipts.isEmpty() && receipts.getLast().window()>=window)
             throw new IllegalArgumentException("Работник уже обедал в этот перерыв");
