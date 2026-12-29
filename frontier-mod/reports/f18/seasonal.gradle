@@ -1,0 +1,62 @@
+allprojects {
+    afterEvaluate {
+        def runtime = sourceSets.main.runtimeClasspath
+        def tfc = project.file(project.findProperty('tfcJar') ?: System.getProperty('user.home') +
+                '/.cache/tfc-plans/pack/mods/TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar')
+        tasks.register('seasonalChecks') {
+            dependsOn tasks.named('classes')
+            doLast {
+                def paths = runtime.files.collect { it.toURI().toURL() }
+                def jar = tfc.toURI().toURL()
+                def parent = ClassLoader.getPlatformClassLoader()
+                new URLClassLoader(paths as URL[], parent).withCloseable { isolated ->
+                    def now = isolated.loadClass('frontier.HarvestSeason').getDeclaredMethod('now')
+                    now.accessible = true
+                    assert now.invoke(null) == -1L
+                }
+                assert tfc.isFile()
+                new URLClassLoader((paths + jar) as URL[], parent).withCloseable { loader ->
+                    def api = loader.loadClass('frontier.HarvestSeason')
+                    def boundary = api.getDeclaredMethod('boundary', Object, Boolean.TYPE)
+                    boundary.accessible = true
+                    def solar = loader.loadClass('net.dries007.tfc.client.overworld.SolarCalculator')
+                    solar.getMethod('getInNorthernHemisphere', loader.loadClass('net.minecraft.core.BlockPos'),
+                            loader.loadClass('net.minecraft.world.level.Level'))
+                    def hemi = solar.getMethod('getInNorthernHemisphere', Integer.TYPE, Float.TYPE)
+                    assert hemi.invoke(null,0,20000f)
+                    assert !hemi.invoke(null,20000,20000f)
+                    assert hemi.invoke(null,20000,0f)
+                    // Instantiate TFC's calendar codec payload. Player ticks deliberately differ from calendar ticks.
+                    def calendar = loader.loadClass('net.dries007.tfc.util.calendar.Calendar')
+                    def constructor = calendar.getDeclaredConstructor(Integer.TYPE,Long.TYPE,Long.TYPE,
+                            Float.TYPE,Float.TYPE,Boolean.TYPE)
+                    constructor.accessible = true
+                    def clock = { int days, long tick -> constructor.newInstance(days,17L,tick,0f,0f,false) }
+                    def months = [2,2,5,5,5,8,8,8,11,11,11,14]
+                    int checked = 0
+                    for (int days : [1,8,30,96]) {
+                        long length = days * 24000L
+                        for (int month = 0; month < 36; month++) {
+                            long expected = (12 * month.intdiv(12) + months[month % 12]) * length
+                            for (long offset : [0L,1L,length.intdiv(2),length-1L]) {
+                                def sample = clock(days,month*length + offset)
+                                def north = sample.getHemispheralCalendarMonthOfYear(true)
+                                def south = sample.getHemispheralCalendarMonthOfYear(false)
+                                assert north.opposite() == south
+                                assert north.getSeason().opposite() == south.getSeason()
+                                for (boolean northern : [true,false]) {
+                                    assert boundary.invoke(null,sample,northern) == expected
+                                    checked++
+                                }
+                            }
+                        }
+                    }
+                    assert boundary.invoke(null,clock(30,9655200L),true) == 10080000L
+                    for (def invalid : [clock(0,0L),clock(-1,500L),clock(8,-1L),clock(30,Long.MAX_VALUE),new Object()])
+                        assert boundary.invoke(null,invalid,true) == 0L
+                    println "PASS TFC calendar, both hemispheres, ${checked} deadlines, stand clock, missing TFC and invalid clocks"
+                }
+            }
+        }
+    }
+}
