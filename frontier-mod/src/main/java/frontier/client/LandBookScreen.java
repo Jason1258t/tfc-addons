@@ -233,7 +233,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         // ESC can leave a field reply ahead of the map reinspection.
         if (result!=null && (DAIRY_STAFF.name().equals(result.getString("Action"))
                 || DAIRY_OPEN.name().equals(result.getString("Action")) || DAIRY_HIRE.name().equals(result.getString("Action"))
-                || FIELD_FORECAST.name().equals(result.getString("Action"))
+                || CHEESE_LIST.name().equals(result.getString("Action")) || CHEESE_QUOTE.name().equals(result.getString("Action"))
+                || CHEESE_ASSIGN.name().equals(result.getString("Action")) || FIELD_FORECAST.name().equals(result.getString("Action"))
                 || CARE_LIST.name().equals(result.getString("Action")) || CARE_QUOTE.name().equals(result.getString("Action"))
                 || CARE_ASSIGN.name().equals(result.getString("Action")) || PLANT_QUOTE.name().equals(result.getString("Action"))
                 || DRILL_QUOTE.name().equals(result.getString("Action")) || DRILL_ASSIGN.name().equals(result.getString("Action"))
