@@ -258,6 +258,21 @@ public final class HomeBuildChecks {
         check(ledger.owned(OWNER,id).phase()==CourierJob.Phase.CARRYING && source.items().countItem(glass)==2,"pickup");
         var saved=ledger.save(new CompoundTag(),lookup);
         var loaded=CourierJob.load(saved,lookup);
+        var returning=CourierJob.load(saved.copy(),lookup);
+        var backFrom=read(WORK,save(source));
+        var backTo=read(DEST,save(dest));
+        check(!returning.returningHome(B,manifest,id),"moving cargo cannot use a return permit");
+        returning.cancelOwned(OWNER,id);
+        returning=CourierJob.load(returning.save(new CompoundTag(),lookup),lookup);
+        check(returning.returningHome(B,manifest,id) && !returning.returningHome(B,manifest,OTHER)
+                && !returning.returningHome(B,legacy,id)
+                && !returning.returningHome(B,trip.manifest(ORDER,OTHER,JOB),id),"return scope after restart");
+        for (int n=0;n<3;n++) returning.visit(returning.owned(OWNER,id),backFrom,backTo,WORK);
+        check(returning.owned(OWNER,id).phase()==CourierJob.Phase.CANCELLED && !returning.returningHome(B,manifest,id)
+                && backFrom.items().getItem(3).is(glass) && backFrom.items().getItem(3).getCount()==6
+                && backTo.items().countItem(glass)==0 && backTo.data().getCompound(HomeBuild.STAMP).equals(order.save()),
+                "cancel returned material exactly once, no change of employer");
+        System.out.println("PASS "+trip.item()+" return 6→2+4→6+0, reloaded return bound to job, keeper and manifest");
         var a=read(WORK,save(source));
         var b=read(DEST,save(dest));
         var o=loaded.owned(OWNER,id);

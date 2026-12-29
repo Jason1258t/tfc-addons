@@ -48,6 +48,13 @@ public final class CourierJob extends SettlementData {
         return job.quarantined() || job.open.containsKey(worker) || KitchenPurchase.pending(level,worker);
     }
 
+    // Read-only during advance(). This exception cannot reserve a new shipment.
+    boolean returningHome(CourierAccess.Binding b,CourierOrder.Supply manifest,UUID expected) {
+        var order=open.get(b.worker());
+        return !quarantined() && order!=null && order.phase()==Phase.RETURNING && manifest.material()!=null
+                && order.id.equals(expected) && order.b.equals(b) && manifest.equals(order.supply);
+    }
+
     boolean occupied(BlockPos pos) {
         available();
         return open.values().stream().anyMatch(o->o.b.source().equals(pos) || o.b.receiver().equals(pos));

@@ -1,4 +1,4 @@
-"""One frozen D4 run. Resume collection with the same directory. Never retry a submission."""
+"""Frozen D4 continuation or standalone builder handover. Resume collection with the same directory. Never retry a submission."""
 import hashlib
 import json
 import os
@@ -78,6 +78,12 @@ def submit(root, step, source):
                     untilTimeout=1650 if step == "pair" else 200, failOn=["ASSERTFAIL"],
                     note="frontier-home18-yard " + step + " " + root.name[-40:-28])
         request = step
+        if step == "shift":
+            args.pop("worldJob")
+            args.pop("after")
+            args.update(levelType="minecraft:flat", timeout=1400, commands=["frontier-home18-shift start"],
+                        untilLog="FRONTIER HOME18 SHIFT (PASS|ASSERTFAIL)", untilTimeout=900,
+                        note="frontier-home18-shift " + root.name[-40:-28])
         if step == "pair" and (root / "pair.submit").exists():
             seed_from_cache(root, args)
             request = "local-seed"
@@ -110,25 +116,28 @@ def collect(root, step, job):
     result = json.loads((folder / "result.json").read_text())
     log = (folder / "latest.log").read_text(errors="replace")
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
-    if result["verdict"] != "passed" or log.count(marker) != 1 or "FRONTIER HOME18 YARD ASSERTFAIL" in log:
+    if step == "shift":
+        marker = "FRONTIER HOME18 SHIFT PASS done=106 paid=192 till=64 pausedAt=1 resumedAt=1 manualAt=2 autoAt=3 reason=NO_HOME"
+    if result["verdict"] != "passed" or log.count(marker) != 1 or "ASSERTFAIL" in log:
         raise SystemExit("Inspect " + str(folder))
     return str(folder / "world")
 
 
-def run(root):
+def run(root, shift=False):
     previous = seed
     worlds = []
-    for step in ("pair", "reload"):
+    mode = "shift" if shift else "pair"
+    for step in (["shift"] if shift else ["pair", "reload"]):
         previous = submit(root, step, previous)
         worlds.append(collect(root, step, previous))
         subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
-                        "homeDiskChecks", "-PhomeWorlds=pair," + ",".join(worlds)], cwd=base, check=True)
+                        "homeDiskChecks", "-PhomeWorlds=" + mode + "," + ",".join(worlds)], cwd=base, check=True)
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
-    elif len(sys.argv) == 3 and sys.argv[1] == "run":
-        run(Path(sys.argv[2]).resolve(strict=True))
+    elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
+        run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run build/home18-yard-<sha>")
+        raise SystemExit("yard.py freeze | yard.py run|shift build/home18-yard-<sha>")

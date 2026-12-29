@@ -8,9 +8,10 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import static frontier.SettlementRoster.Phase.*;
 
-/** Two accepted projects, a real journal checkpoint and two hires. No block, entity or coin simulation. */
+/** Two accepted projects, interrupted work and changes of employee. No block, entity or coin simulation. */
 public final class HomePairChecks {
     private static final String DIM="minecraft:overworld";
     private static final BlockPos CORE=new BlockPos(1,70,1);
@@ -72,9 +73,11 @@ public final class HomePairChecks {
         journal.roster.transition(town(),npc,PENDING,INVITED);
     }
 
-    private void hire(UUID npc) {
+    private void hire(UUID npc) { hire(npc,1); }
+
+    private void hire(UUID npc,long day) {
         journal.atomic(()->{
-            journal.book.open(town().core(),npc,1);
+            journal.book.open(town().core(),npc,day);
             journal.roster.transition(town(),npc,INVITED,HIRED);
         });
     }
@@ -176,6 +179,79 @@ public final class HomePairChecks {
         System.out.println("FRONTIER HOME18 pair pass orders=2 occupied=2 paid=128 retired=1 new=0");
     }
 
+    private void noSuccessor(HomeBuild.Order order,long day,String reason) {
+        check(HomeAssignment.successor(town(),journal.book,order,day)==null,"automatic change despite "+reason);
+    }
+
+    /** Exercise the real NBT of both the order and the chest stamp, without simulating a chest entity. */
+    private HomeBuild.Order replace(HomeBuild.Order old,HomeBuild.Order next) {
+        var before=old.save();
+        var roster=image(journal.roster);
+        var payroll=image(journal.book);
+        check(old!=next && old.call.route()!=next.call.route() && old.revision+1==next.revision
+                && old.id().equals(next.id()) && old.origin.save().equals(next.origin.save())
+                && old.owner.equals(next.owner) && old.town.equals(next.town) && old.core.equals(next.core)
+                && old.chest.equals(next.chest) && old.supply.equals(next.supply) && old.shipped==next.shipped
+                && old.done==next.done && old.total==next.total,"lost signature, cargo, route reset or progress");
+        land.replaceHomeOrder(old,next);
+        denied(()->land.replaceHomeOrder(old,next));
+        reload();
+        var current=land.homeOrder(old.id());
+        check(before.equals(old.save()) && next.save().equals(current.save()) && !before.equals(current.save())
+                && roster.equals(image(journal.roster)) && payroll.equals(image(journal.book)),
+                "change mutated old receipt, contracts or money");
+        return current;
+    }
+
+    private static HomeSupply shipment() {
+        return new HomeSupply(List.of(new HomeSupply.Trip(new UUID(19,61),new UUID(19,62),CORE.offset(9,0,9),
+                new UUID(19,63),2,"minecraft:glass",4,6)));
+    }
+
+    private void locked(HomeBuild.Order locked,UUID worker,UUID job,long day,String what) {
+        noSuccessor(locked,day,what);
+        denied(()->HomeAssignment.reassign(locked,worker,job,80));
+        denied(()->HomeAssignment.pause(locked,true));
+    }
+
+    private void screenSuccessor(HomeBuild.Order held,long day) {
+        noSuccessor(held,day+1,"stale wage");
+        journal.roster.missing(town(),SECOND,100);
+        noSuccessor(held,day,"missing employee");
+        journal.roster.missing(town(),SECOND,-1);
+        var core=town().core();
+        var isolated=new SettlementPayroll();
+        isolated.open(core,SECOND,day);
+        isolated.advance(core,SECOND,day,64);
+        check(HomeAssignment.successor(town(),isolated,held,day)==null,"unknown former account");
+        isolated.open(core,FIRST,1);
+        check(HomeAssignment.successor(town(),isolated,held,day)==null,"open former account");
+        isolated.releaseOne(core,FIRST);
+        check(HomeAssignment.successor(town(),isolated,held,day)!=null,"closed former account");
+        isolated.hold(core);
+        check(HomeAssignment.successor(town(),isolated,held,day)==null,"frozen payroll");
+        var wrong=held.save();
+        wrong.putUUID("Owner",THIRD);
+        noSuccessor(HomeBuild.Order.load(wrong),day,"different owner");
+        wrong=held.save();
+        wrong.putUUID("Job",THIRD);
+        noSuccessor(HomeBuild.Order.load(wrong),day,"different vacancy");
+        wrong=held.save();
+        wrong.putLong("Core",NEXT);
+        noSuccessor(HomeBuild.Order.load(wrong),day,"different anchor");
+        var job=held.call.job();
+        var cargo=new HomeBuild.Order(held.town,OWNER,CORE,held.chest,held.call,shipment(),held.total);
+        locked(HomeBuild.Order.load(cargo.save()),SECOND,job,day,"pending shipment");
+        var installing=HomeBuild.Order.load(held.save());
+        installing.installing=true;
+        locked(installing,SECOND,job,day,"installation");
+        var finished=HomeBuild.Order.load(held.save());
+        finished.done=finished.total;
+        finished.complete=true;
+        locked(finished,SECOND,job,day,"completion");
+        noSuccessor(HomeAssignment.pause(held,true),day,"manual pause");
+    }
+
     /** A hire alone never grants access to the previous employee's signed work. */
     private void interrupted(boolean unpaid) {
         var job=open(WORK,64);
@@ -188,6 +264,8 @@ public final class HomePairChecks {
         land.homeOrder(id,original);
         original.done=56;
         var signed=original.save();
+        check(!signed.contains("Revision") && !signed.contains("Origin") && !signed.contains("Paused"),"legacy stamp");
+        noSuccessor(original,1,"original worker present");
         int max=SettlementRoles.get().maxUnpaidDays;
         if (unpaid) {
             check(journal.book.settle(town().core(),FIRST,2,64,max,0L)==SettlementPayroll.Outcome.PAID,"advance credit");
@@ -204,13 +282,13 @@ public final class HomePairChecks {
         });
         reload();
         check(!town().freeHome(BED) && town().resident(FIRST)==null,"vacancy after loss");
-        invite(job,SECOND);
         long day=unpaid?3L+max:2L;
-        journal.atomic(()->{
-            journal.book.open(town().core(),SECOND,day);
-            journal.roster.transition(town(),SECOND,INVITED,HIRED);
-            journal.book.advance(town().core(),SECOND,day,64);
-        });
+        noSuccessor(land.homeOrder(id),day,"empty vacancy");
+        invite(job,SECOND);
+        noSuccessor(land.homeOrder(id),day,"invitation only");
+        hire(SECOND,day);
+        noSuccessor(land.homeOrder(id),day,"unpaid hire");
+        journal.book.advance(town().core(),SECOND,day,64);
         reload();
         var pay=journal.book.account(FIRST);
         var held=land.homeOrder(id);
@@ -223,7 +301,135 @@ public final class HomePairChecks {
         var other=land.reserveHome(town().id(),OWNER,new HomePlan(new BlockPos(20,70,10),Direction.NORTH,"oak"));
         denied(()->land.homeOrder(other,new HomeBuild.Order(town().id(),OWNER,CORE,BlockPos.of(WORK),
                 new WarehouseVisit.Call(other,SECOND,job,12),new HomeSupply(List.of()),106)));
-        System.out.println("PASS interrupted "+pay.reason()+" 56/115 same vacancy, paid successor, no implicit takeover");
+        screenSuccessor(held,day);
+        // Exhaust the detailed history to exercise the durable archive of former contracts.
+        if (unpaid) {
+            journal.atomic(()->{
+                for (int i=0;i<SettlementPayroll.MAX_CLOSED_PER_TOWN;i++) {
+                    var npc=new UUID(19,100+i);
+                    journal.book.open(town().core(),npc,day);
+                    journal.book.releaseOne(town().core(),npc);
+                }
+            });
+            reload();
+            check(journal.book.account(FIRST)==null && journal.book.closed(town().core(),FIRST)
+                    && !journal.book.closed(NEXT,FIRST),"archived worker core");
+        }
+        var active=land.homeOrder(id);
+        var replacement=HomeAssignment.successor(town(),journal.book,active,day);
+        check(replacement!=null && replacement.npc().equals(SECOND) && replacement.vacancy().equals(job)
+                && signed.equals(active.save()),"incorrect or mutating successor selection");
+        var next=replace(active,HomeAssignment.reassign(active,replacement.npc(),replacement.vacancy(),70));
+        check(next.revision==1 && !next.paused && next.worker().equals(SECOND) && next.call.job().equals(job)
+                && next.call.start()==70 && next.origin.save().equals(original.call.save())
+                && next.done==56 && next.total==115 && journal.book.paidTotal(town().core())==128,"automatic change");
+        noSuccessor(next,day,"successor already appointed");
+        System.out.println("PASS interrupted "+pay.reason()+" 56/115 same vacancy, paid successor, archived="+unpaid);
+    }
+
+    /** The new worker's vacancy has its own workplace. All stock and the first signature stay at WORK. */
+    private void manualChange() {
+        var first=open(WORK,64);
+        invite(first,FIRST);
+        hire(FIRST);
+        journal.book.advance(town().core(),FIRST,1,64);
+        var bed=CORE.south(4).asLong();
+        journal.roster.addHome(town(),bed);
+        var second=journal.roster.addVacancy(town(),"builder",bed,NEXT,"minecraft:chest",128).id();
+        invite(second,SECOND);
+        hire(SECOND);
+        journal.book.advance(town().core(),SECOND,1,64);
+
+        var id=land.reserveHome(town().id(),OWNER,new HomePlan(new BlockPos(6,70,10),Direction.NORTH,"oak",false,6));
+        var order=new HomeBuild.Order(town().id(),OWNER,CORE,BlockPos.of(WORK),
+                new WarehouseVisit.Call(id,FIRST,first,4),shipment(),115);
+        land.homeOrder(id,order);
+        reload();
+        var cargo=land.homeOrder(id);
+        locked(cargo,SECOND,second,1,"shipment after reload");
+        cargo.shipped=1; // Seed a completed manifest. No courier or physical stock simulated here.
+        cargo.done=56;
+        var signed=cargo.save();
+        denied(()->HomeAssignment.reassign(cargo,FIRST,first,8));
+        denied(()->HomeAssignment.reassign(cargo,SECOND,second,3));
+        denied(()->HomeAssignment.pause(cargo,false));
+        var paused=replace(cargo,HomeAssignment.pause(cargo,true));
+        check(paused.paused && paused.call.save().equals(order.call.save()) && signed.equals(cargo.save()),"pause");
+        denied(()->HomeAssignment.pause(paused,true));
+        var play=HomeAssignment.pause(paused,false);
+        var resumed=replace(paused,play);
+        check(!resumed.paused && resumed.call.save().equals(paused.call.save()),"resume");
+        var stopped=replace(resumed,HomeAssignment.pause(resumed,true));
+        var parallel=land.reserveHome(town().id(),OWNER,new HomePlan(new BlockPos(20,70,10),Direction.NORTH,"oak"));
+        land.homeOrder(parallel,new HomeBuild.Order(town().id(),OWNER,CORE,BlockPos.of(NEXT),
+                new WarehouseVisit.Call(parallel,SECOND,second,9),new HomeSupply(List.of()),106));
+        reload();
+        var stop=land.homeOrder(id);
+        var transfer=HomeAssignment.reassign(stop,SECOND,second,10);
+        check(stop.paused && stop.save().equals(stopped.save()),"pause lost after another order");
+        denied(()->land.replaceHomeOrder(stop,transfer));
+        denied(()->land.replaceHomeOrder(stop,HomeAssignment.reassign(stop,THIRD,second,10)));
+        denied(()->land.replaceHomeOrder(stop,HomeAssignment.reassign(stop,SECOND,first,10)));
+        finish(parallel);
+        var wrong=transfer.save();
+        wrong.putLong("Chest",NEXT);
+        denied(()->land.replaceHomeOrder(stop,HomeBuild.Order.load(wrong)));
+        var altered=HomeBuild.Order.load(transfer.save());
+        altered.done++;
+        denied(()->land.replaceHomeOrder(stop,altered));
+        var forged=transfer.save();
+        forged.getCompound("Origin").putUUID("Booking",THIRD);
+        denied(()->HomeBuild.Order.load(forged));
+        var damaged=image(land);
+        for (var raw:damaged.getList("Parcels",Tag.TAG_COMPOUND)) {
+            var parcel=(CompoundTag)raw;
+            if (id.equals(parcel.getUUID("Id"))) parcel.getCompound("HomeOrder").remove("Origin");
+        }
+        var quarantined=Territory.load(null,damaged.copy());
+        check(quarantined.quarantined() && damaged.equals(image(quarantined)),"lost damaged receipt");
+        var handed=replace(stop,transfer);
+        check(handed.revision==4 && !handed.paused && handed.call.job().equals(second) && handed.worker().equals(SECOND)
+                && town().vacancy(second).work()==NEXT && handed.chest.asLong()==WORK,"manual transfer");
+        noSuccessor(handed,1,"new employee still present");
+
+        var other=land.reserveHome(town().id(),OWNER,new HomePlan(new BlockPos(20,70,24),Direction.NORTH,"oak"));
+        for (var job:List.of(first,second)) {
+            denied(()->land.homeOrder(other,new HomeBuild.Order(town().id(),OWNER,CORE,BlockPos.of(NEXT),
+                    new WarehouseVisit.Call(other,THIRD,job,11),new HomeSupply(List.of()),106)));
+        }
+        journal.atomic(()->{
+            journal.roster.transition(town(),SECOND,HIRED,RETIRING);
+            journal.book.reason(town().core(),SECOND,SettlementPayroll.Reason.NO_HOME);
+            journal.book.releaseOne(town().core(),SECOND);
+            journal.roster.release(town(),SECOND);
+        });
+        invite(second,THIRD);
+        hire(THIRD);
+        journal.book.advance(town().core(),THIRD,1,64);
+        reload();
+        var current=land.homeOrder(id);
+        var replacement=HomeAssignment.successor(town(),journal.book,current,1);
+        check(replacement!=null && replacement.npc().equals(THIRD) && replacement.vacancy().equals(second),
+                "auto change after manual change");
+        var next=HomeAssignment.reassign(current,THIRD,second,20);
+        denied(()->land.replaceHomeOrder(handed,next)); // stale handle after reload
+        var assigned=replace(current,next);
+        check(assigned.revision==5 && assigned.origin.save().equals(order.call.save()) && assigned.worker().equals(THIRD)
+                && assigned.call.job().equals(second) && assigned.chest.asLong()==WORK && assigned.shipped==1
+                && assigned.supply.order(id,0).equals(order.supply.order(id,0)) && assigned.done==56 && assigned.total==115
+                && journal.book.paidTotal(town().core())==192,"lost original receipt after second change");
+        assigned.done=assigned.total;
+        var atEnd=replace(assigned,HomeAssignment.pause(assigned,true));
+        denied(()->land.acceptHome(id,OWNER));
+        replace(atEnd,HomeAssignment.pause(atEnd,false));
+        land.acceptHome(id,OWNER);
+        reload();
+        locked(land.homeOrder(id),FIRST,first,1,"accepted house");
+        land.homeOrder(other,order(other,first));
+        denied(()->land.replaceHomeOrder(land.homeOrder(other),assigned));
+        reload();
+        check(land.homeOrder(other).worker().equals(FIRST) && land.homeOrder(id).complete(),"reuse original chest");
+        System.out.println("PASS manual A -> B -> paid successor of B, retained first chest, shipment and 56/115");
     }
 
     public static void main(String[] args) {
@@ -234,6 +440,9 @@ public final class HomePairChecks {
                 try { new HomePairChecks(loss).interrupted(unpaid); }
                 finally { Files.deleteIfExists(loss); }
             }
+            var manual=dir.resolve("manual.dat");
+            try { new HomePairChecks(manual).manualChange(); }
+            finally { Files.deleteIfExists(manual); }
             var file=dir.resolve("settlement.dat");
             try { new HomePairChecks(file).runPair(); }
             finally { Files.deleteIfExists(file); Files.deleteIfExists(dir); }

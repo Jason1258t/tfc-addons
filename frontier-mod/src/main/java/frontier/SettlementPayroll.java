@@ -66,6 +66,13 @@ public final class SettlementPayroll extends SettlementData {
     private record Retired(long core, long throughDay) {}
     private final Map<UUID,Retired> retired = new LinkedHashMap<>();
     private static final int MAX_RETIRED = 65536;
+    /** A compacted contract still proves which settlement released the worker. */
+    boolean closed(long core,UUID npc) {
+        var account=accounts.get(npc);
+        if (account!=null) return account.core==core && account.status==Status.CLOSED;
+        var end=retired.get(npc);
+        return end!=null && end.core==core;
+    }
     boolean used(UUID npc) { return accounts.containsKey(npc) || retired.containsKey(npc); }
     boolean hasBook(long core) { return books.containsKey(core); }
     Set<Long> cores() { return books.keySet(); }

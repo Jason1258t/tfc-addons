@@ -316,7 +316,7 @@ final class HomeDiskChecks {
                 && parcel.cells().size()==plan.layout().size(),"incomplete parcel "+plan);
         var order=land.homeOrder(parcel.id());
         check(order!=null && order.id().equals(parcel.id()) && order.town.equals(town.id()) && order.owner.equals(town.owner())
-                && order.core.equals(CORE) && order.chest.equals(FIRST) && order.supply.trips().isEmpty()
+                && order.core.equals(CORE) && order.supply.trips().isEmpty()
                 && order.total==count && order.done()==count && order.complete() && !order.installing
                 && town.municipal(order.worker(),order.call.job()),"invalid contract "+plan);
         var occupied=new HashSet<BlockPos>();
@@ -387,6 +387,7 @@ final class HomeDiskChecks {
         var oak=finished(land,town,OAK,115);
         var birch=finished(land,town,BIRCH,109);
         check(land.homes(town.id(),town.owner()).equals(Map.of(oak.id(),OAK,birch.id(),BIRCH))
+                && oak.chest.equals(FIRST) && birch.chest.equals(FIRST)
                 && oak.worker().equals(birch.worker()) && oak.call.job().equals(birch.call.job())
                 && oak.call.start()<birch.call.start(),"expected one builder on consecutive contracts");
         paths(land,town);
@@ -413,6 +414,89 @@ final class HomeDiskChecks {
                 journal.book.account(first).lastPaidRev(),journal.book.account(second).lastPaidRev());
     }
 
+    private void untouched(BlockPos at,HomePlan plan) throws Exception {
+        var box=chest(at);
+        check(!box.getCompound("NeoForgeData").contains(HomeBuild.STAMP),"second chest claimed");
+        var items=new HashMap<String,Integer>();
+        var slots=new HashSet<Integer>();
+        for (var entry:box.getList("Items",Tag.TAG_COMPOUND)) {
+            var stack=(CompoundTag)entry;
+            int slot=stack.getByte("Slot"),count=stack.getInt("count");
+            check(stack.contains("Slot",Tag.TAG_BYTE) && slot>=0 && slot<27 && slot!=1 && slots.add(slot)
+                    && count>0,"invalid spare stock "+stack);
+            if (slot==0) check(stack.getString("id").equals("tfc:metal/hammer/copper") && count==1
+                    && stack.getCompound("components").getInt("minecraft:damage")==0,"second tool used");
+            else items.merge(stack.getString("id"),count,Math::addExact);
+        }
+        check(slots.contains(0) && items.equals(plan.bill()),"second stock changed "+items);
+    }
+
+    /** HomeShift18 signs the non-default bid. Either chest may be the source, depending on the two generated UUIDs. */
+    private void shift(Territory land,SettlementJournal journal,SettlementRoster.Town town) throws Exception {
+        var plan=new HomePlan(SITE,Direction.NORTH,"oak");
+        check(land.yard(CORE)==null && town.owner().equals(OWNER) && Objects.equals(town.treasury(),TILL.asLong())
+                && blockEntity(CORE,"frontier:factoria_core").getUUID("Owner").equals(OWNER),"expected fresh shift post");
+        var order=finished(land,town,plan,106);
+        var original=order.origin;
+        var current=order.call;
+        check(land.homes(town.id(),OWNER).equals(Map.of(order.id(),plan)) && order.revision==5 && !order.paused
+                && original.id().equals(order.id()) && !current.worker().equals(original.worker())
+                && !current.job().equals(original.job()) && current.start()-original.start()>=SettlementRoles.get().homeGraceTicks
+                && town.municipal(original.worker(),original.job()),"shift identity, grace timer or revision");
+        var source=order.chest;
+        check(source.equals(WORK) || source.equals(WORK.south(2)),"shift stock address");
+        var spare=source.equals(WORK)?WORK.south(2):WORK;
+        var box=chest(source);
+        hammer(box,106);
+        check(box.getCompound("NeoForgeData").getCompound(HomeBuild.STAMP).equals(order.save()),"shift receipt");
+        untouched(spare,plan);
+        var firstHead=BASE.offset(8,0,2);
+        var npcs=entities();
+        check(town.homes().equals(Set.of(firstHead.asLong(),firstHead.south(2).asLong()))
+                && town.vacancies().size()==2 && town.residences().size()==2 && town.residents().size()==2,"shift roster");
+        var book=journal.book;
+        long core=CORE.asLong();
+        check(!book.held(core) && book.paidTotal(core)==192 && book.writtenOff(core)==0 && coins(TILL)==64
+                && book.accounts(core).size()==3,"expected three physical advances and 64 remaining");
+        var closed=book.accounts(core).stream().filter(a->a.status()==SettlementPayroll.Status.CLOSED).toList();
+        check(closed.size()==1 && closed.getFirst().reason()==SettlementPayroll.Reason.NO_HOME,"expected NO_HOME "+closed);
+        var gone=closed.getFirst();
+        check(town.resident(gone.npc())==null && !npcs.containsKey(gone.npc()),"former worker still present");
+        for (var call:List.of(original,current)) {
+            var work=call==original?source:spare;
+            var head=work.equals(WORK)?firstHead:firstHead.south(2);
+            var job=town.vacancy(call.job());
+            check(job!=null && job.role().equals("builder") && job.workBlock().equals("minecraft:chest")
+                    && job.work()==work.asLong() && job.bed()==head.asLong() && !town.freeHome(job.bed())
+                    && town.resident(call.worker()).missingSince()<0,"shift vacancy "+job);
+            bed(head);
+            var npc=npcs.get(call.worker());
+            check(npc!=null,"missing shift worker "+call.worker());
+            var home=npc.getCompound("Navigation").getCompound("Home");
+            var arrival=new BlockPos(home.getInt("X"),home.getInt("Y"),home.getInt("Z"));
+            check(head.distManhattan(arrival)==1 && head.getY()==arrival.getY() && air(arrival)
+                    && air(arrival.above()),"wrong arrival point "+arrival);
+            var pos=location(npcs,call.worker(),arrival);
+            check(land.inside(town.id(),BlockPos.containing(pos)),"worker outside town "+pos);
+            var pay=book.account(call.worker());
+            check(pay!=null && pay.status()==SettlementPayroll.Status.OPEN && pay.reason()==SettlementPayroll.Reason.NONE
+                    && pay.lastPaidRev()==(call==current?3:source.equals(WORK)?1:2),"shift wages "+pay);
+        }
+        check(gone.lastPaidRev()==(spare.equals(WORK)?1:2),"former worker debit order");
+        for (var pay:book.accounts(core)) check(pay.paidTotal()==64 && pay.advance()==64 && pay.advancePending()
+                && pay.settledDay()==gone.settledDay() && pay.unpaidTotal()==0 && pay.owed()==0,"shift advance "+pay);
+        var receipt=TreasuryReceipts.read(chunk(TILL).getCompound("neoforge:attachments")
+                .getCompound("frontier:payroll_receipt"),core);
+        check(receipt!=null && receipt.equals(journal.evidence(town).save().getCompound("Proof"))
+                && SettlementPayroll.readSnapshot(receipt).equals(book.snapshot(core,OWNER))
+                && receipt.getLong("Treasury")==TILL.asLong(),"shift journal and treasury receipt differ");
+        var debit=PayrollEvidence.Intent.load(receipt.getCompound("Debit"));
+        check(debit.advance() && debit.contract().equals(current.worker()) && debit.vacancy().equals(current.job())
+                && debit.due()==64 && debit.tick()<=current.start(),"successor debit "+debit);
+        System.out.println("PASS shift done=106 revision=5 paid=192 till=64 order="+order.id()+" source="+source
+                +" spare="+spare+" signer="+original.worker()+" NO_HOME="+gone.npc()+" successor="+current.worker());
+    }
+
     private interface Reading {}
     private record Identity(UUID town,UUID parcel,UUID builder,UUID job,SettlementResidency.Contract contract,
                             UUID artisan,SettlementResidency.Contract lease) implements Reading {}
@@ -432,6 +516,7 @@ final class HomeDiskChecks {
         check(!land.quarantined() && !journal.roster.quarantined() && !journal.book.quarantined()
                 && town!=null && journal.consistent(town),"invalid world "+mode);
         check(state(CORE).getString("Name").equals("frontier:factoria_core"),"core block");
+        if(mode.equals("shift")) {shift(land,journal,town);return null;}
         if(mode.equals("yard")) {
             int value=coins(BlockPos.of(town.treasury()));
             check(value==64 && journal.book.paidTotal(CORE.asLong())==64 && land.yard(CORE)!=null,
@@ -497,7 +582,10 @@ final class HomeDiskChecks {
     }
 
     public static void main(String[] args) throws Exception {
-        if(args.length==2 && args[0].equals("yard")) {new HomeDiskChecks(Path.of(args[1])).verify("yard");return;}
+        if(args.length==2 && (args[0].equals("yard") || args[0].equals("shift"))) {
+            new HomeDiskChecks(Path.of(args[1])).verify(args[0]);
+            return;
+        }
         if (args.length>=2 && (args[0].equals("pair") || args[0].equals("pairReload"))) {
             check(args.length==2 || args.length==3 && args[0].equals("pair"),"pair,world[,reload] or pairReload,world");
             var before=new HomeDiskChecks(Path.of(args[1])).verify(args[0]);

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.core.BlockPos;
@@ -22,7 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** A is the site or the work chest. B is used only when opening a job with an existing free bed. */
+/** A is the site or work chest. B marks the road end or a free bed when opening a job. */
 final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static final int INK=0xff312e26, RED=0xff932d21, GREEN=0xff23542d;
     private static final List<Direction> FACES=List.of(Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST);
@@ -31,7 +32,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private View site=View.SITE;
     private final BlockPos marker;
     private BlockPos bed;
-    private boolean pinned;
+    private boolean pinned,choosingBuilder;
     private int length=HomePlan.MIN_ROAD;
     private CompoundTag seen,page=new CompoundTag();
     private Action confirm;
@@ -72,10 +73,14 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             return;
         }
         if (current!=null && current!=seen && current.getString("Action").equals("HOME_"+waiting.action().name())) {
-            boolean refresh=waiting.action()!=Action.REVIEW && current.getBoolean("Success");
+            // The same index addresses conflicts, builders and tenants on different pages.
+            // A completed site can arrive on the very review that was cycling builders.
+            boolean reset=current.getBoolean("Success") && (waiting.action()!=Action.REVIEW
+                    || choosingBuilder && (current.getBoolean("Complete")
+                    || current.contains("Builders") && waiting.index()!=current.getInt("BuilderIndex")));
             waiting=null;
             page=seen=current;
-            if (refresh) send(draft);
+            if (reset) select(draft.view(),draft.facing(),draft.wood(),0);
             else buttons();
         } else if (++age>120) {
             waiting=null;
@@ -87,6 +92,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     }
 
     private void select(View view,int facing,int wood,int index) {
+        choosingBuilder=index!=0 && view!=View.STAFF && builders();
         BlockPos second=marker;
         if (view==View.STAFF) second=bed;
         else if (view.road() && !pinned)
@@ -107,6 +113,31 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         select(site,draft.facing(),draft.wood(),0);
     }
 
+    private boolean builders() {
+        return draft.view()!=View.STAFF && page.hasUUID("Booking") && !page.getBoolean("Complete")
+                && page.getInt("Builders")>0;
+    }
+
+    private String workerLabel(String field,boolean detail) {
+        if (!page.hasUUID(field)) return "—";
+        var id=page.getUUID(field).toString();
+        String name=page.getString(field+"Name");
+        String code=id.substring(0,detail?8:4);
+        if (!detail && font.width(name)>47) name=font.plainSubstrByWidth(name,40)+"…";
+        return name.isBlank()?id.substring(0,8):name+" · "+code;
+    }
+
+    private Component builderHint() {
+        var hint=Component.empty();
+        if (page.hasUUID("Current")) hint.append(tr("builder_current",workerLabel("Current",true))).append("\n");
+        if (page.getInt("BuilderIndex")==0 && !page.hasUUID("Current")) hint.append(tr("builder_auto_help")).append("\n");
+        if (page.hasUUID("Builder") && (!page.hasUUID("Current") || page.getInt("BuilderIndex")!=0))
+            hint.append(tr("builder_selected",workerLabel("Builder",true))).append("\n");
+        if (page.contains("BuilderWork")) hint.append(tr("workplace",BlockPos.of(page.getLong("BuilderWork")).toShortString())).append("\n");
+        if (page.contains("Work")) hint.append(tr("store",BlockPos.of(page.getLong("Work")).toShortString())).append("\n");
+        return hint.append(tr("builder_help"));
+    }
+
     private void buttons() {
         clearWidgets();
         if (waiting!=null) return;
@@ -125,12 +156,12 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             int n=page.contains("Road")?page.getInt("Road"):length;
             button(8,124,19,tr("shorter"),()->road(n-1,false)).active=n>HomePlan.MIN_ROAD;
             button(29,124,101,tr(pinned?"road_auto":"road_mark"),()->road(n,!pinned))
-                    .setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("road_hint")));
+                    .setTooltip(Tooltip.create(tr("road_hint")));
             button(132,124,19,tr("longer"),()->road(n+1,false)).active=n<HomePlan.MAX_ROAD;
             button(156,144,148,tr(site.panes()?"panes":"blocks"),()->{
                 site=View.project(!site.panes(),site.road());
                 select(site,draft.facing(),draft.wood(),0);
-            }).setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr(site.panes()?"panes_help":"blocks_help")));
+            }).setTooltip(Tooltip.create(tr(site.panes()?"panes_help":"blocks_help")));
             button(8,144,72,tr("turn",List.of("↑","→","↓","←").get(draft.facing())),
                     ()->select(site,(draft.facing()+1)%4,draft.wood(),0));
             button(82,144,69,tr(draft.wood()==0?"oak":"birch"),
@@ -145,15 +176,29 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             button(157,111,146,tr("free_bed",next+1,free.length),()->{
                 bed=BlockPos.of(free[next]);
                 select(View.STAFF,draft.facing(),draft.wood(),0);
-            }).setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("new_bed")));
+            }).setTooltip(Tooltip.create(tr("new_bed")));
         }
         if (!page.getBoolean("Success")) return;
         if (page.hasUUID("Occupant") && free.length>0)
             button(147,204,157,tr("next_worker"),()->parent.pickWorkplace(BlockPos.of(free[0])))
-                    .setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("new_bed")));
-        if (page.getInt("Choices")>1)
+                    .setTooltip(Tooltip.create(tr("new_bed")));
+        if (builders()) {
+            int index=page.getInt("BuilderIndex"),count=page.getInt("Builders");
+            var pick=button(8,143,143,tr("builder_pick",index+1,count),
+                    ()->select(draft.view(),draft.facing(),draft.wood(),(index+1)%count));
+            pick.active=count>1;
+            pick.setTooltip(Tooltip.create(builderHint()));
+            if (index==0 && page.hasUUID("Current")) {
+                boolean paused=page.getBoolean("Paused");
+                var change=paused?Action.RESUME:Action.PAUSE;
+                if (page.getLong("Signature")!=0 && change.name().equals(page.getString("Next"))
+                        && page.getBoolean(paused?"CanResume":"CanPause")) action(change,167,137);
+                return;
+            }
+        } else if (page.getInt("Choices")>1) {
             button(73,204,70,tr("next",page.getInt("Selected")+1,page.getInt("Choices")),
                     ()->select(draft.view(),draft.facing(),draft.wood(),page.getInt("Selected")+1));
+        }
         if (page.getLong("Signature")==0) return;
         if (page.getBoolean("Cancel")) action(Action.CANCEL,73,91);
         for (var a:Action.values()) if (a!=Action.REVIEW && a.name().equals(page.getString("Next")))
@@ -190,6 +235,26 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         }
     }
 
+    private void crew(GuiGraphics g,int mx,int my,int road) {
+        boolean active=page.hasUUID("Current"),paused=page.getBoolean("Paused");
+        int selected=page.getInt("BuilderIndex");
+        var choice=active && selected==0?tr("builder_progress",page.getInt("Done"),page.getInt("Total")):
+                tr(selected==0?"builder_auto":"builder_selected",workerLabel("Builder",false));
+        var current=active?tr(paused?"builder_paused":"builder_current",workerLabel("Current",false)):
+                tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString());
+        var store=page.contains("Work")?tr("store",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools");
+        line(g,choice,8,128,143,GREEN,mx,my);
+        line(g,current,157,129,145,paused?RED:INK,mx,my);
+        line(g,store,157,144,145,INK,mx,my);
+        if (confirm!=null && page.contains("BuilderWork"))
+            line(g,tr("workplace",BlockPos.of(page.getLong("BuilderWork")).toShortString()),8,145,143,INK,mx,my);
+        if (mx>=x+8 && mx<x+303 && my>=y+125 && my<y+159 && (my<y+142 || mx>=x+156 || confirm!=null))
+            hover=builderHint();
+        if (mx>=x+8 && mx<x+151 && my>=y+58 && my<y+123)
+            hover=tr("road_size",road).copy().append("\n").append(tr("end",BlockPos.of(page.getLong("End")).toShortString()))
+                    .append("\n").append(tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString()));
+    }
+
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         renderBackground(g,mx,my,delta);
         hover=null;
@@ -223,9 +288,10 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                     hover=label.copy().append("\n").append(tr(page.getBoolean("Panes")?"panes_help":"blocks_help"));
                 top+=11;
             }
-            line(g,tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString()),157,129,145,INK,mx,my);
             int road=page.getInt("Road");
-            if (page.hasUUID("Booking")) {
+            if (!builders()) line(g,tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString()),157,129,145,INK,mx,my);
+            if (builders()) crew(g,mx,my,road);
+            else if (page.hasUUID("Booking")) {
                 var place=page.contains("JobSite")?tr("workplace",BlockPos.of(page.getLong("JobSite")).toShortString()):
                         page.contains("Work")?tr("chest",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools");
                 line(g,place,157,144,145,INK,mx,my);

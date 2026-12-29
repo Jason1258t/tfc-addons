@@ -20,11 +20,16 @@ public final class HomeBook {
 
     record Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
                  HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
-                 SettlementRoster.Resident person,SettlementRoster.Vacancy job) {
+                 SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change) {
+        Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
+              HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
+              SettlementRoster.Resident person,SettlementRoster.Vacancy job) {
+            this(town,draft,token,expires,action,staff,plan,id,bid,person,job,null);
+        }
         boolean matches(HomeRequest q,UUID townId,long now) {
             return town.equals(townId) && token!=0 && token==q.signature() && now<expires
                     && draft.equals(q.with(REVIEW,0)) && (q.action()==action && action!=REVIEW
-                    || q.action()==CANCEL && plan!=null && id!=null && person==null);
+                    || q.action()==CANCEL && plan!=null && id!=null && person==null && change==null && (action==SIGN || action==REVIEW));
         }
     }
 
@@ -88,7 +93,12 @@ public final class HomeBook {
                 require(land.homeOrder(old.id())==null,CHANGED);
                 HomePlan.cancel(c.actor(),core,old.id());
             }
-            case SIGN -> HomeBuild.send(c,old.id(),old.bid());
+            case SIGN -> HomeBuild.send(c,old.id(),old.bid(),builder(c,null,q.index(),null));
+            case PAUSE, RESUME, REASSIGN -> {
+                var r=land.homeOrder(old.id());
+                require(r!=null && old.change()!=null && old.change().action()==q.action(),CHANGED);
+                HomeAssignment.apply(c,r,builder(c,r,q.index(),null),old.change());
+            }
             case MOVE -> {
                 require(old.person().equals(c.town().resident(old.person().npc()))
                         && old.job().equals(c.town().vacancy(old.job().id())),CHANGED);
@@ -103,6 +113,44 @@ public final class HomeBook {
         var front=FACES.get(q.facing());
         int road=q.view().road()?HomePlan.roadTo(q.a(),front,q.b()):HomePlan.MIN_ROAD;
         return new HomePlan(q.a(),front,q.wood()==0?"oak":"birch",q.view().panes(),road);
+    }
+
+    private static void identify(Context c,CompoundTag out,String field,UUID npc) {
+        out.putUUID(field,npc);
+        var entity=c.level().getEntity(npc);
+        if (entity==null || !entity.isAlive()) return;
+        var name=entity.getName().getString().replaceAll("[\\p{Cntrl}§]"," ").strip();
+        if (!name.isEmpty()) out.putString(field+"Name",name.substring(0,name.offsetByCodePoints(0,
+                Math.min(40,name.codePointCount(0,name.length())))));
+    }
+
+    private static SettlementRoster.Resident builder(Context c,HomeBuild.Order order,int index,CompoundTag out) {
+        var choices=HomeAssignment.choices(c.town(),order);
+        if (index<0 || index>choices.size()) {
+            require(out!=null,CHANGED);
+            out.putInt("Builders",choices.size()+1);
+            out.putInt("BuilderIndex",0);
+            if (order!=null) {
+                identify(c,out,"Current",order.worker());
+                out.putBoolean("Paused",order.paused);
+            }
+            throw new IllegalArgumentException("Список строителей изменился. Выберите исполнителя заново");
+        }
+        var chosen=index==0?null:choices.get(index-1);
+        if (out!=null) {
+            out.putInt("Builders",choices.size()+1);
+            out.putInt("BuilderIndex",index);
+            if (order!=null) {
+                identify(c,out,"Current",order.worker());
+                out.putBoolean("Paused",order.paused);
+            }
+            var who=chosen!=null?chosen:order==null?null:c.town().resident(order.worker());
+            if (who!=null) {
+                identify(c,out,"Builder",who.npc());
+                out.putLong("BuilderWork",c.town().vacancy(who.vacancy()).work());
+            }
+        }
+        return chosen;
     }
 
     private static Offer site(Context c,HomeRequest q,CompoundTag out,long token,long expires) {
@@ -153,7 +201,9 @@ public final class HomeBook {
             out.putBoolean("Cancel",true);
             HomeBuild.Bid bid=null;
             try {
-                bid=HomeBuild.quote(c,id);
+                bid=HomeBuild.quote(c,id,builder(c,null,q.index(),out));
+                identify(c,out,"Builder",bid.worker());
+                out.putLong("BuilderWork",bid.chest().asLong());
                 out.putLong("Work",bid.chest().asLong());
                 out.putInt("Local",bid.local());
                 out.putInt("Shipment",bid.delivery());
@@ -173,7 +223,25 @@ public final class HomeBook {
         out.putInt("Done",order.done());
         out.putLong("Work",order.chest.asLong());
         out.putString("Status",HomeBuild.status(c,id));
-        if (!order.complete()) return null;
+        if (!order.complete()) {
+            SettlementRoster.Resident selected;
+            try { selected=builder(c,order,q.index(),out); }
+            catch (IllegalArgumentException stale) {
+                out.putString("Status",stale.getMessage());
+                return null;
+            }
+            var action=selected==null?(order.paused?RESUME:PAUSE):REASSIGN;
+            if (order.waiting() || order.installing) return null;
+            try {
+                var change=HomeAssignment.review(c,order,selected,action);
+                if (action==PAUSE) out.putBoolean("CanPause",true);
+                if (action==RESUME) out.putBoolean("CanResume",true);
+                return new Offer(town,q,token,expires,action,null,plan,id,null,null,null,change);
+            } catch (IllegalArgumentException|IllegalStateException unavailable) {
+                out.putString("Status",order.done()+"/"+order.total+" · "+unavailable.getMessage());
+                return null;
+            }
+        }
         out.putBoolean("Complete",true);
         var who=HomeResidence.occupant(c.town(),plan.head());
         if (who!=null) {
