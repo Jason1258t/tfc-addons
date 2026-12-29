@@ -58,6 +58,7 @@ final class FieldFruits {
             boolean room=false;
             for (var d:Direction.Plane.HORIZONTAL) {
                 var side=p.plant().relative(d);
+                if (!l.hasChunkAt(side)) return "UNLOADED";
                 if (!l.getBlockState(side.below()).is(GROUND) || !l.getBlockState(side).canBeReplaced()) continue;
                 // The native stem chooses the direction randomly. Never direct it onto another bed.
                 if (!allowed(l,p,owner,side,true) || !l.isEmptyBlock(side)

@@ -373,6 +373,48 @@ public final class FarmChecks {
         System.out.println("PASS missing treasury zero tax OK, positive tax DUE, full treasury DUE, cleared slot paid once");
     }
 
+    static void twoShelves() {
+        var f=new Farm();
+        f.stock(6);
+        f.terms=new FarmAccess.Terms(0,0,6,3);
+        put(f.alice,0,Items.IRON_NUGGET,24);
+        put(f.bob,0,Items.IRON_NUGGET,24);
+        var hold=request(RESERVE,f.lot,2,3,-1);
+        f.execute(hold,ALICE,"OK");
+        put(f.work,0,Items.POTATO,5);
+        var second=op(STOCK);
+        f.execute(second,null,"OK");
+        f.execute(second,null,"REPLAY");
+        put(f.work,0,Items.CARROT,1);
+        f.execute(op(STOCK),null,"CONFLICT");
+        check(f.work.container().countItem(Items.CARROT)==1,"no second sale of same crop");
+        var right=request(RESERVE,second.id(),3,3,-1);
+        f.execute(right,BOB,"OK");
+        var rows=f.load().views(f.work);
+        check(rows.size()==2 && rows.getFirst().free()==4 && rows.getLast().free()==2,"independent stock");
+        f.execute(buy(second.id(),3,3),ALICE,"REFUSED");
+        f.execute(buy(right.id(),3,3),ALICE,"CONFLICT");
+        var bought=buy(right.id(),3,3);
+        f.execute(bought,BOB,"OK");
+        f.execute(buy(hold.id(),2,3),ALICE,"OK");
+        var refund=request(REFUND,bought.id(),0,0,find(f.bob,Items.POTATO));
+        f.execute(refund,BOB,"OK");
+        f.execute(refund,BOB,"REPLAY");
+        rows=f.load().views(f.work);
+        check(rows.getFirst().free()==4 && rows.getLast().free()==5
+                && rows.stream().allMatch(v->v.revenue()==15 && v.refunds()==9 && v.balance()==6
+                    && v.reserved()==0 && v.closeId().equals(f.view().closeId())),"refund restores exact shelf");
+        f.execute(buy(second.id(),2,3),BOB,"OK");
+        f.period++;
+        var close=f.close();
+        f.execute(close,null,"OK");
+        f.execute(close,null,"REPLAY");
+        check(money(f.cash)==1 && f.load().views(f.work).stream().allMatch(v->v.balance()==11 && v.carryBps()==2000),
+                "two crops, one tax on 12 and one carry");
+        check(money(f.alice)+money(f.bob)+money(f.cash)+f.view().balance()==48,"no double counting");
+        System.out.println("PASS F2 two lots, exact refund, tax 1 on net 12, 0.2 carry, same 48 coins");
+    }
+
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
@@ -386,6 +428,7 @@ public final class FarmChecks {
         dir=Files.createTempDirectory(Path.of("build/f2"),"checks-");
         example();
         returnsAndRemainder();
+        twoShelves();
         changeAndDebt();
         checkOwnership();
         conflicts();
