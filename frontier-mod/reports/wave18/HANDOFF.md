@@ -2,7 +2,7 @@
 
 Интеграция `test/frontier-wave18-integration` от `b677a6b7` в дереве `/Users/ivan/vscodeProjects/Frontier-wave7-test`. Команды ниже выполнять из `frontier-mod`. Исходное дерево `feat/frontier-art-direction` сохранено. Работа локальная, выпуска и переноса в main нет.
 
-## Сводка первого координатора · 30 декабря, 01:07 МСК
+## Сводка первого координатора · 30 декабря, 01:13 МСК
 
 **Интеграция `9a4518fa886979f5f253faa3b2245e4aa07c102c`, игровой код `76451d7e`.** [Владение](#координация). Принятый в начале HEAD `afb73cec`. Включены [HOME18](../home18/admission-decree.md) по `4cf740a8` через `e2dcc9f1`, затем по `dc46dfc2` через `546792bd`. Решение Б по указу и А по переезду с согласия жильца. Равноценная комната в другом сданном доме с суммарным путём на работу и обратно не длиннее прежнего. REHOUSE в конце HomeRequest. Номера LandBook и формат мира сохранены. Обе стороны обновлять вместе.
 
@@ -88,7 +88,7 @@ DAIRY18 и MAIL18 приняты. Из исходных трёх задач ос
 **[Сумка и выручка](WORKER-COURIER-04.md).** Входы `b966bfb9`, проверка `9a4518fa` в двух независимых заданиях. Приёмка относится к правилам на заданных числах, ходьба NPC и реальные сроки TFC требуют отдельной проверки.
 
 - BAG-04 `tYCT5PL2ZJKVZ43QOA5BLURIBMW` · `a6Z2E76AAGFEIV6JZ6NNLON3LNW` · `aa9c6508` → `71fca4fd2a43cdb817cda352abe81672d95ad002`. SHA-256 `9a44573afa39e7a0367bf585207b8fe694afbcc30ace0a989cfc877a210ae0d8`. Принято, 12 из 12 совпали с MailBag.fits. Журнал `/tmp/frontier-w18/coord-delivery-71fca4fd.log`. Не повторять.
-- CASH-05 `tFVDVGCOMVENICSEOX6JDOLOZQW` от `71fca4fd`, rev 3 running. Сначала проверить RUN и уже полученные файлы build. Только при подтверждённой новой доставке однократно выполнить `python3 -B reports/wave18/courier_proof.py cash-05 "$HOME/.local/share/forge-spirits/frontier-1229-18/proof.git" "$PARENT" "$COMMIT"` с точными SHA, сверить 8 пар остатков после двух остановок.
+- CASH-05 `tFVDVGCOMVENICSEOX6JDOLOZQW` · `aASLWQCLGJ4F3U7OELERWLXBMKQ` · `71fca4fd` → `08e5ddb730a6c8625e8eac8e587e998345b1ae97`. SHA-256 `081f3e88b22e30f692765f2901a5bcb9c80c39f8e2c0786f5d4c8c8edad7bde0`. Принято, совпали 8 пар остатков в кассе кухни и казне города. Журнал `/tmp/frontier-w18/coord-delivery-08e5ddb7.log`. Профиль восстановлен до rev 23. Не повторять.
 
 **[Курьер](WORKER-COURIER-02.md).** Обе доставки по `00427699` приняты, повторов не нужно. Профиль восстановлен до rev 19. Сверены родитель, SHA-256 единственного файла по proof.git и локальное сравнение через courier_proof.py. Речь об условиях выбора места и возможности подбора, не о движении NPC или сумке.
 
