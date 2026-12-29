@@ -7,6 +7,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -38,7 +39,14 @@ public final class KitchenPurchaseScene {
         if (Scene.requested(NAME)) event.enqueueWork(()->Scene.launch(KitchenPurchaseScene::start));
     }
 
-    private static void prepare(Scene.Ctx c) {
+    record Market(BlockPos store,BlockPos farm,UUID farmer,ItemStack harvest) {
+        void offer(Scene.Ctx c) {
+            var chest=(ChestBlockEntity)c.level().getBlockEntity(farm);
+            chest.setItem(0,harvest.copyWithCount(4));
+        }
+    }
+
+    static void prepare(Scene.Ctx c) {
         station=KitchenK18Scene.prepareKitchen(c);
         book=station.book();
         farm=book.offset(1,-1,-7);
@@ -52,15 +60,14 @@ public final class KitchenPurchaseScene {
         farmer=SettlementService.approveFarm(town,home,farm);
     }
 
-    private static void stock(Scene scene,Scene.Ctx c) {
+    static Market counter(Scene scene,Scene.Ctx c) {
         var town=SettlementService.context(c.player(),book,true);
         scene.check("Фермер заселился",town.town().independent(farmer)!=null);
         DiningRoom.configure(c.player(),town.town().id(),station.cook(),station.store(),DiningRoom.revision(c.level()),true);
         MunicipalAdvance.issue(town,station.cook(),64);
         MunicipalAdvance.issue(town,station.keeper(),64);
-        var chest=(ChestBlockEntity)c.level().getBlockEntity(farm);
-        chest.setItem(0,station.harvest().copyWithCount(4));
         c.player().teleportTo(c.level(),book.getX()+.5,book.getY()-1,book.getZ()-2.5,0,0);
+        return new Market(station.store(),farm,farmer,station.harvest());
     }
 
     private static void audit(Scene scene,Scene.Ctx c) {
@@ -79,18 +86,20 @@ public final class KitchenPurchaseScene {
         if (!screen.mouseClicked(b.getX()+4,b.getY()+5,0)) throw new AssertionError("+1");
     }
 
-    private static void start() {
-        var scene=new Scene(NAME).area(25,19).gui(true);
-        scene.server("Кухня, кладовщик и хозяйство",KitchenPurchaseScene::prepare);
-        scene.ticks(120).server("Открыть прилавок, выдать авансы и выставить излишки",c->stock(scene,c));
-        scene.ticks(80).server("Дождаться выкладки и открыть книгу",c->{
-            audit(scene,c);
-            c.level().getBlockState(book).useWithoutItem(c.level(),c.player(),
-                    new BlockHitResult(Vec3.atCenterOf(book),Direction.NORTH,book,false));
-        });
+    static void open(Scene scene) {
+        scene.server("Открыть книгу поселения",c->c.level().getBlockState(book).useWithoutItem(c.level(),c.player(),
+                new BlockHitResult(Vec3.atCenterOf(book),Direction.NORTH,book,false)));
         scene.until("Книга доступна",200,()->mc().screen instanceof FactoriaCoreScreen s && s.getMenu().accessGranted());
         step(scene,"Кухня",()->press("kitchen"),"KITCHENS");
         step(scene,"Предложения",()->press("farm_orders"),"FARM_LIST");
+    }
+
+    private static void start() {
+        var scene=new Scene(NAME).area(25,19).gui(true);
+        scene.server("Кухня, кладовщик и хозяйство",KitchenPurchaseScene::prepare);
+        scene.ticks(120).server("Открыть прилавок, выдать авансы и выставить излишки",c->counter(scene,c).offer(c));
+        scene.ticks(80).server("Дождаться выкладки",c->audit(scene,c));
+        open(scene);
         scene.client("Выбрать два кочана",()->{
             var offers=page().getList("Offers",Tag.TAG_COMPOUND);
             var row=offers.getCompound(0);

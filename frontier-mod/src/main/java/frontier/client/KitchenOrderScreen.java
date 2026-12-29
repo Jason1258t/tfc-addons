@@ -94,6 +94,8 @@ final class KitchenOrderScreen extends Screen implements MenuAccess<FactoriaCore
         button(7,6,48,tr("back"),this::onClose);
         if (waiting!=null) return;
         button(236,6,61,tr("refresh"),()->send(FARM_LIST));
+        if (!cancelling && review==null)
+            button(230,33,62,tr("target_open"),()->minecraft.setScreen(new KitchenTargetScreen(this,store,pot)));
         if (problem!=null || list==null) return;
         if (cancelling || review!=null) {
             button(12,191,90,tr("advance_edit"),()->send(FARM_LIST));
@@ -116,7 +118,10 @@ final class KitchenOrderScreen extends Screen implements MenuAccess<FactoriaCore
         g.fill(x+6,y+31,x+298,y+68,0xffdac79e);
     }
     private void wrap(GuiGraphics g,Component text,int start,int max,int color) {
-        var lines=font.split(text,280);
+        wrap(g,text,start,max,color,280);
+    }
+    private void wrap(GuiGraphics g,Component text,int start,int max,int color,int width) {
+        var lines=font.split(text,width);
         for (int i=0;i<Math.min(lines.size(),max);i++) g.drawString(font,lines.get(i),x+12,y+start+10*i,color,false);
     }
     private void center(GuiGraphics g,Component text,int top) {
@@ -125,7 +130,7 @@ final class KitchenOrderScreen extends Screen implements MenuAccess<FactoriaCore
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.render(g,mx,my,dt);
         g.drawCenteredString(font,title,x+152,y+11,0xffffe8ba);
-        wrap(g,tr("farm_till",store.toShortString()),36,2,INK);
+        wrap(g,tr("farm_till",store.toShortString()),35,2,INK,212);
         if (waiting!=null || problem!=null) {
             wrap(g,problem==null?tr("waiting"):problem,79,11,problem==null?INK:RED);return;
         }
