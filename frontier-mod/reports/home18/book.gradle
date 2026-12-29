@@ -3,9 +3,17 @@ allprojects {
         def target = layout.buildDirectory.dir('home18/book')
         tasks.register('compileHomeBookChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/home18/HomeBookChecks.java'))
+            source(project.file('reports/home18/HomeBookChecks.java'),project.file('reports/home18/HomeDiskChecks.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
+        }
+        tasks.register('homeDiskChecks', JavaExec) {
+            dependsOn tasks.named('compileHomeBookChecks')
+            maxHeapSize = "384m"
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.HomeDiskChecks'
+            if (project.hasProperty("homeWorlds")) args project.property("homeWorlds").split(',').toList()
+            else if (project.hasProperty("yardData")) args 'yard',file(project.property("yardData")).parent
         }
         tasks.register('homeBookChecks', JavaExec) {
             dependsOn tasks.named('compileHomeBookChecks')

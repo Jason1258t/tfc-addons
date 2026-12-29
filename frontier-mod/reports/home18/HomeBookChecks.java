@@ -58,7 +58,7 @@ public final class HomeBookChecks {
         System.out.println("PASS home requests="+count+" signatures, stale, swapped, two locales");
     }
 
-    private static CompoundTag read(Path root,String name) throws Exception {
+    static CompoundTag read(Path root,String name) throws Exception {
         return NbtIo.readCompressed(root.resolve("frontier_"+name+".dat"),NbtAccounter.create(32L<<20)).getCompound("data");
     }
 
