@@ -515,7 +515,7 @@ final class HomeDiskChecks {
     private Reading verify(String mode) throws Exception {return verify(mode,null);}
 
     Reading verify(String mode,HomeReloadFaults fault) throws Exception {
-        boolean admit=mode.equals("admit");
+        boolean admit=mode.equals("admit") || mode.equals("enlist");
         boolean panes=mode.equals("glass") || admit,restore=mode.equals("restore"),pause=mode.equals("pause") || restore;
         var data=world.resolve("data");
         var raw=HomeBookChecks.read(data,"territory");
@@ -630,6 +630,13 @@ final class HomeDiskChecks {
                 && journal.book.compatible(CORE.asLong(),SettlementPayroll.readSnapshot(proof)),"cash journal");
         if (admit) {
             assignedBed(npcs,town,artisan.npc(),plan.head());
+            check(artisan.profession().equals("artisan") && artisan.bed()==plan.head().asLong()
+                    && artisan.npc().equals(HomeResidence.occupant(town,plan.head())),"artisan role or bedroom");
+            if (mode.equals("enlist")) {
+                var work=BlockPos.of(artisan.work());
+                check(state(work).getString("Name").equals("minecraft:chest")
+                        && chest(work).getList("Items",Tag.TAG_COMPOUND).isEmpty(),"artisan work chest");
+            }
             var fresh=journal.book.account(artisan.npc());
             check(town.residents().size()==2 && town.vacancies().size()==2
                     && town.municipal(artisan.npc(),town.resident(artisan.npc()).vacancy())
@@ -659,9 +666,9 @@ final class HomeDiskChecks {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length==3 && args[0].equals("admit")) {
+        if (args.length==3 && Set.of("admit","enlist").contains(args[0])) {
             var before=new HomeDiskChecks(Path.of(args[1])).verify("glass");
-            var after=new HomeDiskChecks(Path.of(args[2])).verify("admit");
+            var after=new HomeDiskChecks(Path.of(args[2])).verify(args[0]);
             check(before.equals(after),"changed town, parcel, builder or builder contract");
             return;
         }
