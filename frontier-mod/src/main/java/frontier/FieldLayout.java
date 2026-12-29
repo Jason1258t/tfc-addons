@@ -94,7 +94,8 @@ public final class FieldLayout {
         var level=c.level();
         for (var p:plan.beds) require(FieldGround.kind(level.getBlockState(p),"farmland"),
                 "Вспашите грядку по схеме · "+p.toShortString());
-        for (var p:plan.paths) require(FieldGround.solid(level,p) && level.isEmptyBlock(p.above())
+        for (var p:plan.paths) require(!FieldGround.kind(level.getBlockState(p),"farmland")
+                && FieldGround.solid(level,p) && level.isEmptyBlock(p.above())
                 && level.isEmptyBlock(p.above(2)) && level.isInWorldBounds(p.above(2)),
                 "Нужен ровный проход и два свободных блока над ним · "+p.toShortString());
         if (!plan.dry) {
@@ -106,6 +107,11 @@ public final class FieldLayout {
                 require(section.is(Frontier.IRRIGATION_PIPE.get()) && section.getValue(BlockStateProperties.HORIZONTAL_AXIS)==plan.facing.getAxis(),
                         "Проложите прямую поливную трубу по схеме · "+p.toShortString());
             }
+            require(level.getBlockEntity(plan.anchor) instanceof IrrigationValve,"Проверьте вентиль на схеме");
+            var valve=(IrrigationValve)level.getBlockEntity(plan.anchor);
+            var source=valve.tail(c).relative(valve.side());
+            var tank=StorageNetworks.irrigation(c,source);
+            require(tank.id()!=null,tank.reason()+" · "+source.toShortString());
         }
         return plan;
     }
