@@ -1,5 +1,6 @@
 package frontier.devtest;
 
+import com.mojang.authlib.GameProfile;
 import frontier.LandBook;
 import frontier.ResidentRoutinePolicy;
 import java.util.UUID;
@@ -9,16 +10,20 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 import static frontier.LandBook.Action.*;
 import static frontier.devtest.SupplyTest.*;
 
-/** The maker already placed this wheel through the book. Only the clock, two random ticks,
- * the knife fixture and the withdrawal of a finished serving are controlled by this test. */
+/** The maker placed this wheel through the book. Clock and random ticks are accelerated.
+ * Manual mode also removes the remaining quarters to simulate an external loss without loot. */
 final class CheeseServiceT18 {
     private static final String LOG="FRONTIER CHEESEWORKER18 service ", WITNESS="FrontierService18Test";
     private static final long AGED=29L*24000;
@@ -36,7 +41,10 @@ final class CheeseServiceT18 {
     private boolean away;
     private long cutDate=-1;
     private Tag withdrawn;
-    private enum Step { AGE, ZERO, PRIVATE, RESERVE, FULL, RESUMED, REFILL, EMPTY }
+    private enum Step { AGE, ZERO, PRIVATE, RESERVE, FULL, RESUMED, REFILL, EMPTY, MANUAL, BLOCKED, CLEARED }
+    private FakePlayer visitor;
+    private Tag slice;
+    private LandBook.Request staleClear;
     private Step state;
 
     CheeseServiceT18(NetworkBookF16 book,int menu,BlockPos work,BlockPos wheel,Object clock) throws Exception {
@@ -274,7 +282,116 @@ final class CheeseServiceT18 {
         state=Step.REFILL;
     }
 
-    String step(Vec3 npc) throws Exception {
+    private CompoundTag cellar() throws Exception {
+        var p=book.page(request(CHEESE_LIST,2,0),true);
+        require(p.getBoolean("Cellar") && worker.equals(p.getUUID("Worker")) && p.getLong("Work")==work.asLong(),
+                "unexpected cellar "+p);
+        return p;
+    }
+
+    private void balance(boolean lost) throws Exception {
+        var p=cellar();
+        require(batch.equals(p.getUUID("Order")) && p.getLong("Floor")==wheel.below().asLong()
+                && p.getInt("Remaining")==3 && p.getBoolean("Lost")==lost,"bad manual balance "+p);
+        totals(0,0,0);
+    }
+
+    private LandBook.Request clear(LandBook.Action action,BlockPos floor,long revision) {
+        return new LandBook.Request(menu,action,CORE,work,floor,worker,revision,4);
+    }
+
+    private LandBook.Request clearQuote() throws Exception {
+        var p=book.page(clear(CHEESE_QUOTE,wheel.below(),0),true);
+        require(p.getLong("Signature")!=0,"missing loss signature "+p);
+        return clear(CHEESE_ASSIGN,wheel.below(),p.getLong("Signature"));
+    }
+
+    private Tag visitorSlice() throws Exception {
+        var bag=visitor.getInventory();
+        var cheese=item(GOUDA).getItem();
+        require(bag.countItem(cheese)==1 && ItemStack.matches(visitor.getMainHandItem(),blade)
+                && owner.getInventory().countItem(cheese)==0,"missing or duplicate manual slice");
+        for (int i=0;i<bag.getContainerSize();i++) if (bag.getItem(i).is(cheese)) return image(bag.getItem(i));
+        throw new AssertionError("manual slice disappeared");
+    }
+
+    private void cutByHand() throws Exception {
+        totals(0,0,0);
+        visitor=new FakePlayer(level,new GameProfile(new UUID(18,696001),"CellarVisitor"));
+        visitor.setPos(Vec3.atBottomCenterOf(wheel.south()));
+        require(visitor.getInventory().isEmpty() && !visitor.getAbilities().instabuild && level.noCollision(visitor),
+                "manual player fixture");
+        visitor.setItemInHand(InteractionHand.MAIN_HAND,blade.copy());
+        var hit=level.clip(new ClipContext(visitor.getEyePosition(),Vec3.atLowerCornerOf(wheel).add(.6875,.4,.6875),
+                ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,visitor));
+        var original=level.getBlockEntity(wheel);
+        long date=(long)food.getMethod("getRoundedCreationDate").invoke(null);
+        require(hit.getType()==HitResult.Type.BLOCK && hit.getBlockPos().equals(wheel)
+                && visitor.gameMode.useItemOn(visitor,level,visitor.getMainHandItem(),InteractionHand.MAIN_HAND,hit).consumesAction()
+                && original==level.getBlockEntity(wheel) && quarters("aged")==3,"manual cut "+hit);
+        slice=visitorSlice();
+        require(((CompoundTag)slice).getCompound("components").getCompound("tfc:food").getLong("creation_date")==date,
+                "wrong manual date "+slice);
+        left=3;
+        balance(false); // The first refresh of the cellar page observes the external cut.
+        book.page(clear(CHEESE_QUOTE,wheel.below(),0),false);
+        state=Step.MANUAL;
+        due=ticks+100;
+    }
+
+    private String manualStep() throws Exception {
+        require(slice.equals(visitorSlice()) && ItemStack.matches(chest(work).getItem(KNIFE),blade),
+                "manual slice or worker knife changed");
+        if (ticks<due) return "RUNNING";
+        shelves(0);
+        switch (state) {
+            case MANUAL -> {
+                require(quarters("aged")==3,"duplicate cut");
+                balance(false);
+                // Simulate a lost wheel, avoiding separate break loot from Firmalife's loot table.
+                require(level.removeBlock(wheel,false) && level.isEmptyBlock(wheel)
+                        && level.getBlockEntity(wheel)==null,"lost wheel fixture");
+                balance(true);
+                var wrong=clearQuote();
+                book.page(clear(CHEESE_ASSIGN,wheel.below().east(),wrong.revision()),false);
+                book.page(wrong,false);
+                balance(true);
+                staleClear=clearQuote();
+                require(level.setBlockAndUpdate(wheel,Blocks.STONE.defaultBlockState()),"occupy former wheel");
+                state=Step.BLOCKED;
+                due=ticks+40;
+            }
+            case BLOCKED -> {
+                book.page(staleClear,false);
+                book.page(clear(CHEESE_QUOTE,wheel.below(),0),false);
+                require(level.getBlockState(wheel).is(Blocks.STONE) && level.removeBlock(wheel,false)
+                        && level.isEmptyBlock(wheel),"substitute was changed");
+                book.page(staleClear,false);
+                balance(true);
+                var accepted=clearQuote();
+                var result=book.page(accepted,true);
+                require(result.getBoolean("Cleared") && result.getLong("Confirmed")==accepted.revision(),
+                        "missing clearance receipt "+result);
+                book.page(accepted,false);
+                left=0;
+                state=Step.CLEARED;
+                due=ticks+120;
+            }
+            case CLEARED -> {
+                var p=cellar();
+                require(!p.contains("Order") && !p.getBoolean("Lost") && !p.contains("Floor")
+                        && level.isEmptyBlock(wheel) && level.getBlockEntity(wheel)==null,"stale cellar "+p);
+                book.page(clear(CHEESE_QUOTE,wheel.below(),0),false);
+                totals(0,0,0);
+                return "PASS manual=1 remaining=3 credited=0 lost=true stale=blocked cleared=true replay=blocked accelerated=true";
+            }
+            default -> throw new AssertionError(state);
+        }
+        return "RUNNING";
+    }
+
+    String step(Vec3 npc,boolean manual) throws Exception {
+        if (state==Step.MANUAL || state==Step.BLOCKED || state==Step.CLEARED) return manualStep();
         if (state==Step.AGE) {
             require(quarters("fresh")==4 && ItemStack.matches(chest(work).getItem(KNIFE),blade),"cut before maturity");
             if (ticks>=due) mature();
@@ -283,7 +400,12 @@ final class CheeseServiceT18 {
         observe(npc);
         if (ticks%200==0) System.out.println(LOG+state+" "+npc+" "+page(request(CHEESE_LIST,3,0)));
         switch (state) {
-            case ZERO -> {if (ticks>=due) personal();}
+            case ZERO -> {
+                if (ticks>=due) {
+                    if (manual) cutByHand();
+                    else personal();
+                }
+            }
             case PRIVATE -> {
                 if (served==1) {
                     totals(0,0,0);

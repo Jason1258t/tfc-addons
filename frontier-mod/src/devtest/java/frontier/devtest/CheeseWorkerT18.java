@@ -50,7 +50,7 @@ public final class CheeseWorkerT18 {
     private static boolean wheelMode,wheelReady,released;
     private static final BlockPos CELLAR=BASE.offset(17,0,10), FLOOR=CELLAR.below(), DOOR=CELLAR.north(2);
     private static boolean cellarMode,passedDoor;
-    private static boolean serviceMode,refill;
+    private static boolean serviceMode,refill,manual;
     private static CheeseServiceT18 service;
     private static int placements;
     private static UUID cellarOrder;
@@ -79,11 +79,12 @@ public final class CheeseWorkerT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-cheese-worker18-test").requires(src->src.hasPermission(4));
-        for (String mode:new String[]{"start","wheel","milk","cellar","service","refill"}) cmd.then(Commands.literal(mode).executes(c->{
+        for (String mode:new String[]{"start","wheel","milk","cellar","service","refill","manual"}) cmd.then(Commands.literal(mode).executes(c->{
             boolean resume=mode.equals("refill");
             if (result!=null || ticks!=0 || resume==SettlementRoster.get(c.getSource().getServer().overworld()).towns().isEmpty()) return 0;
             refill=resume;
-            serviceMode=refill || mode.equals("service");
+            manual=mode.equals("manual");
+            serviceMode=refill || manual || mode.equals("service");
             cellarMode=serviceMode || mode.equals("cellar");
             wheelMode=cellarMode || mode.equals("wheel");
             milkMode=mode.equals("milk");
@@ -989,10 +990,10 @@ public final class CheeseWorkerT18 {
                 service.restore();
                 npc=level.getEntity(worker).position();
             } else if (ticks==90) setup();
-            if (ticks>=(refill?2000:serviceMode?7800:cellarMode?5400:wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
+            if (ticks>=(refill?2000:manual?6400:serviceMode?7800:cellarMode?5400:wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
             if (service!=null) {
                 walk();
-                result=service.step(npc);
+                result=service.step(npc,manual);
             } else if (order==null) {
                 if (ticks%10!=0 || !hire()) return;
                 if (milkMode) signMilk();
