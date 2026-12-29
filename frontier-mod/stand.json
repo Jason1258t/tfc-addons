@@ -487,6 +487,22 @@
          "expect":["FRONTIER CARRIER18 PASS restored=10000 store=10000 work=2,4,6,8,10 reserve=0 empty=true"],"failOn":["ASSERTFAIL","FRONTIER CARRIER18 FAIL"],"timeout":1800}
       ]
     },
+    "frontier-cellar-book18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese-worker18-test cellar","sleep 300","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS cellar=RIPEN count=4 aging=true door=open stale=blocked replay=blocked once=true walk=true"],
+         "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-cellar18": {
+      "steps": [
+        {"name":"aged","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cellar18-test start","sleep 25","frontier-cellar18-test report"],
+         "expect":["FRONTIER CELLAR18 PASS door=open aged=696000 slices=4 knifeDamage=0 wheel=gone salt=250 accelerated=true"],
+         "failOn":["ASSERTFAIL","FRONTIER CELLAR18 FAIL"],"timeout":1800}
+      ]
+    },
     "frontier-milk-cart-book18": {
       "steps": [
         {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,

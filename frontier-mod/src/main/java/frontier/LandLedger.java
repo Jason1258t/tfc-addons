@@ -43,6 +43,7 @@ final class LandLedger {
                 if (q.action()!=Action.CHEESE_ASSIGN) {
                     menu.cheeseOffer=null;
                     menu.wheelOffer=null;
+                    menu.cellarOffer=null;
                 }
                 if (q.action()!=Action.FARM_TAX_SET) menu.taxOffer=null;
                 if (q.action()!=Action.FARM_TARGET_SET) menu.targetOffer=null;
@@ -219,6 +220,7 @@ final class LandLedger {
                 menu.penStops.clear();
                 menu.cheeseOffer=null;
                 menu.wheelOffer=null;
+                menu.cellarOffer=null;
                 menu.dairyOffer=null;
                 menu.keeperOffer=null;
             }

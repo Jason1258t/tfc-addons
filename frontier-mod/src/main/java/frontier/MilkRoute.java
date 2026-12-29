@@ -59,7 +59,7 @@ record MilkRoute(Staff staff, BlockPos source, DairyDestination from, int stock,
     static MilkRoute quote(Context c,UUID worker,BlockPos source,BlockPos receiver,int choice) {
         var l=c.level();
         var staff=staff(c,worker);
-        require(!MilkRun.busy(l,worker) && !MilkRun.occupied(l,staff.work()) && CheeseJob.active(l,worker)==null,
+        require(!CellarJob.busy(l,worker) && !MilkRun.busy(l,worker) && !MilkRun.occupied(l,staff.work()) && CheeseJob.active(l,worker)==null,
                 "Сначала завершите текущее поручение сыровара");
         require(!source.equals(receiver) && free(l,source) && free(l,receiver),"Эти ёмкости совпадают или уже заняты");
         int amount=switch(choice) {
@@ -96,7 +96,7 @@ record MilkRoute(Staff staff, BlockPos source, DairyDestination from, int stock,
     Access access(Context c,boolean picked,boolean drawn,boolean delivered,boolean reuse) {
         var l=c.level();
         var npc=CheeseJob.employee(c,staff);
-        require(!CheeseJob.get(l).quarantined() && CheeseJob.active(l,staff.worker())==null
+        require(!CellarJob.busy(l,staff.worker()) && !CheeseJob.get(l).quarantined() && CheeseJob.active(l,staff.worker())==null
                 && !DairyJob.occupied(l,source) && !DairyJob.occupied(l,receiver)
                 && !DairyPens.get(l).quarantined() && DairyPens.get(l).receiver(receiver)==null,
                 "Завершите дойку или освободите приёмник у сыроварни");

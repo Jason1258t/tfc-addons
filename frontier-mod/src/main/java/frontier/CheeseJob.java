@@ -123,7 +123,7 @@ final class CheeseJob extends SettlementData {
         var person=town.resident(worker);
         require(person!=null && town.vacancy(person.vacancy())!=null,"Выберите нанятого сыровара");
         var work=BlockPos.of(town.vacancy(person.vacancy()).work());
-        require(!MilkRun.busy(l,worker) && active(l,worker)==null && !occupied(l,receiver),"Сыровар или бочка уже заняты");
+        require(!CellarJob.busy(l,worker) && !MilkRun.busy(l,worker) && active(l,worker)==null && !occupied(l,receiver),"Сыровар или бочка уже заняты");
         require(DairyAccess.receiver(c,receiver),"Выберите доступную дубовую бочку в поселении");
         var p=new Plan(town.id(),town.owner(),BlockPos.of(town.core()),worker,person.vacancy(),work,
                 receiver,CheeseBarrel.required(l,receiver));
@@ -171,7 +171,7 @@ final class CheeseJob extends SettlementData {
     static WheelPlan quoteWheel(Context c,UUID worker,BlockPos receiver) {
         var l=c.level();
         var last=get(l).latest(worker);
-        require(!MilkRun.busy(l,worker) && last!=null && last.phase==Phase.DONE && last.wheel==null && last.withCloth
+        require(!CellarJob.busy(l,worker) && !MilkRun.busy(l,worker) && last!=null && last.phase==Phase.DONE && last.wheel==null && last.withCloth
                 && last.plan.count==2 && last.created>=0 && !last.spoiled,
                 "Нужна завершённая партия из четырёх свежих сгустков этого сыровара");
         var p=last.plan;
@@ -227,6 +227,13 @@ final class CheeseJob extends SettlementData {
             this.phase=phase;
         }
         Phase phase() { return phase; }
+        boolean delivered(Staff s,ChestBlockEntity source) {
+            var tag=source.getPersistentData();
+            return phase==Phase.DONE && wheel!=null && plan.owner.equals(s.owner) && plan.town.equals(s.town)
+                    && plan.core.equals(s.core) && plan.worker.equals(s.worker) && plan.vacancy.equals(s.vacancy)
+                    && plan.work.equals(s.work) && source.getBlockPos().equals(s.work)
+                    && marked(tag,MARK,id) && Phase.DONE.name().equals(tag.getString(STEP));
+        }
         private String wheelStatus(Context c) {
             String second=wheel.receiver().toShortString();
             if (phase==Phase.HELD) return "Сверьте расход сгустков и обе бочки. Повтор формовки остановлен";
@@ -459,7 +466,7 @@ final class CheeseJob extends SettlementData {
         }
     }
 
-    private static boolean head(ItemStack stack) {
+    static boolean head(ItemStack stack) {
         return stack.getCount()==1 && stack.getComponentsPatch().isEmpty()
                 && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("firmalife:gouda_wheel");
     }
