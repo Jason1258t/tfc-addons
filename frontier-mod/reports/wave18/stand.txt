@@ -644,11 +644,17 @@ frontier-pen-ui18-20261229-144259-a584968e a8feb5683534cf85cbcdc3c68a76e0de28820
     screenshots/scene-frontier-pen-ui18-status.png fa9fd34d325a2a20bc58cd5d9535a6b3f7c4566538fd494eed0d090989768696
     screenshots/scene-frontier-pen-ui18-stop.png db6def8f5770d013230a895a39dec71de66b8c32a04564767e2d3e4d30769747
 
-frontier-kitchen-pair18-20261229-144615-32a1bd5e 407ff424dd7e3eed7e25ef07cd177ccc77c1ee35 addon_stand=pending
+frontier-kitchen-pair18-20261229-144615-32a1bd5e 407ff424dd7e3eed7e25ef07cd177ccc77c1ee35 addon_stand=rejected
   main 1c8f779d08ec90c7826db6e2f238635dbeea92a91d4d0dd01d990a42e8bcac20
   devtest fad081efaaf9619f691f1a7c4a7e26a33b6d09f26bca39e4cc95334262d09c10
-  20261229-144627-76ff pair from new no local result
-  20261229-144640-7dd9 resume from 20261229-144627-76ff no local result
+  20261229-144627-76ff pair from new passed jars=verified 20261117-180033-6dff
+    rcon 5d6ffde4c13252ea12d298d2acc3144601b4195db8e06d03840059d9679f9cde
+    FRONTIER PURCHASE18 START pair
+    FRONTIER PURCHASE18 PAIR SAVED lots=2 trips=1 carrots=2 paid=6 order=bc1b3aaf-01f9-49d1-bc54-928e2aafb417 ticks=539
+  20261229-144640-7dd9 resume from 20261229-144627-76ff failed jars=verified 20261117-180033-6dff
+    rcon 240688be279bfbbf94e156bf90e47cd44c66830111ed0e91fe68a8a99eae91f2
+    FRONTIER PURCHASE18 START pair-resume
+    FRONTIER PURCHASE18 ASSERTFAIL ticks=564 java.lang.AssertionError: pair listing {Action:"FARM_LIST",Offers:[],Pot:447501239070920L,Status:"Доставлено · капуста × 1 · 3 spur",Store:447501239087304L,Success:1b} ticks=564
 
 frontier-carrier18-20261229-160716-c6196eaf 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
