@@ -30,9 +30,9 @@ import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction
 /** Separate flat world. Only the marker for the FakePlayer's tank is seeded by the fixture. */
 @EventBusSubscriber(modid="frontier_devtest")
 public final class IrrigationW17 {
-    private static final BlockPos OUT=SOIL.south(4), TANK=OUT.south(), CONTROL=SOIL.east();
+    static final BlockPos OUT=SOIL.south(4), TANK=OUT.south(), CONTROL=SOIL.east();
     private static Method measure;
-    private static int dry,wet,ready;
+    static int dry,wet,ready;
     private static String result;
     private static NetworkBookF16 book;
 
@@ -50,16 +50,16 @@ public final class IrrigationW17 {
         })));
     }
 
-    private static int hydration(BlockPos p,long tick) throws Exception {
+    static int hydration(BlockPos p,long tick) throws Exception {
+        if (measure==null) measure=Class.forName("net.dries007.tfc.common.blocks.soil.FarmlandBlock")
+                .getMethod("getInstantHydration",Level.class,BlockPos.class,long.class);
         return (int)measure.invoke(null,level,p,tick);
     }
-    private static long now() throws Exception {
+    static long now() throws Exception {
         var clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
         return (long)clock.getClass().getMethod("getCalendarTicks").invoke(clock);
     }
-    private static void prepare() throws Exception {
-        measure=Class.forName("net.dries007.tfc.common.blocks.soil.FarmlandBlock")
-                .getMethod("getInstantHydration",Level.class,BlockPos.class,long.class);
+    static void prepare() throws Exception {
         plot(SOIL);
         plot(CONTROL);
         for (var p:new BlockPos[]{SOIL,CONTROL}) {
@@ -78,11 +78,11 @@ public final class IrrigationW17 {
         require(plan.contains("вентиль"),plan);
         ready=ticks+40;
     }
-    private static IFluidHandler tank() {
+    static IFluidHandler tank() {
         return level.getCapability(Capabilities.FluidHandler.BLOCK,TANK,Direction.NORTH);
     }
-    private static int remaining() { return tank().drain(1000,SIMULATE).getAmount(); }
-    private static void turn() {
+    static int remaining() { return tank().drain(1000,SIMULATE).getAmount(); }
+    static void turn() {
         owner.setPos(Vec3.atBottomCenterOf(OUT.west().above()));
         var seed=owner.getMainHandItem();
         var hit=new BlockHitResult(Vec3.atCenterOf(OUT),Direction.UP,OUT,false);
@@ -145,7 +145,7 @@ public final class IrrigationW17 {
         if (owner!=null) level.players().remove(owner);
         force(false);
     }
-    private static void force(boolean active) {
+    static void force(boolean active) {
         for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,active);
     }
 }
