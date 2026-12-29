@@ -526,11 +526,15 @@ final class HomeDiskChecks {
         var payroll=HomeBookChecks.read(data,"settlement_payroll");
         if (fault!=null) fault.inject(this,raw,roster,payroll);
         var land=Territory.load(null,raw);
-        var journal=new SettlementJournal(data.resolve("frontier_settlement_journal.dat"),dim,
-                SettlementRoster.decode(roster,dim),SettlementPayroll.load(payroll,null));
+        check(!land.quarantined(),"territory quarantined");
+        var diskRoster=SettlementRoster.decode(roster,dim);
+        var diskPayroll=SettlementPayroll.load(payroll,null);
+        check(!diskRoster.quarantined(),"roster quarantined");
+        check(!diskPayroll.quarantined(),"payroll quarantined");
+        var journal=new SettlementJournal(data.resolve("frontier_settlement_journal.dat"),dim,diskRoster,diskPayroll);
+        check(!journal.roster.quarantined() && !journal.book.quarantined(),"settlement journal mismatch");
         var town=journal.roster.town(CORE.asLong());
-        check(!land.quarantined() && !journal.roster.quarantined() && !journal.book.quarantined()
-                && town!=null && journal.consistent(town),"invalid world "+mode);
+        check(town!=null && journal.consistent(town),"invalid world "+mode);
         check(state(CORE).getString("Name").equals("frontier:factoria_core"),"core block");
         if(mode.equals("shift")) {shift(land,journal,town);return null;}
         if(mode.equals("yard")) {

@@ -127,6 +127,7 @@ public final class HomeBuildChecks {
         t.homeOrder(id,r);
         denied(()->t.homeOrder(id,r));
         denied(()->t.cancelHome(id,OWNER));
+        denied(()->HomeBuild.checkVacancyRelease(t,TOWN,JOB));
         denied(()->t.acceptHome(id,OWNER));
         var wrong=r.save();
         wrong.putInt("Done",1);
@@ -151,6 +152,12 @@ public final class HomeBuildChecks {
         var fresh=(ChestBlockEntity)spare.items();
         var prior=HomeRepair.inspect(paused,fresh,false,null);
         var handed=HomeAssignment.reassign(paused,id(71),id(72),110);
+        var taken=Territory.load(null,resumed.save(new CompoundTag(),lookup));
+        taken.replaceHomeOrder(taken.homeOrder(id),handed);
+        var switched=Territory.load(null,taken.save(new CompoundTag(),lookup));
+        denied(()->HomeBuild.checkVacancyRelease(switched,TOWN,JOB));
+        denied(()->HomeBuild.checkVacancyRelease(switched,TOWN,id(72)));
+        HomeBuild.checkVacancyRelease(switched,TOWN,id(74));
         var successor=HomeBuild.Order.load(HomeAssignment.reassign(handed,id(73),id(72),120).save());
         var current=HomeRepair.inspect(successor,fresh,false,null);
         denied(()->HomeRepair.restore(successor,prior,current));
@@ -169,6 +176,8 @@ public final class HomeBuildChecks {
         resumed.acceptHome(id,OWNER);
         denied(()->resumed.acceptHome(id,OWNER));
         var finished=Territory.load(null,resumed.save(new CompoundTag(),lookup));
+        HomeBuild.checkVacancyRelease(finished,TOWN,JOB);
+        System.out.println("PASS original and current vacancy protected after handover and reload, free after completion");
         check(!HomeRepair.protectedChest(finished,DEST,new CompoundTag()),"finished chest released");
         check(finished.homeOrder(id).complete() && finished.parcel(id).state()==Territory.State.ACTIVE,"title accepted once");
         System.out.println("PASS order: duplicate/foreign/cancel/incomplete refused, progress 2/106 roundtrip, simulated completion 106/106");

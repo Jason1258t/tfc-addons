@@ -50,7 +50,7 @@ public final class SettlementCommands {
             .then(Commands.literal("payroll-resolve").executes(c->run(c,false,SettlementService::resolvePayroll)))
             .then(Commands.literal("move").then(Commands.argument("vacancy",StringArgumentType.word()).then(Commands.argument("bed",BlockPosArgument.blockPos()).executes(c->run(c,false,s->{SettlementService.move(s,id(c,"vacancy"),BlockPosArgument.getBlockPos(c,"bed"));return "Home changed";})))))
             .then(Commands.literal("dismiss").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,false,s->SettlementService.dismiss(s,id(c,"npc"))?"Resident departure confirmed":"Departure pending; registration held"))))
-            .then(Commands.literal("close").then(Commands.argument("vacancy",StringArgumentType.word()).executes(c->run(c,false,s->{s.roster().closeVacancy(s.town(),id(c,"vacancy"));return "Vacancy closed";}))))
+            .then(Commands.literal("close").then(Commands.argument("vacancy",StringArgumentType.word()).executes(c->run(c,false,s->{SettlementService.closeVacancy(s,id(c,"vacancy"));return "Vacancy closed";}))))
         ));
     }
     private static UUID id(CommandContext<CommandSourceStack> c,String key){return UUID.fromString(StringArgumentType.getString(c,key));}
