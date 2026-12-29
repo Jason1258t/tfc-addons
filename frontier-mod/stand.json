@@ -333,6 +333,13 @@
          "expect":["FRONTIER REGROW18 PASS dead crop=tomato finish=DEAD deliveries=0"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-weather18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"tfc:overworld","save":true,
+         "cmd":["frontier-weather18-test start","sleep 35","frontier-weather18-test report"],
+         "expect":["FRONTIER WEATHER18 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
