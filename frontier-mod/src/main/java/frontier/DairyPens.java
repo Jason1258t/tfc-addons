@@ -109,6 +109,8 @@ final class DairyPens extends SettlementData {
         require(pens.size()<LIMIT,"Слишком много загонов");
         require(!pens.containsKey(p.id) && receiver(p.receiver)==null,"Бочка уже закреплена за загоном");
         for (var old:pens.values()) {
+            require(p.destination.tap().equals(LandBook.NONE) || !p.destination.tap().equals(old.destination.tap()),
+                    "Этот кран уже закреплён за загоном");
             if (p.worker.equals(old.worker)) {
                 require(p.milk!=old.milk,"Для этого вида молока уже есть бочка");
                 require(p.town.equals(old.town) && p.owner.equals(old.owner) && p.core.equals(old.core)
@@ -116,6 +118,7 @@ final class DairyPens extends SettlementData {
                         && p.min().equals(old.min()) && p.max().equals(old.max()),
                         "Для другой бочки выберите тот же загон животновода");
             } else {
+                require(!p.town.equals(old.town) || !p.vacancy.equals(old.vacancy),"Вакансия уже закреплена за другим животноводом");
                 require(!p.overlaps(old),"Границы загонов пересекаются");
                 require(!p.work.equals(old.work),"Сундук уже закреплён за загоном");
             }
