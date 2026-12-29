@@ -32,6 +32,8 @@ final class CheeseServiceBook {
         require(staff.work().equals(q.first()),CHANGE);
         book.checkStation(staff);
         var chest=DairyAccess.station(c,staff.work());
+        var delivery=book.jobs.get(worker);
+        if (delivery!=null && delivery.phase==CellarJob.Phase.RIPEN) CellarReview.observe(c,delivery);
         var service=book.services.get(worker);
         if (service==null) service=new CheeseService(book,staff);
         require(staff.equals(service.staff),CHANGE);

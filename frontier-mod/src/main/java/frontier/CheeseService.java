@@ -54,6 +54,7 @@ final class CheeseService {
     int remaining() {var d=wheel();return d==null?0:d.remaining;}
     static CheeseService routine(ServerLevel l,UUID worker) {
         var b=CellarJob.get(l);
+        if (!b.quarantined()) CellarReview.tick(l,b.jobs.get(worker));
         var s=b.services.get(worker);
         return b.quarantined() || s==null || !s.busy() && s.demand.equals(CheeseDemand.EMPTY)?null:s;
     }
@@ -141,6 +142,20 @@ final class CheeseService {
         counter=point;
         move(chest,phase==Phase.SEND && point==null?Phase.RECALL:phase);
     }
+    void observed(ChestBlockEntity chest,CellarJob.Delivery d,CheeseCellar.Stage stage) {
+        require(!busy() && wheel()==d && d.stamped(chest),CHANGE);
+        verify(chest);
+        require(book.services.getOrDefault(staff.worker(),this)==this,CHANGE);
+        if (stage==null) {
+            completed=d.plan.wheel();
+            book.jobs.remove(staff.worker());
+        } else {
+            require(CellarReview.reduced(stage,d.remaining),CHANGE);
+            d.remaining=stage.count();
+        }
+        book.services.put(staff.worker(),this);
+        move(chest,Phase.IDLE);
+    }
     private boolean waitFor(String message) {reason=message;return false;}
     private boolean available(Access a) {
         if (counter!=null) return CheeseCounter.room(a.c,counter,a.npc)
@@ -154,8 +169,7 @@ final class CheeseService {
         if (d==null) return waitFor("Для среза нужна головка в погребе");
         var l=a.c.level();
         var pos=d.plan.floor().above();
-        var stamp=a.chest.getPersistentData();
-        if (!stamp.hasUUID("FrontierCellarOrder") || !stamp.getUUID("FrontierCellarOrder").equals(d.id)
+        if (!d.stamped(a.chest)
                 || !CellarJob.freeSite(a.c,pos) || !CellarJob.freeSite(a.c,pos.below())
                 || !DairyAccess.permissions(l,a.c.actor(),a.npc,null,pos,pos.below()))
             return waitFor("Сверьте метку головки и доступ к погребу");

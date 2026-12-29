@@ -499,6 +499,14 @@
          "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
       ]
     },
+    "frontier-cheese-manual18": {
+      "steps": [
+        {"name":"manual","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese-worker18-test manual","sleep 335","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS manual=1 remaining=3 credited=0 lost=true stale=blocked cleared=true replay=blocked accelerated=true"],
+         "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
+      ]
+    },
     "frontier-cheese-priority18": {
       "steps": [
         {"name":"priority","kind":"server","levelType":"minecraft:flat","save":true,

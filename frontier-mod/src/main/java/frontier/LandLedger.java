@@ -45,6 +45,7 @@ final class LandLedger {
                     menu.wheelOffer=null;
                     menu.cellarOffer=null;
                     menu.serviceOffer=null;
+                    menu.lossOffer=null;
                 }
                 if (q.action()!=Action.FARM_TAX_SET) menu.taxOffer=null;
                 if (q.action()!=Action.FARM_TARGET_SET) menu.targetOffer=null;
@@ -223,6 +224,7 @@ final class LandLedger {
                 menu.wheelOffer=null;
                 menu.cellarOffer=null;
                 menu.serviceOffer=null;
+                menu.lossOffer=null;
                 menu.dairyOffer=null;
                 menu.keeperOffer=null;
             }

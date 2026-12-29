@@ -188,6 +188,10 @@ final class CellarJob extends SettlementData {
             phase=next;
             setDirty();
         }
+        boolean stamped(ChestBlockEntity chest) {
+            var tag=chest.getPersistentData();
+            return tag.hasUUID(MARK) && id.equals(tag.getUUID(MARK)) && phase.name().equals(tag.getString(STEP));
+        }
         private String status(Context c) {
             if (phase==Phase.HELD) return "Сверьте переноску головки и место в погребе. Повтор остановлен";
             if (phase==Phase.RIPEN) {
@@ -203,6 +207,15 @@ final class CellarJob extends SettlementData {
             describe(out,plan);
             out.putUUID("Order",id);
             out.putString("Phase",phase.name());
+            if (phase==Phase.RIPEN) {
+                var review=CellarReview.observe(c,this);
+                if (review.missing()) out.putBoolean("Lost",true);
+                out.putInt("Remaining",remaining);
+                if (review.status()!=null) {
+                    out.putString("Status",review.status());
+                    return;
+                }
+            }
             out.putString("Status",status(c));
         }
 
@@ -214,9 +227,7 @@ final class CellarJob extends SettlementData {
             try {
                 var c=LandFoundation.context(owner,s.core());
                 var a=source(c,s,phase==Phase.PICKUP);
-                var tag=a.chest().getPersistentData();
-                require(a.wheel().equals(plan.wheel()) && tag.hasUUID(MARK) && id.equals(tag.getUUID(MARK))
-                        && phase.name().equals(tag.getString(STEP)),"Проверьте метку партии на рабочем сундуке");
+                require(a.wheel().equals(plan.wheel()) && stamped(a.chest()),"Проверьте метку партии на рабочем сундуке");
                 site(c,a,plan,phase==Phase.PICKUP?a.chest().getItem(3):cargo);
                 reason=null;
                 return a;

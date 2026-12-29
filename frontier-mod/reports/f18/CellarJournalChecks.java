@@ -269,6 +269,57 @@ final class CellarJournalChecks {
         System.out.println("PASS cheese service external decisions="+lines.size());
     }
 
+    static void manual() {
+        var state=net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState();
+        int cases=0;
+        for (String age:List.of("fresh","aged","vintage")) for (int count=1;count<=4;count++)
+            for (int before=1;before<=4;before++) for (boolean rack:List.of(false,true)) {
+                var stage=new CheeseCellar.Stage(count,age,false,rack);
+                check(CellarReview.reduced(stage,before)==(!rack && count<before));
+                cases++;
+            }
+        for (int left=1;left<=3;left++) {
+            var book=CellarJob.load(snapshot(4),lookup);
+            var d=book.jobs.get(id(1));
+            var s=d.plan.staff();
+            var chest=new net.minecraft.world.level.block.entity.ChestBlockEntity(s.work(),state);
+            var data=chest.getPersistentData();
+            data.putUUID("FrontierCellarOrder",d.id);
+            data.putString("FrontierCellarStep","RIPEN");
+            var service=new CheeseService(book,s);
+            var cut=new CheeseCellar.Stage(left,"aged",false,false);
+            service.observed(chest,d,cut);
+            check(service.demand.equals(CheeseDemand.EMPTY) && service.remaining()==left
+                    && service.revision==1 && book.isDirty() && chest.isEmpty());
+            TradeChecks.deny(()->service.observed(chest,d,cut));
+            TradeChecks.deny(()->service.observed(chest,d,new CheeseCellar.Stage(4,"aged",false,false)));
+            var target=new DiningRoom.Counter(id(41),id(40),id(60),id(61),
+                    new BlockPos(8,55,5),new BlockPos(8,55,6),id(62));
+            var orders=new CheeseDemand(2,1,3);
+            service.change(orders,target,chest);
+            var restored=CellarJob.load(book.save(new CompoundTag(),lookup),lookup);
+            var delivery=restored.jobs.get(id(1));
+            var active=restored.services.get(id(1));
+            check(!restored.quarantined() && active.remaining()==left && orders.equals(active.demand));
+            data.putUUID("FrontierCellarOrder",id(999));
+            TradeChecks.deny(()->active.observed(chest,delivery,null));
+            data.putUUID("FrontierCellarOrder",delivery.id);
+            var stamp=data.getCompound("FrontierCheeseService");
+            stamp.putLong("Revision",1);
+            TradeChecks.deny(()->active.observed(chest,delivery,null));
+            stamp.putLong("Revision",2);
+            active.observed(chest,delivery,null);
+            TradeChecks.deny(()->active.observed(chest,delivery,null));
+            check(restored.jobs.isEmpty() && active.revision==3 && chest.isEmpty());
+            restored=CellarJob.load(restored.save(new CompoundTag(),lookup),lookup);
+            var done=restored.services.get(id(1));
+            done.verify(chest);
+            check(!restored.quarantined() && done.remaining()==0 && done.completed.equals(id(201))
+                    && done.counter.equals(target) && orders.equals(done.demand) && !done.busy());
+        }
+        System.out.println("PASS manual stage cases="+cases+" reduced=1..3 loss reload no credit replay=blocked");
+    }
+
     static void retiring() {
         var old=service(1,"IDLE");
         old.putUUID("LastVisit",id(307));
@@ -337,6 +388,7 @@ final class CellarJournalChecks {
         dispatch();
         services();
         retiring();
+        manual();
         if (args.length>0) vectors(args[0],args[1]);
         corrupt();
         System.out.println("PASS cellar journal 5 states x 3 loads, invalid snapshots="+rejected
