@@ -253,3 +253,8 @@ frontier-kitchen-purchase-resume18-20261229-112843-e8cb563f 95859801911ba932c2c1
   20261229-112849-6794 fund from new no local result
   20261229-112855-9019 resume from 20261229-112849-6794 no local result
   20261229-112900-4ecf expire from 20261229-112849-6794 no local result
+
+frontier-purchase-ui18-20261229-113053-053a3de3 68b76685a28ae814551e8f9d36266de9e9a892d5 addon_stand=pending
+  main 966e7ff586b6c67cbb4e506d1aa455e371f6f01dc51436e3d7558bcb42b2f16a
+  devtest 775c8d4f2e4a68c3bae3a088f3b05e6d44a5cf0b5eec5771616de614749ee59f
+  20261229-113058-f97d client from new no local result

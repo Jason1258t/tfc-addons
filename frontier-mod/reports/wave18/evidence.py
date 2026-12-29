@@ -40,6 +40,7 @@ frontier-t18-layout-20261229-111420-a13c7aa2
 frontier-surplus18-20261229-112659-35790661
 frontier-kitchen-purchase18-20261229-112711-99c66b7b
 frontier-kitchen-purchase-resume18-20261229-112843-e8cb563f
+frontier-purchase-ui18-20261229-113053-053a3de3
 """.split()
 
 
