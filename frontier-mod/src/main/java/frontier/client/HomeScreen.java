@@ -78,8 +78,16 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             boolean reset=current.getBoolean("Success") && (waiting.action()!=Action.REVIEW
                     || choosingBuilder && (current.getBoolean("Complete")
                     || current.contains("Builders") && waiting.index()!=current.getInt("BuilderIndex")));
+            seen=current;
+            if (waiting.action()!=Action.REVIEW && !current.getBoolean("Success")) {
+                // Keep the reviewed address and bill, but never offer the consumed signature twice.
+                page=page.copy();
+                page.remove("Signature");
+                page.remove("Next");
+                page.putBoolean("Success",false);
+                page.putString("Error",current.getString("Error"));
+            } else page=current;
             waiting=null;
-            page=seen=current;
             if (reset) select(draft.view(),draft.facing(),draft.wood(),0);
             else buttons();
         } else if (++age>120) {
@@ -135,6 +143,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             hint.append(tr("builder_selected",workerLabel("Builder",true))).append("\n");
         if (page.contains("BuilderWork")) hint.append(tr("workplace",BlockPos.of(page.getLong("BuilderWork")).toShortString())).append("\n");
         if (page.contains("Work")) hint.append(tr("store",BlockPos.of(page.getLong("Work")).toShortString())).append("\n");
+        if (page.contains("Durability")) hint.append(tr("hammer_uses",page.getInt("Durability"))).append("\n");
         return hint.append(tr("builder_help"));
     }
 
@@ -189,6 +198,8 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             pick.active=count>1;
             pick.setTooltip(Tooltip.create(builderHint()));
             if (index==0 && page.hasUUID("Current")) {
+                if (page.getLong("Signature")!=0 && Action.RECALL.name().equals(page.getString("Next")))
+                    action(Action.RECALL,167,137);
                 boolean paused=page.getBoolean("Paused");
                 var change=paused?Action.RESUME:Action.PAUSE;
                 if (page.getLong("Signature")!=0 && change.name().equals(page.getString("Next"))
@@ -238,12 +249,14 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private void crew(GuiGraphics g,int mx,int my,int road) {
         boolean active=page.hasUUID("Current"),paused=page.getBoolean("Paused");
         int selected=page.getInt("BuilderIndex");
-        var choice=active && selected==0?tr("builder_progress",page.getInt("Done"),page.getInt("Total")):
+        var progress=page.contains("Durability")?tr("build_uses",page.getInt("Done"),page.getInt("Total"),page.getInt("Durability")):
+                tr("builder_progress",page.getInt("Done"),page.getInt("Total"));
+        var choice=active && selected==0?progress:
                 tr(selected==0?"builder_auto":"builder_selected",workerLabel("Builder",false));
         var current=active?tr(paused?"builder_paused":"builder_current",workerLabel("Current",false)):
                 tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString());
         var store=page.contains("Work")?tr("store",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools");
-        line(g,choice,8,128,143,GREEN,mx,my);
+        line(g,choice,8,128,143,active && page.contains("Durability") && page.getInt("Durability")==0?RED:GREEN,mx,my);
         line(g,current,157,129,145,paused?RED:INK,mx,my);
         line(g,store,157,144,145,INK,mx,my);
         if (confirm!=null && page.contains("BuilderWork"))
@@ -280,12 +293,19 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                 var t=(CompoundTag)n;
                 var item=BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.getString("Item")));
                 int shortage=t.getInt("Missing");
-                var label=Component.literal(t.getInt("Count")+" × ").append(item.getDescription());
+                boolean ledger=t.contains("Remaining");
+                int remaining=t.getInt("Remaining"),total=t.getInt("Count");
+                var label=Component.literal((ledger?remaining+"/":"")+total+" × ").append(item.getDescription());
                 if (shortage>0) label=Component.literal("−"+shortage+"  ").append(label);
-                line(g,label,157,top,145,shortage>0?RED:INK,mx,my);
-                if (mx>=x+157 && mx<x+302 && my>=y+top-1 && my<y+top+10
-                        && (t.getString("Item").equals("minecraft:glass_pane") || t.getString("Item").equals("minecraft:glass")))
-                    hover=label.copy().append("\n").append(tr(page.getBoolean("Panes")?"panes_help":"blocks_help"));
+                int color=shortage>0?RED:t.getInt("Transit")>0?0xff805012:ledger && remaining==0?GREEN:INK;
+                line(g,label,157,top,145,color,mx,my);
+                if (mx>=x+157 && mx<x+302 && my>=y+top-1 && my<y+top+10) {
+                    var detail=label.copy();
+                    if (ledger) detail.append("\n").append(tr("stock_counts",remaining,total,t.getInt("Stock"),t.getInt("Transit"),shortage));
+                    if (t.getString("Item").equals("minecraft:glass_pane") || t.getString("Item").equals("minecraft:glass"))
+                        detail.append("\n").append(tr(page.getBoolean("Panes")?"panes_help":"blocks_help"));
+                    hover=detail;
+                }
                 top+=11;
             }
             int road=page.getInt("Road");
