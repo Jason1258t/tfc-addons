@@ -91,6 +91,10 @@ def submit(root, step, source, route=None):
             args.update(timeout=1400, commands=[command], untilTimeout=900,
                         untilLog="FRONTIER HOME18 " + route.upper() + " (" + step.upper() + " PASS|.*ASSERTFAIL)",
                         note=command + " " + root.name[-40:-28])
+        if step == "access":
+            args.update(timeout=1050, commands=["frontier-home18-test continue"],
+                        untilLog="FRONTIER HOME18 (MOVED|ASSERTFAIL)", untilTimeout=800,
+                        note="frontier-home18-access " + root.name[-40:-28])
         if step == "restore":
             args.update(timeout=650, commands=["frontier-home18-restore start"],
                         untilLog="FRONTIER HOME18 RESTORE (PASS|ASSERTFAIL)", untilTimeout=200,
@@ -135,6 +139,10 @@ def collect(root, step, job, route=None):
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
     if step == "shift":
         marker = "FRONTIER HOME18 SHIFT PASS done=106 paid=192 till=64 pausedAt=1 resumedAt=1 manualAt=2 autoAt=3 reason=NO_HOME"
+    if step == "access":
+        marker = "FRONTIER HOME18 MOVED done=106 paid=64 till=64 damage=104"
+        if log.count("FRONTIER HOME18 ACCESS PASS closed=denied outbound=clear return=denied stale=denied") != 1:
+            raise SystemExit("Missing one-way route evidence " + job)
     if step == "restore":
         marker = "FRONTIER HOME18 RESTORE PASS done=3/106 rev=3 paid=64 till=128 damage=1 break=denied placement=survival"
     if route:
@@ -187,24 +195,31 @@ def verify_step(root, route, step, job, world, prior):
     return current
 
 
-def restore(root):
+def resume_pause(root, step):
     original = cache / pause
     if json.loads((original / "result.json").read_text())["verdict"] != "passed" or not (original / "world/level.dat").is_file():
         raise SystemExit("Missing pause world")
-    world = collect(root, "restore", submit(root, "restore", pause))
+    world = collect(root, step, submit(root, step, pause))
+    worlds = "restore," + str(original / "world") + "," + world if step == "restore" else "move," + world
     subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
-                    "homeDiskChecks", "-PhomeWorlds=restore," + str(original / "world") + "," + world], cwd=base, check=True)
+                    "homeDiskChecks", "-PhomeWorlds=" + worlds], cwd=base, check=True)
 
 
 def follow(root, route, previous=None):
     # Both freight branches start at exactly the same saved CARRYING state.
+    if route == "freight":
+        carry = "20261229-160245-308c"
+        if (root / "carry.id").exists() and (root / "carry.id").read_text().strip() == carry:
+            raise SystemExit("Superseded receiver. Use continue-freight NEW CARRY with the original carry folder last")
+        if previous is not None and (previous == root or (root / "carry.request").exists()):
+            raise SystemExit("Mixed freight roots")
     jobs, evidence = {}, {}
     failed = []
     for step in routes[route]:
         parent = {"change": "start", "finish": "change", "receive": "carry", "cancel": "carry"}.get(step)
         origin = previous if previous and step == "carry" else root
         if origin != root:
-            if (origin / "carry.id").read_text().strip() != "20261229-160245-308c" or checksum(origin) != json.loads((origin / "sha256.json").read_text()):
+            if (origin / "carry.id").read_text().strip() != carry or checksum(origin) != json.loads((origin / "sha256.json").read_text()):
                 raise SystemExit("Unexpected carry build")
             if any((origin / (branch + ".request")).exists() for branch in ("receive", "cancel")):
                 raise SystemExit("A branch was already requested on the previous build")
@@ -233,8 +248,8 @@ def follow(root, route, previous=None):
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
-    elif len(sys.argv) == 3 and sys.argv[1] == "restore":
-        restore(Path(sys.argv[2]).resolve(strict=True))
+    elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access"):
+        resume_pause(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 4 and sys.argv[1] == "continue-freight":
         follow(Path(sys.argv[2]).resolve(strict=True), "freight", Path(sys.argv[3]).resolve(strict=True))
     elif len(sys.argv) == 3 and sys.argv[1] in routes:
@@ -242,4 +257,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|shift|restore|relay|freight build/home18-yard-<sha> | yard.py continue-freight NEW CARRY")
+        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|relay|freight build/home18-yard-<sha> | yard.py continue-freight NEW CARRY")
