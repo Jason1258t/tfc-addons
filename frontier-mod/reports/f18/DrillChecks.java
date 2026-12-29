@@ -63,12 +63,38 @@ public final class DrillChecks {
         }
     }
 
+    // A footprint can only rule out a pass. Ground, title, weather and headroom need a live world.
+    private static boolean fits(FieldLayout.Plan plan,SowingLane lane) {
+        var beds=SownStrip.soils(lane);
+        if (!plan.beds().containsAll(beds) || !plan.dry() && lane.covers(plan.valve())
+                || plan.pipes().stream().anyMatch(lane::covers)) return false;
+        return plan.beds().stream().noneMatch(p->lane.covers(p) && !beds.contains(p));
+    }
+
+    private static void footprints() {
+        for (var design:FieldLayout.Design.values()) {
+            int rectangles=0,clear=0;
+            for (int turns=0;turns<4;turns++) for (boolean dry:List.of(true,false)) {
+                var layout=FieldLayout.place(FieldLayout.code(design,turns,dry),FIRST);
+                for (var start:layout.beds()) for (var dir:List.of(Direction.NORTH,Direction.SOUTH))
+                    for (int rows=2;rows<=12;rows++) {
+                        var lane=SowingChecks.lane(3,start,dir,rows);
+                        if (!layout.beds().containsAll(SownStrip.soils(lane))) continue;
+                        rectangles++;
+                        if (fits(layout,lane)) clear++;
+                    }
+            }
+            System.out.println("Layout "+design+" rectangles="+rectangles+" clearApproaches="+clear);
+        }
+    }
+
     public static void main(String[] args) {
         SharedConstants.tryDetectVersion();
         net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
         Bootstrap.bootStrap();
         lookup=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         for (var dir:List.of(Direction.NORTH,Direction.SOUTH)) for(int length=2;length<=12;length++) pass(dir,length);
+        footprints();
         System.out.println("PASS drill 22 lanes legacy cabbage + barley, mixed and unsupported rejected, skipped preserved");
     }
 }
