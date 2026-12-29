@@ -656,31 +656,49 @@ frontier-kitchen-pair18-20261229-144615-32a1bd5e 407ff424dd7e3eed7e25ef07cd177cc
     FRONTIER PURCHASE18 START pair-resume
     FRONTIER PURCHASE18 ASSERTFAIL ticks=564 java.lang.AssertionError: pair listing {Action:"FARM_LIST",Offers:[],Pot:447501239070920L,Status:"Доставлено · капуста × 1 · 3 spur",Store:447501239087304L,Success:1b} ticks=564
 
-frontier-carrier18-20261229-160716-c6196eaf 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+frontier-carrier18-20261229-160716-c6196eaf 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=accepted
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
   devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
-  20261229-160724-36c9 book from new no local result
-  20261229-160732-2f4c return from 20261229-160724-36c9 no local result
+  20261229-160724-36c9 book from new passed jars=verified 20261117-180033-6dff
+    rcon e3f9c0f73b74d383ec1bbeb4be435f85c0ae8a0bd98179f736384c9a65338780
+    FRONTIER CARRIER18 RUNNING start
+    FRONTIER CARRIER18 PASS packed=10000 reserve=30000 weight=ONE
+  20261229-160732-2f4c return from 20261229-160724-36c9 passed jars=verified 20261117-180033-6dff
+    rcon 26b26770abaee90b2abdfbe16e1ca7be699f1c49cda67d586e2c7211bfadfd1e
+    FRONTIER CARRIER18 RUNNING resume
+    FRONTIER CARRIER18 PASS restored=10000 store=10000 work=2,4,6,8,10 reserve=0 empty=true
 
-frontier-milk-run18-20261229-160733-7c6ba0db 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+frontier-milk-run18-20261229-160733-7c6ba0db 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=rejected
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
   devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
-  20261229-160740-57f5 book from new no local result
+  20261229-160740-57f5 book from new failed jars=verified 20261117-180033-6dff
+    rcon ba3485a0276f57380bf85f342fcc2f06447d1127a17070241aff6d1701a9ed05
+    FRONTIER CHEESEWORKER18 START milk
+    FRONTIER CHEESEWORKER18 ASSERTFAIL tick=3000 java.lang.AssertionError: timeout DRAW worker=(1617.7978891341504, 200.0, 1612.699999988079) Routine schedule: WORK; food presence=UNCONFIGURED (availability only, no consumption); leisure=unconfigured
 
-frontier-milk-cart18-20261229-160742-cac8d6ab 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+frontier-milk-cart18-20261229-160742-cac8d6ab 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=accepted
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
   devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
-  20261229-160749-2495 book from new no local result
+  20261229-160749-2495 book from new passed jars=verified 20261117-180033-6dff
+    rcon 156bf1cc8dd50f4e3d51aaddfd2b11efde7c7fbe7ac5490f7154e06a84d04e19
+    FRONTIER MILKCART18 START
+    FRONTIER MILKCART18 PASS barrels=3 milk=30000 cargo=rack inventory=empty damage=blocked obstacle=stopped release=true tick=337 walked=167 axle=90 returned=3
 
-frontier-t17-20261229-160750-26ddcdd4 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+frontier-t17-20261229-160750-26ddcdd4 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=accepted
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
   devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
-  20261229-160755-37e9 forecast from new no local result
+  20261229-160755-37e9 forecast from new passed jars=verified 20261117-180033-6dff
+    rcon b468de87d5f3955facdacdf155d5615879306ed1ae966209453eeaac7f6d5625
+    FRONTIER T17 START
+    FRONTIER T17 PASS crops=5 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate wet=8 pipe=verified supportChange=blocked ticks=200
 
-frontier-dead18-20261229-160757-d3b881fd 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+frontier-dead18-20261229-160757-d3b881fd 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=accepted
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
   devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
-  20261229-160803-983b book from new no local result
+  20261229-160803-983b book from new passed jars=verified 20261117-180033-6dff
+    rcon ae260d6d4ae1f24e92c4fc723e523aa0cb98f1c9133d87f2dbf7880415a30c32
+    FRONTIER REGROW18 START dead
+    FRONTIER REGROW18 PASS dead crop=tomato finish=DEAD deliveries=0 ticks=439
 
 frontier-tomato18-20261229-160805-2e146aac 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
