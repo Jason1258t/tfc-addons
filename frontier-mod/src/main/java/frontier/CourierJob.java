@@ -178,6 +178,16 @@ public final class CourierJob extends SettlementData {
         return o.view(owner);
     }
 
+    void writeOffHome(UUID owner,UUID id,Phase expected,Port source) {
+        var o=owned(owner,id);
+        if (o.phase()!=expected || open.get(o.b.worker())!=o)
+            throw new IllegalStateException("Рейс изменился. Обновите страницу");
+        o.writeOffHome(source);
+        open.remove(o.b.worker(),o);
+        setDirty();
+        o.walk.stop();
+    }
+
     private void checkCapacity(CourierOrder o) {
         if (orders.size() >= MAX_ORDERS || orders.containsKey(o.id))
             throw new IllegalStateException("Журнал заполнен или UUID занят");

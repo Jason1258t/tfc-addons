@@ -130,6 +130,8 @@ final class CourierOrder {
     // The original TFC date survives sanitization and remains on the closed receipt.
     private long packedDate = CourierFood.NONE;
     private boolean returnedRotten;
+    private boolean homeLoss;
+    boolean homeLoss() { return homeLoss; }
     private CompoundTag pantry;
 
     // A closed ordinary delivery needs no receipt. Only fresh municipal produce is eligible for handoff.
@@ -181,10 +183,31 @@ final class CourierOrder {
 
     CourierJob.View view(UUID actor) {
         if (!b.owner().equals(actor)) throw new IllegalArgumentException("Заказ недоступен");
-        String message = reason;
+        String message = homeLoss ? "Груз стройки списан без возврата" : reason;
         if (returnedRotten) message = "Испорченная партия возвращена на исходный склад. " + message;
         if (packedDate >= 0) message += " · дата TFC " + packedDate;
         return new CourierJob.View(id, b.worker(), b.source(), b.receiver(), count, phase, cargo.copy(), message);
+    }
+
+    // A lost destination is never a receipt. Only the detached, still identifiable home load may be discarded.
+    boolean canWriteOffHome(Port source) {
+        return (phase==Phase.CARRYING || phase==Phase.RETURNING) && !homeLoss && reserved==null
+                && freight==null && purchase==null && supply!=null && supply.material()!=null
+                && b.form()==SettlementResidency.Form.MUNICIPAL && b.owner().equals(b.founder())
+                && cargo.getCount()==count && supply.accepts(cargo)
+                && source.items() instanceof ChestBlockEntity bin && !bin.isRemoved() && b.source().equals(bin.getBlockPos())
+                && source.data().hasUUID(WarehouseSupply.KEY) && supply.seal().equals(source.data().getUUID(WarehouseSupply.KEY))
+                && source.matches(id,"Taken") && receipt().equals(source.data().getCompound(KEY).get("Irrigation"))
+                && from.matches(source);
+    }
+
+    void writeOffHome(Port source) {
+        if (!canWriteOffHome(source)) throw new IllegalStateException("Сверьте выдачу материалов со склада");
+        cargo=ItemStack.EMPTY;
+        pickupSource=null;
+        homeLoss=true;
+        phase=Phase.CANCELLED;
+        reason="";
     }
 
     void cancel() {
@@ -495,6 +518,7 @@ final class CourierOrder {
         n.putInt("Count", count);
         n.putString("Phase", phase.name());
         if (packedDate >= 0) n.putLong("PackedDate", packedDate);
+        if (homeLoss) n.putBoolean("HomeLoss",true);
         if (returnedRotten) n.putBoolean("ReturnedRotten", true);
         if (pantry!=null) n.put(KitchenLot.KEY,pantry.copy());
         if (purchase != null) n.put("Supply", purchase.write());
@@ -534,6 +558,12 @@ final class CourierOrder {
             o.supply.check(b,o.count);
             if (o.freight!=null || o.purchase!=null || o.pantry!=null || o.packedDate!=CourierFood.NONE || o.returnedRotten)
                 throw new IllegalArgumentException("invalid irrigation delivery");
+        }
+        if (n.contains("HomeLoss")) {
+            if (o.phase!=Phase.CANCELLED || o.supply==null || o.supply.material()==null
+                    || !o.b.owner().equals(o.b.founder()) || !n.getBoolean("HomeLoss"))
+                throw new IllegalArgumentException("invalid home loss");
+            o.homeLoss=true;
         }
         String proof = o.freight != null && o.phase != Phase.RESERVED ? "Manifest" : "Reserved";
         if (n.contains(proof)) {
