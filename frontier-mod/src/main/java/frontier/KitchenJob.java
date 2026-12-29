@@ -538,6 +538,17 @@ public final class KitchenJob extends SettlementData {
             throw new IllegalStateException("Дождитесь возврата миски работником");
         job.begin(b,a.store().getPersistentData()).witness=seen;
         a.store().setChanged();
+        // Like every subsequent kitchen leg, the new pickup has its own bounded path budget.
+        // Preserve the previous target so the routine can stop the old path. Replays return above.
+        var routines=ResidentRoutineData.get(level);
+        var prior=routines.observation(cook);
+        if (prior!=null && prior.core()==core.asLong() && prior.owner().equals(b.owner())) {
+            long now=level.getGameTime();
+            var policy=ResidentRoutinePolicy.get();
+            var phase=policy.phase(level.getDayTime());
+            routines.observe(new ResidentRoutineData.Observation(cook,prior.core(),prior.owner(),phase,
+                    ResidentRoutinePolicy.State.UNOBSERVED,prior.food(),prior.target(),policy.retry(phase,null,now),now));
+        }
         return job.owned(b.owner(),order);
     }
 
