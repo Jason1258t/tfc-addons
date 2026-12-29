@@ -113,7 +113,7 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
         var state = level.getBlockState(b.work);
         if (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
                 || !(level.getBlockEntity(b.work) instanceof ChestBlockEntity chest)
-                || chest.getLootTable() != null || chest.saveCustomOnly(level.registryAccess()).contains("Lock")
+                || chest.getLootTable() != null || chest.collectComponents().has(net.minecraft.core.component.DataComponents.LOCK)
                 || !chest.canOpen(owner) || ChestBlock.isChestBlockedAt(level, b.work)) return null;
         for (var town : SettlementRoster.get(level).towns()) {
             for (var v : town.vacancies()) if (v.work() == b.receiver.asLong()) return null;

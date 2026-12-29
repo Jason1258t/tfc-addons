@@ -39,9 +39,28 @@ final class DairyTfc {
     static int uses(Entity cow) { return (int) read(cow, "getUses"); }
     static boolean ready(Entity cow) {
         // ProducingMammal checks the configured threshold and uses Calendars.get(level).getTicks().
-        return cow(cow) && (boolean) read(cow, "isReadyForAnimalProduct")
-                && (boolean) read(cow, "isFemale") && "ADULT".equals(read(cow, "getAgeType").toString())
-                && (float) read(cow, "getFamiliarity") > 0.15 && cooldown(cow) == 0;
+        return cow(cow) && (boolean) read(cow, "isReadyForAnimalProduct");
+    }
+
+    static String condition(Entity animal) {
+        if (!cow(animal)) return "Животное недоступно";
+        if (!(boolean)read(animal,"isFemale")) return "Бык · для разведения";
+        var age = read(animal,"getAgeType").toString();
+        if ("OLD".equals(age)) return "Старая корова · нужна смена";
+        if (!"ADULT".equals(age)) return "Тёлка ещё растёт";
+        long left = cooldown(animal);
+        if (left>0) return "После прошлой дойки осталось " + left + " тиков TFC";
+        if (!ready(animal)) return "Нужно повысить доверие кормлением";
+        return "";
+    }
+
+    static String care(Entity animal) {
+        if (!cow(animal)) return "";
+        String feed = (boolean)read(animal,"isHungry") ? "Нужен корм" : "Сыта";
+        if ("ADULT".equals(read(animal,"getAgeType").toString()) &&
+                ((long)read(animal,"getOldTick")!=-1 || uses(animal)>=(int)read(animal,"getUsesToElderly")))
+            return feed + " · близка старость, подготовьте смену";
+        return feed;
     }
 
     // Only a SIMULATE request and a comparison value. Never passed to EXECUTE.

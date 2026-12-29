@@ -55,6 +55,51 @@ public final class DairyJob extends SettlementData {
     public UUID worker() { return binding.worker(); }
     public UUID animal() { return binding.animal(); }
 
+    @Nullable Binding binding() { return binding; }
+
+    static boolean occupied(ServerLevel level, BlockPos pos) {
+        var job=get(level);
+        return job.quarantined() || job.binding!=null && job.phase!=Phase.DONE && job.binding.receiver().equals(pos);
+    }
+
+    String status(SettlementService.Context c) {
+        if (quarantined()) return "Нужна сверка сохранённого поручения";
+        if (binding==null || phase==Phase.FREE) return "Можно назначить дойку";
+        if (!binding.town().equals(c.town().id()) || !binding.owner().equals(c.actor().getUUID())
+                || binding.core().asLong()!=c.town().core())
+            return phase==Phase.DONE ? "Можно назначить дойку" : "Сейчас выполняется другая дойка";
+        if (phase==Phase.DONE) return "В бочку перелито 1 000 мБ молока. Ведро возвращено";
+        if (phase==Phase.HELD || busy) return "Нужна сверка груза и бочки. Повтор исключён";
+        var l=c.level();
+        if (!DairyAccess.permitted(l,binding)) return "Проверьте наём, жильё и оплату животновода";
+        var a=DairyAccess.check(l,binding,c.actor());
+        if (a==null) return "Проверьте доступ к работнику, корове, сундуку и бочке";
+        if (!matches(a.chest(), phase==Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
+                || !DairyReceipt.matches(l,a.barrel(),binding.order(),phase==Phase.RETURN))
+            return "Проверьте метку сундука и исходный объём бочки";
+        if (phase!=Phase.RETURN && !DairyTfc.accepts(a.barrel()))
+            return "Откройте вертикальную бочку и освободите место для молока";
+        if (phase==Phase.PICKUP || phase==Phase.MILK) {
+            var reason=DairyTfc.condition(a.cow());
+            if (!reason.isEmpty()) return reason;
+        }
+        var slot=a.chest().getItem(0);
+        if (phase==Phase.PICKUP && !DairyTfc.bucket(slot,false)) return "Положите пустое деревянное ведро в первую ячейку";
+        if (phase!=Phase.PICKUP && !slot.isEmpty()) return "Освободите первую ячейку для возврата ведра";
+        if (ResidentRoutinePolicy.get().phase(l.getDayTime()).activity()!=ResidentRoutinePolicy.Activity.WORK)
+            return "Продолжит в рабочее время";
+        var observation=ResidentRoutineData.get(l).observation(worker());
+        if (observation!=null && observation.state()==ResidentRoutinePolicy.State.UNREACHABLE)
+            return "Проверьте проход к точке " + focus(a).toShortString();
+        return switch (phase) {
+            case PICKUP -> "Идёт за ведром";
+            case MILK -> "Идёт к корове";
+            case POUR -> "Несёт молоко к бочке";
+            case RETURN -> "Возвращает пустое ведро";
+            default -> "Проверьте поручение";
+        };
+    }
+
     public void assign(SettlementService.Context c, UUID worker, UUID animal, BlockPos receiver) {
         mutable();
         var level = c.level();
