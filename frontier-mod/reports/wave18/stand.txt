@@ -157,11 +157,17 @@ frontier-k18-fire-20261229-101250-03e0d22c 9f2eae209146c82af9aee731eeafe6f22ec9c
     FRONTIER K15 cold-finish
     FRONTIER K15 RECOVERED mode=cold-finish tick=2145 secondAutomatic=1 remaining=2 carrots=2 cabbage=1 B=waiting wallet=0 till=6 bowl=1 pot=FRESH eating=32
 
-frontier-w18-sow-20261229-101410-bca70722 914a46b746001fd184b79bcf34a229218d2b3f52 addon_stand=pending
+frontier-w18-sow-20261229-101410-bca70722 914a46b746001fd184b79bcf34a229218d2b3f52 addon_stand=accepted
   main 60e70395e64b553becfc008bb70c0fd3f00d10715401246fc933699b7dc3b3ce
   devtest d1b3350f6514ad19a7a7af98ad9dc003e626abadcce506280aee75dac052c072
-  20261229-101419-761a prepare from new no local result
-  20261229-101427-2780 plant from 20261229-101419-761a no local result
+  20261229-101419-761a prepare from new passed jars=verified 20261117-180033-6dff
+    rcon 938f031493e29d58d14b21954d1d99d84c16a1e6717b7ed816519db87f523cc5
+    FRONTIER W18 prepare
+    FRONTIER W18 PASS prepare shared=blocked stale=blocked reissue=blocked water=1000-975 planted=false dry=15 wet=35 ticks=264
+  20261229-101427-2780 plant from 20261229-101419-761a passed jars=verified 20261117-180033-6dff
+    rcon c9b128a987b5fc970b56fab6913cb13dfa1e99607f2c2569b22e59080a5f2f56
+    FRONTIER W18 plant
+    FRONTIER W18 PASS plant prewater=once crop=25 bare=0 water=975-950 field=kept ticks=330
 
 frontier-f46-20261229-101429-585f6830 914a46b746001fd184b79bcf34a229218d2b3f52 addon_stand=pending
   main 60e70395e64b553becfc008bb70c0fd3f00d10715401246fc933699b7dc3b3ce
@@ -270,3 +276,14 @@ frontier-purchase-ui18-20261229-113053-053a3de3 68b76685a28ae814551e8f9d36266de9
   main 966e7ff586b6c67cbb4e506d1aa455e371f6f01dc51436e3d7558bcb42b2f16a
   devtest 775c8d4f2e4a68c3bae3a088f3b05e6d44a5cf0b5eec5771616de614749ee59f
   20261229-113058-f97d client from new no local result
+
+frontier-kitchen-auto18-20261229-114619-89f36e4c 18f70b12a21762c1dbcf30accfe1681df96dc49e addon_stand=pending
+  main ecdef50ee3e6d04e305ac74189466eeb6faf2384e9c3c468ba7c5a04fb39e2d5
+  devtest 67aca2bea528d6e316cc425539e70e44d760211b95d8b24d326e7a0b50811f54
+  20261229-114626-4a66 auto from new no local result
+  20261229-114632-507d resume from 20261229-114626-4a66 no local result
+
+frontier-target-ui18-20261229-114634-058d8138 18f70b12a21762c1dbcf30accfe1681df96dc49e addon_stand=pending
+  main ecdef50ee3e6d04e305ac74189466eeb6faf2384e9c3c468ba7c5a04fb39e2d5
+  devtest 67aca2bea528d6e316cc425539e70e44d760211b95d8b24d326e7a0b50811f54
+  20261229-114639-b6c7 client from new no local result
