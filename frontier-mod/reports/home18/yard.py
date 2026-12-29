@@ -13,6 +13,7 @@ base = Path(__file__).resolve().parents[2]
 scripts = Path(os.getenv("TFC_SCRIPTS_DIR", Path.home() / "vscodeProjects/tfc-taskmanager"))
 cache = Path.home() / ".cache/tfc-plans/stand-queue"
 seed = "20261228-214431-baf1"
+pause = "20261229-125540-0cc9"
 pattern = r"\d{8}-\d{6}-[0-9a-f]{4}"
 os.environ["JAVA_HOME"] = str(Path.home() / ".gradle/local-tools/jdk21/Contents/Home")
 
@@ -90,6 +91,10 @@ def submit(root, step, source, route=None):
             args.update(timeout=1400, commands=[command], untilTimeout=900,
                         untilLog="FRONTIER HOME18 " + route.upper() + " (" + step.upper() + " PASS|.*ASSERTFAIL)",
                         note=command + " " + root.name[-40:-28])
+        if step == "restore":
+            args.update(timeout=650, commands=["frontier-home18-restore start"],
+                        untilLog="FRONTIER HOME18 RESTORE (PASS|ASSERTFAIL)", untilTimeout=200,
+                        note="frontier-home18-restore " + root.name[-40:-28])
         if step == "shift":
             args.pop("worldJob")
             args.pop("after")
@@ -130,6 +135,8 @@ def collect(root, step, job, route=None):
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
     if step == "shift":
         marker = "FRONTIER HOME18 SHIFT PASS done=106 paid=192 till=64 pausedAt=1 resumedAt=1 manualAt=2 autoAt=3 reason=NO_HOME"
+    if step == "restore":
+        marker = "FRONTIER HOME18 RESTORE PASS done=3/106 rev=3 paid=64 till=128 damage=1 break=denied placement=survival"
     if route:
         marker = "FRONTIER HOME18 " + route.upper() + " " + step.upper() + " PASS "
     if result["verdict"] != "passed" or log.count(marker) != 1 or "ASSERTFAIL" in log:
@@ -180,16 +187,31 @@ def verify_step(root, route, step, job, world, prior):
     return current
 
 
-def follow(root, route):
+def restore(root):
+    original = cache / pause
+    if json.loads((original / "result.json").read_text())["verdict"] != "passed" or not (original / "world/level.dat").is_file():
+        raise SystemExit("Missing pause world")
+    world = collect(root, "restore", submit(root, "restore", pause))
+    subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
+                    "homeDiskChecks", "-PhomeWorlds=restore," + str(original / "world") + "," + world], cwd=base, check=True)
+
+
+def follow(root, route, previous=None):
     # Both freight branches start at exactly the same saved CARRYING state.
     jobs, evidence = {}, {}
     failed = []
     for step in routes[route]:
         parent = {"change": "start", "finish": "change", "receive": "carry", "cancel": "carry"}.get(step)
-        job = submit(root, step, jobs.get(parent), route)
+        origin = previous if previous and step == "carry" else root
+        if origin != root:
+            if (origin / "carry.id").read_text().strip() != "20261229-160245-308c" or checksum(origin) != json.loads((origin / "sha256.json").read_text()):
+                raise SystemExit("Unexpected carry build")
+            if any((origin / (branch + ".request")).exists() for branch in ("receive", "cancel")):
+                raise SystemExit("A branch was already requested on the previous build")
+        job = submit(origin, step, jobs.get(parent), route)
         if job in jobs.values():
             raise SystemExit("Duplicate job receipt")
-        request = json.loads((root / (step + ".request")).read_text())
+        request = json.loads((origin / (step + ".request")).read_text())
         if request.get("worldJob") != jobs.get(parent) or request["commands"] != ["frontier-home18-" + route + " " + step]:
             raise SystemExit("Wrong world or phase")
         jobs[step] = job
@@ -211,9 +233,13 @@ def follow(root, route):
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
+    elif len(sys.argv) == 3 and sys.argv[1] == "restore":
+        restore(Path(sys.argv[2]).resolve(strict=True))
+    elif len(sys.argv) == 4 and sys.argv[1] == "continue-freight":
+        follow(Path(sys.argv[2]).resolve(strict=True), "freight", Path(sys.argv[3]).resolve(strict=True))
     elif len(sys.argv) == 3 and sys.argv[1] in routes:
         follow(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|shift|relay|freight build/home18-yard-<sha>")
+        raise SystemExit("yard.py freeze | yard.py run|shift|restore|relay|freight build/home18-yard-<sha> | yard.py continue-freight NEW CARRY")
