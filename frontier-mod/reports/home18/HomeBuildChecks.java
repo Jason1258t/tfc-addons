@@ -330,6 +330,78 @@ public final class HomeBuildChecks {
         System.out.println("PASS paused bill after reload 56/115, remaining=59 stock=2 missing=57");
     }
 
+    static void loss(HomeBuild.Order order,CompoundTag saved,CourierOrder.Port source,
+                     net.minecraft.world.item.Item glass,boolean returning) {
+        var before=order.save();
+        var id=order.supply.order(order.id(),order.shipped);
+        var ledger=CourierJob.load(saved.copy(),lookup);
+        var shipment=ledger.owned(OWNER,id);
+        var bin=read(WORK,save(source));
+        var origin=(ChestBlockEntity)bin.items();
+        var spare=chest(DEST);
+        var replacement=(ChestBlockEntity)spare.items();
+        denied(()->HomeRepair.loss(order,ledger,replacement,origin));
+        spare.data().putUUID(HomeRepair.KEY,order.id());
+        var first=HomeRepair.loss(order,ledger,replacement,origin);
+        if (returning) {
+            ledger.cancelOwned(OWNER,id);
+            denied(()->HomeRepair.writeOff(order,ledger,first,HomeRepair.loss(order,ledger,replacement,origin)));
+        }
+        var offer=HomeRepair.loss(order,ledger,replacement,origin);
+        var raw=ledger.save(new CompoundTag(),lookup);
+        var taken=bin.data().getCompound(CourierOrder.KEY);
+        var proof=taken.copy();
+        taken.putString("Step","Returned");
+        denied(()->HomeRepair.writeOff(order,ledger,offer,offer));
+        taken.putString("Step","Taken");
+        taken.getCompound("Irrigation").putInt("Count",3);
+        denied(()->HomeRepair.writeOff(order,ledger,offer,offer));
+        bin.data().put(CourierOrder.KEY,proof);
+        var other=(ChestBlockEntity)read(DEST,save(spare)).items();
+        denied(()->HomeRepair.writeOff(order,ledger,offer,HomeRepair.loss(order,ledger,other,origin)));
+        denied(()->ledger.writeOffHome(OTHER,id,offer.phase(),bin));
+        denied(()->HomeRepair.restore(order,offer,offer));
+        replacement.setItem(2,new ItemStack(glass));
+        denied(()->HomeRepair.writeOff(order,ledger,offer,offer));
+        replacement.removeItemNoUpdate(2);
+        check(raw.equals(ledger.save(new CompoundTag(),lookup)) && ledger.occupied(DEST) && ledger.occupied(WORK),
+                "loss refusal mutated shipment");
+        var forged=raw.copy();
+        forged.getList("Orders",net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putBoolean("HomeLoss",true);
+        check(CourierJob.load(forged,lookup).quarantined(),"open loss marker accepted");
+        HomeRepair.writeOff(order,ledger,offer,HomeRepair.loss(order,ledger,replacement,origin));
+        denied(()->HomeRepair.writeOff(order,ledger,offer,offer));
+        ledger.visit(shipment,bin,spare,WORK);
+        ledger.visit(shipment,bin,spare,DEST);
+        check(!ledger.occupied(WORK) && !ledger.occupied(DEST) && shipment.homeLoss()
+                && shipment.phase()==CourierJob.Phase.CANCELLED && shipment.view(OWNER).cargo().isEmpty()
+                && spare.data().hasUUID(HomeRepair.KEY) && !spare.data().contains(HomeBuild.STAMP)
+                && save(source).equals(save(bin)) && before.equals(order.save()),"write-off changed stock, stamp or assignment");
+        var closed=CourierJob.load(ledger.save(new CompoundTag(),lookup),lookup);
+        var receipt=HomeDelivery.shipment(order,closed);
+        check(receipt.homeLoss() && !receipt.pending() && receipt.view(OWNER).cargo().isEmpty()
+                && !closed.occupied(WORK) && !closed.occupied(DEST),"reopened written-off cargo");
+        denied(()->closed.writeOffHome(OWNER,id,offer.phase(),bin));
+        denied(()->closed.reserve(id,B,4,bin,spare,null,null,receipt.supply));
+        var restore=HomeRepair.inspect(order,replacement,closed.occupied(DEST),receipt.phase());
+        denied(()->HomeRepair.restore(order,offer,restore));
+        HomeRepair.restore(order,restore,HomeRepair.inspect(order,replacement,false,receipt.phase()));
+        HomeAssignment.verifyReceipt(order,spare.data());
+        check(replacement.isEmpty() && before.equals(order.save()) && order.waiting() && save(source).equals(save(bin)),
+                "lost cargo was replaced or automatically acknowledged");
+        var bill=new net.minecraft.nbt.ListTag();
+        var row=new CompoundTag();
+        row.putString("Item",receipt.supply.material());
+        bill.add(row);
+        var plan=new HomePlan(CORE,Direction.NORTH,"oak",glass==Items.GLASS_PANE);
+        HomeDelivery.remaining(order,plan,replacement,receipt.phase(),bill);
+        check(row.getInt("Missing")==4 && row.getInt("Transit")==0,"loss counted as supply");
+        replacement.setItem(2,new ItemStack(glass,4));
+        HomeDelivery.remaining(order,plan,replacement,receipt.phase(),bill);
+        check(row.getInt("Missing")==0 && row.getInt("Stock")==4,"manual coverage ignored");
+        System.out.println("PASS "+receipt.supply.material()+" "+offer.phase()+" loss persisted, 2/0/0, manual +4, no replay");
+    }
+
     static void freight(boolean panes) {
         var glass=panes?Items.GLASS_PANE:Items.GLASS;
         var wrong=panes?Items.GLASS:Items.GLASS_PANE;
@@ -381,6 +453,8 @@ public final class HomeBuildChecks {
         HomeDelivery.remaining(order,plan,box,carrying.phase(),bill);
         check(row.getInt("Transit")==4 && row.getInt("Stock")==0 && row.getInt("Missing")==0,"signed delivery");
         var saved=ledger.save(new CompoundTag(),lookup);
+        loss(order,saved,source,glass,false);
+        loss(order,saved,source,glass,true);
         var loaded=CourierJob.load(saved,lookup);
         // An external loss after pickup is different from cancelling an uncollected reservation.
         var lost=CourierJob.load(saved.copy(),lookup);
