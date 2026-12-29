@@ -70,10 +70,20 @@ public final class FieldWork {
     }
 
     public static PlanView adoptSowing(ServerPlayer owner, BlockPos core, UUID farmer, UUID order, boolean market) {
+        return adoptSowing(owner,core,farmer,order,market,false);
+    }
+
+    static boolean canSellStrip(FieldCrop crop,int beds) {
+        return crop==FieldCrop.CABBAGE && beds==6;
+    }
+
+    static PlanView adoptSowing(ServerPlayer owner,BlockPos core,UUID farmer,UUID order,boolean market,boolean surplus) {
         var lane = SowingJob.completed(owner.serverLevel(), order);
+        if (surplus && (!market || !canSellStrip(lane.crop(),lane.total())))
+            throw new IllegalArgumentException("Продажа излишков с полосы доступна только для капусты");
         if (!lane.owner().equals(owner.getUUID()) || !lane.core().equals(core) || !lane.farmer().equals(farmer))
             throw new IllegalArgumentException("Нет доступа к этому проходу сеялки");
-        return begin(owner, core, farmer, SownStrip.soils(lane), 1, market, order, lane, false, false, false);
+        return begin(owner, core, farmer, SownStrip.soils(lane), 1, market, order, lane, false, false, surplus);
     }
 
     // A book quote runs the same soil, job, land and inventory guards without issuing a job or stamp.

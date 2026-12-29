@@ -26,7 +26,8 @@ public final class DrillBookChecks {
         throw new AssertionError("accepted wrong beds "+code+" "+beds);
     }
 
-    static void roundTrip(FieldLayout.Plan plan,BlockPos pos,boolean harvest) {
+    static void roundTrip(FieldLayout.Plan plan,BlockPos pos,int mode) {
+        boolean harvest=mode!=0, surplus=mode==65;
         var card=new CompoundTag();
         card.putBoolean("Success",true);
         card.putString("Action","INSPECT");
@@ -39,9 +40,11 @@ public final class DrillBookChecks {
         care.putLong("Pos",pos.asLong());
         care.putInt("Beds",6);
         card.put("FieldCare",care);
-        var q=LandBook.drillQuote(9,ANCHOR,card,harvest);
+        var q=LandBook.drillQuote(9,ANCHOR,card,harvest,surplus);
+        if (!surplus) check(q.equals(LandBook.drillQuote(9,ANCHOR,card,harvest)),"legacy call");
+        check(LandBook.drillQuote(9,ANCHOR,card,false,true)==null,"no consent when sowing");
         check(q!=null && q.action()==DRILL_QUOTE && q.id().equals(PARCEL) && q.revision()==55
-                && q.choice()==(harvest?1:0) && q.first().equals(pos) && q.last().equals(pos),"quote");
+                && q.choice()==mode && q.first().equals(pos) && q.last().equals(pos),"quote");
         care.putInt("Layout",32);
         check(LandBook.drillQuote(9,ANCHOR,card,harvest)==null,"not drill");
         care.putInt("Layout",plan.code());
@@ -59,7 +62,8 @@ public final class DrillBookChecks {
         page.putLong("HorsePos",plan.drillStart().above().asLong());
         page.putLong("DrillPos",plan.drillStart().above().relative(plan.heading(),-2).asLong());
         page.putString("Heading",plan.heading().getName());
-        page.putString("Crop",plan.dry()?"barley":"cabbage");
+        page.putString("Crop",plan.dry() && !surplus?"barley":"cabbage");
+        if (surplus) page.putBoolean("Surplus",true);
         page.putBoolean("Harvest",harvest);
         page.putString("Estimate","6");
         page.putLong("Signature",8754);
@@ -71,9 +75,23 @@ public final class DrillBookChecks {
             bad.remove(key);
             check(LandBook.drillApproval(q,bad)==null,"missing "+key);
         }
+        var swapped=page.copy();
+        swapped.putBoolean("Surplus",!surplus);
+        check(LandBook.drillApproval(q,swapped)==null,"changed consent");
+        swapped.putByte("Surplus",(byte)2);
+        check(LandBook.drillApproval(q,swapped)==null,"bad consent");
+        if (surplus) {
+            var grain=page.copy();
+            grain.putString("Crop","barley");
+            check(LandBook.drillApproval(q,grain)==null,"no barley sale");
+        }
         var offer=new FieldDrillBook.Offer(8754,1200,q,null,null,null,null,null,null,null);
         check(offer.matches(signed,1199) && !offer.matches(signed,1200),"expiry");
-        check(!offer.matches(new Request(9,DRILL_ASSIGN,ANCHOR,pos,pos,PARCEL,8754,1-q.choice()),0),"mode");
+        for (int other:List.of(-1,0,1,2,32,33,64,65,66,97,129)) if (other!=mode) {
+            check(!offer.matches(new Request(9,DRILL_ASSIGN,ANCHOR,pos,pos,PARCEL,8754,other),0),"mode "+other);
+            var invalid=new Request(9,DRILL_QUOTE,ANCHOR,pos,pos,PARCEL,55,other);
+            check(LandBook.drillApproval(invalid,page)==null,"misdirected quote "+other);
+        }
         check(!offer.matches(new Request(9,DRILL_ASSIGN,ANCHOR,pos,pos,PARCEL,8755,q.choice()),0),"nonce");
         check(!offer.matches(new Request(9,DRILL_ASSIGN,ANCHOR,pos,pos,LandBook.NONE,8754,q.choice()),0),"parcel");
         check(!offer.matches(new Request(9,DRILL_ASSIGN,ANCHOR,pos.west(),pos.west(),PARCEL,8754,q.choice()),0),"selection");
@@ -92,6 +110,16 @@ public final class DrillBookChecks {
         SharedConstants.tryDetectVersion();
         net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),java.util.Map.of());
         Bootstrap.bootStrap();
+        check(FieldWork.canSellStrip(FieldCrop.CABBAGE,6) && !FieldWork.canSellStrip(FieldCrop.BARLEY,6)
+                && !FieldWork.canSellStrip(FieldCrop.CARROT,6) && !FieldWork.canSellStrip(FieldCrop.CABBAGE,9),"book scope");
+        for (var crop:List.of(FieldCrop.CABBAGE,FieldCrop.BARLEY)) {
+            var keep=FieldDrillBook.harvestEstimate(crop,null);
+            check(keep.contains(crop.label) && keep.contains("останутся") && !keep.contains("spur"),"all kept");
+        }
+        var sell=FieldDrillBook.harvestEstimate(FieldCrop.CABBAGE,new FarmTax.Rates(17,1000,500));
+        check(sell.contains("2 свежих") && sell.contains("6 шт. по 3 spur") && sell.contains("10.0 %")
+                && sell.contains("следующего периода 5.0 %"),"scheduled rate");
+        System.out.println("DRILL ESTIMATE "+sell.replace('\n','|'));
         for (int code=33;code<=36;code++) {
             var plan=FieldLayout.place(code,ANCHOR);
             var beds=plan.beds().reversed();
@@ -110,9 +138,9 @@ public final class DrillBookChecks {
             rejected(code,changed);
             changed.set(1,beds.getFirst().above());
             rejected(code,changed);
-            for (var bed:beds) for (int y=-1;y<=1;y++) for (boolean harvest:List.of(false,true))
-                roundTrip(plan,bed.above(y),harvest);
+            for (var bed:beds) for (int y=-1;y<=1;y++) for (int mode:List.of(0,1,65))
+                roundTrip(plan,bed.above(y),mode);
         }
-        System.out.println("PASS DRILL BOOK checks="+checks+" schemes=4 beds=6 layers=3 modes=2");
+        System.out.println("PASS DRILL BOOK checks="+checks+" schemes=4 beds=6 layers=3 modes=0,1,65");
     }
 }

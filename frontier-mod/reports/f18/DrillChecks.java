@@ -23,6 +23,49 @@ public final class DrillChecks {
         return root;
     }
 
+    private static void sale(Direction dir) {
+        var plan=create(dir,2);
+        var original=plan.receipt();
+        plan.surplus=true;
+        plan.beds.getFirst().age=5; // Already mature before this harvest order.
+        var ledger=new FieldLedger(lookup);
+        ledger.register(plan);
+        var image=ledger.save(new CompoundTag(),lookup);
+        var restored=FieldLedger.load(image.copy(),lookup);
+        var late=restored.jobs.get(FARMER);
+        check(!restored.quarantined() && late.plan.drilled && late.plan.surplus && late.plan.cycles==1
+                && late.age==5 && late.plan.receipt().equals("S/"+original)
+                && late.plan.beds.stream().allMatch(b->b.plot.market() && b.crop==FieldCrop.CABBAGE)
+                && restored.save(new CompoundTag(),lookup).equals(image),"late strip sale");
+        var stamp=new CompoundTag();
+        stamp.putUUID("FrontierFarmOwner",FARMER);
+        stamp.putUUID("FrontierFieldOrder",ORDER);
+        stamp.putString("FrontierFieldStep",original);
+        check(!late.matches(stamp),"old stamp reused");
+        stamp.putString("FrontierFieldStep",late.plan.receipt());
+        check(late.matches(stamp),"sale stamp");
+        if (dir!=Direction.SOUTH) return;
+        for (int i=0;i<4;i++) {
+            var bad=image.copy();
+            var job=bad.getList("Jobs",10).getCompound(0);
+            var beds=job.getList("OtherBeds",10);
+            switch (i) {
+                case 0 -> {
+                    job.putString("Crop","BARLEY");
+                    for (var bed:beds) ((CompoundTag)bed).putString("Crop","BARLEY");
+                }
+                case 1 -> {
+                    job.putBoolean("Market",false);
+                    for (var bed:beds) ((CompoundTag)bed).putBoolean("Market",false);
+                }
+                case 2 -> beds.getCompound(0).putBoolean("Surplus",true);
+                case 3 -> job.putByte("Surplus",(byte)2);
+            }
+            var held=FieldLedger.load(bad.copy(),lookup);
+            check(held.quarantined() && held.save(new CompoundTag(),lookup).equals(bad),"invalid sale "+i);
+        }
+    }
+
     private static void pass(Direction dir,int length) {
         var lane=SowingChecks.lane(3,FIRST,dir,length);
         var legacy=record(lane);
@@ -166,7 +209,8 @@ public final class DrillChecks {
         Bootstrap.bootStrap();
         lookup=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         for (var dir:List.of(Direction.NORTH,Direction.SOUTH)) for(int length=2;length<=12;length++) pass(dir,length);
+        for (var dir:List.of(Direction.NORTH,Direction.SOUTH)) sale(dir);
         footprints();
-        System.out.println("PASS drill 22 lanes legacy cabbage + barley, mixed and unsupported rejected, skipped preserved");
+        System.out.println("PASS drill 22 lanes legacy cabbage + barley, mixed and unsupported rejected, skipped preserved, late cabbage sale saved");
     }
 }

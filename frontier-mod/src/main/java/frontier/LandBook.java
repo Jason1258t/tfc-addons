@@ -159,22 +159,32 @@ public final class LandBook {
 
     /** Both operations start from an inspected field. The client never supplies a team or pass UUID. */
     public static Request drillQuote(int menu,BlockPos center,CompoundTag field,boolean harvest) {
+        return drillQuote(menu,center,field,harvest,false);
+    }
+
+    static boolean drillHarvest(int choice) { return choice==1 || choice==(1|SURPLUS); }
+
+    public static Request drillQuote(int menu,BlockPos center,CompoundTag field,boolean harvest,boolean surplus) {
+        if (surplus && !harvest) return null;
         var care=field.getCompound("FieldCare");
         if (care.getInt("Layout")<33 || !FieldLayout.valid(care.getInt("Layout")) || !care.hasUUID("CareOrder")
                 || care.getInt("Beds")!=6) return null;
         var point=plantQuote(menu,center,field,1);
         return point==null?null:new Request(menu,Action.DRILL_QUOTE,center,point.first(),point.last(),point.id(),
-                point.revision(),harvest?1:0);
+                point.revision(),(harvest?1:0)|(surplus?SURPLUS:0));
     }
 
     public static boolean drillResult(Request preview,CompoundTag page,boolean assigned) {
-        if (preview==null || preview.action()!=Action.DRILL_QUOTE || preview.choice()<0 || preview.choice()>1
+        if (preview==null || preview.action()!=Action.DRILL_QUOTE || preview.choice()!=0 && !drillHarvest(preview.choice())
                 || !page.getBoolean("Success") || page.contains("Error") || !page.hasUUID("Parcel")
                 || !preview.id().equals(page.getUUID("Parcel")) || !page.contains("Version",Tag.TAG_LONG)
                 || page.getLong("Version")!=preview.revision() || !page.contains("Pos",Tag.TAG_LONG)
                 || page.getLong("Pos")!=preview.first().asLong() || !page.contains("Work",Tag.TAG_LONG)
                 || !page.contains("First",Tag.TAG_LONG) || !page.contains("Harvest",Tag.TAG_BYTE)
-                || page.getBoolean("Harvest")!=(preview.choice()==1) || page.getInt("Beds")!=6
+                || page.getBoolean("Harvest")!=drillHarvest(preview.choice()) || page.getInt("Beds")!=6
+                || page.contains("Surplus") && !page.contains("Surplus",Tag.TAG_BYTE)
+                || page.getByte("Surplus")!=(surplus(preview.choice())?1:0)
+                || surplus(preview.choice()) && !page.getString("Crop").equals("cabbage")
                 || !List.of("north","south").contains(page.getString("Heading"))
                 || !List.of("barley","cabbage").contains(page.getString("Crop")) || page.getString("Estimate").isBlank()) return false;
         var first=BlockPos.of(page.getLong("First"));
