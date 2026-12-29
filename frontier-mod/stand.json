@@ -312,6 +312,20 @@
          "expect":["FRONTIER PURCHASE18 PASS reserved=2 paid=6 delivered=2 refund=6 replay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-tomato18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-regrow18-test tomato","sleep 240","frontier-regrow18-test report"],
+         "expect":["FRONTIER REGROW18 PASS tomato cycles=2 seed=1 sameBE=true market=0 support=1 picked=2 broken=0"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-pumpkin18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-regrow18-test pumpkin","sleep 240","frontier-regrow18-test report"],
+         "expect":["FRONTIER REGROW18 PASS pumpkin cycles=2 seed=1 sameBE=true market=0 support=0 picked=0 broken=2 food=2 foreign=kept"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
@@ -350,7 +364,7 @@
       "steps": [
         {"name":"forecast","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-t17-test start","sleep 100","frontier-t17-test report"],
-         "expect":["FRONTIER T17 PASS crops=3 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate wet=8 pipe=verified"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T17 PASS crops=5 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate wet=8 pipe=verified supportChange=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-f17": {
