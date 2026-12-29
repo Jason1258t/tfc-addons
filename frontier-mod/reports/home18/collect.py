@@ -62,6 +62,13 @@ def collect(name, hashes, job, worlds):
         return passed and disk
     return passed
 
+if "--road" in sys.argv:
+    road = ("road-20261229-144313-7143d920",
+            ("df1d153883475897d5375d6d8c6b2743f7d50ea824f50f7a066a9561db7c15ba",
+             "4bfa4336bf4ac5ba6c16c91ad5a19c38d547641e49e500f99f1875dc9c11734c"),
+            "20261229-144327-086a", [])
+    sys.exit(0 if collect(*road) else 1)
+
 chosen = jobs[2:] if "--glass" in sys.argv else jobs
 results = [collect(*entry) for entry in chosen]
 if "--glass" in sys.argv and "--check" not in sys.argv:

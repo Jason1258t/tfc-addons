@@ -19,7 +19,7 @@ os.environ["JAVA_HOME"] = str(Path.home() / ".gradle/local-tools/jdk21/Contents/
 
 def checksum(root):
     return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(root.glob("**/*.jar"))}
+            for folder in ("mods", "overlay/mods") for p in sorted((root / folder).glob("*.jar"))}
 
 
 def freeze():
@@ -45,6 +45,27 @@ def mcp(tool, args, timeout):
                           stderr=subprocess.STDOUT).stdout
 
 
+def seed_from_cache(root, args):
+    # The remote queue can expire D4 before the local copy. Only a pre-allocation rejection is recoverable.
+    if "Нет исходного задания " + seed not in (root / "pair.submit").read_text():
+        raise SystemExit("Ambiguous response. Recover the id instead")
+    source = cache / seed
+    snapshot = json.loads((source / "run-inputs.json").read_text())["snapshot"]
+    if snapshot["id"] != "20261117-180033-6dff" or json.loads((source / "result.json").read_text())["verdict"] != "passed":
+        raise SystemExit("Unexpected D4 seed")
+    overlay = root / "seed"
+    shutil.copytree(root / "overlay", overlay)
+    shutil.copytree(source / "world", overlay / "world", ignore=shutil.ignore_patterns("session.lock"))
+    files = {str(f.relative_to(overlay)): hashlib.sha256(f.read_bytes()).hexdigest()
+             for f in sorted((overlay / "world").rglob("*")) if f.is_file()}
+    if not {"world/level.dat", "world/data/frontier_territory.dat"}.issubset(files):
+        raise SystemExit("Incomplete D4 seed")
+    (root / "world.json").write_text(json.dumps(files, indent=2))
+    args.pop("worldJob")
+    args.pop("after")
+    args.update(snapshot=snapshot["id"], overlay=str(overlay))
+
+
 def submit(root, step, source):
     receipt = root / (step + ".id")
     if not receipt.exists():
@@ -56,11 +77,15 @@ def submit(root, step, source):
                     untilLog="FRONTIER HOME18 YARD (" + step.upper() + " PASS|ASSERTFAIL)",
                     untilTimeout=1650 if step == "pair" else 200, failOn=["ASSERTFAIL"],
                     note="frontier-home18-yard " + step + " " + root.name[-40:-28])
+        request = step
+        if step == "pair" and (root / "pair.submit").exists():
+            seed_from_cache(root, args)
+            request = "local-seed"
         # Exclusive marker remains even on an interrupted or ambiguous network response.
-        with (root / (step + ".request")).open("x") as f:
+        with (root / (request + ".request")).open("x") as f:
             json.dump(args, f, indent=2)
         reply = mcp("stand_submit", args, 420)
-        (root / (step + ".submit")).write_text(reply)
+        (root / (request + ".submit")).write_text(reply)
         print(reply, flush=True)
         match = re.search("Задание (" + pattern + ") поставлено", reply)
         if not match:
