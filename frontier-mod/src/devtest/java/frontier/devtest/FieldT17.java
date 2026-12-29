@@ -14,6 +14,9 @@ import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,6 +42,7 @@ public final class FieldT17 {
     private static int plantedAt,preparedAt;
     private static final BlockPos PLANT_BED=SOIL.south(2).west();
     private static final BlockPos DRY_BED=SOIL.east(8).south(4);
+    private static final BlockPos GARDEN=BASE.offset(16,-1,10),TANK=GARDEN.north(3);
     private static BlockPos cropBed,neighbour;
     private static BlockEntity plant,otherPlant;
     private static BlockState underCrop,underNeighbour;
@@ -135,6 +139,51 @@ public final class FieldT17 {
         book.page(cancel,false);
         require(land.at(DRY_BED).equals(field) && !inspect(DRY_BED).hasUUID("CareOrder")
                 && wet.equals(inspect(SOIL).getUUID("CareOrder")),"stopped another field or removed property");
+    }
+
+    private static void garden(NetworkBookF16 book) throws Exception {
+        int menu=owner.containerMenu.containerId;
+        var land=Territory.get(level);
+        var plan=FieldLayout.place(FieldLayout.code(FieldLayout.Design.GARDEN,0,false),GARDEN);
+        var soil=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:farmland/mollisol")).orElseThrow();
+        for (var bed:plan.beds()) {
+            level.setBlock(bed.below(),Blocks.STONE.defaultBlockState(),2);
+            level.setBlock(bed,soil.defaultBlockState(),3);
+        }
+        var valve=Frontier.IRRIGATION_VALVE.get().defaultBlockState();
+        var pipe=Frontier.IRRIGATION_PIPE.get().defaultBlockState();
+        level.setBlock(GARDEN,valve,3);
+        level.setBlock(GARDEN.north(),pipe,3);
+        level.setBlock(GARDEN.north(2),pipe,3);
+        LandSurvey.scan(context(),TANK,TANK,false);
+        book.connect(TANK);
+        var list=new LandBook.Request(menu,CARE_LIST,GARDEN,plan.first(),plan.last(),LandBook.NONE,0,
+                FieldLayout.pack(plan.code(),0));
+        require(book.page(list,false).getString("Error").contains("вентиль"),"wrong valve direction");
+        level.setBlock(GARDEN,valve.setValue(BlockStateProperties.HORIZONTAL_FACING,plan.facing()),3);
+        require(book.page(list,false).getString("Error").contains("Общий бак"),"shared tank served a layout");
+        book.designate(TANK,TANK);
+        var workers=book.page(list,true).getList("Farmers",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        require(java.util.Arrays.equals(workers.getCompound(0).getLongArray("Valves"),new long[]{GARDEN.asLong()}),
+                "garden offered a different outlet");
+        var quote=new LandBook.Request(menu,CARE_QUOTE,GARDEN,plan.first(),plan.last(),farmer,0,
+                FieldLayout.pack(plan.code(),new LandBook.Moisture(0,100).pack()));
+        var preview=book.page(quote,true);
+        require(!preview.contains("Previous") && plan.matches(preview.getLongArray("CareBeds")),"garden beds "+preview);
+        level.setBlock(GARDEN.north(),pipe.cycle(BlockStateProperties.HORIZONTAL_AXIS),3);
+        require(book.page(LandBook.careApproval(menu,preview),false).getString("Error").contains("трубу")
+                && land.at(GARDEN)==null,"pipe rotation did not invalidate the offer");
+        level.setBlock(GARDEN.north(),pipe,3);
+        book.page(LandBook.careApproval(menu,book.page(quote,true)),true);
+        var bed=plan.beds().getFirst();
+        var care=inspect(bed);
+        require(care.getInt("Layout")==plan.code() && care.getInt("Beds")==8 && care.getLong("Outlet")==GARDEN.asLong()
+                && plan.paths().stream().allMatch(tile->land.at(tile)==null)
+                && land.at(GARDEN.north())==null && land.at(GARDEN.north(2))==null
+                && land.at(GARDEN).kind()==Territory.Kind.WATER && land.at(bed).cells().size()==24
+                && book.fieldStatus(bed).equals("Автополив выключен"),"garden rights "+care);
+        book.page(stop(bed,care.getUUID("CareOrder")),true);
+        require(inspect(cropBed).hasUUID("CareOrder"),"garden stop affected the existing field");
     }
 
     private static void assignThroughBook() throws Exception {
@@ -344,6 +393,7 @@ public final class FieldT17 {
         var book=new NetworkBookF16(level,OUT);
         int menu=owner.containerMenu.containerId;
         book.page(LandBook.plantQuote(menu,SOIL,page(cropBed,null,0,true),1),false);
+        garden(book);
         plot(PLANT_BED);
         var request=new LandBook.Request(menu,CARE_QUOTE,OUT,PLANT_BED,PLANT_BED,farmer,0,
                 new LandBook.Moisture(0,100).pack());
@@ -391,7 +441,7 @@ public final class FieldT17 {
                 && chest(FARM).getItem(1).isEmpty() && level.getBlockEntity(cropBed.above())==plant
                 && level.getBlockEntity(neighbour.above())==otherPlant,"plant plan or status "+progress);
         outcome="PASS crops=3 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
-                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate";
+                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate wet=8 pipe=verified";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
@@ -400,7 +450,13 @@ public final class FieldT17 {
         try {
             if (++ticks==1) force(true);
             if (ticks<90) return;
-            if (ticks==90) start();
+            if (ticks==90) {
+                start();
+                level.setBlock(TANK.below(),Blocks.STONE.defaultBlockState(),2);
+                level.setBlock(TANK,BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("create:fluid_tank"))
+                        .orElseThrow().defaultBlockState(),3);
+            }
+            if (ticks<130) return;
             require(ticks<1800,"immigration timeout");
             if (context().town().independent(farmer)==null) return;
             if (plantedAt==0) run();
