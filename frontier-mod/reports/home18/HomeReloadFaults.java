@@ -71,6 +71,16 @@ record HomeReloadFaults(String field,String before,String after) {
             try {
                 new HomeDiskChecks(path).verify(stage,fault);
             } catch (AssertionError rejected) {
+                // A failed fixture or an unrelated world assertion is not evidence for the requested fault.
+                String expected=switch(fault.field) {
+                    case "damage" -> "hammer";
+                    case "glass" -> "stock {} expected {minecraft:glass=1}";
+                    case "done" -> "territory quarantined";
+                    case "paid" -> "payroll quarantined";
+                    case "bed","resident" -> "settlement journal mismatch";
+                    default -> throw new IllegalArgumentException(fault.field);
+                };
+                if (!expected.equals(rejected.getMessage())) throw rejected;
                 System.out.println("PASS rejected "+stage+" "+fault.field+" "+fault.before+" -> "+fault.after+" "+rejected.getMessage());
                 continue;
             }
