@@ -3,7 +3,7 @@ allprojects {
         def target = layout.buildDirectory.dir('k18/trade')
         tasks.register('compileTradeChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/k18/TradeChecks.java'))
+            source(project.file('reports/k18/TradeChecks.java'),project.file('reports/k18/fixtures/FoodCapability.java'),project.file('reports/k18/fixtures/IFood.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
         }

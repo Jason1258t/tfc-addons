@@ -30,7 +30,7 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
     private @Nullable Button refreshButton;
     private @Nullable Button clearZoneButton;
     private @Nullable Button landsButton;
-    private @Nullable Button kitchenButton;
+    private @Nullable Button kitchenButton,taxButton;
 
     public FactoriaCoreScreen(FactoriaCoreMenu menu, Inventory inventory, Component title) {
         super(title);
@@ -56,7 +56,9 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
         landsButton = addRenderableWidget(Button.builder(Component.translatable("frontier.land.open"),
                 button -> minecraft.setScreen(new LandBookScreen(this))).bounds(left+120,top+128,48,20).build());
         clearZoneButton = addRenderableWidget(Button.builder(Component.translatable("frontier.gui.button.clear_zone"),
-                button -> click(FactoriaCoreMenu.ACTION_CLEAR_ZONE)).bounds(left + 8, top + 154, 160, 20).build());
+                button -> click(FactoriaCoreMenu.ACTION_CLEAR_ZONE)).bounds(left + 8, top + 154, 104, 20).build());
+        taxButton = addRenderableWidget(Button.builder(Component.translatable("frontier.land.tax_open"),
+                button -> minecraft.setScreen(new FarmTaxScreen(this))).bounds(left+115,top+154,53,20).build());
     }
 
     private void click(int action) {
@@ -88,6 +90,7 @@ public class FactoriaCoreScreen extends Screen implements MenuAccess<FactoriaCor
         FactoriaCoreBlockEntity core = clientCore();
         if (refreshButton != null) refreshButton.active = core != null && menu.accessGranted();
         if (landsButton != null) landsButton.active = core != null && menu.accessGranted();
+        if (taxButton != null) taxButton.active = core != null && menu.accessGranted();
         if (kitchenButton != null) kitchenButton.active = core != null && menu.accessGranted();
         if (clearZoneButton != null) clearZoneButton.active = core != null && menu.accessGranted() && core.marketZone() != null;
         super.render(graphics, mouseX, mouseY, partialTick);
