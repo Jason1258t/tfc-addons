@@ -22,7 +22,8 @@ final class LandLedger {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
             boolean keeper=q.action()==Action.KEEPER_LIST || q.action()==Action.KEEPER_OPEN || q.action()==Action.KEEPER_HIRE;
-            boolean network=q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
+            boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
+            boolean network=irrigation || q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
                 if (!keeper) menu.keeperOffer=null;
                 if (!network) menu.networkOffer=null;
@@ -33,6 +34,7 @@ final class LandLedger {
             }
             if (keeper || network) {
                 if (keeper) KeeperBook.page(c,q,out);
+                else if (irrigation) StorageNetworks.applyIrrigation(c,q,out);
                 else StorageNetworks.apply(c,q,out);
                 out.putBoolean("Success",true);
                 return out;
@@ -145,6 +147,7 @@ final class LandLedger {
             }
         } catch (IllegalArgumentException|IllegalStateException ex) {
             YardLand.discard(player);
+            if (player.containerMenu instanceof FactoriaCoreMenu menu) menu.networkOffer=null;
             out.remove("GalleryToken");out.remove("Gallery");out.putBoolean("Success",false);
             var reason=String.valueOf(ex.getMessage());
             out.putString("Error",reason.substring(0,Math.min(reason.length(),384)));

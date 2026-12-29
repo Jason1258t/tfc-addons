@@ -52,7 +52,7 @@ final class NetworkBookF16 {
         LandSurvey.scan(SettlementService.context(boss,CORE,true),mid.below(),mid.offset(5,1,4),false);
     }
 
-    private CompoundTag page(LandBook.Request request,boolean success) throws Exception {
+    CompoundTag page(LandBook.Request request,boolean success) throws Exception {
         var method=Class.forName("frontier.LandLedger").getDeclaredMethod("page",
                 ServerPlayer.class,BlockPos.class,LandBook.Request.class);
         method.setAccessible(true);
@@ -105,7 +105,7 @@ final class NetworkBookF16 {
         page(q,false);
     }
 
-    private LandBook.Request designation(BlockPos pos,BlockPos anchor,boolean dedicated) throws Exception {
+    LandBook.Request designation(BlockPos pos,BlockPos anchor,boolean dedicated) throws Exception {
         var device=check(pos,anchor,false);
         var q=LandBook.deviceRequest(boss.containerMenu.containerId,device,true);
         if (q==null || q.action()!=(dedicated?LandBook.Action.SET_IRRIGATION:LandBook.Action.CLEAR_IRRIGATION)
