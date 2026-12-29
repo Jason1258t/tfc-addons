@@ -9,14 +9,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.DoorBlock;
-import static frontier.Territory.require;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.level.pathfinder.Path;
 import org.jetbrains.annotations.Nullable;
+import static frontier.Territory.require;
 
 /** A room is part of the building. A tenancy is the existing reservation on a vacancy. */
 public final class HomeResidence {
@@ -109,7 +110,7 @@ public final class HomeResidence {
                 .toString().equals(v.workBlock()),"Восстановите рабочее место · "+work.toShortString());
         var stand=ResidentRoutines.adjacent(level,work);
         require(stand!=null && EasyNpcBridge.entity(found.handle()) instanceof Mob mob
-                && commute(level,mob,plan.room(),stand),"Нет пути от койки до работы и обратно · "+work.toShortString());
+                && commute(level,mob,plan,stand),"Нет пути от койки до работы и обратно · "+work.toShortString());
         require(level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 new net.minecraft.world.phys.AABB(plan.room()).inflate(0.2)).isEmpty(),
                 "Освободите место у изголовья · "+plan.room().toShortString());
@@ -123,22 +124,54 @@ public final class HomeResidence {
     }
 
     /** Probe both directions with the real mob's abilities, without taking over its active navigation. */
-    static boolean commute(ServerLevel level,Mob mob,BlockPos room,BlockPos work) {
+    private static boolean commute(ServerLevel level,Mob mob,HomePlan plan,BlockPos work) {
+        var room=plan.room();
         int distance=ResidentRoutinePolicy.get().maxRouteDistance;
-        if (!(mob.getNavigation() instanceof GroundPathNavigation ground) || !ground.canPassDoors()
+        if (!(mob.getNavigation() instanceof GroundPathNavigation ground)
                 || room.distSqr(work)>distance*distance) return false;
         // The region takes loaded chunks only. Its margin lets the route detour around local obstacles.
         var region=new PathNavigationRegion(level,BlockPos.min(room,work).offset(-12,-12,-12),
                 BlockPos.max(room,work).offset(12,12,12));
-        return path(region,mob,room,work,distance) && path(region,mob,work,room,distance);
+        return allowed(level,path(region,mob,room,work,distance),plan.door(),ground.canPassDoors())
+                && allowed(level,path(region,mob,work,room,distance),plan.door(),ground.canPassDoors());
     }
 
-    private static boolean path(PathNavigationRegion region,Mob mob,BlockPos start,BlockPos end,int distance) {
+    private static @Nullable Path path(PathNavigationRegion region,Mob mob,BlockPos start,BlockPos end,int distance) {
         var evaluator=new WalkNodeEvaluator() {
             @Override public Node getStart() { return getStartNode(start); }
         };
         evaluator.setCanPassDoors(true);
-        var path=new PathFinder(evaluator,2048).findPath(region,mob,Set.of(end),distance,0,1.0f);
-        return path!=null && path.canReach() && end.equals(path.getTarget());
+        return new PathFinder(evaluator,2048).findPath(region,mob,Set.of(end),distance,0,1.0f);
+    }
+
+    /** Easy NPC can disable even open doors. Grant just the house threshold for this path search. */
+    static @Nullable Path pathTo(ServerLevel level,GroundPathNavigation nav,BlockPos bed,BlockPos target,int distance) {
+        var id=booking(level,bed);
+        if (id==null) return nav.createPath(target,0,distance);
+        var land=Territory.get(level);
+        var plan=land.home(id);
+        if (!plan.head().equals(bed) || land.parcel(id).state()!=Territory.State.ACTIVE) return null;
+        boolean pass=nav.canPassDoors(),unlock=nav.canOpenDoors();
+        try {
+            nav.setCanOpenDoors(false);
+            nav.setCanPassDoors(true);
+            var path=nav.createPath(target,0,distance);
+            return allowed(level,path,plan.door(),pass)?path:null;
+        } finally {
+            nav.setCanPassDoors(pass);
+            nav.setCanOpenDoors(unlock);
+        }
+    }
+
+    private static boolean allowed(ServerLevel level,@Nullable Path path,BlockPos door,boolean otherDoors) {
+        if (path==null || !path.canReach()) return false;
+        for (int i=0;i<path.getNodeCount();i++) {
+            var p=path.getNodePos(i);
+            if (!level.hasChunkAt(p) || !level.getWorldBorder().isWithinBounds(p)) return false;
+            var state=level.getBlockState(p);
+            if (state.getBlock() instanceof DoorBlock
+                    && (!state.getValue(DoorBlock.OPEN) || !otherDoors && !p.equals(door))) return false;
+        }
+        return true;
     }
 }
