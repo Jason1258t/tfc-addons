@@ -287,18 +287,29 @@ public final class HomeBuild {
                 && CourierAccess.permitted(l,c.actor(),new BlockPos[]{feet});
     }
 
+    static Vec3 hitPoint(HomePlan.Step step) {
+        return Vec3.atCenterOf(step.parts().getFirst().pos()).relative(step.face(),-.5);
+    }
+
+    private static boolean inReach(Vec3 eyes,Vec3 target,boolean tolerance) {
+        if (!tolerance) return eyes.distanceToSqr(target)<=4.5*4.5;
+        var delta=eyes.subtract(target);
+        double horizontal=delta.horizontalDistance()+.4, vertical=Math.abs(delta.y)+.01;
+        return horizontal*horizontal+vertical*vertical<=4.5*4.5;
+    }
+
     static boolean reaches(Vec3 eyes,HomePlan.Step step) {
-        for (var part:step.parts()) if (eyes.distanceToSqr(Vec3.atCenterOf(part.pos()))>4.5*4.5) return false;
-        return true;
+        return reachable(eyes,step,false);
     }
 
     /** WarehouseWalk accepts a horizontal offset below 0.4 and a vertical error below 0.01. */
     static boolean safeStop(Vec3 eyes,HomePlan.Step step) {
-        for (var part:step.parts()) {
-            var delta=eyes.subtract(Vec3.atCenterOf(part.pos()));
-            double horizontal=delta.horizontalDistance()+.4, vertical=Math.abs(delta.y)+.01;
-            if (horizontal*horizontal+vertical*vertical>4.5*4.5) return false;
-        }
+        return reachable(eyes,step,true);
+    }
+
+    private static boolean reachable(Vec3 eyes,HomePlan.Step step,boolean tolerance) {
+        if (!inReach(eyes,hitPoint(step),tolerance)) return false;
+        for (var part:step.parts()) if (!inReach(eyes,Vec3.atCenterOf(part.pos()),tolerance)) return false;
         return true;
     }
 
@@ -349,6 +360,27 @@ public final class HomeBuild {
         return false;
     }
 
+    /** Recheck after all placement hooks. Never wear a replacement tool or restore over a changed slot. */
+    record Withdrawal(int slot,ItemStack before,ItemStack tool,ItemStack originalTool) {
+        Withdrawal(ChestBlockEntity chest,int slot,ItemStack tool) {
+            this(slot,chest.getItem(slot).copy(),tool,tool.copy());
+        }
+        void verify(ChestBlockEntity chest) {
+            require(chest.getItem(0)==tool && ItemStack.matches(tool,originalTool)
+                    && ItemStack.matches(chest.getItem(slot),before.copyWithCount(before.getCount()-1)),
+                    "Проверьте молот и остаток после установки");
+        }
+        boolean untouched(ItemStack held) {
+            return ItemStack.matches(held,before.copyWithCount(1));
+        }
+        void refund(ChestBlockEntity chest,ItemStack held) {
+            verify(chest);
+            require(untouched(held),"Проверьте возвращаемый материал");
+            held.shrink(1);
+            chest.setItem(slot,before.copy());
+        }
+    }
+
     private static void install(Context c,Order r,HomePlan.Step step,ChestBlockEntity source,Mob mob) {
         var l=c.level();
         require(mob.onGround() && r.goal.equals(mob.blockPosition()) && reaches(mob.getEyePosition(),step),
@@ -372,36 +404,44 @@ public final class HomeBuild {
         int slot=2;
         while (slot<source.getContainerSize() && !HomeSupply.plain(source.getItem(slot),step.item())) slot++;
         require(slot<source.getContainerSize(),"Не хватает "+step.item()+" в рабочем сундуке");
-        var before=source.getItem(slot).copy();
+        var debit=new Withdrawal(source,slot,tool);
         var land=Territory.get(l);
         r.installing=true;
         r.stamp(source);
         land.changed();
         var hand=InteractionHand.MAIN_HAND;
         actor.setItemInHand(hand,source.removeItem(slot,1));
-        var hit=new BlockHitResult(Vec3.atCenterOf(support).relative(step.face(),.5),step.face(),support,false);
+        debit.verify(source);
+        require(debit.untouched(actor.getMainHandItem()),"Проверьте выдачу из рабочего сундука");
+        var hit=new BlockHitResult(hitPoint(step),step.face(),support,false);
         PLACING.set(new Placement(actor,r.id(),step));
-        try { actor.getMainHandItem().useOn(new UseOnContext(actor,hand,hit)); }
-        finally { PLACING.remove(); }
-
-        var left=actor.getMainHandItem();
-        require(l.getBlockEntity(r.chest)==source && source.getPersistentData().getCompound(STAMP).equals(r.save())
-                && source.getItem(0)==tool && ItemStack.matches(source.getItem(slot),before.copyWithCount(before.getCount()-1)),
-                "Сверьте остаток после установки");
-        if (step.parts().stream().allMatch(p->l.isEmptyBlock(p.pos())) && ItemStack.matches(left,before.copyWithCount(1))) {
-            actor.setItemInHand(hand,ItemStack.EMPTY);
-            source.setItem(slot,before);
-            r.installing=false;
-            r.stamp(source);
-            throw new IllegalStateException("Установка запрещена · "+pos.toShortString());
+        boolean used;
+        try { used=actor.getMainHandItem().useOn(new UseOnContext(actor,hand,hit)).consumesAction(); }
+        finally {
+            PLACING.remove();
+            // Includes an exception from an event handler before the item was consumed.
+            var left=actor.getMainHandItem();
+            if (debit.untouched(left) && step.parts().stream().allMatch(p->l.isEmptyBlock(p.pos()))
+                    && l.getBlockEntity(r.chest)==source && source.getPersistentData().getCompound(STAMP).equals(r.save())) {
+                debit.refund(source,left);
+                actor.setItemInHand(hand,ItemStack.EMPTY);
+                r.installing=false;
+                r.stamp(source);
+                land.changed();
+            }
         }
-        require(left.isEmpty(),"Сверьте предмет после установки · "+pos.toShortString());
+        require(r.installing,"Установка запрещена · "+pos.toShortString());
+        require(used && actor.getInventory().isEmpty(),"Сверьте предмет после установки · "+pos.toShortString());
         if (state.getBlock() instanceof DoorBlock door && l.getBlockState(pos)==state.setValue(DoorBlock.OPEN,false))
             door.setOpen(actor,l,l.getBlockState(pos),pos,true);
         for (var part:step.parts()) require(l.getBlockState(part.pos())==part.state(),
                 "Сверьте блок и остаток · "+part.pos().toShortString());
-        mob.swing(hand);
+        require(l.getBlockEntity(r.chest)==source && source.getPersistentData().getCompound(STAMP).equals(r.save()),
+                "Рабочий сундук изменился при установке");
+        debit.verify(source);
         tool.hurtAndBreak(1,l,mob,item->{});
+        require(source.getItem(0)==tool || tool.isEmpty() && source.getItem(0).isEmpty(),
+                "Проверьте молот после установки");
         if (tool.isEmpty()) source.setItem(0,ItemStack.EMPTY);
         r.done++;
         r.installing=false;
@@ -409,6 +449,7 @@ public final class HomeBuild {
         r.goal=null;
         r.stamp(source);
         land.changed();
+        mob.swing(hand);
     }
 
     private static void step(Context c,Order r) {
