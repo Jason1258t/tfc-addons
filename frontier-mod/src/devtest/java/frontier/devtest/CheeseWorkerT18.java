@@ -35,6 +35,14 @@ public final class CheeseWorkerT18 {
     private static final String LOG="FRONTIER CHEESEWORKER18 ",RENNET="firmalife:rennet",CLOTH="firmalife:cheesecloth";
     private static final int MENU=48;
     private static final BlockPos WORK=BASE.offset(12,0,1), BARREL=WORK.east(10);
+    private static final BlockPos SALT_BARREL=BARREL.south(4);
+    private static final String SALT="tfc:salt_water",WHEEL="firmalife:gouda_wheel";
+    private static boolean wheelMode,wheelReady,released;
+    private static UUID curdOrder;
+    private static BlockEntity saltBarrel;
+    private static IFluidHandler saltTank;
+    private static long wheelTick=-1;
+    private static ItemStack sourceCurds,head;
     private static NetworkBookF16 book;
     private static String result;
     private static UUID vacancy,order;
@@ -54,10 +62,11 @@ public final class CheeseWorkerT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-cheese-worker18-test").requires(src->src.hasPermission(4));
-        cmd.then(Commands.literal("start").executes(c->{
+        for (String mode:new String[]{"start","wheel"}) cmd.then(Commands.literal(mode).executes(c->{
             if (result!=null || ticks!=0 || !SettlementRoster.get(c.getSource().getServer().overworld()).towns().isEmpty()) return 0;
+            wheelMode=mode.equals("wheel");
             result="RUNNING";
-            c.getSource().sendSuccess(()->Component.literal(LOG+"START"),false);
+            c.getSource().sendSuccess(()->Component.literal(LOG+(wheelMode?"START wheel":"START")),false);
             return 1;
         }));
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
@@ -75,7 +84,10 @@ public final class CheeseWorkerT18 {
         clock.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(clock,online);
     }
     private static CompoundTag marker() {
-        return barrel.components().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        return marker(barrel);
+    }
+    private static CompoundTag marker(BlockEntity target) {
+        return target.components().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
     }
     private static void contents(String fluid,int amount,int rennet) {
         contents(fluid,amount,rennet==0?ItemStack.EMPTY:item(RENNET).copyWithCount(rennet));
@@ -94,10 +106,14 @@ public final class CheeseWorkerT18 {
         require(chest(WORK).getItem(2).isEmpty(),"early output");
     }
     private static void stock(int rennet,int cloth) {
+        stock(rennet,cloth,ItemStack.EMPTY);
+    }
+    private static void stock(int rennet,int cloth,ItemStack fourth) {
         var box=chest(WORK);
         require(ItemStack.matches(box.getItem(0),item(RENNET).copyWithCount(rennet))
                 && ItemStack.matches(box.getItem(1),item(CLOTH).copyWithCount(cloth)),"unexpected supplies "+box.getItem(0)+" "+box.getItem(1));
-        for (int i=3;i<box.getContainerSize();i++) require(box.getItem(i).isEmpty(),"unexpected output "+i);
+        require(ItemStack.matches(box.getItem(3),fourth),"fourth slot "+box.getItem(3));
+        for (int i=4;i<box.getContainerSize();i++) require(box.getItem(i).isEmpty(),"unexpected output "+i);
     }
     private static LandBook.Request staff(LandBook.Action action,long signature) {
         return new LandBook.Request(MENU,action,WORK,WORK,WORK,LandBook.NONE,signature,1);
@@ -414,10 +430,223 @@ public final class CheeseWorkerT18 {
                 contents("firmalife:whey",4000,0);
                 require(curds.equals(fresh(chest(WORK).getItem(2))) && SettlementService.balance(context())==128
                         && SettlementPayroll.get(level).account(worker).paidTotal()==64,"payroll or delivery");
-                if (ticks-done>=100) result="PASS worker=1 stale=blocked replay=blocked milk=4000 rennet=2"
-                        +" cloth=4 whey=4000 curds=4 dated=true blocked=held spare=1+1 date="+date+" order="+order;
+                if (ticks-done>=100) {
+                    if (wheelMode) {signWheel();return;}
+                    result="PASS worker=1 stale=blocked replay=blocked milk=4000 rennet=2"
+                            +" cloth=4 whey=4000 curds=4 dated=true blocked=held spare=1+1 date="+date+" order="+order;
+                }
             }
             default -> throw new AssertionError("unexpected step "+phase);
+        }
+        last=phase;
+    }
+
+    private static LandBook.Request wheelRequest(LandBook.Action action,long nonce) {
+        return new LandBook.Request(MENU,action,CORE,WORK,SALT_BARREL,worker,nonce,1);
+    }
+    private static void terms(CompoundTag row,boolean listed) {
+        require(row.getInt("Count")==3 && row.getLong(listed?"Pos":"Receiver")==SALT_BARREL.asLong()
+                && row.getLong("FirstBarrel")==BARREL.asLong() && row.getInt("SaltWater")==1000
+                && row.hasUUID("CurdOrder") && row.getUUID("CurdOrder").equals(curdOrder),"wrong wheel terms "+row);
+    }
+    private static LandBook.Request wheelQuote() throws Exception {
+        var preview=book.page(wheelRequest(CHEESE_QUOTE,0),true);
+        terms(preview,false);
+        require(preview.getLong("Signature")!=0 && !preview.getString("Estimate").isBlank(),"wheel estimate "+preview);
+        return wheelRequest(CHEESE_ASSIGN,preview.getLong("Signature"));
+    }
+    private static ItemStack saltContents(int amount) {
+        var fluid=saltTank.getFluidInTank(0);
+        var slots=(IItemHandler)saltTank;
+        require(level.getBlockEntity(SALT_BARREL)==saltBarrel && !saltBarrel.isRemoved()
+                && fluid.getAmount()==amount && SALT.equals(BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString())
+                && slots.getStackInSlot(0).isEmpty() && slots.getStackInSlot(1).isEmpty(),"salt water "+fluid);
+        return slots.getStackInSlot(2);
+    }
+    private static void requireCurds(ItemStack stack,int count) throws Exception {
+        require(stack.getCount()==count && ItemStack.isSameItemSameComponents(sourceCurds,stack),"lost batch "+stack);
+        var food=Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
+                .getMethod("get",ItemStack.class).invoke(null,stack.copy());
+        require(!(boolean)read(food,"isRotten") && (long)read(food,"getCreationDate")==date,"spoiled or redated "+stack);
+    }
+    private static void signWheel() throws Exception {
+        curdOrder=order;
+        sourceCurds=chest(WORK).getItem(2).copy();
+        require(curds.equals(fresh(sourceCurds)),"wrong starting curds");
+        require(level.isEmptyBlock(SALT_BARREL) && level.isEmptyBlock(SALT_BARREL.above())
+                && level.isEmptyBlock(SALT_BARREL.north()) && level.isEmptyBlock(SALT_BARREL.north().above())
+                && level.getBlockState(SALT_BARREL.below()).is(Blocks.STONE)
+                && level.getBlockState(SALT_BARREL.north().below()).is(Blocks.STONE),"wheel site");
+        book.page(wheelRequest(CHEESE_QUOTE,0),false);
+        level.setBlockAndUpdate(SALT_BARREL,BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:wood/barrel/oak"))
+                .orElseThrow().defaultBlockState());
+        saltBarrel=level.getBlockEntity(SALT_BARREL);
+        saltTank=(IFluidHandler)read(saltBarrel,"getInventory");
+        var water=BuiltInRegistries.FLUID.getOptional(ResourceLocation.parse(SALT)).orElseThrow();
+        require(saltTank.fill(new FluidStack(water,1000),IFluidHandler.FluidAction.EXECUTE)==1000,"salt water fill");
+        var view=list();
+        var rows=view.getList("Barrels",Tag.TAG_COMPOUND);
+        int offers=0;
+        for (var entry:rows) {
+            var row=(CompoundTag)entry;
+            if (row.getInt("Count")!=3) continue;
+            terms(row,true);
+            require(row.contains("Reason",Tag.TAG_STRING) && row.getString("Reason").isBlank(),"unavailable wheel "+row);
+            offers++;
+        }
+        require(offers==1 && "DONE".equals(view.getString("Phase")) && curdOrder.equals(view.getUUID("Order")),
+                "expected one new wheel option "+view);
+        var wrongMode=wheelQuote();
+        book.page(new LandBook.Request(MENU,CHEESE_ASSIGN,CORE,WORK,SALT_BARREL,worker,wrongMode.revision(),0),false);
+        book.page(wrongMode,false);
+        var wrong=wheelQuote();
+        book.page(new LandBook.Request(MENU,CHEESE_ASSIGN,CORE,WORK,BARREL,worker,wrong.revision(),1),false);
+        book.page(wrong,false);
+        var stale=wheelQuote();
+        // Both amounts support this recipe, but a change from the signed 1 000 to 750 must invalidate consent.
+        var removed=saltTank.drain(250,IFluidHandler.FluidAction.EXECUTE);
+        require(removed.getAmount()==250 && saltContents(750).isEmpty(),"change salt amount");
+        book.page(stale,false);
+        require(saltTank.fill(removed,IFluidHandler.FluidAction.EXECUTE)==250,"restore salt water");
+        book.page(stale,false);
+        var blocked=wheelQuote();
+        chest(WORK).setItem(3,item("minecraft:stone"));
+        book.page(blocked,false);
+        book.page(wheelRequest(CHEESE_QUOTE,0),false);
+        require(ItemStack.matches(chest(WORK).removeItem(3,1),item("minecraft:stone")),"fourth slot changed");
+        book.page(blocked,false);
+        signedOrder=wheelQuote();
+        stock(1,1);
+        requireCurds(chest(WORK).getItem(2),4);
+        contents("firmalife:whey",4000,0);
+        require(!marker().contains("FrontierGoudaUsed") && !marker(saltBarrel).contains("FrontierWheelOrder")
+                && saltContents(1000).isEmpty(),"preview spent curds");
+        var accepted=book.page(signedOrder,true);
+        terms(accepted,false);
+        order=accepted.getUUID("Order");
+        book.page(signedOrder,false);
+        book.page(wheelRequest(CHEESE_QUOTE,0),false);
+        require(!order.equals(curdOrder) && order.equals(marker(saltBarrel).getUUID("FrontierWheelOrder"))
+                && status().equals("WHEEL_PICKUP"),"wheel signature "+accepted);
+        requireCurds(chest(WORK).getItem(2),4);
+        require(saltContents(1000).isEmpty(),"signed remotely");
+        last="WHEEL_PICKUP";
+        System.out.println(LOG+"wheel="+order+" origin="+curdOrder+" staleSalt=blocked blockedSlot=blocked replay=blocked");
+    }
+    private static void verifyPair(boolean collected) {
+        var source=marker().getCompound("FrontierGoudaUsed");
+        var target=marker(saltBarrel).getCompound("FrontierGouda");
+        require(source.getUUID("Order").equals(curdOrder) && source.getLong("Created")==date
+                && source.getLong("Source")==BARREL.asLong() && source.getLong("Barrel")==SALT_BARREL.asLong()
+                && source.getLong("Sealed")==wheelTick && source.getInt("Amount")==1000 && !source.getBoolean("Collected")
+                && order.equals(marker(saltBarrel).getUUID("FrontierWheelOrder")),"wheel source "+source);
+        source.putBoolean("Collected",collected);
+        require(source.equals(target),"unpaired wheel "+target);
+    }
+    private static void wheelSeal() throws Exception {
+        walked(SALT_BARREL);
+        var recipe=level.getRecipeManager().byKey(ResourceLocation.parse("firmalife:barrel_sealed/gouda_wheel"))
+                .orElseThrow().value();
+        wheelTick=(long)read(saltBarrel,"getSealedTick");
+        require((long)read(saltBarrel,"getRecipeTick")==wheelTick && (int)read(recipe,"getDuration")==16000
+                && read(saltBarrel,"getRecipe")==recipe,"wheel recipe");
+        verifyPair(false);
+        requireCurds(saltContents(1000),3);
+        // Keep the worker away from completed output until we see the actual wheel and the residual water.
+        chest(WORK).setItem(3,item("minecraft:stone"));
+        edge=false;
+        long day=level.getDayTime();
+        long skip=(wheelTick+16000-20-now())/64;
+        require(skip>0,"wheel timer");
+        // ServerCalendar adds delta / rate to player ticks. Keep the same work shift and leave the edge to TFC.
+        rate(1f/64f,true);
+        clock.getClass().getMethod("skipForwardBy",long.class).invoke(clock,skip);
+        rate(1f,true);
+        long remaining=wheelTick+16000-now();
+        require(remaining>=20 && remaining<84 && level.getDayTime()==day+skip
+                && ResidentRoutinePolicy.get().phase(day).equals(ResidentRoutinePolicy.get().phase(level.getDayTime())),
+                "wheel clock "+remaining+" day="+level.getDayTime());
+        System.out.println(LOG+"wheel sealed="+wheelTick+" remaining="+remaining+" day="+level.getDayTime());
+    }
+    private static void wheelAge() throws Exception {
+        long elapsed=now()-wheelTick;
+        require((long)read(saltBarrel,"getSealedTick")==wheelTick && (long)read(saltBarrel,"getRecipeTick")==wheelTick,
+                "wheel seal changed");
+        if (elapsed<=16000) {
+            requireCurds(saltContents(1000),3);
+            if (elapsed==16000) edge=true;
+            return;
+        }
+        if (elapsed==16001 && ((IItemHandler)saltTank).getStackInSlot(2).getCount()==3) return;
+        var stack=saltContents(250);
+        require(edge && elapsed<=16002 && stack.is(item(WHEEL).getItem()) && stack.getCount()==1
+                && stack.getComponentsPatch().isEmpty(),"wheel edge "+elapsed+" item="+stack);
+        head=stack.copy();
+        wheelReady=true;
+        rate(0f,true);
+        System.out.println(LOG+"gouda edge="+elapsed+" wheel="+head+" saltWater=250");
+    }
+    private static void watchWheel() throws Exception {
+        walk();
+        if (wheelTick>=0 && !wheelReady) wheelAge();
+        if (level.getGameTime()%20!=0) return;
+        var phase=status();
+        boolean entered=!phase.equals(last);
+        require(ResidentRoutinePolicy.get().phase(level.getDayTime()).activity()==ResidentRoutinePolicy.Activity.WORK,
+                "left work shift");
+        contents("firmalife:whey",4000,0);
+        require(curdOrder.equals(marker().getUUID("FrontierRennetOrder")),"lost source batch");
+        requireCurds(chest(WORK).getItem(2),phase.equals("WHEEL_PICKUP")?4:1);
+        stock(1,1,phase.equals("DONE")?head:wheelTick>=0 && !released?item("minecraft:stone"):ItemStack.EMPTY);
+        switch (phase) {
+            case "WHEEL_PICKUP" -> require(!entered && saltContents(1000).isEmpty(),"premature wheel");
+            case "WHEEL_SEAL" -> {
+                if (entered) {
+                    require(last.equals("WHEEL_PICKUP"),"missing wheel pickup");
+                    arrived(WORK);
+                    restartWalk();
+                }
+                require(saltContents(1000).isEmpty() && !marker().contains("FrontierGoudaUsed"),"wheel before arrival");
+            }
+            case "WHEEL_WAIT" -> {
+                if (entered) {
+                    require(last.equals("WHEEL_SEAL"),"missing wheel handover");
+                    wheelSeal();
+                }
+                verifyPair(false);
+                if (wheelReady) {
+                    require(ItemStack.matches(saltContents(250),head),"wheel lost in barrel");
+                    if (!released) {
+                        require(ItemStack.matches(chest(WORK).removeItem(3,1),item("minecraft:stone")),"wheel blocker");
+                        released=true;
+                    }
+                }
+            }
+            case "WHEEL_DELIVER" -> {
+                if (entered) {
+                    require(last.equals("WHEEL_WAIT") && released,"missing wheel wait");
+                    arrived(SALT_BARREL);
+                    restartWalk();
+                }
+                verifyPair(true);
+                require(saltContents(250).isEmpty(),"second wheel");
+            }
+            case "DONE" -> {
+                if (entered) {
+                    require(last.equals("WHEEL_DELIVER"),"missing wheel return");
+                    walked(WORK);
+                    done=ticks;
+                    book.page(signedOrder,false);
+                    book.page(wheelRequest(CHEESE_QUOTE,0),false);
+                }
+                verifyPair(true);
+                require(saltContents(250).isEmpty() && ItemStack.matches(chest(WORK).getItem(3),head)
+                        && SettlementService.balance(context())==128 && SettlementPayroll.get(level).account(worker).paidTotal()==64,
+                        "wheel output or pay");
+                if (ticks-done>=100) result="PASS wheel=1 stale=blocked replay=blocked curds=3 spare=1 whey=4000"
+                        +" saltWater=250 slot=4 walk=true order="+order+" origin="+curdOrder;
+            }
+            default -> throw new AssertionError("unexpected wheel step "+phase);
         }
         last=phase;
     }
@@ -432,11 +661,12 @@ public final class CheeseWorkerT18 {
             }
             if (ticks<90) return;
             if (ticks==90) setup();
-            if (ticks>=3000) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
+            if (ticks>=(wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
             if (order==null) {
                 if (ticks%10!=0 || !hire()) return;
                 sign();
-            } else watch();
+            } else if (curdOrder!=null) watchWheel();
+            else watch();
             if ("RUNNING".equals(result)) return;
         } catch (Throwable problem) {
             problem.printStackTrace();
