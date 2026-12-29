@@ -58,6 +58,7 @@
 ```sh
 ./gradlew --offline --max-workers=1 compileDevtestJava -I reports/k15/check.gradle parallelKitchenChecks
 ./gradlew --offline --max-workers=1 -I reports/k1/check.gradle kitchenChecks -I reports/k7/check.gradle singleMealChecks
+./gradlew --offline --max-workers=1 -I reports/k2/check.gradle restaurantChecks
 ./gradlew --offline --max-workers=1 -I reports/k4/check.gradle readinessChecks
 ./gradlew --offline --max-workers=1 -I reports/k17/check.gradle kitchenPantryChecks -I reports/l1/check.gradle courierChecks
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --script reports/k18/kitchen_save.py 20261228-214848-0d71 20261228-224650-6bff 20261228-225455-686b 20261228-225503-5a38 20261229-094744-22d4 20261229-094750-906b

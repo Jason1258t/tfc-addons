@@ -16,7 +16,6 @@ import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction
 /** One wooden TFC bucket in the cook's custody. The only source for EXECUTE is its actual drain. */
 record KitchenWater(ItemStack bucket,int potBefore,int start) {
     static final KitchenWater FULL=new KitchenWater(ItemStack.EMPTY,1000,0);
-    static final String NEED="Нужна пресная вода в деревянном ведре TFC в сундуке кухни";
     private static final String HANDLER="net.dries007.tfc.common.component.fluid.FluidContainerHandler";
 
     private static IFluidHandlerItem handler(ItemStack stack) {
@@ -46,7 +45,7 @@ record KitchenWater(ItemStack bucket,int potBefore,int start) {
             var plan=new KitchenWater(stack,before,total);
             if (plan.fits(pot)) return new KitchenWater(pantry.takeGoods(i,1),before,total);
         }
-        throw new IllegalArgumentException(NEED);
+        throw new IllegalArgumentException("Для котелка нужно ещё "+(1000-before)+" мБ пресной воды в деревянном ведре в сундуке кухни");
     }
 
     boolean carried() { return !bucket.isEmpty(); }
@@ -89,10 +88,11 @@ record KitchenWater(ItemStack bucket,int potBefore,int start) {
 
     static KitchenWater read(CompoundTag data,HolderLookup.Provider lookup,KitchenJob.Phase phase) {
         var water=new KitchenWater(FarmInventory.parse(data,"Bucket",lookup),data.getInt("Before"),data.getInt("Start"));
-        int now=amount(handler(water.bucket));
-        if (water.potBefore<0 || water.potBefore>=1000 || water.start<water.dose() || now<0
-                || phase==KitchenJob.Phase.PICKUP || phase!=KitchenJob.Phase.HELD
-                && now!=(phase==KitchenJob.Phase.LOAD?water.start:water.start-water.dose()))
+        var cap=handler(water.bucket);
+        int now=amount(cap);
+        if (cap==null || water.potBefore<0 || water.potBefore>=1000 || water.start<water.dose()
+                || water.start>cap.getTankCapacity(0) || now<0 || phase==KitchenJob.Phase.PICKUP
+                || phase!=KitchenJob.Phase.HELD && now!=(phase==KitchenJob.Phase.LOAD?water.start:water.start-water.dose()))
             throw new IllegalArgumentException("invalid kitchen water");
         return water;
     }
