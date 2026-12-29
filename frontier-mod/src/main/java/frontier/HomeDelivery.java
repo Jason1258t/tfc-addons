@@ -4,6 +4,7 @@ import frontier.CourierJob.Phase;
 import frontier.HomeBuild.Order;
 import frontier.SettlementService.Context;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -36,7 +37,11 @@ final class HomeDelivery {
             out.putString("Status",route+" · "+trip.count()+" шт. · склад "+trip.from().toShortString()
                     +(shipment.reason.isBlank()?"":" · "+shipment.reason));
         }
-        remaining(order,plan,chest,phase,bill);
+        boolean needsReceiver=shipment==null && order.waiting() && HomeAssignment.needsReceiver(c.town(),
+                SettlementPayroll.get(c.level()),order,SettlementService.day(c.level()));
+        if (needsReceiver) out.putString("Status","Наймите и оплатите строителя на прежней вакансии"
+                +" или внесите остаток вручную, затем смените строителя");
+        remaining(order,plan,chest,phase,bill,needsReceiver);
         try {
             var hammer=HomeBuild.hammer(chest);
             out.putInt("Durability",hammer.getMaxDamage()-hammer.getDamageValue());
@@ -86,21 +91,26 @@ final class HomeDelivery {
 
     // Transit means still covered by the signed trips, including batches awaiting their turn.
     static void remaining(Order r,HomePlan plan,ChestBlockEntity chest,Phase phase,ListTag bill) {
+        remaining(r,plan,chest,phase,bill,false);
+    }
+
+    static void remaining(Order r,HomePlan plan,ChestBlockEntity chest,Phase phase,ListTag bill,boolean needsReceiver) {
         Map<String,Integer> need=new HashMap<>(),pending=new HashMap<>();
         var drawing=plan.drawing();
         for (int i=r.done;i<drawing.size();i++) need.merge(drawing.get(i).item(),1,Integer::sum);
         var shortage=new HashMap<>(need);
         HomeBuild.deductStock(chest,shortage);
-        String blocked=null;
+        var blocked=new HashSet<String>();
         if (r.waiting() && (phase==Phase.CANCELLED || phase==Phase.RETURNING || phase==Phase.HELD))
-            blocked=r.supply.trips().get(r.shipped).item();
-        for (int i=r.shipped;i<r.supply.trips().size();i++) {
+            blocked.add(r.supply.trips().get(r.shipped).item());
+        for (int i=r.shipped;!needsReceiver && i<r.supply.trips().size();i++) {
             var t=r.supply.trips().get(i);
-            if (t.item().equals(blocked) || i==r.shipped && phase==Phase.DONE) continue;
-            // An unstarted trip is indivisible. A partial manual top-up can make it unnecessary.
+            if (blocked.contains(t.item()) || i==r.shipped && phase==Phase.DONE) continue;
+            // arrived() cannot skip an oversized batch until this item's entire shortage is filled.
             int uncovered=shortage.getOrDefault(t.item(),0)-pending.getOrDefault(t.item(),0);
             if (uncovered>=t.count() || i==r.shipped && phase!=null)
                 pending.merge(t.item(),t.count(),Integer::sum);
+            else blocked.add(t.item());
         }
         for (var entry:bill) {
             var row=(CompoundTag)entry;
