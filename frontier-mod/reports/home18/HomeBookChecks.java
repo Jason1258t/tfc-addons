@@ -24,7 +24,7 @@ public final class HomeBookChecks {
         var town=new UUID(18,99);
         var plan=new HomePlan(new BlockPos(-102,79,63),Direction.NORTH,"oak");
         check(HomeRequest.View.SITE.ordinal()==0 && HomeRequest.View.STAFF.ordinal()==1,"legacy views");
-        check(ADVANCE.ordinal()==10 && PAUSE.ordinal()==11 && RESUME.ordinal()==12 && REASSIGN.ordinal()==13,
+        check(ADVANCE.ordinal()==10 && PAUSE.ordinal()==11 && RESUME.ordinal()==12 && REASSIGN.ordinal()==13 && RECALL.ordinal()==14,
                 "append-only crew controls");
         int count=0;
         try {
@@ -69,11 +69,17 @@ public final class HomeBookChecks {
         var change=new HomeAssignment.Change(REASSIGN,2,new UUID(20,1),new UUID(20,2),new UUID(20,3),
                 null,11,56,"hammer");
         var selected=new HomeRequest(81,read.view(),read.a(),read.b(),0,0,1,REVIEW,0);
-        var swap=new HomeBook.Offer(town,selected,88,500,REASSIGN,null,plan,new UUID(21,2),null,null,null,change);
+        var swap=new HomeBook.Offer(town,selected,88,500,REASSIGN,null,plan,new UUID(21,2),null,null,null,change,null);
         check(swap.matches(selected.with(REASSIGN,88),town,12)
                 && !swap.matches(selected.with(CANCEL,88),town,12) && !swap.matches(selected.with(RESUME,88),town,12)
                 && !swap.matches(selected.with(PAUSE,88),town,12) && !swap.matches(read.with(REASSIGN,88),town,12)
                 && !swap.matches(selected.with(REASSIGN,88),town,500),"manual signature substitution");
+        var recall=new HomeBook.Offer(town,read,91,500,RECALL,null,plan,new UUID(21,2),null,null,null,null,
+                new HomeDelivery.Recall(new UUID(22,1),CourierJob.Phase.RESERVED,null));
+        check(recall.matches(read.with(RECALL,91),town,12)
+                && !recall.matches(selected.with(RECALL,91),town,12) && !recall.matches(read.with(CANCEL,91),town,12)
+                && !recall.matches(read.with(PAUSE,91),town,12) && !offer.matches(read.with(RECALL,89),town,12),
+                "recall limited to reviewed shipment");
         for (String lang:new String[]{"ru_ru","en_us"}) {
             var entries=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/frontier/lang/"+lang+".json"))).getAsJsonObject();
             for (var action:HomeRequest.Action.values()) if (action!=REVIEW) {

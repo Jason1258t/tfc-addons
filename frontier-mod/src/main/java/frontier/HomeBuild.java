@@ -197,13 +197,17 @@ public final class HomeBuild {
     static Map<String,Integer> shortage(ChestBlockEntity chest,List<HomePlan.Step> drawing,int done) {
         var need=new LinkedHashMap<String,Integer>();
         for (int i=done;i<drawing.size();i++) need.merge(drawing.get(i).item(),1,Integer::sum);
+        deductStock(chest,need);
+        return need;
+    }
+
+    static void deductStock(ChestBlockEntity chest,Map<String,Integer> need) {
         for (int i=2;i<chest.getContainerSize();i++) {
             var stack=chest.getItem(i);
             if (stack.isEmpty()) continue;
             var id=BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             if (HomeSupply.plain(stack,id)) need.computeIfPresent(id,(key,n)->n<=stack.getCount()?null:n-stack.getCount());
         }
-        return need;
     }
 
     /** A completed receipt remains evidence for its own owner, address and settlement only. */
