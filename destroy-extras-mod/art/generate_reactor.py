@@ -191,6 +191,22 @@ def atlas(name):
         if not i:
             d.rectangle((6, 2, 9, 13), fill='#fff4d8')
 
+    # Эмаль и вальцованный металл с проходящими по окружности сварными швами.
+    for key, base in [('alloy', '#a8b5b2'), ('porcelain', '#dad9c7')]:
+        d = tile(key, base)
+        for i, delta in enumerate([-13, 5, 6, 0, 0, -5, -5, 5, 3, 0, 0, 0, 4, 4, 0, -7]):
+            d.line((i, 0, i, 15), fill=tone(base, delta))
+        for y, delta in [(0, -36), (1, -14), (3, 18), (12, -16), (13, 14), (15, -29)]:
+            d.line((0, y, 15, y), fill=tone(base, delta))
+    d = tile('warning', '#ebb542')
+    d.polygon([(7,1),(14,13),(1,13)], fill='#fdd45b', outline=dark, width=2)
+    d.rectangle((7,5,8,8), fill=dark)
+    d.line((7,10,8,10), fill=dark)
+    d = tile('filter', '#181f22')
+    d.rectangle((1,2,14,13), fill='#484055')
+    for x in (3,7,11):
+        d.rectangle((x,3,x+1,12), fill='#b4a1c9')
+        d.line((x,4,x,10), fill='#dfdbe9')
     dest = ASSETS / 'textures/block'
     # Контроллер без направления: люк повторяется на боковых гранях.
     for side in ['side', 'top', 'bottom']:
@@ -223,8 +239,6 @@ def atlas(name):
 X, Y, Z = np.eye(3)
 DIRECTIONS = {'e': (-Z, Y, X), 'w': (Z, Y, -X), 's': (X, Y, Z),
               'n': (-X, Y, -Z), 'u': (X, -Z, Y), 'd': (X, Z, -Y)}
-OCTAGON = np.array([(1, .4142), (.4142, 1), (-.4142, 1), (-1, .4142),
-                    (-1, -.4142), (-.4142, -1), (.4142, -1), (1, -.4142)])
 
 
 class Model:
@@ -255,18 +269,26 @@ class Model:
             self.face([center + size * (n + a*u + b*v)
                        for a, b in [(-1, -1), (1, -1), (1, 1), (-1, 1)]], paint.get(side, mat))
 
-    def turn(self, origin, side, profile, end=None):
-        """Восьмигранная деталь. Каждый шаг — смещение, апофема и материал перехода."""
+    def turn(self, origin, side, profile, end=None, sides=8, hollow=False):
+        """Тело вращения. Каждый шаг — смещение, апофема и материал перехода."""
         u, v, n = DIRECTIONS[side]
-        section = np.outer(OCTAGON[:, 0], u) + np.outer(OCTAGON[:, 1], v)
+        angles = (2*np.arange(sides)+1)*np.pi/sides
+        shape = np.stack((np.cos(angles), np.sin(angles)), axis=1)/np.cos(np.pi/sides)
+        section = np.outer(shape[:, 0], u) + np.outer(shape[:, 1], v)
         rings = [np.array(origin) + depth*n + r*section for depth, r, _ in profile]
+        if hollow:
+            rings.append(rings[0])
+            profile = [*profile, profile[0]]
         for j in range(1, len(rings)):
-            for i in range(-1, 7):
+            for i in range(-1, sides-1):
                 self.face([rings[j-1][i], rings[j-1][i+1], rings[j][i+1], rings[j][i]], profile[j][2])
+        if hollow:
+            return
         for ring, mat, reverse in [(rings[0], profile[0][2], True), (rings[-1], end or profile[-1][2], False)]:
-            for indices in [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]]:
+            for j in range(1, sides-2, 2):
+                indices = [0, j, j+1, j+2]
                 idx = indices[::-1] if reverse else indices
-                self.face(ring[idx], mat, (OCTAGON[idx] + 1) / 2)
+                self.face(ring[idx], mat, (shape[idx] + 1) / 2)
 
     def validate(self):
         # У каждой грани замкнутого объёма четыре ребра с обратными соседями.
@@ -324,79 +346,123 @@ class Model:
 def build(name):
     mb = Model(name)
     box, turn = mb.box, mb.turn
-    # Салазки, несущие балки, приподнятый поддон.
-    box((1, .2, 1), (47, 2.8, 31), 'iron')
-    box((1.5, 2.8, 1.5), (46.5, 3.6, 30.5), 'steel')
-    for x, z in product([.5, 42.5], [.5, 26.5]):
-        box((x, .04, z), (x+5, 3, z+5), 'black')
-        box((x+.92, 3, z+.92), (x+4.08, 4, z+4.08), 'bronze')
-    for x in [7, 32]:
-        box((x, .9, 30.95), (x+9, 2, 31.1), 'caution')
-    body = 'core' if name == 'uv_reactor' else 'green'
-    # Центральная камера, медные пояса и ребристая верхняя крышка.
-    turn((24, 0, 19.5), 'u', [
-        (3, 9.5, 'black'), (5, 9.5, 'iron'), (6, 8.5, 'zinc'),
-        (6, 8, 'black'), (7, 8, 'bronze'), (7, 8.5, 'gold'), (9, 8.5, 'copper'),
-        (9, 8, 'darkgold'), (21.5, 8, body), (21.5, 8.5, 'darkgold'),
-        (23, 8.5, 'copper'), (23, 8, 'rose'), (24, 8, body),
-        (24, 9, 'black'), (25.5, 9, 'steel'), (26, 8, 'nickel'),
-        (28, 6, 'core' if name == 'uv_reactor' else 'sea'), (28, 6.5, 'bronze'), (29, 6.5, 'copper'),
-        (29, 5.5, 'rose'), (29.5, 5, 'iron'), (29.5, 4, 'steel'),
-        (29.25, 4, 'black')], 'plate')
-    # Смотровой люк, фланец, стекло, крепёж и петля.
-    turn((24, 15, 0), 's', [
-        (23, 8.25, 'iron'), (28, 8.25, 'iron'), (29, 7.5, 'black'),
-        (29, 8, 'bronze'), (30.4, 8, 'copper'), (31, 7.5, 'rose'),
-        (31, 6, 'darkgold'), (31.3, 5.7, 'gold'), (31.3, 5.2, 'black'),
-        (30.6, 5.2, 'iron')], 'window')
-    for i in range(8):
-        theta = i * np.pi/4
-        x, y = 24 + 6.85*np.cos(theta), 15 + 6.85*np.sin(theta)
-        box((x-.6, y-.6, 30.95), (x+.6, y+.6, 31.55), 'iron', s='nickel')
-    for x in (15.7, 31):
-        box((x, 12, 27.5), (x+1.3, 18, 30.25), 'zinc')
-        for y in (12.5, 16.5):
-            box((x-.35, y, 28.5), (x+1.65, y+1, 30.8), 'gold')
-    for x in [18.5, 28.5]:
-        box((x, 8, 26.5), (x+1, 22.85, 28.35), 'bright')
-    # Две кассеты сверху над баками. Их маркировка совпадает с фланцами на боках.
-    for i, (x, color) in enumerate([(8, 'blue'), (40, 'teal')]):
-        box((x-5.3, 3.5, 13), (x+5.3, 18, 28), 'green', s='casing')
-        for y in [4.5, 15]:
-            box((x-5.65, y, 12.5), (x+5.65, y+1.45, 28.5), 'steel')
-            box((x-5.75, y+1, 12.4), (x+5.75, y+1.6, 28.6), 'zinc')
-        for dx in [-4, 2.7]:
-            box((x+dx, 5, 28.2), (x+dx+1.3, 16, 29.5), 'rose')
-        box((x-2.25, 5.7, 27.95), (x+2.25, 15.5, 29), 'black', s='level'+str(i))
-        box((x-5.8, 17.5, 16), (x+5.8, 26, 28.25), 'steel', s='casing', e='vent', w='vent')
-        turn((x, 21.75, 0), 's', [(27, 4, 'black'), (29.5, 4, 'iron'), (30, 3.5, 'gold'),
-                                  (30, 3, 'darkgold'), (29.8, 3, 'iron')], 'gauge'+str(i))
-        box((x-6, 26, 16), (x+6, 28, 30), 'black')
-        box((x-5.7, 28, 18), (x+5.7, 30, 30), 'copper')
-        box((x-5.3, 30, 19), (x+5.3, 31.75, 29), 'iron', u='socket'+str(i))
-        box((x-3, 26.5, 29.9), (x+3, 27.5, 30.2), color)
-        # Корпус теплообменника и наружная медная обмотка.
-        box((x-5.5, 3.2, 2.5), (x+5.5, 13, 14), 'steel', n='vent', w='plate', e='plate')
-        turn((x, 0, 9), 'u', [(12, 5.7, 'iron'), (14, 5.7, 'zinc'),
-                              (14, 4, 'black'), (25.5, 4, 'iron'), (25.5, 5, 'darkgold'),
-                              (27, 5, 'zinc'), (27.5, 4, 'steel')], 'plate')
-        for y in [14.5, 17.25, 20, 22.75]:
-            turn((x, 0, 9), 'u', [(y, 4.7, 'bronze'), (y+.45, 5.35, 'bronze'),
-                                  (y+1.65, 5.35, 'copper'), (y+2, 4.7, 'rose')], 'copper')
-        box((x-1.6, 25.5, 7), (x+1.6, 30, 11), 'copper')
-        box((x-1.55, 27, 10.5), (x+1.55, 29.95, 19), 'copper')
-        box((x-2, 26.6, 12), (x+2, 30.35, 14.5), 'bronze')
-        box((x-2.1, 26.5, 12.25), (x+2.1, 30.45, 13.25), 'gold')
+    # Рама из швеллеров с просветом под выгрузкой, четыре приварные опоры.
+    uv = name == 'uv_reactor'
+    for z in (5, 26):
+        box((1, .2, z-1.6), (47, 2.4, z+1.6), 'iron')
+        box((.8, 2.4, z-1.7), (47.2, 2.95, z+1.7), 'steel')
+        for x in (4, 44):
+            box((x-2, .04, z-2), (x+2, .85, z+2), 'black')
+    for x in (7, 16, 32, 41):
+        box((x-1.45, 1, 3), (x+1.45, 2.64, 28), 'iron')
+        if x not in (16, 32):
+            continue
+        for z in (8, 24):
+            box((x-1.95, 2.6, z-2), (x+1.95, 3.4, z+2), 'steel')
+            box((x-1.25, 3.4, z-1.25), (x+1.25, 10.1, z+1.25), 'zinc')
+            box((x-1.6, 8, z-1.6), (x+1.6, 10.3, z+1.6), 'steel')
 
+    # Рубашка аппарата и два фланца с тёмной прокладкой между ними.
+    def vessel(profile, end):
+        turn((24, 0, 16), 'u', profile, end, sides=16)
+
+    vessel([(3.1, 3, 'steel'), (4.4, 3, 'iron'), (5.5, 7.5, 'steel'),
+            (7.4, 11.5, 'zinc'), (8.3, 12, 'nickel'), (9, 12, 'steel'),
+            (9, 11.8, 'iron'), (21, 11.8, 'porcelain' if uv else 'alloy'),
+            (21, 12.8, 'iron'), (22.1, 12.8, 'zinc'), (22.1, 12.45, 'black'),
+            (22.5, 12.45, 'shadow'), (22.5, 12.8, 'iron'), (23.55, 12.8, 'nickel'),
+            (23.55, 11.9, 'white'), (24.95, 9.2, 'alloy'), (25.65, 6, 'nickel')], 'zinc')
+    for i in range(16):
+        a = i*np.pi/8
+        x, z = 24+12.25*np.cos(a), 16+12.25*np.sin(a)
+        box((x-.51, 23.5, z-.51), (x+.51, 24.36, z+.51), 'steel', u='iron')
+        box((x-.43, 20.48, z-.43), (x+.43, 21.05, z+.43), 'iron')
+
+    if not uv:
+        # Редуктор с рёбрами охлаждения над валом. Слева от него заливная крышка.
+        turn((24, 0, 15.6), 'u', [(25, 3.8, 'iron'), (26.4, 3.8, 'steel'), (26.4, 2, 'zinc'),
+                                 (27.7, 2, 'iron'), (27.7, 3.1, 'black'), (31.2, 3.1, 'green'),
+                                 (31.65, 2.7, 'sea')], 'vent')
+        for side in (-1, 1):
+            for d in (-1.6, -.55, .55, 1.6):
+                x = 24 + 3.1*side
+                box((x-.32, 28, 15.4+d), (x+.32, 31.1, 15.8+d), 'sea')
+        box((22.35, 28, 18.5), (25.65, 30.8, 19.3), 'green', s='plate')
+        turn((17.4, 0, 18.5), 'u', [(23, 3, 'zinc'), (25.8, 3, 'steel'), (25.8, 3.6, 'iron'),
+                                   (26.55, 3.6, 'bronze'), (27, 3.2, 'copper')], 'zinc')
+        for x in (16, 18.25):
+            box((x, 27, 18.1), (x+.6, 28.1, 18.9), 'steel')
+        box((15.92, 28, 18.02), (18.93, 28.6, 18.98), 'iron')
+        # Круглый лючок наблюдения с зажимами и вертикальный мерник.
+        turn((24, 15.35, 0), 's', [(26, 4.65, 'steel'), (28.4, 4.65, 'zinc'), (28.8, 4.2, 'black'),
+                                    (29.6, 4.2, 'bronze'), (29.8, 3.95, 'copper'), (29.8, 3, 'gold'),
+                                    (29.5, 3, 'shadow')], 'window')
+        for x in (19.15, 28.05):
+            box((x, 13.5, 27), (x+.8, 17.2, 29.4), 'iron')
+        box((29.6, 10, 24), (31.85, 20, 27.1), 'steel', s='level1')
+        for y in (9.9, 19.35):
+            box((29.35, y, 23.9), (32.1, y+1, 27.55), 'darkgold')
+    else:
+        # Три сухих гильзы под непрозрачным съёмным кожухом. Снаружи видны
+        # только сервисные заглушки, защитное стекло и знак УФ-излучения.
+        box((17.2, 24.6, 11), (30.8, 26.4, 21), 'iron')
+        box((17.7, 26.4, 11.6), (30.3, 29, 20.4), 'steel', s='vent', e='vent', w='vent')
+        for x in (19.8, 24, 28.2):
+            turn((x, 0, 16), 'u', [(29, 1.9, 'black'), (29.8, 1.9, 'iron'),
+                                    (30.2, 1.5, 'nickel'), (31.1, 1.5, 'cream')], 'plate')
+        box((18.6, 9.5, 26.25), (29.4, 20.5, 28.45), 'iron')
+        box((18.95, 9.9, 28.45), (29.05, 20.1, 29.05), 'zinc', s='plate')
+        box((20.55, 15.6, 29), (27.45, 18.65, 29.38), 'black', s='filter')
+        box((22, 10.9, 29), (26, 14.9, 29.3), 'cream', s='warning')
+        for y in (11, 17):
+            box((18.2, y, 27.6), (19.6, y+2, 29.6), 'nickel')
+        box((28.4, 13, 28.65), (29.55, 17, 29.9), 'black', s='nickel')
+        for x in (18.9, 27.1):
+            box((x, 24, 20.25), (x+1, 27.3, 23.8), 'steel')
+            box((x-.2, 25.9, 23.4), (x+1.2, 27.6, 24.55), 'darkgold')
+
+    # Манометр на коротком штуцере крышки.
+    turn((30.7, 0, 20.4), 'u', [(23, .86, 'bronze'), (26, .86, 'darkgold'),
+                                (26, .56, 'gold'), (28.3, .56, 'copper')])
+    turn((30.7, 28.4, 0), 's', [(19.5, 2.7, 'steel'), (21.5, 2.7, 'iron'),
+                                 (21.7, 2.45, 'black'), (21.7, 2.19, 'nickel'),
+                                 (21.55, 2.19, 'black')], 'gauge0')
+
+    # Две узкие стойки для сменных модулей. Под каждой проходит вход с задвижкой.
+    for i, (x, color) in enumerate([(8, 'blue'), (40, 'teal')]):
+        sign = 1 if i == 0 else -1
+        box((x-1.6, 2.5, 7), (x+1.6, 27.6, 10), 'steel')
+        box((x-1.6, 2.5, 19), (x+1.6, 28, 21.1), 'zinc')
+        box((x-1.5, 26.35, 8), (x+1.5, 28.25, 25), 'steel')
+        box((x-3.85, 27.3, 20), (x+3.85, 30.32, 28), 'green', s='casing')
+        box((x-3.3, 30.32, 20.7), (x+3.3, 31.75, 27.3), 'iron', u='socket'+str(i))
+        box((x-1.7, 28.2, 27.95), (x+1.7, 29.5, 28.13), color)
+        turn((x, 0, 24), 'u', [(6, 2.1, 'steel'), (11.4, 2.1, 'bronze'), (12.25, 1.45, 'copper'),
+                               (13.5, 1.45, 'darkgold'), (13.5, .65, 'iron'), (16.9, .65, 'steel')])
+        # Маховик с открытыми спицами.
+        turn((x, 0, 24), 'u', [(16.2, 3.4, 'bronze'), (17, 3.4, 'red'),
+                                (17, 2.65, 'red'), (16.2, 2.65, 'bronze')], 'bronze', hollow=True)
+        for dx, dz in ((2.8, .37), (.37, 2.8)):
+            box((x-dx, 16.3 + .05*dz, 24-dz), (x+dx, 16.85 + .04*dz, 24+dz), 'red')
+        box((x-.72, 16.75, 23.28), (x+.72, 17.3, 24.72), 'iron')
+        box((x-1.75, 6.32, 13), (x+1.75, 9.68, 24.4), 'copper')
+        box((min(x, x+sign*7), 6.35, 13.08), (max(x, x+sign*7), 9.65, 16.4), 'copper')
+        for z in (17.1, 21.11):
+            box((x-2, 5.94, z), (x+2, 10, z+.9), 'bronze')
+        # Трубка к теплообменнику с задней стороны.
+        box((x-1.65, 16, 7.4), (x+1.65, 18.5, 19.3), 'copper')
+        box((min(x, x+sign*6), 16.05, 16.5), (max(x, x+sign*6), 18.45, 19.1), 'copper')
+        box((x-2.1, 15.6, 12), (x+2.1, 18.8, 13.1), 'darkgold')
+        box((x-3.5, 3, 3.7), (x+3.5, 14.1, 10.8), 'green', n='vent', w='plate', e='plate')
     # Задняя насосная секция. Площадки с полярностью и головки соединений EE
     # приходятся ровно на x=0.3 и 0.7, z=0.5 в локальной клетке (1, 1, 0).
-    box((14, 3.5, 4), (34, 20, 15), 'green', n='casing')
+    box((15, 3.22, 3.8), (33, 20, 10.1), 'green', n='casing')
     box((15.5, 12.5, 3.5), (32.5, 20.5, 4.5), 'black', n='vent')
-    box((15, 20, 3), (33, 24.5, 13), 'iron', n='plate')
-    box((15.25, 24.5, 3.25), (32.75, 25.25, 12.75), 'zinc')
+    box((15, 20, 2.2), (33, 24.5, 10), 'iron', n='plate')
+    box((15.25, 24.5, 2.4), (32.75, 25.25, 10), 'zinc')
     for i, x in enumerate([20.8, 27.2]):
         pole = 'pole'+str(i)
-        box((x-1.6, 20.6, 2.8), (x+1.6, 23.8, 3.1), 'black', n=pole)
+        box((x-1.6, 20.6, 1.99), (x+1.6, 23.8, 2.25), 'black', n=pole)
         box((x-1.3, 25, 6.7), (x+1.3, 30, 9.3), 'cream')
         for y in [25.4, 27.2, 28.7]:
             box((x-1.9, y, 6.1), (x+1.9, y+.7, 9.9), 'nickel', u='cream')
@@ -407,19 +473,14 @@ def build(name):
     for side, origin, color in [('w', (0, 8, 24), 'blue'), ('e', (48, 8, 24), 'teal'),
                                 ('n', (24, 8, 0), 'amber')]:
         # Торец чуть внутри ячейки, чтобы IE не отрезал его на границе. Тёмный канал заглублён.
-        turn(origin, side, [(-5, 2.7, 'iron'), (-2, 2.7, 'copper'), (-2, 4.5, 'black'),
-                            (-1, 4.5, 'steel'), (-.04, 4, color), (-.04, 2.8, color),
+        turn(origin, side, [(-8, 2.7, 'iron'), (-2, 2.7, 'copper'), (-2, 3.8, 'black'),
+                            (-1, 3.8, 'steel'), (-.04, 3.55, color), (-.04, 2.8, color),
                             (-.4, 2.5, 'nickel'), (-1.9, 2.5, 'iron')], 'shadow')
     if name == 'reactor':
         # Возврат водорода — центр верхней грани (1, 1, 1). У УФ-версии крышка глухая.
-        turn((24, 0, 24), 'u', [(26, 2.8, 'iron'), (30, 2.8, 'steel'), (30, 3.5, 'black'),
+        turn((24, 0, 24), 'u', [(23, 1.65, "iron"), (30, 1.65, "steel"), (30, 3.5, 'black'),
                                (31, 3.5, 'nickel'), (31.96, 3.1, 'white'), (31.96, 1.9, 'white'),
                                (31.5, 1.6, 'zinc'), (29.8, 1.6, 'black')], 'shadow')
-    else:
-        # Защитная световая решётка УФ-кассеты. Глухое навершие без белого выходного фланца.
-        box((21, 29, 16.5), (27, 29.7, 22.5), 'black')
-        for x in (21.5, 23.5, 25.5):
-            box((x, 29.6, 17), (x+1, 30, 22), 'core', u='bright')
     mb.save()
 
 
