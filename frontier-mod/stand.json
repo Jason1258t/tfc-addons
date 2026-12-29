@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-home18-book": {"shots":["map","bill","rotated","staff","blocked"],"timeout":1800},
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
     "frontier-lots-ui18": {"shots":["first","second","quote","reserved"],"timeout":1800},
     "frontier-target-ui18": {"shots":["empty","stock","review","active","stop","off"],"timeout":1800},
@@ -67,6 +68,19 @@
     }
   },
   "chains": {
+    "frontier-home18-journey": {
+      "steps": [
+        {"name":"pause","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-home18-test start","sleep 80","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 PAUSED sales=5 earned=64 paid=64 done=2 hammer=broken missing=1 stale=denied replay=denied"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"move","kind":"server","world":"pause","save":true,
+         "cmd":["frontier-home18-test continue","sleep 740","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 MOVED done=106 paid=64 till=64 damage=104"],"failOn":["ASSERTFAIL"],"timeout":2100},
+        {"name":"reload","kind":"server","world":"move","save":true,
+         "cmd":["frontier-home18-test reload","sleep 50","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 RELOADED done=106 paid=64 till=64 damage=104"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-f10": {
       "steps": [
         {"name":"shelf","kind":"server","levelType":"minecraft:flat","save":true,
@@ -338,6 +352,47 @@
         {"name":"book","kind":"server","levelType":"tfc:overworld","save":true,
          "cmd":["frontier-weather18-test start","sleep 35","frontier-weather18-test report"],
          "expect":["FRONTIER WEATHER18 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-cheese18": {
+      "steps": [
+        {"name":"sealed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese18-test start","sleep 6","frontier-cheese18-test report"],
+         "expect":["FRONTIER CHEESE18 PASS sealed"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"curds","kind":"server","world":"sealed","save":true,
+         "cmd":["frontier-cheese18-test resume","sleep 20","frontier-cheese18-test report"],
+         "expect":["FRONTIER CHEESE18 PASS curds=2[+]4 whey=2000[+]4000 sealed=4000[+]1000 restored=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-kitchen-harvest18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-kitchen-harvest18-test start","sleep 420","frontier-kitchen-harvest18-test report"],
+         "expect":["FRONTIER HARVEST18 PASS reserved=4 bought=4 paid=12 cooked=1 left=3 served=1 sold=1 tax=1 carry=2000 replay=stable"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-dairy-staff18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-dairy-book18-test staff","sleep 125","frontier-dairy-book18-test report"],
+         "expect":["FRONTIER DAIRYBOOK18 PASS staff=3 signature=blocked replay=blocked cash=192"],"failOn":["FRONTIER DAIRYBOOK18 FAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-curd18": {
+      "steps": [
+        {"name":"cloth","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-curd18-test start","sleep 12","frontier-curd18-test report"],
+         "expect":["FRONTIER CURD18 PASS cloth=2[+]4[+]2 sealed=true"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"return","kind":"server","world":"cloth","save":true,
+         "cmd":["frontier-curd18-test resume","sleep 15","frontier-curd18-test report"],
+         "expect":["FRONTIER CURD18 PASS collected=2[+]4 whey=2000[+]4000 date=true restored=true spoiled=held"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-cheese-worker18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese-worker18-test start","sleep 180","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS worker=1 stale=blocked replay=blocked milk=4000 rennet=2 cloth=4 whey=4000 curds=4 dated=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-grain18": {

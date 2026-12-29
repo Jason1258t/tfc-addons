@@ -379,6 +379,68 @@ public final class Territory extends SettlementData {
         return p.id;
     }
 
+    // The title, signed job and completion stay on the same parcel, including its access road.
+    private final Map<UUID,HomePlan> homes=new LinkedHashMap<>();
+    private final Map<UUID,HomeBuild.Order> homeOrders=new LinkedHashMap<>();
+
+    public HomePlan home(UUID id) { mutable(); return homes.get(id); }
+    public Map<UUID,HomePlan> homes(UUID town,UUID owner) {
+        mutable();
+        var result=new LinkedHashMap<UUID,HomePlan>();
+        homes.forEach((id,plan)->{
+            var p=parcel(id);
+            if (p.town.equals(town) && p.owner.equals(owner)) result.put(id,plan);
+        });
+        return java.util.Collections.unmodifiableMap(result);
+    }
+
+    UUID reserveHome(UUID town,UUID owner,HomePlan plan) {
+        var cells=plan.layout().stream().map(WarehousePlan.Cell::pos).toList();
+        var id=reserve(town,owner,Kind.BUILDING,cells);
+        homes.put(id,plan);
+        return id;
+    }
+
+    HomeBuild.Order homeOrder(UUID id) { mutable(); return homeOrders.get(id); }
+    Map<UUID,HomeBuild.Order> homeOrders() { mutable(); return Map.copyOf(homeOrders); }
+
+    void homeOrder(UUID id,HomeBuild.Order o) {
+        var p=parcel(id);
+        var plan=home(id);
+        require(plan!=null && !homeOrders.containsKey(id) && o.id().equals(id)
+                && o.town.equals(p.town) && o.owner.equals(p.owner)
+                && o.complete()==(p.state==State.ACTIVE)
+                && o.total==plan.bill().values().stream().mapToInt(Integer::intValue).sum(),
+                "Подпись или смета дома расходится с участком");
+        require(o.complete() || homeOrders.values().stream().noneMatch(r->!r.complete() && r.worker().equals(o.worker())),
+                "Строитель уже занят на другом доме");
+        var remaining=new HashMap<>(plan.bill());
+        for (var trip:o.supply.trips())
+            require(remaining.merge(trip.item(),-trip.count(),Integer::sum)>=0,
+                    "Поставка превышает смету дома · "+trip.item());
+        homeOrders.put(id,o);
+        changed();
+    }
+
+    void cancelHome(UUID id,UUID owner) {
+        var p=parcel(id);
+        require(home(id)!=null && p.owner.equals(owner) && p.state==State.RESERVED && homeOrder(id)==null,
+                "Отменить можно только свою неподписанную бронь дома");
+        check(p.town,p.cells,id);
+        homes.remove(id);
+        remove(p);
+    }
+
+    void acceptHome(UUID id,UUID owner) {
+        var p=parcel(id);
+        var order=homeOrder(id);
+        require(order!=null && !order.complete() && !order.installing && order.done()==order.total
+                && p.owner.equals(owner) && p.state==State.RESERVED,"Дом ещё не готов или уже сдан");
+        check(p.town,p.cells,id);
+        order.complete=true;
+        insert(p.change(State.ACTIVE,null,null,null));
+    }
+
     UUID reserveWarehouse(UUID town,UUID actor,WarehouseReservation plan) {
         var cells=WarehousePlan.layout(plan.corner,plan.front).stream().map(WarehousePlan.Cell::pos).toList();
         UUID id=reserve(town,actor,Kind.STORAGE,cells);
@@ -459,6 +521,7 @@ public final class Territory extends SettlementData {
 
     public void activate(UUID id,UUID actor) {
         var p=parcel(id);
+        require(!homes.containsKey(id),"Дом принимает строитель");
         require(!warehouses.containsKey(id),"Проект склада требует приёмки строительства");
         require(p.state==State.RESERVED && p.owner.equals(actor),"Нет права принять проект");
         check(p.town,p.cells,id);
@@ -467,6 +530,7 @@ public final class Territory extends SettlementData {
     /** Only the project manager may cancel a reservation once it proved no work has begun. */
     void cancelUnstarted(UUID id,UUID actor) {
         var p=parcel(id);
+        require(!homes.containsKey(id),"Сначала сверьте площадку дома");
         require(!warehouses.containsKey(id),"Сначала сверьте площадку склада");
         require(p.state==State.RESERVED && p.owner.equals(actor),"Бронь недоступна");
         remove(p);
@@ -607,6 +671,8 @@ public final class Territory extends SettlementData {
             tag.putString("Use",p.kind.name()); tag.putString("State",p.state.name());
             tag.putLong("Version",p.version);
             tag.putLongArray("Cells",p.cells.stream().mapToLong(BlockPos::asLong).sorted().toArray());
+            if (homes.containsKey(p.id)) tag.put("Home",homes.get(p.id).save());
+            if (homeOrders.containsKey(p.id)) tag.put("HomeOrder",homeOrders.get(p.id).save());
             if (warehouses.containsKey(p.id)) tag.put("Warehouse",warehouses.get(p.id).save());
             if (acceptedWarehouses.containsKey(p.id)) tag.put("Canopy",acceptedWarehouses.get(p.id).save());
             var yard=yards.get(p.id);
@@ -666,6 +732,13 @@ public final class Territory extends SettlementData {
                 for (var pos:p.cells)
                     require(data.inside(p.town,pos) && data.at(pos)==null,"Конфликт сохранённых земель");
                 data.insert(p);
+                if (tag.contains("Home")) {
+                    require(!tag.contains("Yard") && (p.state==State.RESERVED || tag.contains("HomeOrder")),
+                            "Неполный акт дома");
+                    data.homes.put(p.id,HomePlan.load(tag.getCompound("Home"),p));
+                }
+                if (tag.contains("HomeOrder"))
+                    data.homeOrder(p.id,HomeBuild.Order.load(tag.getCompound("HomeOrder")));
                 if (tag.contains("Warehouse"))
                     data.warehouses.put(p.id,WarehouseReservation.load(tag.getCompound("Warehouse"),p));
                 if (tag.contains("Canopy"))

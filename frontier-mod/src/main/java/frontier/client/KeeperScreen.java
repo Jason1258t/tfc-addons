@@ -180,7 +180,11 @@ final class KeeperScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         if (row==null) return;
         if (index>0) button(12,31,76,tr("device_previous"),()->{index--;buttons();});
         if (index+1<offer.rows.size()) button(224,31,76,tr("device_next"),()->{index++;buttons();});
-        if (offer.allows(row)) button(12,200,136,row.free()?tr("keeper_choose"):tr("keeper_review"),()->review(row));
+        if (role.equals("cheesemaker") && row.phase.equals("HIRED")) button(12,200,136,tr("cheese_open"),()->{
+            if (seen!=getMenu().landPage()) {fail(tr("keeper_changed"));return;}
+            minecraft.setScreen(new CheeseScreen(this,target,row.name));
+        });
+        else if (offer.allows(row)) button(12,200,136,row.free()?tr("keeper_choose"):tr("keeper_review"),()->review(row));
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);

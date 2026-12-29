@@ -233,7 +233,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         // ESC can leave a field reply ahead of the map reinspection.
         if (result!=null && (DAIRY_STAFF.name().equals(result.getString("Action"))
                 || DAIRY_OPEN.name().equals(result.getString("Action")) || DAIRY_HIRE.name().equals(result.getString("Action"))
-                || FIELD_FORECAST.name().equals(result.getString("Action"))
+                || CHEESE_LIST.name().equals(result.getString("Action")) || CHEESE_QUOTE.name().equals(result.getString("Action"))
+                || CHEESE_ASSIGN.name().equals(result.getString("Action")) || FIELD_FORECAST.name().equals(result.getString("Action"))
                 || CARE_LIST.name().equals(result.getString("Action")) || CARE_QUOTE.name().equals(result.getString("Action"))
                 || CARE_ASSIGN.name().equals(result.getString("Action")) || PLANT_QUOTE.name().equals(result.getString("Action"))
                 || DRILL_QUOTE.name().equals(result.getString("Action")) || DRILL_ASSIGN.name().equals(result.getString("Action"))
@@ -505,7 +506,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             btn(164,96,139,tr("front",new String[]{"↑","→","↓","←"}[facing]),()->{
                 facing=(facing+1)%4;resetSelection();buttons();
             });
-            act(1,"plan",PLAN,false);
+            btn(164,115,75,tr("shed_plan"),()->request(PLAN));
+            btn(242,115,61,Component.translatable("frontier.home.open"),()->{
+                resetSelection();
+                minecraft.setScreen(new HomeScreen(this,a,b,facing));
+            });
             if (selection.contains("Warehouse")) {
                 btn(164,134,139,tr("shed_card"),()->minecraft.setScreen(
                         new WarehouseScreen(this,selection.getCompound("Warehouse"))));

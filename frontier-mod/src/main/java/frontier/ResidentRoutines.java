@@ -49,7 +49,10 @@ public final class ResidentRoutines {
    default->throw new IllegalStateException();
   }
   if(!level.hasChunkAt(focus))return new Destination(null,null,State.UNLOADED);if(expected!=null&&!sameBlock(level,focus,expected))return new Destination(null,null,State.NO_DESTINATION);
-  BlockPos stand=adjacent(level,focus);return new Destination(stand,focus,stand==null?State.NO_DESTINATION:State.UNREACHABLE);
+  BlockPos stand=adjacent(level,focus);
+  if(phase.activity()==Activity.REST && stand!=null && !HomeResidence.accessible(level,focus,stand))
+   return new Destination(null,null,State.NO_DESTINATION);
+  return new Destination(stand,focus,stand==null?State.NO_DESTINATION:State.UNREACHABLE);
  }
  private static boolean playerNearby(ServerLevel level,BlockPos core,int range){for(var player:level.players())if(!player.isSpectator()&&player.distanceToSqr(Vec3.atCenterOf(core))<=(double)range*range)return true;return false;}
  @SubscribeEvent public static void tick(LevelTickEvent.Post event){if(!(event.getLevel() instanceof ServerLevel level)||level.getGameTime()%20!=0)return;var roster=SettlementRoster.get(level);var data=ResidentRoutineData.get(level);if(roster.quarantined()||data.quarantined()||!EasyNpcBridge.availability().available())return;String key=level.dimension().location().toString();List<SettlementRoster.Entry> entries=new ArrayList<>();for(var town:roster.towns())for(var r:town.residents())entries.add(new SettlementRoster.Entry(town,r));if(level.getGameTime()%200==0)for(UUID id:data.observedIds())if(!roster.knownNpc(id))data.forget(id);if(entries.isEmpty())return;int cursor=Math.floorMod(CURSORS.getOrDefault(key,0),entries.size());for(int i=0;i<Math.min(4,entries.size());i++){var entry=entries.get((cursor+i)%entries.size());try{update(level,data,entry.town(),entry.resident());}catch(RuntimeException failure){org.slf4j.LoggerFactory.getLogger("frontier").warn("Resident routine held {}: {}",entry.resident().npc(),failure.toString());}}CURSORS.put(key,(cursor+Math.min(4,entries.size()))%entries.size());}
@@ -67,22 +70,23 @@ public final class ResidentRoutines {
   else {
    var v=town.vacancy(resident.vacancy());
    var dairy=phase.activity()==Activity.WORK&&v.role().equals("husbandry")?DairyJob.active(level,resident.npc()):null;
+   var cheese=phase.activity()==Activity.WORK&&v.role().equals("cheesemaker")?CheeseJob.active(level,resident.npc()):null;
    var kitchen=(phase.activity()==Activity.WORK || phase.activity()==Activity.FOOD) && v.role().equals("cook")
            ?KitchenJob.active(level,resident.npc()):null;
    if (kitchen!=null && phase.activity()==Activity.FOOD && !kitchen.mealtime()) kitchen=null;
    Destination dest;
-   if(dairy==null && kitchen==null)dest=destination(level,core,v,places,phase,food);
+   if(dairy==null && kitchen==null && cheese==null)dest=destination(level,core,v,places,phase,food);
    else {
-    var focus=dairy!=null?dairy.target(level):kitchen.target(level);
+    var focus=dairy!=null?dairy.target(level):cheese!=null?cheese.target(level):kitchen.target(level);
     dest=focus==null?new Destination(null,null,State.PAUSED):new Destination(adjacent(level,focus),focus,State.UNREACHABLE);
    }
    if(dest.stand==null)state=dest.failure;
    else {
     target=dest.stand.asLong();if(old!=null&&old.target()!=null&&!old.target().equals(target))EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
-    var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,kitchen!=null);
+    var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,kitchen!=null || cheese!=null);
     if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);
-     if(dairy!=null || kitchen!=null){
-      boolean advanced=dairy!=null?dairy.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);
+     if(dairy!=null || kitchen!=null || cheese!=null){
+      boolean advanced=dairy!=null?dairy.arrive(level,dest.focus):cheese!=null?cheese.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);
       if(advanced)retry=policy.retry(phase,null,now);
       else state=State.PAUSED;
      }
@@ -92,7 +96,12 @@ public final class ResidentRoutines {
         else state=State.MOVING;
     }
     else if(motion==EasyNpcBridge.RoutineMotion.MISSING||motion==EasyNpcBridge.RoutineMotion.UNAVAILABLE)state=State.UNKNOWN_ENTITY;
-    else if(policy.mayRequest(retry,now)){retry=policy.requested(retry,now);var requested=EasyNpcBridge.requestRoutine(id,level,dest.stand,policy.maxRouteDistance);state=requested==EasyNpcBridge.RoutineMotion.MOVING?State.MOVING:requested==EasyNpcBridge.RoutineMotion.MISSING||requested==EasyNpcBridge.RoutineMotion.UNAVAILABLE?State.UNKNOWN_ENTITY:State.UNREACHABLE;}
+    else if(policy.mayRequest(retry,now)){
+        retry=policy.requested(retry,now);
+        boolean commute=phase.activity()==Activity.REST || phase.activity()==Activity.WORK && dairy==null && kitchen==null && cheese==null;
+        var requested=EasyNpcBridge.requestRoutine(id,level,dest.stand,policy.maxRouteDistance,commute?BlockPos.of(v.bed()):null);
+        state=requested==EasyNpcBridge.RoutineMotion.MOVING?State.MOVING:requested==EasyNpcBridge.RoutineMotion.MISSING||requested==EasyNpcBridge.RoutineMotion.UNAVAILABLE?State.UNKNOWN_ENTITY:State.UNREACHABLE;
+    }
     else state=State.UNREACHABLE;
    }
   }

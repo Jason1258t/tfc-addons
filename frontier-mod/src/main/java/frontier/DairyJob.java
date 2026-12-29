@@ -105,6 +105,7 @@ public final class DairyJob extends SettlementData {
         var level = c.level();
         if (!level.getServer().isSameThread() || this != get(level) || busy
                 || phase != Phase.FREE && phase != Phase.DONE) throw new IllegalArgumentException("Поручение занято");
+        if (CheeseJob.occupied(level,receiver)) throw new IllegalArgumentException("Бочка занята сыроваром");
         var town = c.town();
         var resident = town.resident(worker);
         if (resident == null) throw new IllegalArgumentException("Нет жителя");
@@ -150,7 +151,7 @@ public final class DairyJob extends SettlementData {
         if (busy || quarantined() || phase == Phase.HELD || phase == Phase.DONE || phase == Phase.FREE) return null;
         var owner = level.players().stream().filter(p -> binding.owner().equals(p.getUUID())).findFirst().orElse(null);
         var a = DairyAccess.check(level, binding, owner);
-        if (a == null || !sameReceiver(level, a.barrel()) || !matches(a.chest(), phase == Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
+        if (a == null || CheeseJob.occupied(level,binding.receiver()) || !sameReceiver(level, a.barrel()) || !matches(a.chest(), phase == Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
                 || !DairyReceipt.matches(level, a.barrel(), binding.order(), phase == Phase.RETURN)) return null;
         if (phase != Phase.RETURN && !DairyTfc.accepts(a.barrel())) return null;
         var animalData = a.cow().getPersistentData();

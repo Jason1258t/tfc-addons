@@ -1,0 +1,446 @@
+package frontier;
+
+import com.mojang.authlib.GameProfile;
+import frontier.SettlementService.Context;
+import frontier.WarehouseVisit.Call;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+
+import static frontier.Territory.require;
+
+/** The parcel owns the signed order. The work chest owns the materials. */
+@EventBusSubscriber(modid=Frontier.MOD_ID)
+public final class HomeBuild {
+    static final String STAMP="FrontierHomeBuild";
+    private HomeBuild() {}
+
+    static final class Order {
+        final UUID town,owner;
+        final BlockPos core,chest;
+        final Call call;
+        final HomeSupply supply;
+        final int total;
+        int shipped,done;
+        boolean installing,complete;
+        // Only movement and the visible explanation are transient.
+        BlockPos entrance,goal;
+        String note="";
+        long retry;
+        List<HomePlan.Step> drawing;
+
+        Order(UUID town,UUID owner,BlockPos core,BlockPos chest,Call call,HomeSupply supply,int total) {
+            this.town=town;
+            this.owner=owner;
+            this.core=core.immutable();
+            this.chest=chest.immutable();
+            this.call=call;
+            this.supply=supply;
+            this.total=total;
+            require(total>0 && total<=1024 && !chest.equals(core) && !owner.equals(call.worker())
+                    && !java.util.List.of(town,owner,call.id(),call.worker(),call.job()).contains(LandBook.NONE)
+                    && supply.trips().stream().noneMatch(t->t.from().equals(chest) || t.keeper().equals(call.worker())
+                    || t.job().equals(call.job())) && supply.trips().stream().mapToInt(HomeSupply.Trip::count).sum()<=total,
+                    "Проверьте назначение строителя и ведомость");
+        }
+
+        boolean complete() { return complete; }
+        boolean waiting() { return shipped<supply.trips().size(); }
+        int done() { return done; }
+        UUID worker() { return call.worker(); }
+        UUID id() { return call.id(); }
+
+        CompoundTag save() {
+            var t=new CompoundTag();
+            t.putUUID("Order",call.id());
+            t.putUUID("Worker",call.worker());
+            t.putUUID("Job",call.job());
+            t.putLong("Start",call.start());
+            t.putUUID("Town",town);
+            t.putUUID("Owner",owner);
+            t.putLong("Core",core.asLong());
+            t.putLong("Chest",chest.asLong());
+            t.put("Supply",supply.save());
+            t.putInt("Shipped",shipped);
+            t.putInt("Done",done);
+            t.putInt("Total",total);
+            t.putBoolean("Installing",installing);
+            t.putBoolean("Complete",complete);
+            return t;
+        }
+
+        static Order load(CompoundTag t) {
+            var call=new Call(t.getUUID("Order"),t.getUUID("Worker"),t.getUUID("Job"),SettlementData.number(t,"Start"));
+            var r=new Order(t.getUUID("Town"),t.getUUID("Owner"),BlockPos.of(SettlementData.number(t,"Core")),
+                    BlockPos.of(SettlementData.number(t,"Chest")),call,HomeSupply.read(t.getCompound("Supply")),t.getInt("Total"));
+            r.shipped=t.getInt("Shipped");
+            r.done=t.getInt("Done");
+            r.installing=t.getBoolean("Installing");
+            r.complete=t.getBoolean("Complete");
+            require(t.equals(r.save()) && r.done>=0 && r.done<=r.total && r.shipped>=0 && r.shipped<=r.supply.trips().size()
+                    && (!r.waiting() || r.done==0 && !r.installing)
+                    && (!r.complete || r.done==r.total) && (!r.installing || r.done<r.total),
+                    "Повреждена запись о строительстве дома");
+            return r;
+        }
+
+        void stamp(ChestBlockEntity source) {
+            source.getPersistentData().put(STAMP,save());
+            source.setChanged();
+        }
+    }
+    private static final TagKey<Item> HAMMER=TagKey.create(Registries.ITEM,ResourceLocation.parse("c:tools/hammer"));
+
+    record Bid(UUID worker,UUID job,BlockPos chest,ChestBlockEntity source,UUID previous,
+               String tool,int uses,Map<String,Integer> missing,HomeSupply supply) {
+        String summary() {
+            int delivery=supply.trips().stream().mapToInt(HomeSupply.Trip::count).sum();
+            return "Строитель · смена 64 spur оплачена. Сундук "+chest.toShortString()
+                    +". Молот · "+uses+" ед. Склад · "+delivery+" шт. за "+supply.trips().size()+" рейс."
+                    +(missing.isEmpty()?" Всё в наличии.":" Не хватает · "+shortage(missing));
+        }
+    }
+
+    private static String shortage(Map<String,Integer> missing) {
+        var list=new java.util.StringJoiner(", ");
+        missing.forEach((id,n)->list.add(id+" × "+n));
+        return list.toString();
+    }
+
+    private static ChestBlockEntity source(Context c,BlockPos pos) {
+        require(StorageNetworks.permitted(c,pos) && !Long.valueOf(pos.asLong()).equals(c.town().treasury()),
+                "Нет доступа к рабочему сундуку");
+        var chest=TerritoryGuard.warehouse(c.actor(),c.town(),pos);
+        require(!chest.isRemoved() && !PrivateEmployment.marked(chest)
+                && !chest.getPersistentData().contains(WarehouseSupply.KEY),
+                "Нужен отдельный рабочий сундук строителя");
+        return chest;
+    }
+
+    private static ItemStack hammer(ChestBlockEntity chest) {
+        var stack=chest.getItem(0);
+        require(stack.getCount()==1 && stack.is(HAMMER) && stack.isDamageableItem()
+                && stack.getDamageValue()>=0 && stack.getDamageValue()<stack.getMaxDamage(),
+                "Нужен исправный молот в 1-й ячейке · "+chest.getBlockPos().toShortString());
+        return stack;
+    }
+
+    private static Map<String,Integer> shortage(ChestBlockEntity chest,List<HomePlan.Step> drawing,int done) {
+        var need=new LinkedHashMap<String,Integer>();
+        for (int i=done;i<drawing.size();i++) need.merge(drawing.get(i).item(),1,Integer::sum);
+        for (int i=2;i<chest.getContainerSize();i++) {
+            var stack=chest.getItem(i);
+            if (stack.isEmpty()) continue;
+            var id=BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            if (HomeSupply.plain(stack,id)) need.computeIfPresent(id,(key,n)->n<=stack.getCount()?null:n-stack.getCount());
+        }
+        return need;
+    }
+
+    private static Bid bid(Context c,Call call,List<HomePlan.Step> drawing,boolean warehouse) {
+        var pos=BlockPos.of(c.town().vacancy(call.job()).work());
+        var chest=source(c,pos);
+        require(!CourierJob.book(c.level()).occupied(pos),"Завершите доставку в рабочий сундук строителя");
+        var prior=chest.getPersistentData().getCompound(STAMP);
+        require(!chest.getPersistentData().contains(STAMP) || prior.hasUUID("Order") && prior.getBoolean("Complete"),
+                "Проверьте предыдущее поручение для этого сундука");
+        var tool=hammer(chest);
+        var missing=shortage(chest,drawing,0);
+        require(warehouse || missing.isEmpty(),"Не хватает материалов в рабочем сундуке");
+        var supply=HomeSupply.quote(c,call,chest,missing);
+        return new Bid(call.worker(),call.job(),pos,chest,prior.hasUUID("Order")?prior.getUUID("Order"):LandBook.NONE,
+                tool.save(c.level().registryAccess()).toString(),tool.getMaxDamage()-tool.getDamageValue(),
+                java.util.Collections.unmodifiableMap(missing),supply);
+    }
+
+    static Bid quote(Context c,UUID id) {
+        var land=Territory.get(c.level());
+        require(land.homeOrder(id)==null,"Эта смета уже подписана");
+        HomePlan.check(c.actor(),c.core().getBlockPos(),id,0);
+        var drawing=land.home(id).steps();
+        try { return WarehouseVisit.select(c,id,call->bid(c,call,drawing,false)); }
+        catch (IllegalStateException unavailable) {
+            return WarehouseVisit.select(c,id,call->bid(c,call,drawing,true));
+        }
+    }
+
+    static void send(Context c,UUID id,Bid expected) {
+        var bid=quote(c,id);
+        require(bid.equals(expected),"Обновите смету дома · изменился исполнитель, инструмент или снабжение");
+        require(bid.missing.isEmpty(),"Не хватает материалов в ячейках с третьей · "+shortage(bid.missing));
+        require(SettlementService.checkEvidence(c.level(),c.town(),false),"Проверьте расчёт строителя и казну");
+        var land=Territory.get(c.level());
+        var call=new Call(id,bid.worker,bid.job,c.level().getGameTime());
+        var r=new Order(c.town().id(),c.actor().getUUID(),c.core().getBlockPos(),bid.chest,call,bid.supply,land.home(id).steps().size());
+        land.homeOrder(id,r);
+        r.stamp(bid.source);
+    }
+
+    static boolean pending(ServerLevel level,UUID worker) {
+        return ResidentRoutinePolicy.get().phase(level.getDayTime()).activity()==ResidentRoutinePolicy.Activity.WORK
+                && assigned(level,worker);
+    }
+
+    /** Release the NPC for food and sleep, but keep the job bound outside the shift. */
+    static boolean assigned(ServerLevel level,UUID worker) {
+        var land=Territory.get(level);
+        return land.quarantined() || land.homeOrders().values().stream().anyMatch(r->!r.complete && r.worker().equals(worker));
+    }
+
+    public static int progress(ServerLevel level,UUID id) {
+        var order=Territory.get(level).homeOrder(id);
+        return order==null?-1:order.done;
+    }
+
+    public static String status(Context c,UUID id) {
+        var r=Territory.get(c.level()).homeOrder(id);
+        require(r!=null && r.town.equals(c.town().id()) && r.owner.equals(c.actor().getUUID()),"Нет своего заказа на дом");
+        String work=r.waiting()?"Доставка "+r.shipped+"/"+r.supply.trips().size():"Стройка "+r.done+"/"+r.total;
+        if (r.complete) return "Дом и дорога готовы · "+r.done+"/"+r.total;
+        return work+" · "+(r.installing?"нужна сверка незавершённой установки":r.note.isEmpty()?"в работе":r.note);
+    }
+    // Walk the perimeter. The centre of the ridge and both halves of a bed or door must be within reach.
+    static List<BlockPos> perimeter(HomePlan plan) {
+        var list=new ArrayList<BlockPos>();
+        for (int d=-4;d<=5;d++) for (int x=-1;x<=5;x++) {
+            boolean edge=d==-4 ? x>=1 && x<=3 : d<0 ? x==0 || x==4 :
+                    d==5 || x==-1 || x==5;
+            if (edge) list.add(WarehousePlan.at(plan.corner(),plan.front(),x,0,d));
+        }
+        return list;
+    }
+
+    private static boolean clear(Context c,BlockPos feet) {
+        var l=c.level();
+        return l.isInWorldBounds(feet.above()) && l.isInWorldBounds(feet.below())
+                && l.getWorldBorder().isWithinBounds(feet) && l.hasChunkAt(feet)
+                && Territory.get(l).inside(c.town().id(),feet) && l.mayInteract(c.actor(),feet)
+                && l.isEmptyBlock(feet) && l.isEmptyBlock(feet.above()) && FieldGround.solid(l,feet.below())
+                && CourierAccess.permitted(l,c.actor(),new BlockPos[]{feet});
+    }
+
+    static boolean reaches(Vec3 eyes,HomePlan.Step step) {
+        for (var part:step.parts()) if (eyes.distanceToSqr(Vec3.atCenterOf(part.pos()))>4.5*4.5) return false;
+        return true;
+    }
+
+    /** WarehouseWalk accepts a horizontal offset below 0.4 and a vertical error below 0.01. */
+    static boolean safeStop(Vec3 eyes,HomePlan.Step step) {
+        for (var part:step.parts()) {
+            var delta=eyes.subtract(Vec3.atCenterOf(part.pos()));
+            double horizontal=delta.horizontalDistance()+.4, vertical=Math.abs(delta.y)+.01;
+            if (horizontal*horizontal+vertical*vertical>4.5*4.5) return false;
+        }
+        return true;
+    }
+
+    private static BlockPos stand(Context c,Mob mob,List<BlockPos> choices,HomePlan.Step step,BlockPos near) {
+        var targets=choices.stream()
+                .filter(p->step==null || reaches(Vec3.atBottomCenterOf(p).add(0,mob.getEyeHeight(),0),step))
+                .sorted(Comparator.comparing((BlockPos p)->step!=null &&
+                        !safeStop(Vec3.atBottomCenterOf(p).add(0,mob.getEyeHeight(),0),step))
+                        .thenComparingInt(near::distManhattan)).toList();
+        BlockPos first=null;
+        for (var p:targets) {
+            if (!clear(c,p)) continue;
+            if (first==null) first=p;
+            if (PostRoute.reaches(c.level(),mob,mob.blockPosition(),p)) return p;
+        }
+        require(first!=null,"Освободите подход к "+(step==null?"рабочему сундуку":step.parts().getFirst().pos().toShortString()));
+        return first;
+    }
+
+    private static boolean walk(Context c,Order r,HomePlan plan,HomePlan.Step step,Mob mob) {
+        var l=c.level();
+        if (r.entrance==null) {
+            // As in irrigation, every stack stays in the work chest until the actual placement.
+            // Revisit the chest between small sections and after any pause or restart.
+            var choices=new ArrayList<BlockPos>();
+            for (var d:Direction.Plane.HORIZONTAL) choices.add(r.chest.relative(d));
+            r.entrance=stand(c,mob,choices,null,mob.blockPosition());
+        }
+        if (r.goal==null) r.goal=stand(c,mob,perimeter(plan),step,r.entrance);
+        require(clear(c,r.entrance) && clear(c,r.goal)
+                && CourierAccess.permitted(l,c.actor(),new BlockPos[]{mob.blockPosition()}),"Закрыт проход к стройке");
+        return r.call.route().approach(l,mob,r.entrance,r.goal);
+    }
+
+    // Only the exact fake hand and exact step have authority in TerritoryGuard during the synchronous useOn.
+    private record Placement(FakePlayer actor,UUID parcel,HomePlan.Step step) {}
+    private static final ThreadLocal<Placement> PLACING=new ThreadLocal<>();
+    static boolean placing(ServerPlayer actor,Territory.Parcel parcel,BlockPos pos) {
+        var action=PLACING.get();
+        if (action==null || actor!=action.actor || parcel==null || !parcel.id().equals(action.parcel)
+                || parcel.state()!=Territory.State.RESERVED || parcel.kind()!=Territory.Kind.BUILDING) return false;
+        var state=actor.serverLevel().getBlockState(pos);
+        for (var part:action.step.parts()) {
+            var expected=part.state();
+            if (expected.getBlock() instanceof DoorBlock) expected=expected.setValue(DoorBlock.OPEN,false);
+            if (part.pos().equals(pos) && state==expected) return true;
+        }
+        return false;
+    }
+
+    private static void install(Context c,Order r,HomePlan.Step step,ChestBlockEntity source,Mob mob) {
+        var l=c.level();
+        require(mob.onGround() && r.goal.equals(mob.blockPosition()) && reaches(mob.getEyePosition(),step),
+                "Строитель не достаёт до блока");
+        var first=step.parts().getFirst();
+        var pos=first.pos();
+        var support=pos.relative(step.face().getOpposite());
+        var actor=new FakePlayer(l,new GameProfile(r.id(),"FrontierBuilder"));
+        actor.setPos(mob.position());
+        var state=first.state();
+        var facing=state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                ?state.getValue(BlockStateProperties.HORIZONTAL_FACING):Direction.NORTH;
+        actor.setYRot(facing.toYRot());
+        require(!actor.getAbilities().instabuild && actor.getInventory().isEmpty() && actor.mayBuild()
+                && l.mayInteract(actor,support) && !l.getBlockState(support).canBeReplaced()
+                && PLACING.get()==null,"Нет опоры или права установки · "+support.toShortString());
+        for (var part:step.parts()) require(l.isEmptyBlock(part.pos()) && l.mayInteract(actor,part.pos())
+                && l.getEntities((Entity)null,new AABB(part.pos()),e->!e.isSpectator() && e.blocksBuilding).isEmpty(),
+                "Освободите место установки · "+part.pos().toShortString());
+        var tool=hammer(source);
+        int slot=2;
+        while (slot<source.getContainerSize() && !HomeSupply.plain(source.getItem(slot),step.item())) slot++;
+        require(slot<source.getContainerSize(),"Не хватает "+step.item()+" в рабочем сундуке");
+        var before=source.getItem(slot).copy();
+        var land=Territory.get(l);
+        r.installing=true;
+        r.stamp(source);
+        land.changed();
+        var hand=InteractionHand.MAIN_HAND;
+        actor.setItemInHand(hand,source.removeItem(slot,1));
+        var hit=new BlockHitResult(Vec3.atCenterOf(support).relative(step.face(),.5),step.face(),support,false);
+        PLACING.set(new Placement(actor,r.id(),step));
+        try { actor.getMainHandItem().useOn(new UseOnContext(actor,hand,hit)); }
+        finally { PLACING.remove(); }
+
+        var left=actor.getMainHandItem();
+        require(l.getBlockEntity(r.chest)==source && source.getPersistentData().getCompound(STAMP).equals(r.save())
+                && source.getItem(0)==tool && ItemStack.matches(source.getItem(slot),before.copyWithCount(before.getCount()-1)),
+                "Сверьте остаток после установки");
+        if (step.parts().stream().allMatch(p->l.isEmptyBlock(p.pos())) && ItemStack.matches(left,before.copyWithCount(1))) {
+            actor.setItemInHand(hand,ItemStack.EMPTY);
+            source.setItem(slot,before);
+            r.installing=false;
+            r.stamp(source);
+            throw new IllegalStateException("Установка запрещена · "+pos.toShortString());
+        }
+        require(left.isEmpty(),"Сверьте предмет после установки · "+pos.toShortString());
+        if (state.getBlock() instanceof DoorBlock door && l.getBlockState(pos)==state.setValue(DoorBlock.OPEN,false))
+            door.setOpen(actor,l,l.getBlockState(pos),pos,true);
+        for (var part:step.parts()) require(l.getBlockState(part.pos())==part.state(),
+                "Сверьте блок и остаток · "+part.pos().toShortString());
+        mob.swing(hand);
+        tool.hurtAndBreak(1,l,mob,item->{});
+        if (tool.isEmpty()) source.setItem(0,ItemStack.EMPTY);
+        r.done++;
+        r.installing=false;
+        r.entrance=r.done%12==0?null:r.goal;
+        r.goal=null;
+        r.stamp(source);
+        land.changed();
+    }
+
+    private static void step(Context c,Order r) {
+        var l=c.level();
+        var land=Territory.get(l);
+        var plan=land.home(r.id());
+        require(plan!=null && r.town.equals(c.town().id()) && !r.installing,"Сверьте дом и рабочий сундук");
+        var mob=WarehouseVisit.employee(c,r.call);
+        require(!land.inspecting(r.worker()) && !LandDevelopment.pending(l,r.worker()) && !CourierJob.pending(l,r.worker())
+                && !IrrigationBuild.pending(l,r.worker()),"Строитель занят другим поручением");
+        require(c.town().vacancy(r.call.job()).work()==r.chest.asLong(),"Изменился адрес рабочего сундука");
+        var chest=source(c,r.chest);
+        require(chest.getPersistentData().getCompound(STAMP).equals(r.save()),"Изменилась квитанция рабочего сундука");
+        if (r.drawing==null) r.drawing=plan.steps();
+        if (r.waiting()) {
+            HomePlan.check(c.actor(),r.core,r.id(),0);
+            if (r.supply.arrived(c,r.call,chest,r.shipped,shortage(chest,r.drawing,0))) {
+                r.shipped++;
+                r.stamp(chest);
+                land.changed();
+            }
+            return;
+        }
+        require(!CourierJob.book(l).occupied(r.chest),"Дождитесь доставки в рабочий сундук");
+        if (r.done<r.total) {
+            hammer(chest);
+            var step=r.drawing.get(r.done);
+            if (r.goal==null) {
+                var missing=shortage(chest,r.drawing,r.done);
+                require(missing.isEmpty(),"Донесите в сундук с 3-й ячейки · "+shortage(missing));
+            }
+            if (!walk(c,r,plan,step,mob)) return;
+            HomePlan.check(c.actor(),r.core,r.id(),r.done);
+            require(SettlementService.checkEvidence(l,c.town(),false),"Проверьте ведомость строителя");
+            r.call.route().stop(mob);
+            install(c,r,step,chest,mob);
+            if (r.done<r.total) return;
+        }
+        require(SettlementService.checkEvidence(l,c.town(),false),"Проверьте ведомость строителя");
+        HomePlan.accept(c.actor(),r.core,r.id());
+        r.stamp(chest);
+        r.drawing=null;
+        c.actor().displayClientMessage(Component.literal(status(c,r.id())),false);
+    }
+
+    private static void advance(ServerLevel l,Order r) {
+        var owner=l.players().stream().filter(p->p.getUUID().equals(r.owner)).findFirst().orElse(null);
+        try {
+            require(owner!=null,"Строитель ждёт владельца");
+            step(WarehousePlan.access(owner,r.core),r);
+            r.note="";
+        } catch (RuntimeException denied) {
+            r.call.route().stop(l.getEntity(r.worker()) instanceof Mob mob?mob:null);
+            r.entrance=r.goal=null;
+            r.retry=l.getGameTime()+20;
+            var reason=denied instanceof IllegalArgumentException || denied instanceof IllegalStateException
+                    ?String.valueOf(denied.getMessage()):"Проверьте площадку и рабочий сундук";
+            if (!reason.equals(r.note) || r.installing) {
+                if (owner!=null) owner.displayClientMessage(Component.literal("Стройка приостановлена · "+reason),false);
+                if (r.installing || !(denied instanceof IllegalArgumentException || denied instanceof IllegalStateException))
+                    org.slf4j.LoggerFactory.getLogger("frontier").warn("Home order {} at {}/{} held",
+                            r.id(),r.done,r.total,denied);
+            }
+            r.note=reason;
+        }
+    }
+
+    @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel l) || l.getGameTime()%5!=0) return;
+        var land=Territory.get(l);
+        if (land.quarantined()) return;
+        for (var r:land.homeOrders().values()) if (!r.complete && !r.installing && r.retry<=l.getGameTime()) advance(l,r);
+    }
+}

@@ -1,0 +1,97 @@
+package frontier;
+
+import com.google.gson.JsonParser;
+import io.netty.buffer.Unpooled;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import static frontier.HomeRequest.Action.*;
+
+public final class HomeBookChecks {
+    private static void check(boolean ok,String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    private static void protocol() throws Exception {
+        var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
+        var town=new UUID(18,99);
+        var plan=new HomePlan(new BlockPos(-102,79,63),Direction.NORTH,"oak");
+        int count=0;
+        try {
+            for (var view:HomeRequest.View.values()) for (var action:HomeRequest.Action.values())
+                for (int facing=0;facing<4;facing++) for (int wood=0;wood<2;wood++) {
+                    var q=new HomeRequest(81,view,plan.corner(),plan.head(),facing,wood,12,action,Long.MIN_VALUE);
+                    HomeRequest.CODEC.encode(buf,q);
+                    check(q.equals(HomeRequest.CODEC.decode(buf)) && !buf.isReadable(),"codec "+q);
+                    count++;
+                }
+        } finally {buf.release();}
+        var read=new HomeRequest(81,HomeRequest.View.SITE,plan.corner(),plan.head(),0,0,0,REVIEW,0);
+        var offer=new HomeBook.Offer(town,read,89,500,SIGN,null,plan,new UUID(21,2),null,null,null);
+        var sign=read.with(SIGN,89);
+        check(offer.matches(sign,town,499) && offer.matches(read.with(CANCEL,89),town,499),"review");
+        check(!offer.matches(sign,town,500) && !offer.matches(sign,new UUID(1,2),100)
+                && !offer.matches(sign.with(SIGN,90),town,4) && !offer.matches(sign.with(MOVE,89),town,4)
+                && !offer.matches(new HomeRequest(82,read.view(),read.a(),read.b(),0,0,0,SIGN,89),town,4)
+                && !offer.matches(new HomeRequest(81,read.view(),read.a(),read.b(),1,0,0,SIGN,89),town,4)
+                && !offer.matches(new HomeRequest(81,read.view(),read.a(),read.b(),0,1,0,SIGN,89),town,4)
+                && !offer.matches(new HomeRequest(81,read.view(),read.a(),read.b().north(),0,0,0,SIGN,89),town,4)
+                && !offer.matches(new HomeRequest(81,read.view(),read.a().above(),read.b(),0,0,0,SIGN,89),town,4)
+                && !offer.matches(new HomeRequest(81,read.view(),read.a(),read.b(),0,0,1,SIGN,89),town,4),"scope");
+        for (String lang:new String[]{"ru_ru","en_us"}) {
+            var entries=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/frontier/lang/"+lang+".json"))).getAsJsonObject();
+            for (var action:HomeRequest.Action.values()) if (action!=REVIEW) {
+                var key=action.name().toLowerCase(java.util.Locale.ROOT);
+                check(entries.has("frontier.home."+(action==OPEN?"open_job":key)) && entries.has("frontier.home.confirm_"+key),lang+key);
+            }
+        }
+        System.out.println("PASS home requests="+count+" signatures, stale, swapped, two locales");
+    }
+
+    private static CompoundTag read(Path root,String name) throws Exception {
+        return NbtIo.readCompressed(root.resolve("frontier_"+name+".dat"),NbtAccounter.create(32L<<20)).getCompound("data");
+    }
+
+    /** Read actual stopped D4 data. Substitute only the dimension label in an in-memory copy for offline Territory. */
+    private static void yard(Path data) throws Exception {
+        var original=read(data,"territory");
+        String dim=original.getString("Dimension");
+        check(dim.equals("minecraft:overworld"),"D4 dimension");
+        var copy=original.copy();
+        copy.putString("Dimension","offline");
+        var t=Territory.load(null,copy);
+        var journal=new SettlementJournal(data.resolve("frontier_settlement_journal.dat"),dim,
+                SettlementRoster.decode(read(data,"settlement_roster"),dim),
+                SettlementPayroll.load(read(data,"settlement_payroll"),null));
+        var core=new BlockPos(1606,201,1611);
+        var town=journal.roster.town(core.asLong());
+        check(town!=null && journal.consistent(town) && journal.book.paidTotal(core.asLong())==64,"D4 ledger");
+        var id=t.yard(core);
+        var yard=t.parcel(id);
+        check(yard.cells().size()==1521 && yard.town().equals(town.id()) && yard.owner().equals(town.owner()),"D4 title");
+        try {
+            t.reserveHome(town.id(),town.owner(),new HomePlan(t.yardLayout(id).at(5,1,10),Direction.NORTH,"oak"));
+            throw new AssertionError("home on yard");
+        } catch (IllegalArgumentException expected) {check(expected.getMessage().contains(id.toString()),"wrong conflict");}
+        var plan=new HomePlan(new BlockPos(1626,200,1604),Direction.NORTH,"birch");
+        var booking=t.reserveHome(town.id(),town.owner(),plan);
+        var loaded=Territory.load(null,t.save(new CompoundTag(),null));
+        check(id.equals(loaded.yard(core)) && yard.equals(loaded.parcel(id)) && plan.equals(loaded.home(booking)),"D4 continuity");
+        loaded.cancelHome(booking,town.owner());
+        var after=loaded.save(new CompoundTag(),null);
+        after.putString("Dimension",dim);
+        check(after.equals(original) && read(data,"territory").equals(original),"old map altered");
+        System.out.println("PASS D4 disk id="+id+" yard=1521 hired="+town.residents().size()+" paid=64 collision=denied new=reserved/cancelled");
+    }
+    public static void main(String[] args) throws Exception {
+        protocol();
+        if (args.length==1) yard(Path.of(args[0]));
+    }
+}

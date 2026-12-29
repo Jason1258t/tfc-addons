@@ -35,6 +35,7 @@ public final class SettlementRosterSelfTest {
   var reloaded=SettlementRoster.load(full.save(new CompoundTag(),null),null);
   check(!reloaded.quarantined()&&reloaded.town(core).homes().size()==16&&reloaded.town(core).vacancies().size()==16);
   C1RosterChecks.run();
+  HomeResidenceChecks.run();
   System.out.println("FRONTIER SETTLEMENT ROSTER SELFTEST PASS");
  }
  private static long p(int x,int z){return new BlockPos(x,70,z).asLong();}

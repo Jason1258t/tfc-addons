@@ -1,10 +1,12 @@
 package frontier.devtest;
 
+import com.mojang.authlib.GameProfile;
 import frontier.Earthworks;
 import frontier.FactoriaCoreMenu;
 import frontier.FieldLayout;
 import frontier.FieldWork;
 import frontier.LandBook;
+import frontier.SettlementService;
 import frontier.Territory;
 import java.util.Arrays;
 import java.util.UUID;
@@ -15,6 +17,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -22,6 +26,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -35,8 +40,11 @@ import static frontier.devtest.SupplyTest.*;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class GrainPolicyT18 {
     private static final String PREFIX="FRONTIER GRAIN18 ",HOE="tfc:metal/hoe/copper",BARLEY="tfc:seeds/barley";
+    // The plains climate in a flat world varies with height and position, not the date.
+    private static final int RISE=7;
+    private static final BlockPos SITE=SOIL.above(RISE),WORK=FARM.above(RISE),HOUSE=HOME.above(RISE);
     private static final FieldLayout.Plan FIELD_PLAN=FieldLayout.place(
-            FieldLayout.code(FieldLayout.Design.GRAIN,0,true),SOIL.south());
+            FieldLayout.code(FieldLayout.Design.GRAIN,0,true),SITE.south());
     private static final int MENU=58;
     private static String result;
     private static NetworkBookF16 book;
@@ -71,29 +79,74 @@ public final class GrainPolicyT18 {
         return (boolean)fits.invoke(grainRange,h,t,false) && (boolean)fits.invoke(cabbageRange,h,t,false);
     }
 
-    // Select a real calendar date from the active model. The same conditions must also suit
-    // cabbage, which would win an ordinary tie on an empty produce shelf.
+    private static void setup() {
+        owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
+        book.post();
+        require(owner.containerMenu.stillValid(owner),"post unavailable");
+        // Keep the entire work route on solid ground with the same Y as the chest.
+        // Leave the post and market clear. The land boundary is horizontal.
+        for (var p:BlockPos.betweenClosed(BASE.offset(0,RISE-2,0),BASE.offset(24,RISE-1,10))) {
+            if (p.getX()<BASE.getX()+14 && p.getZ()>BASE.getZ()+5) continue;
+            require(level.isEmptyBlock(p),"blocked platform "+p);
+            level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
+        }
+        bed(HOUSE);
+        level.setBlockAndUpdate(WORK,Blocks.CHEST.defaultBlockState());
+        level.setBlockAndUpdate(CITY,Blocks.CHEST.defaultBlockState());
+        SettlementService.bindTreasury(context(),CITY);
+        farmer=SettlementService.approveFarm(context(),HOUSE,WORK);
+        level.players().add(owner);
+    }
+
+    // Read the same forecast as FieldWork before the first scout visit. Neither crop
+    // may win by default because its competitor would die before maturity.
     private static void climate() throws Exception {
         var crop=Class.forName("net.dries007.tfc.common.blocks.crop.CropBlock").getMethod("getClimateRange");
         grainRange=crop.invoke(block("tfc:crop/barley"));
         cabbageRange=crop.invoke(block("tfc:crop/cabbage"));
-        var calendar=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
         var temp=Class.forName("net.dries007.tfc.util.climate.Climate").getMethod("getInstantTemperature",
-                Level.class,BlockPos.class,Class.forName("net.dries007.tfc.util.calendar.ICalendar"),long.class);
-        long initial=now();
-        dates: for (int step=0;step<12;step++) {
-            long candidate=initial+6000L*step;
-            for (var p:FIELD_PLAN.beds()) {
-                float t=(float)temp.invoke(null,level,p.above(),calendar,candidate);
-                if (!both(hydration(p,candidate),t)) continue dates;
+                Level.class,BlockPos.class);
+        var source=Class.forName("net.dries007.tfc.common.blocks.soil.FarmlandBlock")
+                .getMethod("isSourceBlockPresent",Level.class,BlockPos.class);
+        var type=Class.forName("frontier.FieldCrop");
+        var plot=Class.forName("frontier.FieldAccess$Plot");
+        var point=plot.getDeclaredConstructor(UUID.class,UUID.class,UUID.class,UUID.class,
+                BlockPos.class,BlockPos.class,BlockPos.class,boolean.class);
+        var forecast=Class.forName("frontier.CropOutlook").getDeclaredConstructor(ServerLevel.class,plot,ServerPlayer.class);
+        var assess=forecast.getDeclaringClass().getDeclaredMethod("assess",type,float.class);
+        var due=assess.getReturnType().getDeclaredMethod("due");
+        var choose=type.getDeclaredMethod("choose",boolean.class,int[].class);
+        for (var m:new java.lang.reflect.AccessibleObject[]{point,forecast,assess,due,choose}) m.setAccessible(true);
+        var crops=type.getEnumConstants();
+        var scores=new int[crops.length];
+        Arrays.fill(scores,-1);
+        var town=context().town().id();
+        int checked=0;
+        float min=Float.POSITIVE_INFINITY,max=Float.NEGATIVE_INFINITY;
+        long latest=0;
+        for (var soil:FIELD_PLAN.beds()) {
+            int light=level.getRawBrightness(soil.above(),0);
+            float t=(float)temp.invoke(null,level,soil.above());
+            int h=hydration(soil,date);
+            require(level.canSeeSky(soil.above()) && light>=12 && !(boolean)source.invoke(null,level,soil)
+                    && h==15 && both(h,t),"unsuitable "+soil+" h="+h+" t="+t+" light="+light);
+            min=Math.min(t,min);
+            max=Math.max(t,max);
+            var view=forecast.newInstance(level,point.newInstance(order,town,OWNER,farmer,CORE,WORK,soil,false),owner);
+            for (var entry:crops) {
+                if (!entry.toString().equals("BARLEY") && !entry.toString().equals("CABBAGE")) continue;
+                var estimate=assess.invoke(view,entry,0f);
+                long end=(long)due.invoke(estimate);
+                require(end>date,"forecast "+soil+" "+entry+" h="+h+" t="+t+" "+estimate);
+                scores[((Enum<?>)entry).ordinal()]=0;
+                latest=Math.max(latest,end);
+                checked++;
             }
-            if (step>0) calendar.getClass().getMethod("skipForwardBy",long.class).invoke(calendar,candidate-initial);
-            date=now();
-            require(date==candidate,"wrong date "+date);
-            System.out.println(PREFIX+"date="+date+" quarterDays="+step+" suitable=barley,cabbage beds=24");
-            return;
         }
-        throw new AssertionError("no shared TFC climate for barley and cabbage near "+SOIL+" tick="+initial);
+        require(checked==48 && choose.invoke(null,false,scores).toString().equals("CABBAGE")
+                && choose.invoke(null,true,scores).toString().equals("BARLEY"),"wrong stock tie");
+        System.out.println(PREFIX+"date="+date+" temp="+min+".."+max+" h=15 light>=12 dry=true"
+                +" forecasts="+checked+" latest="+latest+" free=cabbage grain=barley");
     }
 
     private static void prepare() throws Exception {
@@ -105,18 +158,19 @@ public final class GrainPolicyT18 {
             require(level.canSeeSky(soil.above()) && block("tfc:crop/cabbage").defaultBlockState().canSurvive(level,soil.above())
                     && block("tfc:crop/barley").defaultBlockState().canSurvive(level,soil.above()),"bad bed "+soil);
         }
-        climate();
+        date=now();
+        for (var path:p.paths()) require(p.ready(level,FieldLayout.Part.PATH,path),"blocked aisle "+path);
         near(FARM);
         owner.containerMenu=new FactoriaCoreMenu(MENU,owner.getInventory(),CORE);
-        require(chest(FARM).isEmpty(),"unexpected inventory");
-        chest(FARM).setItem(1,item(SEED));
-        chest(FARM).setItem(2,item(HOE));
-        chest(FARM).setItem(3,item(BARLEY));
+        require(chest(WORK).isEmpty(),"unexpected inventory");
+        chest(WORK).setItem(1,item(SEED));
+        chest(WORK).setItem(2,item(HOE));
+        chest(WORK).setItem(3,item(BARLEY));
         var list=book.page(new LandBook.Request(MENU,CARE_LIST,p.anchor(),p.first(),p.last(),LandBook.NONE,0,
                 FieldLayout.pack(p.code(),0)),true);
         var workers=list.getList("Farmers",Tag.TAG_COMPOUND);
         var worker=workers.getCompound(0);
-        require(workers.size()==1 && worker.getUUID("Id").equals(farmer) && worker.getLong("Work")==FARM.asLong()
+        require(workers.size()==1 && worker.getUUID("Id").equals(farmer) && worker.getLong("Work")==WORK.asLong()
                 && Arrays.equals(worker.getLongArray("Valves"),new long[]{LandBook.DRY_FIELD.asLong()}),"workers "+list);
         var quote=book.page(new LandBook.Request(MENU,CARE_QUOTE,p.valve(),p.first(),p.last(),farmer,0,
                 FieldLayout.pack(p.code(),new LandBook.Moisture(0,100).pack())),true);
@@ -128,10 +182,10 @@ public final class GrainPolicyT18 {
     }
 
     private static CompoundTag inspect(BlockPos soil) throws Exception {
-        return book.page(new LandBook.Request(MENU,INSPECT,SOIL,soil,soil,LandBook.NONE,0,0),true);
+        return book.page(new LandBook.Request(MENU,INSPECT,SITE,soil,soil,LandBook.NONE,0,0),true);
     }
 
-    private static int seeds(String id) {return chest(FARM).countItem(item(id).getItem());}
+    private static int seeds(String id) {return chest(WORK).countItem(item(id).getItem());}
 
     private static void assign() throws Exception {
         require(Earthworks.status(owner,CORE,farmer,false).contains("Готово"),"unprepared care");
@@ -140,8 +194,8 @@ public final class GrainPolicyT18 {
         require(care.getBoolean("GrainField") && care.getBoolean("Dry") && care.getInt("Layout")==FIELD_PLAN.code()
                 && care.getInt("Beds")==24 && !care.contains("Outlet") && care.getString("Load").contains("посев до 36"),
                 "grain option missing "+care);
-        var quote=LandBook.plantQuote(MENU,SOIL,page,1,true);
-        var free=LandBook.plantQuote(MENU,SOIL,page,1,false);
+        var quote=LandBook.plantQuote(MENU,SITE,page,1,true);
+        var free=LandBook.plantQuote(MENU,SITE,page,1,false);
         var preview=book.page(quote,true);
         var signature=LandBook.plantApproval(quote,preview);
         require(signature!=null && preview.getBoolean("PreferGrain") && preview.getInt("Fields")==1
@@ -150,17 +204,18 @@ public final class GrainPolicyT18 {
         book.page(new LandBook.Request(MENU,PLANT_ASSIGN,signature.center(),signature.first(),signature.last(),
                 signature.id(),signature.revision(),free.choice()),false);
         book.page(signature,false);
-        require(FieldWork.planView(level,farmer)==null && !chest(FARM).getPersistentData().contains("FrontierFieldOrder"),
+        require(FieldWork.planView(level,farmer)==null && !chest(WORK).getPersistentData().contains("FrontierFieldOrder"),
                 "changed policy started a job");
         var approval=LandBook.plantApproval(quote,book.page(quote,true));
         var receipt=book.page(approval,true);
         require(LandBook.plantResult(quote,receipt,true) && receipt.getInt("Beds")==24,"receipt "+receipt);
         order=receipt.getUUID("Order");
         book.page(approval,false);
+        climate();
         var plan=FieldWork.planView(level,farmer);
         require(plan.order().equals(order) && plan.cycles()==1 && plan.plots().size()==24
                 && FIELD_PLAN.matches(plan.plots().stream().mapToLong(plot->plot.soil().asLong()).toArray())
-                && seeds(BARLEY)==1 && seeds(SEED)==1 && chest(FARM).getPersistentData().getString("FrontierFieldStep").startsWith("G/"),
+                && seeds(BARLEY)==1 && seeds(SEED)==1 && chest(WORK).getPersistentData().getString("FrontierFieldStep").startsWith("G/"),
                 "order or stock changed on signature");
     }
 
@@ -177,7 +232,7 @@ public final class GrainPolicyT18 {
         if (level.getGameTime()%20!=0) return;
         var plan=FieldWork.planView(level,farmer);
         require(plan!=null && plan.order().equals(order) && !plan.done() && plan.completed()==0 && date==now()
-                && ItemStack.matches(chest(FARM).getItem(2),item(HOE)),"order, clock or hoe changed");
+                && ItemStack.matches(chest(WORK).getItem(2),item(HOE)),"order, clock or hoe changed");
         if (ticks%200<20) System.out.println(PREFIX+"ticks="+ticks+" npc="+pos+" active="+plan.plots().stream()
                 .filter(p->p.status().equals("MOVING") || p.phase().equals("HELD") || p.status().equals("UNREACHABLE")).toList());
         require(plan.plots().stream().noneMatch(p->p.phase().equals("HELD")),"held "+plan);
@@ -186,7 +241,7 @@ public final class GrainPolicyT18 {
             if (next==null) return;
             carrying=next.soil();
             distance=0;
-            require(npc.distanceToSqr(Vec3.atCenterOf(FARM))<=3.24 && seeds(BARLEY)==0 && seeds(SEED)==1-planted
+            require(npc.distanceToSqr(Vec3.atCenterOf(WORK))<=3.24 && seeds(BARLEY)==0 && seeds(SEED)==1-planted
                     && next.crop().equals(planted==0?"barley":"cabbage") && both(next.hydration(),next.temperature())
                     && level.isEmptyBlock(carrying.above()) && !carrying.equals(barley),"wrong pickup "+next+" npc="+pos);
             System.out.println(PREFIX+"pickup="+next+" npc="+pos+" barley=0 cabbage="+seeds(SEED));
@@ -201,8 +256,15 @@ public final class GrainPolicyT18 {
                 && level.getBlockEntity(carrying.above())!=null && seeds(BARLEY)==0 && seeds(SEED)==1-planted,
                 "wrong sowing "+plot+" npc="+pos+" distance="+distance);
         var card=inspect(carrying).getCompound("FieldCare");
-        require(card.getBoolean("PreferGrain") && card.getString("Planting").contains("сначала злаки"),"missing policy "+card);
-        System.out.println(PREFIX+"planted="+plot+" walked="+distance+" npc="+pos);
+        var plant=level.getBlockEntity(carrying.above());
+        float growth=(float)Class.forName("net.dries007.tfc.common.blockentities.CropBlockEntity")
+                .getMethod("getGrowth").invoke(plant);
+        require(growth>=0 && growth<1 && plot.hydration()==hydration(carrying,date)
+                && level.getRawBrightness(carrying.above(),0)>=12 && card.getBoolean("PreferGrain")
+                && card.getString("Planting").contains("сначала злаки")
+                && card.getString("Forecast").contains("до зрелости около"),"missing policy or forecast "+card);
+        System.out.println(PREFIX+"planted="+plot+" walked="+distance+" npc="+pos+" growth="+growth
+                +" forecast="+card.getString("Forecast"));
         if (++planted==1) {
             barley=carrying;
             carrying=null;
@@ -218,12 +280,12 @@ public final class GrainPolicyT18 {
         level=event.getServer().overworld();
         try {
             if (++ticks==1) {
-                book=new NetworkBookF16(level,SOIL);
+                book=new NetworkBookF16(level,SITE);
                 book.force();
             }
             if (ticks<90) return;
             if (ticks>=4800) throw new AssertionError("farmer timeout "+FieldWork.planView(level,farmer));
-            if (ticks==90) start();
+            if (ticks==90) setup();
             if (context().town().independent(farmer)==null) return;
             if (prepared==0) prepare();
             if (ticks-prepared<40) return;

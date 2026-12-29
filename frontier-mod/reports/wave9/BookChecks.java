@@ -1,5 +1,6 @@
 package frontier;
 
+import frontier.client.CheesePage;
 import io.netty.buffer.Unpooled;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -338,6 +339,90 @@ public final class BookChecks {
         System.out.println("PASS planting map and forecast, 2304 choices, malformed requests blocked");
     }
 
+    private static void cheese() {
+        var core=new BlockPos(-500,72,540);
+        var work=core.east(7);
+        var barrel=work.north(3);
+        UUID worker=new UUID(18,33),order=new UUID(18,34);
+        var raw=new CompoundTag();
+        raw.putString("Action","CHEESE_LIST");
+        raw.putBoolean("Success",true);
+        raw.putUUID("Worker",worker);
+        raw.putLong("Work",work.asLong());
+        var rows=new net.minecraft.nbt.ListTag();
+        raw.put("Barrels",rows);
+        check(new LandBook.Request(41,LandBook.Action.CHEESE_LIST,core,work,work,LandBook.NONE,0,0)
+                .equals(CheesePage.list(41,core,work)),"cheese list request");
+        check(CheesePage.read(work,raw).barrels().isEmpty() && CheesePage.read(work.east(),raw)==null,"empty or wrong station");
+        var busy=new CompoundTag();
+        busy.putLong("Pos",barrel.east().asLong());
+        busy.putInt("Count",1);
+        busy.putString("Reason","Занята");
+        rows.add(busy);
+        var ready=new CompoundTag();
+        ready.putLong("Pos",barrel.asLong());
+        ready.putString("Reason","");
+        rows.add(ready);
+        for (int count:new int[]{1,2}) {
+            ready.putInt("Count",count);
+            var view=CheesePage.read(work,raw);
+            check(!view.active() && view.select(41,core,0)==null && view.select(41,core,2)==null,"occupied or missing barrel");
+            var selected=view.select(41,core,1);
+            check(new LandBook.Request(41,LandBook.Action.CHEESE_QUOTE,core,work,barrel,worker,0,0)
+                    .equals(selected.quote()),"select exact barrel");
+            var quote=raw.copy();
+            quote.remove("Barrels");
+            quote.putString("Action","CHEESE_QUOTE");
+            quote.putLong("Receiver",barrel.asLong());
+            quote.putInt("Count",count);
+            quote.putLong("Signature",-952);
+            quote.putString("Estimate","Смета сервера");
+            check(new LandBook.Request(41,LandBook.Action.CHEESE_ASSIGN,core,work,barrel,worker,-952,0)
+                    .equals(selected.approval(quote)),"sign exact batch");
+            for (String key:quote.getAllKeys()) {
+                var invalid=quote.copy();
+                invalid.remove(key);
+                check(selected.approval(invalid)==null,"incomplete cheese quote "+key);
+            }
+            for (String key:java.util.List.of("Worker","Receiver","Work","Signature","Count","Estimate")) {
+                var stale=quote.copy();
+                switch (key) {
+                    case "Worker" -> stale.putUUID(key,order);
+                    case "Count" -> stale.putInt(key,3-count);
+                    case "Estimate" -> stale.putString(key," ");
+                    default -> stale.putLong(key,0);
+                }
+                check(selected.approval(stale)==null,"changed cheese quote "+key);
+            }
+            var receipt=quote.copy();
+            receipt.putString("Action","CHEESE_ASSIGN");
+            receipt.putUUID("Order",order);
+            receipt.putString("Status","Принято");
+            check(!selected.accepted(receipt),"ambiguous cheese receipt");
+            receipt.remove("Signature");
+            receipt.remove("Estimate");
+            check(selected.accepted(receipt) && selected.approval(receipt)==null,"receipt reused as cheese quote");
+            receipt.putInt("Count",3-count);
+            check(!selected.accepted(receipt),"wrong amount");
+        }
+        raw.putUUID("Order",order);
+        raw.putString("Status","Проверка");
+        for (String phase:java.util.List.of("PICKUP","SEAL","WAIT","FINISH","CLOTH","CURDS","DELIVER","HELD")) {
+            raw.remove("Barrels");
+            raw.putString("Phase",phase);
+            var active=CheesePage.read(work,raw);
+            check(active.active() && order.equals(active.order()) && active.select(41,core,0)==null,"busy stage "+phase);
+            raw.put("Barrels",rows);
+            check(CheesePage.read(work,raw)==null,"premature batch "+phase);
+        }
+        raw.putString("Phase","DONE");
+        var done=CheesePage.read(work,raw);
+        check(!done.active() && done.select(41,core,1)!=null && done.order().equals(order),"new batch after delivery");
+        rows.add(ready.copy());
+        check(CheesePage.read(work,raw)==null,"duplicate barrel");
+        System.out.println("PASS cheese book both batch sizes, signature and receipt binding, eight busy stages, re-order after delivery");
+    }
+
     private static void tax() {
         var town=UUID.randomUUID();
         var pos=BlockPos.ZERO;
@@ -375,6 +460,7 @@ public final class BookChecks {
     }
 
     public static void main(String[] args) throws Exception {
+        cheese();
         tax();
         planting();
         stopHarvest();

@@ -1,0 +1,194 @@
+package frontier.client;
+
+import frontier.FactoriaCoreMenu;
+import frontier.HomeRequest;
+import frontier.HomeRequest.Action;
+import frontier.HomeRequest.View;
+import frontier.WarehousePlan;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** A is the site or the work chest. B is used only when opening a job with an existing free bed. */
+final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
+    private static final int INK=0xff312e26, RED=0xff932d21, GREEN=0xff23542d;
+    private static final List<Direction> FACES=List.of(Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST);
+    private final LandBookScreen parent;
+    private HomeRequest draft,waiting;
+    private CompoundTag seen,page=new CompoundTag();
+    private Action confirm;
+    private int x,y,age;
+    private Component hover;
+
+    private static Component tr(String key,Object... values) {
+        return Component.translatable("frontier.home."+key,values);
+    }
+    HomeScreen(LandBookScreen parent,BlockPos a,BlockPos b,int facing) {
+        super(tr("title"));
+        this.parent=parent;
+        draft=new HomeRequest(getMenu().containerId,View.SITE,a,b,facing,0,0,Action.REVIEW,0);
+    }
+    @Override public FactoriaCoreMenu getMenu(){return parent.getMenu();}
+    @Override public boolean isPauseScreen(){return false;}
+    @Override public void onClose(){minecraft.setScreen(parent);}
+    @Override protected void init(){
+        x=(width-312)/2;y=(height-230)/2;
+        if (waiting==null) send(draft);
+        else buttons();
+    }
+
+    private void send(HomeRequest q) {
+        if (waiting!=null) return;
+        seen=getMenu().landPage();
+        waiting=q;age=0;confirm=null;
+        buttons();
+        PacketDistributor.sendToServer(q);
+    }
+
+    @Override public void tick() {
+        if (minecraft.player==null || minecraft.player.containerMenu!=getMenu()) {minecraft.setScreen(null);return;}
+        var current=getMenu().landPage();
+        if (waiting==null) {
+            if (seen!=current) send(draft);
+            return;
+        }
+        if (current!=null && current!=seen && current.getString("Action").equals("HOME_"+waiting.action().name())) {
+            boolean refresh=waiting.action()!=Action.REVIEW && current.getBoolean("Success");
+            waiting=null;
+            page=seen=current;
+            if (refresh) send(draft);
+            else buttons();
+        } else if (++age>120) {
+            waiting=null;
+            seen=current;
+            page=new CompoundTag();
+            page.putString("Error",Component.translatable("frontier.land.timeout").getString());
+            buttons();
+        }
+    }
+
+    private void select(View view,int facing,int wood,int index) {
+        draft=new HomeRequest(draft.menu(),view,draft.a(),draft.b(),facing,wood,index,Action.REVIEW,0);
+        send(draft);
+    }
+    private void button(int left,int top,int width,Component text,Runnable run) {
+        addRenderableWidget(Button.builder(text,b->run.run()).bounds(x+left,y+top,width,17).build());
+    }
+    private void action(Action action,int left,int width) {
+        button(left,204,width,tr(action==Action.OPEN?"open_job":action.name().toLowerCase(Locale.ROOT)),()->{confirm=action;buttons();});
+    }
+    private void buttons() {
+        clearWidgets();
+        if (waiting!=null) return;
+        if (confirm!=null) {
+            button(8,204,120,tr("undo"),()->{confirm=null;buttons();});
+            button(134,204,170,Component.translatable("frontier.land.confirm"),()->{
+                if (seen!=getMenu().landPage()) send(draft);
+                else send(draft.with(confirm,page.getLong("Signature")));
+            });
+            return;
+        }
+        button(8,26,79,tr("site"),()->select(View.SITE,draft.facing(),draft.wood(),0));
+        button(90,26,98,tr("staff"),()->select(View.STAFF,draft.facing(),draft.wood(),0));
+        button(191,26,113,Component.translatable("frontier.land.refresh"),()->send(draft));
+        if (draft.view()==View.SITE && !page.hasUUID("Booking")) {
+            button(8,144,72,tr("turn",List.of("↑","→","↓","←").get(draft.facing())),
+                    ()->select(View.SITE,(draft.facing()+1)%4,draft.wood(),0));
+            button(82,144,69,tr(draft.wood()==0?"oak":"birch"),
+                    ()->select(View.SITE,draft.facing(),1-draft.wood(),0));
+        }
+        button(8,204,62,Component.translatable("frontier.land.back"),this::onClose);
+        if (!page.getBoolean("Success")) return;
+        if (page.getInt("Choices")>1)
+            button(73,204,70,tr("next",page.getInt("Selected")+1,page.getInt("Choices")),
+                    ()->select(draft.view(),draft.facing(),draft.wood(),page.getInt("Selected")+1));
+        if (page.getLong("Signature")==0) return;
+        if (page.getBoolean("Cancel")) action(Action.CANCEL,73,91);
+        for (var a:Action.values()) if (a!=Action.REVIEW && a.name().equals(page.getString("Next")))
+            action(a,167,137);
+    }
+
+    private void line(GuiGraphics g,Component text,int left,int top,int limit,int color,int mx,int my) {
+        var label=text.getString();
+        if (font.width(label)>limit) {
+            if (mx>=x+left && mx<x+left+limit && my>=y+top-2 && my<y+top+10) hover=text;
+            label=font.plainSubstrByWidth(label,limit-8)+"…";
+        }
+        g.drawString(font,label,x+left,y+top,color,false);
+    }
+
+    private void drawing(GuiGraphics g) {
+        var origin=BlockPos.of(page.getLong("Corner"));
+        var front=FACES.get(page.getInt("Facing"));
+        var middle=WarehousePlan.at(origin,front,2,0,0);
+        var conflicts=new HashSet<Long>();
+        for (long cell:page.getLongArray("Conflicts")) conflicts.add(BlockPos.of(cell).atY(0).asLong());
+        for (int d=-4;d<=4;d++) for (int i=0;i<5;i++) {
+            if (d<0 && (i==0 || i==4) || d==-4 && i!=2) continue;
+            var p=WarehousePlan.at(origin,front,i,0,d);
+            int left=x+72+9*(p.getX()-middle.getX()),top=y+95+9*(p.getZ()-middle.getZ());
+            int color=d<0?0xffba8644:i==2 && d==0?GREEN:i==1 && (d==2 || d==3)?0xff557999:
+                    i==0 || i==4 || d==0 || d==4?0xff66452d:0xffe6c286;
+            g.fill(left,top,left+8,top+8,conflicts.contains(p.atY(0).asLong())?RED:color);
+        }
+    }
+
+    @Override public void render(GuiGraphics g,int mx,int my,float delta) {
+        renderBackground(g,mx,my,delta);
+        hover=null;
+        g.fill(x,y,x+312,y+230,0xff573d2d);
+        g.fill(x+3,y+22,x+309,y+227,0xffeadbb5);
+        g.drawCenteredString(font,title,x+156,y+7,0xffffe8ba);
+        if (waiting!=null) {
+            g.drawCenteredString(font,Component.translatable("frontier.land.waiting"),x+156,y+100,INK);
+            return;
+        }
+        boolean staff=draft.view()==View.STAFF;
+        var point=page.contains("Corner")?BlockPos.of(page.getLong("Corner")):draft.a();
+        line(g,Component.literal("A  "+point.toShortString()),9,47,145,INK,mx,my);
+        if (staff) {
+            line(g,Component.literal("Б  "+draft.b().toShortString()),157,47,145,INK,mx,my);
+            g.drawWordWrap(font,tr("instructions"),x+10,y+65,291,INK);
+            g.drawWordWrap(font,Component.literal(page.getString("Funds")),x+10,y+135,291,GREEN);
+        } else if (page.contains("Corner")) {
+            drawing(g);
+            line(g,tr(page.getBoolean("Second")?"yard":page.getBoolean("Yard")?"damaged":"post"),157,47,145,INK,mx,my);
+            int top=61;
+            for (var n:page.getList("Bill",Tag.TAG_COMPOUND)) {
+                var t=(CompoundTag)n;
+                var item=BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.getString("Item")));
+                int shortage=t.getInt("Missing");
+                var label=Component.literal(t.getInt("Count")+" × ").append(item.getDescription());
+                if (shortage>0) label=Component.literal("−"+shortage+"  ").append(label);
+                line(g,label,157,top,145,shortage>0?RED:INK,mx,my);
+                top+=11;
+            }
+            line(g,tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString()),157,129,145,INK,mx,my);
+            line(g,page.contains("Work")?tr("chest",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools"),
+                    157,142,145,INK,mx,my);
+            if (page.hasUUID("Booking")) line(g,tr("road"),8,146,143,INK,mx,my);
+        } else g.drawWordWrap(font,tr("place"),x+10,y+75,290,INK);
+        g.fill(x+7,y+164,x+305,y+200,0xffdac79e);
+        boolean error=page.contains("Error");
+        var status=confirm==null?Component.literal(page.getString(error?"Error":"Status")):
+                tr("confirm_"+confirm.name().toLowerCase(Locale.ROOT));
+        var lines=font.split(status,288);
+        for (int i=0;i<Math.min(lines.size(),3);i++)
+            g.drawString(font,lines.get(i),x+12,y+168+i*10,error?RED:INK,false);
+        if (lines.size()>3 && my>=y+164 && my<=y+200) hover=status;
+        super.render(g,mx,my,delta);
+        if (hover!=null) g.renderTooltip(font,font.split(hover,225),mx,my);
+    }
+}
