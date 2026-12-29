@@ -50,5 +50,6 @@ final class HomeResidenceChecks {
         var vacancy=copy.addVacancy(restored,"artisan",old.asLong(),old.north().asLong(),"minecraft:barrel",192);
         check(copy.inhabitant(restored,vacancy.id())==null && !restored.freeHome(old.asLong()));
         System.out.println("FRONTIER HOME18 roster pass");
+        frontier.HomePairChecks.run();
     }
 }

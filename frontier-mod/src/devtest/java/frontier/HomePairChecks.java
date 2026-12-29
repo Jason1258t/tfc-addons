@@ -1,0 +1,189 @@
+package frontier;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import static frontier.SettlementRoster.Phase.*;
+
+/** Two accepted projects, a real journal checkpoint and two hires. No block, entity or coin simulation. */
+public final class HomePairChecks {
+    private static final String DIM="minecraft:overworld";
+    private static final BlockPos CORE=new BlockPos(1,70,1);
+    private static final long BED=CORE.south(2).asLong(), WORK=CORE.east(3).asLong(), NEXT=CORE.east(5).asLong();
+    private static final UUID OWNER=new UUID(19,1), FIRST=new UUID(19,2), SECOND=new UUID(19,3), THIRD=new UUID(19,4);
+    private final Path file;
+    private SettlementJournal journal;
+    private Territory land;
+
+    private HomePairChecks(Path file) {
+        this.file=file;
+        journal=new SettlementJournal(file,DIM,new SettlementRoster(),new SettlementPayroll());
+        var town=journal.roster.ensure(CORE.asLong(),OWNER);
+        journal.roster.treasury(town,CORE.east().asLong());
+        journal.roster.addHome(town,BED);
+        land=new Territory(null);
+        land.found(town.id(),new BlockPos(0,70,0),new BlockPos(32,70,32));
+    }
+
+    private SettlementRoster.Town town() { return journal.roster.town(CORE.asLong()); }
+
+    private static void check(boolean value,String what) {
+        if (!value) throw new AssertionError("HOME18 "+what);
+    }
+
+    private static CompoundTag image(SettlementData data) { return data.save(new CompoundTag(),null); }
+
+    private void denied(Runnable action) {
+        var roster=image(journal.roster);
+        var pay=image(journal.book);
+        var orders=image(land);
+        try {
+            action.run();
+            throw new AssertionError("HOME18 missing refusal");
+        } catch (IllegalStateException|IllegalArgumentException expected) {
+            check(roster.equals(image(journal.roster)) && pay.equals(image(journal.book))
+                    && orders.equals(image(land)),"refusal changed data");
+        }
+    }
+
+    private void reload() {
+        var roster=image(journal.roster);
+        var pay=image(journal.book);
+        var orders=image(land);
+        journal=new SettlementJournal(file,DIM,SettlementRoster.load(roster.copy(),null),SettlementPayroll.load(pay.copy(),null));
+        land=Territory.load(null,orders.copy());
+        check(!journal.roster.quarantined() && !journal.book.quarantined() && !land.quarantined()
+                && journal.consistent(town()),"inconsistent journal");
+        check(roster.equals(image(journal.roster)) && pay.equals(image(journal.book)) && orders.equals(image(land)),
+                "NBT round trip");
+    }
+
+    private UUID open(long chest,long balance) {
+        return journal.roster.addVacancy(town(),"builder",BED,chest,"minecraft:chest",balance).id();
+    }
+
+    private void invite(UUID job,UUID npc) {
+        journal.roster.reserve(town(),job,npc,128,100);
+        journal.roster.transition(town(),npc,PENDING,INVITED);
+    }
+
+    private void hire(UUID npc) {
+        journal.atomic(()->{
+            journal.book.open(town().core(),npc,1);
+            journal.roster.transition(town(),npc,INVITED,HIRED);
+        });
+    }
+
+    private HomeBuild.Order order(UUID id,UUID job) {
+        int count=land.home(id).bill().values().stream().mapToInt(Integer::intValue).sum();
+        return new HomeBuild.Order(town().id(),OWNER,CORE,BlockPos.of(WORK),new WarehouseVisit.Call(id,FIRST,job,4),
+                new HomeSupply(List.of()),count);
+    }
+
+    private void finish(UUID id) {
+        var o=land.homeOrder(id);
+        o.done=o.total;
+        land.acceptHome(id,OWNER);
+    }
+
+    private void move(UUID job,HomePlan plan) {
+        journal.atomic(()->{
+            journal.roster.addHome(town(),plan.head().asLong());
+            journal.roster.move(town(),job,plan.head().asLong());
+        });
+    }
+
+    private void runPair() {
+        var first=open(WORK,64);
+        invite(first,FIRST);
+        hire(FIRST);
+        journal.book.advance(town().core(),FIRST,1,64);
+        var a=new HomePlan(new BlockPos(6,70,10),Direction.NORTH,"oak");
+        var b=new HomePlan(new BlockPos(19,70,10),Direction.EAST,"birch",true);
+        var one=land.reserveHome(town().id(),OWNER,a);
+        var two=land.reserveHome(town().id(),OWNER,b);
+        land.homeOrder(one,order(one,first));
+        denied(()->land.homeOrder(two,order(two,first)));
+        finish(one);
+        move(first,a);
+        reload();
+        check(town().freeHome(BED) && FIRST.equals(HomeResidence.occupant(town(),a.head())),"first move");
+        land.homeOrder(two,order(two,first));
+        land.homeOrder(two).done=3;
+        denied(()->open(NEXT,127));
+        var second=open(NEXT,128);
+        denied(()->journal.roster.reserve(town(),second,FIRST,128,101));
+        invite(second,SECOND);
+        reload();
+        check(!town().freeHome(BED) && HomeResidence.candidates(town()).size()==1,"pending invitation");
+        denied(()->invite(second,THIRD));
+        hire(SECOND);
+        denied(()->journal.book.open(town().core(),SECOND,1));
+        journal.book.advance(town().core(),SECOND,1,64);
+        var firstContract=town().residence(FIRST).contract();
+        var secondContract=town().residence(SECOND).contract();
+        var payroll=journal.book.snapshot(town().core(),OWNER);
+        check(land.homeOrder(one).complete() && land.homeOrder(two).done()==3,"parallel receipts");
+        finish(two);
+        reload();
+        check(a.equals(HomeResidence.homeAtStart(land,two,a.room()))
+                && b.equals(HomeResidence.homeAtStart(land,one,b.door()))
+                && HomeResidence.homeAtStart(land,two,a.entry())==null
+                && HomeResidence.homeAtStart(land,two,a.corner())==null
+                && HomeResidence.homeAtStart(land,two,b.room())==null,"outgoing doorway scope");
+        denied(()->move(second,a));
+        move(first,b);
+        reload();
+        check(town().freeHome(a.head().asLong()) && FIRST.equals(HomeResidence.occupant(town(),b.head())),"second move");
+        move(second,a);
+        denied(()->move(first,a));
+        reload();
+        check(town().freeHome(BED) && SECOND.equals(HomeResidence.occupant(town(),a.head()))
+                && FIRST.equals(HomeResidence.occupant(town(),b.head())) && town().municipal(FIRST,first)
+                && town().municipal(SECOND,second) && town().residence(FIRST).contract().equals(firstContract)
+                && town().residence(SECOND).contract().equals(secondContract)
+                && town().vacancy(first).work()==WORK && town().vacancy(second).work()==NEXT
+                && payroll.equals(journal.book.snapshot(town().core(),OWNER)),"moves preserve identity and money");
+        for (var id:List.of(one,two)) {
+            var o=land.homeOrder(id);
+            check(o.complete() && o.worker().equals(FIRST) && o.call.job().equals(first) && o.id().equals(id)
+                    && o.chest.asLong()==WORK,"construction identity changed with tenant");
+        }
+
+        // A dismissed occupant leaves the bed with the vacancy. A fresh applicant must have a fresh account.
+        journal.atomic(()->{
+            journal.roster.transition(town(),SECOND,HIRED,RETIRING);
+            journal.book.reason(town().core(),SECOND,SettlementPayroll.Reason.DISMISSED);
+            journal.book.releaseOne(town().core(),SECOND);
+            journal.roster.release(town(),SECOND);
+        });
+        reload();
+        check(!town().freeHome(a.head().asLong()) && HomeResidence.occupant(town(),a.head())==null,"open vacancy lost bed");
+        denied(()->invite(second,SECOND));
+        invite(second,THIRD);
+        hire(THIRD);
+        reload();
+        check(THIRD.equals(HomeResidence.occupant(town(),a.head())) && town().municipal(THIRD,second)
+                && !town().residence(THIRD).contract().equals(secondContract)
+                && journal.book.account(SECOND).status()==SettlementPayroll.Status.CLOSED
+                && journal.book.account(SECOND).paidTotal()==64 && journal.book.account(THIRD).paidTotal()==0
+                && journal.book.paidTotal(town().core())==128,"new hire inherited another worker's pay");
+        System.out.println("FRONTIER HOME18 pair pass orders=2 occupied=2 paid=128 retired=1 new=0");
+    }
+
+    public static void run() {
+        try {
+            var dir=Files.createTempDirectory(Path.of("build"),"home-pair-");
+            var file=dir.resolve("settlement.dat");
+            try { new HomePairChecks(file).runPair(); }
+            finally { Files.deleteIfExists(file); Files.deleteIfExists(dir); }
+        } catch (IOException failure) {
+            throw new AssertionError("HOME18 temporary journal",failure);
+        }
+    }
+}
