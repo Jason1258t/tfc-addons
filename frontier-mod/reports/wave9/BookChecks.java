@@ -88,6 +88,75 @@ public final class BookChecks {
         }
         return seen;
     }
+    private static void pens() {
+        var a=new BlockPos(-32,115,21);
+        var b=a.offset(-15,0,-15);
+        var work=a.east(3);
+        var barrel=a.south(2);
+        UUID worker=new UUID(18,501), other=new UUID(18,502), id=new UUID(18,503);
+        for (int dx=-16;dx<=16;dx++) for (int dz=-16;dz<=16;dz++) for (int dy=-1;dy<=1;dy++) {
+            var end=a.offset(dx,dy,dz);
+            boolean valid=dy==0 && Math.max(Math.abs(dx),Math.abs(dz))<16;
+            check((LandBook.penQuote(14,a,end,worker,barrel)!=null)==valid,"inclusive hoof plane "+end);
+        }
+        check(LandBook.penQuote(14,a,b,LandBook.NONE,barrel)==null,"no worker");
+        var quote=LandBook.penQuote(14,a,b,worker,barrel);
+        check(new LandBook.Request(14,LandBook.Action.PEN_QUOTE,barrel,a,b,worker,0,0).equals(quote),"preserve A/B");
+        var pen=new DairyPens.Pen(id,new UUID(18,504),new UUID(18,505),a.west(),new UUID(18,506),worker,work,barrel,a,b);
+        check(pen.contains(a) && pen.contains(b) && !pen.contains(a.above()) && !pen.contains(b.west()),"pen plane");
+        var card=pen.describe();
+        card.remove("Pen");
+        card.putBoolean("Success",true);
+        card.putString("Action","PEN_QUOTE");
+        card.putInt("Cows",0);
+        card.putInt("Ready",0);
+        card.putString("Estimate","empty pen");
+        card.putLong("Signature",-404);
+        var signed=LandBook.penApproval(quote,card);
+        check(new LandBook.Request(14,LandBook.Action.PEN_ASSIGN,barrel,a,b,worker,-404,0).equals(signed),"empty pen");
+        for (var key:card.getAllKeys()) {
+            var broken=card.copy();
+            broken.remove(key);
+            check(LandBook.penApproval(quote,broken)==null,"missing pen "+key);
+        }
+        for (var wrong:new LandBook.Request[]{LandBook.penQuote(14,b,a,worker,barrel),LandBook.penQuote(14,a,b,other,barrel),
+                LandBook.penQuote(14,a,b,worker,work),signed})
+            check(LandBook.penApproval(wrong,card)==null,"stale pen selection");
+        card.putInt("Ready",1);
+        check(LandBook.penApproval(quote,card)==null,"invalid ready count");
+        card.putInt("Cows",2);
+        card.putUUID("Pen",id);
+        check(LandBook.penApproval(quote,card)==null,"ambiguous pen quote");
+        card.putString("Action","PEN_ASSIGN");
+        check(!LandBook.penResult(quote,card,true),"signature reused as pen receipt");
+        card.remove("Signature");
+        check(LandBook.penResult(quote,card,true) && LandBook.penStop(14,card)==null,"new herd count and no stop token");
+        var row=pen.describe();
+        row.putInt("Ready",0);
+        row.putInt("Cows",1);
+        row.putLong("StopSignature",405);
+        var stop=LandBook.penStop(14,row);
+        check(new LandBook.Request(14,LandBook.Action.PEN_STOP,barrel,a,b,worker,405,0).equals(stop),"stop one pen");
+        card.putString("Action","PEN_STOP");
+        check(LandBook.penStopped(stop,row,card),"accept stop even if herd changed");
+        row.putLong("StopSignature",406);
+        check(!LandBook.penStopped(stop,row,card),"stop token rotated");
+        row.putLong("StopSignature",405);
+        card.putUUID("Pen",other);
+        check(!LandBook.penStopped(stop,row,card),"replacement pen must not match");
+        var list=new net.minecraft.nbt.ListTag();
+        var own=new CompoundTag();
+        own.putUUID("Worker",worker);
+        var foreign=new CompoundTag();
+        foreign.putUUID("Worker",other);
+        list.add(foreign);list.add(new CompoundTag());list.add(own);
+        var roster=new CompoundTag();
+        roster.put("Animals",list);
+        check(LandBook.dairyAnimals(roster,worker).size()==1 && LandBook.dairyAnimals(roster,worker).getCompound(0).equals(own)
+                && LandBook.dairyAnimals(roster,other).size()==1 && LandBook.dairyAnimals(roster,other).getCompound(0).equals(foreign)
+                && LandBook.dairyAnimals(roster,LandBook.NONE).isEmpty() && list.size()==3,"manual milking by worker");
+        System.out.println("PASS pen A/B, empty herd approval, stop by pen and worker-specific cows");
+    }
     private static void dairy() {
         var core=new BlockPos(46,62,-88);
         var work=core.east(4);
@@ -466,6 +535,7 @@ public final class BookChecks {
         stopHarvest();
         hiring();
         dairy();
+        pens();
         var empty=new Territory(null);
         var id=new UUID(11,21);
         var p=new BlockPos(63,0,63);

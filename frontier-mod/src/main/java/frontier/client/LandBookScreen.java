@@ -7,6 +7,7 @@ import frontier.LandSurvey;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.core.BlockPos;
@@ -45,6 +46,15 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         this.menu=parent.getMenu();
         center=menu.corePos().below();
         seen=menu.landPage();
+    }
+    LandBookScreen penMap() {
+        a=b=center=menu.corePos();
+        return this;
+    }
+    void resumePen() {
+        seen=menu.landPage();
+        resetSelection();
+        minecraft.setScreen(this);
     }
     LandBookScreen staffMap() {
         center=menu.corePos();
@@ -231,7 +241,9 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             return;
         }
         // ESC can leave a field reply ahead of the map reinspection.
-        if (result!=null && (DAIRY_STAFF.name().equals(result.getString("Action"))
+        if (result!=null && (PEN_QUOTE.name().equals(result.getString("Action")) || PEN_ASSIGN.name().equals(result.getString("Action"))
+                || PEN_STOP.name().equals(result.getString("Action")) || DAIRY_LIST.name().equals(result.getString("Action"))
+                || DAIRY_STAFF.name().equals(result.getString("Action"))
                 || DAIRY_OPEN.name().equals(result.getString("Action")) || DAIRY_HIRE.name().equals(result.getString("Action"))
                 || CHEESE_LIST.name().equals(result.getString("Action")) || CHEESE_QUOTE.name().equals(result.getString("Action"))
                 || CHEESE_ASSIGN.name().equals(result.getString("Action")) || FIELD_FORECAST.name().equals(result.getString("Action"))
@@ -401,7 +413,15 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                     act(1,"found",FOUND,true);
                 btn(164,134,139,tr("include_yard"),this::withYard);
             }
-            else if (view.getBoolean("Working")) { act(0,"inspect",INSPECT,false);act(1,"scan",SCAN,false);act(2,"road",ROAD,true); }
+            else if (view.getBoolean("Working")) {
+                act(0,"inspect",INSPECT,false);
+                btn(164,115,94,tr("scan"),()->request(SCAN));
+                btn(261,115,42,tr("pen_open"),()->{
+                    confirm=null;
+                    minecraft.setScreen(new PenScreen(this,a,b));
+                }).setTooltip(Tooltip.create(tr("pen_bounds")));
+                act(2,"road",ROAD,true);
+            }
             boolean yard=view.getInt("Area")>0 && view.getBoolean("Working");
             if (yard) btn(251,172,52,tr("layout_title"),()->preview(FieldLayout.code(FieldLayout.Design.BED,0,false),a));
             if (yard) btn(164,172,84,tr("care_title"),()->{
