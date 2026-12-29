@@ -49,6 +49,12 @@ allprojects {
                                        float clock = 1f, float[] used = empty ->
                             idle.invoke(null,expiry,modifier,decay,clock,need,stock,used)
                         }
+                        // Live pack defaults. Game ticks and calendar ticks have different durations.
+                        float packClock = rate.invoke(null,24)
+                        assert days(empty,0,5,packClock) == 100
+                        assert days(full,0,5,packClock) == 50
+                        assert days(empty,0.55f,5,packClock) == 45
+                        assert budget(empty,0,5,0.625f,packClock) > 20*24000
                         assert days(empty) == 24
                         assert days(full) == 12
                         assert days(mixed) == expected
