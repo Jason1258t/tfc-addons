@@ -29,9 +29,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
 
+@EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class MilkVatBlock extends BaseEntityBlock {
     private static final MapCodec<MilkVatBlock> CODEC=simpleCodec(MilkVatBlock::new);
     private static final ResourceLocation BUCKET=ResourceLocation.parse("tfc:wooden_bucket");
@@ -77,13 +81,19 @@ public final class MilkVatBlock extends BaseEntityBlock {
             actor.displayClientMessage(vat.inspect(),false);
         return InteractionResult.SUCCESS;
     }
+    // Refuse before ServerPlayerGameMode damages the tool or acknowledges an apparent break.
+    @SubscribeEvent public static void protect(BlockEvent.BreakEvent event) {
+        if (event.getState().getBlock() instanceof MilkVatBlock && event.getLevel() instanceof ServerLevel world
+                && event.getPlayer() instanceof ServerPlayer actor
+                && (!(world.getBlockEntity(event.getPos()) instanceof MilkVat vat) || !vat.removable(world,actor))) {
+            event.setCanceled(true);
+            actor.displayClientMessage(Component.translatable("frontier.vat.locked"),false);
+        }
+    }
     @Override public boolean onDestroyedByPlayer(BlockState state,Level level,BlockPos pos,Player player,
             boolean willHarvest,FluidState fluid) {
         if (level instanceof ServerLevel world && (!(player instanceof ServerPlayer actor)
-                || !(level.getBlockEntity(pos) instanceof MilkVat vat) || !vat.removable(world,actor))) {
-            player.displayClientMessage(Component.translatable("frontier.vat.locked"),false);
-            return false;
-        }
+                || !(level.getBlockEntity(pos) instanceof MilkVat vat) || !vat.removable(world,actor))) return false;
         return super.onDestroyedByPlayer(state,level,pos,player,willHarvest,fluid);
     }
     @Override public boolean canEntityDestroy(BlockState state,BlockGetter world,BlockPos pos,Entity entity) {
