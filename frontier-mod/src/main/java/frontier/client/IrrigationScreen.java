@@ -18,20 +18,25 @@ final class IrrigationScreen extends Screen implements MenuAccess<FactoriaCoreMe
     private static final int INK=0xff312e26,LINES=11;
     private final LandBookScreen parent;
     private final FieldLayout.Plan plan;
-    private final LandBook.Request quote;
+    private final LandBook.Request quote,recall;
     private final String status;
     private int x,y,ticks,page;
     private CompoundTag seen,review;
     private LandBook.Request waiting;
     private Component problem;
-    private boolean assigned;
+    private boolean assigned,confirm;
+    private Component returned;
     private List<FormattedCharSequence> lines;
 
-    IrrigationScreen(LandBookScreen parent,FieldLayout.Plan plan,String status) {
+    IrrigationScreen(LandBookScreen parent,FieldLayout.Plan plan,CompoundTag view) {
         super(tr("build_title"));
         this.parent=parent;
         this.plan=plan;
-        this.status=status;
+        status=view.getString("BuildStatus");
+        var p=plan.anchor();
+        recall=view.hasUUID("BuildDelivery") && view.getLong("BuildAnchor")==p.asLong()
+                ?new LandBook.Request(parent.getMenu().containerId,LandBook.Action.BUILD_RETURN,p,p,p,
+                        view.getUUID("BuildDelivery"),view.getInt("BuildPhase"),0):null;
         quote=LandBook.buildQuote(getMenu().containerId,plan);
         seen=getMenu().landPage();
     }
@@ -49,7 +54,7 @@ final class IrrigationScreen extends Screen implements MenuAccess<FactoriaCoreMe
     private void send() {
         if (waiting!=null || assigned) return;
         problem=null;page=ticks=0;
-        waiting=review==null?quote:LandBook.buildApproval(quote,review);
+        waiting=recall!=null?recall:review==null?quote:LandBook.buildApproval(quote,review);
         if (waiting==null || seen!=getMenu().landPage()) {
             waiting=null;problem=tr("field_changed");review=null;
         } else PacketDistributor.sendToServer(waiting);
@@ -70,6 +75,11 @@ final class IrrigationScreen extends Screen implements MenuAccess<FactoriaCoreMe
             if (++ticks<100) return;
             problem=tr("timeout");
         } else if (result.contains("Error")) problem=Component.literal(result.getString("Error"));
+        else if (waiting==recall) {
+            if (result.getBoolean("Success") && !result.getString("Message").isBlank())
+                returned=Component.literal(result.getString("Message"));
+            else problem=tr("field_changed");
+        }
         else if (!LandBook.buildResult(quote,result,signing) || signing && (!waiting.id().equals(result.getUUID("Worker"))
                 || result.getLong("Tank")!=review.getLong("Tank") || result.getInt("Missing")!=review.getInt("Missing")))
             problem=tr("field_changed");
@@ -82,6 +92,8 @@ final class IrrigationScreen extends Screen implements MenuAccess<FactoriaCoreMe
     private Component body() {
         if (waiting!=null) return tr("waiting");
         if (problem!=null) return problem;
+        if (returned!=null) return returned;
+        if (recall!=null) return Component.literal(status+"\n").append(tr("build_recall_hint"));
         if (assigned) return tr("build_sent");
         if (review!=null) return Component.literal(review.getString("Estimate")).append("\n").append(tr("build_charge"));
         var text=Component.empty();
@@ -98,8 +110,16 @@ final class IrrigationScreen extends Screen implements MenuAccess<FactoriaCoreMe
         button(10,202,92,tr("back"),this::onClose);
         if (page>0) button(10,175,24,Component.literal("←"),()->{page--;buttons();});
         if ((page+1)*LINES<lines.size()) button(278,175,24,Component.literal("→"),()->{page++;buttons();});
+        if (recall!=null) {
+            if (returned==null && waiting==null && problem==null)
+                button(110,202,192,confirm?tr("confirm"):tr("build_recall"),()->{
+                    if (confirm) send();
+                    else {confirm=true;buttons();}
+                });
+            return;
+        }
         if (!assigned && waiting==null && (review==null || (page+1)*LINES>=lines.size()))
-            button(110,202,192,review==null?tr("build_quote"):tr("build_sign"),this::send);
+            button(110,202,192,review==null?tr("build_quote"):review.getInt("Trips")>0?tr("build_ship"):tr("build_sign"),this::send);
     }
 
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
