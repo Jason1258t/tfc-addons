@@ -18,7 +18,7 @@ import static frontier.LandBook.Action.*;
 final class CheeseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823;
     private final KeeperScreen parent;
-    private final BlockPos work;
+    private final BlockPos work,floorHint;
     private final String name;
     private CheesePage list;
     private CheesePage.Selection selection;
@@ -33,10 +33,11 @@ final class CheeseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
     private static Component tr(String key,Object... values) {
         return Component.translatable("frontier.land."+key,values);
     }
-    CheeseScreen(KeeperScreen parent,BlockPos work,String name) {
+    CheeseScreen(KeeperScreen parent,BlockPos work,String name,BlockPos floorHint) {
         super(tr("cheese_open"));
         this.parent=parent;
         this.work=work;
+        this.floorHint=floorHint;
         this.name=name;
     }
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
@@ -49,13 +50,14 @@ final class CheeseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         else buttons();
     }
 
-    void resumeMilk() {
+    void resume() {
         started=false;
         minecraft.setScreen(this);
     }
-    private void milk() {
+    private void open(boolean cellar) {
         if (list==null || seen!=getMenu().landPage()) {fail(tr("cheese_changed"));return;}
-        minecraft.setScreen(new MilkRunScreen(this,list.worker(),name));
+        minecraft.setScreen(cellar?new CellarScreen(this,list.worker(),name,work,floorHint)
+                :new MilkRunScreen(this,list.worker(),name));
     }
     private void refresh() {send(CheesePage.list(getMenu().containerId,getMenu().corePos(),work));}
     private void review() {
@@ -140,12 +142,15 @@ final class CheeseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
             return;
         }
         button(245,6,60,tr("refresh"),this::refresh);
-        if (problem==null && list!=null) button(12,200,92,tr("milk_run"),this::milk);
+        if (problem==null && list!=null) {
+            button(12,200,68,tr("milk_run"),()->open(false));
+            button(84,200,52,tr("cellar_open"),()->open(true));
+        }
         var row=barrel();
         if (problem!=null || row==null) return;
         if (index>0) button(12,68,74,tr("device_previous"),()->{index--;buttons();});
         if (index+1<list.barrels().size()) button(226,68,74,tr("device_next"),()->{index++;buttons();});
-        if (row.ready()) button(108,200,192,tr(row.wheel()?"wheel_review":"cheese_review"),this::review);
+        if (row.ready()) button(140,200,160,tr(row.wheel()?"wheel_review":"cheese_review"),this::review);
     }
 
     private void wrap(GuiGraphics g,Component text,int top,int lines,int color,int mx,int my) {

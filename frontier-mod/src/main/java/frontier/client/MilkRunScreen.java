@@ -46,7 +46,7 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
     @Override public void onClose() {
         if (showParking) {showParking=false;buttons();}
         else if (approval!=null) refresh();
-        else parent.resumeMilk();
+        else parent.resume();
     }
     @Override protected void init() {
         x=(width-312)/2;y=(height-230)/2;
@@ -191,7 +191,7 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         }
         button(245,6,60,tr("refresh"),this::refresh);
         if (problem!=null || tracking!=null) {
-            button(10,202,139,tr("cheese_open"),parent::resumeMilk);
+            button(10,202,139,tr("cheese_open"),parent::resume);
             if (tracking!=null && recall()!=null) button(155,202,147,tr("milk_cancel"),()->{
                 approval=recall();
                 if (approval==null || seen!=getMenu().landPage()) fail(tr("milk_changed"));
