@@ -20,14 +20,13 @@ import static frontier.LandBook.Action.*;
 /** The only request repeated by this screen is a read of an active job. */
 final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823;
-    private static final String[] TABLES={"Workers","Animals","Barrels"};
     private final FactoriaCoreScreen parent;
     private final int[] index=new int[3];
-    private int x,y,ticks;
+    private int x,y,ticks,species;
     private CompoundTag seen,page;
     private Request waiting,quote,approval;
     private UUID worker;
-    private ListTag animals=new ListTag();
+    private ListTag animals=new ListTag(),barrels=new ListTag();
     private Component problem,tooltip;
     private boolean started;
 
@@ -58,9 +57,14 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     }
     private void selectHerd() {
         index[1]=0;
-        if (rows(0).isEmpty()) {animals=new ListTag();return;}
+        if (rows(0).isEmpty()) {animals=new ListTag();barrels=new ListTag();return;}
         var person=row(0);
         animals=LandBook.dairyAnimals(page,person.hasUUID("Id")?person.getUUID("Id"):LandBook.NONE);
+        selectReceiver();
+    }
+    private void selectReceiver() {
+        index[2]=0;
+        barrels=animals.isEmpty()?new ListTag():LandBook.dairyBarrels(page,row(0).getUUID("Id"),LandBook.milkSpecies(row(1)));
     }
     private void refresh() {send(LandBook.dairyList(getMenu().containerId,getMenu().corePos()));}
     private void send(Request q) {
@@ -76,20 +80,22 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         buttons();
     }
     private boolean picking() {return page!=null && page.contains("Workers",Tag.TAG_LIST);}
-    private ListTag rows(int n) {return n==1?animals:page.getList(TABLES[n],Tag.TAG_COMPOUND);}
+    private ListTag rows(int n) {return n==1?animals:n==2?barrels:page.getList("Workers",Tag.TAG_COMPOUND);}
     private CompoundTag row(int n) {return rows(n).getCompound(index[n]);}
     private boolean ready() {
         for (int n=0;n<3;n++) {
             if (rows(n).isEmpty()) return false;
             var r=row(n);
             if (!r.contains("Reason",Tag.TAG_STRING) || !r.getString("Reason").isBlank()
-                    || !r.contains(n==0?"Work":"Pos",Tag.TAG_LONG) || n<2 && !r.hasUUID("Id")) return false;
+                    || !r.contains(n==0?"Work":"Pos",Tag.TAG_LONG) || n<2 && !r.hasUUID("Id")
+                    || n==2 && !LandBook.milkRoom(r)) return false;
         }
         return true;
     }
     private void review() {
         if (!ready()) return;
         worker=row(0).getUUID("Id");
+        species=LandBook.milkSpecies(row(1));
         quote=LandBook.dairyQuote(getMenu().containerId,getMenu().corePos(),BlockPos.of(row(0).getLong("Work")),
                 row(1).getUUID("Id"),BlockPos.of(row(2).getLong("Pos")));
         send(quote);
@@ -120,6 +126,7 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             java.util.Arrays.fill(index,0);
         } else {
             if (!LandBook.dairyResult(quote,result,action==DAIRY_ASSIGN) || !worker.equals(result.getUUID("Worker"))
+                    || LandBook.milkSpecies(result)!=species
                     || action==DAIRY_ASSIGN && result.getInt("Milk")!=page.getInt("Milk")) {
                 fail(tr("dairy_changed"));return;
             }
@@ -135,6 +142,7 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private void move(int n,int by) {
         index[n]=Math.floorMod(index[n]+by,rows(n).size());
         if (n==0) selectHerd();
+        if (n==1) selectReceiver();
         buttons();
     }
     private void buttons() {
@@ -170,7 +178,7 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             var help=switch (n) {
                 case 0 -> tr("dairy_no_worker");
                 case 1 -> tr("dairy_no_cow");
-                default -> tr("dairy_no_barrel");
+                default -> animals.isEmpty()?tr("dairy_auto_barrel"):tr("dairy_bound_barrel");
             };
             wrap(g,help,13,top+3,286,3,RED,mx,my);
             return;
@@ -179,18 +187,30 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         String number=(index[n]+1)+"/"+rows(n).size();
         String point=BlockPos.of(r.getLong(n==0?"Work":"Pos")).toShortString();
         String problem=r.getString("Reason");
+        if (n==2 && problem.isBlank() && !LandBook.milkRoom(r))
+            problem=tr("pen_batch",r.getInt("Milk"),LandBook.milkCapacity(r)).getString();
         var label=switch(n) {
             case 0 -> tr("dairy_worker",number,point);
-            case 1 -> tr("dairy_cow",number,point);
+            case 1 -> tr("dairy_cow",PenScreen.milk(LandBook.milkSpecies(r)),number,point);
             default -> tr("dairy_barrel",number,point);
         };
         var detail=switch(n) {
             case 0 -> Component.literal(r.getString("Name"));
             case 1 -> Component.literal(r.getString("Name")+" · "+r.getString("Care"));
-            default -> tr("dairy_milk",r.getInt("Milk"));
+            default -> tr("dairy_milk",r.getInt("Milk"),LandBook.milkCapacity(r));
         };
         wrap(g,label,36,top+3,240,1,INK,mx,my);
         wrap(g,problem.isBlank()?detail:Component.literal(problem),36,top+15,240,2,problem.isBlank()?GREEN:RED,mx,my);
+    }
+    private int currentSpecies() {
+        if (page.contains("Species")) return LandBook.milkSpecies(page);
+        if (page.hasUUID("Worker") && page.contains("Receiver",Tag.TAG_LONG))
+            for (var entry:page.getList("Pens",Tag.TAG_COMPOUND)) {
+                var assigned=(CompoundTag)entry;
+                if (assigned.hasUUID("Worker") && assigned.getUUID("Worker").equals(page.getUUID("Worker"))
+                        && assigned.getLong("Receiver")==page.getLong("Receiver")) return LandBook.milkSpecies(assigned);
+            }
+        return -1;
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
@@ -207,7 +227,8 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         if (waiting!=null && (page==null || waiting.action()!=DAIRY_LIST || !page.contains("Status")))
             wrap(g,tr("waiting"),13,45,286,2,INK,mx,my);
         else if (problem!=null) wrap(g,problem,13,45,286,13,RED,mx,my);
-        else if (approval!=null) wrap(g,Component.literal(page.getString("Estimate")),13,43,286,14,INK,mx,my);
+        else if (approval!=null) wrap(g,PenScreen.milk(species).copy().append("\n").append(page.getString("Estimate")),
+                13,43,286,14,INK,mx,my);
         else if (picking()) {
             for (int n=0;n<3;n++) drawRow(g,n,mx,my);
             var text=Component.literal(page.getString("Status"));
@@ -216,6 +237,8 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             wrap(g,text,13,156,286,4,INK,mx,my);
         } else if (page!=null) {
             var state=Component.literal(page.getString("Status"));
+            int current=currentSpecies();
+            if (current>=0) state.append("\n").append(PenScreen.milk(current));
             if (page.contains("WorkerName")) state.append("\n").append(page.getString("WorkerName"));
             if (page.contains("CowName")) state.append("\n").append(page.getString("CowName")+" · "
                     +BlockPos.of(page.getLong("CowPos")).toShortString());
