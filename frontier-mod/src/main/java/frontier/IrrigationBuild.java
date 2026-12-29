@@ -5,9 +5,11 @@ import frontier.SettlementService.Context;
 import frontier.WarehouseVisit.Call;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -117,6 +119,8 @@ public final class IrrigationBuild extends SettlementData {
         }
 
         static Run read(CompoundTag t) {
+            for (var key:List.of("Order","Worker","Job","Grant","Town","Owner"))
+                require(t.hasUUID(key),"Нет идентификатора монтажа "+key);
             var call=new Call(t.getUUID("Order"),t.getUUID("Worker"),t.getUUID("Job"),number(t,"Start"));
             var site=new IrrigationSite(t.getInt("Code"),BlockPos.of(number(t,"Anchor")),BlockPos.of(number(t,"Tank")),
                     t.getUUID("Grant"),t.getInt("Missing"));
@@ -151,19 +155,20 @@ public final class IrrigationBuild extends SettlementData {
                 .map(Run::report).orElse("");
     }
 
-    private static boolean overlaps(IrrigationSite a,IrrigationSite b) {
-        for (int i=0;i<a.anchor().distManhattan(a.tank());i++)
-            for (int j=0;j<b.anchor().distManhattan(b.tank());j++) if (a.pos(i).equals(b.pos(j))) return true;
-        return false;
+    /** Reserve installed sockets too. A second order may not rely on an unfinished shared line. */
+    private static Set<BlockPos> sockets(IrrigationSite site) {
+        var line=new HashSet<BlockPos>();
+        var dir=FieldLayout.place(site.code(),site.anchor()).facing().getOpposite();
+        for (int i=0;i<site.anchor().distManhattan(site.tank());i++) line.add(site.anchor().relative(dir,i));
+        return line;
     }
 
     private static ChestBlockEntity source(Context c,BlockPos pos) {
         var l=c.level();
-        require(l.hasChunkAt(pos) && l.mayInteract(c.actor(),pos) && Territory.get(l).inside(c.town().id(),pos)
-                && CourierAccess.permitted(l,c.actor(),new BlockPos[]{pos})
-                && !Long.valueOf(pos.asLong()).equals(c.town().treasury()),"Нет доступа к рабочему сундуку");
+        require(StorageNetworks.permitted(c,pos) && !Long.valueOf(pos.asLong()).equals(c.town().treasury()),
+                "Нет доступа к рабочему сундуку");
         var chest=TerritoryGuard.warehouse(c.actor(),c.town(),pos);
-        require(!chest.isRemoved() && !PrivateEmployment.marked(chest) && WarehouseSupply.at(l,pos)==null,
+        require(!chest.isRemoved() && !PrivateEmployment.marked(chest) && !chest.getPersistentData().contains(WarehouseSupply.KEY),
                 "Нужен отдельный рабочий сундук строителя");
         return chest;
     }
@@ -183,9 +188,9 @@ public final class IrrigationBuild extends SettlementData {
         var pos=BlockPos.of(c.town().vacancy(call.job()).work());
         var chest=source(c,pos);
         int pipes=count(chest,Frontier.PIPE_ITEM.get()),valves=count(chest,Frontier.VALVE_ITEM.get());
-        String summary="Рабочий сундук "+pos.toShortString()+" · с 3-й ячейки. Трубы "+site.pipes()+" из "+pipes
-                +", вентиль "+site.valves()+" из "+valves+". Смена оплачена.";
-        require(pipes>=site.pipes() && valves>=site.valves(),"Не хватает деталей. "+summary);
+        String summary="С 3-й ячейки доступно труб "+pipes+", вентилей "+valves+". Смена оплачена.";
+        require(pipes>=site.pipes() && valves>=site.valves(),"В сундук "+pos.toShortString()+" нужно труб "+site.pipes()
+                +", вентилей "+site.valves()+". "+summary);
         var data=chest.getPersistentData();
         var last=data.getCompound(STAMP);
         require(!data.contains(STAMP) || last.hasUUID("Order") && !last.getBoolean("Installing"),
@@ -198,7 +203,9 @@ public final class IrrigationBuild extends SettlementData {
         var b=book(c.level());
         b.mutable();
         require(!b.stepping && site.missing()!=0 && site.equals(IrrigationSite.inspect(c,site.code(),site.anchor())),CHANGED);
-        require(b.jobs.values().stream().noneMatch(r->r.active() && overlaps(site,r.site)),"Линию уже собирает строитель");
+        var line=sockets(site);
+        require(b.jobs.values().stream().noneMatch(r->r.active() && !java.util.Collections.disjoint(line,sockets(r.site))),
+                "Линию уже собирает строитель");
         return WarehouseVisit.select(c,UUID.randomUUID(),call->materials(c,site,call));
     }
 
@@ -281,6 +288,7 @@ public final class IrrigationBuild extends SettlementData {
                 "Рабочий сундук или его квитанция изменились");
         var pos=r.site.pos(r.site.next());
         if (r.entrance==null) {
+            require(r.site.equals(IrrigationSite.inspect(c,r.site.code(),r.site.anchor())),CHANGED);
             r.entrance=stand(c,mob,r.chest,true);
             r.goal=stand(c,mob,pos,false);
         }
@@ -315,7 +323,7 @@ public final class IrrigationBuild extends SettlementData {
             if (r.active()) return;
         } catch (RuntimeException denied) {
             String reason=denied.getMessage();
-            if (!(denied instanceof IllegalStateException || denied instanceof IllegalArgumentException) || reason==null)
+            if (!(denied instanceof IllegalStateException || denied instanceof IllegalArgumentException) || reason==null || reason.isBlank())
                 reason="Проверьте рабочий сундук и место установки";
             r.stopped=reason.substring(0,Math.min(384,reason.length()));
             changed();
@@ -345,10 +353,13 @@ public final class IrrigationBuild extends SettlementData {
         var b=new IrrigationBuild();
         try {
             header(tag);
+            var ids=new HashSet<UUID>();
+            var chests=new HashSet<BlockPos>();
+            var parts=new HashSet<BlockPos>();
             for (var row:rows(tag,"Orders",LIMIT)) {
                 var r=Run.read((CompoundTag)row);
-                require(b.jobs.values().stream().noneMatch(other->other.call.id().equals(r.call.id()) || other.active() && r.active()
-                        && (other.chest.equals(r.chest) || overlaps(r.site,other.site))) && b.jobs.putIfAbsent(r.call.worker(),r)==null,
+                require(ids.add(r.call.id()) && (!r.active() || chests.add(r.chest) && sockets(r.site).stream().allMatch(parts::add))
+                        && b.jobs.putIfAbsent(r.call.worker(),r)==null,
                         "Два поручения на одну линию или строителя");
             }
         } catch (RuntimeException invalid) { b.quarantine(tag,invalid); }
