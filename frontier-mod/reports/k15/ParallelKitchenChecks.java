@@ -79,11 +79,46 @@ public final class ParallelKitchenChecks {
         return result;
     }
 
+    static void heatAndStock() {
+        // Compare the dry, unassisted prediction to individual firepit steps, including the last tick of fuel.
+        for (int burn:new int[]{0,1,2,100,1479,2240}) for (int work:new int[]{1,80,427,428,830,1301})
+            for (float initial:new float[]{0,350,728,900}) for (float delta:new float[]{.5f,1f,2f}) {
+                float actual=initial;
+                for (int tick=1;tick<=work;tick++) {
+                    int target=tick<burn?728:0;
+                    actual=actual>target?Math.max(target,actual-delta):Math.min(target,actual+delta);
+                }
+                check(actual==KitchenTfc.tail(initial,728,delta,burn,work));
+            }
+        check(KitchenTfc.tail(728,728,1,0,427)>300 && KitchenTfc.tail(728,728,1,0,428)<=300);
+        check(KitchenTfc.tail(728,728,1,1479,830)>300);
+        for (var fire:KitchenTfc.Fire.values()) {
+            var c=chest(A);
+            c.setItem(0,new ItemStack(Items.CARROT,4));
+            c.setItem(1,new ItemStack(Items.BEETROOT,2));
+            c.setItem(2,new ItemStack(Items.OAK_LOG,3));
+            c.setItem(3,new ItemStack(Items.BOWL,2));
+            var image=FarmInventory.copy(c,27,ignored->-1);
+            var basket=KitchenJob.basket(image,27,false,2,false,(stack,id)->stack.is(switch(id) {
+                case "tfc:food/carrot" -> Items.CARROT;
+                case "tfc:food/cabbage" -> Items.BEETROOT;
+                case "tfc:wood/log/oak" -> Items.OAK_LOG;
+                case KitchenTfc.BOWL -> Items.BOWL;
+                default -> throw new AssertionError(id);
+            }),fire);
+            int logs=fire==KitchenTfc.Fire.ADD?1:0;
+            check(basket.missing().isEmpty() && basket.items().size()==5+logs && image.get(0).getCount()==2
+                    && image.get(1).getCount()==1 && image.get(2).getCount()==3-logs && image.get(3).isEmpty()
+                    && c.getItem(2).getCount()==3);
+        }
+    }
+
     static void seed(Path file) throws Exception {
         var c=chest(A);
         var d=chest(B);
         var a=c.getPersistentData();
         var b=d.getPersistentData();
+        heatAndStock();
         var seed=new KitchenJob(lookup);
         seed.begin(A,a);
         var legacy=seed.save(new CompoundTag(),lookup);
@@ -150,6 +185,27 @@ public final class ParallelKitchenChecks {
             }
         }
         rows.getCompound(2).put("Ingredients",ingredients());
+        rows.getCompound(2).putString("FuelStep","VERIFY");
+        rows.getCompound(2).putInt("ConfirmedBoil",80);
+        for (String problem:List.of("missing-log","unexpected-log","overdraw","foreign-bucket","wrong-step")) {
+            var bad=raw.copy();
+            var row=bad.getList("Orders",Tag.TAG_COMPOUND).getCompound(2);
+            switch (problem) {
+                case "missing-log" -> row.putString("FuelStep","CARRY");
+                case "unexpected-log" -> row.put("Spare",new ItemStack(Items.OAK_LOG).save(lookup));
+                case "overdraw" -> row.putInt("ConfirmedBoil",-1);
+                case "wrong-step" -> row.putString("FuelStep","STEAL");
+                case "foreign-bucket" -> {
+                    var water=new CompoundTag();
+                    water.put("Bucket",new ItemStack(Items.WATER_BUCKET).save(lookup));
+                    water.putInt("Before",400);
+                    water.putInt("Start",1000);
+                    row.put("Water",water);
+                }
+            }
+            var invalid=KitchenJob.load(bad,lookup);
+            check(invalid.quarantined() && invalid.save(new CompoundTag(),lookup).equals(bad));
+        }
         var changed=raw.copy();
         changed.getList("Orders",Tag.TAG_COMPOUND).getCompound(2).getList("Ingredients",Tag.TAG_COMPOUND).remove(0);
         check(KitchenJob.load(changed,lookup).quarantined());
@@ -162,6 +218,9 @@ public final class ParallelKitchenChecks {
         check(temp.matches(b,B,Phase.HELD));
         var wrong=b.copy();
         wrong.getCompound("FrontierKitchen").getList("Ingredients",Tag.TAG_COMPOUND).remove(2);
+        check(!temp.matches(wrong,B,Phase.HELD));
+        wrong=b.copy();
+        wrong.getCompound("FrontierKitchen").putInt("ConfirmedBoil",81);
         check(!temp.matches(wrong,B,Phase.HELD));
         var image=new CompoundTag();
         image.put("Job",raw);
@@ -184,7 +243,8 @@ public final class ParallelKitchenChecks {
         var untouched=c.saveCustomOnly(lookup);
         check(job.matches(b,B,Phase.HELD) && job.save(new CompoundTag(),lookup).equals(image.get("Job")));
         job.advance(b,Phase.RETURN);
-        check(!b.getCompound("FrontierKitchen").contains("Ingredients"));
+        check(!b.getCompound("FrontierKitchen").contains("Ingredients")
+                && !b.getCompound("FrontierKitchen").contains("FuelStep"));
         check(!job.deliver(c,b) && !job.deliver(c,a));
         check(job.deliver(d,b) && !job.deliver(d,b));
         check(c.saveCustomOnly(lookup).equals(untouched) && d.getItem(0).getHoverName().getString().equals("kitchen-2"));

@@ -50,7 +50,6 @@ final class KitchenFuel {
     String note(ServerLevel level,KitchenAccess a,ListTag ingredients) {
         var pot=a.pot();
         if (step==Step.RETURN) return "Повар возвращает полено. Оставьте место в сундуке";
-        if (step==Step.VERIFY && KitchenTfc.lit(pot)) return "";
         String problem=KitchenTfc.batchProblem(level,pot,ingredients);
         if (!problem.isEmpty()) return problem;
         if (level.isRainingAt(pot.getBlockPos())) return "Укройте котелок от дождя";
@@ -108,11 +107,12 @@ final class KitchenFuel {
                     step=Step.RETURN;
                     break;
                 }
-                burnBefore=pot.saveCustomOnly(lookup).getInt("burnTicks");
-                confirmed=Math.max(confirmed,KitchenTfc.boil(pot));
+                int before=pot.saveCustomOnly(lookup).getInt("burnTicks");
                 hold.run();
                 KitchenTfc.addSpare(pot,spare);
                 spare=ItemStack.EMPTY;
+                burnBefore=before;
+                confirmed=Math.max(confirmed,KitchenTfc.boil(pot));
                 // The next TFC server tick moves the physical log from slot 3 to slot 0.
                 step=Step.LOADED;
             }
@@ -135,8 +135,10 @@ final class KitchenFuel {
             }
             case LOADED -> {
                 if (KitchenTfc.lit(pot) && KitchenTfc.queued(pot)) return false;
-                if (!KitchenTfc.lit(pot) && KitchenTfc.readyLog(pot)
-                        && KitchenTfc.batchProblem(level,pot,ingredients).isEmpty() && KitchenTfc.shortOfHeat(level,pot)) {
+                if (!KitchenTfc.lit(pot) && KitchenTfc.readyLog(pot)) {
+                    // A change of weather or a temporarily blocked stove must not retire an unused log.
+                    if (!KitchenTfc.batchProblem(level,pot,ingredients).isEmpty() || !KitchenTfc.shortOfHeat(level,pot))
+                        return false;
                     hold.run();
                     KitchenTfc.light(pot);
                 }

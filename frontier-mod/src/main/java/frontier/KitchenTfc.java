@@ -95,7 +95,7 @@ final class KitchenTfc {
             var stack=cargo.get(i);
             if (i<3 && !fresh(stack) || !inv.insertItem(SLOTS[i],stack.copy(),true).isEmpty()) return false;
         }
-        return soupRecipe(level,pot,cargo,water);
+        return (fire!=Fire.ADD || usableFuel(pot,cargo.get(3))) && soupRecipe(level,pot,cargo,water);
     }
 
     private static boolean soupRecipe(ServerLevel level,BlockEntity pot,List<ItemStack> cargo,KitchenWater dose) {
@@ -227,7 +227,10 @@ final class KitchenTfc {
     // PotBlockEntity.isItemValid(3, ...) checks both Fuel.get and the loaded firepit fuel tag.
     static boolean accepted(BlockEntity pot,ItemStack log) {
         var inv=(IItemHandler)DairyTfc.read(pot,"getInventory");
-        if (!oneLog(log) || !inv.isItemValid(3,log) || !inv.insertItem(3,log.copy(),true).isEmpty()) return false;
+        return oneLog(log) && inv.isItemValid(3,log) && inv.insertItem(3,log.copy(),true).isEmpty() && usableFuel(pot,log);
+    }
+
+    private static boolean usableFuel(BlockEntity pot,ItemStack log) {
         try {
             var level=pot.getLevel();
             var holder=level.getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElse(null);
@@ -277,7 +280,7 @@ final class KitchenTfc {
     static boolean light(BlockEntity pot) {
         if (lit(pot)) return true;
         var inv = (IItemHandler) DairyTfc.read(pot,"getInventory");
-        if (!is(inv.getStackInSlot(0),INPUTS.get(3))) return false;
+        if (!is(inv.getStackInSlot(0),INPUTS.get(3)) || !usableFuel(pot,inv.getStackInSlot(0))) return false;
         try {
             return (boolean)pot.getClass().getMethod("light",BlockState.class).invoke(pot,pot.getBlockState())
                     && lit(pot);
