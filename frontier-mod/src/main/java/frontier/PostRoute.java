@@ -20,6 +20,7 @@ public final class PostRoute extends Goal {
     private final ServerLevel level;
     private final Mob mob;
     private final BlockPos book;
+    private final CourierAccess.Binding courier;
     private final Deque<BlockPos> steps = new ArrayDeque<>();
     private BlockPos target;
     private State state = State.DONE;
@@ -27,6 +28,11 @@ public final class PostRoute extends Goal {
     private long deadline;
 
     PostRoute(ServerLevel level, Mob mob, BlockPos book) {
+        this(level, mob, book, null);
+    }
+
+    PostRoute(ServerLevel level, Mob mob, BlockPos book, CourierAccess.Binding courier) {
+        this.courier = courier;
         this.level = level;
         this.mob = mob;
         this.book = book;
@@ -118,6 +124,14 @@ public final class PostRoute extends Goal {
         if (!within(book) || !within(mob.blockPosition()) || mob.isPassenger()) { stop(); return; }
         if (!mob.onGround() || Math.abs(mob.getY()-target.getY()) > .01) {
             if (++still > 20) stop();
+            else if (courier != null && plans == 0 && state == State.WALKING && mob.onGround()) {
+                var exit = CourierBedExit.step(level, mob, courier, this::clear);
+                if (exit != null) {
+                    mob.getNavigation().stop();
+                    var point = Vec3.atBottomCenterOf(exit);
+                    mob.getMoveControl().setWantedPosition(point.x, mob.getY(), point.z, .72);
+                }
+            }
             return;
         }
         if (!mob.getNavigation().isDone()) mob.getNavigation().stop();

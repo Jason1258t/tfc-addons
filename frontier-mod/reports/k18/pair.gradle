@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k18/pair')
+        tasks.register('compilePairBedChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k18/PairBedChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('pairBedChecks', JavaExec) {
+            dependsOn tasks.named('compilePairBedChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass='frontier.PairBedChecks'
+            args project.findProperty('standQueue') ?: (System.getProperty('user.home') + '/.cache/tfc-plans/stand-queue')
+        }
+    }
+}

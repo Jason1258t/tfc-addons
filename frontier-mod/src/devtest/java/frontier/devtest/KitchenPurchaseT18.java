@@ -412,6 +412,7 @@ public final class KitchenPurchaseT18 {
                         && q.getString("Item").equals(first?CARROT:FOOD) && q.getLong("Date")==date+(first?600:0)
                         && q.getLong("Unit")==3 && q.getInt("Count")==cost/3,"wrong automatic trip "+r);
                 reset();
+                System.out.println(LOG+"pair departure="+lastPos+" order="+order+" ticks="+ticks);
                 if (!r.getBoolean("Funded")) balances(prior,cost,false,trips);
             }
             require(order.equals(r.getUUID("Order")) && worker.equals(r.getUUID("Worker"))
