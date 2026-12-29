@@ -55,7 +55,9 @@ public final class FieldLayout {
             return beds.get(1);
         }
         public boolean serves(BlockPos work) {
-            return design!=Design.DRILL || SowingLane.inRange(drillStart(),work);
+            // The hitch and every corner visited by SowingLane.access must also be in FieldAccess range.
+            return design!=Design.DRILL || SowingLane.inRange(drillStart(),work)
+                    && paths.stream().filter(this::corridor).allMatch(p->p.above().distManhattan(work)<=46);
         }
         private boolean corridor(BlockPos p) {
             return design==Design.DRILL && Math.abs(p.getX()-drillStart().getX())<=2;
