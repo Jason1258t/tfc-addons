@@ -1,0 +1,84 @@
+package frontier;
+
+import frontier.HomeBuild.Order;
+import frontier.SettlementService.Context;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+
+import static frontier.Territory.require;
+
+/** The parcel is authoritative. Only an observed fresh placement may replace a lost receipt. */
+final class HomeRepair {
+    static final String KEY="FrontierHomeReplacement";
+    private HomeRepair() {}
+
+    static Order active(Territory land,BlockPos pos) {
+        for (var order:land.homeOrders().values())
+            if (!order.complete() && order.chest.equals(pos)) return order;
+        return null;
+    }
+
+    static boolean protectedChest(Territory land,BlockPos pos,CompoundTag data) {
+        // If a ledger is unreadable, protect only chests with evidence of a construction order.
+        if (land.quarantined()) return data.contains(HomeBuild.STAMP) || data.contains(KEY);
+        return active(land,pos)!=null;
+    }
+
+    static void owner(Order r,SettlementRoster.Town town,java.util.UUID actor) {
+        var job=town==null?null:town.vacancy(r.origin.job());
+        require(job!=null && r.owner.equals(actor) && r.owner.equals(town.owner()) && r.town.equals(town.id())
+                && r.core.asLong()==town.core() && job.work()==r.chest.asLong() && "builder".equals(job.role())
+                && "minecraft:chest".equals(job.workBlock()),"Проверьте исходное рабочее место стройки");
+    }
+
+    static void placed(ServerPlayer actor,Order r) {
+        var level=actor.serverLevel();
+        var town=SettlementRoster.get(level).town(r.town);
+        owner(r,town,actor.getUUID());
+        require(!actor.isSpectator() && actor.mayBuild() && level.mayInteract(actor,r.chest)
+                && Territory.get(level).inside(r.town,r.chest)
+                && CourierAccess.permitted(level,actor,new BlockPos[]{r.chest.below(),r.chest,r.chest.above()}),
+                "Нет прав на восстановление сундука");
+        var stock=TerritoryGuard.warehouse(actor,town,r.chest);
+        require(stock.isEmpty() && stock.getPersistentData().isEmpty(),"Поставьте новый пустой одиночный сундук");
+        stock.getPersistentData().putUUID(KEY,r.id());
+        stock.setChanged();
+    }
+
+    record Offer(ChestBlockEntity source,CompoundTag order) {}
+
+    static Offer inspect(Order r,ChestBlockEntity chest,boolean occupied,CourierJob.Phase phase) {
+        require(!r.complete() && !r.installing,"Сначала сверьте последнюю установку");
+        require(!occupied && (phase==null || phase==CourierJob.Phase.CANCELLED),
+                "Сначала сверьте исходный сундук и доставку");
+        var data=chest.getPersistentData();
+        require(!chest.isRemoved() && chest.getBlockPos().equals(r.chest)
+                && data.size()==1 && data.hasUUID(KEY) && r.id().equals(data.getUUID(KEY)),
+                "Нужен новый сундук владельца · "+r.chest.toShortString());
+        require(chest.isEmpty(),"До подтверждения освободите новый сундук · "+r.chest.toShortString());
+        return new Offer(chest,r.save());
+    }
+
+    static Offer review(Context c,Order r) {
+        owner(r,c.town(),c.actor().getUUID());
+        var l=c.level();
+        var ledger=CourierJob.book(l);
+        var stock=HomeBuild.source(c,r.chest);
+        var shipment=HomeDelivery.shipment(r,ledger);
+        var offer=inspect(r,stock,ledger.occupied(r.chest),shipment==null?null:shipment.phase());
+        HomePlan.check(c.actor(),r.core,r.id(),r.done());
+        require(SettlementService.checkEvidence(l,c.town(),false),"Проверьте ведомость поселения");
+        return offer;
+    }
+
+    static void restore(Order r,Offer expected,Offer current) {
+        require(current!=null && current.equals(expected),"Обновите подтверждение восстановления");
+        var chest=current.source();
+        chest.getPersistentData().remove(KEY);
+        r.stamp(chest);
+        r.retry=0;
+        r.note="";
+    }
+}

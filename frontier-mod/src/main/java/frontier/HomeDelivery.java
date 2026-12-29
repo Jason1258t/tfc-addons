@@ -45,7 +45,7 @@ final class HomeDelivery {
         return recall(shipment,chest);
     }
 
-    static CourierOrder current(Order r,ChestBlockEntity chest,CourierJob ledger) {
+    static CourierOrder shipment(Order r,CourierJob ledger) {
         if (!r.waiting()) return null;
         var id=r.supply.order(r.id(),r.shipped);
         CourierOrder o;
@@ -56,6 +56,13 @@ final class HomeDelivery {
                 && t.keeper().equals(o.b.worker()) && t.job().equals(o.b.job()) && t.from().equals(o.b.source())
                 && r.chest.equals(o.b.receiver()) && r.town.equals(o.b.town()) && r.owner.equals(o.b.founder())
                 && r.core.equals(o.b.core()) && t.count()==o.count,"Сверьте накладную доставки дома");
+        return o;
+    }
+
+    static CourierOrder current(Order r,ChestBlockEntity chest,CourierJob ledger) {
+        var o=shipment(r,ledger);
+        if (o==null) return null;
+        var id=o.id;
         if (o.phase()==Phase.RESERVED || o.phase()==Phase.CARRYING) {
             var port=new CourierOrder.Port(chest);
             require(port.matches(id,"Open") && o.receipt().equals(port.data().getCompound(CourierOrder.KEY).get("Irrigation")),
