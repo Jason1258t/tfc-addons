@@ -27,7 +27,8 @@ final class HomeDelivery {
                 case RESERVED -> "Груз забронирован";
                 case CARRYING -> "Кладовщик несёт груз";
                 case RETURNING -> "Возврат на склад";
-                case CANCELLED -> "Рейс отменён. Внесите недостающее вручную";
+                case CANCELLED -> shipment.homeLoss()?"Груз списан без возврата. Внесите недостающее вручную":
+                        "Рейс отменён. Внесите недостающее вручную";
                 case DONE -> "Сверка приёмки";
                 case HELD -> "Груз задержан";
             };
