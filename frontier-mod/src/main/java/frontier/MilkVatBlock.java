@@ -3,6 +3,7 @@ package frontier;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -44,6 +45,8 @@ public final class MilkVatBlock extends BaseEntityBlock {
         builder.add(HORIZONTAL_FACING);
     }
     @Override public BlockState getStateForPlacement(BlockPlaceContext c) {
+        // A picked-up block with copied BE data must never clone the inventory or the assignment.
+        if (c.getItemInHand().has(DataComponents.BLOCK_ENTITY_DATA)) return null;
         return defaultBlockState().setValue(HORIZONTAL_FACING,c.getHorizontalDirection().getOpposite());
     }
     @Override protected BlockState rotate(BlockState state,Rotation rotation) {

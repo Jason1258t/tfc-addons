@@ -22,7 +22,7 @@ import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction
 
 /** One physical inventory lives at the tap. Sections never own, copy or drop its contents. */
 public final class MilkVat extends BlockEntity {
-    private UUID owner=LandBook.NONE;
+    private UUID owner=LandBook.NONE, identity=LandBook.NONE;
     private FluidStack milk=FluidStack.EMPTY;
     private CompoundTag damaged;
     private final IFluidHandler probe=new Probe();
@@ -32,6 +32,7 @@ public final class MilkVat extends BlockEntity {
     }
 
     public UUID owner() {return owner;}
+    public UUID identity() {return identity;}
     public Set<BlockPos> sections() {return layout().sections();}
     public int capacity() {return layout().capacity();}
     public IFluidHandler tank() {return probe;}
@@ -39,6 +40,7 @@ public final class MilkVat extends BlockEntity {
     void placed(ServerPlayer player) {
         if (owner.equals(LandBook.NONE) && milk.isEmpty() && damaged==null) {
             owner=player.getUUID();
+            identity=UUID.randomUUID();
             setChanged();
         }
     }
@@ -73,22 +75,25 @@ public final class MilkVat extends BlockEntity {
         }
         var body=new CompoundTag();
         body.putUUID("Owner",owner);
+        body.putUUID("Identity",identity);
         body.put("Fluid",milk.saveOptional(lookup));
         tag.put("Vat",body);
     }
 
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
         super.loadAdditional(tag,lookup);
-        owner=LandBook.NONE;
+        owner=identity=LandBook.NONE;
         milk=FluidStack.EMPTY;
         var body=tag.getCompound("Vat");
         damaged=body.copy();
-        if (!body.hasUUID("Owner") || !body.contains("Fluid",Tag.TAG_COMPOUND)) return;
+        if (!body.hasUUID("Owner") || !body.hasUUID("Identity") || !body.contains("Fluid",Tag.TAG_COMPOUND)
+                || body.getUUID("Owner").equals(LandBook.NONE)!=body.getUUID("Identity").equals(LandBook.NONE)) return;
         var raw=body.getCompound("Fluid");
         var parsed=FluidStack.parseOptional(lookup,raw);
         if (!raw.equals(parsed.saveOptional(lookup)) || !parsed.isEmpty() && (!valid(parsed)
                 || parsed.getAmount()>MilkVatLayout.MAX*MilkVatLayout.UNIT || body.getUUID("Owner").equals(LandBook.NONE))) return;
         owner=body.getUUID("Owner");
+        identity=body.getUUID("Identity");
         milk=parsed;
         damaged=null;
     }
