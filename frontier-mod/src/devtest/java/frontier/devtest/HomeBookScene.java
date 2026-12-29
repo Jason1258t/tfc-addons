@@ -29,11 +29,13 @@ import tfc.stand.scene.Scene;
 @EventBusSubscriber(modid="frontier_devtest",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
 public final class HomeBookScene {
     private static final String NAME="frontier-home18-book";
+    private static final String WINDOWS="frontier-home18-windows";
     private static BlockPos book,corner;
     private static CompoundTag previous;
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
-        if (Scene.requested(NAME)) event.enqueueWork(()->Scene.launch(HomeBookScene::start));
+        for (var name:java.util.List.of(NAME,WINDOWS)) if (Scene.requested(name))
+            event.enqueueWork(()->Scene.launch(()->start(name)));
     }
 
     private static Minecraft mc() { return Minecraft.getInstance(); }
@@ -86,8 +88,8 @@ public final class HomeBookScene {
                 && page.getLong("Signature")!=0 && !page.hasUUID("Booking"));
     }
 
-    private static void start() {
-        var scene=new Scene(NAME).area(21,19).gui(true);
+    private static void start(String name) {
+        var scene=new Scene(name).area(21,19).gui(true);
         scene.server("Пост I и ровный участок у рынка",c->{
             book=c.at(0,12,0);
             corner=book.offset(4,-1,5);
@@ -121,16 +123,18 @@ public final class HomeBookScene {
             bill(scene,"birch",true,false);
             offers.add(page().getLong("Signature"));
         }).ticks(6).shot("rotated");
-        reply(scene,"Выбрать стеклянные панели",()->press("home.blocks"),"HOME_REVIEW",true);
-        scene.client("Окна из четырёх панелей",()->{
-            bill(scene,"birch",true,true);
-            scene.check("Новая подпись для панелей",offers.add(page().getLong("Signature")));
-        }).ticks(6).shot("panes");
-        reply(scene,"Вернуть стеклянные блоки",()->press("home.panes"),"HOME_REVIEW",true);
-        scene.client("Восстановлена исходная смета",()->{
-            bill(scene,"birch",true,false);
-            scene.check("Повторный выбор блоков с новой подписью",offers.add(page().getLong("Signature")));
-        });
+        if (WINDOWS.equals(name)) {
+            reply(scene,"Выбрать стеклянные панели",()->press("home.blocks"),"HOME_REVIEW",true);
+            scene.client("Окна из четырёх панелей",()->{
+                bill(scene,"birch",true,true);
+                scene.check("Новая подпись для панелей",offers.add(page().getLong("Signature")));
+            }).ticks(6).shot("panes");
+            reply(scene,"Вернуть стеклянные блоки",()->press("home.panes"),"HOME_REVIEW",true);
+            scene.client("Восстановлена исходная смета",()->{
+                bill(scene,"birch",true,false);
+                scene.check("Повторный выбор блоков с новой подписью",offers.add(page().getLong("Signature")));
+            });
+        }
         scene.server("После примерки в точке А появился сундук",c->c.set(corner,Blocks.CHEST.defaultBlockState()));
         reply(scene,"Строитель",()->press("home.staff"),"HOME_REVIEW",true);
         scene.client("Первое условие найма",()->scene.check("Предложено назначить казну, аванс недоступен",
