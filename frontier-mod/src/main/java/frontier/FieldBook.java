@@ -38,6 +38,9 @@ final class FieldBook {
         card.putUUID("CareOrder",site.order());
         card.putBoolean("Dry",site.outlet()==null);
         card.putInt("Layout",site.layout());
+        if (site.layout()>=33) {
+            card.putLong("DrillStart",FieldLayout.restore(site.layout(),site.beds()).drillStart().asLong());
+        }
         var access=FieldAccess.check(level,site.plot(),c.actor());
         if (access!=null) {
             var groups=new ArrayList<java.util.List<BlockPos>>();

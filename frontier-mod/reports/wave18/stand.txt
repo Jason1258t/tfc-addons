@@ -83,15 +83,21 @@ frontier-f18-pump-20261229-095530-9fa3402a dc620d404500d185c9de885687d395274889f
     FRONTIER F18P START
     FRONTIER F18P ASSERTFAIL java.lang.AssertionError: water balance create:fluid_tank 508+0 ticks=187
 
-frontier-k18-20261229-095542-41ee9c4b dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
+frontier-k18-20261229-095542-41ee9c4b dc620d404500d185c9de885687d395274889f1c6 addon_stand=accepted
   main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
   devtest 34cbb8421c31da9dcb8fffa5cb3f55c586e74514f14d9366d056caf2ebf6cb40
-  20261229-095547-23b9 client from new no local result
+  20261229-095547-23b9 client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-k18-accepted.png 9a72aa75d651caa02d9c2e7dbff59695b84f0c5de3e036aa446e6f2796652605
+    screenshots/scene-frontier-k18-counter.png c81de39acb0ee8f8c5d37bcfcb161ff0a2cf589dfb382a532ee7e15097cb3957
+    screenshots/scene-frontier-k18-waybill.png 278ab04bbe86172f75b8ce73a0fd37596b73cdd3213b9b2e951476dec522643f
 
-frontier-w17-20261229-095548-ad1c7c0d dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
+frontier-w17-20261229-095548-ad1c7c0d dc620d404500d185c9de885687d395274889f1c6 addon_stand=accepted
   main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
   devtest 34cbb8421c31da9dcb8fffa5cb3f55c586e74514f14d9366d056caf2ebf6cb40
-  20261229-095557-c954 water from new no local result
+  20261229-095557-c954 water from new passed jars=verified 20261117-180033-6dff
+    rcon 854795c2df235c6eb2a23bf275154bd97005ee7045e9c9c8951726edb0ed5594
+    FRONTIER W17 START
+    FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true before=15 after=35 ticks=159
 
 frontier-t17-20261229-100028-ed129db3 dc27f3cb163c1111a6d433782ea4d884020e44f2 addon_stand=pending
   main 8a51b70ceff3f035d2f8c2eefe21a7ade790084aa4f13ffac9859bd9499f23f9
@@ -162,3 +168,23 @@ frontier-barley-20261229-104346-606d8b3b 95c8d1289b7b0c3c10466464d33a02f3aa1883c
   devtest 5f58f5efbddd71cec4762de2f4bfc0ae6d9a569bec278f2a86c6a68532457f20
   20261229-104356-c344 plain from new no local result
   20261229-104406-dd94 irrigated from new no local result
+
+frontier-t18-layout-20261229-104658-db1f36f0 b6964a72696ab47c335778e6eadcdc942afb790a addon_stand=pending
+  main 0c224bcc6e161e99de3ad5f02d389bf375652a66426e0b2d4721d0cb4cdbaa52
+  devtest 0efea57b25035b78f52184db600a89f72a3ada0452d4c3272f131caf69021cd1
+  20261229-104707-f413 client from new no local result
+
+frontier-t17-20261229-105204-6541eb91 cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=pending
+  main 48bbd39eb46d17d78128154b3cdbdbc345ab64c0cc91776519ae5b6b38ab6266
+  devtest 9132ad9dc1e544c8ea6ae4c6006dd4599fb0c2aef153fac5cf87f12ea71a8b64
+  20261229-105214-df7f forecast from new no local result
+
+frontier-f18-pump-20261229-105215-bddefac8 cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=pending
+  main 48bbd39eb46d17d78128154b3cdbdbc345ab64c0cc91776519ae5b6b38ab6266
+  devtest 9132ad9dc1e544c8ea6ae4c6006dd4599fb0c2aef153fac5cf87f12ea71a8b64
+  20261229-105223-99fa pump from new no local result
+
+frontier-barley-drill-20261229-105224-eb475c5c cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=pending
+  main 48bbd39eb46d17d78128154b3cdbdbc345ab64c0cc91776519ae5b6b38ab6266
+  devtest 9132ad9dc1e544c8ea6ae4c6006dd4599fb0c2aef153fac5cf87f12ea71a8b64
+  20261229-105237-fd6b drill from new no local result

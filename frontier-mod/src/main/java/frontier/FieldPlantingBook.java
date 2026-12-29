@@ -73,6 +73,7 @@ final class FieldPlantingBook {
         var points=new ArrayList<BlockPos>();
         for (var s:sites) {
             require(s.plot().work().equals(site.plot().work()),CHANGED);
+            if (s.layout()>=33) continue; // An explicit strip needs its own team and measured load.
             require(s.beds().stream().allMatch(level::hasChunkAt),"Загрузите все поля фермера");
             // A planted field still gets water, but cannot be enrolled for a second sowing.
             if (s.beds().stream().anyMatch(pos->!level.isEmptyBlock(pos.above()))) continue;

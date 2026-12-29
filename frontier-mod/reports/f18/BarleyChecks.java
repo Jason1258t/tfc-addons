@@ -50,6 +50,13 @@ public final class BarleyChecks {
     }
 
     private static void save() {
+        for (int c=-1;c<=2;c++) for (int r=-1;r<=2;r++) for (int b=-1;b<=2;b++) {
+            int[] stock={c,r,b};
+            check(FieldCrop.choose(false,stock)==FieldCrop.choose(stock),"free selection");
+            check(FieldCrop.choose(true,stock)==(b>=0?BARLEY:FieldCrop.choose(stock)),"grain first or fallback");
+        }
+        check(!FieldLayout.grain(0),"manual beds stay independent");
+        for (int i=1;FieldLayout.valid(i);i++) check(FieldLayout.grain(i)==(i>=17 && i<=24),"grain layout "+i);
         var lookup=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var soil=new BlockPos(1619,199,1604);
         var valve=soil.south(4);
@@ -78,6 +85,15 @@ public final class BarleyChecks {
             check(!loaded.quarantined() && loaded.jobs.get(farmer).plan.beds.stream().map(j->j.crop).toList().equals(crops),
                     "mixed ledger "+crops);
             check(saved.equals(loaded.save(new CompoundTag(),lookup)),"lossless ledger "+crops);
+            check(!loaded.jobs.get(farmer).plan.preferGrain,"legacy free selection");
+            var previous=plan.receipt();
+            plan.preferGrain=true;
+            var preferred=fields.save(new CompoundTag(),lookup);
+            var active=FieldLedger.load(preferred.copy(),lookup);
+            check(!active.quarantined() && active.jobs.get(farmer).plan.preferGrain
+                    && active.jobs.get(farmer).plan.receipt().equals("G/"+previous),"policy receipt survives");
+            preferred.getList("Jobs",10).getCompound(0).putInt("PreferGrain",1);
+            check(FieldLedger.load(preferred,lookup).quarantined(),"invalid policy");
         }
     }
 
