@@ -31,6 +31,14 @@ public final class Territory extends SettlementData {
     private final Map<UUID,WarehouseReservation> warehouses=new LinkedHashMap<>();
     private final Map<UUID,WarehouseVisit.Call> inspections=new LinkedHashMap<>();
     private final Map<UUID,WarehouseCertificate> acceptedWarehouses=new LinkedHashMap<>();
+    List<WarehouseCertificate> stores(UUID town,UUID owner) {
+        mutable();
+        return acceptedWarehouses.entrySet().stream().filter(e->{
+            var p=parcels.get(e.getKey());
+            return p!=null && p.town().equals(town) && p.owner().equals(owner)
+                    && p.kind()==Kind.STORAGE && p.state()==State.ACTIVE;
+        }).map(Map.Entry::getValue).toList();
+    }
     WarehouseCertificate certificate(UUID id) { mutable(); return acceptedWarehouses.get(id); }
     void changeBin(UUID town,UUID owner,UUID id,WarehouseCertificate seen,int index,UUID seal,boolean enabled) {
         var p=parcel(id);
