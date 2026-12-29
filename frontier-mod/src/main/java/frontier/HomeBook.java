@@ -20,16 +20,17 @@ public final class HomeBook {
 
     record Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
                  HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
-                 SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change,HomeDelivery.Recall recall) {
+                 SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change,HomeDelivery.Recall recall,
+                 HomeRepair.Offer repair) {
         Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
               HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
               SettlementRoster.Resident person,SettlementRoster.Vacancy job) {
-            this(town,draft,token,expires,action,staff,plan,id,bid,person,job,null,null);
+            this(town,draft,token,expires,action,staff,plan,id,bid,person,job,null,null,null);
         }
         boolean matches(HomeRequest q,UUID townId,long now) {
             return town.equals(townId) && token!=0 && token==q.signature() && now<expires
                     && draft.equals(q.with(REVIEW,0)) && (q.action()==action && action!=REVIEW
-                    || q.action()==CANCEL && plan!=null && id!=null && person==null && change==null && recall==null && (action==SIGN || action==REVIEW));
+                    || q.action()==CANCEL && plan!=null && id!=null && person==null && change==null && recall==null && repair==null && (action==SIGN || action==REVIEW));
         }
     }
 
@@ -102,7 +103,16 @@ public final class HomeBook {
             case RECALL -> {
                 var r=land.homeOrder(old.id());
                 require(q.index()==0 && r!=null && r.waiting() && !r.installing,CHANGED);
-                HomeDelivery.cancel(c,r,old.recall());
+                if (old.repair()!=null) {
+                    var repair=HomeRepair.review(c,r);
+                    require(repair.reservation()!=null && repair.equals(old.repair()),CHANGED);
+                    CourierJob.cancel(c.actor(),repair.reservation());
+                } else HomeDelivery.cancel(c,r,old.recall());
+            }
+            case RESTORE -> {
+                var r=land.homeOrder(old.id());
+                require(q.index()==0 && r!=null && old.repair()!=null,CHANGED);
+                HomeRepair.restore(r,old.repair(),HomeRepair.review(c,r));
             }
             case MOVE -> {
                 require(old.person().equals(c.town().resident(old.person().npc()))
@@ -244,15 +254,34 @@ public final class HomeBook {
             var action=selected==null?(order.paused?RESUME:PAUSE):REASSIGN;
             if (order.installing) return null;
             try {
+                var level=c.level();
+                require(level.hasChunkAt(order.chest),"Загрузите место рабочего сундука · "+order.chest.toShortString());
+                require(!level.isEmptyBlock(order.chest),"Поставьте пустой одиночный сундук на прежнее место · "
+                        +order.chest.toShortString()+" · затем подтвердите восстановление");
+                if (level.getBlockEntity(order.chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box
+                        && box.getPersistentData().contains(HomeRepair.KEY)) {
+                    var repair=HomeRepair.review(c,order);
+                    require(selected==null,"Вернитесь к текущему строителю для восстановления сундука");
+                    HomeDelivery.remaining(order,plan,box,repair.phase(),bill);
+                    if (repair.reservation()!=null) {
+                        out.putUUID("ShipmentId",repair.reservation());
+                        out.putString("ShipmentPhase",repair.phase().name());
+                        out.putString("Status","Груз ещё на складе. Отзовите бронь, затем восстановите сундук");
+                        return new Offer(town,q,token,expires,RECALL,null,plan,id,null,null,null,null,null,repair);
+                    }
+                    out.putString("Status","Новый сундук · "+order.chest.toShortString()
+                            +" · подтвердите восстановление, затем верните молот и материалы");
+                    return new Offer(town,q,token,expires,RESTORE,null,plan,id,null,null,null,null,null,repair);
+                }
                 var recall=HomeDelivery.review(c,order,plan,bill,out);
                 if (order.waiting()) {
                     if (selected!=null || recall==null) return null;
-                    return new Offer(town,q,token,expires,RECALL,null,plan,id,null,null,null,null,recall);
+                    return new Offer(town,q,token,expires,RECALL,null,plan,id,null,null,null,null,recall,null);
                 }
                 var change=HomeAssignment.review(c,order,selected,action);
                 if (action==PAUSE) out.putBoolean("CanPause",true);
                 if (action==RESUME) out.putBoolean("CanResume",true);
-                return new Offer(town,q,token,expires,action,null,plan,id,null,null,null,change,null);
+                return new Offer(town,q,token,expires,action,null,plan,id,null,null,null,change,null,null);
             } catch (IllegalArgumentException|IllegalStateException unavailable) {
                 out.putString("Status",order.done()+"/"+order.total+" · "+unavailable.getMessage());
                 return null;

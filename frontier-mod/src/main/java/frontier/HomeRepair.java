@@ -2,6 +2,7 @@ package frontier;
 
 import frontier.HomeBuild.Order;
 import frontier.SettlementService.Context;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,7 +27,7 @@ final class HomeRepair {
         return active(land,pos)!=null;
     }
 
-    static void owner(Order r,SettlementRoster.Town town,java.util.UUID actor) {
+    static void owner(Order r,SettlementRoster.Town town,UUID actor) {
         var job=town==null?null:town.vacancy(r.origin.job());
         require(job!=null && r.owner.equals(actor) && r.owner.equals(town.owner()) && r.town.equals(town.id())
                 && r.core.asLong()==town.core() && job.work()==r.chest.asLong() && "builder".equals(job.role())
@@ -47,18 +48,22 @@ final class HomeRepair {
         stock.setChanged();
     }
 
-    record Offer(ChestBlockEntity source,CompoundTag order) {}
+    record Offer(ChestBlockEntity source,CompoundTag order,CourierJob.Phase phase,UUID reservation) {}
 
     static Offer inspect(Order r,ChestBlockEntity chest,boolean occupied,CourierJob.Phase phase) {
         require(!r.complete() && !r.installing,"Сначала сверьте последнюю установку");
         require(!occupied && (phase==null || phase==CourierJob.Phase.CANCELLED),
                 "Сначала сверьте исходный сундук и доставку");
+        return empty(r,chest,phase,null);
+    }
+
+    private static Offer empty(Order r,ChestBlockEntity chest,CourierJob.Phase phase,UUID reservation) {
         var data=chest.getPersistentData();
         require(!chest.isRemoved() && chest.getBlockPos().equals(r.chest)
                 && data.size()==1 && data.hasUUID(KEY) && r.id().equals(data.getUUID(KEY)),
                 "Нужен новый сундук владельца · "+r.chest.toShortString());
         require(chest.isEmpty(),"До подтверждения освободите новый сундук · "+r.chest.toShortString());
-        return new Offer(chest,r.save());
+        return new Offer(chest,r.save(),phase,reservation);
     }
 
     static Offer review(Context c,Order r) {
@@ -67,6 +72,9 @@ final class HomeRepair {
         var ledger=CourierJob.book(l);
         var stock=HomeBuild.source(c,r.chest);
         var shipment=HomeDelivery.shipment(r,ledger);
+        // An uncollected reservation has no cargo. Cancel it separately before signing a replacement.
+        if (shipment!=null && shipment.phase()==CourierJob.Phase.RESERVED && !r.installing && !r.complete())
+            return empty(r,stock,shipment.phase(),shipment.id);
         var offer=inspect(r,stock,ledger.occupied(r.chest),shipment==null?null:shipment.phase());
         HomePlan.check(c.actor(),r.core,r.id(),r.done());
         require(SettlementService.checkEvidence(l,c.town(),false),"Проверьте ведомость поселения");
@@ -74,7 +82,8 @@ final class HomeRepair {
     }
 
     static void restore(Order r,Offer expected,Offer current) {
-        require(current!=null && current.equals(expected),"Обновите подтверждение восстановления");
+        require(current!=null && current.reservation()==null && current.equals(expected)
+                && current.order().equals(r.save()),"Обновите подтверждение восстановления");
         var chest=current.source();
         chest.getPersistentData().remove(KEY);
         r.stamp(chest);
