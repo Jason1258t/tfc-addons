@@ -13,6 +13,8 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class InstallationChecks {
     private static int checked;
@@ -74,6 +76,96 @@ public final class InstallationChecks {
         test(!r.active() && r.site.next()==-1 && n==Integer.bitCount(mask) && r.report().startsWith("Поливная линия готова"),"finish");
     }
 
+    private static void denied(Runnable call) {
+        try { call.run(); }
+        catch (IllegalArgumentException|IllegalStateException expected) { checked++; return; }
+        throw new AssertionError("unexpected supply approval");
+    }
+
+    private static CourierJob.View receipt(Run r,CourierJob.Phase phase,int change) {
+        var t=r.supply.trips().get(r.shipped);
+        return new CourierJob.View(change==1?id(71):r.delivery(),change==2?id(72):t.keeper(),change==3?t.from().north():t.from(),
+                change==4?r.chest.west():r.chest,change==5?t.count()+1:t.count(),phase,
+                change==6?new ItemStack(Items.STICK):ItemStack.EMPTY,"");
+    }
+
+    private static Run resume(Path path,Run r) throws Exception {
+        var original=image(r);
+        NbtIo.writeCompressed(original,path);
+        var loaded=IrrigationBuild.load(NbtIo.readCompressed(path,NbtAccounter.unlimitedHeap()));
+        test(!loaded.quarantined() && save(loaded).equals(original),"supply disk roundtrip");
+        var copy=Run.read(save(loaded).getList("Orders",10).getCompound(0));
+        test(copy.proof().equals(r.proof()) && copy.shipped==r.shipped && copy.report().equals(r.report()),"supply proof");
+        return copy;
+    }
+
+    private static void supply(Path path) throws Exception {
+        var order=run(1,ANCHOR,3,7,0);
+        test(!order.proof().contains("Supply") && !order.proof().contains("Shipped"),"legacy proof");
+        var from=ANCHOR.west(17).above();
+        var pipes=new IrrigationSupply.Trip(id(60),id(61),from,id(62),5,false,1,7);
+        var valve=new IrrigationSupply.Trip(id(60),id(61),from,id(62),8,true,1,4);
+        order.supply=new IrrigationSupply(List.of(pipes,valve));
+        var first=resume(path,order);
+        var begin=first.proof();
+        test(first.active() && first.waiting() && first.shipped==0 && first.report().startsWith("Снабжение монтажа · 0/2")
+                && order.delivery().equals(first.delivery()),"first trip");
+        first.checkBalance(1,0);
+        denied(()->first.checkBalance(2,0));
+        denied(()->first.checkBalance(1,1));
+        for (var phase:CourierJob.Phase.values()) if (phase!=CourierJob.Phase.DONE) {
+            var v=receipt(first,phase,0);
+            denied(()->first.accept(v));
+            test(first.proof().equals(begin),"receipt mutated at "+phase);
+        }
+        for (int change=1;change<=6;change++) {
+            var altered=receipt(first,CourierJob.Phase.DONE,change);
+            denied(()->first.accept(altered));
+        }
+        first.installing=true;
+        denied(first::installed);
+        locked(image(first));
+        first.installing=false;
+        for (int i=0;i<7;i++) {
+            var root=image(first);
+            var row=root.getList("Orders",10).getCompound(0);
+            var trip=row.getCompound("Supply").getList("Trips",10).getCompound(0);
+            switch (i) {
+                case 0 -> row.putInt("Shipped",-1);
+                case 1 -> row.putInt("Shipped",3);
+                case 2 -> row.putInt("Missing",3);
+                case 3 -> row.remove("Shipped");
+                case 4 -> trip.putLong("From",first.chest.asLong());
+                case 5 -> trip.putUUID("Keeper",first.call.worker());
+                case 6 -> trip.putInt("Count",3);
+            }
+            locked(root);
+        }
+        var arrival=receipt(first,CourierJob.Phase.DONE,0);
+        first.accept(arrival);
+        var second=resume(path,first);
+        test(second.waiting() && second.shipped==1 && !second.delivery().equals(arrival.order())
+                && !begin.equals(second.proof()) && second.site.missing()==7,"second trip");
+        denied(()->second.accept(arrival));
+        second.checkBalance(2,0);
+        denied(()->second.checkBalance(2,1));
+        denied(()->second.checkBalance(1,0));
+        second.accept(receipt(second,CourierJob.Phase.DONE,0));
+        var ready=resume(path,second);
+        test(!ready.waiting() && ready.active() && ready.delivery()==null && ready.report().startsWith("Монтаж полива · 0/3"),"all arrived");
+        ready.checkBalance(2,1);
+        denied(()->ready.checkBalance(2,0));
+        denied(()->ready.checkBalance(1,1));
+        denied(()->ready.accept(arrival));
+        ready.installing=true;
+        ready.installed();
+        var after=resume(path,ready);
+        test(after.site.missing()==3 && after.shipped==2 && !after.waiting(),"no repeat after work");
+        order.stopped="Доставка отменена";
+        var cancelled=resume(path,order);
+        test(!cancelled.active() && !cancelled.waiting() && cancelled.delivery()==null,"cancel survives restart");
+    }
+
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
@@ -109,6 +201,7 @@ public final class InstallationChecks {
             bad.getList("Orders",10).getCompound(0).putInt("Missing",badMask);
             locked(bad);
         }
-        System.out.println("PASS IRRIGATION BUILD checks="+checked+" layouts="+schemes+" gap masks=7 disk=ok corrupted=16");
+        supply(file);
+        System.out.println("PASS IRRIGATION BUILD checks="+checked+" layouts="+schemes+" gap masks=7 disk=ok trips=2 corrupted=24");
     }
 }
