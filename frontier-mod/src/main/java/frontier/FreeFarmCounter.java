@@ -86,6 +86,16 @@ public final class FreeFarmCounter {
     }
 
     static @Nullable Site site(ServerLevel level, @Nullable ServerPlayer buyer, UUID npc) {
+        return inspect(level,buyer,npc,true);
+    }
+
+    static boolean canApproach(ServerLevel level,UUID npc,BlockPos work) {
+        var candidate=inspect(level,null,npc,false);
+        return candidate!=null && candidate.work().equals(work);
+    }
+
+    // Only the scheduled return may look up a distant owner. All transactions still require site().
+    private static @Nullable Site inspect(ServerLevel level,@Nullable ServerPlayer buyer,UUID npc,boolean present) {
         var roster=SettlementRoster.get(level);
         var town=roster.townOf(npc);
         if (roster.quarantined() || town==null || town.resident(npc)!=null) return null;
@@ -104,7 +114,7 @@ public final class FreeFarmCounter {
         if (buyer!=null && (buyer.level()!=level || !buyer.isAlive() || buyer.isSpectator()
                 || buyer.distanceToSqr(Vec3.atCenterOf(work))>36 || !level.mayInteract(buyer,work))) return null;
         var entity=level.getEntity(npc);
-        if (entity==null || !entity.isAlive() || entity.isRemoved() || entity.distanceToSqr(Vec3.atCenterOf(work))>36
+        if (entity==null || !entity.isAlive() || entity.isRemoved() || present && entity.distanceToSqr(Vec3.atCenterOf(work))>36
                 || !unclaimed(level,core,work,entity.blockPosition())) return null;
         var found=EasyNpcBridge.find(npc,level);
         var identity=new VisitorIdentity(npc,town.owner(),level.dimension().location().toString(),core);
@@ -171,6 +181,14 @@ public final class FreeFarmCounter {
                 new Request(id,farmer,Action.BUY,lot,count,TERMS.unitSpur(),-1));
     }
 
+    enum Turn { WAIT, APPROACH, TRADE, CLOSE }
+
+    static Turn turn(List<FarmMarket.View> rows,long period,double distanceSquared) {
+        boolean due=!rows.isEmpty() && rows.getFirst().period()<period;
+        if (distanceSquared<=36) return due?Turn.CLOSE:Turn.TRADE;
+        return due?Turn.APPROACH:Turn.WAIT;
+    }
+
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime()%20!=0) return;
         var roster=SettlementRoster.get(level);
@@ -182,7 +200,7 @@ public final class FreeFarmCounter {
         var farmers=town.residences().stream().filter(p->town.independent(p.npc())!=null).toList();
         if (farmers.isEmpty()) return;
         var npc=farmers.get((int)((turn/towns.size())%farmers.size())).npc();
-        var s=site(level,null,npc);
+        var s=inspect(level,null,npc,false);
         if (s==null) return;
         List<FarmMarket.View> rows;
         try {
@@ -190,11 +208,18 @@ public final class FreeFarmCounter {
         } catch (IllegalStateException held) {
             return; // Offer inspection reports the reason. Never re-stock a disputed lot.
         }
-        if (!rows.isEmpty() && rows.getFirst().period()<s.period()) {
-            var view=rows.getFirst();
-            FarmMarket.execute(level,null,FreeFarmCounter::authorize,
-                    new Request(view.closeId(),npc,Action.CLOSE,null,0,0,-1));
-            return;
+        switch (turn(rows,s.period(),s.farmer().distanceToSqr(Vec3.atCenterOf(s.work())))) {
+            case WAIT -> { return; }
+            case APPROACH -> {
+                FarmClosingWalk.request(level,s);
+                return;
+            }
+            case CLOSE -> {
+                FarmMarket.execute(level,null,FreeFarmCounter::authorize,
+                        new Request(rows.getFirst().closeId(),npc,Action.CLOSE,null,0,0,-1));
+                return;
+            }
+            case TRADE -> {}
         }
         var pending=((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0);
         if (product(pending) && rows.stream().noneMatch(v->v.stock().is(pending.getItem()))) {
