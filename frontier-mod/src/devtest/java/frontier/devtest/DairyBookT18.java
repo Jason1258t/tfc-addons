@@ -41,7 +41,7 @@ public final class DairyBookT18 {
     private static NetworkBookF16 book;
     private static String result;
     private static final BlockPos COW=BASE.offset(25,0,4), BARREL=BASE.offset(14,0,11);
-    private static boolean allHired,milking,automatic,mixed;
+    private static boolean allHired,milking,automatic,mixed,vat;
     private static int staffCount=3;
     private static int stage,until;
     private static Entity calf,outsider;
@@ -56,11 +56,12 @@ public final class DairyBookT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-dairy-book18-test").requires(src->src.hasPermission(4));
-        for (String mode:new String[]{"staff","start","herd","mixed"}) cmd.then(Commands.literal(mode).executes(c->{
+        for (String mode:new String[]{"staff","start","herd","mixed","vat"}) cmd.then(Commands.literal(mode).executes(c->{
             if (result!=null || ticks!=0) return 0;
             mixed=mode.equals("mixed");
             if (mixed) staffCount=1;
-            automatic=mode.equals("herd");
+            vat=mode.equals("vat");
+            automatic=vat || mode.equals("herd");
             milking=automatic || mode.equals("start");
             result="RUNNING";
             c.getSource().sendSuccess(()->Component.literal(LOG+"START "+mode),false);
@@ -184,8 +185,77 @@ public final class DairyBookT18 {
         require((boolean)read(cow,"isReadyForAnimalProduct"),"TFC cow not ready");
     }
 
+    /** A north-facing, owner-placed tap and eleven real sections. Only the fixture changes the shell. */
+    private static final class Vat {
+        static final BlockPos CORNER=BARREL.offset(1,2,1);
+        static MilkVat tap;
+        static UUID serial;
+
+        static void place() {
+            for (var p:BlockPos.betweenClosed(BARREL,CORNER))
+                require(level.isEmptyBlock(p) && level.getBlockEntity(p)==null,"occupied vat cell "+p);
+            require(level.isEmptyBlock(BARREL.north()) && level.isEmptyBlock(BARREL.north().above())
+                    && level.getBlockState(BARREL.north().below()).is(Blocks.STONE),"blocked approach");
+            var block=Frontier.MILK_VAT.get();
+            require(level.setBlockAndUpdate(BARREL,block.defaultBlockState()),"tap");
+            block.setPlacedBy(level,BARREL,level.getBlockState(BARREL),owner,Frontier.MILK_VAT_ITEM.get().getDefaultInstance());
+            tap=(MilkVat)level.getBlockEntity(BARREL);
+            serial=tap.identity();
+            require(tap.owner().equals(OWNER) && !LandBook.NONE.equals(serial),"unbound tap");
+            for (var p:BlockPos.betweenClosed(BARREL,CORNER)) {
+                if (!p.equals(BARREL)) require(level.setBlockAndUpdate(p.immutable(),Frontier.MILK_VAT_SECTION.get().defaultBlockState()),
+                        "vat section "+p);
+            }
+        }
+
+        static void card(int amount) throws Exception {
+            require(level.getBlockEntity(BARREL)==tap && tap.owner().equals(OWNER) && serial.equals(tap.identity())
+                    && tap.capacity()==60000 && tap.sections().size()==12 && tap.tank().getTankCapacity(0)==60000
+                    && milk()==amount,"vat geometry or contents");
+            var row=selection(list(),"Barrels",BARREL.asLong());
+            require(row.getInt("Capacity")==60000 && row.getInt("Milk")==amount && LandBook.milkRoom(row)
+                    && row.getInt("Species")== (amount==0?-1:0) && row.getString("Reason").isBlank(),"vat card "+row);
+        }
+
+        static void signedDestination(CompoundTag row) {
+            require(row.getLong("Receiver")==BARREL.asLong() && row.getInt("Capacity")==60000
+                    && row.getLong("Low")==BARREL.asLong() && serial.equals(row.getUUID("Tap")),"wrong vat "+row);
+        }
+
+        static void remove(int retained) throws Exception {
+            require(level.getBlockState(CORNER).is(Frontier.MILK_VAT_SECTION.get()) && level.removeBlock(CORNER,false)
+                    && tap.sections().isEmpty() && tap.capacity()==0 && milk()==retained,"invalid shell accepted");
+        }
+
+        static void repair(int retained) throws Exception {
+            require(level.isEmptyBlock(CORNER) && level.setBlockAndUpdate(CORNER,Frontier.MILK_VAT_SECTION.get().defaultBlockState()),
+                    "section repair");
+            card(retained);
+        }
+
+        static void damageBeforeApproval(LandBook.Request quote) throws Exception {
+            card(0);
+            var cost=book.page(quote,true);
+            signedDestination(cost);
+            var stale=LandBook.penApproval(quote,cost);
+            require(stale!=null,"missing vat signature");
+            remove(0);
+            // Do not open the list until after the attempted approval: that would itself invalidate the signature.
+            book.page(stale,false);
+            book.page(quote,false);
+            var page=list();
+            require(page.getList("Pens",Tag.TAG_COMPOUND).isEmpty() && ItemStack.matches(chest(WORK).getItem(0),original),
+                    "damaged vat signed");
+            for (var entry:page.getList("Barrels",Tag.TAG_COMPOUND))
+                require(((CompoundTag)entry).getLong("Pos")!=BARREL.asLong(),"damaged vat listed");
+            repair(0);
+            book.page(stale,false);
+            System.out.println(LOG+"vat tap="+serial+" capacity=60000 broken=blocked repaired=empty");
+        }
+    }
+
     private static int milk() throws Exception {
-        var tank=(IFluidHandler)read(level.getBlockEntity(BARREL),"getInventory");
+        var tank=vat?Vat.tap.tank():(IFluidHandler)read(level.getBlockEntity(BARREL),"getInventory");
         var fluid=tank.getFluidInTank(0);
         require(fluid.isEmpty() || BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString().equals("minecraft:milk"),
                 "unexpected liquid "+fluid);
@@ -230,6 +300,7 @@ public final class DairyBookT18 {
     }
     private static void enroll() throws Exception {
         var q=LandBook.penQuote(MENU,A,B,hired[0],BARREL);
+        if (vat) Vat.damageBeforeApproval(q);
         var invalid=LandBook.penApproval(q,book.page(q,true));
         book.page(new LandBook.Request(MENU,PEN_ASSIGN,BARREL,A,B.west(),hired[0],invalid.revision(),0),false);
         book.page(invalid,false);
@@ -238,13 +309,15 @@ public final class DairyBookT18 {
         var signed=LandBook.penApproval(q,cost);
         var result=book.page(signed,true);
         require(LandBook.penResult(q,result,true),"approval "+result);
+        if (vat) { Vat.signedDestination(cost); Vat.signedDestination(result); }
         pen=result.getUUID("Pen");
         book.page(signed,false);
         book.page(q,false);
         require(penRow().getInt("Cows")==0,"unexpected animal");
     }
     private static void assign() throws Exception {
-        level.setBlock(BARREL,BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:wood/barrel/oak"))
+        if (vat) Vat.place();
+        else level.setBlock(BARREL,BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:wood/barrel/oak"))
                 .orElseThrow().defaultBlockState(),3);
         require(milk()==0 && DairyJob.get(level).phase()==DairyJob.Phase.FREE,"nonempty dairy");
         require(!selection(list(),"Workers",WORK.asLong()).getString("Reason").isBlank(),"missing bucket ignored");
@@ -389,6 +462,20 @@ public final class DairyBookT18 {
             bucket(chest(WORK).getItem(0),false);
             outsider.setPos(Vec3.atBottomCenterOf(COW.south()));
             require(penRow().getInt("Ready")==1,"late arrival");
+            if (vat) {
+                Vat.card(1000);
+                Vat.remove(1000);
+                until=ticks+160;
+                stage=8;
+            } else stage=5;
+        } else if (stage==8) {
+            require(phase==DairyJob.Phase.DONE && second==0 && milk()==1000 && job.cargo().isEmpty(),
+                    "dispatched for damaged vat");
+            if (ticks<until) return;
+            bucket(chest(WORK).getItem(0),false);
+            Vat.repair(1000);
+            Vat.signedDestination(penRow());
+            System.out.println(LOG+"vat repaired=1000 assigned=true waiting=160");
             stage=5;
         } else if (stage==5 && phase==DairyJob.Phase.POUR) {
             require(second==1 && job.animal().equals(outsider.getUUID()),"wrong new arrival");
@@ -407,7 +494,11 @@ public final class DairyBookT18 {
             stage=7;
         } else if (stage==7) {
             require(phase==DairyJob.Phase.DONE && milk()==2000 && (int)read(cow,"getUses")==0,"work after stop");
-            if (ticks>=until) result="PASS herd=auto calf=grew outside=skipped exit=returned newcomer=milked stop=blocked milk=2000 uses=2 walk="+distance;
+            if (ticks>=until && vat) {
+                Vat.card(2000);
+                bucket(chest(WORK).getItem(0),false);
+                result="PASS vat=auto capacity=60000 broken=blocked restored=true stop=blocked milk=2000 uses=2 walk="+distance;
+            } else if (ticks>=until) result="PASS herd=auto calf=grew outside=skipped exit=returned newcomer=milked stop=blocked milk=2000 uses=2 walk="+distance;
         }
     }
 
