@@ -41,7 +41,11 @@ public final class DairyBookT18 {
     private static NetworkBookF16 book;
     private static String result;
     private static final BlockPos COW=BASE.offset(25,0,4), BARREL=BASE.offset(14,0,11);
-    private static boolean allHired,milking;
+    private static boolean allHired,milking,automatic;
+    private static int stage,until;
+    private static Entity calf,outsider;
+    private static UUID pen;
+    private static final BlockPos A=COW.offset(2,0,2), B=COW.offset(-2,0,-2);
     private static Entity cow,npc;
     private static ItemStack original;
     private static UUID order;
@@ -51,9 +55,10 @@ public final class DairyBookT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-dairy-book18-test").requires(src->src.hasPermission(4));
-        for (String mode:new String[]{"staff","start"}) cmd.then(Commands.literal(mode).executes(c->{
+        for (String mode:new String[]{"staff","start","herd"}) cmd.then(Commands.literal(mode).executes(c->{
             if (result!=null || ticks!=0) return 0;
-            milking=mode.equals("start");
+            automatic=mode.equals("herd");
+            milking=automatic || mode.equals("start");
             result="RUNNING";
             c.getSource().sendSuccess(()->Component.literal(LOG+"START "+mode),false);
             return 1;
@@ -214,8 +219,28 @@ public final class DairyBookT18 {
                     "unexpected dismissal refusal "+denied);
         }
     }
+    private static CompoundTag penRow() throws Exception {
+        var rows=list().getList("Pens",Tag.TAG_COMPOUND);
+        var row=rows.getCompound(0);
+        require(rows.size()==1 && pen.equals(row.getUUID("Pen")) && hired[0].equals(row.getUUID("Worker")),"pen "+rows);
+        return row;
+    }
+    private static void enroll() throws Exception {
+        var q=LandBook.penQuote(MENU,A,B,hired[0],BARREL);
+        var invalid=LandBook.penApproval(q,book.page(q,true));
+        book.page(new LandBook.Request(MENU,PEN_ASSIGN,BARREL,A,B.west(),hired[0],invalid.revision(),0),false);
+        book.page(invalid,false);
+        var cost=book.page(q,true);
+        require(cost.getInt("Cows")==0 && cost.getInt("Ready")==0 && LandBook.penResult(q,cost,false),"empty pen "+cost);
+        var signed=LandBook.penApproval(q,cost);
+        var result=book.page(signed,true);
+        require(LandBook.penResult(q,result,true),"approval "+result);
+        pen=result.getUUID("Pen");
+        book.page(signed,false);
+        book.page(q,false);
+        require(penRow().getInt("Cows")==0,"unexpected animal");
+    }
     private static void assign() throws Exception {
-        prepareCowAccess();
         level.setBlock(BARREL,BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:wood/barrel/oak"))
                 .orElseThrow().defaultBlockState(),3);
         require(milk()==0 && DairyJob.get(level).phase()==DairyJob.Phase.FREE,"nonempty dairy");
@@ -223,6 +248,24 @@ public final class DairyBookT18 {
         original=item("tfc:wooden_bucket");
         original.set(DataComponents.CUSTOM_NAME,Component.literal("T18-32"));
         chest(WORK).setItem(0,original.copy());
+        enroll();
+        prepareCowAccess();
+        if (automatic) {
+            calf=cow;
+            var clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+            set("setBirthTick",long.class,(long)read(clock,"getTicks"));
+            require(read(calf,"getAgeType").toString().equals("CHILD"),"expected calf");
+            prepareCowAccess();
+            outsider=cow;
+            outsider.setPos(Vec3.atBottomCenterOf(COW.east(4)));
+            var row=penRow();
+            require(row.getInt("Cows")==1 && row.getInt("Ready")==0,"outside or child counted ready "+row);
+            book.page(LandBook.dairyQuote(MENU,CORE,WORK,outsider.getUUID(),BARREL),false);
+            npc=level.getEntity(hired[0]);
+            last=npc.position();
+            until=ticks+160;
+            return;
+        }
         var available=list();
         var person=selection(available,"Workers",WORK.asLong());
         var animal=selection(available,"Animals",COW.asLong());
@@ -301,6 +344,70 @@ public final class DairyBookT18 {
         previous=phase;
     }
 
+    /** Advance only the test animal's age, never the job or the worker. */
+    private static void herd() throws Exception {
+        var job=DairyJob.get(level);
+        var phase=job.phase();
+        distance+=npc.position().distanceTo(last);
+        last=npc.position();
+        if (phase!=previous) {
+            System.out.println(LOG+"herd stage="+stage+" phase="+phase+" ticks="+ticks+" milk="+milk());
+            previous=phase;
+        }
+        int first=(int)read(calf,"getUses"),second=(int)read(outsider,"getUses");
+        require(first>=0 && first<=1 && second>=0 && second<=1,"duplicate uses");
+        if (stage<3) require(second==0,"milked outside");
+        if (stage==0) {
+            require(phase==DairyJob.Phase.FREE && first==0 && milk()==0,"premature pickup");
+            if (ticks<until) return;
+            cow=calf;
+            var clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+            set("setBirthTick",long.class,(long)read(clock,"getTicks")-10000000);
+            require(read(cow,"getAgeType").toString().equals("ADULT") && penRow().getInt("Ready")==1,"missed maturity");
+            stage=1;
+        } else if (stage==1 && phase==DairyJob.Phase.MILK) {
+            require(job.animal().equals(calf.getUUID()) && milk()==0 && first==0,"wrong target");
+            bucket(job.cargo(),false);
+            calf.setPos(Vec3.atBottomCenterOf(COW.west(4)));
+            stage=2;
+        } else if (stage==2) {
+            require(first==0 && milk()==0,"milked after exit");
+            if (phase!=DairyJob.Phase.DONE) return;
+            bucket(chest(WORK).getItem(0),false);
+            calf.setPos(Vec3.atBottomCenterOf(COW));
+            stage=3;
+        } else if (stage==3 && phase==DairyJob.Phase.POUR) {
+            require(first==1 && second==0 && job.animal().equals(calf.getUUID()),"wrong first milk");
+            bucket(job.cargo(),true);
+            calf.setPos(Vec3.atBottomCenterOf(COW.west(4)));
+            stage=4;
+        } else if (stage==4 && phase==DairyJob.Phase.DONE) {
+            require(first==1 && second==0 && milk()==1000,"first delivery");
+            bucket(chest(WORK).getItem(0),false);
+            outsider.setPos(Vec3.atBottomCenterOf(COW.south()));
+            require(penRow().getInt("Ready")==1,"late arrival");
+            stage=5;
+        } else if (stage==5 && phase==DairyJob.Phase.POUR) {
+            require(second==1 && job.animal().equals(outsider.getUUID()),"wrong new arrival");
+            var row=penRow();
+            var stop=LandBook.penStop(MENU,row);
+            var receipt=book.page(stop,true);
+            require(LandBook.penStopped(stop,row,receipt),"stop "+receipt);
+            book.page(stop,false);
+            stage=6;
+        } else if (stage==6 && phase==DairyJob.Phase.DONE) {
+            require(first==1 && second==1 && milk()==2000 && distance>20 && job.cargo().isEmpty(),"second delivery");
+            bucket(chest(WORK).getItem(0),false);
+            prepareCowAccess();
+            require(list().getList("Pens",Tag.TAG_COMPOUND).isEmpty(),"stop failed");
+            until=ticks+160;
+            stage=7;
+        } else if (stage==7) {
+            require(phase==DairyJob.Phase.DONE && milk()==2000 && (int)read(cow,"getUses")==0,"work after stop");
+            if (ticks>=until) result="PASS herd=auto calf=grew outside=skipped exit=returned newcomer=milked stop=blocked milk=2000 uses=2 walk="+distance;
+        }
+    }
+
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (!"RUNNING".equals(result)) return;
         level=event.getServer().overworld();
@@ -311,14 +418,15 @@ public final class DairyBookT18 {
             }
             if (ticks<90) return;
             if (ticks==90) setup();
-            require(ticks<(milking?3200:2000),"timeout "+previous);
+            require(ticks<(automatic?5200:milking?3200:2000),"timeout "+previous);
             if (!allHired) {
                 if (ticks%10!=0 || !hire()) return;
                 allHired=true;
                 if (milking) assign();
                 else result="PASS staff=3 signature=blocked replay=blocked cash=192";
             }
-            if (milking) observe();
+            if (automatic) herd();
+            else if (milking) observe();
         } catch (Throwable problem) {
             problem.printStackTrace();
             result="FAIL "+problem;

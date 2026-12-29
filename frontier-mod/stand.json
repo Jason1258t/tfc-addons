@@ -395,6 +395,20 @@
          "expect":["FRONTIER CHEESEWORKER18 PASS worker=1 stale=blocked replay=blocked milk=4000 rennet=2 cloth=4 whey=4000 curds=4 dated=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-dairy-book18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-dairy-book18-test start","sleep 190","frontier-dairy-book18-test report"],
+         "expect":["FRONTIER DAIRYBOOK18 PASS staff=3 signature=blocked replay=blocked dismissal=blocked bucket=returned milk=1000 uses=1 walk="],"failOn":["FRONTIER DAIRYBOOK18 FAIL","ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-herd18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-dairy-book18-test herd","sleep 295","frontier-dairy-book18-test report"],
+         "expect":["FRONTIER DAIRYBOOK18 PASS herd=auto calf=grew outside=skipped exit=returned newcomer=milked stop=blocked milk=2000 uses=2 walk="],"failOn":["FRONTIER DAIRYBOOK18 FAIL","ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
