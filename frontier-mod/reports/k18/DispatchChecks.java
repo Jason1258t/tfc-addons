@@ -86,8 +86,46 @@ public final class DispatchChecks {
         check(!oldBox.quarantined() && oldBox.boxes.get(p.to).sender==null);
         reject(()->oldBox.decline(oldBox.boxes.get(p.to),p.id));
     }
+    static void twoMeals() {
+        var b=base(); var one=dish();
+        var secondTicket=new PizzaTicket(id(901),b.boxes.get(id(42)).owner,id(902),menu);
+        var two=new Trip(secondTicket.receipt(),null,id(42),secondTicket,dish().purse,ItemStack.EMPTY);
+        b.add(one); b.add(two);
+        check(b.firstReady(two));
+        one.readyForPickup=true;
+        check(!b.firstReady(two));
+        one.worker=id(910); one.job=id(911);
+        for (var t:List.of(one,two)) {
+            t.phase=Phase.OUT;
+            t.cargo=new ItemStack(pizza);
+            PizzaSale.stamp(t.cargo,t.ticket);
+        }
+        two.follows=one.id;
+        var accident=reload(b);
+        var lost=accident.trips.get(one.id);
+        MailRescue.seal(accident,lost,new MailRescue.Seal(lost.worker,id(912),store,"minecraft:fall",false));
+        var after=reload(accident);
+        MailRescue.refund(after,after.trips.get(one.id),"unsafe");
+        check(after.trips.isEmpty());
+        for (var t:List.of(one,two)) {
+            var a=after.boxes.get(t.to);
+            check(a.refundTicket.equals(t.ticket) && a.refund.getFirst().getCount()==7 && a.inbox.isEmpty());
+        }
+        var original=reload(b);
+        var delivered=original.trips.get(one.id);
+        delivered.phase=Phase.HELD;
+        MailCourier.handover(original,delivered,original.boxes.get(one.to),null);
+        var remaining=reload(original);
+        var last=remaining.trips.get(two.id);
+        check(last.worker.equals(one.worker) && last.job.equals(one.job) && last.follows==null);
+        MailRescue.refund(remaining,last,"lost after first stop");
+        var done=reload(remaining);
+        check(done.trips.isEmpty() && done.boxes.get(one.to).refund.isEmpty()
+                && PizzaSale.labelled(done.boxes.get(one.to).inbox,one.id));
+        check(done.boxes.get(two.to).refundTicket.equals(two.ticket) && done.boxes.get(two.to).inbox.isEmpty());
+    }
     static void seed(Path path) throws Exception {
-        finance(); refusal();
+        finance(); refusal(); twoMeals();
         var b=base(); var staff=b.boxes.get(id(41)).staff;
         staff.posted.add(id(800)); staff.relief=true;
         check(staff.rank(false,false,false,false,false)==2);
