@@ -1,5 +1,6 @@
 package frontier;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +22,15 @@ import static frontier.Territory.require;
 public final class IrrigationValve extends BlockEntity {
     private final IrrigationIntake intake=new IrrigationIntake(1000);
     private record Quote(UUID actor,FieldCrop crop,Direction side,NetworkLedger.Grant grant,long revision,
-                         List<BlockPos> beds,int before) {}
+                         List<BlockPos> beds,int before,UUID care,UUID field,UUID inlet,UUID dedication) {
+        int cost() {return beds.size()*FieldMoisture.DOSE;}
+        int missing() {return Math.max(0,cost()-before);}
+    }
+    private IrrigationOrder order;
+    private WeakReference<BlockEntity> observed=new WeakReference<>(null);
+    private long stopUntil;
+    private int lastCost;
+    private String progress="Ожидается проверка поля";
     private record Dose(BlockEntity soil,CompoundTag stamp) {}
     private Quote preview;
     private long expires;
@@ -32,11 +41,62 @@ public final class IrrigationValve extends BlockEntity {
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registry) {
         super.saveAdditional(tag,registry);
         tag.put("Water",intake.save(registry));
+        if (order!=null) {
+            tag.put("IrrigationOrder",order.save());
+            tag.putInt("LastCost",lastCost);
+        }
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registry) {
         super.loadAdditional(tag,registry);
         intake.load(registry,tag.getCompound("Water"));
+        order=IrrigationOrder.read(tag.getCompound("IrrigationOrder"),getBlockPos());
+        lastCost=order==null?0:Math.clamp(tag.getInt("LastCost"),0,WaterPlan.LIMIT*FieldMoisture.DOSE);
+        progress="Ожидается проверка поля";
         preview=null;
+        observed.clear();
+        stopUntil=0;
+    }
+
+    private static String label(FieldCrop crop) {return crop==FieldCrop.CARROT?"морковь":"капуста";}
+
+    String status(ServerPlayer actor,UUID care) {
+        if (order==null || !order.owner().equals(actor.getUUID())) return "Автополив выключен";
+        String note=order.care().equals(care)?progress:"Уход изменился. Остановите прежнее поручение у вентиля";
+        return "Автополив · "+label(order.crop())+" · "+note+" · последняя подача "+lastCost+" мБ";
+    }
+
+    private Direction side() {
+        return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
+    }
+
+    private Quote quote(ServerPlayer actor,FieldCrop crop,boolean automatic) {
+        var l=actor.serverLevel();
+        var pos=getBlockPos();
+        require(l==level && !isRemoved() && l.hasChunkAt(pos) && l.getBlockEntity(pos)==this
+                && actor.isAlive() && actor.mayBuild() && !actor.isSpectator()
+                && (automatic || actor.canInteractWithBlock(pos,1)),"Подойдите к вентилю своего поля");
+        var plan=Earthworks.watering(actor,pos,crop);
+        var ctx=plan.context();
+        var source=pos.relative(side());
+        var network=StorageNetworks.Network.resolve(ctx,source);
+        var ledger=NetworkLedger.get(l);
+        var grant=network==null?null:network.active(ctx,ledger);
+        require(grant!=null && (grant.block().equals("create:fluid_tank") || grant.block().startsWith("better_fluids:")),
+                "Проверьте бак за вентилем и разрешение в книге");
+        var assignment=StorageNetworks.irrigation(ctx,network,ledger);
+        if (automatic) {
+            require(assignment.id()!=null,assignment.reason());
+            var port=l.getBlockEntity(source);
+            require(order!=null && port!=null && !port.isRemoved() && order.matches(actor.getUUID(),plan.care(),
+                    plan.field(),plan.inlet(),side(),assignment.id(),port.getPersistentData()),
+                    "Бак или поле изменились. Остановите полив и дайте новое поручение");
+        }
+        return new Quote(actor.getUUID(),crop,side(),grant,ledger.revision(),plan.doses(),intake.amount(),
+                plan.care(),plan.field(),plan.inlet(),assignment.id());
+    }
+
+    private static String problem(Throwable bad) {
+        return bad.getMessage()==null?"Проверьте поле и бак":bad.getMessage();
     }
 
     String use(ServerPlayer actor,FieldCrop crop) {
@@ -44,61 +104,137 @@ public final class IrrigationValve extends BlockEntity {
         running=true;
         var previous=preview;
         preview=null;
+        stopUntil=0;
         try {
             var l=actor.serverLevel();
-            var pos=getBlockPos();
-            require(l==level && !isRemoved() && l.getBlockEntity(pos)==this && actor.isAlive()
-                    && actor.mayBuild() && !actor.isSpectator() && actor.canInteractWithBlock(pos,1),
-                    "Подойдите к вентилю своего поля");
-            var plan=Earthworks.watering(actor,pos,crop);
-            if (plan.doses().isEmpty()) return "Нет грядок, которым сейчас поможет полив. Расход 0 мБ";
-            var side=getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
-            var ctx=plan.context();
-            var network=StorageNetworks.Network.resolve(ctx,pos.relative(side));
-            var ledger=NetworkLedger.get(l);
-            var grant=network==null?null:network.active(ctx,ledger);
-            require(grant!=null && (grant.block().equals("create:fluid_tank") || grant.block().startsWith("better_fluids:")),
-                    "Проверьте бак за вентилем и разрешение в книге");
-            var quote=new Quote(actor.getUUID(),crop,side,grant,ledger.revision(),plan.doses(),intake.amount());
-            int cost=plan.doses().size()*FieldMoisture.DOSE;
-            int missing=Math.max(0,cost-intake.amount());
-            require(missing==0 || intake.simulate(l,pos,side,missing)==missing,
-                    "Проверьте подачу пресной воды. Нужно из бака "+missing+" мБ");
-            if (!quote.equals(previous) || l.getGameTime()>=expires) {
-                preview=quote;
-                expires=l.getGameTime()+300;
-                return "Грядок к поливу "+plan.doses().size()+" · расход "+cost+" мБ · из бака "+missing
-                        +" мБ. Повторите с теми же семенами в течение 15 секунд";
-            }
-            var apply=new ArrayList<Dose>();
-            long tick=FieldMoisture.now();
-            for (var bed:plan.doses()) {
-                var soil=l.getBlockEntity(bed);
-                require(soil!=null && !soil.isRemoved(),"Проверьте грядки");
-                apply.add(new Dose(soil,FieldMoisture.prepare(soil,tick)));
-            }
-            if (missing>0) {
-                int got=intake.receive(l,pos,side,missing);
-                if (got>0) setChanged();
-                require(got==missing,"Подача прервалась. В вентиле сохранено "+intake.amount()+" мБ");
-            }
-            require(!isRemoved() && l.getBlockEntity(pos)==this && ledger.revision()==quote.revision()
-                    && apply.stream().allMatch(d->!d.soil.isRemoved() && l.getBlockEntity(d.soil.getBlockPos())==d.soil),
-                    "Грядки или разрешение изменились");
-            require(intake.spend(cost),"Проверьте запас вентиля");
-            setChanged();
-            for (var d:apply) {
-                d.soil.getPersistentData().put(FieldMoisture.KEY,d.stamp);
-                d.soil.setChanged();
-            }
-            for (var bed:plan.doses()) l.sendParticles(ParticleTypes.SPLASH,bed.getX()+0.5,bed.getY()+1.1,
-                    bed.getZ()+0.5,6,0.28,0.1,0.28,0.03);
-            l.playSound(null,pos,SoundEvents.BUCKET_EMPTY,SoundSource.BLOCKS,0.7f,1.2f);
-            return "Полито грядок "+apply.size()+" · расход "+cost+" мБ · до шести часов по календарю TFC";
+            var q=quote(actor,crop,false);
+            var port=l.getBlockEntity(getBlockPos().relative(q.side()));
+            boolean available=q.missing()==0 || intake.simulate(l,getBlockPos(),q.side(),q.missing())==q.missing();
+            if (q.equals(previous) && observed.get()==port && l.getGameTime()<expires && !q.beds().isEmpty() && available)
+                return water(actor,q,false);
+            preview=q;
+            observed=new WeakReference<>(port);
+            expires=l.getGameTime()+300;
+            String manual=q.beds().isEmpty()?"Сейчас полив не нужен · 0 мБ"
+                    :!available?"Проверьте подачу пресной воды. Нужно из бака "+q.missing()+" мБ"
+                    :"Грядок к поливу "+q.beds().size()+" · расход "+q.cost()+" мБ · из бака "+q.missing()
+                    +" мБ. Повторите семенами для разовой подачи";
+            if (order!=null) return manual+". "+status(actor,q.care())+". Для остановки нажмите дважды пустой рукой";
+            return manual+(q.dedication()==null?". Для автополива выделите бак в книге"
+                    :". Пустой рукой за 15 секунд — поручить фермеру автополив ("+label(crop)+", по 25 мБ на грядку)");
         } catch (IllegalArgumentException|IllegalStateException bad) {
-            return bad.getMessage()==null?"Проверьте поле и бак":bad.getMessage();
+            return problem(bad);
         } catch (ReflectiveOperationException|LinkageError incompatible) {
             return "Нет доступа к календарю TFC";
         } finally { running=false; }
+    }
+
+    String emptyHand(ServerPlayer actor) {
+        if (running) return "Идёт полив";
+        var l=actor.serverLevel();
+        var pos=getBlockPos();
+        if (l!=level || isRemoved() || !actor.isAlive() || !actor.mayBuild() || actor.isSpectator()
+                || !actor.canInteractWithBlock(pos,1) || !l.mayInteract(actor,pos)) return null;
+        var q=preview;
+        preview=null;
+        if (order!=null) {
+            if (!actor.getUUID().equals(order.owner())) return "Остановить автополив может только владелец поручения";
+            if (l.getGameTime()<stopUntil) {
+                order=null;
+                stopUntil=0;
+                setChanged();
+                return "Автополив остановлен. Уход за полем сохранён";
+            }
+            stopUntil=l.getGameTime()+300;
+            return status(actor,order.care())+". Ещё раз пустой рукой за 15 секунд — остановить";
+        }
+        if (q==null || l.getGameTime()>=expires || !q.actor().equals(actor.getUUID())) return null;
+        running=true;
+        try {
+            require(q.dedication()!=null,"Сначала выделите отдельный бак для полива в книге");
+            require(q.equals(quote(actor,q.crop(),false)),"Снова проверьте поле и бак с семенами");
+            var port=l.getBlockEntity(pos.relative(q.side()));
+            require(port!=null && port==observed.get() && !port.isRemoved(),"Проверьте подключение бака");
+            var data=port.getPersistentData();
+            if (!data.hasUUID(IrrigationOrder.PORT_KEY)) {
+                data.putUUID(IrrigationOrder.PORT_KEY,UUID.randomUUID());
+                port.setChanged();
+            }
+            order=new IrrigationOrder(q.actor(),q.care(),q.field(),q.inlet(),q.crop(),q.side(),q.dedication(),
+                    data.getUUID(IrrigationOrder.PORT_KEY),pos);
+            lastCost=0;
+            progress="Ожидается проверка поля";
+            setChanged();
+            return "Фермеру поручен автополив · "+label(q.crop())+". Остановить — дважды пустой рукой";
+        } catch (IllegalArgumentException|IllegalStateException bad) {
+            return problem(bad);
+        } finally { running=false; }
+    }
+
+    void service(ServerLevel l,FieldAccess.Plot plot) {
+        if (order==null || running) return;
+        if (!order.care().equals(plot.order()) || !order.owner().equals(plot.owner())) {
+            progress="Уход изменился. Обновите поручение";
+            return;
+        }
+        var owner=l.players().stream().filter(o->order.owner().equals(o.getUUID())).findFirst().orElse(null);
+        if (owner==null) {progress="Нужен владелец у фактории"; return;}
+        running=true;
+        try {
+            var q=quote(owner,order.crop(),true);
+            if (q.beds().isEmpty()) {progress="Нет грядок для полезной подачи";return;}
+            require(q.missing()==0 || intake.simulate(l,getBlockPos(),q.side(),q.missing())==q.missing(),
+                    "Проверьте запас пресной воды · нужно из бака "+q.missing()+" мБ");
+            water(owner,q,true);
+            lastCost=q.cost();
+            progress="Полито грядок "+q.beds().size();
+            setChanged();
+        } catch (IllegalArgumentException|IllegalStateException bad) {
+            progress=problem(bad);
+        } catch (ReflectiveOperationException|LinkageError incompatible) {
+            progress="Нет доступа к календарю TFC";
+        } finally {running=false;}
+    }
+
+    private Quote quoteAfterTransfer(ServerPlayer actor,Quote previous) {
+        var q=quote(actor,previous.crop(),true);
+        return new Quote(q.actor(),q.crop(),q.side(),q.grant(),q.revision(),q.beds(),previous.before(),
+                q.care(),q.field(),q.inlet(),q.dedication());
+    }
+
+    private String water(ServerPlayer actor,Quote quote,boolean automatic) throws ReflectiveOperationException {
+        var l=actor.serverLevel();
+        var pos=getBlockPos();
+        var side=quote.side();
+        var ledger=NetworkLedger.get(l);
+        int cost=quote.cost(), missing=quote.missing();
+        var apply=new ArrayList<Dose>();
+        long tick=FieldMoisture.now();
+        for (var bed:quote.beds()) {
+            var soil=l.getBlockEntity(bed);
+            require(soil!=null && !soil.isRemoved(),"Проверьте грядки");
+            apply.add(new Dose(soil,FieldMoisture.prepare(soil,tick)));
+        }
+        if (missing>0) {
+            int got=intake.receive(l,pos,side,missing);
+            if (got>0) setChanged();
+            require(got==missing,"Подача прервалась. В вентиле сохранено "+intake.amount()+" мБ");
+        }
+        require(!isRemoved() && l.getBlockEntity(pos)==this && ledger.revision()==quote.revision()
+                && apply.stream().allMatch(d->!d.soil.isRemoved() && l.getBlockEntity(d.soil.getBlockPos())==d.soil),
+                "Грядки или разрешение изменились");
+        // A capability callback can change the world. In that case retain the received water
+        // in the valve, without crediting a dose or accepting a different source.
+        if (automatic) require(quote.equals(quoteAfterTransfer(actor,quote)),"Условия полива изменились");
+        require(intake.spend(cost),"Проверьте запас вентиля");
+        setChanged();
+        for (var d:apply) {
+            d.soil.getPersistentData().put(FieldMoisture.KEY,d.stamp);
+            d.soil.setChanged();
+        }
+        for (var bed:quote.beds()) l.sendParticles(ParticleTypes.SPLASH,bed.getX()+0.5,bed.getY()+1.1,
+                bed.getZ()+0.5,6,0.28,0.1,0.28,0.03);
+        l.playSound(null,pos,SoundEvents.BUCKET_EMPTY,SoundSource.BLOCKS,0.7f,1.2f);
+        return "Полито грядок "+apply.size()+" · расход "+cost+" мБ · до шести часов по календарю TFC";
     }
 }

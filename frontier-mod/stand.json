@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-t18": {"shots":["shared","confirm","dedicated","released"],"timeout":1800},
     "frontier-canopy": {"shots":["map","bill","obstruction"],"timeout":1800},
     "frontier-canopy-layout": {"shots":["map_small","bill_small","map_wide","bill_wide"],"timeout":1800},
     "frontier-finding-map": {"shots":["trace","upper","split"],"timeout":1800},
@@ -120,6 +121,26 @@
         {"name":"expired","kind":"server","world":"send","save":true,
          "cmd":["frontier-k17-test expired","sleep 24","frontier-k17-test report"],
          "expect":["FRONTIER K17 EXPIRED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-w18": {
+      "steps": [
+        {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-w18-test start","sleep 35","frontier-w18-test report"],
+         "expect":["FRONTIER W18 PASS start"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"start","save":true,
+         "cmd":["frontier-w18-test resume","sleep 35","frontier-w18-test report"],
+         "expect":["FRONTIER W18 PASS resume"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f18": {
+      "steps": [
+        {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f18-test start","sleep 22","frontier-f18-test report"],
+         "expect":["FRONTIER F18 PASS start"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"start","save":true,
+         "cmd":["frontier-f18-test resume","sleep 22","frontier-f18-test report"],
+         "expect":["FRONTIER F18 PASS resume"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-w17": {

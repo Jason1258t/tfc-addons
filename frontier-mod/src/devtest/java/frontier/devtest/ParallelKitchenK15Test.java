@@ -8,6 +8,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.crafting.RecipeInput;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
@@ -74,6 +76,34 @@ public final class ParallelKitchenK15Test {
         var time=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
         time.getClass().getMethod("setCalendarTickRate",float.class).invoke(time,1f);
         time.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(time,true);
+    }
+
+    private static int boiling(BlockPos pos) throws Exception {
+        var pot=level.getBlockEntity(pos);
+        return (int)pot.getClass().getMethod("getBoilingTicks").invoke(pot);
+    }
+
+    @SuppressWarnings({"unchecked","rawtypes"})
+    private static String heat(BlockPos pos) throws Exception {
+        var pot=level.getBlockEntity(pos);
+        var inv=(IItemHandler)pot.getClass().getMethod("getInventory").invoke(pot);
+        var n=pot.saveCustomOnly(level.registryAccess());
+        var recipe=level.getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElseThrow().value();
+        boolean matches=((net.minecraft.world.item.crafting.Recipe)recipe).matches((RecipeInput)inv,level);
+        return "lit="+pot.getBlockState().getValue(BlockStateProperties.LIT)
+                +" fuel="+n.getInt("burnTicks")+" temp="+n.getFloat("temperature")
+                +" pre="+n.getInt("preBoilingTicks")+" boil="+n.getInt("boilingTicks")
+                +" last="+n.getLong("lastPlayerTick")+" soup3="+matches
+                +" hot="+pot.getClass().getMethod("isBoiling").invoke(pot)
+                +" water="+((IFluidHandler)inv).getFluidInTank(0).getAmount()
+                +" inputs="+inv.getStackInSlot(4)+","+inv.getStackInSlot(5)+","+inv.getStackInSlot(6);
+    }
+
+    private static void diagnostics() throws Exception {
+        var time=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        System.out.println("FRONTIER K15 HEAT "+mode+" tick="+clock+" game="+level.getGameTime()
+                +" player="+time.getClass().getMethod("getTicks").invoke(time)
+                +" A["+heat(TARGET.north(4))+"] B["+heat(POT)+"]");
     }
 
     private static void setup() throws Exception {
@@ -168,7 +198,7 @@ public final class ParallelKitchenK15Test {
         trace("twoOrders=true cancelled=own-only ticketA="+meal.receipt()+" ticketB="+order.first());
     }
 
-    private static void start(KitchenJob.View a,KitchenJob.View b) {
+    private static void start(KitchenJob.View a,KitchenJob.View b) throws Exception {
         var p=level.getEntity(firstCook).position();
         var q=level.getEntity(secondCook).position();
         leftWalk+=left.distanceTo(p);
@@ -179,12 +209,18 @@ public final class ParallelKitchenK15Test {
         if (!a.phase().equals("COOK") || !b.phase().equals("COOK")) return;
         require(level.getBlockState(TARGET.north(4)).getValue(BlockStateProperties.LIT)
                 && level.getBlockState(POT).getValue(BlockStateProperties.LIT),"unlit pot");
-        if (++overlap<20) return;
+        // Unloading both cold pots while RCON sleeps consumes an entire minute of TFC fuel
+        // without any warm-up on reload. Save two actual boils, with time left on both logs.
+        if (++overlap<20 || clock<1050 || boiling(TARGET.north(4))<1 || boiling(POT)<1) return;
+        diagnostics();
         require(leftWalk>.2 && rightWalk>.2 && stock(TARGET,BOWL)==0 && stock(OTHER,BOWL)==1
                 && stock(TARGET,CARROT)==0 && stock(OTHER,CARROT)==0 && stock(TARGET,FOOD)==0 && stock(OTHER,FOOD)==0
                 && stock(TARGET,SPUR)==0 && stock(OTHER,SPUR)==0 && MunicipalLunch.wallet(owner,worker).balance()==6,
                 "wrong stock, payment or movement");
         StandCalendar.set(level,(int)Math.floorMod(level.getDayTime(),24000L));
+        // The FakePlayer is leaving. A zero calendar rate alone still advances TFC playerTime.
+        var time=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        time.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(time,false);
         result="COOKING";
         trace("bothLit=true overlap="+overlap+" cookA="+firstCook+" cookB="+secondCook+" walkA="+leftWalk
                 +" walkB="+rightWalk+" treasury=186 wallet=6");
@@ -204,6 +240,7 @@ public final class ParallelKitchenK15Test {
                 && stock(TARGET,BOWL)==0 && stock(OTHER,BOWL)==1,"lost active run "+a+" "+b);
         denied(()->Supper.cancel(owner,FIRST));
         denied(()->Supper.cancel(owner,SECOND));
+        diagnostics();
         calendar();
         trace("restored=COOK,COOK worker="+worker);
     }
@@ -254,7 +291,11 @@ public final class ParallelKitchenK15Test {
     }
 
     private static void run() throws Exception {
-        if (clock<90) return;
+        if (clock<90) {
+            if (mode.equals("resume") && clock==2)
+                System.out.println("FRONTIER K15 LOAD game="+level.getGameTime()+" day="+level.getDayTime());
+            return;
+        }
         if (clock==90) {
             owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
             level.players().add(owner);
@@ -271,6 +312,7 @@ public final class ParallelKitchenK15Test {
         }
         var a=KitchenJob.status(owner,FIRST);
         var b=KitchenJob.status(owner,SECOND);
+        if (clock%150==0 && refilling==0) diagnostics();
         if (clock%150==0) trace("A="+a+" B="+b+" day="+level.getDayTime()
                 +" contact="+level.getEntity(firstCook).onGround()+","+level.getEntity(secondCook).onGround());
         require(!a.phase().equals("HELD") && !b.phase().equals("HELD")

@@ -206,7 +206,7 @@ public final class Earthworks extends SettlementData {
         return s.summary();
     }
 
-    record Watering(SettlementService.Context context,List<BlockPos> doses) {}
+    record Watering(SettlementService.Context context,UUID care,UUID field,UUID inlet,List<BlockPos> doses) {}
 
     static Watering watering(ServerPlayer owner,BlockPos outlet,FieldCrop crop) {
         var level=owner.serverLevel();
@@ -219,15 +219,18 @@ public final class Earthworks extends SettlementData {
         var s=sites.getFirst();
         var land=Territory.get(level);
         var p=land.at(outlet);
+        if (!level.hasChunkAt(s.plot.core()) || !owner.position().closerThan(net.minecraft.world.phys.Vec3.atCenterOf(s.plot.core()),64))
+            throw new IllegalArgumentException("Для полива подойдите ближе к фактории");
+        s.access(owner);
         var ctx=SettlementService.context(owner,s.plot.core(),true);
+        var field=land.field(s.plot.town(),s.plot.owner(),s.plot.farmer(),s.beds,outlet,false);
         if (p==null || p.kind()!=Territory.Kind.WATER || p.state()!=Territory.State.ACTIVE
                 || !p.town().equals(ctx.town().id()) || !p.owner().equals(owner.getUUID())
-                || !p.town().equals(s.plot.town()) || land.field(p.town(),p.owner(),s.plot.farmer(),s.beds,outlet,false)==null)
+                || !p.town().equals(s.plot.town()) || field==null)
             throw new IllegalArgumentException("Проверьте границы поля и водозабора");
-        s.access(owner);
         var doses=new ArrayList<BlockPos>();
         IrrigationForecast.assess(level,s.beds,outlet,s.min,s.max,crop,doses);
-        return new Watering(ctx,List.copyOf(doses));
+        return new Watering(ctx,s.plot.order(),field,p.id(),List.copyOf(doses));
     }
 
     static String forecast(ServerPlayer owner,BlockPos core,UUID farmer,FieldCrop crop) {
@@ -240,7 +243,10 @@ public final class Earthworks extends SettlementData {
         site.access(owner);
         if (Territory.get(level).field(site.plot.town(),owner.getUUID(),farmer,site.beds,site.outlet,false)==null)
             throw new IllegalArgumentException("Сначала сверьте участок");
-        return IrrigationForecast.describe(level,site.beds,site.outlet,site.min,site.max,crop);
+        var text=IrrigationForecast.describe(level,site.beds,site.outlet,site.min,site.max,crop);
+        if (level.getBlockEntity(site.outlet) instanceof IrrigationValve valve)
+            text+="\n"+valve.status(owner,site.plot.order());
+        return text;
     }
 
     public static String status(ServerPlayer owner,BlockPos core,UUID farmer,boolean cancel) {
@@ -299,6 +305,10 @@ public final class Earthworks extends SettlementData {
         if (data.quarantined() || data.stepping || data.sites.isEmpty()) return;
         int n=data.sites.size();
         var s=data.sites.values().stream().skip(Math.floorMod(l.getGameTime()/20,n)).findFirst().orElseThrow();
+        // The valve is independent of excavation. A growing crop prevents digging, not irrigation.
+        // Visit just one site per second, even with many loaded towns. Never ticket an absent chunk.
+        if (s.outlet!=null && l.hasChunkAt(s.outlet) && l.getBlockEntity(s.outlet) instanceof IrrigationValve valve)
+            valve.service(l,s.plot);
         if (s.ready && Math.floorMod(l.getGameTime()/20/n,60)!=0) return;
         var owner=l.players().stream().filter(o->s.plot.owner().equals(o.getUUID())).findFirst().orElse(null);
         if (owner==null || s.occupied(l)) { s.stop(); return; }

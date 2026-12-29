@@ -75,12 +75,16 @@ public final class StorageNetworks {
     }
 
     private static boolean permitted(Context c,BlockPos pos) {
+        return accessibleLand(c,pos) && CourierAccess.permitted(c.level(),c.actor(),new BlockPos[]{pos});
+    }
+
+    private static boolean accessibleLand(Context c,BlockPos pos) {
         var l=c.level();
         var town=c.town().id();
         var land=Territory.get(l);
         if (!l.isInWorldBounds(pos) || !l.getWorldBorder().isWithinBounds(pos) || !land.inside(town,pos)
                 || l.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null
-                || !l.mayInteract(c.actor(),pos) || !CourierAccess.permitted(l,c.actor(),new BlockPos[]{pos})) return false;
+                || !l.mayInteract(c.actor(),pos)) return false;
         var p=land.at(pos);
         if (p!=null) return town.equals(p.town()) && c.actor().getUUID().equals(p.owner())
                 && p.state()==Territory.State.ACTIVE && land.certificate(p.id())==null
@@ -107,22 +111,25 @@ public final class StorageNetworks {
     }
 
     /** Only a non-null id authorizes automation. Never cache this decision between operations. */
-    record Irrigation(UUID id,String reason,boolean conflict) {}
+    public record Irrigation(UUID id,String reason,boolean conflict) {}
 
-    static Irrigation irrigation(Context c,BlockPos port) {
+    public static Irrigation irrigation(Context c,BlockPos port) {
         try {
-            var n=Network.resolve(c,port);
-            if (n==null || !tank(n.root.block())) return new Irrigation(null,"Проверьте бак за вентилем и доступ к нему",false);
-            var ledger=NetworkLedger.get(c.level());
-            if (n.conflict(ledger)) return new Irrigation(null,CONFLICT,true);
-            var g=n.active(c,ledger);
-            if (g==null) return new Irrigation(null,"Подключите бак в книге земель",false);
-            if (g.irrigation()==null) return new Irrigation(null,SHARED,false);
-            if (!n.accessible(c)) return new Irrigation(null,INCOMPLETE,false);
-            return new Irrigation(g.irrigation(),DEDICATED,false);
+            return irrigation(c,Network.resolve(c,port),NetworkLedger.get(c.level()));
         } catch (IllegalArgumentException|IllegalStateException bad) {
             return new Irrigation(null,"Не удалось проверить разрешение на бак",false);
         }
+    }
+
+    // Only for the live snapshot just resolved by the caller in the same quote.
+    static Irrigation irrigation(Context c,Network n,NetworkLedger ledger) {
+        if (n==null || !tank(n.root.block())) return new Irrigation(null,"Проверьте бак за вентилем и доступ к нему",false);
+        if (n.conflict(ledger)) return new Irrigation(null,CONFLICT,true);
+        var g=n.active(c,ledger);
+        if (g==null) return new Irrigation(null,"Подключите бак в книге земель",false);
+        if (g.irrigation()==null) return new Irrigation(null,SHARED,false);
+        if (!n.accessible(c)) return new Irrigation(null,INCOMPLETE,false);
+        return new Irrigation(g.irrigation(),DEDICATED,false);
     }
 
     private static final String CONFLICT="В баке несколько разрешений. Разделите баки";
@@ -177,7 +184,8 @@ public final class StorageNetworks {
         boolean accessible(Context c) {
             if (!c.town().owner().equals(c.actor().getUUID()) || !c.actor().isAlive()
                     || c.actor().isSpectator() || !c.actor().mayBuild() || c.actor().serverLevel()!=c.level()) return false;
-            for (var pos:sections) if (!permitted(c,pos)) return false;
+            for (var pos:sections) if (!accessibleLand(c,pos)) return false;
+            if (!CourierAccess.permitted(c.level(),c.actor(),sections.toArray(BlockPos[]::new))) return false;
             if (!iron(root.block())) return true;
             // Better Fluids has no declared volume. Its walk skips unloaded neighbors.
             // A partial component cannot establish the absence of another grant.

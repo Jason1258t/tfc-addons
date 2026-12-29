@@ -26,8 +26,30 @@ public final class KitchenPantry {
         }
     }
 
+    record Visit(DiningRoom.Counter point,long until) {}
+    private static final WeakHashMap<ServerPlayer,Visit> VISITS=new WeakHashMap<>();
     private static final WeakHashMap<ServerPlayer,Offer> OFFERS=new WeakHashMap<>();
     private KitchenPantry() {}
+
+    static void clear(ServerPlayer owner) {
+        VISITS.remove(owner);
+        OFFERS.remove(owner);
+    }
+
+    static void select(ServerPlayer owner,DiningRoom.Counter point) {
+        clear(owner);
+        VISITS.put(owner,new Visit(point,owner.serverLevel().getGameTime()+1200));
+    }
+
+    static Visit take(ServerPlayer owner) { return VISITS.remove(owner); }
+
+    static View inspect(ServerPlayer owner,BlockPos from,Visit visit) {
+        var level=owner.serverLevel();
+        var point=visit.point();
+        require(level.getGameTime()<visit.until() && point.equals(DiningRoom.registered(level,point.store())),
+                "Снова выберите прилавок в книге");
+        return inspect(owner,from,point.store());
+    }
 
     private static void reachable(ServerPlayer owner,BlockPos pos) {
         var level=owner.serverLevel();
@@ -88,7 +110,7 @@ public final class KitchenPantry {
     public static View inspect(ServerPlayer owner,BlockPos from,BlockPos store) {
         var level=owner.serverLevel();
         require(level.getServer().isSameThread(),"Нужен серверный поток");
-        OFFERS.remove(owner);
+        clear(owner);
         var plan=plan(owner,from,store);
         long token;
         do token=UUID.randomUUID().getLeastSignificantBits(); while (token==0);
