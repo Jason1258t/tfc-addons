@@ -162,7 +162,7 @@ public final class BarleyFieldTest {
                 && h==wet && remaining()==1000-25*round,"water "+remaining()+" h="+h+" "+n);
     }
 
-    private static void accelerate() throws Exception {
+    static void matureBarley(BlockPos bed) throws Exception {
         var pos=bed.above();
         var state=level.getBlockState(pos);
         var entity=level.getBlockEntity(pos);
@@ -176,7 +176,6 @@ public final class BarleyFieldTest {
         entity.setChanged();
         level.setBlockAndUpdate(pos,state.setValue(age,7));
         require(level.getBlockEntity(pos)==entity,"crop replaced");
-        accelerated=true;
         System.out.println(PREFIX+"maturity fixture growth=1 yield=1 age=7 sameBE=true");
     }
 
@@ -206,7 +205,8 @@ public final class BarleyFieldTest {
             }
             if (ticks<revisit) return;
             balance(2);
-            accelerate();
+            matureBarley(bed);
+            accelerated=true;
         }
         if (!job.phase().equals("DONE")) return;
         balance(2);
