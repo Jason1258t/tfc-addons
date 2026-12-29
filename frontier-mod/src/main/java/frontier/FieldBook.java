@@ -35,6 +35,16 @@ final class FieldBook {
         if (!field.cells().containsAll(Territory.columns(site.beds())))
             return "Поручение фермера относится к другому полю";
         card.putInt("Beds",site.beds().size());
+        var ledger=FieldLedger.get(level);
+        var job=ledger.quarantined()?null:ledger.jobs.get(site.farmer());
+        if (job!=null && job.plot.owner().equals(field.owner()) && job.plot.town().equals(field.town())
+                && job.plot.core().equals(site.plot().core()) && job.plot.work().equals(site.plot().work())
+                && job.plan.beds.size()==site.beds().size()
+                && job.plan.beds.stream().allMatch(b->site.beds().contains(b.plot.soil()))) {
+            var bed=job.plan.beds.stream().filter(b->b.plot.soil().getX()==pos.getX()
+                    && b.plot.soil().getZ()==pos.getZ()).findFirst().orElse(null);
+            if (bed!=null) card.putString("Planting",planting(bed));
+        }
         var outlet=site.outlet();
         if (outlet==null) return "В поручении не отмечена точка подачи воды";
         var npc=level.getEntity(farmer.npc());
@@ -52,6 +62,35 @@ final class FieldBook {
             card.putString("Irrigation",status);
         }
         return "";
+    }
+
+    static String planting(FieldLedger.Job bed) {
+        String crop=bed.crop==null?"":bed.crop==FieldCrop.CARROT?" · морковь":" · капуста";
+        String note=switch (bed.status) {
+            case "ACCESS" -> "проверьте доступ и рабочий сундук";
+            case "UNAVAILABLE","UNLOADED" -> "проверьте загрузку фермы и присутствие владельца";
+            case "UNREACHABLE" -> "нет прохода";
+            case "NO_SPACE" -> "освободите место в сундуке";
+            case "NO_SEED" -> "нужны семена моркови или капусты";
+            case "CLIMATE" -> "культура не подходит для текущей погоды и влажности";
+            case "HYDRATION" -> "проверьте влажность и подачу воды";
+            case "SOIL","OCCUPIED" -> "проверьте пашню и место над ней";
+            case "CROP_MISSING","DROP_CHANGED","HELD" -> "нужна сверка растения и урожая";
+            case "DROPS_DISABLED","CANCELLED" -> "действие в мире запрещено или отменено";
+            default -> switch (bed.phase) {
+                case SCOUT -> "осмотр грядки";
+                case FETCH -> "идёт за семенами";
+                case PLANT -> "посев";
+                case GROW -> "растёт";
+                case HARVEST -> "уборка";
+                case PICKUP -> "подбор урожая";
+                case RESTOCK,RETURN -> "возвращается к сундуку";
+                case DONE -> "урожай сдан";
+                case SKIPPED -> "пропущена";
+                case HELD -> "нужна сверка";
+            };
+        };
+        return "Грядка · цикл "+bed.cycle+" из "+bed.plan.cycles+crop+" · "+note;
     }
 
     static void inspect(Context c,Parcel field,BlockPos pos,CompoundTag out) {
@@ -85,6 +124,7 @@ final class FieldBook {
         out.putLong("Version",field.version());
         out.putLong("Pos",q.first().asLong());
         out.putInt("Choice",q.choice());
-        out.putString("Forecast",forecast);
+        String work=out.getCompound("FieldCare").getString("Planting");
+        out.putString("Forecast",work.isEmpty()?forecast:forecast+"\n"+work);
     }
 }

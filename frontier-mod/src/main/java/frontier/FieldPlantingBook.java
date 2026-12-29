@@ -60,7 +60,7 @@ final class FieldPlantingBook {
         Earthworks.visitSites(level,s->{
             var p=s.plot();
             if (s.farmer().equals(field.operator()) && p.owner().equals(field.owner()) && p.town().equals(field.town())
-                    && p.core().equals(menu.corePos()) && s.beds().contains(q.first())) sites.add(s);
+                    && p.core().equals(menu.corePos()) && Territory.columns(s.beds()).contains(q.first())) sites.add(s);
         });
         require(sites.size()==1,"Выберите грядку с действующим уходом");
         var site=sites.getFirst();
