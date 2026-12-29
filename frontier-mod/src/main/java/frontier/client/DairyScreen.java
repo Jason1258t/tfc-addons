@@ -27,6 +27,7 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private CompoundTag seen,page;
     private Request waiting,quote,approval;
     private UUID worker;
+    private ListTag animals=new ListTag();
     private Component problem,tooltip;
     private boolean started;
 
@@ -50,6 +51,17 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         else buttons();
     }
 
+    void manageMap() {minecraft.setScreen(new LandBookScreen(parent).penMap());}
+    void resumePens() {
+        page=null;started=false;
+        minecraft.setScreen(this);
+    }
+    private void selectHerd() {
+        index[1]=0;
+        if (rows(0).isEmpty()) {animals=new ListTag();return;}
+        var person=row(0);
+        animals=LandBook.dairyAnimals(page,person.hasUUID("Id")?person.getUUID("Id"):LandBook.NONE);
+    }
     private void refresh() {send(LandBook.dairyList(getMenu().containerId,getMenu().corePos()));}
     private void send(Request q) {
         if (waiting!=null) return;
@@ -64,7 +76,7 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         buttons();
     }
     private boolean picking() {return page!=null && page.contains("Workers",Tag.TAG_LIST);}
-    private ListTag rows(int n) {return page.getList(TABLES[n],Tag.TAG_COMPOUND);}
+    private ListTag rows(int n) {return n==1?animals:page.getList(TABLES[n],Tag.TAG_COMPOUND);}
     private CompoundTag row(int n) {return rows(n).getCompound(index[n]);}
     private boolean ready() {
         for (int n=0;n<3;n++) {
@@ -114,6 +126,7 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             if (action==DAIRY_QUOTE) approval=LandBook.dairyApproval(quote,result);
         }
         page=seen=result;waiting=null;ticks=0;
+        if (picking()) selectHerd();
         buttons();
     }
     private void button(int left,int top,int width,Component caption,Runnable task) {
@@ -121,6 +134,7 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     }
     private void move(int n,int by) {
         index[n]=Math.floorMod(index[n]+by,rows(n).size());
+        if (n==0) selectHerd();
         buttons();
     }
     private void buttons() {
@@ -133,14 +147,15 @@ final class DairyScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             return;
         }
         button(245,6,60,tr("refresh"),this::refresh);
-        button(10,202,125,tr("staff_map"),()->minecraft.setScreen(new LandBookScreen(parent).staffMap()));
+        button(10,202,87,tr("staff_map"),()->minecraft.setScreen(new LandBookScreen(parent).staffMap()));
+        button(100,202,60,tr("pen_manage"),()->minecraft.setScreen(new PenScreen(this)));
         if (!picking()) return;
         for (int i=0;i<3;i++) if (rows(i).size()>1) {
             int n=i;
             button(10,36+40*n,21,Component.literal("←"),()->move(n,-1));
             button(281,36+40*n,21,Component.literal("→"),()->move(n,1));
         }
-        if (ready()) button(141,202,161,tr("dairy_quote"),this::review);
+        if (ready()) button(163,202,139,tr("dairy_quote"),this::review);
     }
 
     private void wrap(GuiGraphics g,Component text,int left,int top,int width,int lines,int color,int mx,int my) {
