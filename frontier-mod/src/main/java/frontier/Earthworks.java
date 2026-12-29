@@ -38,6 +38,8 @@ public final class Earthworks extends SettlementData {
         final int min,max,layout;
         FieldLedger.Job walk;
         boolean ready;
+        // Only explicitly approved, still unworked positions in the persisted Beds order.
+        long till;
         String status="Осмотр";
         Site(Plot p,BlockPos end,int min,int max,BlockPos outlet,List<BlockPos> selected,int layout) {
             plot=p;
@@ -117,8 +119,33 @@ public final class Earthworks extends SettlementData {
                 throw new IllegalStateException("Нужно повторно сверить границы поля");
             var a=access(owner);
             var chest=a.chest();
-            var s=survey(l,chest,beds,min,max,outlet,end==null);
+            var s=survey(l,chest,beds,min,max,outlet,end==null,layout!=0);
             status=s.summary();
+            if (layout!=0) {
+                if ((s.till() & ~till)!=0)
+                    throw new IllegalStateException("Грядки изменились. Снова подтвердите вспашку по схеме");
+                till=s.till();
+                if (till!=0) {
+                    var shape=FieldLayout.restore(layout,beds);
+                    FieldLayout.verify(SettlementService.context(owner,plot.core(),true),shape);
+                    var p=beds.get(Long.numberOfTrailingZeros(till));
+                    if (!approach(l,a,p)) return;
+                    int tool=checkHoes(l,a,Long.lowestOneBit(till));
+                    useTool(l,a,p,tool);
+                    if (!kind(l.getBlockState(p),"farmland"))
+                        throw new IllegalStateException("Проверьте мотыгу и почву");
+                    till&=till-1;
+                    status="Осталось вспахать · "+Long.bitCount(till);
+                    return;
+                }
+                // A scheme authorises only tilling. Even after reload it never enters the excavation path.
+                stop();
+                if (s.crop()==null && s.pending()==0) {
+                    ready=true;
+                    status="Готово · "+s.summary();
+                }
+                return;
+            }
             // The whole map selection waits for harvest. No walking, cutting or replacing a neighbour's layer.
             if (s.crop()!=null || s.pending()>0) { stop(); return; }
             var plan=s.plan();
@@ -169,14 +196,41 @@ public final class Earthworks extends SettlementData {
             status="Готово · "+s.summary();
         }
 
+        private static BlockHitResult hit(BlockPos p) {
+            return new BlockHitResult(Vec3.atCenterOf(p).add(0,.5,0),Direction.UP,p,false);
+        }
+
+        // Test the same sequence of work slots we will consume. Simulation never removes a tool.
+        private int checkHoes(ServerLevel l,FieldAccess a,long positions) {
+            var chest=a.chest();
+            int slot=1,uses=0;
+            var actor=FieldWork.adapter(l,a,plot);
+            if (actor==null) throw new IllegalStateException("Нет доступа для вспашки");
+            for (long bits=positions;bits!=0;bits&=bits-1) {
+                var p=beds.get(Long.numberOfTrailingZeros(bits));
+                while (uses==0) {
+                    if (++slot>=chest.getContainerSize())
+                        throw new IllegalArgumentException("Для вспашки нужна мотыга в рабочем сундуке. Не хватает применений · "+Long.bitCount(bits));
+                    uses=hoeUses(chest.getItem(slot));
+                }
+                if (!l.mayInteract(actor,p) || !l.mayInteract(actor,p.above()) || !tillable(l,p))
+                    throw new IllegalArgumentException("Нет доступа для вспашки · "+p.toShortString());
+                var ctx=new UseOnContext(l,actor,InteractionHand.MAIN_HAND,chest.getItem(slot).copy(),hit(p));
+                var next=l.getBlockState(p).getToolModifiedState(ctx,ItemAbilities.HOE_TILL,true);
+                if (next==null || !kind(next,"farmland"))
+                    throw new IllegalArgumentException("Эта мотыга не вспашет землю · "+p.toShortString());
+                uses--;
+            }
+            return slot;
+        }
+
         private void useTool(ServerLevel l,FieldAccess a,BlockPos p,int tool) {
             var chest=a.chest();
             var actor=FieldWork.adapter(l,a,plot.at(p));
             if (actor==null) throw new IllegalStateException("Нет доступа для вспашки");
             actor.setItemInHand(InteractionHand.MAIN_HAND,chest.removeItem(tool,1));
             try {
-                var hit=new BlockHitResult(Vec3.atCenterOf(p).add(0,.5,0),Direction.UP,p,false);
-                actor.getMainHandItem().useOn(new UseOnContext(actor,InteractionHand.MAIN_HAND,hit));
+                actor.getMainHandItem().useOn(new UseOnContext(actor,InteractionHand.MAIN_HAND,hit(p)));
             } finally {
                 chest.setItem(tool,actor.getMainHandItem());
                 actor.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
@@ -227,7 +281,7 @@ public final class Earthworks extends SettlementData {
         var site=new Site(p,end,min,max,outlet==null?null:outlet.immutable(),selected,layout);
         var a=site.access(owner);
         if (selected!=null && (outlet!=null && !l.getBlockState(outlet).is(Frontier.IRRIGATION_VALVE.get())
-                || site.beds.stream().anyMatch(pos->!kind(l.getBlockState(pos),"farmland"))))
+                || layout==0 && site.beds.stream().anyMatch(pos->!kind(l.getBlockState(pos),"farmland"))))
             throw new IllegalArgumentException("Проверьте грядки и вентиль");
         // A shared bed or outlet revises one instruction. Disjoint fields retain independent orders.
         var matches=data.sites.values().stream().filter(s->!Collections.disjoint(s.area,site.area)).toList();
@@ -241,7 +295,9 @@ public final class Earthworks extends SettlementData {
         load.requireCare();
         var land=Territory.get(l);
         land.field(t.id(),t.owner(),farmer,site.beds,outlet,false);
-        var s=survey(l,a.chest(),site.beds,min,max,outlet,selected!=null);
+        var s=survey(l,a.chest(),site.beds,min,max,outlet,selected!=null,layout!=0);
+        site.till=s.till();
+        if (site.till!=0) site.checkHoes(l,a,site.till);
         if (apply) {
             if (previous!=null && land.field(t.id(),t.owner(),farmer,previous.beds,previous.outlet,false)==null)
                 throw new IllegalStateException("Сначала сверьте прежнее поручение по уходу");
@@ -272,6 +328,8 @@ public final class Earthworks extends SettlementData {
         if (!level.hasChunkAt(s.plot.core()) || !owner.position().closerThan(net.minecraft.world.phys.Vec3.atCenterOf(s.plot.core()),64))
             throw new IllegalArgumentException("Для полива подойдите ближе к фактории");
         s.access(owner);
+        if (s.layout!=0 && s.beds.stream().anyMatch(pos->!kind(level.getBlockState(pos),"farmland")))
+            throw new IllegalArgumentException("Для полива дождитесь вспашки всех грядок");
         var ctx=SettlementService.context(owner,s.plot.core(),true);
         var field=land.field(s.plot.town(),s.plot.owner(),s.plot.farmer(),s.beds,outlet,false);
         if (p==null || p.kind()!=Territory.Kind.WATER || p.state()!=Territory.State.ACTIVE
@@ -392,6 +450,7 @@ public final class Earthworks extends SettlementData {
         if (data.sites.values().stream().anyMatch(other->other!=s && other.walk!=null
                 && other.plot.farmer().equals(s.plot.farmer()))) return;
         boolean before=s.ready;
+        long remaining=s.till;
         data.stepping=true;
         try {
             s.ready=false;
@@ -401,7 +460,7 @@ public final class Earthworks extends SettlementData {
             s.ready=false;
             s.status=ex.getMessage()==null?"Проверьте доступ и состояние участка":ex.getMessage();
         } finally {
-            if (s.ready!=before) data.changed();
+            if (s.ready!=before || s.till!=remaining) data.changed();
             data.stepping=false;
         }
     }
@@ -416,6 +475,7 @@ public final class Earthworks extends SettlementData {
             r.putLong("Core",p.core().asLong()); r.putLong("Work",p.work().asLong());
             r.putLong("First",p.soil().asLong());
             if (site.layout!=0) r.putInt("Layout",site.layout);
+            if (site.till!=0) r.putLong("Till",site.till);
             if (site.end!=null) r.putLong("End",site.end.asLong());
             else r.putLongArray("Beds",site.beds.stream().mapToLong(BlockPos::asLong).toArray());
             if (site.outlet!=null) r.putLong("Outlet",site.outlet.asLong());
@@ -449,6 +509,11 @@ public final class Earthworks extends SettlementData {
                         r.contains("Outlet")?BlockPos.of(number(r,"Outlet")):null,
                         r.contains("Beds")?Arrays.stream(points).mapToObj(BlockPos::of).toList():null,r.getInt("Layout"));
                 s.ready=r.getBoolean("Ready");
+                if (r.contains("Till")) {
+                    s.till=number(r,"Till");
+                    if (s.layout==0 || s.ready || s.till==0 || s.till>>>s.beds.size()!=0)
+                        throw new IllegalArgumentException("Invalid tilling permission");
+                }
                 int assigned=s.beds.size();
                 for (var other:data.sites.values()) if (other.plot.farmer().equals(p.farmer())) {
                     if (!other.plot.work().equals(p.work()) || !other.plot.town().equals(p.town())

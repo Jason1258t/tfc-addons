@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.ItemAbilities;
 
 /** Only bare soil and an explicitly authorised, contained outlet. Never dig through stone to reach a target. */
 final class FieldGround {
@@ -36,6 +37,17 @@ final class FieldGround {
         return id.getNamespace().equals("tfc") && id.getPath().startsWith(path+"/");
     }
     static boolean dirt(BlockState b) { return kind(b,"dirt"); }
+    // Physical preview only. The server also asks TFC for the simulated result of the actual hoe.
+    static boolean tillable(Level level,BlockPos p) {
+        if (!level.isInWorldBounds(p.below()) || !level.isInWorldBounds(p.above(2)) || !level.hasChunkAt(p)) return false;
+        var state=level.getBlockState(p);
+        return (dirt(state) || kind(state,"grass")) && solid(level,p) && solid(level,p.below())
+                && level.isEmptyBlock(p.above()) && level.isEmptyBlock(p.above(2));
+    }
+    static int hoeUses(ItemStack stack) {
+        if (stack.getCount()!=1 || !stack.isDamageableItem() || !stack.canPerformAction(ItemAbilities.HOE_TILL)) return 0;
+        return Math.max(0,stack.getMaxDamage()-stack.getDamageValue());
+    }
     static boolean terrain(BlockState b) {
         return dirt(b) || kind(b,"grass") || b.is(Blocks.DIRT) || b.is(Blocks.CLAY)
                 || b.is(Blocks.GRAVEL) || b.is(Blocks.SAND) || b.is(Blocks.RED_SAND)
@@ -75,7 +87,7 @@ final class FieldGround {
     static int lid(Container chest) {
         return slot(chest,s -> material(s).getBlock() instanceof SlabBlock && !material(s).hasBlockEntity());
     }
-    static boolean solid(ServerLevel l, BlockPos p) {
+    static boolean solid(Level l, BlockPos p) {
         var s=l.getBlockState(p);
         return s.getFluidState().isEmpty() && !s.hasBlockEntity() && s.isCollisionShapeFullBlock(l,p);
     }
@@ -90,8 +102,10 @@ final class FieldGround {
         }
     }
 
-    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int cut, int fill,int pending,Planting crop) {
+    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int cut, int fill,int pending,Planting crop,long till) {
         String summary() {
+            if (till!=0) return "Вспахать · "+Long.bitCount(till)+" из "+cells.size()+" · мотыга из рабочего сундука"
+                    +(pending==0?"":" · после вспашки нужен полив · грядок "+pending+" · до "+(pending*FieldMoisture.DOSE)+" мБ");
             if (crop!=null) return "Посевы · "+crop.label()+
                     (crop.irrigated()?". До уборки на всём участке только полив. Земляные работы приостановлены"
                             :". Без вентиля. Земляные работы приостановлены до уборки на всём участке");
@@ -113,7 +127,7 @@ final class FieldGround {
         }
     }
 
-    static Survey survey(ServerLevel l,Container chest,List<BlockPos> beds,int low,int high,BlockPos outlet,boolean selected) {
+    static Survey survey(ServerLevel l,Container chest,List<BlockPos> beds,int low,int high,BlockPos outlet,boolean selected,boolean layout) {
         if (selected && outlet!=null && !(l.getBlockEntity(outlet) instanceof IrrigationValve))
             throw new IllegalArgumentException("Проверьте вентиль на водозаборе");
         var cells=new ArrayList<WaterPlan.Cell>();
@@ -125,6 +139,7 @@ final class FieldGround {
             if (supply(b)) stock[layer(b).ordinal()]+=stack.getCount();
         }
         int cut=0,fill=0;
+        long till=0;
         try {
             var type=Class.forName("net.dries007.tfc.common.blocks.soil.FarmlandBlock");
             var instant=type.getMethod("getInstantHydration",Level.class,BlockPos.class);
@@ -138,7 +153,9 @@ final class FieldGround {
                 boolean farm=type.isInstance(top.getBlock());
                 if (!l.isEmptyBlock(p.above(2)) || !solid(l,p.below()))
                     throw new IllegalArgumentException("Занята грядка или нет опоры "+p.toShortString());
-                if (selected) {
+                if (layout && !farm && tillable(l,p)) {
+                    till|=1L<<cells.size();
+                } else if (selected) {
                     if (!farm || !kind(top,"farmland") || FieldCrop.measure(l,p)==null || !above.getFluidState().isEmpty())
                         throw new IllegalArgumentException("Проверьте пашню "+p.toShortString());
                     if (!above.isAir()) {
@@ -171,13 +188,17 @@ final class FieldGround {
         if ((stock[Layer.SOIL.ordinal()]-=fill)<0) throw new IllegalStateException("Для выравнивания нужна земля TFC");
         // The farmer can change crops independently on each bed. Any standing crop protects all beds.
         var crop=carrots+cabbages+barley==0?null:new Planting(carrots,cabbages,barley,outlet!=null);
-        if (crop!=null || outlet!=null && l.getBlockEntity(outlet) instanceof IrrigationValve
+        if (layout && till!=0 && crop!=null)
+            throw new IllegalArgumentException("На поле уже есть посевы. Для вспашки дождитесь уборки");
+        if (layout || crop!=null || outlet!=null && l.getBlockEntity(outlet) instanceof IrrigationValve
                 && beds.stream().allMatch(p->kind(l.getBlockState(p),"farmland"))) {
             int pending=WaterPlan.doses(cells,low,high);
             if (crop!=null && (pending<0 || outlet==null && pending>0))
                 throw new IllegalArgumentException("Посевы не позволяют менять грунт. Измените границы влажности или дождитесь уборки");
-            if (pending>0 || crop!=null) return new Survey(cells,
-                    new WaterPlan.Design(cells.stream().map(WaterPlan.Cell::current).toList(),false,0),cut,fill,pending,crop);
+            if (layout && (pending<0 || outlet==null && pending>0))
+                throw new IllegalArgumentException("Влажность не подходит. Подслой по схеме не меняется. Проверьте границы и подвод воды");
+            if (layout || pending>0 || crop!=null) return new Survey(cells,
+                    new WaterPlan.Design(cells.stream().map(WaterPlan.Cell::current).toList(),false,0),cut,fill,pending,crop,till);
         }
         boolean place=outlet!=null && l.isEmptyBlock(outlet) && l.isEmptyBlock(outlet.above())
                 && solid(l,outlet.below()) && channel(chest)>=0 && feed(l,outlet);
@@ -193,6 +214,6 @@ final class FieldGround {
             throw new IllegalStateException("Вне границ "+low+"–"+high+"% · "+bad+" из "+beds.size()
                     +". Первая грядка "+first+". Проверьте подслой, запасы и подвод воды");
         }
-        return new Survey(cells,plan,cut,fill,0,null);
+        return new Survey(cells,plan,cut,fill,0,null,0);
     }
 }
