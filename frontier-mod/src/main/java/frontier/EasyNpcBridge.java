@@ -292,13 +292,18 @@ public final class EasyNpcBridge {
     }
     /** Genuine PathNavigation path; no teleport, chunk ticket or invented arrival. */
     public static RoutineMotion requestRoutine(VisitorIdentity id,ServerLevel level,BlockPos target,int maxDistance){
+        return requestRoutine(id,level,target,maxDistance,null);
+    }
+    static RoutineMotion requestRoutine(VisitorIdentity id,ServerLevel level,BlockPos target,int maxDistance,@Nullable BlockPos bed){
         GroundAgent active=null;boolean keep=false;
         try {if(!hired(id,level))return RoutineMotion.MISSING;var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;active=a;
             if(!level.hasChunkAt(target)||a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))>(double)maxDistance*maxDistance)return RoutineMotion.UNREACHABLE;
             var from=a.mob.blockPosition();int minX=Math.min(from.getX()>>4,target.getX()>>4),maxX=Math.max(from.getX()>>4,target.getX()>>4),minZ=Math.min(from.getZ()>>4,target.getZ()>>4),maxZ=Math.max(from.getZ()>>4,target.getZ()>>4);
             for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)if(level.getChunkSource().getChunkNow(x,z)==null)return RoutineMotion.UNREACHABLE;
             if(!enableRoutine(a))return RoutineMotion.UNAVAILABLE;
-            var path=a.navigation.createPath(target,0,maxDistance);if(path==null||!path.canReach()||!target.equals(path.getTarget()))return RoutineMotion.UNREACHABLE;
+            var path=bed==null?a.navigation.createPath(target,0,maxDistance)
+                    :HomeResidence.pathTo(level,a.navigation,bed,target,maxDistance);
+            if(path==null||!path.canReach()||!target.equals(path.getTarget()))return RoutineMotion.UNREACHABLE;
             if(a.navigation.moveTo(path,0.85)){keep=true;return RoutineMotion.MOVING;}return RoutineMotion.UNREACHABLE;
         }catch(ReflectiveOperationException|LinkageError|RuntimeException e){return RoutineMotion.UNAVAILABLE;}
         finally {if(active!=null&&!keep)try{disableRoutine(active);}catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){}}

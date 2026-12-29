@@ -95,7 +95,12 @@ public final class ResidentRoutines {
         else state=State.MOVING;
     }
     else if(motion==EasyNpcBridge.RoutineMotion.MISSING||motion==EasyNpcBridge.RoutineMotion.UNAVAILABLE)state=State.UNKNOWN_ENTITY;
-    else if(policy.mayRequest(retry,now)){retry=policy.requested(retry,now);var requested=EasyNpcBridge.requestRoutine(id,level,dest.stand,policy.maxRouteDistance);state=requested==EasyNpcBridge.RoutineMotion.MOVING?State.MOVING:requested==EasyNpcBridge.RoutineMotion.MISSING||requested==EasyNpcBridge.RoutineMotion.UNAVAILABLE?State.UNKNOWN_ENTITY:State.UNREACHABLE;}
+    else if(policy.mayRequest(retry,now)){
+        retry=policy.requested(retry,now);
+        boolean commute=phase.activity()==Activity.REST || phase.activity()==Activity.WORK && dairy==null && kitchen==null;
+        var requested=EasyNpcBridge.requestRoutine(id,level,dest.stand,policy.maxRouteDistance,commute?BlockPos.of(v.bed()):null);
+        state=requested==EasyNpcBridge.RoutineMotion.MOVING?State.MOVING:requested==EasyNpcBridge.RoutineMotion.MISSING||requested==EasyNpcBridge.RoutineMotion.UNAVAILABLE?State.UNKNOWN_ENTITY:State.UNREACHABLE;
+    }
     else state=State.UNREACHABLE;
    }
   }
