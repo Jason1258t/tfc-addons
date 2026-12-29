@@ -12,6 +12,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.vehicle.ContainerEntity;
@@ -28,7 +30,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import static frontier.Territory.require;
 
-/** One signed, one-way dairy trip. HUGE barrels travel on the external rack, never in the
+/** A dairy team retained at the farm between signed trips. HUGE barrels travel on the external rack, never in the
  * filtered cart inventory. Only the entity's rack owns items. The journal is a comparison key. */
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class MilkCart {
@@ -69,9 +71,13 @@ public final class MilkCart {
         if (a.getX()!=z.getX()) return a.getX()<z.getX()?Direction.EAST:Direction.WEST;
         return a.getZ()<z.getZ()?Direction.SOUTH:Direction.NORTH;
     }
-    private enum Phase { RESERVED, CARRYING, PARKED, EMPTY, RELEASED, HELD }
+    private enum Phase { RESERVED, CARRYING, PARKED, EMPTY, RELEASED, HELD, RETURNING, HOME }
     private final UUID order;
-    private final Plan plan;
+    private Plan plan;
+    private long cycle;
+    // Unload, drain and refasten are one synchronous visit. A broken visit cannot recreate items.
+    private List<ItemStack> issued=List.of();
+    private ListTag sealed=new ListTag();
     private Phase phase=Phase.RESERVED;
     private ListTag manifest=new ListTag();
     private String reason="";
@@ -87,6 +93,8 @@ public final class MilkCart {
     boolean reserved() {return phase==Phase.RESERVED;}
     boolean loaded() {return phase==Phase.CARRYING || phase==Phase.PARKED;}
     boolean parked() {return phase==Phase.PARKED;}
+    boolean returning() {return phase==Phase.RETURNING;}
+    boolean home() {return phase==Phase.HOME;}
     boolean held() {return phase==Phase.HELD;}
     String reason() {return reason;}
     private UUID team() {return UUID.nameUUIDFromBytes(("frontier:milk/"+order).getBytes(StandardCharsets.UTF_8));}
@@ -172,17 +180,19 @@ public final class MilkCart {
     }
     BlockPos escort(ServerLevel l) {
         var cart=l.getEntity(plan.cart);
-        if (cart==null || !loaded()) return plan.loading();
-        int ahead=Math.max(0,Math.min(plan.length(),(int)Math.floor(offset(cart))+2));
-        return plan.loading().relative(plan.forward(),parked()?plan.length():ahead);
+        return cart==null?plan.loading():escortAt(offset(cart));
     }
 
-    private Team secure(Context c,Entity npc) {
-        var l=c.level();
+    BlockPos escortAt(double axle) {
+        if (home() || !loaded() && !returning()) return plan.loading();
+        if (parked()) return plan.unloading();
+        int target=returning()?(int)Math.ceil(axle)-2:(int)Math.floor(axle)+2;
+        return plan.loading().relative(plan.forward(),Math.clamp(target,0,plan.length()));
+    }
+
+    private Team team(ServerLevel l) {
         var t=find(l,plan);
-        if (t==null || !plan.owner.equals(c.actor().getUUID()) || !allowed(c,npc,t.horse,t.cart)
-                || !DairyAccess.site(c,plan.tap) || !DairyAccess.site(c,plan.work)
-                || !t.horse.getPersistentData().hasUUID(LEAD) || !order.equals(t.horse.getPersistentData().getUUID(LEAD))
+        if (t==null || !t.horse.getPersistentData().hasUUID(LEAD) || !order.equals(t.horse.getPersistentData().getUUID(LEAD))
                 || !HorseTeam.secureFreight(team(),plan.owner,t.horse,t.cart,plan.hitch(),plan.forward())) {
             waitFor(PAIR);
             return null;
@@ -191,7 +201,23 @@ public final class MilkCart {
             waitFor(CHANGED);
             return null;
         }
-        var span=FreightOrder.span(CourierJob.Phase.CARRYING,plan.length(),offset(t.cart),offset(t.horse));
+        return t;
+    }
+
+    private Team secure(Context c,Entity npc) {
+        if (!plan.owner.equals(c.actor().getUUID())) {
+            waitFor(PAIR);
+            return null;
+        }
+        var t=team(c.level());
+        if (t==null) return null;
+        if (!allowed(c,npc,t.horse,t.cart) || !DairyAccess.site(c,plan.tap)
+                || !(returning() || phase==Phase.EMPTY) && !DairyAccess.site(c,plan.work)) {
+            waitFor(PAIR);
+            return null;
+        }
+        var span=FreightOrder.span(returning() || phase==Phase.EMPTY?CourierJob.Phase.RETURNING:CourierJob.Phase.CARRYING,
+                plan.length(),offset(t.cart),offset(t.horse));
         if (!plan.aligned(t.cart.position(),t.horse.position())
                 || !clear(c,plan.tap,plan.forward(),plan.side,span.first(),span.last())) {
             waitFor(ROAD);
@@ -233,21 +259,24 @@ public final class MilkCart {
     }
 
     boolean advance(Context c,Entity npc) {
-        if (!loaded() || !present(c,npc)) return waitFor("Ждём сыровара");
+        if (home()) return plan.owner.equals(c.actor().getUUID()) && hold(c.level());
+        boolean reverse=returning();
+        if (!loaded() && !reverse || !present(c,npc)) return waitFor("Ждём сыровара");
         var t=secure(c,npc);
         if (t==null) return false;
         var cart=t.cart;
-        if (parked() || plan.length()-offset(cart)<=.25) {
-            if (!near(cart,plan.work.relative(plan.side,3))) return waitFor("Проверьте стоянку у места разгрузки");
-            phase=Phase.PARKED;
+        var direction=reverse?plan.forward().getOpposite():plan.forward();
+        if (parked() || (reverse?offset(cart):plan.length()-offset(cart))<=.25) {
+            if (reverse?!atDock(t):!near(cart,plan.work.relative(plan.side,3))) return waitFor("Проверьте стоянку у крана");
+            phase=reverse?Phase.HOME:Phase.PARKED;
             return true;
         }
-        if (npc.distanceToSqr(cart)>25 || along(npc.position().subtract(cart.position()),plan.forward()) < -2.5)
+        if (npc.distanceToSqr(cart)>25 || along(npc.position().subtract(cart.position()),direction) < -2.5)
             return waitFor("Сыровар должен сопровождать повозку");
         long tick=c.level().getGameTime();
         if (tick!=driven) {
             driven=tick;
-            if (!HorseTeam.drive(team(),t.horse,cart,plan.forward())) return waitFor("Проверьте упряжку");
+            if (!HorseTeam.drive(team(),t.horse,cart,plan.forward(),reverse)) return waitFor("Проверьте упряжку");
         }
         return false;
     }
@@ -257,6 +286,54 @@ public final class MilkCart {
         var t=secure(c,npc);
         if (t==null || !beside(c,npc,t.cart,plan.work)) return List.of();
         return unpack(t.cart.getPersistentData(),c.level().registryAccess());
+    }
+
+    boolean back(Context c,Entity npc,List<ItemStack> empties) {
+        if (phase!=Phase.EMPTY) return false;
+        var t=secure(c,npc);
+        return t!=null && beside(c,npc,t.cart,plan.work)
+                && repack(t.cart.getPersistentData(),empties,c.level().registryAccess());
+    }
+
+    private boolean atDock(Team t) {
+        return near(t.cart,plan.dock()) && near(t.horse,plan.hitch()) && plan.aligned(t.cart.position(),t.horse.position());
+    }
+
+    /** Restore the transient harness goal only after Astikor itself has restored the signed pairing. */
+    boolean hold(ServerLevel l) {
+        if (!home()) return false;
+        var t=team(l);
+        return t!=null && atDock(t);
+    }
+
+    boolean available(Context c) {
+        if (!home()) return false;
+        var t=secure(c,null);
+        return t!=null && atDock(t) && clear(c,plan.tap,plan.forward(),plan.side,-1,plan.length()+4)
+                && contents(t.cart.getPersistentData(),c.level().registryAccess()).size()==plan.count;
+    }
+
+    List<ItemStack> collect(Context c,Entity npc) {
+        if (!available(c)) return List.of();
+        var t=secure(c,npc);
+        if (t==null || !beside(c,npc,t.cart,plan.tap)) return List.of();
+        return takeHome(t.cart.getPersistentData(),c.level().registryAccess());
+    }
+
+    /** The owner can recover the barrels even if the old destination no longer exists. */
+    boolean unpark(Context c) {
+        var actor=c.actor();
+        if (!home() || !actor.getUUID().equals(plan.owner) || !actor.getMainHandItem().isEmpty()
+                || !actor.isShiftKeyDown() || actor.isPassenger()) return false;
+        var t=team(c.level());
+        if (t==null || !atDock(t) || !allowed(c,null,t.horse,t.cart)
+                || actor.distanceToSqr(t.cart)>9 || !actor.hasLineOfSight(t.cart)) return false;
+        var removed=takeOne(t.cart.getPersistentData(),c.level().registryAccess(),
+                ()->HorseTeam.release(team(),t.horse,t.cart));
+        if (removed.isEmpty()) return false;
+        if (!home()) t.horse.getPersistentData().remove(LEAD);
+        actor.setItemInHand(InteractionHand.MAIN_HAND,removed);
+        return true;
     }
 
     boolean release(ServerLevel l) {
@@ -282,6 +359,7 @@ public final class MilkCart {
         t.putLong("Work",plan.work.asLong());
         t.putString("Side",plan.side.name());
         t.putInt("Count",plan.count);
+        if (cycle>0) t.putLong("Cycle",cycle);
         t.put("Items",manifest.copy());
         return t;
     }
@@ -299,14 +377,16 @@ public final class MilkCart {
                 t.getUUID("Horse"),t.getUUID("Cart"),Direction.valueOf(t.getString("Side")),t.getInt("Count"));
         var run=new MilkCart(t.getUUID("Order"),plan);
         run.phase=Phase.valueOf(t.getString("Phase"));
+        run.cycle=t.getLong("Cycle");
         run.manifest=t.getList("Items",CompoundTag.TAG_COMPOUND).copy();
-        require(t.equals(run.save()) && (run.loaded()?run.manifest.size()==plan.count:run.held() || run.manifest.isEmpty())
+        boolean empties=run.returning() || run.home();
+        require(t.equals(run.save()) && (run.loaded() || empties?run.manifest.size()==plan.count:run.held() || run.manifest.isEmpty())
                 && run.manifest.size()<=plan.count,CHANGED);
-        for (var item:run.manifest) require(barrel((CompoundTag)item,plan.count),CHANGED);
+        for (var item:run.manifest) require(barrel((CompoundTag)item,plan.count,empties),CHANGED);
         return run;
     }
 
-    private static boolean barrel(CompoundTag stack,int count) {
+    private static boolean barrel(CompoundTag stack,int count,boolean empty) {
         if (!"tfc:wood/barrel/oak".equals(stack.getString("id")) || stack.getInt("count")!=1) return false;
         var patch=stack.getCompound("components");
         if (patch.size()!=(patch.contains("minecraft:max_stack_size")?2:1)
@@ -316,7 +396,9 @@ public final class MilkCart {
                 || c.contains("recipeTick") && c.getLong("recipeTick")!=-1) return false;
         var slots=c.getList("items",CompoundTag.TAG_COMPOUND);
         if ((slots.size()!=3 && slots.size()!=1) || !slots.stream().allMatch(s->((CompoundTag)s).isEmpty())) return false;
+        if (!c.contains("fluid",CompoundTag.TAG_COMPOUND)) return false;
         var milk=c.getCompound("fluid");
+        if (empty) return milk.isEmpty() && patch.getInt("minecraft:max_stack_size")==1;
         int amount=milk.getInt("amount");
         return milk.size()==2 && "minecraft:milk".equals(milk.getString("id"))
                 && amount>0 && amount<=10000 && amount%2000==0 && (count==1 || amount==10000);
@@ -328,7 +410,7 @@ public final class MilkCart {
         for (var item:cargo) {
             if (item.getCount()!=1 || cargo.stream().filter(s->s==item).count()!=1) return false;
             var image=(CompoundTag)item.save(lookup);
-            if (!barrel(image,plan.count)) return waitFor("Сверьте полные дубовые бочки с молоком");
+            if (!barrel(image,plan.count,false)) return waitFor("Сверьте полные дубовые бочки с молоком");
             images.add(image);
         }
         phase=Phase.HELD;
@@ -340,7 +422,42 @@ public final class MilkCart {
     }
 
     List<ItemStack> unpack(CompoundTag data,HolderLookup.Provider lookup) {
-        if (!parked() || !rack().equals(data.get(RACK))) return List.of();
+        if (!parked()) return List.of();
+        issued=contents(data,lookup);
+        if (issued.isEmpty()) return List.of();
+        sealed=manifest;
+        phase=Phase.HELD;
+        manifest=new ListTag();
+        data.put(RACK,rack());
+        phase=Phase.EMPTY;
+        return issued;
+    }
+
+    boolean repack(CompoundTag data,List<ItemStack> cargo,HolderLookup.Provider lookup) {
+        if (phase!=Phase.EMPTY || cargo.size()!=plan.count || issued.size()!=plan.count
+                || !rack().equals(data.get(RACK))) return false;
+        var images=new ListTag();
+        for (int i=0;i<plan.count;i++) {
+            var item=cargo.get(i);
+            if (item!=issued.get(i) || item.getCount()!=1) return false;
+            var expected=sealed.getCompound(i).copy();
+            expected.getCompound("components").getCompound("tfc:barrel").put("fluid",new CompoundTag());
+            var image=(CompoundTag)item.save(lookup);
+            if (!expected.equals(image) || !barrel(image,plan.count,true)) return false;
+            images.add(image);
+        }
+        phase=Phase.HELD;
+        manifest=images;
+        data.put(RACK,rack());
+        for (var item:cargo) item.shrink(1);
+        issued=List.of();
+        sealed=new ListTag();
+        phase=Phase.RETURNING;
+        return true;
+    }
+
+    private List<ItemStack> contents(CompoundTag data,HolderLookup.Provider lookup) {
+        if (!rack().equals(data.get(RACK))) return List.of();
         var cargo=new ArrayList<ItemStack>();
         // Decode the actual rack contents only, never the copy retained by the order.
         var items=data.getCompound(RACK).getList("Items",CompoundTag.TAG_COMPOUND);
@@ -349,11 +466,36 @@ public final class MilkCart {
             if (stack.getCount()!=1 || !image.equals(stack.save(lookup))) return List.of();
             cargo.add(stack);
         }
+        return List.copyOf(cargo);
+    }
+
+    List<ItemStack> takeHome(CompoundTag data,HolderLookup.Provider lookup) {
+        if (!home() || cycle==Long.MAX_VALUE) return List.of();
+        var items=contents(data,lookup);
+        if (items.size()!=plan.count) return List.of();
         phase=Phase.HELD;
+        cycle++;
         manifest=new ListTag();
         data.put(RACK,rack());
-        phase=Phase.EMPTY;
-        return List.copyOf(cargo);
+        phase=Phase.RESERVED;
+        return items;
+    }
+
+    ItemStack takeOne(CompoundTag data,HolderLookup.Provider lookup,java.util.function.BooleanSupplier release) {
+        if (!home()) return ItemStack.EMPTY;
+        var items=contents(data,lookup);
+        if (items.size()!=plan.count) return ItemStack.EMPTY;
+        if (plan.count==1) {
+            if (!release.getAsBoolean()) return ItemStack.EMPTY;
+            data.remove(RACK);
+            manifest=new ListTag();
+            phase=Phase.RELEASED;
+        } else {
+            plan=new Plan(plan.owner,plan.tap,plan.work,plan.horse,plan.cart,plan.side,plan.count-1);
+            manifest.removeLast();
+            data.put(RACK,rack());
+        }
+        return items.getLast();
     }
 
     public static int barrelCount(Entity cart) {
@@ -373,10 +515,12 @@ public final class MilkCart {
     @SubscribeEvent public static void mount(EntityMountEvent e) {
         if (e.isMounting() && reserved(e.getEntityBeingMounted())) e.setCanceled(true);
     }
-    @SubscribeEvent public static void interact(PlayerInteractEvent.EntityInteract e) {
-        if (reserved(e.getTarget())) e.setCanceled(true);
+    private static <E extends PlayerInteractEvent & net.neoforged.bus.api.ICancellableEvent> void intercept(E e,Entity target) {
+        if (!reserved(target)) return;
+        e.setCanceled(true);
+        if (supply(target) && e.getEntity() instanceof ServerPlayer player && e.getHand()==InteractionHand.MAIN_HAND
+                && player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) MilkRun.unpark(player,target);
     }
-    @SubscribeEvent public static void precise(PlayerInteractEvent.EntityInteractSpecific e) {
-        if (reserved(e.getTarget())) e.setCanceled(true);
-    }
+    @SubscribeEvent public static void interact(PlayerInteractEvent.EntityInteract e) {intercept(e,e.getTarget());}
+    @SubscribeEvent public static void precise(PlayerInteractEvent.EntityInteractSpecific e) {intercept(e,e.getTarget());}
 }
