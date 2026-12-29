@@ -59,6 +59,31 @@ public final class HomeResidence {
         if (id!=null) require(room(c,id).head().equals(head),"В этом доме только одна штатная койка");
     }
 
+    /** Recheck a released cottage at both invitation and hire, including automatic applicants. */
+    static void recruitment(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Vacancy job,
+                            @Nullable ServerPlayer actor) {
+        var head=BlockPos.of(job.bed());
+        require(!sleeping(level,head),"На койке сейчас спят");
+        if (booking(level,head)==null) return;
+        if (actor==null) actor=level.getServer().getPlayerList().getPlayer(town.owner());
+        require(actor!=null && actor.serverLevel()==level,"Владелец должен подтвердить доступ к дому");
+        var c=WarehousePlan.access(actor,BlockPos.of(town.core()));
+        require(c.town()==town,"Обновите вакансию");
+        validateBed(c,head);
+    }
+
+    /** At this point the actual applicant is present, so the two-way check uses its own pathing. */
+    static void hire(SettlementService.Context c,SettlementRoster.Vacancy job,EasyNpcBridge.Handle found) {
+        var id=booking(c.level(),BlockPos.of(job.bed()));
+        if (id!=null) workplace(c.level(),Territory.get(c.level()).home(id),BlockPos.of(job.work()),found);
+    }
+
+    private static void workplace(ServerLevel level,HomePlan plan,BlockPos work,EasyNpcBridge.Handle found) {
+        var stand=ResidentRoutines.adjacent(level,work);
+        require(stand!=null && EasyNpcBridge.entity(found) instanceof Mob mob && commute(level,mob,plan,stand),
+                "Нет пути от койки до работы и обратно · "+work.toShortString());
+    }
+
     private static HomePlan room(SettlementService.Context c,UUID id) {
         var level=c.level();
         var land=Territory.get(level);
@@ -129,9 +154,7 @@ public final class HomeResidence {
         var work=BlockPos.of(v.work());
         require(level.hasChunkAt(work) && BuiltInRegistries.BLOCK.getKey(level.getBlockState(work).getBlock())
                 .toString().equals(v.workBlock()),"Восстановите рабочее место · "+work.toShortString());
-        var stand=ResidentRoutines.adjacent(level,work);
-        require(stand!=null && EasyNpcBridge.entity(found.handle()) instanceof Mob mob
-                && commute(level,mob,plan,stand),"Нет пути от койки до работы и обратно · "+work.toShortString());
+        workplace(level,plan,work,found.handle());
         require(level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 new net.minecraft.world.phys.AABB(plan.room()).inflate(0.2)).isEmpty(),
                 "Освободите место у изголовья · "+plan.room().toShortString());
