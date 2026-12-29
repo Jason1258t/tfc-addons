@@ -3,10 +3,19 @@ allprojects {
         def target = layout.buildDirectory.dir('k18/trade')
         tasks.register('compileTradeChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/k18/TradeChecks.java'),project.file('reports/k18/MixedTradeChecks.java'),
+            source(project.file('reports/k18/StandPurchaseChecks.java'),
+                    project.file('reports/k18/TradeChecks.java'),project.file('reports/k18/MixedTradeChecks.java'),
                     project.file('reports/k18/fixtures/FoodCapability.java'),project.file('reports/k18/fixtures/IFood.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
+        }
+        tasks.register('standPurchaseChecks', JavaExec) {
+            dependsOn tasks.named('compileTradeChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.StandPurchaseChecks'
+            args project.findProperty('standQueue') ?: (System.getProperty('user.home') + '/.cache/tfc-plans/stand-queue')
         }
         def path = layout.buildDirectory.dir('k18/order-' + UUID.randomUUID()).get().asFile
         ['tradeSeed', 'tradeChecks'].each { name ->
