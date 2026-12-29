@@ -56,6 +56,11 @@ final class CellarScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         else buttons();
     }
 
+    void resume() {
+        started=false;
+        minecraft.setScreen(this);
+    }
+
     private void resetPoint() {
         var p=hint!=null?hint:work.below();
         xyz[0]=Integer.toString(p.getX());
@@ -148,6 +153,7 @@ final class CellarScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
     private void buttons() {
         clearWidgets();
         button(7,6,49,tr("back"),this::onClose);
+        button(61,6,60,tr("portions"),()->minecraft.setScreen(new PortionScreen(this,worker,work,name))).active=waiting==null;
         if (waiting!=null) return;
         if (offer!=null) {
             button(12,202,134,tr("keeper_edit"),this::refresh);

@@ -25,7 +25,7 @@ public record CheesePage(UUID worker,BlockPos work,UUID order,String status,bool
         return new Request(menu,CHEESE_LIST,core,work,work,LandBook.NONE,0,0);
     }
     private static boolean success(CompoundTag page,LandBook.Action action,BlockPos work) {
-        return action.name().equals(page.getString("Action")) && page.getBoolean("Success") && !page.contains("Error") && !page.contains("Cellar")
+        return action.name().equals(page.getString("Action")) && page.getBoolean("Success") && !page.contains("Error") && !page.contains("Cellar") && !page.contains("Service")
                 && page.hasUUID("Worker") && !page.getUUID("Worker").equals(LandBook.NONE)
                 && page.contains("Work",Tag.TAG_LONG) && page.getLong("Work")==work.asLong();
     }

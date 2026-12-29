@@ -103,6 +103,7 @@ public final class CellarPageChecks {
             check(active.follows(accepted) && !active.ready() && active.quote(8,CORE,FLOOR)==null,"busy "+phase);
             check(CheesePage.read(WORK,p)==null,"late cellar list "+phase);
         }
+        check(idle.follows(read(p)),"wheel fully served");
         p.putUUID("Order",WORKER);
         check(!read(p).follows(accepted),"late order");
         p.putUUID("Order",ORDER);
@@ -110,6 +111,7 @@ public final class CellarPageChecks {
         check(!read(p).follows(accepted),"moved after placement");
         p.putString("Phase","OTHER");
         check(read(p)==null,"unknown phase");
+        PortionPageChecks.verify();
         System.out.println("CellarPage PASS "+checks+" checks");
     }
 }
