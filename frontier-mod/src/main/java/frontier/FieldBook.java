@@ -56,10 +56,12 @@ final class FieldBook {
         var job=ledger.quarantined()?null:ledger.jobs.get(site.farmer());
         if (job!=null && job.plot.owner().equals(field.owner()) && job.plot.town().equals(field.town())
                 && job.plot.core().equals(site.plot().core()) && job.plot.work().equals(site.plot().work())) {
+            card.putBoolean("Surplus",job.plan.surplus);
             card.putBoolean("PreferGrain",job.plan.preferGrain);
             var bed=job.plan.beds.stream().filter(b->b.plot.soil().getX()==pos.getX()
                     && b.plot.soil().getZ()==pos.getZ()).findFirst().orElse(null);
             if (bed!=null) card.putString("Planting",planting(bed)
+                    +(job.plan.surplus?" · продажа излишков":"")
                     +(FieldLayout.grain(site.layout())?(job.plan.preferGrain?" · сначала злаки":" · свободный выбор"):""));
         }
         var outlet=site.outlet();

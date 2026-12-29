@@ -51,6 +51,7 @@ final class FieldPlantingBook {
         long now=level.getGameTime();
         boolean assign=q.action()==PLANT_ASSIGN;
         int cycles=LandBook.harvests(q.choice());
+        boolean surplus=LandBook.surplus(q.choice());
         boolean prefer=LandBook.grainFirst(q.choice());
         require(q.first().equals(q.last()) && cycles>=1 && cycles<=FarmPlan.MAX_CYCLES,CHANGED);
         require(assign ? offer!=null && offer.matches(q,now) : q.action()==PLANT_QUOTE,CHANGED);
@@ -94,7 +95,7 @@ final class FieldPlantingBook {
         var order=assign?offer.order():UUID.randomUUID();
         boolean hasGrain=groups.stream().anyMatch(s->FieldLayout.grain(s.layout()));
         require(!prefer || hasGrain,"Для приоритета злаков нужно свободное зерновое поле");
-        FieldWork.fromBook(c.actor(),menu.corePos(),site.farmer(),beds,cycles,order,true,prefer);
+        FieldWork.fromBook(c.actor(),menu.corePos(),site.farmer(),beds,cycles,order,true,prefer,surplus);
         int carrots=seeds(access.chest(),FieldCrop.CARROT);
         int cabbages=seeds(access.chest(),FieldCrop.CABBAGE);
         int barley=seeds(access.chest(),FieldCrop.BARLEY);
@@ -102,7 +103,7 @@ final class FieldPlantingBook {
                 beds.stream().map(level::getBlockState).toList(),carrots,cabbages,barley,previous==null?null:previous.order());
         if (assign) {
             require(terms.equals(offer.terms) && offer.farmer.get()==access.npc() && offer.chest.get()==access.chest(),CHANGED);
-            var plan=FieldWork.fromBook(c.actor(),menu.corePos(),site.farmer(),beds,cycles,order,false,prefer);
+            var plan=FieldWork.fromBook(c.actor(),menu.corePos(),site.farmer(),beds,cycles,order,false,prefer,surplus);
             out.putUUID("Order",plan.order());
         } else {
             long nonce=UUID.randomUUID().getLeastSignificantBits();
@@ -116,12 +117,14 @@ final class FieldPlantingBook {
         out.putInt("Beds",beds.size());
         out.putInt("Cycles",cycles);
         out.putBoolean("PreferGrain",prefer);
+        out.putBoolean("Surplus",surplus);
         out.putInt("Fields",groups.size());
         var locations=groups.stream().map(s->s.beds().getFirst().toShortString()+" ("+s.beds().size()+")")
                 .collect(java.util.stream.Collectors.joining(" / "));
         String policy=prefer?"На зерновом поле сначала ячмень. Если нет семян или не подходит климат, допустимы овощи. ":"Свободный выбор культур. ";
-        out.putString("Estimate",policy+"Пустых полей "+groups.size()+" · "+locations+". "+load.summary()+". Грядок "+beds.size()+" · сборов с каждой "+cycles+" · всего "+(beds.size()*cycles)
+        String trade=surplus?"В запасе по 2 свежих овоща каждого вида. На продажу до 6 из нового сбора по 3 spur за штуку. Семена и ячмень остаются. ":"Урожай останется в хозяйстве. ";
+        out.putString("Estimate",trade+policy+"Пустых полей "+groups.size()+" · "+locations+". "+load.summary()+". Грядок "+beds.size()+" · сборов с каждой "+cycles+" · всего "+(beds.size()*cycles)
                 +". Семена в сундуке · морковь "+carrots+" · капуста "+cabbages+" · ячмень "+barley+
-                ". Фермер выбирает культуру по климату и запасам. Урожай оставит в хозяйстве. Если семян не хватит, подождёт.");
+                ". Фермер выбирает культуру по климату и запасам. Если семян не хватит, подождёт.");
     }
 }

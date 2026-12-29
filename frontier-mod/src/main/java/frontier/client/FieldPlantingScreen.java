@@ -26,7 +26,7 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     private LandBook.Request preview,waiting;
     private CompoundTag seen,review;
     private Component problem;
-    private boolean assigned,preferGrain;
+    private boolean assigned,preferGrain,surplus;
     private final boolean grainField,drill;
     private List<FormattedCharSequence> lines;
 
@@ -43,6 +43,7 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         pos=BlockPos.of(care.getLong("Pos"));
         drill=care.getInt("Layout")>=33;
         grainField=care.getBoolean("GrainField");
+        surplus=!care.contains("Surplus") || care.getBoolean("Surplus");
         preferGrain=grainField && care.getBoolean("PreferGrain");
     }
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
@@ -150,10 +151,12 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         } else {
             button(12,51,43,Component.literal("−1"),()->{cycles--;buttons();},cycles>1);
             button(257,51,43,Component.literal("+1"),()->{cycles++;buttons();},cycles<LandBook.PLANT_CYCLES);
-            if (grainField) button(10,202,150,tr(preferGrain?"plant_prefer":"plant_free"),
+            button(10,202,grainField?101:144,tr(surplus?"plant_sell":"plant_store"),
+                    ()->{surplus=!surplus;buttons();},true);
+            if (grainField) button(114,202,93,tr(preferGrain?"plant_prefer":"plant_free"),
                     ()->{preferGrain=!preferGrain;buttons();},true);
-            button(grainField?165:10,202,grainField?137:292,tr("plant_quote"),()->{
-                preview=LandBook.plantQuote(getMenu().containerId,center,field,cycles,preferGrain);
+            button(grainField?210:158,202,grainField?92:144,tr("plant_quote"),()->{
+                preview=LandBook.plantQuote(getMenu().containerId,center,field,cycles,preferGrain,surplus);
                 send(preview);
             },true);
         }
