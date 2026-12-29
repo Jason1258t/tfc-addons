@@ -83,7 +83,7 @@ public final class IrrigationValve extends BlockEntity {
         var grant=network==null?null:network.active(ctx,ledger);
         require(grant!=null && (grant.block().equals("create:fluid_tank") || grant.block().startsWith("better_fluids:")),
                 "Проверьте бак за вентилем и разрешение в книге");
-        var assignment=StorageNetworks.irrigation(ctx,source);
+        var assignment=StorageNetworks.irrigation(ctx,network,ledger);
         if (automatic) {
             require(assignment.id()!=null,assignment.reason());
             var port=l.getBlockEntity(source);

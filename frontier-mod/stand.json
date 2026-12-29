@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-t18": {"shots":["shared","confirm","dedicated","released"],"timeout":1800},
     "frontier-canopy": {"shots":["map","bill","obstruction"],"timeout":1800},
     "frontier-canopy-layout": {"shots":["map_small","bill_small","map_wide","bill_wide"],"timeout":1800},
     "frontier-finding-map": {"shots":["trace","upper","split"],"timeout":1800},
