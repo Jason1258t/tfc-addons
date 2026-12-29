@@ -605,10 +605,13 @@ frontier-herd-vat18-20261229-144144-294c1d49 a8feb5683534cf85cbcdc3c68a76e0de288
     FRONTIER DAIRYBOOK18 START vat
     FRONTIER DAIRYBOOK18 FAIL java.lang.AssertionError: wrong phase {Bed:440629291401416L,Name:"",Phase:"WAITING",Reason:"Ждём соискателя у свободной кровати",Signature:0L} ticks=90
 
-frontier-herd-mixed18-20261229-144154-5e95b73c a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=pending
+frontier-herd-mixed18-20261229-144154-5e95b73c a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=rejected
   main 7847368e531e6a5c15b2f2393ca06287dba9a91b04cd80e8142d7469beecb818
   devtest 3ae49789e153c6c38040545e3b630326a8255fda1e2453f1032b40d646fce211
-  20261229-144221-01d6 book from new no local result
+  20261229-144221-01d6 book from new failed jars=verified 20261117-180033-6dff
+    rcon f5d67ece222da28a597d4571d641f8c1c612b7a6d3c8c603a0eb820b86efa688
+    FRONTIER DAIRYBOOK18 START mixed
+    FRONTIER DAIRYBOOK18 FAIL java.lang.AssertionError: wrong phase {Bed:440629291401416L,Name:"",Phase:"WAITING",Reason:"Ждём соискателя у свободной кровати",Signature:0L} ticks=90
 
 frontier-wheel18-20261229-144223-8c878d99 a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=pending
   main 7847368e531e6a5c15b2f2393ca06287dba9a91b04cd80e8142d7469beecb818
