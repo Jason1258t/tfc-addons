@@ -414,6 +414,10 @@ public final class Territory extends SettlementData {
                 "Подпись или смета дома расходится с участком");
         require(o.complete() || homeOrders.values().stream().noneMatch(r->!r.complete() && r.worker().equals(o.worker())),
                 "Строитель уже занят на другом доме");
+        var remaining=new HashMap<>(plan.bill());
+        for (var trip:o.supply.trips())
+            require(remaining.merge(trip.item(),-trip.count(),Integer::sum)>=0,
+                    "Поставка превышает смету дома · "+trip.item());
         homeOrders.put(id,o);
         changed();
     }

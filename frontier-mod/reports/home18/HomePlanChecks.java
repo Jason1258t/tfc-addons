@@ -100,6 +100,11 @@ public final class HomePlanChecks {
         check(free.home(id)==null && free.at(plan.head())==null && free.at(plan.approach())==null,"release");
         var job=new HomeBuild.Order(town,owner,BlockPos.ZERO,corner.east(8),
                 new WarehouseVisit.Call(id,guest,new UUID(18,4),0),new HomeSupply(List.of()),106);
+        for (var item:List.of("tfc:wood/planks/oak","minecraft:glass")) {
+            var over=new HomeSupply.Trip(new UUID(18,5),new UUID(18,6),corner.west(8),new UUID(18,7),3,item,5,5);
+            var invalid=new HomeBuild.Order(town,owner,job.core,job.chest,job.call,new HomeSupply(List.of(over)),106);
+            denied(()->land.homeOrder(id,invalid));
+        }
         land.homeOrder(id,job);
         denied(()->land.homeOrder(id,job));
         denied(()->land.cancelHome(id,owner));
