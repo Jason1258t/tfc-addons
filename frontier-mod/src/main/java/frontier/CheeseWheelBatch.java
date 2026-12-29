@@ -84,10 +84,15 @@ record CheeseWheelBatch(UUID order, BlockPos source, BlockPos receiver, int salt
         return sample.copyWithCount(3);
     }
 
-    private Barrel origin(ServerLevel level) throws ReflectiveOperationException {
+    private Barrel whey(ServerLevel level) throws ReflectiveOperationException {
         if (!CheeseCurd.collected(level,source,order)) return null;
         var b=CheeseBarrel.barrel(level,source,false);
-        if (b==null || b.fluid().getAmount()!=4000) return null;
+        return b!=null && b.fluid().getAmount()==4000 ? b : null;
+    }
+
+    private Barrel origin(ServerLevel level) throws ReflectiveOperationException {
+        var b=whey(level);
+        if (b==null) return null;
         var data=SownStrip.marker(b.entity());
         var spent=data.getCompound(USED);
         if (data.contains(USED) && (!spent.hasUUID("Order") || order.equals(spent.getUUID("Order")))) return null;
@@ -123,6 +128,27 @@ record CheeseWheelBatch(UUID order, BlockPos source, BlockPos receiver, int salt
         return receipt(level.dimension().location().toString(),tick,collected);
     }
 
+    boolean paired(String dimension,long now,CompoundTag used,CompoundTag target) {
+        long tick=used.getLong("Sealed");
+        return tick>=0 && tick<=now && receipt(dimension,tick,false).equals(used)
+                && receipt(dimension,tick,target.getBoolean("Collected")).equals(target);
+    }
+
+    /** Cross-check both receipts, including the original open barrel and all its whey.
+     * The caller separately verifies stage() or collected() for the receiving barrel. */
+    boolean spent(ServerLevel level) {
+        try {
+            var from=whey(level);
+            var chunk=CheeseBarrel.chunk(level,receiver);
+            if (from==null || chunk==null) return false;
+            var be=chunk.getBlockEntity(receiver,net.minecraft.world.level.chunk.LevelChunk.EntityCreationType.CHECK);
+            return be!=null && !be.isRemoved() && paired(level.dimension().location().toString(),CheeseBarrel.now(),
+                    SownStrip.marker(from.entity()).getCompound(USED),SownStrip.marker(be).getCompound(KEY));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError incompatible) {
+            return false;
+        }
+    }
+
     /** Hold the order before entry. After any failed physical step, retain the actual remaining cargo. */
     boolean start(ServerLevel level,ItemStack cargo) {
         try {
@@ -140,7 +166,7 @@ record CheeseWheelBatch(UUID order, BlockPos source, BlockPos receiver, int salt
             if (!contains(sealed,saltWater) || sealed.entity()!=open.entity()) return false;
             long tick=(long)DairyTfc.read(sealed.entity(),"getSealedTick");
             CheeseBarrel.write(sealed.entity(),KEY,receipt(level,tick,false));
-            return stage(level)==Stage.WAITING;
+            return spent(level) && stage(level)==Stage.WAITING;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError incompatible) {
             return false;
         }
