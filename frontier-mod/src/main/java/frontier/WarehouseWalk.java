@@ -80,7 +80,12 @@ public final class WarehouseWalk {
             if ((near || target.equals(destination)) && localRoute(level,mob)) return false;
             if (!near && EasyNpcBridge.observeRoutine(id,level,target)==EasyNpcBridge.RoutineMotion.MOVING)
                 return false;
-            if (EasyNpcBridge.requestRoutine(id,level,target,64)==EasyNpcBridge.RoutineMotion.MOVING)
+            // Home orders own the working shift before ResidentRoutines can take the builder out of bed.
+            var employee=town.resident(mob.getUUID());
+            var job=employee==null?null:town.vacancy(employee.vacancy());
+            var bed=job!=null && "builder".equals(job.role()) && HomeBuild.pending(level,mob.getUUID())
+                    ?BlockPos.of(job.bed()):null;
+            if (EasyNpcBridge.requestRoutine(id,level,target,64,bed)==EasyNpcBridge.RoutineMotion.MOVING)
                 return false;
             if (!near && !target.equals(destination) && localRoute(level,mob)) return false;
             throw new IllegalStateException("Нет пути к навесу · "+target.toShortString());

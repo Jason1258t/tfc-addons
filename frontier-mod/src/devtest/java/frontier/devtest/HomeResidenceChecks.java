@@ -49,6 +49,18 @@ final class HomeResidenceChecks {
         }
         var vacancy=copy.addVacancy(restored,"artisan",old.asLong(),old.north().asLong(),"minecraft:barrel",192);
         check(copy.inhabitant(restored,vacancy.id())==null && !restored.freeHome(old.asLong()));
+        var second=UUID.randomUUID();
+        copy.reserve(restored,vacancy.id(),second,192,130L);
+        copy.transition(restored,second,PENDING,INVITED);
+        check(HomeResidence.candidates(restored).size()==1 && HomeResidence.occupant(restored,old)==null);
+        copy.transition(restored,second,INVITED,HIRED);
+        var nextHome=new BlockPos(18,1,1);
+        copy.addHome(restored,nextHome.asLong());
+        copy.move(restored,vacancy.id(),nextHome.asLong());
+        var pair=SettlementRoster.load(copy.save(new CompoundTag(),null),null).town(town.id());
+        check(HomeResidence.candidates(pair).size()==2 && pair.freeHome(old.asLong())
+                && npc.equals(HomeResidence.occupant(pair,head)) && second.equals(HomeResidence.occupant(pair,nextHome))
+                && pair.residence(npc).contract().equals(contract) && !pair.residence(second).contract().equals(contract));
         System.out.println("FRONTIER HOME18 roster pass");
     }
 }

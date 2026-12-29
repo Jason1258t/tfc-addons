@@ -34,6 +34,22 @@ public final class HomeBookChecks {
                     count++;
                 }
         } finally {buf.release();}
+        int roads=0;
+        for (int facing=0;facing<4;facing++) for (int wood=0;wood<2;wood++) for (boolean pane:new boolean[]{false,true}) {
+            var face=Direction.fromYRot(facing*90+180);
+            for (int length=3;length<=12;length++) {
+                var wanted=new HomePlan(plan.corner(),face,wood==0?"oak":"birch",pane,length);
+                var view=HomeRequest.View.project(pane,true);
+                var road=new HomeRequest(81,view,wanted.corner(),wanted.end(),facing,wood,0,REVIEW,0);
+                check(HomeBook.project(road).equals(wanted),"road "+road);
+                var bid=new HomeBook.Offer(town,road,89,500,BOOK,null,wanted,null,null,null,null);
+                check(!bid.matches(new HomeRequest(81,view,road.a(),road.b().relative(face),facing,wood,0,BOOK,89),town,4)
+                        && !bid.matches(new HomeRequest(81,HomeRequest.View.project(pane,false),road.a(),road.b(),facing,wood,0,BOOK,89),town,4)
+                        && bid.matches(road.with(BOOK,89),town,4),"road replay");
+                roads++;
+            }
+        }
+        System.out.println("PASS "+roads+" road drafts, corners, endpoint binding, no downgrade");
         var read=new HomeRequest(81,HomeRequest.View.SITE,plan.corner(),plan.head(),0,0,0,REVIEW,0);
         var offer=new HomeBook.Offer(town,read,89,500,SIGN,null,plan,new UUID(21,2),null,null,null);
         var sign=read.with(SIGN,89);

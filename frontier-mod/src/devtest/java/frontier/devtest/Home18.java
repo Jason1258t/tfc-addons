@@ -60,36 +60,40 @@ public final class Home18 {
         return new HomeRequest(81,p.equals(SITE)?(glass()?HomeRequest.View.PANES:HomeRequest.View.SITE):HomeRequest.View.STAFF,
                 p,PILLOW,0,0,index,REVIEW,0);
     }
-    private static CompoundTag page(HomeRequest q) {
+    static CompoundTag page(HomeRequest q) {
         var data=HomeBook.page(owner,q);
         require(data.getBoolean("Success"),q+" "+data);
         return data;
     }
-    private static HomeRequest offer(HomeRequest q,HomeRequest.Action action) {
+    static HomeRequest offer(HomeRequest q,HomeRequest.Action action) {
         var terms=page(q);
         require(action.name().equals(terms.getString("Next")) && terms.getLong("Signature")!=0,"missing "+action+" "+terms);
         return q.with(action,terms.getLong("Signature"));
     }
-    private static void accept(HomeRequest q) {
+    static void accept(HomeRequest q) {
         page(q);
         require(!HomeBook.page(owner,q).getBoolean("Success"),"duplicate "+q);
     }
     private static void act(BlockPos at,HomeRequest.Action action) {accept(offer(review(at,0),action));}
 
-    private static UUID byWork(BlockPos point) {
+    static UUID byWork(BlockPos point) {
         var t=context().town();
         return t.residents().stream().filter(r->t.vacancy(r.vacancy()).work()==point.asLong())
                 .findFirst().orElseThrow().npc();
     }
 
-    private static ItemStack earn() throws Exception {
+    static void sell(boolean extra,boolean newVisit) throws Exception {
         var core=context().core();
         long seed=CORE.asLong()^OWNER.getMostSignificantBits()^OWNER.getLeastSignificantBits();
-        long time=level.getGameTime();
+        long time=level.getGameTime()+(newVisit?2L*VisitorRules.DAY_TICKS:0L);
         for (int n=0;n<64 && !VisitorRules.ROLE_TRADER_BROKER.equals(
                 VisitorRules.traderRole(seed,time/VisitorRules.DAY_TICKS));n++) time+=VisitorRules.DAY_TICKS;
         ((ServerLevelData)level.getLevelData()).setGameTime(time);
         core.setSchedule(time+48000,time+48000);
+        if (newVisit) {
+            for (int i=0;i<8 && !core.activeNpcs().isEmpty();i++) VisitorLifecycle.tick(level,core);
+            require(core.activeNpcs().isEmpty(),"old visitors");
+        }
         require(VisitorLifecycle.manualTrader(owner,level,core)==VisitorLifecycle.ManualResult.SPAWNED,"trader");
         var npc=core.activeNpcs().getFirst();
         require(VisitorRules.ROLE_TRADER_BROKER.equals(npc.role()),"broker");
@@ -103,9 +107,14 @@ public final class Home18 {
         try {
             // Real results of five exchanges. Inputs are supplied by the existing MerchantMenu fixture.
             for (int slot:new int[]{0,0,1,2,2}) SalesD3.take(menu,merchant,owner,slot);
-            if (glass()) for (int n=0;n<2;n++) SalesD3.take(menu,merchant,owner,3);
+            if (extra) for (int n=0;n<2;n++) SalesD3.take(menu,merchant,owner,3);
         } finally {merchant.setTradingPlayer(null);}
         near(CORE);
+    }
+
+    private static ItemStack earn() throws Exception {
+        sell(glass(),false);
+        var core=context().core();
         if (glass()) return HomeGlassTrade.buy(TILL);
         var inv=owner.getInventory();
         int slot=0;

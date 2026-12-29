@@ -1,5 +1,8 @@
 package frontier;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,27 +25,92 @@ public final class HomeBuildChecks {
     private static final HomeSupply SUPPLY=new HomeSupply(List.of(TRIP));
 
     static void reach() {
-        int tested=0;
-        for (var face:Direction.Plane.HORIZONTAL) {
-            var plan=new HomePlan(CORE,face,"oak");
+        int tested=0,pairs=0,roads=0;
+        for (var face:Direction.Plane.HORIZONTAL) for (int length=3;length<=12;length++) {
+            var plan=new HomePlan(CORE,face,"oak",true,length);
             var stands=HomeBuild.perimeter(plan);
-            for (var cell:plan.layout()) {
-                var p=cell.pos();
-                if (p.getY()<CORE.getY() || p.equals(plan.approach())) continue;
-                // A superset of every built position including both halves of each fixture.
-                var part=new HomePlan.Part(p,Blocks.STONE.defaultBlockState());
-                var step=new HomePlan.Step("minecraft:stone",List.of(part),Direction.UP);
-                check(stands.stream().anyMatch(pos->!pos.equals(p) &&
-                        HomeBuild.safeStop(Vec3.atBottomCenterOf(pos).add(0,1.60,0),step)),"unreachable "+face+" "+p);
-                tested++;
+            var open=new HashSet<>(stands);
+            check(open.size()==stands.size() && open.remove(plan.approach()),"duplicated cells or missing approach");
+            var queue=new ArrayDeque<BlockPos>();
+            queue.add(plan.approach());
+            while (!queue.isEmpty()) {
+                var point=queue.removeFirst();
+                for (var dir:Direction.Plane.HORIZONTAL) if (open.remove(point.relative(dir))) queue.add(point.relative(dir));
             }
-            for (var pair:List.of(List.of(plan.head().relative(face),plan.head()),List.of(plan.door(),plan.door().above()))) {
-                var step=new HomePlan.Step("fixture",pair.stream().map(p->new HomePlan.Part(p,Blocks.STONE.defaultBlockState())).toList(),Direction.UP);
+            check(open.isEmpty(),"disconnected builder perimeter "+face+" "+length+" "+open);
+            for (var piece:plan.drawing()) {
+                var p=piece.pos();
+                var parts=new ArrayList<HomePlan.Part>();
+                parts.add(new HomePlan.Part(p,Blocks.STONE.defaultBlockState()));
+                if (piece.item().equals("minecraft:white_bed")) parts.add(new HomePlan.Part(plan.head(),Blocks.STONE.defaultBlockState()));
+                if (p.equals(plan.door())) parts.add(new HomePlan.Part(plan.door().above(),Blocks.STONE.defaultBlockState()));
+                var step=new HomePlan.Step(piece.item(),parts,piece.face());
+                check(parts.stream().noneMatch(part->stands.contains(part.pos().atY(CORE.getY()))),"stand inside construction");
                 check(stands.stream().anyMatch(pos->HomeBuild.safeStop(Vec3.atBottomCenterOf(pos).add(0,1.60,0),step)),
-                        "no stand covers both halves "+face+" "+pair);
+                        "no stand covers click and all parts "+face+" "+length+" "+piece);
+                var support=p.relative(piece.face().getOpposite());
+                check(HomeBuild.hitPoint(step).equals(Vec3.atCenterOf(support).relative(piece.face(),.5)),"wrong face");
+                tested++;
+                if (parts.size()>1) pairs++;
             }
+            check(HomeBuild.total(plan)==106+3*(length-3) && plan.bill().get("tfc:wood/planks/oak")==69+3*(length-3),
+                    "road labor and material totals");
+            roads++;
         }
-        System.out.println("PASS reach: four directions, "+tested+" cell checks and 8 double fixtures at eye height 1.60 with 0.4+0.01 walk tolerance");
+        System.out.println("PASS reach: "+roads+" connected perimeters, "+tested+" placements including "+pairs+
+                " double fixtures at eye height 1.60 with 0.4+0.01 walk tolerance");
+    }
+
+    static void material() {
+        var box=(ChestBlockEntity)chest(DEST).items();
+        denied(()->HomeBuild.hammer(box));
+        var axe=new ItemStack(Items.IRON_AXE);
+        box.setItem(0,axe);
+        denied(()->HomeBuild.hammer(box));
+        axe.setDamageValue(axe.getMaxDamage());
+        denied(()->HomeBuild.hammer(box));
+        axe.setDamageValue(0);
+        box.setItem(1,new ItemStack(Items.GLASS,30));
+        box.setItem(2,new ItemStack(Items.GLASS,3));
+        box.setItem(3,new ItemStack(Items.GLASS_PANE,8));
+        box.setItem(4,new ItemStack(Items.GLASS));
+        box.getItem(4).set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,net.minecraft.network.chat.Component.literal("reserved"));
+        var drawing=java.util.Collections.nCopies(6,new HomePlan.Step("minecraft:glass",List.of(),Direction.UP));
+        check(HomeBuild.shortage(box,drawing,0).equals(Map.of("minecraft:glass",3)),"wrong slot, type or components");
+        check(HomeBuild.shortage(box,drawing,2).equals(Map.of("minecraft:glass",1)),"two already installed");
+        check(HomeBuild.shortage(box,drawing,4).isEmpty(),"unused glass remains in chest");
+        for (int n:new int[]{1,3}) {
+            box.setItem(2,new ItemStack(Items.GLASS,n));
+            var cost=new HomeBuild.Withdrawal(box,2,axe);
+            var held=box.removeItem(2,1);
+            cost.verify(box);
+            denied(()->cost.refund(box,new ItemStack(Items.GLASS_PANE)));
+            axe.setDamageValue(1);
+            denied(()->cost.verify(box));
+            axe.setDamageValue(0);
+            box.setItem(0,axe.copy());
+            denied(()->cost.verify(box));
+            box.setItem(0,axe);
+            cost.refund(box,held);
+            check(held.isEmpty() && box.getItem(2).getCount()==n && axe.getDamageValue()==0,"clean refusal");
+            denied(()->cost.refund(box,held));
+            check(box.getItem(2).getCount()==n && box.getItem(1).getCount()==30,"no double refund");
+        }
+        var orders=new ArrayList<HomeSupply.Trip>();
+        var plan=new HomePlan(CORE,Direction.NORTH,"oak",false,12);
+        for (var piece:plan.drawing()) {
+            int i=orders.size();
+            orders.add(new HomeSupply.Trip(WORKER,VACANCY,WORK.east(i/18),id(90+i/18),i%18,piece.item(),1,1));
+        }
+        var supply=new HomeSupply(orders);
+        check(supply.count()==133 && HomeSupply.read(supply.save()).equals(supply),"all 133 single-piece trips");
+        var offer=new HomeBuild.Bid(ORDER,BUILDER,JOB,DEST,box,LandBook.NONE,"sample",2,133,1,
+                SettlementRoles.get().dailyWageSpur,Map.of("minecraft:white_bed",1),SUPPLY);
+        check(offer.local()==128 && offer.delivery()==4 && offer.deficit()==1 && offer.wage()==64
+                && offer.summary().contains("Доплата 0") && offer.summary().contains("133 установок"),"bill balance");
+        denied(()->new HomeBuild.Bid(ORDER,BUILDER,JOB,DEST,box,LandBook.NONE,"sample",2,133,1,64,
+                Map.of("minecraft:white_bed",1),supply));
+        System.out.println("PASS costs: 128 local + 4 shipping + 1 missing, shift 64, surcharge 0, refunds once, wrong tool refused");
     }
 
     static void contract() {
@@ -75,6 +143,86 @@ public final class HomeBuildChecks {
         var finished=Territory.load(null,resumed.save(new CompoundTag(),lookup));
         check(finished.homeOrder(id).complete() && finished.parcel(id).state()==Territory.State.ACTIVE,"title accepted once");
         System.out.println("PASS order: duplicate/foreign/cancel/incomplete refused, progress 2/106 roundtrip, simulated completion 106/106");
+    }
+
+    static void secondHome() {
+        var land=new Territory(null);
+        land.found(TOWN,CORE.offset(-16,0,-16),CORE.offset(28,0,20));
+        var home=new HomePlan(CORE.offset(2,0,2),Direction.NORTH,"oak");
+        var longer=new HomePlan(CORE.offset(13,0,2),Direction.NORTH,"birch",true,12);
+        var first=land.reserveHome(TOWN,OWNER,home);
+        var second=land.reserveHome(TOWN,OWNER,longer);
+        var worker2=id(70);
+        var job2=id(71);
+        var port=chest(DEST);
+        var box=(ChestBlockEntity)port.items();
+        var order=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(first,BUILDER,JOB,101),SUPPLY,106);
+        check(HomeBuild.previous(land,TOWN,OWNER,CORE,box).equals(LandBook.NONE),"first use");
+        land.homeOrder(first,order);
+        order.shipped=1;
+        order.done=64;
+        order.stamp(box);
+        denied(()->HomeBuild.previous(land,TOWN,OWNER,CORE,box));
+        var snapshot=land.save(new CompoundTag(),lookup);
+        var partial=Territory.load(null,snapshot.copy());
+        check(!partial.quarantined() && partial.homeOrder(first).done()==64,"active first home");
+        var empty=new HomeSupply(List.of());
+        // Each candidate shares just one protected resource. Check normal assignment and a forged save separately.
+        for (var duplicate:List.of(
+                new HomeBuild.Order(TOWN,OWNER,CORE,DEST.north(),new WarehouseVisit.Call(second,BUILDER,job2,202),empty,133),
+                new HomeBuild.Order(TOWN,OWNER,CORE,DEST.north(),new WarehouseVisit.Call(second,worker2,JOB,202),empty,133),
+                new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(second,worker2,job2,202),empty,133),
+                new HomeBuild.Order(TOWN,OTHER,CORE,DEST.north(),new WarehouseVisit.Call(second,worker2,job2,202),empty,133))) {
+            denied(()->partial.homeOrder(second,duplicate));
+            var forged=snapshot.copy();
+            var parcels=forged.getList("Parcels",net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (var tag:parcels) {
+                var parcel=(CompoundTag)tag;
+                if (parcel.getUUID("Id").equals(second)) parcel.put("HomeOrder",duplicate.save());
+            }
+            var invalid=Territory.load(null,forged.copy());
+            check(invalid.quarantined() && invalid.save(new CompoundTag(),lookup).equals(forged),"forged order released or overwritten");
+        }
+        check(partial.save(new CompoundTag(),lookup).equals(snapshot),"partial edit on refusal");
+        var original=partial.homeOrder(first);
+        original.done=106;
+        partial.acceptHome(first,OWNER);
+        original.stamp(box);
+        var prior=save(port);
+        var finished=Territory.load(null,partial.save(new CompoundTag(),lookup));
+        var work=(ChestBlockEntity)read(DEST,prior.copy()).items();
+        check(HomeBuild.previous(finished,TOWN,OWNER,CORE,work).equals(first),"receipt reload");
+        denied(()->HomeBuild.previous(finished,TOWN,OTHER,CORE,work));
+        denied(()->HomeBuild.previous(finished,OTHER,OWNER,CORE,work));
+        denied(()->HomeBuild.previous(finished,TOWN,OWNER,CORE.north(),work));
+        denied(()->HomeBuild.previous(finished,TOWN,OWNER,CORE,(ChestBlockEntity)read(DEST.north(),prior.copy()).items()));
+        var changed=(ChestBlockEntity)read(DEST,prior.copy()).items();
+        changed.getPersistentData().getCompound(HomeBuild.STAMP).putUUID("Job",job2);
+        denied(()->HomeBuild.previous(finished,TOWN,OWNER,CORE,changed));
+
+        var next=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(second,BUILDER,JOB,202),empty,133);
+        finished.homeOrder(second,next);
+        next.done=56;
+        next.stamp(work);
+        var active=Territory.load(null,finished.save(new CompoundTag(),lookup));
+        var current=(ChestBlockEntity)read(DEST,save(new CourierOrder.Port(work))).items();
+        check(active.home(second).equals(longer) && active.homeOrder(first).complete()
+                && active.homeOrder(second).done()==56 && active.homeOrder(second).worker().equals(BUILDER)
+                && current.getPersistentData().getCompound(HomeBuild.STAMP).equals(active.homeOrder(second).save()),
+                "long road progress and physical receipt");
+        denied(()->active.homeOrder(second,next));
+        denied(()->HomeBuild.previous(active,TOWN,OWNER,CORE,current));
+        active.homeOrder(second).done=133;
+        active.acceptHome(second,OWNER);
+        active.homeOrder(second).stamp(current);
+        var saved=active.save(new CompoundTag(),lookup);
+        var reopened=Territory.load(null,saved.copy());
+        check(reopened.homeOrder(first).complete() && reopened.homeOrder(second).complete()
+                && reopened.homeOrder(first).save().equals(original.save())
+                && reopened.homeOrder(second).done()==133 && reopened.home(second).road()==12
+                && HomeBuild.previous(reopened,TOWN,OWNER,CORE,current).equals(second)
+                && reopened.save(new CompoundTag(),lookup).equals(saved),"second acceptance changed first receipt");
+        System.out.println("PASS two homes: 106/106 then 56/133 then 133/133, same worker/job/chest. Concurrent worker, job, chest and foreign owner refused including reload");
     }
 
     static void freight(boolean panes) {
@@ -127,7 +275,9 @@ public final class HomeBuildChecks {
         net.minecraft.server.Bootstrap.bootStrap();
         lookup=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         reach();
+        material();
         contract();
+        secondHome();
         freight(false);
         freight(true);
     }

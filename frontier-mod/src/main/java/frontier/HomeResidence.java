@@ -27,6 +27,20 @@ public final class HomeResidence {
         return town.residents().stream().filter(r->r.phase()==SettlementRoster.Phase.HIRED).toList();
     }
 
+    /** Read-only hints for a builder vacancy. Never infer availability from a missing occupant. */
+    public static List<BlockPos> freeBeds(SettlementService.Context c) {
+        if (c.roster().quarantined() || c.roster().town(c.town().id())!=c.town()
+                || c.actor().serverLevel()!=c.level() || !c.actor().isAlive() || c.actor().isSpectator()
+                || !c.actor().mayBuild() || !c.actor().getUUID().equals(c.town().owner())) return List.of();
+        return c.town().homes().stream().filter(c.town()::freeHome).map(BlockPos::of).filter(head->{
+            try {
+                return HomeStaff.freeBed(c,head).equals(head);
+            } catch (IllegalArgumentException|IllegalStateException unavailable) {
+                return false;
+            }
+        }).sorted().toList();
+    }
+
     /** A vacancy can hold a bed without having an occupant. Consult freeHome before allocating it. */
     public static @Nullable UUID occupant(SettlementRoster.Town town,BlockPos head) {
         for (var person:town.residences()) if (person.bed()==head.asLong()) return person.npc();
@@ -43,6 +57,32 @@ public final class HomeResidence {
     static void validateBed(SettlementService.Context c,BlockPos head) {
         var id=booking(c.level(),head);
         if (id!=null) require(room(c,id).head().equals(head),"В этом доме только одна штатная койка");
+    }
+
+    /** Recheck a released cottage at both invitation and hire, including automatic applicants. */
+    static void recruitment(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Vacancy job,
+                            @Nullable ServerPlayer actor) {
+        var head=BlockPos.of(job.bed());
+        require(!sleeping(level,head),"На койке сейчас спят");
+        if (booking(level,head)==null) return;
+        if (actor==null) actor=level.getServer().getPlayerList().getPlayer(town.owner());
+        require(actor!=null && actor.serverLevel()==level,"Владелец должен подтвердить доступ к дому");
+        var c=WarehousePlan.access(actor,BlockPos.of(town.core()));
+        require(c.town()==town,"Обновите вакансию");
+        validateBed(c,head);
+    }
+
+    /** At this point the actual applicant is present, so the two-way check uses its own pathing. */
+    static void hire(SettlementService.Context c,SettlementRoster.Vacancy job,EasyNpcBridge.Handle found) {
+        var id=booking(c.level(),BlockPos.of(job.bed()));
+        if (id!=null) workplace(c.level(),Territory.get(c.level()).home(id),BlockPos.of(job.work()),found);
+    }
+
+    private static Mob workplace(ServerLevel level,HomePlan plan,BlockPos work,EasyNpcBridge.Handle found) {
+        var stand=ResidentRoutines.adjacent(level,work);
+        if (stand==null || !(EasyNpcBridge.entity(found) instanceof Mob mob) || !commute(level,mob,plan,stand))
+            throw new IllegalArgumentException("Нет пути от койки до работы и обратно · "+work.toShortString());
+        return mob;
     }
 
     private static HomePlan room(SettlementService.Context c,UUID id) {
@@ -63,8 +103,15 @@ public final class HomeResidence {
         var head=SettlementService.bedHead(level,plan.head());
         require(head.equals(plan.head()) && plan.room().equals(ResidentRoutines.adjacent(level,head)),
                 "Освободите место у изголовья · "+head.toShortString());
-        require(!level.getBlockState(head).getValue(BedBlock.OCCUPIED),"На койке сейчас спят");
+        require(!sleeping(level,head),"На койке сейчас спят");
         return plan;
+    }
+
+    /** Called with an intact loaded bed after bedHead verified both halves. */
+    static boolean sleeping(ServerLevel level,BlockPos head) {
+        var pillow=level.getBlockState(head);
+        var foot=head.relative(pillow.getValue(BedBlock.FACING).getOpposite());
+        return pillow.getValue(BedBlock.OCCUPIED) || level.getBlockState(foot).getValue(BedBlock.OCCUPIED);
     }
 
     private static boolean open(ServerLevel level,HomePlan plan) {
@@ -81,7 +128,7 @@ public final class HomeResidence {
         var plan=land.home(id);
         return land.parcel(id).state()==Territory.State.ACTIVE && plan.head().equals(head)
                 && plan.room().equals(stand) && level.hasChunkAt(plan.door()) && level.hasChunkAt(plan.entry())
-                && open(level,plan) && !level.getBlockState(head).getValue(BedBlock.OCCUPIED);
+                && open(level,plan) && !sleeping(level,head);
     }
 
     /** The caller supplies identities, never a trusted location or a client-side availability flag. */
@@ -108,9 +155,20 @@ public final class HomeResidence {
         var work=BlockPos.of(v.work());
         require(level.hasChunkAt(work) && BuiltInRegistries.BLOCK.getKey(level.getBlockState(work).getBlock())
                 .toString().equals(v.workBlock()),"Восстановите рабочее место · "+work.toShortString());
-        var stand=ResidentRoutines.adjacent(level,work);
-        require(stand!=null && EasyNpcBridge.entity(found.handle()) instanceof Mob mob
-                && commute(level,mob,plan,stand),"Нет пути от койки до работы и обратно · "+work.toShortString());
+        var mob=workplace(level,plan,work,found.handle());
+        var source=homeAtStart(Territory.get(level),booking,mob.blockPosition());
+        if (source!=null) {
+            require(level.hasChunkAt(source.door()) && level.hasChunkAt(source.entry()) && open(level,source),
+                    "Освободите выход из прежнего дома · "+source.door().toShortString());
+            if (ResidentRoutinePolicy.get().phase(level.getDayTime()).activity()==ResidentRoutinePolicy.Activity.REST) {
+                int limit=ResidentRoutinePolicy.get().maxRouteDistance;
+                var from=source.room();
+                var to=plan.room();
+                require(from.distSqr(to)<=limit*limit && allowed(level,path(region(level,from,to),mob,from,to,limit),
+                        plan.door(),source.door(),((GroundPathNavigation)mob.getNavigation()).canPassDoors()),
+                        "Нет прямого пути в новый дом. Проверьте проход или переселите во время смены");
+            }
+        }
         require(level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 new net.minecraft.world.phys.AABB(plan.room()).inflate(0.2)).isEmpty(),
                 "Освободите место у изголовья · "+plan.room().toShortString());
@@ -118,7 +176,10 @@ public final class HomeResidence {
         // A move during rest gets a fresh route budget. Preserve any ongoing duty, delivery or lunch.
         var old=data.observation(npc);
         if (old!=null && old.phase().activity()==ResidentRoutinePolicy.Activity.REST) {
-            if (old.target()!=null) EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
+            if (old.target()!=null && BlockPos.of(old.target()).equals(mob.getNavigation().getTargetPos())
+                    && !WarehouseVisit.pending(level,npc) && !LandDevelopment.pending(level,npc)
+                    && !CourierJob.active(level,npc) && !MunicipalLunch.pending(level,npc))
+                EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
             data.forget(npc);
         }
     }
@@ -129,11 +190,15 @@ public final class HomeResidence {
         int distance=ResidentRoutinePolicy.get().maxRouteDistance;
         if (!(mob.getNavigation() instanceof GroundPathNavigation ground)
                 || room.distSqr(work)>distance*distance) return false;
+        var region=region(level,room,work);
+        return allowed(level,path(region,mob,room,work,distance),plan.door(),null,ground.canPassDoors())
+                && allowed(level,path(region,mob,work,room,distance),plan.door(),null,ground.canPassDoors());
+    }
+
+    private static PathNavigationRegion region(ServerLevel level,BlockPos start,BlockPos end) {
         // The region takes loaded chunks only. Its margin lets the route detour around local obstacles.
-        var region=new PathNavigationRegion(level,BlockPos.min(room,work).offset(-12,-12,-12),
-                BlockPos.max(room,work).offset(12,12,12));
-        return allowed(level,path(region,mob,room,work,distance),plan.door(),ground.canPassDoors())
-                && allowed(level,path(region,mob,work,room,distance),plan.door(),ground.canPassDoors());
+        return new PathNavigationRegion(level,BlockPos.min(start,end).offset(-12,-12,-12),
+                BlockPos.max(start,end).offset(12,12,12));
     }
 
     private static @Nullable Path path(PathNavigationRegion region,Mob mob,BlockPos start,BlockPos end,int distance) {
@@ -144,7 +209,23 @@ public final class HomeResidence {
         return new PathFinder(evaluator,2048).findPath(region,mob,Set.of(end),distance,0,1.0f);
     }
 
-    /** Easy NPC can disable even open doors. Grant just the house threshold for this path search. */
+    /** The old bed may already be released. Allow exit only when starting inside a house of this town. */
+    static @Nullable HomePlan homeAtStart(Territory land,UUID destination,BlockPos start) {
+        var source=land.at(start);
+        if (source==null || source.id().equals(destination) || source.state()!=Territory.State.ACTIVE) return null;
+        var current=land.parcel(destination);
+        if (!source.owner().equals(current.owner()) || !source.town().equals(current.town())) return null;
+        var plan=land.home(source.id());
+        if (plan==null) return null;
+        var delta=start.subtract(plan.door());
+        var front=plan.front();
+        int depth=-delta.getX()*front.getStepX()-delta.getZ()*front.getStepZ();
+        int side=delta.getX()*front.getStepZ()-delta.getZ()*front.getStepX();
+        return delta.getY()>=0 && delta.getY()<=1 && (depth==0 && side==0
+                || depth>=1 && depth<=3 && Math.abs(side)<=1)?plan:null;
+    }
+
+    /** Easy NPC can disable even open doors. Grant the destination and an occupied starting room only. */
     static @Nullable Path pathTo(ServerLevel level,GroundPathNavigation nav,BlockPos bed,BlockPos target,int distance) {
         var id=booking(level,bed);
         if (id==null) return nav.createPath(target,0,distance);
@@ -156,21 +237,24 @@ public final class HomeResidence {
             nav.setCanOpenDoors(false);
             nav.setCanPassDoors(true);
             var path=nav.createPath(target,0,distance);
-            return allowed(level,path,plan.door(),pass)?path:null;
+            if (path==null || path.getNodeCount()==0) return null;
+            var source=homeAtStart(land,id,path.getNodePos(0));
+            return allowed(level,path,plan.door(),source==null?null:source.door(),pass)?path:null;
         } finally {
             nav.setCanPassDoors(pass);
             nav.setCanOpenDoors(unlock);
         }
     }
 
-    private static boolean allowed(ServerLevel level,@Nullable Path path,BlockPos door,boolean otherDoors) {
+    private static boolean allowed(ServerLevel level,@Nullable Path path,BlockPos door,@Nullable BlockPos exit,
+                                   boolean otherDoors) {
         if (path==null || !path.canReach()) return false;
         for (int i=0;i<path.getNodeCount();i++) {
             var p=path.getNodePos(i);
             if (!level.hasChunkAt(p) || !level.getWorldBorder().isWithinBounds(p)) return false;
             var state=level.getBlockState(p);
             if (state.getBlock() instanceof DoorBlock
-                    && (!state.getValue(DoorBlock.OPEN) || !otherDoors && !p.equals(door))) return false;
+                    && (!state.getValue(DoorBlock.OPEN) || !otherDoors && !p.equals(door) && !p.equals(exit))) return false;
         }
         return true;
     }

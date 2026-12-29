@@ -25,7 +25,8 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import static frontier.Territory.require;
 
 /** The origin is the first plank of the deck, in air on solid ground. Same axes as the canopy. */
-public record HomePlan(BlockPos corner, Direction front, String wood, boolean panes) {
+public record HomePlan(BlockPos corner, Direction front, String wood, boolean panes, int road) {
+    public static final int MIN_ROAD=3, MAX_ROAD=12;
     static final String VERSION="frontier:home/cottage_v1";
     static final String PANE_VERSION="frontier:home/cottage_panes_v1";
     public record Part(BlockPos pos,BlockState state) {}
@@ -37,14 +38,35 @@ public record HomePlan(BlockPos corner, Direction front, String wood, boolean pa
         this(corner,front,wood,false);
     }
 
+    public HomePlan(BlockPos corner,Direction front,String wood,boolean panes) {
+        this(corner,front,wood,panes,MIN_ROAD);
+    }
+
+    /** B is the middle stair, one row before the free approach. Distances are measured from the threshold. */
+    public static int roadTo(BlockPos corner,Direction front,BlockPos end) {
+        require(corner!=null && front!=null && front.getAxis().isHorizontal(),"Выберите угол и сторону входа");
+        require(end!=null,"Поставьте точку Б в центре последней ступени");
+        var threshold=WarehousePlan.at(corner,front,2,0,0);
+        require(end.getY()==threshold.getY(),"Точка Б должна быть на высоте настила · Y="+threshold.getY());
+        var across=front.getClockWise().getAxis();
+        require(end.get(across)==threshold.get(across),"Сместите точку Б на ось двери · "
+                +(across==Direction.Axis.X?"X=":"Z=")+threshold.get(across));
+        long length=((long)end.get(front.getAxis())-threshold.get(front.getAxis()))*front.getAxisDirection().getStep();
+        require(length>0,"Перенесите точку Б перед входом");
+        require(length>=MIN_ROAD && length<=MAX_ROAD,"От двери до точки Б нужно от 3 до 12 блоков");
+        return (int)length;
+    }
+
     public HomePlan {
         require(corner!=null && front!=null && front.getAxis().isHorizontal(),"Выберите угол и сторону входа");
+        require(road>=MIN_ROAD && road<=MAX_ROAD,"Длина дороги от 3 до 12 блоков");
         corner=corner.immutable();
         require(wood!=null && wood.matches("[a-z][a-z0-9_]{0,47}"),"Выберите породу древесины");
     }
 
     private BlockPos at(int x,int y,int depth) { return WarehousePlan.at(corner,front,x,y,depth); }
-    public BlockPos approach() { return at(2,0,-4); }
+    public BlockPos end() { return at(2,0,-road); }
+    public BlockPos approach() { return at(2,0,-road-1); }
     public BlockPos entry() { return at(2,1,-1); }
     public BlockPos door() { return at(2,1,0); }
     public BlockPos room() { return at(2,1,3); }
@@ -52,10 +74,11 @@ public record HomePlan(BlockPos corner, Direction front, String wood, boolean pa
 
     List<Cell> layout() {
         var cells=new ArrayList<Cell>();
-        for (int d=-4;d<=4;d++) for (int x=0;x<5;x++) {
-            if (d==-4 && x!=2 || d<0 && (x==0 || x==4)) continue;
-            for (int y=-1;y<=(d==-4?1:d<0?2:4);y++) {
-                String label=y<0?"опора":d==-4?"подход":d<0?"дорога":y==0?"настил":y>=3?"крыша":
+        int outside=-road-1;
+        for (int d=outside;d<=4;d++) for (int x=0;x<5;x++) {
+            if (d==outside && x!=2 || d<0 && (x==0 || x==4)) continue;
+            for (int y=-1;y<=(d==outside?1:d<0?2:4);y++) {
+                String label=y<0?"опора":d==outside?"подход":d<0?"дорога":y==0?"настил":y>=3?"крыша":
                         x==2 && d==0?"дверь":x==0 || x==4 || d==0 || d==4?"стена":
                         x==1 && d>=2?"койка":"проход в комнате";
                 cells.add(new Cell(at(x,y,d),label));
@@ -84,9 +107,9 @@ public record HomePlan(BlockPos corner, Direction front, String wood, boolean pa
         var steps=new ArrayList<Piece>();
         var inward=front.getOpposite();
         var right=front.getClockWise();
-        for (int d=4;d>=-2;d--) for (int x=0;x<5;x++)
+        for (int d=4;d>-road;d--) for (int x=0;x<5;x++)
             if (d>=0 || x>0 && x<4) steps.add(board(x,0,d,Direction.UP));
-        for (int x=1;x<=3;x++) steps.add(stair(x,0,-3,inward));
+        for (int x=1;x<=3;x++) steps.add(stair(x,0,-road,inward));
         steps.add(new Piece(at(1,1,2),"minecraft:white_bed",Direction.UP,
                 Map.of("facing",inward.getSerializedName(),"part","foot","occupied","false")));
         for (int y=1;y<=2;y++) for (int d=4;d>=0;d--) for (int x=0;x<5;x++) {
@@ -212,12 +235,14 @@ public record HomePlan(BlockPos corner, Direction front, String wood, boolean pa
         n.putLong("Corner",corner.asLong());
         n.putString("Front",front.name());
         n.putString("Wood",wood);
+        if (road!=MIN_ROAD) n.putInt("Road",road);
         return n;
     }
 
     static HomePlan load(CompoundTag n,Territory.Parcel p) {
         var plan=new HomePlan(BlockPos.of(SettlementData.number(n,"Corner")),
-                Direction.valueOf(n.getString("Front")),n.getString("Wood"),PANE_VERSION.equals(n.getString("Drawing")));
+                Direction.valueOf(n.getString("Front")),n.getString("Wood"),PANE_VERSION.equals(n.getString("Drawing")),
+                n.contains("Road")?n.getInt("Road"):MIN_ROAD);
         var layout=plan.layout();
         require(plan.save().equals(n) && p.kind()==Territory.Kind.BUILDING && p.delegate()==null
                 && p.owner().equals(p.operator()) && p.version()==(p.state()==Territory.State.ACTIVE?2:1)

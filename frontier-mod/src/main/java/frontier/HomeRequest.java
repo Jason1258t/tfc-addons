@@ -15,7 +15,14 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public record HomeRequest(int menu,View view,BlockPos a,BlockPos b,int facing,int wood,int index,
                           Action action,long signature) implements CustomPacketPayload {
     // Append only. SITE is the original solid-window plan.
-    public enum View { SITE, STAFF, PANES }
+    public enum View {
+        SITE, STAFF, PANES, ROAD, PANE_ROAD;
+        public boolean panes() {return this==PANES || this==PANE_ROAD;}
+        public boolean road() {return this==ROAD || this==PANE_ROAD;}
+        public static View project(boolean panes,boolean road) {
+            return road?(panes?PANE_ROAD:ROAD):(panes?PANES:SITE);
+        }
+    }
     public enum Action { REVIEW, BOOK, CANCEL, SIGN, MOVE, TREASURY, BED, OPEN, INVITE, HIRE, ADVANCE }
 
     public HomeRequest with(Action next,long token) {

@@ -412,8 +412,9 @@ public final class Territory extends SettlementData {
                 && o.complete()==(p.state==State.ACTIVE)
                 && o.total==plan.bill().values().stream().mapToInt(Integer::intValue).sum(),
                 "Подпись или смета дома расходится с участком");
-        require(o.complete() || homeOrders.values().stream().noneMatch(r->!r.complete() && r.worker().equals(o.worker())),
-                "Строитель уже занят на другом доме");
+        require(o.complete() || homeOrders.values().stream().noneMatch(r->!r.complete()
+                && (r.worker().equals(o.worker()) || r.chest.equals(o.chest) || r.call.job().equals(o.call.job()))),
+                "Строитель, вакансия или рабочий сундук уже заняты на другом доме");
         var remaining=new HashMap<>(plan.bill());
         for (var trip:o.supply.trips())
             require(remaining.merge(trip.item(),-trip.count(),Integer::sum)>=0,
