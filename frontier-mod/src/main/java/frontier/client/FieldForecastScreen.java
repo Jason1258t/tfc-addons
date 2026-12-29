@@ -2,6 +2,7 @@ package frontier.client;
 
 import frontier.FactoriaCoreMenu;
 import frontier.LandBook;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -11,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.network.PacketDistributor;
 import static frontier.LandBook.Action.FIELD_FORECAST;
 
@@ -21,7 +23,9 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
     private final BlockPos center,pos;
     private final UUID parcel;
     private final long version;
-    private int x,y,choice,ticks;
+    private static final int LINES=10;
+    private int x,y,choice,ticks,page;
+    private List<FormattedCharSequence> lines;
     private boolean waiting,failed,started;
     private CompoundTag seen,care;
     private Component message;
@@ -54,7 +58,7 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
     }
     private void request(int crop) {
         if (waiting) return;
-        choice=crop;waiting=true;ticks=0;
+        choice=crop;waiting=true;ticks=page=0;
         var menu=getMenu();
         seen=menu.landPage();
         PacketDistributor.sendToServer(new LandBook.Request(menu.containerId,FIELD_FORECAST,center,
@@ -66,7 +70,7 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
         var result=getMenu().landPage();
         if (!waiting) {
             if (!failed && result!=seen) {
-                failed=true;message=tr("field_changed");buttons();
+                failed=true;message=tr("field_changed");page=0;buttons();
             }
             return;
         }
@@ -105,6 +109,12 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
         button(182,58,120,tr("field_map"),()->{
             if (canLocate()) parent.showFieldOutlet(BlockPos.of(care.getLong("Outlet")));
         },canLocate());
+        lines=font.split(waiting?tr("waiting"):message,286);
+        page=Math.min(page,Math.max(0,(lines.size()-1)/LINES));
+        if (lines.size()>LINES) {
+            button(10,200,86,tr("device_previous"),()->{page--;buttons();},page>0);
+            button(216,200,86,tr("device_next"),()->{page++;buttons();},(page+1)*LINES<lines.size());
+        }
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
@@ -120,12 +130,11 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
         if (!failed && care.contains("Outlet",Tag.TAG_LONG))
             g.drawString(font,tr("field_outlet",BlockPos.of(care.getLong("Outlet")).toShortString(),
                     care.getInt("Beds")),x+12,y+45,GREEN,false);
-        g.drawWordWrap(font,tr("field_hint"),x+12,y+200,288,INK);
-        var text=waiting?tr("waiting"):message;
-        var lines=font.split(text,286);
-        for (int i=0;i<Math.min(lines.size(),10);i++)
-            g.drawString(font,lines.get(i),x+13,y+87+10*i,failed && !waiting?RED:INK,false);
-        if (lines.size()>10 && mx>=x+7 && mx<x+305 && my>=y+80 && my<y+195)
-            g.renderTooltip(font,font.split(text,244),mx,my);
+        if (lines.size()>LINES) {
+            var footer=tr("device_page",page+1,(lines.size()+LINES-1)/LINES);
+            g.drawString(font,footer,x+156-font.width(footer)/2,y+205,INK,false);
+        } else g.drawWordWrap(font,tr("field_hint"),x+12,y+200,288,INK);
+        for (int i=0;i<LINES && page*LINES+i<lines.size();i++)
+            g.drawString(font,lines.get(page*LINES+i),x+13,y+87+10*i,failed && !waiting?RED:INK,false);
     }
 }
