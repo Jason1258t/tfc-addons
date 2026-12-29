@@ -340,6 +340,16 @@
          "expect":["FRONTIER WEATHER18 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-cheese18": {
+      "steps": [
+        {"name":"sealed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese18-test start","sleep 6","frontier-cheese18-test report"],
+         "expect":["FRONTIER CHEESE18 PASS sealed"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"curds","kind":"server","world":"sealed","save":true,
+         "cmd":["frontier-cheese18-test resume","sleep 20","frontier-cheese18-test report"],
+         "expect":["FRONTIER CHEESE18 PASS curds=2[+]4 whey=2000[+]4000 sealed=4000[+]1000 restored=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
