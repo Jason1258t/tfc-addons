@@ -81,7 +81,7 @@ final class CheeseCellar {
         return true;
     }
 
-    private static BlockEntity counter(ServerLevel l,BlockPos floor) {
+    static BlockEntity counter(ServerLevel l,BlockPos floor) {
         if (!loaded(l,floor)) return null;
         var pos=floor.above();
         var chunk=CheeseBarrel.chunk(l,pos);

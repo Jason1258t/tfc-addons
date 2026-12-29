@@ -14,7 +14,14 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.StringRepresentable;
@@ -69,7 +76,11 @@ final class CellarChecks {
         ((MappedRegistry<?>)items).unfreeze();
         var wheel=Registry.register(blocks,id,new Wheel());
         Item item=Registry.register(items,id,new BlockItem(wheel,new Item.Properties()));
+        Item blade=Registry.register(items,ResourceLocation.parse("tfc:stone/knife/igneous_extrusive"),
+                new Item(new Item.Properties().durability(10)));
         items.freeze();
+        items.bindTags(Map.of(TagKey.create(Registries.ITEM,ResourceLocation.parse("c:tools/knife")),
+                List.of(blade.builtInRegistryHolder())));
         blocks.freeze();
         var stack=new ItemStack(item);
         check(CheeseCellar.plain(stack));
@@ -100,6 +111,8 @@ final class CellarChecks {
             for (boolean aging:List.of(false,true)) for (boolean rack:List.of(false,true)) {
                 matrix++;
                 var s=CheeseCellar.stage(wheel.state(count,age,aging,rack));
+                for (int n=0;n<=5;n++)
+                    check(CheeseSlice.eligible(s,n)==(n==count && !rack && (age==Age.AGED || age==Age.VINTAGE)));
                 if (age==Age.UNKNOWN) { check(s==null); continue; }
                 check(s.equals(new CheeseCellar.Stage(count,age.getSerializedName(),aging,rack)));
                 check(s.whole()==(count==4 && !rack));
@@ -145,6 +158,58 @@ final class CellarChecks {
             }
         }
         check(placed>0 && confirmed>0 && cut>0);
+        cuts(blade,Path.of(args[0]));
         System.out.printf("PASS cellar checks=%d states=%d F0 placed=%d aging=%d cut=%d%n",checks,matrix,placed,confirmed,cut);
+    }
+
+    static void cuts(Item blade,Path log) throws Exception {
+        var knife=new ItemStack(blade);
+        var inventory=new SimpleContainer(41);
+        check(CheeseSlice.knife(knife));
+        check(!CheeseSlice.knife(new ItemStack(Items.STICK)));
+        check(!CheeseSlice.knife(knife.copyWithCount(2)));
+        knife.setDamageValue(10);
+        check(!CheeseSlice.knife(knife));
+        knife.setDamageValue(9);
+        check(CheeseSlice.knife(knife));
+        var original=knife.copy();
+        var output=new ItemStack(Items.BREAD);
+        inventory.setItem(0,knife);
+        inventory.setItem(1,output);
+        var actual=CheeseSlice.withdraw(inventory,knife);
+        check(actual.size()==1 && actual.getFirst()==output && inventory.isEmpty());
+        check(ItemStack.matches(knife,original));
+        check(CheeseSlice.withdraw(inventory,knife).isEmpty());
+        var extra=new ItemStack(Items.BOWL);
+        inventory.setItem(0,knife);
+        inventory.setItem(1,output);
+        inventory.setItem(40,extra);
+        var disputed=new CheeseSlice.Dispute(CheeseSlice.withdraw(inventory,knife),null);
+        check(disputed.held().size()==2 && disputed.held().getFirst()==output && disputed.held().getLast()==extra);
+        check(inventory.isEmpty() && ItemStack.matches(knife,original));
+
+        String cut=Files.readAllLines(log).stream().filter(line->line.startsWith("cut {")
+                && line.contains("firmalife:food/gouda")).findFirst().orElseThrow();
+        CompoundTag image=TagParser.parseTag(cut.substring(4));
+        long date=CourierFood.date(image);
+        check(date==7056000);
+        check(!CheeseSlice.quality(image,null,date));
+        var food=image.getCompound("components").getCompound("tfc:food");
+        var traits=food.getList("traits",Tag.TAG_STRING);
+        for (String age:List.of("aged","vintage")) {
+            traits.set(0,StringTag.valueOf("firmalife:"+age));
+            check(CheeseSlice.quality(image,age,date));
+            check(CheeseSlice.quality(image,null,date+1));
+            check(!CheeseSlice.quality(image,age,date+1));
+            check(!CheeseSlice.quality(image,null,date-1));
+            check(!CheeseSlice.quality(image,age.equals("aged")?"vintage":"aged",date));
+            traits.add(StringTag.valueOf("firmalife:fresh"));
+            check(!CheeseSlice.quality(image,null,date));
+            traits.remove(1);
+        }
+        food.putLong("creation_date",-4L);
+        check(!CheeseSlice.quality(image,null,date));
+        food.remove("creation_date");
+        check(!CheeseSlice.quality(image,null,date));
     }
 }
