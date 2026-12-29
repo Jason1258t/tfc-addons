@@ -41,6 +41,7 @@ import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
 import petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules;
 import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
 import tfc.destroy.extras.DestroyExtras;
+import tfc.destroy.extras.etching.EtchingChemistry;
 import tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlockEntity;
 import tfc.destroy.extras.metallurgy.MetallurgyStatus;
 import tfc.destroy.extras.recipe.ExtrasRecipeTypes;
@@ -67,6 +68,7 @@ final class M13Test {
             .then(Commands.literal("m13power").then(Commands.argument("volts", DoubleArgumentType.doubleArg(0))
                 .executes(c -> power(c, DoubleArgumentType.getDouble(c, "volts")))))
             .then(Commands.literal("m13restartcase").executes(M13Test::restartCase))
+            .then(Commands.literal("m13balance").executes(M13Test::balance))
             .then(Commands.literal("m13report").executes(c -> {
                 MetallurgicalProcessorBlockEntity p = process(c.getSource().getLevel());
                 say(c, "M13 " + p.status() + " recipe=" + p.recipeId() + " progress=" + p.progress + " batches=" + p.batches
@@ -303,6 +305,29 @@ final class M13Test {
             default -> 600;
         });
         switch (testCase) {
+            case "regen_l1", "regen_control", "regen_strong" -> {
+                FluidStack input;
+                if (testCase.equals("regen_l1")) {
+                    // Проба реального бака после industrypcb result. Сам бак не опустошаем.
+                    var tank = level.getCapability(Capabilities.FluidHandler.BLOCK, new BlockPos(30, -60, 20), Direction.WEST);
+                    if (tank == null || tank.getFluidInTank(0).getAmount() != 500)
+                        throw new IllegalStateException("Missing L1 waste tank");
+                    input = tank.drain(250, FluidAction.SIMULATE).copy();
+                } else {
+                    boolean strong = testCase.equals("regen_strong");
+                    var solution = new LegacyMixture().addMolecule(DestroyMolecules.IRON_II, 6)
+                        .addMolecule(DestroyMolecules.CHLORIDE, strong ? 18 : 12).addMolecule(DestroyMolecules.WATER, 20);
+                    if (strong) solution.addMolecule(DestroyMolecules.COPPER_II, 3);
+                    input = MixtureFluid.of(250, solution);
+                }
+                var chlorine = MixtureFluid.of(50, new LegacyMixture().addMolecule(DestroyMolecules.CHLORINE, 1));
+                var inputs = recipe(level, "regenerate_etchant").getFluidIngredients();
+                process(level).input.setFluid(input);
+                process(level).reagent.setFluid(chlorine);
+                say(c, "REG feed=" + testCase + " accepted=" + inputs.getFirst().test(input)
+                    + " chlorine=" + inputs.get(1).test(chlorine));
+                return balance(c);
+            }
             case "leach", "blocked" -> {
                 process(level).items.setStackInSlot(0, stack("tfc:powder/malachite", 1));
                 process(level).input.setFluid(mixture(250, 2, 1, 10));
@@ -326,6 +351,23 @@ final class M13Test {
                 process(level).items.setStackInSlot(2, stack("tfc:ore/cryolite", 1));
             }
             default -> check(c, false, "неизвестный сценарий " + testCase);
+        }
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** Измерение обеих сторон. Наличие выхода не означает сохранения металла. */
+    private static int balance(CommandContext<CommandSourceStack> c) {
+        var level = c.getSource().getLevel();
+        var p = process(level);
+        say(c, "REG tick=" + level.getGameTime() + " recipe=" + p.recipeId() + " batches=" + p.batches
+            + " progress=" + p.progress + " volts=" + (p.device() == null ? 0 : p.device().measuredVoltage()));
+        for (var tank : List.of(p.input, p.reagent, p.output, p.secondaryOutput)) {
+            var stack = tank.getFluid();
+            String role = tank == p.input ? "input" : tank == p.reagent ? "chlorine" : tank == p.output ? "return" : "side";
+            say(c, "REG " + role + " mb=" + stack.getAmount()
+                + " FeIII=" + EtchingChemistry.moles(stack, DestroyMolecules.IRON_III)
+                + " FeII=" + EtchingChemistry.moles(stack, DestroyMolecules.IRON_II)
+                + " CuII=" + EtchingChemistry.moles(stack, DestroyMolecules.COPPER_II));
         }
         return Command.SINGLE_SUCCESS;
     }
