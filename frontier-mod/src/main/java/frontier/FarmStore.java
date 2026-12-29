@@ -45,7 +45,7 @@ final class FarmStore {
     private final ListTag history;
     private final boolean exists;
     private BlockPos taxChest;
-    private long lotDate=CourierFood.NONE; // Original STOCK date, never taken from a transport or a client.
+    private final Map<UUID,Long> lotDates=new HashMap<>(); // Original STOCK date, never taken from a transport or a client.
 
     FarmStore(Path file, String dimension, UUID owner, HolderLookup.Provider lookup,
               ToIntFunction<ItemStack> denomination) {
@@ -75,12 +75,13 @@ final class FarmStore {
             history = SettlementData.rows(root,"History",CAP);
             if (history.isEmpty()) throw new IOException("empty farm history");
             for (Tag item : history) restore((CompoundTag)item);
-            var inventory=SettlementData.rows(root,"Inventory",27).copy();
+            var inventory=SettlementData.rows(root,"Inventory",29).copy();
             for (var item:inventory) {
                 var slot=(CompoundTag)item;
-                if (slot.getInt("Slot")==0) decay(slot,"Stack",lotDate);
+                int index=slot.getInt("Slot");
+                if (index==0 || index>=27) decay(slot,"Stack",lotDates.getOrDefault(book.lotAt(index),CourierFood.NONE));
             }
-            if (!book.inventory.snapshot(lookup).equals(inventory))
+            if (!book.snapshot(lookup).equals(inventory))
                 throw new IOException("farm inventory and journal disagree");
             book.due = root.getBoolean("Due");
             if (book.due && book.tax().spur() == 0) throw new IOException("invalid due");
@@ -92,6 +93,12 @@ final class FarmStore {
     boolean exists() { return exists; }
     BlockPos work() { return BlockPos.of(root.getLong("Work")); }
     private UUID last() { return history.isEmpty() ? null : history.getCompound(history.size()-1).getUUID("Id"); }
+
+    List<View> views(Port source) {
+        source.check(PROPRIETOR, book.owner);
+        source.check(WORK, last());
+        return book.views();
+    }
 
     View view(Port source) {
         source.check(PROPRIETOR, book.owner);
@@ -181,10 +188,10 @@ final class FarmStore {
         for (var item:copy) {
             var delta=(CompoundTag)item;
             long before=CourierFood.date(delta.get("Before"));
-            if (q.action()==Action.STOCK && delta.getInt("Slot")==0) lotDate=before;
+            if (q.action()==Action.STOCK && delta.getInt("Slot")==0) lotDates.put(q.id(),before);
             decay(delta,"Before",before);
             // A merge keeps the buyer's previous stack date. Empty or vacated slots take the lot date.
-            if (q.action()==Action.BUY) decay(delta,"After",before>=0?before:lotDate);
+            if (q.action()==Action.BUY) decay(delta,"After",before>=0?before:lotDates.getOrDefault(book.saleLot(q.link()),CourierFood.NONE));
         }
         return copy;
     }
@@ -258,7 +265,7 @@ final class FarmStore {
         root.putUUID("Town",env.town());
         root.putLong("Work",env.work().asLong());
         root.putBoolean("Due",book.due);
-        root.put("Inventory",book.inventory.snapshot(lookup));
+        root.put("Inventory",book.snapshot(lookup));
         checkpoint(true);
         if (!changes.isEmpty()) {
             external.apply(endpoint.container(),changes,lookup);
