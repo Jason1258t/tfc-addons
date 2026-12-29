@@ -6,6 +6,9 @@ import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.crafting.RecipeInput;
@@ -37,18 +40,19 @@ public final class ParallelKitchenK15Test {
             REFILL=new UUID(15,4), CLASH=new UUID(15,5);
     private static final BlockPos OTHER=TARGET.west(7), HOUSE=BASE.offset(17,0,13), POT=OTHER.north(4);
     private static final String SOUP="tfc:food/vegetables_soup", BOWL="tfc:ceramic/bowl", CARROT="tfc:food/carrot";
+    private static final String LOG="tfc:wood/log/oak";
     private static String mode, result="IDLE",info="";
     private static UUID firstCook,secondCook;
-    private static int clock,overlap,eating,refilling;
+    private static int clock,overlap,eating,refilling,extinguished;
     private static Vec3 left,right;
     private static double leftWalk,rightWalk;
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-k15-test").requires(s->s.hasPermission(4));
-        for (String action:new String[]{"start","resume","choice"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"start","resume","choice","cold","cold-resume","cold-limit","cold-finish"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
-            if (SettlementRoster.get(level).towns().isEmpty()==action.equals("resume")) return 0;
+            if (SettlementRoster.get(level).towns().isEmpty()==reload(action)) return 0;
             mode=action;
             result="RUNNING";
             c.getSource().sendSuccess(()->Component.literal("FRONTIER K15 "+mode),true);
@@ -59,6 +63,8 @@ public final class ParallelKitchenK15Test {
             return 1;
         })));
     }
+
+    private static boolean reload(String action) { return action.equals("resume") || action.startsWith("cold-"); }
 
     private static void trace(String line) {
         info="mode="+mode+" tick="+clock+" "+line;
@@ -175,6 +181,7 @@ public final class ParallelKitchenK15Test {
 
     private static void place() throws Exception {
         calendar();
+        if (mode.equals("start")) chest(TARGET).setItem(2,item(LOG).copyWithCount(4));
         MunicipalAdvance.issue(context(),worker,6);
         var meal=MunicipalLunch.order(owner,CORE,FIRST,worker,firstCook,TARGET,6);
         require(meal.phase().equals("PICKUP"),"resident order "+meal);
@@ -209,21 +216,175 @@ public final class ParallelKitchenK15Test {
         if (!a.phase().equals("COOK") || !b.phase().equals("COOK")) return;
         require(level.getBlockState(TARGET.north(4)).getValue(BlockStateProperties.LIT)
                 && level.getBlockState(POT).getValue(BlockStateProperties.LIT),"unlit pot");
+        if (mode.equals("cold")) {
+            if (++overlap<20) return;
+            diagnostics();
+            for (var point:new BlockPos[]{TARGET.north(4),POT}) {
+                var pot=level.getBlockEntity(point);
+                pot.getClass().getMethod("extinguish",BlockState.class).invoke(pot,pot.getBlockState());
+                pot.setChanged();
+            }
+            coldCheck(a,b);
+            freeze();
+            diagnostics();
+            result="COLD";
+            trace("bothLit=false orders=2 wallet=6 paid=0");
+            return;
+        }
         // Unloading both cold pots while RCON sleeps consumes an entire minute of TFC fuel
         // without any warm-up on reload. Save two actual boils, with time left on both logs.
         if (++overlap<20 || clock<1050 || boiling(TARGET.north(4))<1 || boiling(POT)<1) return;
         diagnostics();
+        require(stock(TARGET,LOG)==3,"overfed hot pot");
         require(leftWalk>.2 && rightWalk>.2 && stock(TARGET,BOWL)==0 && stock(OTHER,BOWL)==1
                 && stock(TARGET,CARROT)==0 && stock(OTHER,CARROT)==0 && stock(TARGET,FOOD)==0 && stock(OTHER,FOOD)==0
                 && stock(TARGET,SPUR)==0 && stock(OTHER,SPUR)==0 && MunicipalLunch.wallet(owner,worker).balance()==6,
                 "wrong stock, payment or movement");
+        freeze();
+        result="COOKING";
+        trace("bothLit=true overlap="+overlap+" cookA="+firstCook+" cookB="+secondCook+" walkA="+leftWalk
+                +" walkB="+rightWalk+" treasury=186 wallet=6");
+    }
+
+    private static void freeze() throws Exception {
         StandCalendar.set(level,(int)Math.floorMod(level.getDayTime(),24000L));
         // The FakePlayer is leaving. A zero calendar rate alone still advances TFC playerTime.
         var time=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
         time.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(time,false);
-        result="COOKING";
-        trace("bothLit=true overlap="+overlap+" cookA="+firstCook+" cookB="+secondCook+" walkA="+leftWalk
-                +" walkB="+rightWalk+" treasury=186 wallet=6");
+    }
+
+    private static void coldCheck(KitchenJob.View a,KitchenJob.View b) throws Exception {
+        require(a.phase().equals("COOK") && b.phase().equals("COOK") && a.served()==0 && b.served()==0
+                && stock(TARGET,BOWL)==0 && stock(OTHER,BOWL)==1 && stock(TARGET,SPUR)==0 && stock(OTHER,SPUR)==0
+                && stock(TARGET,SOUP)==0 && stock(OTHER,SOUP)==0 && MunicipalLunch.wallet(owner,worker).balance()==6
+                && SettlementService.balance(context())==186 && KitchenJob.remainingOrders(level)==8189,
+                "unexpected sale or new order "+a+" "+b);
+        for (var counter:new BlockPos[]{TARGET,OTHER}) {
+            var pot=level.getBlockEntity(counter.north(4));
+            var inv=(IItemHandler)pot.getClass().getMethod("getInventory").invoke(pot);
+            var saved=pot.saveCustomOnly(level.registryAccess());
+            require(!pot.getBlockState().getValue(BlockStateProperties.LIT) && saved.getInt("burnTicks")==0
+                    && stock(counter,"tfc:wood/log/oak")==0 && stock(counter,CARROT)==0 && stock(counter,FOOD)==0,
+                    "free fuel or new stock");
+            for (int i=0;i<4;i++) require(inv.getStackInSlot(i).isEmpty(),"unexpected pot fuel");
+            var id=counter.equals(TARGET)?FIRST:SECOND;
+            String pause=KitchenJob.pause(owner,id);
+            require(pause.startsWith("Не хватает огня.") && saved.equals(pot.saveCustomOnly(level.registryAccess())),
+                    "unproven batch or changed contents "+id+" "+pause);
+        }
+    }
+
+    private static void interruptions(KitchenJob.View a,KitchenJob.View b) throws Exception {
+        coldCheck(a,b);
+        require(a.reason().contains("огонь") && b.reason().contains("огонь"),"no real visits after restart "+a+" "+b);
+        var pot=level.getBlockEntity(POT);
+        var inv=(IItemHandler)pot.getClass().getMethod("getInventory").invoke(pot);
+        var original=inv.getStackInSlot(4);
+        require(!original.has(DataComponents.CUSTOM_NAME),"fixture vegetable");
+        original.set(DataComponents.CUSTOM_NAME,Component.literal("K15 changed"));
+        try {
+            require(KitchenJob.pause(owner,SECOND).startsWith("Партия изменилась")
+                    && KitchenJob.pause(owner,FIRST).startsWith("Не хватает огня."),"accepted a substituted batch");
+        } finally { original.remove(DataComponents.CUSTOM_NAME); }
+        var abilities=owner.getAbilities();
+        boolean build=abilities.mayBuild;
+        abilities.mayBuild=false;
+        try { require(KitchenJob.pause(owner,FIRST).contains("доступ"),"missing access check"); }
+        finally { abilities.mayBuild=build; }
+        var cook=level.getEntity(secondCook);
+        var seat=new ArmorStand(level,cook.getX(),cook.getY(),cook.getZ());
+        var pos=cook.position();
+        require(cook.startRiding(seat,true),"could not interrupt cook");
+        try { require(KitchenJob.pause(owner,SECOND).startsWith("Повар недоступен"),"reported cooking without cook"); }
+        finally { cook.stopRiding(); cook.setPos(pos); }
+        coldCheck(a,b);
+        diagnostics();
+        trace("parties=2 changed=refused denied=refused cookUnavailable=true wallet=6 paid=0 fuel=0");
+    }
+
+    private static IItemHandler inventory(BlockPos p) throws Exception {
+        var pot=level.getBlockEntity(p);
+        return (IItemHandler)pot.getClass().getMethod("getInventory").invoke(pot);
+    }
+
+    private static void coldResume(KitchenJob.View a,KitchenJob.View b) throws Exception {
+        if (clock<240) return;
+        var point=TARGET.north(4);
+        var pot=level.getBlockEntity(point);
+        boolean lit=pot.getBlockState().getValue(BlockStateProperties.LIT);
+        boolean first=mode.equals("cold-resume"),limit=mode.equals("cold-limit");
+        int logs=first?1:3;
+        if (clock==240) {
+            if (first) interruptions(a,b); else coldCheck(a,b);
+            // Stock arrives only after both cooks have been observed waiting. Keep B empty.
+            chest(TARGET).setItem(2,item(LOG).copyWithCount(logs));
+            if (first) inventory(point).getStackInSlot(4).set(DataComponents.CUSTOM_NAME,Component.literal("K15 changed"));
+            else {
+                // A second basket would be available if the cook incorrectly started a new batch.
+                chest(TARGET).setItem(0,item(FOOD));
+                chest(TARGET).setItem(1,item(CARROT).copyWithCount(2));
+            }
+        }
+        if (first && clock<=300) {
+            require(!lit && stock(TARGET,LOG)==1 && KitchenJob.pause(owner,FIRST).startsWith("Партия изменилась"),
+                    "changed A spent a log");
+            if (clock==300) inventory(point).getStackInSlot(4).remove(DataComponents.CUSTOM_NAME);
+            return;
+        }
+        require(stock(TARGET,CARROT)==(first?0:2) && stock(TARGET,FOOD)==(first?0:1)
+                && stock(OTHER,LOG)==0 && stock(OTHER,BOWL)==1 && stock(OTHER,SPUR)==0 && stock(OTHER,SOUP)==0
+                && b.phase().equals("COOK") && b.served()==0 && !level.getBlockState(POT).getValue(BlockStateProperties.LIT)
+                && stock(TARGET,LOG)>=logs-1 && KitchenJob.remainingOrders(level)==8189,
+                "extra withdrawal or wrong kitchen");
+        if (refilling==0) {
+            require(stock(TARGET,SPUR)==0 && MunicipalLunch.wallet(owner,worker).balance()==6,"paid before meal");
+            if (first || limit) {
+                if (extinguished==0) {
+                    if (!lit || first && boiling(point)<80) return;
+                    require(stock(TARGET,LOG)==logs-1,"unbacked ignition");
+                    diagnostics();
+                    pot.getClass().getMethod("extinguish",BlockState.class).invoke(pot,pot.getBlockState());
+                    pot.setChanged();
+                    extinguished=clock;
+                    return;
+                }
+                require(!lit && stock(TARGET,LOG)==logs-1,"repeated charge after interruption");
+                if (first) {
+                    if (boiling(point)>0 || (float)pot.getClass().getMethod("getTemperature").invoke(pot)>230) return;
+                    coldCheck(a,b);
+                    freeze();
+                    result="RELIT";
+                    trace("firstAutomatic=1 advanced=true cooled=true B=waiting wallet=6 paid=0");
+                } else {
+                    if (clock-extinguished<260) return;
+                    String note=KitchenJob.pause(owner,FIRST);
+                    require(note.startsWith("Варка не продвинулась") && a.phase().equals("COOK"),"no progress guard "+note);
+                    result="REFUSED";
+                    trace("secondAutomatic=1 progress=false remaining=2 carrots=2 cabbage=1 B=waiting wallet=6 paid=0");
+                }
+                return;
+            }
+            if (!a.phase().equals("DONE")) return;
+            require(a.served()==1 && stock(TARGET,LOG)==2 && stock(TARGET,SOUP)==1
+                    && Supper.remainder(owner,FIRST).equals("FRESH")
+                    && MunicipalLunch.status(owner,worker,FIRST).phase().equals("WAITING"),"wrong recovered tray");
+            StandCalendar.set(level,5500);
+            refilling=clock;
+            return;
+        }
+        var mob=(Mob)level.getEntity(worker);
+        if (mob.isUsingItem() && mob.getUseItem().is(item(SOUP).getItem())) eating++;
+        var ticket=MunicipalLunch.status(owner,worker,FIRST);
+        if (!ticket.phase().equals("DONE")) return;
+        var tray=Restaurant.menu(owner,FIRST);
+        require(tray.sold()==1 && tray.returned()==1 && stock(TARGET,BOWL)==1 && stock(TARGET,SPUR)==6
+                && stock(TARGET,SOUP)==0 && ticket.wallet().wageSpent()==6 && ticket.wallet().balance()==0
+                && stock(TARGET,LOG)==2 && SettlementService.balance(context())==186 && eating>0
+                && Supper.remainder(owner,FIRST).equals("FRESH"),"wrong payment or bowl after reheat");
+        denied(()->Supper.collect(owner,FIRST,1,6));
+        require(stock(TARGET,SPUR)==6 && stock(TARGET,LOG)==2,"replayed sale");
+        result="RECOVERED";
+        trace("secondAutomatic=1 remaining=2 carrots=2 cabbage=1 B=waiting wallet=0 till=6 bowl=1 pot=FRESH eating="+eating);
     }
 
     private static void load() throws Exception {
@@ -278,7 +439,7 @@ public final class ParallelKitchenK15Test {
         if (!ticket.phase().equals("DONE") || !refill.phase().equals("DONE")) return;
         collect(REFILL,12);
         var menu=Restaurant.menu(owner,FIRST);
-        require(menu.sold()==1 && menu.returned()==1 && stock(TARGET,BOWL)==1 && stock(TARGET,SPUR)==6
+        require(stock(TARGET,LOG)==3 && menu.sold()==1 && menu.returned()==1 && stock(TARGET,BOWL)==1 && stock(TARGET,SPUR)==6
                 && stock(TARGET,SOUP)==0 && stock(OTHER,BOWL)==0 && eating>0 && mob.getMainHandItem().isEmpty()
                 && ticket.wallet().balance()==0 && ticket.wallet().wageSpent()==6 && !MunicipalLunch.pending(level,worker)
                 && Supper.remainder(owner,FIRST).equals("FRESH") && Supper.remainder(owner,SECOND).equals("USED")
@@ -292,32 +453,36 @@ public final class ParallelKitchenK15Test {
 
     private static void run() throws Exception {
         if (clock<90) {
-            if (mode.equals("resume") && clock==2)
+            if (reload(mode) && clock==2)
                 System.out.println("FRONTIER K15 LOAD game="+level.getGameTime()+" day="+level.getDayTime());
             return;
         }
         if (clock==90) {
             owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
             level.players().add(owner);
-            if (mode.equals("resume")) load(); else setup();
+            if (reload(mode)) load(); else setup();
             return;
         }
         if (mode.equals("choice")) {
             if (clock>=155) choice();
             return;
         }
-        if (mode.equals("start")) {
+        if (mode.equals("start") || mode.equals("cold")) {
             if (clock<155) return;
             if (clock==155) { place(); return; }
         }
         var a=KitchenJob.status(owner,FIRST);
         var b=KitchenJob.status(owner,SECOND);
         if (clock%150==0 && refilling==0) diagnostics();
-        if (clock%150==0) trace("A="+a+" B="+b+" day="+level.getDayTime()
+        if (clock%150==0) trace("A="+a+" B="+b+" day="+level.getDayTime()+" logsA="+stock(TARGET,LOG)
+                +" step="+chest(TARGET).getPersistentData().getCompound("FrontierKitchen").getString("FuelStep")
+                +" pause="+KitchenJob.pause(owner,FIRST)
                 +" contact="+level.getEntity(firstCook).onGround()+","+level.getEntity(secondCook).onGround());
         require(!a.phase().equals("HELD") && !b.phase().equals("HELD")
                 && a.cook().equals(firstCook) && b.cook().equals(secondCook),"wrong assignment "+a+" "+b);
-        if (mode.equals("start")) start(a,b); else resume(a,b);
+        if (mode.equals("start") || mode.equals("cold")) start(a,b);
+        else if (mode.startsWith("cold-")) coldResume(a,b);
+        else resume(a,b);
     }
 
     @SubscribeEvent public static void post(ServerTickEvent.Post event) {

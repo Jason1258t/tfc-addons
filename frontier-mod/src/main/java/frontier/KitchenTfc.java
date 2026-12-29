@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -84,7 +85,10 @@ final class KitchenTfc {
 
     /** Run the loaded recipe against a read-only IPotInventory image. No insertion or getOutput call. */
     static boolean recipe(ServerLevel level, BlockEntity pot, List<ItemStack> cargo) {
-        if (!canLoad(pot,cargo)) return false;
+        return canLoad(pot,cargo) && soupRecipe(level,pot,cargo);
+    }
+
+    private static boolean soupRecipe(ServerLevel level,BlockEntity pot,List<ItemStack> cargo) {
         var recipe=level.getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElse(null);
         if (recipe==null || !recipe.value().getClass().getName().equals(TFC+"recipes.SoupPotRecipe")) return false;
         // KubeJS adds incompatible kjs$self bridges to RecipeInput and IItemHandler.
@@ -101,7 +105,131 @@ final class KitchenTfc {
         var ingredients=new ItemStackHandler(9);
         for (int i=0;i<3;i++) ingredients.setStackInSlot(SLOTS[i],cargo.get(i).copy());
         slots.deserializeNBT(level.registryAccess(),ingredients.serializeNBT(level.registryAccess()));
-        return matches(recipe.value(),input,level);
+        return matches(recipe.value(),input,level) && selected(recipe,input,level);
+    }
+
+    // PotBlockEntity.updateCachedRecipe chooses the first match, not necessarily the recipe named by the order.
+    @SuppressWarnings({"rawtypes","unchecked"})
+    private static boolean selected(net.minecraft.world.item.crafting.RecipeHolder<?> soup,RecipeInput input,ServerLevel level) {
+        var type=(net.minecraft.world.item.crafting.RecipeType)soup.value().getType();
+        return soup.equals(level.getRecipeManager().getRecipeFor(type,input,level).orElse(null));
+    }
+
+    // Evidence only. Never deserialize this as cargo or put it back in the world.
+    static ListTag ingredients(ServerLevel level,List<ItemStack> cargo) {
+        var image=new ListTag();
+        for (int i=0;i<3;i++) {
+            var item=KitchenReadiness.detached(level,cargo.get(i));
+            image.add(item.save(level.registryAccess()));
+        }
+        return validIngredients(image)?image:null;
+    }
+
+    static boolean validIngredients(ListTag image) {
+        if (image.size()!=3 || image.sizeInBytes()>32768) return false;
+        for (int i=0;i<3;i++) {
+            var slot=image.getCompound(i);
+            if (!INPUTS.get(i).equals(slot.getString("id")) || slot.getInt("count")!=1 || CourierFood.date(slot)<0)
+                return false;
+        }
+        return true;
+    }
+
+    /** Check the loaded recipe on copies. No calls to light, consumeFuel or the recipe output. */
+    static String batchProblem(ServerLevel level,BlockEntity pot,ListTag image) {
+        if (DairyTfc.read(pot,"getOutput")!=null) return "Проверьте блюдо в котелке";
+        if (image==null) return "Огонь погас. Нет записи о закладке. Проверьте котелок вручную";
+        var inv=(IItemHandler)DairyTfc.read(pot,"getInventory");
+        if (inv.getSlots()!=9 || !inv.getStackInSlot(7).isEmpty() || !inv.getStackInSlot(8).isEmpty())
+            return "Проверьте лишние продукты в котелке";
+        var water=((IFluidHandler)inv).getFluidInTank(0);
+        if (water.getFluid()!=Fluids.WATER || water.getAmount()!=1000 || !water.getComponentsPatch().isEmpty())
+            return "Проверьте воду в котелке. Нужно ровно 1000 мБ";
+        var inputs=new ArrayList<ItemStack>();
+        for (int i=0;i<3;i++) {
+            var item=inv.getStackInSlot(SLOTS[i]);
+            if (item.getCount()!=1 || !is(item,INPUTS.get(i))) return "Состав котелка не совпадает с заказом";
+            item=KitchenReadiness.detached(level,item);
+            var expected=image.getCompound(i);
+            if (CourierFood.inspect(item,CourierFood.date(expected))!=CourierFood.State.FRESH
+                    || !expected.equals(item.save(level.registryAccess())))
+                return "Партия изменилась или испортилась. Проверьте котелок";
+            inputs.add(item);
+        }
+        if (!soupRecipe(level,pot,inputs)) return "Проверьте рецепт овощного супа TFC";
+        return "";
+    }
+
+    /** All four slots are physical TFC inventory. Never add anything above a queued fuel stack. */
+    static boolean queued(BlockEntity pot) {
+        var inv=(IItemHandler)DairyTfc.read(pot,"getInventory");
+        for (int i=0;i<4;i++) if (!inv.getStackInSlot(i).isEmpty()) return true;
+        return false;
+    }
+
+    static boolean readyLog(BlockEntity pot) {
+        var inv=(IItemHandler)DairyTfc.read(pot,"getInventory");
+        for (int i=1;i<4;i++) if (!inv.getStackInSlot(i).isEmpty()) return false;
+        return accepted(pot,inv.getStackInSlot(0));
+    }
+
+    static int boil(BlockEntity pot) { return (int)DairyTfc.read(pot,"getBoilingTicks"); }
+
+    // One ordinary firepit tick without rain or bellows. The tick on which fuel reaches zero
+    // already cools down. Count that heat too before committing an additional log.
+    static float tail(float temperature,float target,float delta,int burn,long remaining) {
+        long heated=Math.min(remaining,Math.max(0,burn-1));
+        double peak=heated==0 ? temperature : Math.min(target,temperature+heated*(double)delta);
+        return (float)Math.max(0,peak-(remaining-heated)*delta);
+    }
+
+    /** Called only after proving the batch fresh and checking all fuel slots. */
+    static boolean shortOfHeat(ServerLevel level,BlockEntity pot) {
+        if (level.isRainingAt(pot.getBlockPos())) return false;
+        var state=pot.saveCustomOnly(level.registryAccess());
+        if (state.getInt("airTicks")!=0) return false;
+        var recipe=level.getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElseThrow().value();
+        int remaining=(int)DairyTfc.read(recipe,"getDuration")-boil(pot);
+        if (remaining<=0 || (lit(pot) && !(boolean)DairyTfc.read(pot,"isBoiling"))) return false;
+        long work=(long)remaining+1+Math.max(0,100-state.getInt("preBoilingTicks"));
+        try {
+            var heat=Class.forName(TFC+"component.heat.HeatCapability");
+            float delta=(float)heat.getMethod("adjustDeviceTemp",float.class,float.class,int.class,boolean.class)
+                    .invoke(null,0f,10000f,0,false);
+            int burn=state.getInt("burnTicks");
+            if (!(delta>0) || !Float.isFinite(delta) || burn<0 || (burn>0)!=lit(pot)) return false;
+            float last=tail(state.getFloat("temperature"),state.getFloat("burnTemperature"),delta,burn,work);
+            return !(boolean)recipe.getClass().getMethod("isHotEnough",float.class).invoke(recipe,last);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Нет данных о нагреве TFC",e);
+        }
+    }
+
+    static boolean oneLog(ItemStack item) {
+        return item.getCount()==1 && is(item,INPUTS.get(3)) && item.getComponentsPatch().isEmpty();
+    }
+
+    // PotBlockEntity.isItemValid(3, ...) checks both Fuel.get and the loaded firepit fuel tag.
+    static boolean accepted(BlockEntity pot,ItemStack log) {
+        var inv=(IItemHandler)DairyTfc.read(pot,"getInventory");
+        if (!oneLog(log) || !inv.isItemValid(3,log) || !inv.insertItem(3,log.copy(),true).isEmpty()) return false;
+        try {
+            var level=pot.getLevel();
+            var recipe=level.getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElseThrow().value();
+            var fuel=Class.forName("net.dries007.tfc.util.data.Fuel").getMethod("get",ItemStack.class).invoke(null,log);
+            return fuel!=null && (int)DairyTfc.read(fuel,"duration")>0
+                    && (boolean)recipe.getClass().getMethod("isHotEnough",float.class).invoke(recipe,DairyTfc.read(fuel,"temperature"));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Нет данных о топливе TFC",e);
+        }
+    }
+
+    static void addSpare(BlockEntity pot,ItemStack log) {
+        var inv=(IItemHandler)DairyTfc.read(pot,"getInventory");
+        if (!oneLog(log) || !inv.insertItem(3,log.copy(),false).isEmpty()
+                || !ItemStack.matches(log,inv.getStackInSlot(3)))
+            throw new IllegalStateException("Сверьте полено в котелке");
+        pot.setChanged();
     }
 
     static void load(ServerLevel level, BlockEntity pot, List<ItemStack> cargo) {

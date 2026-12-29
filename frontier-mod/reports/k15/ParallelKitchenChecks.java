@@ -15,6 +15,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
@@ -48,6 +49,35 @@ public final class ParallelKitchenChecks {
         catch (IllegalArgumentException|IllegalStateException expected) { checks++; }
     }
     static ChestBlockEntity chest(Binding b) { return new ChestBlockEntity(b.store(),Blocks.CHEST.defaultBlockState()); }
+
+    // A cold batch image is comparison data, never cargo. No TFC items are registered in this JVM.
+    static ListTag ingredients() {
+        var result=new ListTag();
+        for (int i=0;i<3;i++) {
+            var item=new CompoundTag();
+            item.putString("id",KitchenTfc.INPUTS.get(i));
+            item.putInt("count",1);
+            var food=new CompoundTag();
+            food.putLong("creation_date",7056000+i);
+            var components=new CompoundTag();
+            components.put("tfc:food",food);
+            item.put("components",components);
+            result.add(item);
+        }
+        check(KitchenTfc.validIngredients(result));
+        for (int i=0;i<3;i++) {
+            var bad=result.copy();
+            bad.getCompound(i).getCompound("components").getCompound("tfc:food").putLong("creation_date",-4);
+            check(!KitchenTfc.validIngredients(bad));
+            bad=result.copy();
+            bad.getCompound(i).putInt("count",2);
+            check(!KitchenTfc.validIngredients(bad));
+            bad=result.copy();
+            bad.getCompound(i).putString("id",KitchenTfc.BOWL);
+            check(!KitchenTfc.validIngredients(bad));
+        }
+        return result;
+    }
 
     static void seed(Path file) throws Exception {
         var c=chest(A);
@@ -119,6 +149,20 @@ public final class ParallelKitchenChecks {
                 check(restored.owned(OWNER,A.order()).phase().equals("HELD"));
             }
         }
+        rows.getCompound(2).put("Ingredients",ingredients());
+        var changed=raw.copy();
+        changed.getList("Orders",Tag.TAG_COMPOUND).getCompound(2).getList("Ingredients",Tag.TAG_COMPOUND).remove(0);
+        check(KitchenJob.load(changed,lookup).quarantined());
+        var invalidPhase=legacy.copy();
+        invalidPhase.getList("Orders",Tag.TAG_COMPOUND).getCompound(0).put("Ingredients",ingredients());
+        check(KitchenJob.load(invalidPhase,lookup).quarantined());
+        var temp=KitchenJob.load(raw,lookup);
+        check(!temp.quarantined());
+        temp.advance(b,Phase.HELD);
+        check(temp.matches(b,B,Phase.HELD));
+        var wrong=b.copy();
+        wrong.getCompound("FrontierKitchen").getList("Ingredients",Tag.TAG_COMPOUND).remove(2);
+        check(!temp.matches(wrong,B,Phase.HELD));
         var image=new CompoundTag();
         image.put("Job",raw);
         image.put("A",c.saveCustomOnly(lookup));
@@ -138,7 +182,9 @@ public final class ParallelKitchenChecks {
         var b=d.getPersistentData();
         check(!job.quarantined() && job.remainingOrders()==8189);
         var untouched=c.saveCustomOnly(lookup);
+        check(job.matches(b,B,Phase.HELD) && job.save(new CompoundTag(),lookup).equals(image.get("Job")));
         job.advance(b,Phase.RETURN);
+        check(!b.getCompound("FrontierKitchen").contains("Ingredients"));
         check(!job.deliver(c,b) && !job.deliver(c,a));
         check(job.deliver(d,b) && !job.deliver(d,b));
         check(c.saveCustomOnly(lookup).equals(untouched) && d.getItem(0).getHoverName().getString().equals("kitchen-2"));

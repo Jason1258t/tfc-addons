@@ -160,13 +160,13 @@ public final class SupperCommand {
             String stage=switch(KitchenJob.Phase.valueOf(v.phase())) {
                 case PICKUP -> "подбор продуктов";
                 case LOAD,IGNITE,COOK -> "приготовление";
-                case RETURN -> "повар несёт заказ";
+                case RETURN -> "доставка заказа";
                 case DONE -> "готово";
                 case CANCELLED -> "отменён";
                 case HELD -> "нужна сверка";
             };
             var text=Component.literal("Овощной суп · "+stage+" · получено "+v.sold()
-                    +"/"+SupperMenu.size(v)+" · списано "+v.discarded()+" · по "+Supper.EACH+" spur при выдаче "+v.reason());
+                    +"/"+SupperMenu.size(v)+" · списано "+v.discarded()+" · по "+Supper.EACH+" spur при выдаче");
             text.append(SupperMenu.actions(actor,v));
             c.getSource().sendSuccess(()->text,false);
             return 1;
