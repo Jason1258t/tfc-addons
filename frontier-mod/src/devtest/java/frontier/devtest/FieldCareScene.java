@@ -32,6 +32,7 @@ public final class FieldCareScene {
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent e) {
         if (Scene.requested("frontier-t18-care")) e.enqueueWork(()->Scene.launch(()->start(false)));
+        if (Scene.requested("frontier-t18-layout")) e.enqueueWork(()->Scene.launch(FieldCareScene::layout));
         if (Scene.requested("frontier-t18-plant")) e.enqueueWork(()->Scene.launch(()->start(true)));
     }
 
@@ -135,6 +136,69 @@ public final class FieldCareScene {
             scene.check("Этап первой грядки",page().getCompound("FieldCare").getString("Planting").contains("цикл 1 из 3"));
         });
         scene.ticks(6).shot("status");
+    }
+
+    private static void layout() {
+        var scene=new Scene("frontier-t18-layout").area(25,19).gui(true);
+        scene.server("Подготовить пост и ферму",FieldCareScene::prepare);
+        scene.ticks(120).server("Подойти к книге",c->{
+            scene.check("Фермер заселился",SettlementService.context(c.player(),book,true).town().independent(farmer)!=null);
+            c.player().teleportTo(c.level(),book.getX()+.5,book.getY(),book.getZ()-4.5,0,10);
+        });
+        scene.ticks(12).server("Открыть книгу",c->c.level().getBlockState(book).useWithoutItem(c.level(),c.player(),
+                new BlockHitResult(Vec3.atCenterOf(book),Direction.UP,book,false)));
+        scene.until("Книга открыта",200,()->mc().screen instanceof FactoriaCoreScreen s && s.getMenu().accessGranted());
+        step(scene,"Земли",()->press("open"),"READ");
+        step(scene,"К пашне",()->click(180,"Y−"),"READ");
+        scene.client("Разметить большое поле с поливом",()->{
+            select(first.west(),0);
+            press("layout_title");
+            select(first,0);
+            click(29,"←");
+            scene.check("Есть проверка схемы",button("layout_check")!=null && button("layout_water")!=null);
+        });
+        scene.ticks(6).shot("layout");
+        scene.client("Развернуть выпуск",()->press("layout_rotate"));
+        scene.ticks(6).shot("rotated");
+        scene.client("Оставить проход вместо линии",()->press("layout_water"));
+        scene.ticks(6).shot("dry");
+        scene.client("Выбрать одну грядку",()->click(29,"→"));
+        scene.server("Подготовить ровно одну грядку",c->{
+            var plan=FieldLayout.place(FieldLayout.code(FieldLayout.Design.BED,1,true),first);
+            scene.check("Схема ничего не построила",plan.paths().stream().allMatch(p->c.level().getBlockState(p).is(Blocks.STONE))
+                    && c.level().getBlockState(first.west()).is(Blocks.STONE) && Territory.get(c.level()).at(first.west())==null);
+            var soil=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:farmland/mollisol")).orElseThrow();
+            c.set(first.west().below(),Blocks.GRAVEL.defaultBlockState());
+            c.set(first.west(),soil.defaultBlockState());
+            c.set(first.west().south(2),Blocks.WATER.defaultBlockState());
+        });
+        scene.ticks(12).shot("prepared");
+        step(scene,"Проверить схему",()->press("layout_check"),"CARE_LIST");
+        step(scene,"Смета",()->press("care_quote"),"CARE_QUOTE");
+        scene.client("Проверить контур",()->{
+            var plan=FieldLayout.place(FieldLayout.code(FieldLayout.Design.BED,1,true),first);
+            scene.check("Грядка на западе от A",page().getInt("Layout")==plan.code()
+                    && page().getLong("Valve")==LandBook.DRY_FIELD.asLong()
+                    && plan.matches(page().getLongArray("CareBeds")) && button("care_sign")!=null);
+        });
+        step(scene,"Подписать",()->press("care_sign"),"CARE_ASSIGN");
+        step(scene,"Осмотреть грядку",()->press("care_field"),"INSPECT");
+        scene.client("Посев без прогноза",()->scene.check("Есть поручение и посев",page().getCompound("FieldCare").getBoolean("Dry")
+                && page().getCompound("FieldCare").hasUUID("CareOrder") && button("plant_title")!=null
+                && button("field_title")==null && button("care_stop")!=null));
+        scene.ticks(6).shot("assigned");
+        scene.client("Снять уход",()->press("care_stop"));
+        scene.server("До согласия поручение действует",c->scene.check("Уход есть",
+                Earthworks.status(c.player(),book,farmer,false).contains("0–100%")));
+        step(scene,"Подтвердить снятие",()->press("confirm"),"CARE_STOP");
+        scene.ticks(6).shot("stopped");
+        step(scene,"Повторный осмотр",()->press("inspect"),"INSPECT");
+        scene.client("Нет ухода",()->scene.check("Сохранена земля",page().getBoolean("Field")
+                && !page().getCompound("FieldCare").hasUUID("CareOrder") && button("care_stop")==null));
+        scene.server("Уход снят отдельно",c->scene.check("Грядка на месте, проход свободен",
+                Territory.get(c.level()).at(first.west()).operator().equals(farmer)
+                && Territory.get(c.level()).at(first)==null && c.level().getBlockEntity(first.west())!=null));
+        scene.start();
     }
 
     private static void start(boolean order) {

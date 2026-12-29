@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import static frontier.Territory.require;
@@ -87,28 +88,39 @@ public final class FieldLayout {
         return plan;
     }
 
+    public enum Part {BED,PATH,VALVE,PIPE}
+
+    /** Shared physical preview. The server verifies permission, the tank and each actual crop separately. */
+    public static boolean ready(Level level,Part part,BlockPos p,Direction facing) {
+        if (!level.isInWorldBounds(p) || !level.hasChunkAt(p)) return false;
+        var state=level.getBlockState(p);
+        return switch (part) {
+            case BED -> FieldGround.kind(state,"farmland");
+            case VALVE -> state.is(Frontier.IRRIGATION_VALVE.get())
+                    && state.getValue(BlockStateProperties.HORIZONTAL_FACING)==facing;
+            case PIPE -> state.is(Frontier.IRRIGATION_PIPE.get())
+                    && state.getValue(BlockStateProperties.HORIZONTAL_AXIS)==facing.getAxis();
+            case PATH -> !FieldGround.kind(state,"farmland") && state.getFluidState().isEmpty()
+                    && !state.hasBlockEntity() && state.isCollisionShapeFullBlock(level,p)
+                    && level.isInWorldBounds(p.above(2)) && level.isEmptyBlock(p.above()) && level.isEmptyBlock(p.above(2));
+        };
+    }
+
     /** Called only after FieldCareBook has checked access, bounds and loaded chunks for the full rectangle. */
     static Plan check(Context c,Request q) {
         var plan=footprint(q);
         if (plan==null) return null;
         var level=c.level();
-        for (var p:plan.beds) require(FieldGround.kind(level.getBlockState(p),"farmland"),
-                "Вспашите грядку по схеме · "+p.toShortString());
-        for (var p:plan.paths) require(!FieldGround.kind(level.getBlockState(p),"farmland")
-                && FieldGround.solid(level,p) && level.isEmptyBlock(p.above())
-                && level.isEmptyBlock(p.above(2)) && level.isInWorldBounds(p.above(2)),
+        for (var p:plan.beds) require(ready(level,Part.BED,p,plan.facing),"Вспашите грядку по схеме · "+p.toShortString());
+        for (var p:plan.paths) require(ready(level,Part.PATH,p,plan.facing),
                 "Нужен ровный проход и два свободных блока над ним · "+p.toShortString());
         if (!plan.dry) {
-            var state=level.getBlockState(plan.anchor);
-            require(state.is(Frontier.IRRIGATION_VALVE.get()) && state.getValue(BlockStateProperties.HORIZONTAL_FACING)==plan.facing,
+            require(ready(level,Part.VALVE,plan.anchor,plan.facing),
                     "Поставьте и разверните вентиль по схеме · "+plan.anchor.toShortString());
-            for (var p:plan.pipes) {
-                var section=level.getBlockState(p);
-                require(section.is(Frontier.IRRIGATION_PIPE.get()) && section.getValue(BlockStateProperties.HORIZONTAL_AXIS)==plan.facing.getAxis(),
-                        "Проложите прямую поливную трубу по схеме · "+p.toShortString());
-            }
-            require(level.getBlockEntity(plan.anchor) instanceof IrrigationValve,"Проверьте вентиль на схеме");
-            var valve=(IrrigationValve)level.getBlockEntity(plan.anchor);
+            for (var p:plan.pipes) require(ready(level,Part.PIPE,p,plan.facing),
+                    "Проложите прямую поливную трубу по схеме · "+p.toShortString());
+            if (!(level.getBlockEntity(plan.anchor) instanceof IrrigationValve valve) || valve.isRemoved())
+                throw new IllegalArgumentException("Проверьте вентиль на схеме");
             var source=valve.tail(c).relative(valve.side());
             var tank=StorageNetworks.irrigation(c,source);
             require(tank.id()!=null,tank.reason()+" · "+source.toShortString());
