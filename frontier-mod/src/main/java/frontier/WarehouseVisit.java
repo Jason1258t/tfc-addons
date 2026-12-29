@@ -35,7 +35,7 @@ public final class WarehouseVisit {
 
     static boolean pending(ServerLevel level,UUID worker) {
         var land=Territory.get(level);
-        return land.quarantined() || land.inspecting(worker);
+        return land.quarantined() || land.inspecting(worker) || IrrigationBuild.pending(level,worker);
     }
 
     static boolean paid(SettlementPayroll.Account a,long core,long today) {
@@ -48,7 +48,7 @@ public final class WarehouseVisit {
         return ResidentRoutinePolicy.get().phase(level.getDayTime()).activity()==ResidentRoutinePolicy.Activity.WORK;
     }
 
-    private static Mob employee(Context c,Call call) {
+    static Mob employee(Context c,Call call) {
         var level=c.level();
         var town=c.town();
         var r=town.resident(call.worker());
@@ -75,6 +75,10 @@ public final class WarehouseVisit {
     }
 
     static Call select(Context c,UUID id) {
+        return select(c,id,call->call);
+    }
+
+    static <T> T select(Context c,UUID id,java.util.function.Function<Call,T> check) {
         var level=c.level();
         var land=Territory.get(level);
         require(land.visit(id)==null,"Строитель уже вызван");
@@ -83,10 +87,10 @@ public final class WarehouseVisit {
             var job=c.town().vacancy(r.vacancy());
             if (job==null || !"builder".equals(job.role())) continue;
             try {
-                require(!pending(level,r.npc()),"Строитель принимает другой склад");
+                require(!pending(level,r.npc()),"Строитель занят другим поручением");
                 var call=new Call(id,r.npc(),job.id(),level.getGameTime());
                 employee(c,call);
-                return call;
+                return check.apply(call);
             } catch (IllegalArgumentException|IllegalStateException unavailable) {
                 issue=unavailable.getMessage();
             }
