@@ -533,10 +533,13 @@ frontier-curd18-20261229-130217-7431579f 24f2e71c658882afe6e780b8c2b4287026bfd74
     FRONTIER CURD18 ASSERTFAIL java.lang.AssertionError: preview 1
   20261229-130229-043e return from 20261229-130223-8a2b cancelled before launch, source failed
 
-frontier-cheese-worker18-20261229-130230-4e8f7332 24f2e71c658882afe6e780b8c2b4287026bfd748 addon_stand=pending
+frontier-cheese-worker18-20261229-130230-4e8f7332 24f2e71c658882afe6e780b8c2b4287026bfd748 addon_stand=rejected
   main 97ebcf82900a5c8238bfc637b9dcf9b89dfef8a5b580201bb040cbb9b0931679
   devtest 4804246704dfc6c9d784ffacd447818e2482366de30b944067ae999876d126b3
-  20261229-130235-0ca1 book from new no local result
+  20261229-130235-0ca1 book from new failed jars=verified 20261117-180033-6dff
+    rcon f01fab0fcfb565797bd3a6a108089f11b12220f2148b558753ffd8dec6168ddb
+    FRONTIER CHEESEWORKER18 START
+    FRONTIER CHEESEWORKER18 ASSERTFAIL tick=220 java.lang.AssertionError: barrel list {Action:"CHEESE_LIST",Barrels:[{Count:2,Pos:445851971621064L,Reason:"Нужен сычуг × 2 в первой ячейке. Проверьте рецепт"}],Success:1b,Work:443103192551624L,Worker:[I;475382950,779700336,-1590830908,880813965]} ticks=220
 
 frontier-grain18-20261229-130820-5b852d9c 1ff67de035f8d40275193171ef329f1f4923271d addon_stand=pending
   main 6e85ff17f4f9ba3654bcfe7f916177fd930efe719e57771518a92a2a8d3504c7
@@ -668,3 +671,8 @@ frontier-milk-cart-book18-20261229-163608-85e16530 139a787443c3658d915db9b3e5e8c
   main 374ccdf6aa63f492a33705b69c8f3a360735caa6e80c834aac91dc31eecf2bb0
   devtest 5b38fde0da203e54ac4a5416f92c948af280e778fe0c7e8b869baa833a2cf9c7
   20261229-163620-dc34 book from new no local result
+
+frontier-cellar18-20261229-164009-fe52f2ab 4f87f72c6a76acdfcfc4711367075d726b2937b1 addon_stand=pending
+  main d314115ffe07881223f9ce258a1b68ab109aa8905fc2ba6a8bbe0ad41f6d390c
+  devtest 8b822f561f565930deab28ba7f3e6bd8728c75158452b23102d5076d8949cf96
+  20261229-164016-02fe aged from new no local result
