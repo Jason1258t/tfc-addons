@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-home18-book": {"shots":["map","bill","rotated","staff","blocked"],"timeout":1800},
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
     "frontier-lots-ui18": {"shots":["first","second","quote","reserved"],"timeout":1800},
     "frontier-target-ui18": {"shots":["empty","stock","review","active","stop","off"],"timeout":1800},
@@ -67,6 +68,19 @@
     }
   },
   "chains": {
+    "frontier-home18-journey": {
+      "steps": [
+        {"name":"pause","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-home18-test start","sleep 80","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 PAUSED sales=5 earned=64 paid=64 done=2 hammer=broken missing=1 stale=denied replay=denied"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"move","kind":"server","world":"pause","save":true,
+         "cmd":["frontier-home18-test continue","sleep 740","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 MOVED done=106 paid=64 till=64 damage=104"],"failOn":["ASSERTFAIL"],"timeout":2100},
+        {"name":"reload","kind":"server","world":"move","save":true,
+         "cmd":["frontier-home18-test reload","sleep 50","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 RELOADED done=106 paid=64 till=64 damage=104"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-f10": {
       "steps": [
         {"name":"shelf","kind":"server","levelType":"minecraft:flat","save":true,

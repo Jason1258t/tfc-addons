@@ -21,6 +21,7 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
     private long nextMapTick;
     private int requests;
     AdvanceBook.Offer advanceOffer;
+    HomeBook.Offer homeOffer;
     KitchenBook.Offer kitchenOffer;
     KitchenOrderBook.Offer purchaseOffer;
     KitchenTarget.Offer targetOffer;

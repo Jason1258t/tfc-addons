@@ -121,10 +121,17 @@ public final class SettlementRoster extends SettlementData {
         changed();
         return t;
     }
-    public void addHome(Town t,long bed) {
+    /** Validate before asking the live NPC to change its home. This must not reserve a bed. */
+    void checkHome(Town t,long bed) {
         mutable();own(t);
         if(t.homes.contains(bed))return;
-        if(t.homes.size()>=MAX_HOMES)throw new IllegalArgumentException("housing capacity reached");
+        if(t.homes.size()>=MAX_HOMES)throw new IllegalArgumentException("Все места в списке жилья заняты");
+        near(t.core,bed);
+        if(claimed(bed))throw new IllegalArgumentException("Место уже закреплено за другим объектом");
+    }
+    public void addHome(Town t,long bed) {
+        checkHome(t,bed);
+        if(t.homes.contains(bed))return;
         registerHome(t,bed);
         changed();
     }

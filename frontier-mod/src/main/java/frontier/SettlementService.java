@@ -67,7 +67,11 @@ public final class SettlementService {
         BlockPos foot=head.relative(facing.getOpposite());if(!level.hasChunkAt(head)||!level.hasChunkAt(foot))throw new IllegalArgumentException("bed chunks not loaded");
         var h=level.getBlockState(head);var f=level.getBlockState(foot);if(!h.is(state.getBlock())||!f.is(state.getBlock())||h.getValue(BedBlock.PART)!=BedPart.HEAD||f.getValue(BedBlock.PART)!=BedPart.FOOT||h.getValue(BedBlock.FACING)!=facing||f.getValue(BedBlock.FACING)!=facing)throw new IllegalArgumentException("incomplete bed");return head.immutable();
     }
-    public static void registerHome(Context c,BlockPos pos){c.roster.addHome(c.town,bedHead(c.level,pos).asLong());}
+    public static void registerHome(Context c,BlockPos pos){
+        var head=bedHead(c.level,pos);
+        HomeResidence.validateBed(c,head);
+        c.roster.addHome(c.town,head.asLong());
+    }
     public static void removeHome(Context c,BlockPos pos){ // broken registered head may be removed explicitly by its exact coordinate
         long key=c.town.homes().contains(pos.asLong())?pos.asLong():bedHead(c.level,pos).asLong();c.roster.removeHome(c.town,key);
     }
@@ -144,6 +148,7 @@ public final class SettlementService {
             throw new IllegalArgumentException("Для повара нужен установленный котелок TFC.");
         if(!c.level.hasChunkAt(work)||c.level.getBlockEntity(work) instanceof ChestBlockEntity chest && PrivateEmployment.marked(chest)||c.level.getBlockState(work).isAir()||c.level.getBlockState(work).getBlock() instanceof BedBlock)throw new IllegalArgumentException("real workplace block required");
         var spot=bedHead(c.level,bed);
+        HomeResidence.validateBed(c,spot);
         var block=BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(work).getBlock()).toString();
         var funds=balance(c);
         if (!warehouse) return c.roster.addVacancy(c.town,role,spot.asLong(),work.asLong(),block,funds);
@@ -342,10 +347,33 @@ public final class SettlementService {
         });
     }
     public static void move(Context c,UUID vacancy,BlockPos bed){
-        var head=bedHead(c.level,bed);var v=c.town.vacancy(vacancy);if(v==null||(v.bed()!=head.asLong()&&!c.town.freeHome(head.asLong())))throw new IllegalArgumentException("destination not registered/free");
+        var head=bedHead(c.level,bed);
+        if(!c.town.homes().contains(head.asLong()))throw new IllegalArgumentException("destination not registered/free");
+        var booking=HomeResidence.booking(c.level,head);
+        if (booking!=null) {
+            var r=c.roster.inhabitant(c.town,vacancy);
+            if (r==null) throw new IllegalArgumentException("Для переезда в дом выберите работника");
+            HomeResidence.move(c.actor,BlockPos.of(c.town.core()),booking,r.npc());
+        } else moveToRoom(c,vacancy,head);
+    }
+    /** Existing municipal contract, one checkpoint for the new head and both reservations. */
+    static void moveToRoom(Context c,UUID vacancy,BlockPos head) {
+        var v=c.town.vacancy(vacancy);
+        if(v==null)throw new IllegalArgumentException("Нужна действующая вакансия");
         if(v.bed()==head.asLong())return;
-        var r=c.roster.inhabitant(c.town,vacancy);if(r!=null){if(r.phase()==SettlementRoster.Phase.PENDING||r.phase()==SettlementRoster.Phase.RETIRING||!EasyNpcBridge.changeHome(identity(c.level,c.town,r.npc()),c.level(),access(c.level,head)))throw new IllegalArgumentException("resident home change not confirmed");}
-        c.roster.move(c.town,vacancy,head.asLong());
+        var journal=SettlementJournal.get(c.level);
+        journal.book.mutable();
+        c.roster.checkHome(c.town,head.asLong());
+        if(c.town.homes().contains(head.asLong())&&!c.town.freeHome(head.asLong()))
+            throw new IllegalArgumentException("Койка уже занята");
+        var r=c.roster.inhabitant(c.town,vacancy);
+        if(r!=null && (r.phase()==SettlementRoster.Phase.PENDING||r.phase()==SettlementRoster.Phase.RETIRING
+                || !EasyNpcBridge.changeHome(identity(c.level,c.town,r.npc()),c.level(),access(c.level,head))))
+            throw new IllegalArgumentException("Работник не подтвердил переезд");
+        journal.atomic(()->{
+            c.roster.addHome(c.town,head.asLong());
+            c.roster.move(c.town,vacancy,head.asLong());
+        });
     }
     public static boolean dismiss(Context c,UUID npc) {
         var r=c.town.resident(npc);
@@ -353,6 +381,7 @@ public final class SettlementService {
         if (SettlementPayroll.get(c.level).held(c.town.core())) throw new IllegalStateException("payroll held");
         SettlementPayroll.get(c.level).wallet(npc).lunches().requireDismissal();
         if (LandDevelopment.pending(c.level,npc)) throw new IllegalStateException("Землемер ещё выполняет заказ");
+        if (HomeBuild.assigned(c.level,npc)) throw new IllegalStateException("Дождитесь сдачи дома строителем");
         if (WarehouseVisit.pending(c.level,npc)) throw new IllegalStateException("Строитель ещё принимает склад");
         if (c.town.vacancy(r.vacancy()).role().equals("cheesemaker")
                 && (CheeseJob.get(c.level).quarantined() || CheeseJob.active(c.level,npc)!=null))

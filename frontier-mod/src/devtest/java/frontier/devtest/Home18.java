@@ -1,0 +1,286 @@
+package frontier.devtest;
+
+import com.mojang.authlib.GameProfile;
+import frontier.*;
+import java.util.UUID;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.storage.ServerLevelData;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import static frontier.HomeRequest.Action.*;
+import static frontier.devtest.SupplyTest.*;
+
+/** Disposable stand. Coordinates and goods are fixtures. Never set turnover, payroll, progress or NPC position. */
+@EventBusSubscriber(modid="frontier_devtest")
+public final class Home18 {
+    private static final BlockPos SITE=BASE.offset(15,0,3), WORK=BASE.offset(12,0,3),
+            PILLOW=BASE.offset(7,0,2), OLD=BASE.offset(7,0,4), BENCH=BASE.offset(11,0,0),
+            TILL=BASE.offset(2,0,4);
+    private static final HomePlan PLAN=new HomePlan(SITE,Direction.NORTH,"oak");
+    private static final String HAMMER="tfc:metal/hammer/copper";
+    private static final String PREFIX="FRONTIER HOME18 ";
+    private static String mode,result="IDLE";
+    private static int clock,stage,stageStart;
+    private static UUID id,builder,resident;
+    private static Vec3 previous;
+    private static double distance;
+
+    @SubscribeEvent public static void register(RegisterCommandsEvent event) {
+        var cmd=Commands.literal("frontier-home18-test").requires(s->s.hasPermission(4));
+        for (String step:new String[]{"start","continue","reload"}) cmd.then(Commands.literal(step).executes(c->{
+            if (mode!=null) return 0;
+            level=c.getSource().getServer().overworld();
+            mode=step;result="RUNNING";
+            return 1;
+        }));
+        event.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
+            c.getSource().sendSuccess(()->Component.literal(PREFIX+result+" tick="+clock+" stage="+stage),true);
+            return 1;
+        })));
+    }
+
+    private static HomeRequest review(BlockPos p,int index) {
+        return new HomeRequest(81,p.equals(SITE)?HomeRequest.View.SITE:HomeRequest.View.STAFF,
+                p,PILLOW,0,0,index,REVIEW,0);
+    }
+    private static CompoundTag page(HomeRequest q) {
+        var data=HomeBook.page(owner,q);
+        require(data.getBoolean("Success"),q+" "+data);
+        return data;
+    }
+    private static HomeRequest offer(HomeRequest q,HomeRequest.Action action) {
+        var terms=page(q);
+        require(action.name().equals(terms.getString("Next")) && terms.getLong("Signature")!=0,"missing "+action+" "+terms);
+        return q.with(action,terms.getLong("Signature"));
+    }
+    private static void accept(HomeRequest q) {
+        page(q);
+        require(!HomeBook.page(owner,q).getBoolean("Success"),"duplicate "+q);
+    }
+    private static void act(BlockPos at,HomeRequest.Action action) {accept(offer(review(at,0),action));}
+
+    private static UUID byWork(BlockPos point) {
+        var t=context().town();
+        return t.residents().stream().filter(r->t.vacancy(r.vacancy()).work()==point.asLong())
+                .findFirst().orElseThrow().npc();
+    }
+
+    private static void earn() throws Exception {
+        var core=context().core();
+        long seed=CORE.asLong()^OWNER.getMostSignificantBits()^OWNER.getLeastSignificantBits();
+        long time=level.getGameTime();
+        for (int n=0;n<64 && !VisitorRules.ROLE_TRADER_BROKER.equals(
+                VisitorRules.traderRole(seed,time/VisitorRules.DAY_TICKS));n++) time+=VisitorRules.DAY_TICKS;
+        ((ServerLevelData)level.getLevelData()).setGameTime(time);
+        core.setSchedule(time+48000,time+48000);
+        require(VisitorLifecycle.manualTrader(owner,level,core)==VisitorLifecycle.ManualResult.SPAWNED,"trader");
+        var npc=core.activeNpcs().getFirst();
+        require(VisitorRules.ROLE_TRADER_BROKER.equals(npc.role()),"broker");
+        var handle=EasyNpcBridge.find(npc.uuid(),level).handle();
+        var merchant=(Merchant)Class.forName("de.markusbordihn.easynpc.entity.easynpc.EasyNPC")
+                .getMethod("getEasyNPCTradingData").invoke(handle.raw());
+        near(npc.stallPos());
+        var menu=new MerchantMenu(17,owner.getInventory(),merchant);
+        require(owner.getInventory().isEmpty(),"empty seller");
+        merchant.setTradingPlayer(owner);
+        try {
+            // Real results of five exchanges. Inputs are supplied by the existing MerchantMenu fixture.
+            for (int slot:new int[]{0,0,1,2,2}) SalesD3.take(menu,merchant,owner,slot);
+        } finally {merchant.setTradingPlayer(null);}
+        near(CORE);
+        var inv=owner.getInventory();
+        int slot=0;
+        for (int i=0;i<inv.getContainerSize();i++) if (!inv.getItem(i).isEmpty()) {
+            chest(TILL).setItem(slot++,inv.removeItemNoUpdate(i));
+        }
+        require(inv.isEmpty() && core.turnover()==5 && core.soldCategories().size()==3
+                && SettlementService.balance(context())==64,"physical sale receipts "+core.soldCategories());
+    }
+
+    private static void stock() {
+        var box=chest(WORK);
+        var tool=item(HAMMER);
+        tool.setDamageValue(tool.getMaxDamage()-2);
+        box.setItem(0,tool);
+        box.setItem(1,item("minecraft:glass"));
+        int slot=2;
+        for (var entry:PLAN.bill().entrySet()) {
+            int n=entry.getValue();
+            if (entry.getKey().equals("minecraft:glass")) n--;
+            var stack=item(entry.getKey());
+            while (n>0) {
+                int count=Math.min(n,stack.getMaxStackSize());
+                box.setItem(slot++,stack.copyWithCount(count));
+                n-=count;
+            }
+        }
+        var shortage=page(review(SITE,0));
+        require("REVIEW".equals(shortage.getString("Next")) && shortage.getList("Bill",10).stream()
+                .map(CompoundTag.class::cast).anyMatch(t->t.getString("Item").equals("minecraft:glass")
+                        && t.getInt("Missing")==1),"deficit "+shortage);
+        require(!HomeBook.page(owner,review(SITE,0).with(SIGN,shortage.getLong("Signature"))).getBoolean("Success")
+                && HomeBuild.progress(level,id)==-1,"unauthorized signature");
+        box.setItem(slot,item("minecraft:glass"));
+        var stale=offer(review(SITE,0),SIGN);
+        var removed=box.removeItemNoUpdate(slot);
+        require(!HomeBook.page(owner,stale).getBoolean("Success") && HomeBuild.progress(level,id)==-1,"stale bill");
+        box.setItem(slot,removed);
+        act(SITE,SIGN);
+    }
+
+    private static void seed() throws Exception {
+        StandCalendar.set(level,2000);
+        for (var p:BlockPos.betweenClosed(BASE.offset(0,-1,-3),BASE.offset(31,-1,15)))
+            level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
+        Wave3Post.seed(level,owner,CORE);
+        LandCommand.found(owner,CORE,BASE.north(3),BASE.offset(31,0,15));
+        level.setBlock(TILL,Blocks.CHEST.defaultBlockState(),3);
+        level.setBlock(WORK,Blocks.CHEST.defaultBlockState(),3);
+        level.setBlock(BENCH,Blocks.CRAFTING_TABLE.defaultBlockState(),3);
+        var bed=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
+        level.setBlock(PILLOW,bed.setValue(BedBlock.PART,BedPart.FOOT),2);
+        level.setBlock(PILLOW.east(),bed.setValue(BedBlock.PART,BedPart.HEAD),2);
+        owner.containerMenu=new FactoriaCoreMenu(81,owner.getInventory(),CORE);
+        act(TILL,TREASURY);
+        earn();
+        act(PILLOW,HomeRequest.Action.BED);
+        act(WORK,OPEN);
+        act(WORK,INVITE);
+        act(WORK,HIRE);
+        builder=byWork(WORK);
+        act(WORK,ADVANCE);
+        require(SettlementService.balance(context())==0 && chest(TILL).isEmpty(),"advance must consume exact earnings");
+        // Separate payroll reserve for an existing artisan and the following day.
+        chest(TILL).setItem(0,item(SPUR).copyWithCount(64));
+        chest(TILL).setItem(1,item(SPUR).copyWithCount(64));
+        bed(OLD);
+        var v=SettlementService.vacancy(context(),"artisan",OLD,BENCH);
+        resident=SettlementService.invite(context(),v.id());
+        SettlementService.hire(context(),resident);
+        var land=Territory.get(level);
+        land.found(new UUID(19,5),BASE.east(32),BASE.offset(38,0,15));
+        var foreign=new HomeRequest(81,HomeRequest.View.SITE,BASE.offset(32,0,5),PILLOW,0,0,0,REVIEW,0);
+        require(page(foreign).getInt("Choices")>0 && land.at(foreign.a())==null,"foreign land");
+        act(SITE,BOOK);
+        id=land.at(SITE).id();
+        stock();
+    }
+
+    private static void balances(int done,long till) {
+        require(HomeBuild.progress(level,id)==done,"progress");
+        var account=SettlementPayroll.get(level).account(builder);
+        require(account.paidTotal()==64 && account.owed()==0 && SettlementService.balance(context())==till
+                && context().core().turnover()==5,"money "+account+" till="+SettlementService.balance(context()));
+        var box=chest(WORK);
+        var steps=PLAN.steps();
+        for (var key:PLAN.bill().keySet()) {
+            int left=(int)steps.subList(done,steps.size()).stream().filter(s->s.item().equals(key)).count();
+            if (key.equals("minecraft:glass")) left++;
+            require(box.countItem(item(key).getItem())==left,"stock "+key+" expected "+left);
+        }
+        for (var step:steps.subList(0,done)) for (var part:step.parts())
+            require(level.getBlockState(part.pos())==part.state(),"world "+part.pos());
+        if (done==2) require(box.getItem(0).isEmpty(),"broken hammer");
+        else require(box.getItem(0).getDamageValue()==done-2,"tool damage "+box.getItem(0));
+    }
+
+    private static void begin() throws Exception {
+        owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
+        level.players().add(owner);
+        near(CORE);
+        if (mode.equals("start")) seed();
+        else {
+            owner.containerMenu=new FactoriaCoreMenu(81,owner.getInventory(),CORE);
+            id=Territory.get(level).at(SITE).id();
+            builder=byWork(WORK);
+            resident=byWork(BENCH);
+            require(PLAN.equals(Territory.get(level).home(id)),"wrong house");
+            if (mode.equals("reload")) {
+                balances(106,64);
+                HomeResidenceProbe.assigned(owner,CORE,id,resident,builder);
+                stage=3;
+            } else {
+                balances(2,128);
+                var tool=item(HAMMER);
+                require(tool.getMaxDamage()>104,"tool capacity");
+                chest(WORK).setItem(0,tool);
+            }
+        }
+        stageStart=clock;
+    }
+
+    private static void run() throws Exception {
+        if (clock<90) return;
+        if (clock==90) begin();
+        if (stage==0) {
+            var pos=level.getEntity(builder).position();
+            if (previous!=null) distance+=pos.distanceTo(previous);
+            previous=pos;
+            int done=HomeBuild.progress(level,id);
+            var status=HomeBuild.status(context(),id);
+            if (clock%100==0) System.out.println(PREFIX+status+" tick="+clock+" pos="+pos);
+            require(clock<(mode.equals("start")?1350:11900),"build timeout "+status);
+            if (mode.equals("start")) {
+                if (done!=2 || !status.contains("молот")) return;
+                balances(2,128);
+                require(distance>2,"no walk");
+                result="PAUSED sales=5 earned=64 paid=64 done=2 hammer=broken missing=1 stale=denied replay=denied id="+id;
+                return;
+            }
+            if (done!=106 || !PLAN.complete(level) || Territory.get(level).parcel(id).state()!=Territory.State.ACTIVE) return;
+            balances(106,128);
+            require(distance>8,"builder did not walk");
+            HomeResidenceProbe.refusals(owner,CORE,id,resident);
+            int i=0;
+            if (!resident.equals(page(review(SITE,0)).getUUID("Candidate"))) i=1;
+            var draft=review(SITE,i);
+            require(resident.equals(page(draft).getUUID("Candidate")),"wrong worker");
+            accept(offer(draft,MOVE));
+            HomeResidenceProbe.assigned(owner,CORE,id,resident,builder);
+            StandCalendar.set(level,13000);
+            stage=1;stageStart=clock;
+            return;
+        }
+        require(clock-stageStart<750,"route timeout stage "+stage);
+        if (clock%20!=0 || !HomeResidenceProbe.arrived(owner,CORE,id,resident,stage!=2)) return;
+        if (stage==3) {
+            balances(106,64);
+            require(resident.equals(page(review(SITE,0)).getUUID("Occupant")),"book resident");
+            result=(mode.equals("reload")?"RELOADED":"MOVED")+" done=106 paid=64 till=64 damage=104 id="+id
+                    +" npc="+resident+" walked="+distance;
+            return;
+        }
+        StandCalendar.set(level,stage==1?2000:13000);
+        stage++;stageStart=clock;
+    }
+
+    @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
+        if (!result.equals("RUNNING")) return;
+        try {
+            if (++clock==1) for (int x=100;x<=102;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,true);
+            run();
+            if (result.equals("RUNNING")) return;
+        } catch (Throwable failure) {
+            result="ASSERTFAIL "+failure;
+            failure.printStackTrace();
+        }
+        System.out.println(PREFIX+result);
+        if (owner!=null) {owner.containerMenu=owner.inventoryMenu;level.players().remove(owner);}
+        for (int x=100;x<=102;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,false);
+    }
+}
