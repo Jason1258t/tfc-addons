@@ -23,7 +23,7 @@
 
 Дальнейшая обработка доступна по индексу рецептов сборки. `tfc:crafting/food/barley_grain` использует неиспорченный ячмень и нож, выдаёт `tfc:food/barley_grain` с переносом пищевых данных. Солома находится в `extra_products` остатка рецепта. `kubejs:milling/barley_grain` переводит крупу в муку. У клоша найдены `tfc_ie_addon:cloche/barley` и `immersiveengineering:cloche/barley`. У первого ID есть два источника в JAR, в индексе указан `tfc_cloche-1.1.30`. Второй добавляется скриптом KubeJS. Это сведения индекса и JSON. Загруженный RecipeManager и действие этих машин в мире здесь не проверялись.
 
-В JAR сеялки `SeedDrillMenu$1.mayPlace` требует метку `astikorcartsredux:seed_drill_plantable`. TFCAstikorCarts включает в неё `#c:seeds`, а TFC в этот тег включает ячмень. Метод `TFCSeedDrillEntity.tryPlaceCrop` проверяет `BlockItem`, свободное место и возможность выживания, ставит блок и уменьшает стопку. Адаптеры Frontier `SowingLane` и `SownStrip` отдельно ограничивают проход и принятие полосы капустой. Эта проверка защищает прежние заказы. Для механизированного прохода ячменя потребуется отдельная совместимость учёта вида семян, посева и возобновления полосы после загрузки.
+В JAR сеялки `SeedDrillMenu$1.mayPlace` требует метку `astikorcartsredux:seed_drill_plantable`. TFCAstikorCarts включает в неё `#c:seeds`, а TFC в этот тег включает ячмень. Метод `TFCSeedDrillEntity.tryPlaceCrop` проверяет `BlockItem`, свободное место и возможность выживания, ставит блок и уменьшает стопку. В первом срезе `8bc6b4b2` адаптеры Frontier ещё принимали только капусту. В `b96cb54a` проход и передача на уборку поддерживают также ячмень. [Условия прохода и проверки](drill.md).
 
 ## Проверки
 
