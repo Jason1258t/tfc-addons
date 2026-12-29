@@ -316,14 +316,21 @@
       "steps": [
         {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-regrow18-test tomato","sleep 240","frontier-regrow18-test report"],
-         "expect":["FRONTIER REGROW18 PASS tomato cycles=2 seed=1 sameBE=true market=0 support=1 picked=2 broken=0"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER REGROW18 PASS tomato cycles=1 deliveries=2 finish=STOPPED stop=RETURN seed=1 sameBE=true market=0 support=1 picked=2 broken=0"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-pumpkin18": {
       "steps": [
         {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-regrow18-test pumpkin","sleep 240","frontier-regrow18-test report"],
-         "expect":["FRONTIER REGROW18 PASS pumpkin cycles=2 seed=1 sameBE=true market=0 support=0 picked=0 broken=2 food=2 foreign=kept"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER REGROW18 PASS pumpkin cycles=1 deliveries=2 finish=STOPPED stop=RETURN seed=1 sameBE=true market=0 support=0 picked=0 broken=2 food=2 foreign=kept"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-dead18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-regrow18-test dead","sleep 240","frontier-regrow18-test report"],
+         "expect":["FRONTIER REGROW18 PASS dead crop=tomato finish=DEAD deliveries=0"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-grain18": {

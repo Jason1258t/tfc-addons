@@ -48,6 +48,40 @@ public final class FarmPlanChecks {
         return c;
     }
 
+    static void weather() throws Exception {
+        var tomato = new CropOutlook.Range(2,31,20,85);
+        var tolerant = new CropOutlook.Range(0,34,15,90);
+        var spring = new CropOutlook.Sample(12,35,75);
+        var frost = new CropOutlook.Sample(-1,35,75);
+        var cold = new CropOutlook.Sample(1,35,75);
+        var dry = new CropOutlook.Sample(18,12,52);
+        long now = 9655200;
+        int idle = 4*24000;
+        var full = CropOutlook.project("томат",now,100,idle,tomato,tolerant,null,i->spring);
+        check(full.due()==now+2400000 && full.due()>10080000,"grows across calendar boundaries");
+        var late = CropOutlook.project("томат",now,100,idle,tomato,tolerant,null,i->i>=300?frost:spring);
+        check(late.risk() && !late.possible() && late.note().contains("75 сут.") && late.note().contains("холод"),
+                "first frost before maturity");
+        var early = CropOutlook.project("томат",now,45,idle,tomato,tolerant,null,i->i>=300?frost:spring);
+        check(early.due()==now+45*24000,"regrowth beats frost");
+        var pause = CropOutlook.project("томат",now,2,idle,tomato,tolerant,null,i->i==2?cold:spring);
+        check(pause.due()==now+60000,"both sides of tolerated pause");
+        var expired = CropOutlook.project("томат",now,2,12000,tomato,tolerant,null,i->i==2?cold:spring);
+        check(expired.risk() && !expired.possible(),"expiry while growth stalled");
+        var off = CropOutlook.project("томат",now,2,idle,tomato,tolerant,null,i->i==0?spring:dry);
+        var on = CropOutlook.project("томат",now,2,idle,tomato,tolerant,new CropOutlook.Water(20,70),i->i==0?spring:dry);
+        var excess = CropOutlook.project("томат",now,2,idle,tomato,tolerant,new CropOutlook.Water(20,50),i->i==0?spring:dry);
+        check(off.risk() && excess.risk() && on.possible() && on.note().contains("поливе"),"conditional irrigation only");
+        var bad = CropOutlook.project("томат",now,2,idle,tomato,tolerant,null,i->new CropOutlook.Sample(Float.NaN,35,75));
+        check(!bad.possible() && !bad.risk(),"missing data grants no seed and cannot end a live job");
+        for (int day=1;day<=120;day++) for (int delta=-1;delta<=1;delta++) {
+            int edge=day*4+delta;
+            var forecast=CropOutlook.project("томат",now,day,idle,tomato,tolerant,null,i->i==edge?frost:spring);
+            check(forecast.possible()==(delta>0),"bad hazard boundary "+day+" "+delta);
+        }
+        System.out.println("PASS local weather, 360 frost edges, first and repeat harvest, idle expiry, water and data failures");
+    }
+
     static void limits() {
         var p = plot(ID,FARMER,A);
         var book = new FieldLedger(lookup);
@@ -176,6 +210,7 @@ public final class FarmPlanChecks {
             check(a.canStop() && a.phase==Phase.GROW && a.harvests==i+1 && a.cycle==2
                     && a.completed()==i+2 && !a.matches(stale),"repeat delivery "+i);
         }
+        a.forecast="томат · до зрелости около 15 сут.";
         // Persist a stop while the drop is still a world entity. The snapshot cannot mint cargo.
         var evidence = new CompoundTag();
         evidence.putString("id","tfc:food/pumpkin");
@@ -196,7 +231,7 @@ public final class FarmPlanChecks {
         var box = chest();
         box.loadCustomOnly(root.getCompound("EstimateChest"),lookup);
         check(!book.quarantined() && a.matches(box.getPersistentData()) && a.canStop()
-                && a.harvests==20 && a.harvestDue==10080000 && a.completed()==21,"estimate after JVM restart");
+                && a.harvests==20 && a.harvestDue==10080000 && a.forecast.contains("15 сут.") && a.completed()==21,"estimate after JVM restart");
         var b = a.plan.next();
         check(b!=a && !b.canStop() && b.finish.equals("STOPPED") && b.harvestDue==12240000
                 && b.drops.getFirst().id().equals(OTHER) && b.cargo.isEmpty(),"stopped pickup survives");
@@ -325,7 +360,7 @@ public final class FarmPlanChecks {
         net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
         Bootstrap.bootStrap();
         lookup = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
-        if ("farmPlanSave".equals(args[0])) { limits(); save(Path.of(args[1])); }
+        if ("farmPlanSave".equals(args[0])) { weather(); limits(); save(Path.of(args[1])); }
         else reload(Path.of(args[1]));
     }
 }
