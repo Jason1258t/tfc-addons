@@ -262,6 +262,13 @@
          "expect":["FRONTIER BUILD18 RESUME PASS paid=128 shipped=1+1 replay=blocked pipes=2 valve=1 till=1 hoe=1"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-surplus18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-surplus18-test start","sleep 180","frontier-surplus18-test report"],
+         "expect":["FRONTIER SURPLUS18 PASS changed=blocked replay=blocked crops=1 seeds=1 reserve=2 price=3"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,

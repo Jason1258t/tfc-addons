@@ -149,6 +149,22 @@ final class KitchenPurchase extends SettlementData {
         return new CourierAccess(binding,mob,till,null);
     }
 
+    // Already returned meals have first claim on the actual till, even while a replacement is possible.
+    static boolean covered(long coins,long purchase,long claims) {
+        return purchase>0 && claims>=0 && coins>=purchase && coins-purchase>=claims;
+    }
+
+    private static void budget(Context c,Counter point,Quote quote,ChestBlockEntity till) {
+        long claims=MealClaims.town(c.actor(),point.town()).stream()
+                .filter(claim->claim.store().equals(point.store())).mapToLong(MealClaims.Claim::amount).sum();
+        if (claims==0) return;
+        long coins=FarmInventory.copy(till,till.getContainerSize(),stack->{
+            int d=Restaurant.denomination(stack);
+            return d>=0 && PayrollPlan.VALUES[d]==1 ? d : -1;
+        }).balance(0);
+        require(covered(coins,quote.total(),claims),"На возвраты нужны ещё "+claims+" spur. Пополните кассу");
+    }
+
     static UUID select(Context c,Counter point,Quote quote) {
         var b=get(c.level());
         b.mutable();
@@ -161,6 +177,7 @@ final class KitchenPurchase extends SettlementData {
         require(shift(c.level()),"Закажите закупку в рабочую смену");
         require(farm(c,quote) && quote.equals(KitchenTrade.quote(c.level(),point,quote.farmer(),quote.count())),CHANGED);
         KitchenTrade.funds(a.store(),quote);
+        budget(c,point,quote,a.store());
         String problem="Наймите муниципального кладовщика";
         for (var r:c.town().residents().stream().sorted(Comparator.comparing(SettlementRoster.Resident::npc)).toList()) {
             var v=c.town().vacancy(r.vacancy());
@@ -380,6 +397,13 @@ final class KitchenPurchase extends SettlementData {
         }
         require(access.mob().onGround() && access.mob().distanceToSqr(Vec3.atCenterOf(target))<=2.25
                 && SettlementService.checkEvidence(l,c.town(),false),"Проверьте подход и оплату кладовщика");
+        if (w.reserved() && !w.funded()) {
+            try {budget(c,p,w.quote(),till);}
+            catch (IllegalArgumentException | IllegalStateException unavailable) {
+                release(c,r,till,"Проверьте возвраты из кассы");
+                return;
+            }
+        }
         // Wallet operations recheck the farm journal before any transfer.
         begin(r,till);
         if (buying) {

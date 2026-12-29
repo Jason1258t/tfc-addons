@@ -313,6 +313,10 @@ public final class BookChecks {
                             && person.equals(hire.npc())),"unsigned or wrong employee");
                 }
             System.out.println("PASS advance signature, hire, recipient, time and amount bounds");
+            for (long coins=0;coins<=36;coins++) for (long price=3;price<=18;price+=3)
+                for (long claims=0;claims<=24;claims+=6)
+                    check(KitchenPurchase.covered(coins,price,claims)==(coins>=price+claims),"refund priority");
+            check(!KitchenPurchase.covered(Long.MAX_VALUE,Long.MAX_VALUE,1),"overflow");
             System.out.println("PASS land book "+LandBook.Action.values().length+" actions and "+cells.length+" cells");
         } finally { buf.release(); }
         oldWorld(Path.of(args[0]));
