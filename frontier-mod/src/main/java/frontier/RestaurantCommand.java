@@ -68,8 +68,11 @@ public final class RestaurantCommand {
                 }
                 case "needs" -> {
                     var n=Restaurant.needs(actor,meal);
-                    yield Component.literal("Для следующей варки на двоих не хватает моркови × "+n.carrots()+", капусты × "+n.cabbage()
-                            +", дубовых поленьев × "+n.logs()+", мисок × "+n.bowls()+". Проверьте воду в котелке.");
+                    var local=KitchenJob.completed(actor.serverLevel(),meal).local();
+                    yield Component.literal("Для двух порций с холодного очага в сундуке не хватает моркови × "+n.carrots()
+                            +", капусты × "+n.cabbage()+", мисок × "+n.bowls()+", дубовых поленьев × "+n.logs()+". "
+                            +(local?"Повар учтёт огонь и дольёт воду из деревянного ведра в сундуке кухни."
+                            :"Заполните котелок ведром пресной воды."));
                 }
                 case "wallet" -> Component.literal(wallet(MunicipalLunch.wallet(actor,UuidArgument.getUuid(c,"worker"))));
                 case "restock" -> {
