@@ -16,14 +16,14 @@ public record HomeRequest(int menu,View view,BlockPos a,BlockPos b,int facing,in
                           Action action,long signature) implements CustomPacketPayload {
     // Append only. SITE is the original solid-window plan.
     public enum View {
-        SITE, STAFF, PANES, ROAD, PANE_ROAD;
+        SITE, STAFF, PANES, ROAD, PANE_ROAD, WITHDRAW;
         public boolean panes() {return this==PANES || this==PANE_ROAD;}
         public boolean road() {return this==ROAD || this==PANE_ROAD;}
         public static View project(boolean panes,boolean road) {
             return road?(panes?PANE_ROAD:ROAD):(panes?PANES:SITE);
         }
     }
-    public enum Action { REVIEW, BOOK, CANCEL, SIGN, MOVE, TREASURY, BED, OPEN, INVITE, HIRE, ADVANCE, PAUSE, RESUME, REASSIGN, RECALL, RESTORE, WRITE_OFF }
+    public enum Action { REVIEW, BOOK, CANCEL, SIGN, MOVE, TREASURY, BED, OPEN, INVITE, HIRE, ADVANCE, PAUSE, RESUME, REASSIGN, RECALL, RESTORE, WRITE_OFF, CLOSE_JOB }
 
     public HomeRequest with(Action next,long token) {
         return new HomeRequest(menu,view,a,b,facing,wood,index,next,token);

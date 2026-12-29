@@ -62,6 +62,9 @@ public final class HomeBook {
                     freeBeds(c,out);
                     var terms=HomeStaff.review(c,q,out);
                     if (terms!=null) offer=new Offer(town,q,token,expires,terms.action(),terms,null,null,null,null,null);
+                } else if (q.view()==HomeRequest.View.WITHDRAW) {
+                    var job=HomeStaff.withdrawal(c,q,out);
+                    offer=new Offer(town,q,token,expires,CLOSE_JOB,null,null,null,null,null,job);
                 } else offer=site(c,q,out,token,expires);
                 if (offer!=null) {
                     out.putLong("Signature",token);
@@ -89,6 +92,11 @@ public final class HomeBook {
         if (old.id()!=null)
             require(old.plan().equals(land.homes(c.town().id(),c.actor().getUUID()).get(old.id())),CHANGED);
         switch (q.action()) {
+            case CLOSE_JOB -> {
+                require(q.view()==HomeRequest.View.WITHDRAW && old.job()!=null
+                        && old.job().equals(HomeStaff.withdrawal(c,q,new CompoundTag())),CHANGED);
+                SettlementService.closeVacancy(c,old.job().id());
+            }
             case BOOK -> HomePlan.reserve(c.actor(),core,old.plan());
             case CANCEL -> {
                 require(land.homeOrder(old.id())==null,CHANGED);

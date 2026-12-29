@@ -94,11 +94,35 @@ final class HomeStaff {
                 "Место приезда на чужом участке · "+at.toShortString());
     }
 
+    static SettlementRoster.Vacancy unfilled(SettlementRoster roster,SettlementRoster.Town town,BlockPos a) {
+        return town.vacancies().stream().filter(v->v.work()==a.asLong() && "minecraft:chest".equals(v.workBlock())
+                && ("builder".equals(v.role()) || "artisan".equals(v.role())) && roster.inhabitant(town,v.id())==null)
+                .findFirst().orElse(null);
+    }
+
+    /** Closing an empty job releases the reservation only. No NPC, money, storage or land changes. */
+    static SettlementRoster.Vacancy withdrawal(Context c,HomeRequest q,CompoundTag out) {
+        accessible(c,q.a());
+        var job=unfilled(c.roster(),c.town(),q.a());
+        require(q.index()==0 && job!=null,"Вакансия уже занята или закрыта");
+        var head=BlockPos.of(job.bed());
+        accessible(c,head);
+        require(!CourierJob.book(c.level()).occupied(q.a()),"Сначала завершите доставку или верните груз");
+        if ("builder".equals(job.role()))
+            HomeBuild.checkVacancyRelease(Territory.get(c.level()),c.town().id(),job.id());
+        out.putString("Role",job.role());
+        out.putLong("JobBed",job.bed());
+        out.putString("Status",SettlementRoles.get().labels().get(job.role())+" · освободится койка "+head.toShortString());
+        return job;
+    }
+
     static Terms review(Context c,HomeRequest q,CompoundTag out) {
         var t=c.town();
         var l=c.level();
         var a=q.a();
         accessible(c,a);
+        // An unavailable bed or insufficient funds can block an invitation without blocking withdrawal.
+        if (unfilled(c.roster(),t,a)!=null) out.putBoolean("Vacant",true);
         int wage=SettlementRoles.get().dailyWageSpur;
         var treasury=t.treasury();
         var till=treasury==null?null:BlockPos.of(treasury);
