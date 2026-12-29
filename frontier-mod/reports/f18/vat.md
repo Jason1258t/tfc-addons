@@ -45,3 +45,8 @@
 | Тот же мир после перезапуска | `frontier-vat18-test resume`, `sleep 10`, `frontier-vat18-test report` | `FRONTIER VAT18 PASS restored=4 repaired=true buckets=13 identity=changed` |
 
 Для подтверждения обоих рецептов через загруженный `RecipeManager` нужен также журнал `FRONTIER VAT18 recipes=2 sheet=tfc_ie_addon:metal/sheet/aluminum`. При отсутствии расширения проба отдельно сообщает `recipes=UNVERIFIED missing=tfc_ie_addon`. Маркеры задают условия проверки. Стенд и маршрут животновода запускает координатор.
+
+
+## Результат a8feb568
+
+Принята [цепочка](../wave18/stand.txt) `20261229-144126-4cb1` → `20261229-144142-12ec`. В первом latest.log прошёл маркер `FRONTIER VAT18 recipes=2 sheet=tfc_ie_addon:metal/sheet/aluminum`. Оба ответа RCON, JAR, родитель и сохранённые миры сверены. Это проверка оборудования с FakePlayer. Автоматический маршрут животновода `20261229-144153-ed69` остановился на WAITING до первой дойки.
