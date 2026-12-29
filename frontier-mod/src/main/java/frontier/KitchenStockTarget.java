@@ -8,6 +8,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
@@ -48,6 +49,13 @@ final class KitchenStockTarget {
         return KitchenTfc.is(item,id) && KitchenTfc.fresh(item);
     }
 
+    private static int packed(FarmInventory image,String id) {
+        // A small TFC vessel has four slots. Never spin or inflate the count on a broken extraction hook.
+        for (int count=0;count<=4*Item.ABSOLUTE_MAX_STACK_SIZE;count++)
+            if (KitchenVessel.take(image,1,id,KitchenStockTarget::fresh).isEmpty()) return count;
+        throw new IllegalStateException("Сверьте содержимое малого сосуда");
+    }
+
     /** Caller authorizes the named kitchen. Only a stream-detached pantry is ever opened or sampled. */
     static Stock inspect(ServerLevel level,ChestBlockEntity till) {
         require(level.getServer().isSameThread() && till.getLevel()==level && !till.isRemoved()
@@ -67,8 +75,8 @@ final class KitchenStockTarget {
                 if (carrot) carrots+=stack.getCount(); else cabbages+=stack.getCount();
             } else if (stack.getCount()==1) {
                 // Extraction itself can change age. Count only servings that remain usable after it.
-                while (!KitchenVessel.take(image,1,CARROT,KitchenStockTarget::fresh).isEmpty()) carrots++;
-                while (!KitchenVessel.take(image,1,CABBAGE,KitchenStockTarget::fresh).isEmpty()) cabbages++;
+                carrots+=packed(image,CARROT);
+                cabbages+=packed(image,CABBAGE);
             }
         }
         return new Stock(carrots,cabbages,spaces);
