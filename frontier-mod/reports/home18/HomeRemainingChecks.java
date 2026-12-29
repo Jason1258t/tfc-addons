@@ -44,6 +44,10 @@ final class HomeRemainingChecks {
     }
 
     private void bill(HomeBuild.Order r,Phase phase,boolean absent,int stock,int transit,int bedTransit) {
+        bill(r,phase,absent,stock,transit,bedTransit,false);
+    }
+
+    private void bill(HomeBuild.Order r,Phase phase,boolean absent,int stock,int transit,int bedTransit,boolean writtenOff) {
         var before=r.save();
         var bill=new ListTag();
         var panes=new CompoundTag();
@@ -52,7 +56,7 @@ final class HomeRemainingChecks {
         var bed=new CompoundTag();
         bed.putString("Item",BED);
         bill.add(bed);
-        HomeDelivery.remaining(r,plan,box,phase,bill,absent);
+        HomeDelivery.remaining(r,plan,box,phase,bill,absent,writtenOff);
         check(panes.getInt("Remaining")==4 && panes.getInt("Stock")==stock && panes.getInt("Transit")==transit
                 && panes.getInt("Missing")==4-stock-transit,"panes "+phase+" "+panes);
         check(bed.getInt("Remaining")==1 && bed.getInt("Transit")==bedTransit && bed.getInt("Missing")==1-bedTransit,
@@ -76,6 +80,17 @@ final class HomeRemainingChecks {
         var prefix=order(trip(0,PANE,1),trip(1,PANE,2),trip(2,PANE,1),trip(3,BED,1));
         bill(prefix,null,false,2,1,1);
         bill(prefix,Phase.CARRYING,false,2,1,1);
+        var split=order(trip(0,PANE,2),trip(1,BED,1),trip(2,PANE,2));
+        for (int stock=0;stock<=4;stock++) {
+            box.setItem(2,new ItemStack(Items.GLASS_PANE,stock));
+            bill(split,Phase.CANCELLED,false,stock,0,1); // ordinary recall remains manual
+            bill(split,Phase.CANCELLED,false,stock,stock<=2?2:0,1,true);
+            bill(split,Phase.CANCELLED,true,stock,0,0,true);
+            check(split.supply.uncoveredAfter(0,4-stock)==(stock<=2?2-stock:4-stock),"manual split "+stock);
+        }
+        check(prefix.supply.uncoveredAfter(0,2)==0 && prefix.supply.uncoveredAfter(0,1)==1,
+                "cannot skip an oversized signed trip after a loss");
+        box.setItem(2,new ItemStack(Items.GLASS_PANE,2));
         var lostBed=order(trip(0,BED,1),trip(1,PANE,3),trip(2,PANE,1));
         bill(lostBed,Phase.CANCELLED,false,2,0,0);
         box.clearContent();
@@ -118,7 +133,7 @@ final class HomeRemainingChecks {
         var checks=new HomeRemainingChecks();
         checks.split();
         checks.succession();
-        System.out.println("PASS indivisible [3,1] and [1,2,1], lost load, separate bed, paid receiver on original job");
+        System.out.println("PASS indivisible [3,1] and [1,2,1], [2,2] write-off vs recall, separate bed, paid receiver on original job");
     }
 
     public static void main(String[] args) {

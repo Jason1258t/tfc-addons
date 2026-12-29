@@ -402,6 +402,54 @@ public final class HomeBuildChecks {
         System.out.println("PASS "+receipt.supply.material()+" "+offer.phase()+" loss persisted, 2/0/0, manual +4, no replay");
     }
 
+    static void splitLoss() {
+        var glass=Items.GLASS_PANE;
+        var first=new HomeSupply.Trip(WORKER,VACANCY,WORK,SEAL,3,"minecraft:glass_pane",2,2);
+        var second=new HomeSupply.Trip(WORKER,VACANCY,WORK,SEAL,4,first.item(),2,2);
+        var supply=new HomeSupply(List.of(first,second));
+        var order=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(ORDER,BUILDER,JOB,101),supply,106);
+        var bin=chest(WORK);
+        bin.data().putUUID(WarehouseSupply.KEY,SEAL);
+        bin.items().setItem(3,new ItemStack(glass,2));
+        bin.items().setItem(4,new ItemStack(glass,2));
+        var original=chest(DEST);
+        order.stamp((ChestBlockEntity)original.items());
+        var lost=supply.order(ORDER,0);
+        var ledger=new CourierJob(lookup);
+        ledger.reserve(lost,B,2,bin,original,null,null,first.manifest(ORDER,BUILDER,JOB));
+        ledger.visit(ledger.owned(OWNER,lost),bin,original,WORK);
+        var fresh=chest(DEST);
+        var box=(ChestBlockEntity)fresh.items();
+        fresh.data().putUUID(HomeRepair.KEY,ORDER);
+        var signature=HomeRepair.loss(order,ledger,box,(ChestBlockEntity)bin.items());
+        HomeRepair.writeOff(order,ledger,signature,signature);
+        var saved=CourierJob.load(ledger.save(new CompoundTag(),lookup),lookup);
+        var receipt=HomeDelivery.shipment(order,saved);
+        var restore=HomeRepair.inspect(order,box,saved.occupied(DEST),receipt.phase());
+        HomeRepair.restore(order,restore,restore);
+        var bill=new net.minecraft.nbt.ListTag();
+        var row=new CompoundTag();
+        row.putString("Item",first.item());
+        bill.add(row);
+        var plan=new HomePlan(CORE,Direction.NORTH,"oak",true);
+        HomeDelivery.remaining(order,plan,box,receipt.phase(),bill,false,receipt.homeLoss());
+        check(row.getInt("Missing")==2 && row.getInt("Transit")==2 && bin.items().countItem(glass)==2,
+                "loss cancelled the other slot");
+        box.setItem(2,new ItemStack(glass,2));
+        check(supply.uncoveredAfter(0,4-box.countItem(glass))==0,"manual replacement");
+        order.shipped++;
+        order.stamp(box);
+        var next=supply.order(ORDER,1);
+        saved.reserve(next,B,2,bin,fresh,null,null,second.manifest(ORDER,BUILDER,JOB));
+        var active=HomeDelivery.current(order,box,saved);
+        saved.visit(active,bin,fresh,WORK);
+        for (int i=0;i<3;i++) saved.visit(active,bin,fresh,DEST);
+        check(active.phase()==CourierJob.Phase.DONE && saved.owned(OWNER,lost).homeLoss()
+                && bin.items().isEmpty() && box.countItem(glass)==4 && fresh.matches(next,"Delivered"),
+                "second slot not delivered exactly once");
+        System.out.println("PASS two slots after reload: first 2 written off, manual +2, second 2 delivered once");
+    }
+
     static void freight(boolean panes) {
         var glass=panes?Items.GLASS_PANE:Items.GLASS;
         var wrong=panes?Items.GLASS:Items.GLASS_PANE;
@@ -518,6 +566,7 @@ public final class HomeBuildChecks {
         secondHome();
         progressBill();
         HomeRemainingChecks.run();
+        splitLoss();
         freight(false);
         freight(true);
     }
