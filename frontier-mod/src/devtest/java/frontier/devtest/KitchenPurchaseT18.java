@@ -48,10 +48,11 @@ public final class KitchenPurchaseT18 {
     private static int pausedUntil,settled;
 
     private static boolean auto() {return mode.startsWith("auto");}
+    private static boolean paired() {return mode.startsWith("pair");}
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-kitchen-purchase18-test").requires(src->src.hasPermission(4));
-        for (String action:new String[]{"start","fund","resume","expire","auto","auto-resume"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"start","fund","resume","expire","auto","auto-resume","pair","pair-resume"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=action;
             result="RUNNING";
@@ -61,7 +62,8 @@ public final class KitchenPurchaseT18 {
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
             c.getSource().sendSuccess(()->Component.literal(LOG+result+" ticks="+ticks),false);
             return result!=null && (result.startsWith("FUNDED") || result.contains("PASS reserved=")
-                    || result.startsWith("AUTO FUNDED") || result.startsWith("AUTO PASS"))?1:0;
+                    || result.startsWith("AUTO FUNDED") || result.startsWith("AUTO PASS")
+                    || result.startsWith("PAIR SAVED") || result.startsWith("PAIR PASS"))?1:0;
         })));
     }
 
@@ -100,7 +102,7 @@ public final class KitchenPurchaseT18 {
         owner.containerMenu=new FactoriaCoreMenu(MENU,owner.getInventory(),CORE);
         MunicipalAdvance.issue(context(),cook,64);
         MunicipalAdvance.issue(context(),worker,64);
-        chest(STORE).setItem(20,item(SPUR).copyWithCount(12));
+        chest(STORE).setItem(20,item(SPUR).copyWithCount(paired()?18:12));
         var vegetables=item(FOOD).copyWithCount(4);
         var setDate=Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
                 .getMethod("setCreationDate",ItemStack.class,long.class);
@@ -281,6 +283,159 @@ public final class KitchenPurchaseT18 {
                 +" pause=210 watch=210 carrots=4+2 order="+order+" date="+date;
     }
 
+    // One cook, one farmer with two concurrent lots. The later (fresher) carrot lot should
+    // be picked first, even though its cabbage neighbour was stocked first.
+    private static final class Pair {
+        static final String CARROT="tfc:food/carrot";
+        static UUID carrots,firstOrder;
+
+        private static long created(ItemStack stack) {
+            var n=(CompoundTag)stack.copyWithCount(1).save(level.registryAccess());
+            var food=n.getCompound("components").getCompound("tfc:food");
+            require(food.contains("creation_date",Tag.TAG_LONG),"missing food date "+n);
+            return food.getLong("creation_date");
+        }
+
+        private static void offer(FarmMarket.View view,UUID id,String product,long start,int left,int held,int paid) {
+            require(id.equals(view.lot()) && view.stock().is(item(product).getItem())
+                    && created(view.stock())==start && view.stock().getCount()==left
+                    && view.free()==left-held && view.reserved()==held
+                    && view.revenue()==paid && view.balance()==paid,"wrong lot "+view);
+        }
+
+        private static void balances(int paid,int reserved,boolean funded,int trips) throws Exception {
+            var lots=FarmMarket.views(level,farmer);
+            require(lots.size()==2 && !lot.equals(carrots),"expected two lots "+lots);
+            offer(lots.getFirst(),lot,FOOD,date,paid==9?3:4,reserved==3?1:0,paid);
+            offer(lots.getLast(),carrots,CARROT,date+600,paid>=6?3:5,reserved==6?2:0,paid);
+            int roots=trips>=1?2:0,heads=trips==2?1:0;
+            var pantry=chest(STORE);
+            var view=target();
+            require(view.getInt("Batches")==1 && view.getInt("Limit")==18 && !view.getBoolean("Paused")
+                    && view.getLong("Spent")==paid && view.getLong("Reserved")==reserved
+                    && view.getInt("Carrots")==roots && view.getInt("Cabbages")==heads
+                    && pantry.countItem(item(CARROT).getItem())==roots && food()==heads
+                    && till()==18-paid-(funded?reserved:0) && chest(FARM).isEmpty()
+                    && chest(WORK).isEmpty() && SettlementService.balance(context())==64,
+                    "pair balance "+view+" till="+till());
+            for (int i=0;i<pantry.getContainerSize();i++) {
+                var s=pantry.getItem(i);
+                if (s.is(item(CARROT).getItem())) require(created(s)==date+600,"changed carrot date");
+                if (s.is(item(FOOD).getItem())) require(created(s)==date,"changed cabbage date");
+            }
+            System.out.println(LOG+"pair trips="+trips+" paid="+paid+" reserved="+reserved
+                    +" funded="+funded+" till="+till()+" status="+view.getString("Status"));
+        }
+
+        private static void listing(int roots,int heads) throws Exception {
+            var page=list();
+            var offers=page.getList("Offers",Tag.TAG_COMPOUND);
+            require(!page.hasUUID("Order") && offers.size()==2,"pair listing "+page);
+            boolean seen=false;
+            for (int i=0;i<2;i++) {
+                var row=offers.getCompound(i);
+                boolean carrot=row.getUUID("Lot").equals(carrots);
+                require((i==0 || seen!=carrot) && row.getUUID("Farmer").equals(farmer)
+                        && row.getLong("Work")==FARM.asLong() && row.getUUID("Lot").equals(carrot?carrots:lot)
+                        && row.getString("Item").equals(carrot?CARROT:FOOD) && row.getLong("Unit")==3
+                        && row.getLong("Date")==date+(carrot?600:0) && row.getInt("Available")==(carrot?roots:heads),
+                        "pair offer "+row);
+                seen=carrot;
+            }
+        }
+
+        private static void stockSecond() throws Exception {
+            if (!chest(FARM).getItem(0).isEmpty()) {
+                require(ticks<900,"counter did not take "+chest(FARM).getItem(0));
+                return;
+            }
+            var lots=FarmMarket.views(level,farmer);
+            if (lot==null) {
+                require(lots.size()==1,"missing first lot "+lots);
+                lot=lots.getFirst().lot();
+                offer(lots.getFirst(),lot,FOOD,date,4,0,0);
+                var second=item(CARROT).copyWithCount(5);
+                Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
+                        .getMethod("setCreationDate",ItemStack.class,long.class).invoke(null,second,date+600);
+                require(created(second)==date+600,"carrot fixture");
+                chest(FARM).setItem(0,second);
+                return;
+            }
+            require(lots.size()==2,"first lot replaced "+lots);
+            carrots=lots.getLast().lot();
+            listing(5,4);
+            var view=target();
+            require(view.getInt("Batches")==0 && view.getInt("Carrots")==0 && view.getInt("Cabbages")==0,
+                    "not an empty kitchen "+view);
+            signature=view.getLong("Signature");
+            page(FARM_TARGET_SET,LandBook.NONE,signature,LandBook.targetChoice(1,18),true);
+            page(FARM_TARGET_SET,LandBook.NONE,signature,LandBook.targetChoice(1,18),false);
+            balances(0,0,false,0);
+        }
+
+        static void resume(CompoundTag t) throws Exception {
+            carrots=t.getUUID("Carrots");
+            firstOrder=order;
+            order=null;
+            stocked=true;
+            level.players().add(owner);
+            require(firstOrder.equals(stamp().getUUID("Order")) && stamp().getBoolean("Delivered")
+                    && !CourierJob.pending(level,worker),"lost first delivery");
+            page(FARM_TARGET_SET,LandBook.NONE,signature,LandBook.targetChoice(1,18),false);
+            balances(6,0,false,1);
+        }
+
+        static void step() throws Exception {
+            if (carrots==null) {stockSecond();return;}
+            var r=stamp();
+            if (settled!=0) {
+                require(order.equals(r.getUUID("Order")) && r.getBoolean("Delivered")
+                        && !CourierJob.pending(level,worker),"extra purchase "+r);
+                if (ticks-settled<210) return;
+                balances(9,0,false,2);
+                listing(3,3);
+                result="PAIR PASS lots=2 trips=2 carrots=2 cabbages=1 paid=9 extra=0 left=3+3 till=9"
+                        +" dates="+(date+600)+","+date+" orders="+firstOrder+","+order;
+                return;
+            }
+            boolean first=firstOrder==null;
+            int prior=first?0:6,cost=first?6:3,trips=first?0:1;
+            if (order==null) {
+                if (!r.hasUUID("Order") || r.getUUID("Order").equals(firstOrder)) return;
+                order=r.getUUID("Order");
+                var q=r.getCompound("Quote");
+                require(r.getInt("Target")==1 && r.getBoolean("Reserved") && CourierJob.pending(level,worker)
+                        && q.getUUID("Farmer").equals(farmer) && q.getUUID("Lot").equals(first?carrots:lot)
+                        && q.getString("Item").equals(first?CARROT:FOOD) && q.getLong("Date")==date+(first?600:0)
+                        && q.getLong("Unit")==3 && q.getInt("Count")==cost/3,"wrong automatic trip "+r);
+                reset();
+                if (!r.getBoolean("Funded")) balances(prior,cost,false,trips);
+            }
+            require(order.equals(r.getUUID("Order")) && worker.equals(r.getUUID("Worker"))
+                    && !r.getBoolean("Changing") && !r.getBoolean("Cancelled"),"trip changed "+r);
+            walk();
+            if (!withCoins) {
+                if (!r.getBoolean("Funded")) return;
+                arrived(STORE,first?5:0);
+                balances(prior,cost,true,trips);
+                withCoins=true;
+                reset();
+            } else if (!bought) {
+                if (!r.getBoolean("Bought")) return;
+                arrived(FARM,8);
+                balances(prior+cost,0,false,trips);
+                bought=true;
+                reset();
+            } else if (r.getBoolean("Delivered")) {
+                arrived(STORE,8);
+                require(!CourierJob.pending(level,worker),"keeper still on duty");
+                balances(prior+cost,0,false,trips+1);
+                if (first) checkpoint();
+                else settled=ticks;
+            }
+        }
+    }
+
     private static void reset() {
         lastPos=level.getEntity(worker).position();
         distance=0;
@@ -313,6 +468,7 @@ public final class KitchenPurchaseT18 {
         t.putUUID("Lot",lot);
         t.putLong("Signature",signature);
         t.putLong("Date",date);
+        if (paired()) t.putUUID("Carrots",Pair.carrots);
         if (auto()) {
             t.putUUID("PausedOrder",pausedOrder);
             t.put("Loose",loose);
@@ -320,7 +476,8 @@ public final class KitchenPurchaseT18 {
         }
         chest(TARGET).getPersistentData().put(WITNESS,t);
         chest(TARGET).setChanged();
-        result=auto()?"AUTO FUNDED reserved=2 inTransit=6 limit=6 pause=210 order="+order
+        result=paired()?"PAIR SAVED lots=2 trips=1 carrots=2 paid=6 order="+order
+                :auto()?"AUTO FUNDED reserved=2 inTransit=6 limit=6 pause=210 order="+order
                 :"FUNDED reserved=2 inTransit=6 order="+order;
     }
 
@@ -337,6 +494,8 @@ public final class KitchenPurchaseT18 {
         lot=t.getUUID("Lot");
         signature=t.getLong("Signature");
         date=t.getLong("Date");
+        require(t.hasUUID("Carrots")==paired(),"wrong pair save");
+        if (paired()) {Pair.resume(t);return;}
         check(2,0,0,6);
         require(stamp().getUUID("Order").equals(order) && stamp().getBoolean("Funded"),"lost purse");
         level.players().add(owner);
@@ -536,13 +695,14 @@ public final class KitchenPurchaseT18 {
             }
             if (ticks<90) return;
             if (ticks==90) {
-                if (mode.equals("resume") || mode.equals("expire") || mode.equals("auto-resume")) resume(); else setup();
+                if (mode.equals("resume") || mode.equals("expire") || mode.endsWith("-resume")) resume(); else setup();
             }
-            if (ticks<130 && order==null) return;
+            if (ticks<130 && !stocked) return;
             require(ticks<800 || context().town().independent(farmer)!=null,"farmer settlement timed out");
             if (context().town().independent(farmer)==null) return;
             if (ticks>=5200) throw new AssertionError("timeout "+lastPos+" "+list());
             if (!stocked) stock();
+            else if (paired()) Pair.step();
             else if (order==null) {
                 if (FarmMarket.view(level,farmer)==null) {
                     require(ticks<800,"farmer did not offer surplus");
