@@ -31,6 +31,7 @@ final class MailCourier {
                 && FreeFarmCounter.unclaimed(l,core,start,end),"Проверьте факторию, доступ и расчёты");
         for (var r:town.residents()) {
             var id=r.npc();
+            if (t.seal!=null && id.equals(t.seal.lost())) continue;
             if (t.worker==null?CourierJob.pending(l,id):!t.worker.equals(id) || !r.vacancy().equals(t.job)) continue;
             var v=town.vacancy(r.vacancy());
             if (v==null || !"warehouse_keeper".equals(v.role()) || !town.municipal(id,v.id()) || r.missingSince()!=-1
@@ -108,6 +109,7 @@ final class MailCourier {
     }
 
     static void advance(ServerLevel l,MailRoutes book,Trip t) {
+        if (!MailRescue.ready(l,book,t)) return;
         var dest=book.boxes.get(t.to);
         var src=book.boxes.get(t.from);
         var start=t.source(book);
@@ -132,6 +134,11 @@ final class MailCourier {
         }
         if (!shift(l)) { t.walk.stop(); t.status="Ждём смены"; return; }
         var a=carrier(l,town,t,start,dest.pos);
+        if (t.seal!=null) MailRescue.guard(l,book,t,a.mob());
+        if (t.phase==Phase.RESCUE) {
+            MailRescue.recover(l,book,t,a);
+            return;
+        }
         if (t.worker==null) {
             t.worker=a.binding().worker(); t.job=a.binding().job();
             book.changed();
@@ -190,8 +197,11 @@ final class MailCourier {
         if (t.attempts>=90) book.cancel(t);
     }
 
-    private static void fence(ServerLevel l,Trip t,String kind) {
-        var folder=Restaurant.journal(l);
+    static void fence(ServerLevel l,Trip t,String kind) {
+        fence(Restaurant.journal(l),t,kind);
+    }
+
+    static void fence(java.nio.file.Path folder,Trip t,String kind) {
         var q=t.ticket;
         RestaurantCounter.verify(folder.resolve(q.order()+"-0.dispatch"),q.buyer()+" "+q.receipt());
         RestaurantCounter.verify(folder.resolve(q.order()+"-0.sale"),null);

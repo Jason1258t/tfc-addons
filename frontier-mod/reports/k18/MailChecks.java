@@ -166,7 +166,7 @@ public final class MailChecks {
         reject(()->done.checkDestination(done.boxes.get(t.to),store));
         System.out.println("PASS Mail reload routes=25 wrongRecipient=blocked purse=56 full=blocked replay=blocked checks="+checks);
     }
-    public static void main(String[] args) throws Exception {
+    static void bootstrap() {
         SharedConstants.tryDetectVersion();
         net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
         Bootstrap.bootStrap();
@@ -176,6 +176,9 @@ public final class MailChecks {
         spur=register("numismatics:spur"); bevel=register("numismatics:bevel"); cog=register("numismatics:cog");
         registry.freeze();
         lookup=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    }
+    public static void main(String[] args) throws Exception {
+        bootstrap();
         if (args[0].equals("seed")) seedMail(Path.of(args[1]));
         else resumeMail(Path.of(args[1]));
     }

@@ -23,6 +23,8 @@ public final class PostRoute extends Goal {
     private final CourierAccess.Binding courier;
     private final Deque<BlockPos> steps = new ArrayDeque<>();
     private BlockPos target;
+    private java.util.function.Predicate<BlockPos> guard;
+    void guard(java.util.function.Predicate<BlockPos> check) { guard=check; }
     private State state = State.DONE;
     private int dwell, remaining, still, plans;
     private long deadline;
@@ -47,6 +49,11 @@ public final class PostRoute extends Goal {
     static boolean reaches(ServerLevel level,Mob mob,BlockPos center,BlockPos destination) {
         var probe=new PostRoute(level,mob,center);
         return probe.request(destination,60) && probe.plan();
+    }
+
+    static List<BlockPos> preview(ServerLevel level,Mob mob,BlockPos centre,BlockPos destination) {
+        var probe=new PostRoute(level,mob,centre);
+        return probe.request(destination,60) && probe.plan()?probe.path():List.of();
     }
 
     static int distance(ServerLevel level,Mob mob,BlockPos centre,BlockPos destination) {
@@ -126,10 +133,11 @@ public final class PostRoute extends Goal {
 
     @Override public void tick() {
         if (!canUse()) return;
+        if (guard!=null && !guard.test(mob.blockPosition())) { stop(); return; }
         if (!within(book) || !within(mob.blockPosition()) || mob.isPassenger()) { stop(); return; }
         if (!mob.onGround() || Math.abs(mob.getY()-target.getY()) > .01) {
             if (++still > 20) stop();
-            else if (courier != null && plans == 0 && state == State.WALKING && mob.onGround()) {
+            else if (guard==null && courier != null && plans == 0 && state == State.WALKING && mob.onGround()) {
                 var exit = CourierBedExit.step(level, mob, courier, this::clear);
                 if (exit != null) {
                     mob.getNavigation().stop();
@@ -149,12 +157,13 @@ public final class PostRoute extends Goal {
         state = State.WALKING;
         if (steps.isEmpty() || ++still > 36 || !clear(steps.getFirst())
                 || !level.noCollision(mob, mob.getBoundingBox().minmax(box(steps.getFirst())))) {
-            if (!plan()) { stop(); return; }
+            if (!plan() || guard!=null && !MailRescue.clearPath(path(),guard)) { stop(); return; }
         }
         while (steps.size() > 1 && mob.distanceToSqr(Vec3.atBottomCenterOf(steps.getFirst())) < .025) {
             steps.removeFirst();
             still = 0;
         }
+        if (guard!=null && !guard.test(steps.getFirst())) { stop(); return; }
         var point = Vec3.atBottomCenterOf(steps.getFirst());
         double distance = point.distanceTo(mob.position());
         // Slow for turns, especially the 13/16-wide door opening.

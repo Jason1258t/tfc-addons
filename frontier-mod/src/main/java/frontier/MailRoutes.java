@@ -71,7 +71,7 @@ public final class MailRoutes extends SettlementData {
                 || plot.kind()==Territory.Kind.STORAGE);
     }
 
-    enum Phase { WAIT, OUT, BACK, HELD }
+    enum Phase { WAIT, OUT, BACK, HELD, RESCUE }
 
     static final class Trip {
         final UUID id,from,to;
@@ -85,6 +85,9 @@ public final class MailRoutes extends SettlementData {
         BlockPos meeting,stand;
         int attempts;
         boolean planned;
+        MailRescue.Seal seal;
+        int watch;
+        boolean risk;
         String status="";
         Trip(UUID id,UUID from,UUID to,PizzaTicket ticket,List<ItemStack> purse,ItemStack cargo) {
             this.id=id; this.from=from; this.to=to; this.ticket=ticket; this.purse=purse; this.cargo=cargo;
@@ -98,7 +101,8 @@ public final class MailRoutes extends SettlementData {
             if (!status.isEmpty()) return status;
             return switch (phase) {
                 case WAIT -> "Ожидает отправки";
-                case OUT -> "Курьер в пути";
+                case OUT -> seal==null?"Курьер в пути":"Сменщик в пути";
+                case RESCUE -> "Посылка опечатана";
                 case BACK -> "Возвращается отправителю";
                 default -> throw new IllegalStateException();
             };
@@ -106,6 +110,11 @@ public final class MailRoutes extends SettlementData {
         CompoundTag save(HolderLookup.Provider registry) {
             var n=new CompoundTag();
             n.putUUID("Id",id); n.putUUID("To",to); n.putString("Phase",phase.name());
+            if (seal!=null) {
+                n.put("Recovery",seal.write());
+                n.putInt("Watch",watch);
+                n.putBoolean("Risk",risk);
+            }
             if (from!=null) n.putUUID("From",from);
             if (ticket!=null) n.put("Ticket",ticket.write());
             if (worker!=null) { n.putUUID("Worker",worker); n.putUUID("Job",job); }
@@ -168,7 +177,8 @@ public final class MailRoutes extends SettlementData {
 
     void add(Trip t) {
         var dest=boxes.get(t.to);
-        require((t.phase==Phase.WAIT || t.phase==Phase.HELD || t.worker!=null)
+        MailRescue.validate(t);
+        require((t.phase==Phase.WAIT || t.phase==Phase.HELD || t.phase==Phase.RESCUE || t.worker!=null)
                 && (t.worker==null || !t.worker.equals(LandBook.NONE) && t.job!=null && !t.job.equals(LandBook.NONE)),
                 "Сверьте назначение курьера");
         require(!trips.containsKey(t.id) && !t.id.equals(LandBook.NONE) && dest!=null && trips.size()<LIMIT
@@ -187,6 +197,9 @@ public final class MailRoutes extends SettlementData {
                     "Сверьте чек доставки");
         }
         checkDestination(dest,t.source(this));
+        if (t.seal!=null) require(t.seal.site().getY()==dest.pos.getY()
+                && trips.values().stream().noneMatch(o->o.seal!=null && o.seal.marker().equals(t.seal.marker())),
+                "Сверьте место и номер посылки");
         trips.put(t.id,t);
         changed();
     }
@@ -217,7 +230,7 @@ public final class MailRoutes extends SettlementData {
 
     void cancel(Trip t) {
         mutable();
-        require(trips.get(t.id)==t && t.phase!=Phase.HELD,"Рейс уже изменился");
+        require(trips.get(t.id)==t && t.phase!=Phase.HELD && t.phase!=Phase.RESCUE,"Рейс уже изменился");
         if (t.phase==Phase.WAIT && t.ticket==null) {
             boxes.get(t.from).returned=t.cargo;
             close(t);
@@ -285,6 +298,10 @@ public final class MailRoutes extends SettlementData {
                         n.contains("Cargo")?stack(n,"Cargo",lookup):ItemStack.EMPTY);
                 t.phase=Phase.valueOf(n.getString("Phase"));
                 if (n.hasUUID("Worker")) { t.worker=n.getUUID("Worker"); t.job=n.getUUID("Job"); }
+                if (n.contains("Recovery")) {
+                    t.seal=MailRescue.Seal.read(n.getCompound("Recovery"));
+                    t.watch=n.getInt("Watch"); t.risk=n.getBoolean("Risk");
+                }
                 book.add(t);
             }
             require(root.equals(book.save(new CompoundTag(),lookup)),"Сверьте журнал почты");

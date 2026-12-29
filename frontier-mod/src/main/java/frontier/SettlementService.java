@@ -462,8 +462,11 @@ public final class SettlementService {
         var employee=town.resident(npc);
         if (employee==null || employee.phase()==SettlementRoster.Phase.RETIRING) return;
         var found=EasyNpcBridge.find(npc,level);
-        if (found.ok() && found.handle()!=null && EasyNpcBridge.owned(identity(level,town,npc),level,found.handle()))
+        if (found.ok() && found.handle()!=null && EasyNpcBridge.owned(identity(level,town,npc),level,found.handle())) {
+            if (EasyNpcBridge.entity(found.handle())==event.getEntity())
+                MailRescue.death(level,event.getEntity(),event.getSource());
             leaving(level,town,employee,SettlementPayroll.Reason.DIED);
+        }
     }
 
     /** Once per game day per hired resident, while the whole settlement is loaded and confirmed; one day is never settled twice. */

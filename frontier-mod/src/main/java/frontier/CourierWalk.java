@@ -19,6 +19,11 @@ final class CourierWalk {
     private BlockPos stand;
     private int attempts;
     private long retryAt;
+    private java.util.function.Predicate<BlockPos> guard;
+    void guard(java.util.function.Predicate<BlockPos> check) {
+        guard=check;
+        if (route!=null) route.guard(check);
+    }
 
     void stop() {
         var mob = actor.get();
@@ -94,6 +99,7 @@ final class CourierWalk {
         stand = choices.get(Math.floorMod(attempts++, choices.size()));
         if (route == null) {
             route = new PostRoute(level, mob, center, access.binding());
+            route.guard(guard);
             mob.goalSelector.addGoal(0, route);
         }
         route.request(stand, 60);
