@@ -112,7 +112,42 @@ public final class SurplusT18 {
         System.out.println(PREFIX+"drops seeds="+seeds+" harvest="+harvest+" unit="+unit);
     }
 
-    private static void finish(FieldWork.View view) {
+    private static void sale(FreeFarmCounter.Offer offer,long period) throws Exception {
+        var inv=owner.getInventory();
+        require(inv.getItem(3).isEmpty() && inv.countItem(item(SPUR).getItem())==0
+                && inv.countItem(offer.item().getItem())==0,"unexpected buyer inventory");
+        inv.setItem(3,item(SPUR).copyWithCount(3));
+        var paid=FreeFarmCounter.buy(owner,farmer,offer.lot(),1,UUID.randomUUID());
+        var account=FarmMarket.view(level,farmer);
+        int slot=inv.findSlotMatchingItem(offer.item());
+        require("OK".equals(paid.status()) && paid.receipt().period()==period && paid.receipt().spur()==3
+                && account.rateBps()==1000 && account.revenue()==3 && account.balance()==3
+                && account.free()==offer.available()-1 && inv.countItem(item(SPUR).getItem())==0
+                && inv.countItem(offer.item().getItem())==1 && slot>=0 && unit.equals(image(inv.getItem(slot))),
+                "first purchase "+paid+" "+account);
+
+        var read=new LandBook.Request(MENU,FARM_TAX_VIEW,CORE,CORE,CORE,LandBook.NONE,0,0);
+        var tax=book.page(read,true);
+        require(tax.getInt("Rate")==1000 && tax.getInt("NextRate")==-1 && tax.contains("Period",Tag.TAG_LONG)
+                && tax.getLong("Period")==period && tax.getLong("Signature")!=0,"default tax "+tax);
+        var change=new LandBook.Request(MENU,FARM_TAX_SET,CORE,CORE,CORE,LandBook.NONE,tax.getLong("Signature"),5);
+        var appointed=book.page(change,true);
+        require(appointed.getInt("Rate")==1000 && appointed.getInt("NextRate")==500,"new rate "+appointed);
+        book.page(change,false);
+        var after=book.page(read,true);
+        account=FarmMarket.view(level,farmer);
+        require(after.getInt("Rate")==1000 && after.getInt("NextRate")==500 && after.getLong("Period")==period
+                && account.free()==offer.available()-1 && account.period()==period && account.rateBps()==1000 && account.balance()==3 && account.revenue()==3,
+                "current period changed "+after+" "+account);
+        if (account.free()>0) {
+            var remaining=FreeFarmCounter.offer(owner,farmer);
+            require(remaining.lot().equals(offer.lot()) && remaining.available()==offer.available()-1
+                    && unit.equals(image(remaining.item())),"remaining offer "+remaining);
+        }
+        System.out.println(PREFIX+"purchase "+paid+" period="+period+" rate=1000 next=500");
+    }
+
+    private static void finish(FieldWork.View view) throws Exception {
         var market=FarmMarket.view(level,farmer);
         if (market==null || market.lot()==null) return;
         var offer=FreeFarmCounter.offer(owner,farmer);
@@ -132,7 +167,9 @@ public final class SurplusT18 {
             kept+=stack.getCount();
         }
         require(kept>=2 && kept+stock==harvest,"balance harvest="+harvest+" kept="+kept+" stock="+stock);
-        result="PASS changed=blocked replay=blocked crops=1 seeds=1 reserve=2 price=3 harvest="+harvest
+        sale(offer,market.period());
+        result="PASS changed=blocked replay=blocked crops=1 seeds=1 reserve=2 price=3"
+                +" sold=1 default=1000 next=500 taxReplay=blocked harvest="+harvest
                 +" kept="+kept+" stock="+stock+" date="+date;
     }
 
@@ -166,7 +203,7 @@ public final class SurplusT18 {
             }
             if (ticks<90) return;
             if (ticks>=3200) throw new AssertionError("timeout "+FieldWork.planView(level,farmer));
-            if (ticks==90) start();
+            if (ticks==90) start(false);
             if (context().town().independent(farmer)==null) return;
             if (prepared==0) prepare();
             if (ticks-prepared<40) return;
