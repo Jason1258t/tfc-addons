@@ -190,7 +190,7 @@ public final class DestroyExtras {
             if (side == Direction.SOUTH) return be.secondaryOutput;
             return be.input;
         });
-        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, METALLURGY_BE.get(), (be, side) -> be.items);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, METALLURGY_BE.get(), (be, side) -> be.itemPort(side));
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
