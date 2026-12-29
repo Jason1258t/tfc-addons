@@ -350,6 +350,13 @@
          "expect":["FRONTIER CHEESE18 PASS curds=2[+]4 whey=2000[+]4000 sealed=4000[+]1000 restored=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-kitchen-harvest18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-kitchen-harvest18-test start","sleep 420","frontier-kitchen-harvest18-test report"],
+         "expect":["FRONTIER HARVEST18 PASS reserved=4 bought=4 paid=12 cooked=1 left=3 served=1 sold=1 tax=1 carry=2000 replay=stable"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
