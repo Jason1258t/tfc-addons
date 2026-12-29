@@ -113,7 +113,7 @@ final class FieldLedger extends SettlementData {
         return register(plan, () -> {});
     }
 
-    Job register(FarmPlan plan, Runnable secureLand) {
+    void checkAvailable(FarmPlan plan) {
         mutable();
         var plot = plan.beds.getFirst().plot;
         var previous = jobs.get(plot.farmer());
@@ -124,6 +124,12 @@ final class FieldLedger extends SettlementData {
                 || jobs.values().stream().anyMatch(j -> j.plot.order().equals(plot.order())
                     || !j.plan.done() && j.plan.beds.stream().anyMatch(b -> soils.contains(b.plot.soil()))))
             throw new IllegalArgumentException("Участок, фермер или номер цикла уже занят");
+    }
+
+    Job register(FarmPlan plan, Runnable secureLand) {
+        checkAvailable(plan);
+        var plot = plan.beds.getFirst().plot;
+        var previous = jobs.get(plot.farmer());
         // A newly accepted order must never be mistaken for an unregistered legacy field.
         secureLand.run();
         if (previous != null) retired.add(previous.plot.order());

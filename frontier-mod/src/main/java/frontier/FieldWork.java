@@ -66,18 +66,23 @@ public final class FieldWork {
                                 int cycles, boolean market, UUID order) {
         if (soils.isEmpty() || soils.size() > FarmPlan.MAX_PLOTS || cycles < 1 || cycles > FarmPlan.MAX_CYCLES)
             throw new IllegalArgumentException("Допустимо 1–8 грядок и 1–16 циклов");
-        return begin(owner, core, farmer, soils, cycles, market, order, null);
+        return begin(owner, core, farmer, soils, cycles, market, order, null, false);
     }
 
     public static PlanView adoptSowing(ServerPlayer owner, BlockPos core, UUID farmer, UUID order, boolean market) {
         var lane = SowingJob.completed(owner.serverLevel(), order);
         if (!lane.owner().equals(owner.getUUID()) || !lane.core().equals(core) || !lane.farmer().equals(farmer))
             throw new IllegalArgumentException("Нет доступа к этому проходу сеялки");
-        return begin(owner, core, farmer, SownStrip.soils(lane), 1, market, order, lane);
+        return begin(owner, core, farmer, SownStrip.soils(lane), 1, market, order, lane, false);
+    }
+
+    // A book quote runs the same soil, job, land and inventory guards without issuing a job or stamp.
+    static void preview(ServerPlayer owner,BlockPos core,UUID farmer,List<BlockPos> soils,int cycles,UUID order) {
+        begin(owner,core,farmer,soils,cycles,false,order,null,true);
     }
 
     private static PlanView begin(ServerPlayer owner, BlockPos core, UUID farmer, List<BlockPos> soils,
-                                  int cycles, boolean market, UUID order, @Nullable SowingLane lane) {
+                                  int cycles, boolean market, UUID order, @Nullable SowingLane lane, boolean preview) {
         var level = owner.serverLevel();
         var book = FieldLedger.get(level);
         book.mutable();
@@ -126,6 +131,10 @@ public final class FieldWork {
         var existing=land.field(p.town(),p.owner(),farmer,soils,null,false);
         if (lane!=null && existing==null) throw new IllegalArgumentException("Нужно сверить участок посева");
         var plan = lane == null ? FarmPlan.create(p, soils, cycles) : new FarmPlan(adopted, 1, true);
+        if (preview) {
+            book.checkAvailable(plan);
+            return plan.view();
+        }
         var job = book.register(plan, () -> {
             if (existing==null) land.field(p.town(),p.owner(),farmer,soils,null,true);
         });
