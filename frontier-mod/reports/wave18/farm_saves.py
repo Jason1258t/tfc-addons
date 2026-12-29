@@ -55,3 +55,23 @@ sites=rows(level,"irrigation","Sites")
 assert len(sites)==2 and sum(bool(s.get("Dry")) for s in sites)==1 and all(len(s["Beds"])==1 for s in sites)
 assert {int(j["Soil"]) for j in jobs}=={int(s["Beds"][0]) for s in sites}
 print("PASS book, two distinct beds, one dry, 16 cycles commissioned, no inferred harvest")
+
+level=world("123417-a8f7","FRONTIER REGROW18 PASS pumpkin")
+job,=rows(level,"fields","Jobs")
+assert (job["Crop"],job["Phase"],job["Finish"],job["Harvests"])==("PUMPKIN","DONE","STOPPED",2)
+assert not job["Cargo"]
+box,=(b for b in read_chunk(level,100,100)["block_entities"]
+      if (b["x"],b["y"],b["z"])==(1607,200,1604) and b["id"]=="minecraft:chest")
+stock,=box["Items"]
+assert stock["id"]=="tfc:pumpkin" and stock["count"]==2
+assert stock["components"]["tfc:food"]["creation_date"]==7056000
+field=read_chunk(level,101,100)
+assert state(field,1619,200,1604)["Name"]=="tfc:crop/pumpkin"
+assert state(field,1619,200,1603)["Name"]=="tfc:pumpkin"
+root,=(b for b in field["block_entities"] if (b["x"],b["y"],b["z"])==(1619,200,1604))
+stem=root["components"]["minecraft:custom_data"]["FrontierPumpkinStem"]
+receipt=box["NeoForgeData"]
+for key,mark in (("Order","FrontierFieldOrder"),("Farmer","FrontierFarmOwner")):
+    assert tuple(stem[key])==tuple(job[key])==tuple(receipt[mark])
+assert stem["Work"]==job["Work"] and stem["Stem"]==job["Soil"]+1
+print("PASS pumpkin, two dated fruits in stock, original stem and north control preserved")
