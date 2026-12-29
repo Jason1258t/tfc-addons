@@ -1,5 +1,29 @@
 # Дом и заселение · первый выпуск
 
+## Действующая сводка · 29 декабря, 20:49 МСК
+
+[Координатор HOME18](codex://threads/01a2c2db-49bb-7ef3-9f69-f61354396c18) · [общая интеграция](codex://threads/01a2c2db-3a42-74f2-b0a3-e8093bdd136d). Дерево Frontier-home18, feat/frontier-home18. **Иван выбрал Б** по земле дома в действующей сессии. Пустой сданный дом и остановленный недострой, подход вместе с домом, ручная расчистка. Вопрос закрыт. Для GDD и шагов 11–12 см. [наём и указ](admission-decree.md). Прежняя сводка про отсутствие ответа историческая.
+
+Интеграции передавать весь срез 0aaf4aadf8564329af6db9f5d2a1e1245abb39b0 и последующие отчёты. Не брать промежуточный dcbc7f0b отдельно, в нём отсутствовал импорт BlockPos, исправлен в 0aaf4aad. Исходная реализация до 9a10c6c2 уже включена. Снова вносить её не нужно. Общие файлы CourierJob, Territory, WarehouseSite и обе локали. У HomeRequest добавлены только в конец WITHDRAW, RELEASE и CLOSE_JOB, RELEASE_HOME. Номера LandBook не затронуты. Обновить обе стороны. Публикации и переноса в main нет.
+
+| Изменение | Вершина и подтверждение |
+|---|---|
+| Наём через книгу | d8e805fff5e853d404acebd6f33c4851ead05a12, 101e587ff3fa736a4dc557ed90b913a3df4021c7, 8cf14613ece6db8df33d96e4b0dd105d886d4fd4. Сценарий enlist 20261229-173940-2fbb на копии 20261229-142149-99e5, замороженные main e2902c8f5e1238a7293cb3a76654573f9bf8e03891818f204e4be84115f0c8b7 и devtest b075ccd4695cebd1bc4e0644be28ad8d956935f9ba42af015dec97d249958d44. Ожидание build/enlist-stand.log. Не путать со старым admit, где служба вызывается напрямую. |
+| Снять пустую вакансию | 45a5ca100cbd5afd0827f2b04af7deb3b66a42bc, d6f42b610a7ce2d113ba93f26f9ca0f94978cd59. Проверена недоступность во всех четырёх фазах жителя и смена UUID вакансии при повторном открытии. |
+| Указ Б | 6c0eb4d9db44ea04868fb0a7a475e93dbd965ac1, dcbc7f0b2d09544e7f0fb0dfa8f63db1e362d36a, 0aaf4aadf8564329af6db9f5d2a1e1245abb39b0. Сервер decree 20261229-174829-a5e0 на копии 20261229-125540-0cc9, main 20b07ecc184139362a7590e4c9a98d595bb37ecd8b502d9ca303b6160175da02 и devtest 0183e9fc9fad62a1727685c2a74524e1cf83b98de875311685d6d917703156a0. Ожидание build/decree-stand.log. |
+
+Обе новые подачи по одной. Только читать, не отправлять снова. Ожидаются 11 прежних ID по таблице в передаче 20:27 и эти два. При восстановлении сначала ps, screen -ls, build/home18-yard-*/{*.request,*.id}, build/*-resume.log и build/*-stand.log. screen home18-2035, home18-enlist и home18-decree. Предусмотренные продолжения исходных цепочек выполняет yard.py, отдельные отправки вручную не нужны. [Оператор Forge](codex://threads/01a2c2de-451b-7d22-ade2-cf94195648d1) зарегистрирован. Третья попытка по той же карточке running rev 11 в 20:45. Сборщик screen home18-proof на 6 часов пишет build/worker-resume.log, выдачу не повторять.
+
+Проверка с a9c033c7bd828874139583c11e930004dd22f261 через git merge-tree --write-tree дала 320900970e2b7ebcbb6e68d38bf8b2e3bd2ae112, без записи в интеграционную ветку. В архиве объединения на JDK 21 прошли 14 задач (build/decree-integration.log), 1064 комбинации пакета, 518 проверок территории, 18 проверок коек соседней ветки, оба остекления, 12 рядов настила, переходы перевозки, пауза после двух установок, два вида освобождения земли, запрет чужой подписи, занятого дома, пустой вакансии с бронью, повторного указа и потери более новой квитанции. Ресурсы tfc-pack-read resources_check без ошибок, 560 классов, прежнее предупреждение о семи моделях. Просмотрен model_render frontier:factoria_core. Из frontier-mod
+
+```sh
+export JAVA_HOME="$HOME/.gradle/local-tools/jdk21/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
+./gradlew --offline --max-workers=1 jar devtestJar -I reports/home18/book.gradle compileHomeBookChecks
+# В архиве объединения
+./gradlew --offline --max-workers=1 compileDevtestJava -I reports/home18/book.gradle homeBookChecks -I reports/home18/next.gradle homePairChecks -I reports/t1/check.gradle territoryChecks -I reports/home18/build-check.gradle homeBuildChecks -I reports/k18/pair.gradle pairBedChecks
+```
+
 ## Координация · 29 декабря, 20:35 МСК
 
 [Действующий координатор HOME18](codex://threads/01a2c2db-49bb-7ef3-9f69-f61354396c18) принял чистое дерево Frontier-home18 на f9af36d2e54f6bc84fd7efba5f89b066fd6dd5f3. [Первый координатор](codex://threads/01a2c2db-3a42-74f2-b0a3-e8093bdd136d) ведёт общую интеграцию. Предыдущая разработка 9a10c6c2 уже включена. Землю дома веду я, обе прежние сессии проверены, решения нет, вопрос перенесён в действующую сессию. До решения не снимать участки. В работе доступный из книги наём ремесленника. Сценарий admit проверяет непосредственно SettlementService.
