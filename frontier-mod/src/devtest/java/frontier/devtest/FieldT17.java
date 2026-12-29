@@ -11,10 +11,16 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -28,6 +34,11 @@ import static frontier.devtest.SupplyTest.*;
 public final class FieldT17 {
     private static final BlockPos OUT=SOIL.south(4),OTHER=SOIL.east(3),MISSING=SOIL.east(6);
     private static String outcome;
+    private static int plantedAt;
+    private static BlockPos cropBed,neighbour;
+    private static BlockEntity plant;
+    private static BlockState underCrop,underNeighbour;
+    private static CompoundTag supplies;
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-t17-test").requires(src->src.hasPermission(4));
@@ -65,6 +76,18 @@ public final class FieldT17 {
 
     private static LandBook.Request careRequest(LandBook.Action action,BlockPos end,BlockPos valve,UUID person,int bounds) {
         return new LandBook.Request(owner.containerMenu.containerId,action,valve,SOIL,end,person,0,bounds);
+    }
+
+    private static BlockEntity sow(BlockPos soil,String crop) {
+        var position=owner.position();
+        near(soil);
+        owner.setItemInHand(InteractionHand.MAIN_HAND,item("tfc:seeds/"+crop));
+        owner.gameMode.useItemOn(owner,level,owner.getMainHandItem(),InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(soil).add(0,.4375,0),Direction.UP,soil,false));
+        owner.setPos(position);
+        var block=level.getBlockEntity(soil.above());
+        require(owner.getMainHandItem().isEmpty() && block!=null,"real seed "+crop);
+        return block;
     }
 
     private static void assignThroughBook() throws Exception {
@@ -166,6 +189,32 @@ public final class FieldT17 {
                 && land.at(fresh).equals(land.at(second)) && land.at(fresh).cells().size()==6
                 && land.at(road).id().equals(path) && land.at(bare)==null && land.at(outside)==null
                 && inspect(fresh).getLong("Outlet")==OUT.asLong() && inspect(second).getInt("Beds")==2,"sparse field");
+
+        var cabbage=sow(SOIL,"cabbage");
+        require(book.page(quote,true).getString("Estimate").contains("капуста")
+                && level.getBlockEntity(SOIL.above())==cabbage,"cabbage estimate");
+        try {
+            Earthworks.plan(owner,CORE,farmer,SOIL,SOIL,0,100,OUT,false);
+            throw new AssertionError("legacy excavation admitted a crop");
+        } catch (IllegalArgumentException refusedSoil) {
+            require(refusedSoil.getMessage().contains("Занята грядка"),"legacy preparation");
+        }
+        var beforeSowing=LandBook.careApproval(newPlot.menu(),book.page(newPlot,true));
+        cropBed=fresh;
+        neighbour=second;
+        plant=sow(cropBed,"carrot");
+        book.page(beforeSowing,false);
+        level.setBlock(neighbour.above(),Blocks.WHITE_CARPET.defaultBlockState(),2);
+        book.page(newPlot,false);
+        level.setBlock(neighbour.above(),Blocks.AIR.defaultBlockState(),2);
+        review=book.page(newPlot,true);
+        require(review.getString("Estimate").contains("морковь") && review.getString("Estimate").contains("только полив"),
+                "no planted restriction "+review);
+        book.page(LandBook.careApproval(newPlot.menu(),review),true);
+        underCrop=level.getBlockState(cropBed.below());
+        underNeighbour=level.getBlockState(neighbour.below());
+        require(book.fieldStatus(cropBed).equals("Автополив выключен"),"care enabled automatic watering");
+        plantedAt=ticks;
     }
 
     private static void run() throws Exception {
@@ -222,8 +271,17 @@ public final class FieldT17 {
         assignThroughBook();
         require(stores.equals(chest(FARM).saveWithoutMetadata(lookup)) && SettlementService.balance(context())==7
                 && land.at(SOIL).id().equals(field.id()),"care changed supplies, cash or field identity");
+        supplies=stores;
+    }
+
+    private static void checkPlanted() {
+        var status=Earthworks.status(owner,CORE,farmer,false);
+        require(status.contains("Посевы") && status.contains("морковь") && level.getBlockEntity(cropBed.above())==plant
+                && level.isEmptyBlock(neighbour.above()) && level.getBlockState(cropBed.below())==underCrop
+                && level.getBlockState(neighbour.below())==underNeighbour
+                && supplies.equals(chest(FARM).saveWithoutMetadata(level.registryAccess())),"planted site "+status);
         outcome="PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
-                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked";
+                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
@@ -235,7 +293,9 @@ public final class FieldT17 {
             if (ticks==90) start();
             require(ticks<1800,"immigration timeout");
             if (context().town().independent(farmer)==null) return;
-            run();
+            if (plantedAt==0) run();
+            if (ticks-plantedAt<25) return;
+            checkPlanted();
         } catch (Throwable ex) {
             outcome="ASSERTFAIL T17 "+ex;
             ex.printStackTrace();

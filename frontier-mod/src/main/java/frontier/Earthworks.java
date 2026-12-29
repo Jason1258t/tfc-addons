@@ -106,9 +106,10 @@ public final class Earthworks extends SettlementData {
                 throw new IllegalStateException("Нужно повторно сверить границы поля");
             var a=access(owner);
             var chest=a.chest();
-            var s=survey(l,chest,beds,min,max,outlet);
+            var s=survey(l,chest,beds,min,max,outlet,end==null);
             status=s.summary();
-            if (s.pending()>0) { stop(); return; }
+            // The whole map selection waits for harvest. No walking, cutting or replacing a neighbour's layer.
+            if (s.crop()!=null || s.pending()>0) { stop(); return; }
             var plan=s.plan();
             for (var p:beds) {
                 if (!l.isEmptyBlock(p.above())) {
@@ -217,7 +218,7 @@ public final class Earthworks extends SettlementData {
             throw new IllegalArgumentException("Участок или фермер заняты");
         var land=Territory.get(l);
         land.field(t.id(),t.owner(),farmer,site.beds,outlet,false);
-        var s=survey(l,a.chest(),site.beds,min,max,outlet);
+        var s=survey(l,a.chest(),site.beds,min,max,outlet,selected!=null);
         if (apply) {
             var previous=data.sites.get(farmer);
             if (previous!=null && land.field(t.id(),t.owner(),farmer,previous.beds,previous.outlet,false)==null)

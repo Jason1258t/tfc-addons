@@ -79,8 +79,10 @@ final class FieldGround {
         return s.getFluidState().isEmpty() && !s.hasBlockEntity() && s.isCollisionShapeFullBlock(l,p);
     }
 
-    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int cut, int fill,int pending) {
+    record Survey(List<WaterPlan.Cell> cells, WaterPlan.Design plan, int cut, int fill,int pending,FieldCrop crop) {
         String summary() {
+            if (crop!=null) return "Посевы · "+(crop==FieldCrop.CARROT?"морковь":"капуста")+
+                    ". До уборки на всём участке только полив. Проверьте расход семенами у вентиля";
             if (pending>0) return "Ожидается полив через вентиль · грядок "+pending+
                     " · до "+(pending*FieldMoisture.DOSE)+" мБ. Проверьте культуру перед подачей";
             int low=100,high=0,afterLow=100,afterHigh=0;
@@ -99,8 +101,11 @@ final class FieldGround {
         }
     }
 
-    static Survey survey(ServerLevel l, Container chest, List<BlockPos> beds, int low, int high, BlockPos outlet) {
+    static Survey survey(ServerLevel l,Container chest,List<BlockPos> beds,int low,int high,BlockPos outlet,boolean selected) {
+        if (selected && (outlet==null || !(l.getBlockEntity(outlet) instanceof IrrigationValve)))
+            throw new IllegalArgumentException("Проверьте вентиль на водозаборе");
         var cells=new ArrayList<WaterPlan.Cell>();
+        FieldCrop crop=null;
         int[] stock=new int[3];
         for (int i=2;i<chest.getContainerSize();i++) {
             var stack=chest.getItem(i);
@@ -119,12 +124,27 @@ final class FieldGround {
                 var above=l.getBlockState(p.above());
                 var sub=l.getBlockState(p.below());
                 boolean farm=type.isInstance(top.getBlock());
-                if (!(top.isAir() || dirt(top) || kind(top,"grass") || farm)
-                        || (!above.isAir() && (farm || top.isAir() || !dirt(above)))
-                        || !l.isEmptyBlock(p.above(2)) || !solid(l,p.below()))
+                if (!l.isEmptyBlock(p.above(2)) || !solid(l,p.below()))
                     throw new IllegalArgumentException("Занята грядка или нет опоры "+p.toShortString());
-                if (!above.isAir()) cut++;
-                if (top.isAir()) fill++;
+                if (selected) {
+                    if (!farm || !kind(top,"farmland") || FieldCrop.measure(l,p)==null || !above.getFluidState().isEmpty())
+                        throw new IllegalArgumentException("Проверьте пашню "+p.toShortString());
+                    if (!above.isAir()) {
+                        var planted=FieldCrop.CARROT.stage(l,p.above())!=null?FieldCrop.CARROT
+                                :FieldCrop.CABBAGE.stage(l,p.above())!=null?FieldCrop.CABBAGE:null;
+                        if (planted==null || !above.canSurvive(l,p.above()))
+                            throw new IllegalArgumentException("Нужна свободная пашня, морковь или капуста · "+p.toShortString());
+                        if (crop!=null && crop!=planted)
+                            throw new IllegalArgumentException("Выберите грядки одной культуры для одного вентиля");
+                        crop=planted;
+                    }
+                } else {
+                    if (!(top.isAir() || dirt(top) || kind(top,"grass") || farm)
+                            || (!above.isAir() && (farm || top.isAir() || !dirt(above))))
+                        throw new IllegalArgumentException("Занята грядка или нет опоры "+p.toShortString());
+                    if (!above.isAir()) cut++;
+                    if (top.isAir()) fill++;
+                }
                 boolean reach=outlet!=null && Math.max(Math.abs(outlet.getX()-p.getX()),Math.abs(outlet.getZ()-p.getZ()))<=4;
                 int r=(int)rain.invoke(null,l,p);
                 boolean w=(boolean)wet.invoke(null,l,p) || farm && FieldMoisture.paid(l,p,now);
@@ -136,11 +156,13 @@ final class FieldGround {
             throw new IllegalStateException("Недоступен расчёт влажности TFC",failure);
         }
         if ((stock[Layer.SOIL.ordinal()]-=fill)<0) throw new IllegalStateException("Для выравнивания нужна земля TFC");
-        if (outlet!=null && l.getBlockEntity(outlet) instanceof IrrigationValve
+        if (crop!=null || outlet!=null && l.getBlockEntity(outlet) instanceof IrrigationValve
                 && beds.stream().allMatch(p->kind(l.getBlockState(p),"farmland"))) {
             int pending=WaterPlan.doses(cells,low,high);
-            if (pending>0) return new Survey(cells,
-                    new WaterPlan.Design(cells.stream().map(WaterPlan.Cell::current).toList(),false,0),cut,fill,pending);
+            if (crop!=null && pending<0)
+                throw new IllegalArgumentException("Посевы не позволяют менять грунт. Измените границы влажности или дождитесь уборки");
+            if (pending>0 || crop!=null) return new Survey(cells,
+                    new WaterPlan.Design(cells.stream().map(WaterPlan.Cell::current).toList(),false,0),cut,fill,pending,crop);
         }
         boolean place=outlet!=null && l.isEmptyBlock(outlet) && l.isEmptyBlock(outlet.above())
                 && solid(l,outlet.below()) && channel(chest)>=0 && feed(l,outlet);
@@ -156,6 +178,6 @@ final class FieldGround {
             throw new IllegalStateException("Вне границ "+low+"–"+high+"% · "+bad+" из "+beds.size()
                     +". Первая грядка "+first+". Проверьте подслой, запасы и подвод воды");
         }
-        return new Survey(cells,plan,cut,fill,0);
+        return new Survey(cells,plan,cut,fill,0,null);
     }
 }
