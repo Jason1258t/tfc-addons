@@ -3,6 +3,8 @@ package frontier.devtest;
 import frontier.Earthworks;
 import frontier.FactoriaCoreMenu;
 import frontier.LandBook;
+import frontier.LandSurvey;
+import frontier.Frontier;
 import frontier.SettlementService;
 import frontier.Territory;
 import java.util.List;
@@ -61,6 +63,79 @@ public final class FieldT17 {
         return care;
     }
 
+    private static LandBook.Request careRequest(LandBook.Action action,BlockPos end,BlockPos valve,UUID person,int bounds) {
+        return new LandBook.Request(owner.containerMenu.containerId,action,valve,SOIL,end,person,0,bounds);
+    }
+
+    private static void assignThroughBook() throws Exception {
+        var book=new NetworkBookF16(level,OUT);
+        var list=careRequest(CARE_LIST,SOIL,SOIL,LandBook.NONE,0);
+        book.page(list,false);
+        level.setBlock(OUT,Frontier.IRRIGATION_VALVE.get().defaultBlockState(),3);
+        book.page(careRequest(CARE_LIST,SOIL.above(),SOIL,LandBook.NONE,0),false);
+        var choices=book.page(list,true);
+        var people=choices.getList("Farmers",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        var valves=choices.getLongArray("Valves");
+        require(people.size()==1 && farmer.equals(people.getCompound(0).getUUID("Id"))
+                && people.getCompound(0).getLong("Work")==FARM.asLong()
+                && valves.length==1 && valves[0]==OUT.asLong(),"field choices "+choices);
+        int bounds=LandBook.careBounds(0,100);
+        var quote=careRequest(CARE_QUOTE,SOIL,BlockPos.of(valves[0]),people.getCompound(0).getUUID("Id"),bounds);
+        book.page(careRequest(CARE_QUOTE,SOIL,OUT,LandBook.NONE,bounds),false);
+        book.page(careRequest(CARE_QUOTE,SOIL,OUT.west(),farmer,bounds),false);
+        book.page(careRequest(CARE_QUOTE,SOIL,OUT,farmer,Integer.MAX_VALUE),false);
+        var review=book.page(quote,true);
+        var approval=LandBook.careApproval(quote.menu(),review);
+        require(approval!=null && !review.contains("Previous")
+                && review.getString("Estimate").equals(Earthworks.plan(owner,CORE,farmer,SOIL,SOIL,0,100,OUT,false)),
+                "wrong care review "+review);
+        book.page(new LandBook.Request(quote.menu(),CARE_ASSIGN,OUT,SOIL,SOIL,farmer,approval.revision(),bounds-1),false);
+        book.page(approval,false);
+        approval=LandBook.careApproval(quote.menu(),book.page(quote,true));
+        level.setBlock(OUT,Blocks.AIR.defaultBlockState(),3);
+        level.setBlock(OUT,Frontier.IRRIGATION_VALVE.get().defaultBlockState(),3);
+        book.page(approval,false);
+        approval=LandBook.careApproval(quote.menu(),book.page(quote,true));
+        var ground=level.getBlockState(SOIL.below());
+        level.setBlock(SOIL.below(),Blocks.DIRT.defaultBlockState(),2);
+        book.page(approval,false);
+        level.setBlock(SOIL.below(),ground,2);
+        review=book.page(quote,true);
+        require(!review.contains("Previous"),"a preview or refusal created an order");
+        approval=LandBook.careApproval(quote.menu(),review);
+        book.page(approval,true);
+        book.page(approval,false);
+        require(inspect(SOIL).getLong("Outlet")==OUT.asLong(),"assignment missing from field");
+        review=book.page(quote,true);
+        require(review.getLong("Previous")==SOIL.asLong(),"no replacement warning");
+        approval=LandBook.careApproval(quote.menu(),review);
+        Earthworks.plan(owner,CORE,farmer,SOIL,SOIL,0,100,OUT,true);
+        var changed=Earthworks.status(owner,CORE,farmer,false);
+        book.page(approval,false);
+        require(changed.equals(Earthworks.status(owner,CORE,farmer,false)),"stale replacement");
+        book.page(LandBook.careApproval(quote.menu(),book.page(quote,true)),true);
+        require(!changed.equals(Earthworks.status(owner,CORE,farmer,false)),"replacement did not issue a new order");
+        page(SOIL,Territory.get(level).at(SOIL),1,true);
+
+        var found=SOIL.west(3);
+        plot(found);
+        LandSurvey.scan(context(),found,found,false);
+        var survey=LandSurvey.get(level).at(found);
+        var refused=book.page(new LandBook.Request(quote.menu(),CARE_LIST,found,found,found,LandBook.NONE,0,0),false);
+        require(survey!=null && survey==LandSurvey.get(level).at(found)
+                && refused.getString("Error").contains("Находка"),"survey protection "+refused);
+
+        var fresh=SOIL.south(3).east();
+        plot(fresh);
+        var land=Territory.get(level);
+        var newPlot=new LandBook.Request(quote.menu(),CARE_QUOTE,OUT,fresh,fresh,farmer,0,bounds);
+        review=book.page(newPlot,true);
+        require(land.at(fresh)==null && review.getLong("Previous")==SOIL.asLong(),"preview occupied land");
+        book.page(LandBook.careApproval(newPlot.menu(),review),true);
+        require(land.at(fresh)!=null && land.at(fresh).operator().equals(farmer)
+                && inspect(fresh).getLong("Outlet")==OUT.asLong(),"new field");
+    }
+
     private static void run() throws Exception {
         var land=Territory.get(level);
         var town=context().town().id();
@@ -112,7 +187,11 @@ public final class FieldT17 {
         require(inspect(SOIL).getString("Reason").contains("нет поручения"),"care not stopped");
         page(SOIL,field,1,false);
         require(land.at(SOIL).id().equals(field.id()),"maintenance released land");
-        outcome="PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged";
+        assignThroughBook();
+        require(stores.equals(chest(FARM).saveWithoutMetadata(lookup)) && SettlementService.balance(context())==7
+                && land.at(SOIL).id().equals(field.id()),"care changed supplies, cash or field identity");
+        outcome="PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
+                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {

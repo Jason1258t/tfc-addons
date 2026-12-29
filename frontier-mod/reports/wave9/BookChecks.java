@@ -90,6 +90,34 @@ public final class BookChecks {
                 LandBook.Request.CODEC.encode(buf,q);
                 check(q.equals(LandBook.Request.CODEC.decode(buf)) && !buf.isReadable(),action.name());
             }
+            var care=new CompoundTag();
+            care.putString("Action","CARE_QUOTE");
+            care.putBoolean("Success",true);
+            care.putUUID("Farmer",id);
+            care.putLong("First",a.asLong());
+            care.putLong("Last",b.asLong());
+            care.putLong("Valve",p.asLong());
+            care.putLong("Work",p.above().asLong());
+            care.putString("Estimate","Готово");
+            care.putLong("Signature",-121L);
+            for (int low=0;low<=100;low++) for (int high=low;high<=100;high++) {
+                int bounds=LandBook.careBounds(low,high);
+                care.putInt("Bounds",bounds);
+                var sign=LandBook.careApproval(14,care);
+                check(sign!=null && sign.choice()/101==low && sign.choice()%101==high
+                        && sign.equals(new LandBook.Request(14,LandBook.Action.CARE_ASSIGN,p,a,b,id,-121L,bounds)),
+                        "care approval "+low+" "+high);
+            }
+            for (String key:java.util.List.of("Action","Success","Farmer","First","Last","Valve","Work","Estimate","Signature","Bounds")) {
+                var invalid=care.copy();
+                invalid.remove(key);
+                check(LandBook.careApproval(14,invalid)==null,"incomplete field review "+key);
+            }
+            for (int invalid:new int[]{Integer.MIN_VALUE,-1,101,10201,Integer.MAX_VALUE}) {
+                care.putInt("Bounds",invalid);
+                check(LandBook.careApproval(14,care)==null,"invalid field bounds "+invalid);
+            }
+            System.out.println("PASS field review 5151 valid hydration ranges, incomplete and invalid approvals blocked");
             var card=new CompoundTag();
             card.putLong("Pos",a.asLong());
             card.putLong("Anchor",b.asLong());
