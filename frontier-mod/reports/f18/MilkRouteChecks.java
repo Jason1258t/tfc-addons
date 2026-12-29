@@ -16,6 +16,53 @@ final class MilkRouteChecks {
         throw new AssertionError(row.toString());
     }
     static UUID id(int i) {return new UUID(18,i);}
+    static void parking(BlockPos core,MilkCart.Plan team,DairyDestination source) {
+        var tag=new MilkCart(id(10),team).save();
+        tag.putString("Phase","HOME");
+        var items=new net.minecraft.nbt.ListTag();
+        for (int i=0;i<team.count();i++) {
+            var item=new CompoundTag();
+            item.putString("id","tfc:wood/barrel/oak");
+            item.putInt("count",1);
+            var patch=new CompoundTag();
+            patch.putInt("minecraft:max_stack_size",1);
+            var barrel=new CompoundTag();
+            barrel.putLong("sealedTick",7056000L+i);
+            barrel.put("fluid",new CompoundTag());
+            var slots=new net.minecraft.nbt.ListTag();
+            slots.add(new CompoundTag());
+            barrel.put("items",slots);
+            patch.put("tfc:barrel",barrel);
+            item.put("components",patch);
+            items.add(item);
+        }
+        tag.put("Items",items);
+        var place=new MilkParking(id(11),core,source,MilkCart.read(tag));
+        var book=new MilkRun(null);
+        var old=book.save(new CompoundTag(),null);
+        old.remove("Stands");
+        check(!MilkRun.load(old,null).quarantined());
+        book.stands.put(team.tap(),place);
+        var saved=book.save(new CompoundTag(),null);
+        var restored=MilkRun.load(saved.copy(),null);
+        check(!restored.quarantined() && restored.stands.size()==1
+                && restored.stands.get(team.tap()).cart().plan().equals(team)
+                && restored.save(new CompoundTag(),null).equals(saved));
+        for (int i=0;i<5;i++) {
+            var bad=saved.copy();
+            var places=bad.getList("Stands",10);
+            var first=places.getCompound(0);
+            switch (i) {
+                case 0 -> places.add(first.copy());
+                case 1 -> first.getCompound("From").putLong("Low",core.asLong());
+                case 2 -> first.getCompound("Cart").getList("Items",10).remove(0);
+                case 3 -> first.getCompound("Cart").putString("Phase","BACK");
+                case 4 -> first.remove("Core");
+            }
+            var invalid=MilkRun.load(bad.copy(),null);
+            check(invalid.quarantined() && invalid.save(new CompoundTag(),null).equals(bad));
+        }
+    }
     public static void main(String[] args) {
         var core=new BlockPos(2,100,3);
         var s=new CheeseJob.Staff(id(1),id(2),core,id(3),id(4),core.east());
@@ -64,6 +111,8 @@ final class MilkRouteChecks {
             }
         }
         check(routes==30);
+        for (int n=1;n<=3;n++) parking(core,new MilkCart.Plan(s.owner(),a,b,id(7),id(8),Direction.NORTH,n),
+                new DairyDestination(id(5),a,60000));
         System.out.println("PASS milk routes="+routes+" checks="+checks);
     }
 }

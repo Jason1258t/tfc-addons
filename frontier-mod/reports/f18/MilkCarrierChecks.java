@@ -48,12 +48,14 @@ final class MilkCarrierChecks {
             var component=loader.loadClass(name+"BarrelComponent");
             var codec=(Codec<Object>)component.getField("CODEC").get(null);
             var constructor=component.getConstructor(List.class,FluidStack.class,long.class,long.class);
+            allowed.add(0);
             for (int n:allowed) for (int slots:List.of(1,3)) {
                 Object barrel=constructor.newInstance(Collections.nCopies(slots,ItemStack.EMPTY),
-                        new FluidStack(Fluids.WATER,n),7056000L,-1L);
+                        n==0?FluidStack.EMPTY:new FluidStack(Fluids.WATER,n),7056000L,-1L);
                 var image=(CompoundTag)codec.encodeStart(ops,barrel).getOrThrow();
                 check(image.getLong("sealedTick")==7056000L && !image.contains("recipeTick")
                         && image.getList("items",10).size()==slots && image.getCompound("fluid").getInt("amount")==n);
+                if (n==0) check(image.contains("fluid",10) && image.getCompound("fluid").isEmpty());
                 var restored=codec.parse(ops,image).getOrThrow();
                 check(codec.encodeStart(ops,restored).getOrThrow().equals(image));
             }
@@ -63,6 +65,6 @@ final class MilkCarrierChecks {
                     && recipe.getAsJsonObject("key").getAsJsonObject("L").get("item").getAsString().equals("tfc:wood/lumber/oak")
                     && recipe.getAsJsonObject("result").get("id").getAsString().equals("tfc:wood/barrel/oak"));
         }
-        System.out.println("PASS carrier amounts, wrong items, TFC 4.2.9 barrel codec x10 and oak recipe");
+        System.out.println("PASS carrier amounts, wrong items, TFC 4.2.9 barrel codec x12 and oak recipe");
     }
 }
