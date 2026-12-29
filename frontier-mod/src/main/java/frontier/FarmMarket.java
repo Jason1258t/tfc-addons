@@ -130,6 +130,14 @@ public final class FarmMarket {
         return store(level,farmer);
     }
 
+    // Keep the generic API local. Only the posted lot and the kitchen's sealed purse
+    // have a standing mandate, never stock, supply, recall, refund or tax settlement.
+    static boolean sellerAllowed(Action action,double squared,boolean counter,boolean kitchen) {
+        if (!Double.isFinite(squared) || squared<0) return false;
+        return !FreeFarmCounter.away(squared) || counter && action==Action.BUY
+                || kitchen && (action==Action.RESERVE || action==Action.BUY || action==Action.CANCEL);
+    }
+
     private static Result execute(ServerLevel level, @Nullable ServerPlayer player, FarmAccess access, Request q,
                                   @Nullable KitchenTrade.Wallet wallet) {
         if (access == null || q == null || !level.getServer().isSameThread() || busy
@@ -141,10 +149,11 @@ public final class FarmMarket {
                     || site.period() < 0 || site.rateBps() < 0 || site.rateBps() > 10000
                     || !site.farmer().isAlive() || site.farmer().level() != level || site.farmer() != level.getEntity(q.farmer())
                     || !site.farmer().getUUID().equals(q.farmer()) || !level.hasChunkAt(site.farmer().blockPosition())
-                    || site.farmer().distanceToSqr(Vec3.atCenterOf(site.work())) > 36
+                    || !sellerAllowed(q.action(),site.farmer().distanceToSqr(Vec3.atCenterOf(site.work())),
+                            access==FreeFarmCounter.POSTED,wallet!=null)
                     || site.work().equals(site.treasury())) throw fail("DENIED");
             if (player != null && (!player.isAlive() || player.isSpectator() || player.level() != level
-                    || player.distanceToSqr(Vec3.atCenterOf(site.work())) > 36
+                    || FreeFarmCounter.away(player.distanceToSqr(Vec3.atCenterOf(site.work())))
                     || !level.hasChunkAt(site.work()) || !level.mayInteract(player, site.work()))) throw fail("DENIED");
             var roster = SettlementRoster.get(level);
             var town = roster.town(site.town());

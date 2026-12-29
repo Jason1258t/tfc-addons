@@ -89,7 +89,7 @@ final class KitchenTrade {
     }
 
     static List<Quote> quotes(ServerLevel level,DiningRoom.Counter point,UUID farmer) {
-        return inspect(level,point,FreeFarmCounter.site(level,null,farmer),false);
+        return inspect(level,point,FreeFarmCounter.posted(level,null,farmer),false);
     }
 
     static Quote choose(List<Quote> offers,UUID lot,int count) {
@@ -183,7 +183,7 @@ final class KitchenTrade {
         private boolean keeper(ServerLevel l,Mob carrier) {
             if (carrier==null || carrier.level()!=l || !carrier.isAlive() || !carrier.onGround()
                     || carrier.isPassenger() || carrier.isRemoved() || l.getEntity(carrier.getUUID())!=carrier
-                    || carrier.distanceToSqr(Vec3.atCenterOf(q.work()))>2.25) return false;
+                    || !(carrier.distanceToSqr(Vec3.atCenterOf(q.work()))<=2.25)) return false;
             var town=SettlementRoster.get(l).town(point.town());
             var r=town==null?null:town.resident(carrier.getUUID());
             var job=r==null?null:town.vacancy(r.vacancy());
@@ -195,14 +195,14 @@ final class KitchenTrade {
 
         boolean available(ServerLevel level) {
             if (!reserved() || held) return false;
-            try { return q.equals(choose(inspect(level,point,FreeFarmCounter.site(level,null,q.farmer()),true),q.lot(),q.count())); }
+            try { return q.equals(choose(inspect(level,point,FreeFarmCounter.posted(level,null,q.farmer()),true),q.lot(),q.count())); }
             catch (IllegalArgumentException unavailable) { return false; }
         }
 
         FarmAccess.Site authorize(ServerLevel l,Mob carrier,Request req) {
             var a=req.action();
             if (held || !req.equals(request(a))) return null;
-            var site=FreeFarmCounter.site(l,null,q.farmer());
+            var site=FreeFarmCounter.posted(l,null,q.farmer());
             if (site==null || !site.town().equals(point.town()) || !site.work().equals(q.work())) return null;
             // Cancellation releases this purse's reservation even after spoilage or a rollover.
             if (a==Action.CANCEL) return reserved()?site:null;

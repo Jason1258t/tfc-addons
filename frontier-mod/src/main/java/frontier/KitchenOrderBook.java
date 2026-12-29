@@ -107,11 +107,7 @@ final class KitchenOrderBook {
         var access=KitchenAccess.check(l,b,c.actor(),true);
         require(access!=null,"Проверьте наём повара, котелок и доступ к прилавку");
         if (q.action()==FARM_LIST) {
-            var offered=list(offers(c,point));
-            out.put("Offers",offered);
-            if (offered.isEmpty() && c.town().settlers().stream().anyMatch(person->
-                    c.town().independent(person.npc())!=null && FreeFarmCounter.away(l,person.npc())))
-                out.putBoolean("FarmerAway",true);
+            out.put("Offers",list(offers(c,point)));
             return;
         }
         require(q.action()==FARM_BUY ? offer!=null : q.action()==FARM_QUOTE && q.revision()==0,CHANGED);

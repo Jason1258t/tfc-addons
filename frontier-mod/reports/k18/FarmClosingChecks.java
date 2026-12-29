@@ -15,6 +15,9 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import static frontier.TradeChecks.*;
+import static frontier.FarmMarket.Action.BUY;
+import static frontier.FarmMarket.Action.RESERVE;
+import static frontier.FarmMarket.Action.CANCEL;
 import static frontier.FreeFarmCounter.Turn.*;
 
 /** Read the failed HARVEST18 world. Only a disposable copy of the account may be modified. */
@@ -84,8 +87,41 @@ final class FarmClosingChecks {
             test(!FreeFarmCounter.away(36) && FreeFarmCounter.away(36.0001)
                     && FreeFarmCounter.turn(rows,period,36)==TRADE);
             test(root.getList("History",10).size()==6 && Arrays.equals(Files.readAllBytes(file),original));
+            for (var action:FarmMarket.Action.values()) {
+                test(FarmMarket.sellerAllowed(action,36,false,false));
+                test(!FarmMarket.sellerAllowed(action,distance,false,false));
+                test(FarmMarket.sellerAllowed(action,distance,true,false)==(action==BUY));
+                test(FarmMarket.sellerAllowed(action,distance,false,true)==(action==RESERVE || action==CANCEL || action==BUY));
+                test(!FarmMarket.sellerAllowed(action,Double.NaN,false,true));
+            }
+            var owner=root.getUUID("Town");
+            var rate=rows.getFirst().rateBps();
+            var site=new FarmAccess.Site(owner,null,work,city,period,rate,FreeFarmCounter.TERMS);
+            var active=KitchenTrade.active(farmer,site,rows,false,lookup);
+            var page=KitchenOrderBook.list(active);
+            test(page.size()==2 && page.getCompound(0).getInt("Available")==3 && page.getCompound(1).getInt("Available")==3);
+            var row=KitchenOrderBook.select(active,active.getFirst().lot(),1);
+            var q=KitchenTrade.choose(active,row.lot(),1);
+            var w=KitchenTrade.create(id(240),kitchen,q);
+            var env=new FarmStore.Environment(owner,work,source,city,till,w.actor(),w.port(),period,rate,FreeFarmCounter.TERMS);
+            test(market.execute(env,w.request(RESERVE)).status().equals("OK"));
+            test(KitchenTrade.active(farmer,site,market.views(source),true,lookup).equals(List.of(q)));
+            test(market.execute(env,w.request(CANCEL)).status().equals("OK"));
+            test(KitchenTrade.active(farmer,site,market.views(source),false,lookup).equals(active));
+            var paid=KitchenTrade.create(id(241),kitchen,q);
+            var e=new FarmStore.Environment(owner,work,source,city,till,paid.actor(),paid.port(),period,rate,FreeFarmCounter.TERMS);
+            test(market.execute(e,paid.request(RESERVE)).status().equals("OK"));
+            paid.port().container().setItem(0,new ItemStack(coin,3));
+            test(market.execute(e,paid.request(BUY)).status().equals("OK"));
+            var loaded=new FarmStore(copy,"minecraft:overworld",farmer,lookup,Restaurant::denomination);
+            test(loaded.execute(e,paid.request(BUY)).status().equals("REPLAY"));
+            var after=loaded.views(source);
+            test(after.size()==2 && after.stream().allMatch(v->v.balance()==12 && v.reserved()==0
+                    && v.free()==(v.lot().equals(q.lot())?2:3)));
+            test(paid.port().container().countItem(coin)==0 && paid.port().container().countItem(rows.getFirst().stock().getItem())==1);
+            test(Arrays.equals(Files.readAllBytes(file),original));
             System.out.println("PASS PAIR18 failed-save distance="+Math.sqrt(distance)
-                    +" absent=true lots=3+3 balance=9 reserved=0 period=0 checks="+checks);
+                    +" absent=true lots=3+3 balance=9 copy=2+3 paid=3 replay=stable checks="+checks);
             return;
         }
         var old=rows.getFirst();

@@ -85,8 +85,11 @@ public final class FreeFarmCounter {
         }
     }
 
-    static @Nullable Site site(ServerLevel level, @Nullable ServerPlayer buyer, UUID npc) {
-        return inspect(level,buyer,npc,true);
+    // The F2 ledger contains only goods already entrusted to this counter.
+    static final FarmAccess POSTED=FreeFarmCounter::authorize;
+
+    static @Nullable Site posted(ServerLevel level, @Nullable ServerPlayer buyer, UUID npc) {
+        return inspect(level,buyer,npc,false);
     }
 
     static boolean canApproach(ServerLevel level,UUID npc,BlockPos work) {
@@ -96,13 +99,7 @@ public final class FreeFarmCounter {
 
     static boolean away(double squared) { return !(squared<=36); }
 
-    // Only report absence, never the stock, address or an executable quote.
-    static boolean away(ServerLevel level,UUID npc) {
-        var site=inspect(level,null,npc,false);
-        return site!=null && away(site.farmer().distanceToSqr(Vec3.atCenterOf(site.work())));
-    }
-
-    // All transactions still require the seller to be present at site().
+    // A public sale waives only the seller's distance. Ownership and the buyer's access still apply.
     private static @Nullable Site inspect(ServerLevel level,@Nullable ServerPlayer buyer,UUID npc,boolean present) {
         var roster=SettlementRoster.get(level);
         var town=roster.townOf(npc);
@@ -120,7 +117,7 @@ public final class FreeFarmCounter {
         try {bps=FarmTax.read(data,period).current();}
         catch (IllegalArgumentException | IllegalStateException damaged) {return null;}
         if (buyer!=null && (buyer.level()!=level || !buyer.isAlive() || buyer.isSpectator()
-                || buyer.distanceToSqr(Vec3.atCenterOf(work))>36 || !level.mayInteract(buyer,work))) return null;
+                || away(buyer.distanceToSqr(Vec3.atCenterOf(work))) || !level.mayInteract(buyer,work))) return null;
         var entity=level.getEntity(npc);
         if (entity==null || !entity.isAlive() || entity.isRemoved() || present && away(entity.distanceToSqr(Vec3.atCenterOf(work)))
                 || !unclaimed(level,core,work,entity.blockPosition())) return null;
@@ -139,7 +136,7 @@ public final class FreeFarmCounter {
     }
 
     private static @Nullable Site authorize(ServerLevel level,@Nullable ServerPlayer player,Request q) {
-        Site s=site(level,player,q.farmer());
+        Site s=inspect(level,player,q.farmer(),q.action()!=Action.BUY);
         if (s==null) return null;
         return switch (q.action()) {
             case STOCK -> player==null && product(((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0)) ? s : null;
@@ -174,8 +171,8 @@ public final class FreeFarmCounter {
 
     public static List<Offer> offers(ServerPlayer player, UUID npc) {
         var level=player.serverLevel();
-        var s=site(level,player,npc);
-        if (s==null) throw new IllegalArgumentException("Проверьте рынок, ставку и доступ к фермеру у сундука.");
+        var s=posted(level,player,npc);
+        if (s==null) throw new IllegalArgumentException("Проверьте рынок, ставку и доступ к прилавку фермера.");
         var rows=FarmMarket.views(level,npc).stream()
                 .filter(v->v.period()==s.period() && v.rateBps()==s.rateBps() && v.taxDue()==0
                         && v.available(TERMS)>0 && product(v.stock()))
@@ -185,7 +182,7 @@ public final class FreeFarmCounter {
     }
 
     public static FarmMarket.Result buy(ServerPlayer player,UUID farmer,UUID lot,int count,UUID id) {
-        return FarmMarket.execute(player.serverLevel(),player,FreeFarmCounter::authorize,
+        return FarmMarket.execute(player.serverLevel(),player,POSTED,
                 new Request(id,farmer,Action.BUY,lot,count,TERMS.unitSpur(),-1));
     }
 

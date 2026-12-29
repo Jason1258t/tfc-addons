@@ -67,9 +67,7 @@ public final class SupplyOrder {
         for (var person : town.settlers()) {
             var farmer = person.npc();
             if (town.independent(farmer) == null) continue;
-            var seller = level.getEntity(farmer);
-            if (seller == null || buyer.distanceToSqr(seller) > 36
-                    || buyer.distanceToSqr(Vec3.atCenterOf(BlockPos.of(person.work()))) > 36) continue;
+            if (buyer.distanceToSqr(Vec3.atCenterOf(BlockPos.of(person.work()))) > 36) continue;
             try {
                 for (var offer:FreeFarmCounter.offers(buyer,farmer)) {
                     var bid=new Bid(farmer,offer);
