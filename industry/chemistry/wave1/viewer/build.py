@@ -50,7 +50,7 @@ def book(modules):
     import re
     manual = (WAVE / 'README.md').read_text()
     route = (WAVE.parent / 'reactors.md').read_text().split('## Воспроизведение')[0]
-    manual += '\n\n<h1 id="route">Три платы L1</h1>\n\n' + route.split('\n', 1)[1]
+    manual += '\n\n<h1 id="route">Три платы L1</h1>\n\n[Рассчитать возврат](#возврат-l1)\n\n' + route.split('\n', 1)[1]
     manual += '\n\n<h1 id="frontier">Холодильник для Frontier</h1>\n\n' + (WAVE / 'frontier-cold.md').read_text().split('\n', 1)[1]
     manual = manual.replace('(../reactors.md)', '(#route)').replace('(frontier-cold.md)', '(#frontier)')
     manual = re.sub(r'(?<!!)\[([^]]+)\]\((?!#)[^)]+\)', r'\1', manual)
@@ -71,9 +71,21 @@ def build(modules, out):
         (path / 'viewer.js').write_bytes((HERE / 'viewer.js').read_bytes())
         subprocess.run([modules / '.bin/esbuild', 'viewer.js', '--bundle', '--minify', '--outfile=bundle.js'],
                        cwd=work, env=dict(os.environ, NODE_PATH=str(modules)), check=True)
+        for name in ('gas.mjs', 'l1.mjs'):
+            (path / name).write_bytes((HERE / name).read_bytes())
+        (path / 'start.mjs').write_text("""
+            import {installGasCalculator} from './gas.mjs';
+            import {installReturnCalculator} from './l1.mjs';
+            installGasCalculator(document.getElementById('gas-calc'));
+            installReturnCalculator(document.getElementById('return-calc'));
+        """)
+        subprocess.run([modules / '.bin/esbuild', 'start.mjs', '--bundle', '--minify', '--outfile=gas.js'],
+                       cwd=work, check=True)
         license_text = (modules / 'three/LICENSE').read_text()
         script = '/*' + license_text + '*/\n' + (path / 'bundle.js').read_text().replace('</script', '<\\/script')
         html = (HERE / 'page.html').read_text().replace('WAVE_PREVIEW', png(WAVE / 'images/mounted.png'))
+        html = html.replace('WAVE_GAS', (HERE / 'gas.html').read_text()).replace('WAVE_CALCULATOR', (path / 'gas.js').read_text())
+        html = html.replace('WAVE_RETURN', (HERE / 'l1.html').read_text())
         out.write_text(html.replace('WAVE_BOOK', book(modules)).replace('WAVE_SCRIPT', script))
 
 

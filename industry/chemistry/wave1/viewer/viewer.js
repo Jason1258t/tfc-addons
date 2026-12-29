@@ -148,6 +148,3 @@ $('#manual').onclick=()=>{
     $('dialog').showModal();
     document.getElementById(sections[selected]||'модули').scrollIntoView();
 };
-$('#close').onclick=()=>$('dialog').close();
-$('#toc').onclick=()=>$('dialog').scrollTop=0;
-$('#line').onclick=()=>$('#route').scrollIntoView();

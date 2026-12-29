@@ -1,0 +1,29 @@
+<form id="gas-calc" class="calc">
+<h2 id="газовые-линии">Газовые линии</h2>
+<p>Рассчитайте запас для электролизёра и выберите баллон для одного чистого газа. Дальше — <a href="#возврат-l1">планировщик возврата L1</a>.</p>
+<fieldset>
+<legend>Свободное место на выходах</legend>
+<p>Введите текущие показания трёх внутренних баков в мБ. Расчёт предполагает, что выходы закрыты, питание, солёная вода и мембрана есть.</p>
+<div class="calc-row">
+<label>Водород<input type="number" name="h2" inputmode="numeric" min="0" max="4000" required value="500"><meter data-result="h2" aria-label="Бак водорода" min="0" max="4000"></meter></label>
+<label>Хлор<input type="number" name="cl2" inputmode="numeric" min="0" max="4000" required value="500"><meter data-result="cl2" aria-label="Бак хлора" min="0" max="4000"></meter></label>
+<label>Щёлочь<input type="number" name="alkali" inputmode="numeric" min="0" max="4000" required value="1000"><meter data-result="alkali" aria-label="Бак щёлочи" min="0" max="4000"></meter></label>
+</div>
+<output data-result="batches" aria-live="polite"></output>
+</fieldset>
+<fieldset>
+<legend>Порция для пустого баллона</legend>
+<p>Выберите водород, хлор, кислород или азот. На входе один компонент с корректным составом. Для обычной порции электролизёра оставьте концентрацию 1.</p>
+<div class="calc-row">
+<label>Состав<select name="type"><option value="1">Один из четырёх газов</option><option value="0">Другой газ или смесь</option></select></label>
+<label>Объём, мБ<input type="number" name="volume" inputmode="numeric" min="1" max="2147483647" value="250" required></label>
+<label>Концентрация<input type="number" name="concentration" inputmode="decimal" min="0.000001" max="1000000" step="any" value="1" required></label>
+<label>Фаза<select name="phase"><option value="1">Газ</option><option value="0">Старая порция без фазы</option><option value="2">Жидкость</option></select></label>
+<label>Температура<select name="warm"><option value="1">Выше точки кипения</option><option value="0">На границе или ниже</option></select></label>
+<label>Результаты реакции<select name="clear"><option value="1">Нет ожидающих</option><option value="0">Остались в смеси</option></select></label>
+</div>
+<output data-result="plan" aria-live="polite"></output>
+<p>Узел заправки работает при 300 В и 2 А. Одна операция переносит до 25 мБ. Ограничения подачи могут увеличить число операций. Сравнение по запасу учитывает концентрацию с точностью игрового числа float.</p>
+</fieldset>
+<button type="button">Вернуть исходные значения</button>
+</form>
