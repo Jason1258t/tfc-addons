@@ -202,7 +202,7 @@ final class LandLedger {
             case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
                     KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
                     SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN,CARE_STOP,PLANT_QUOTE,PLANT_ASSIGN,
-                    DRILL_QUOTE,DRILL_ASSIGN ->
+                    DRILL_QUOTE,DRILL_ASSIGN,BUILD_QUOTE,BUILD_ASSIGN ->
                     throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);

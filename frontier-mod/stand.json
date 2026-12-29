@@ -231,6 +231,13 @@
          "expect":["FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-drill-book18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-drill-book18-test start","sleep 300","frontier-drill-book18-test report"],
+         "expect":["FRONTIER DRILL BOOK18 PASS layout=35 changed=blocked replay=blocked planted=6 harvested=6 drill=0 seeds=6"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
