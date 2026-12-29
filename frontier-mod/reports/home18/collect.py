@@ -62,6 +62,13 @@ def collect(name, hashes, job, worlds):
         return passed and disk
     return passed
 
+if "--move" in sys.argv:
+    move = ("move-20261229-160024-23439e21",
+            ("1ccab1a1d12ca577671b28b5db1383ba7a7b449ce2b24b27c854a61f6b40447d",
+             "f32ee945f27c510f27dd66f0dbc8027fb79dfd7bfc2e53c87f92ebe0968de809"),
+            "20261229-160034-0501", [])
+    sys.exit(0 if collect(*move) else 1)
+
 if "--crew" in sys.argv:
     crew = ("crew-20261229-152201-4de7cf22",
             ("abed926ad6513063a63324cb44f9e542f9b9fc3db8a1392a5bf359f647944b61",
