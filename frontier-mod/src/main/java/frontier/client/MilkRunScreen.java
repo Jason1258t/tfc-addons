@@ -24,10 +24,10 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
     private final UUID worker;
     private final String name;
     private int x,y,source,receiver,amount=2000,ticks;
-    private boolean cart,started;
+    private boolean cart,started,showParking;
     private CompoundTag seen;
     private MilkRunPage list;
-    private UUID tracking;
+    private UUID tracking,parking;
     private Request waiting,quote,approval;
     private Component problem,tooltip;
     private String estimate="";
@@ -44,7 +44,8 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
     @Override public boolean isPauseScreen() {return false;}
     @Override public void onClose() {
-        if (approval!=null) refresh();
+        if (showParking) {showParking=false;buttons();}
+        else if (approval!=null) refresh();
         else parent.resumeMilk();
     }
     @Override protected void init() {
@@ -53,19 +54,33 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         else buttons();
     }
 
-    private void refresh() {send(LandBook.milkList(getMenu().containerId,getMenu().corePos(),worker));}
+    private void refresh() {
+        showParking=false;
+        send(LandBook.milkList(getMenu().containerId,getMenu().corePos(),worker));
+    }
     private Request selection() {
         return list.quote(getMenu().containerId,getMenu().corePos(),source,receiver,amount,cart);
     }
     private void review() {
         quote=selection();
+        var rack=list.parking(source);
+        parking=cart && rack!=null?rack.id():null;
         send(quote);
+    }
+    private void reuse() {
+        var next=list.repeat(source,amount);
+        if (next==null || getMenu().landPage()!=seen) {fail(tr("milk_changed"));return;}
+        receiver=next.receiver();
+        amount=next.amount();
+        cart=true;
+        showParking=false;
+        buttons();
     }
     private Request recall() {
         return LandBook.milkCancel(getMenu().containerId,getMenu().corePos(),worker,seen);
     }
     private void confirm() {
-        if (approval==null || !approval.equals(approval.action()==MILK_CANCEL?recall():LandBook.milkApproval(quote,seen))
+        if (approval==null || !approval.equals(approval.action()==MILK_CANCEL?recall():LandBook.milkApproval(quote,seen,parking))
                 || approval.action()==MILK_ASSIGN && !estimate.equals(seen.getString("Estimate"))) {
             fail(tr("milk_changed"));return;
         }
@@ -81,6 +96,7 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
     }
     private void fail(Component message) {
         problem=message;
+        showParking=false;
         waiting=approval=null;
         tracking=null;
         buttons();
@@ -101,7 +117,7 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         if (!list.sources().isEmpty() && !list.receivers().isEmpty()
                 && list.sources().get(source).pos().equals(list.receivers().get(receiver).pos())) {
             if (list.receivers().size()>1) receiver=(receiver+1)%list.receivers().size();
-            else if (list.sources().size()>1) source=(source+1)%list.sources().size();
+            else if (list.sources().size()>1 && list.parking(source)==null) source=(source+1)%list.sources().size();
         }
         adjustAmount();
     }
@@ -123,16 +139,20 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
             fail(reason.isBlank()?tr("milk_changed"):Component.literal(reason));
             return;
         }
+        if (tracking!=null && (parking==null?p.contains("Parking"):!p.hasUUID("Parking") || !parking.equals(p.getUUID("Parking")))) {
+            fail(tr("milk_changed"));return;
+        }
         if (action==MILK_LIST) {
             var fresh=MilkRunPage.read(getMenu().corePos(),worker,tracking,p);
             if (fresh==null) {fail(tr("milk_changed"));return;}
+            parking=p.hasUUID("Parking")?p.getUUID("Parking"):null;
             receive(fresh);
         } else if (action==MILK_QUOTE) {
-            approval=LandBook.milkApproval(quote,p);
+            approval=LandBook.milkApproval(quote,p,parking);
             if (approval==null) {fail(tr("milk_changed"));return;}
             estimate=p.getString("Estimate");
         } else if (action==MILK_ASSIGN) {
-            if (!LandBook.milkResult(quote,p,true)) {fail(tr("milk_changed"));return;}
+            if (!LandBook.milkResult(quote,p,true,parking)) {fail(tr("milk_changed"));return;}
             tracking=p.getUUID("Order");
         } else if (!LandBook.milkCancelled(waiting,worker,p)) {fail(tr("milk_changed"));return;}
         seen=p;waiting=null;ticks=0;
@@ -179,8 +199,14 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
             });
             return;
         }
+        boolean parked=list.parking(source)!=null;
+        if (showParking) {
+            button(10,202,292,tr("milk_reuse"),this::reuse).active=list.repeat(source,amount)!=null;
+            return;
+        }
+        if (parked) button(10,202,132,tr("milk_parking"),()->{showParking=true;buttons();});
         arrows(60,true,list.sources().size());
-        arrows(91,false,list.receivers().size());
+        arrows(94,false,list.receivers().size());
         if (list.sources().isEmpty() || list.receivers().isEmpty()) return;
         int[] options=bulk()?BULK:BATCH;
         int span=294/options.length;
@@ -194,7 +220,7 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         }
         button(10,142,145,choice(!cart,tr("milk_foot")),()->{cart=false;buttons();}).active=cart && amount<=10000;
         button(157,142,145,choice(cart,tr("milk_cart")),()->{cart=true;buttons();}).active=!cart;
-        button(10,202,292,tr("milk_review"),this::review).active=selection()!=null;
+        button(parked?146:10,202,parked?156:292,tr("milk_review"),this::review).active=selection()!=null;
     }
 
     private void wrap(GuiGraphics g,Component text,int left,int top,int width,int lines,int color,int mx,int my) {
@@ -214,11 +240,22 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         var label=from?tr("milk_source"):p.vat()?tr("milk_vat"):tr("milk_barrel");
         wrap(g,tr("milk_point",label,n+1,options.size(),p.pos().toShortString()),36,top,240,1,INK,mx,my);
         wrap(g,tr("dairy_milk",p.milk(),p.capacity()),36,top+11,240,1,GREEN,mx,my);
+        if (p.parking()!=null) wrap(g,tr("milk_parked",p.parking().count()),36,top+22,240,1,INK,mx,my);
+    }
+    private void parkingCard(GuiGraphics g,int mx,int my) {
+        var p=list.sources().get(source);
+        var rack=p.parking();
+        wrap(g,tr("milk_park_tap",name,p.pos().toShortString(),rack.count(),rack.destination().toShortString()),
+                13,38,286,5,INK,mx,my);
+        wrap(g,tr("milk_unload"),13,92,286,6,INK,mx,my);
+        boolean offered=list.repeat(source,amount)!=null;
+        wrap(g,offered?tr("milk_use_cart"):tr("milk_park_missing"),13,154,286,4,offered?GREEN:RED,mx,my);
     }
     private Component issue() {
         var a=list.sources().get(source);
         var b=list.receivers().get(receiver);
         if (a.pos().equals(b.pos())) return tr("milk_same");
+        if (cart && a.parking()!=null && !a.parking().matches(b,amount)) return tr("milk_park_wrong");
         if (a.milk()<amount) return tr("milk_short",amount-a.milk());
         if (!b.vat() && b.milk()!=0) return tr("milk_empty");
         return tr("milk_room",b.capacity()-b.milk());
@@ -236,6 +273,7 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         tooltip=null;
         if (problem!=null) wrap(g,problem,13,44,286,14,RED,mx,my);
         else if (waiting!=null && tracking==null) wrap(g,tr("waiting"),13,45,286,2,INK,mx,my);
+        else if (showParking) parkingCard(g,mx,my);
         else if (approval!=null || tracking!=null) {
             boolean stop=approval!=null && approval.action()==MILK_CANCEL;
             var route=tr("milk_route",name,seen.getInt("Amount")/1000,seen.getBoolean("Cart")?tr("milk_cart"):tr("milk_foot"),
@@ -250,13 +288,14 @@ final class MilkRunScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         } else {
             wrap(g,list.status().isBlank()?tr("keeper_name",name):Component.literal(list.status()),13,36,286,2,INK,mx,my);
             point(g,true,58,mx,my);
-            point(g,false,89,mx,my);
+            point(g,false,93,mx,my);
             if (list.sources().isEmpty() || list.receivers().isEmpty())
                 wrap(g,tr("milk_setup"),13,129,286,6,INK,mx,my);
             else {
                 boolean ready=selection()!=null;
                 var mode=cart?tr("milk_horse"):tr("milk_walk");
-                var hint=!ready?issue():amount<=10000?tr("milk_one",mode)
+                var hint=!ready?issue():cart && list.parking(source)!=null?tr("milk_use_cart")
+                        :amount<=10000?tr("milk_one",mode)
                         :tr("milk_supplies",amount==20000?"5, 6":"5, 6, 7",mode);
                 wrap(g,hint,13,165,286,3,ready?INK:RED,mx,my);
             }
