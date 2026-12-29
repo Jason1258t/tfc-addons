@@ -26,6 +26,7 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
     KitchenOrderBook.Offer purchaseOffer;
     KitchenTarget.Offer targetOffer;
     FarmTax.Offer taxOffer;
+    MilkRunBook.Offer milkOffer;
     CheeseBook.Offer cheeseOffer;
     CheeseBook.WheelOffer wheelOffer;
     WarehouseAgreement.Offer warehouseOffer;

@@ -220,11 +220,16 @@ public final class MilkCart {
         return hit.getType()==HitResult.Type.MISS || waitFor("Освободите подход к повозке");
     }
 
-    boolean load(Context c,Entity npc,List<ItemStack> cargo) {
+    boolean canLoad(Context c,Entity npc) {
         if (phase!=Phase.RESERVED || !ready(c)) return false;
         var t=secure(c,npc);
-        return t!=null && beside(c,npc,t.cart,plan.tap)
-                && pack(t.cart.getPersistentData(),cargo,c.level().registryAccess());
+        return t!=null && beside(c,npc,t.cart,plan.tap);
+    }
+
+    boolean load(Context c,Entity npc,List<ItemStack> cargo) {
+        if (!canLoad(c,npc)) return false;
+        var t=find(c.level(),plan);
+        return t!=null && pack(t.cart.getPersistentData(),cargo,c.level().registryAccess());
     }
 
     boolean advance(Context c,Entity npc) {

@@ -21,6 +21,8 @@ final class LandLedger {
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
+            boolean milk=q.action()==Action.MILK_LIST || q.action()==Action.MILK_QUOTE
+                    || q.action()==Action.MILK_ASSIGN || q.action()==Action.MILK_CANCEL;
             boolean cheese=q.action()==Action.CHEESE_LIST || q.action()==Action.CHEESE_QUOTE || q.action()==Action.CHEESE_ASSIGN;
             boolean tax=q.action()==Action.FARM_TAX_VIEW || q.action()==Action.FARM_TAX_SET;
             boolean purchase=q.action()==Action.FARM_TARGET_VIEW || q.action()==Action.FARM_TARGET_SET
@@ -37,6 +39,7 @@ final class LandLedger {
             boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
             boolean network=irrigation || q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
+                if (q.action()!=Action.MILK_ASSIGN) menu.milkOffer=null;
                 if (q.action()!=Action.CHEESE_ASSIGN) {
                     menu.cheeseOffer=null;
                     menu.wheelOffer=null;
@@ -55,13 +58,14 @@ final class LandLedger {
                 if (q.action()!=Action.DAIRY_ASSIGN) menu.dairyOffer=null;
                 if (!keeper) menu.keeperOffer=null;
                 if (!network) menu.networkOffer=null;
-                if (pen || cheese || tax || purchase || dairy || keeper || network || care || planting || drill || build) {
+                if (milk || pen || cheese || tax || purchase || dairy || keeper || network || care || planting || drill || build) {
                     menu.deliveryOffer=null;
                     menu.supplyOffer=null;
                 }
             }
-            if (pen || cheese || tax || purchase || dairy || keeper || network || care || planting || drill || build) {
-                if (pen) DairyPenBook.page(c,q,out);
+            if (milk || pen || cheese || tax || purchase || dairy || keeper || network || care || planting || drill || build) {
+                if (milk) MilkRunBook.page(c,q,out);
+                else if (pen) DairyPenBook.page(c,q,out);
                 else if (cheese) CheeseBook.page(c,q,out);
                 else if (tax) FarmTax.page(c,q,out);
                 else if (purchase) KitchenOrderBook.page(c,q,out);

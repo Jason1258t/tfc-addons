@@ -225,7 +225,7 @@ public final class CheeseWorkerT18 {
     private static boolean endpoint(CompoundTag page,String key,BlockPos pos,int milk) {
         for (var entry:page.getList(key,Tag.TAG_COMPOUND)) {
             var row=(CompoundTag)entry;
-            if (row.getLong("Pos")==pos.asLong()) return row.getInt("Capacity")==10000
+            if (row.getLong("Pos")==pos.asLong()) return row.getInt("Capacity")==(pos.equals(VAT)?10000:4000)
                     && row.contains("Milk",Tag.TAG_INT) && row.getInt("Milk")==milk && row.getBoolean("Vat")==pos.equals(VAT);
         }
         return false;

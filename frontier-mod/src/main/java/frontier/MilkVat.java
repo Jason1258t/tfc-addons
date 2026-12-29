@@ -48,7 +48,7 @@ public final class MilkVat extends BlockEntity {
 
     boolean removable(ServerLevel world,ServerPlayer actor) {
         return damaged==null && milk.isEmpty() && (owner.equals(LandBook.NONE) || owner.equals(actor.getUUID()))
-                && !DairyJob.occupied(world,worldPosition);
+                && !DairyJob.occupied(world,worldPosition) && !MilkRun.occupied(world,worldPosition);
     }
 
     private MilkVatLayout layout() {
@@ -154,7 +154,7 @@ public final class MilkVat extends BlockEntity {
         if (!(level instanceof ServerLevel world) || !world.getServer().isSameThread() || actor.level()!=world
                 || !actor.isAlive() || actor.isSpectator() || !actor.mayBuild()) return false;
         boolean npc=DairyJob.canFillVat(world,actor,worldPosition);
-        if (!npc && (!owner.equals(actor.getUUID()) || DairyJob.occupied(world,worldPosition))) return false;
+        if (!npc && (!owner.equals(actor.getUUID()) || DairyJob.occupied(world,worldPosition) || MilkRun.occupied(world,worldPosition))) return false;
         int limit=capacity();
         if (limit==0) return false;
         var original=actor.getMainHandItem();
