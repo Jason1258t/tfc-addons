@@ -407,6 +407,7 @@
   "frontier.land.tax_title": "Farm tax",
   "frontier.land.tax_review": "Review change",
   "frontier.land.tax_current": "Period %s · current rate %s",
+  "frontier.land.tax_unchanged": "Period %s · unchanged at %s",
   "frontier.land.tax_next": "Period %s · scheduled rate %s",
   "frontier.land.tax_saved": "Saved. All sales this period retain the current rate.",
   "frontier.land.tax_confirm": "Set %s for all independent farms starting in period %s? This replaces any planned rate. Current sales keep their rate.",

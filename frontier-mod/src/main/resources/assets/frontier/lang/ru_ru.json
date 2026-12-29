@@ -407,6 +407,7 @@
   "frontier.land.tax_title": "Налог на хозяйства",
   "frontier.land.tax_review": "Проверить изменение",
   "frontier.land.tax_current": "Период %s · сейчас %s",
+  "frontier.land.tax_unchanged": "Период %s · без изменений, %s",
   "frontier.land.tax_next": "Период %s · назначено %s",
   "frontier.land.tax_saved": "Изменение принято. До конца этого периода продажи облагаются по прежней ставке.",
   "frontier.land.tax_confirm": "Назначить %s для всех самостоятельных хозяйств с периода %s? Это заменит ранее назначенную ставку. Продажи текущего периода не пересчитываются.",

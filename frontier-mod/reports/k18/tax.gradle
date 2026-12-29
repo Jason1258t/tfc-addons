@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k18/tax')
+        tasks.register('compileTaxLabelChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k18/TaxLabelChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('taxLabelChecks', JavaExec) {
+            dependsOn tasks.named('compileTaxLabelChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.client.TaxLabelChecks'
+            args project.file('src/main/resources/assets/frontier/lang').absolutePath
+        }
+    }
+}
