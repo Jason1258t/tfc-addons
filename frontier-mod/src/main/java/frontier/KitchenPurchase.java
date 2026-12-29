@@ -47,6 +47,12 @@ final class KitchenPurchase extends SettlementData {
         return b.quarantined() || b.workers.containsKey(worker);
     }
 
+    static boolean walking(ServerLevel level,UUID worker) {
+        var b=get(level);
+        var r=b.workers.get(worker);
+        return !b.quarantined() && r!=null && r.onDuty(level);
+    }
+
     static boolean locked(ServerLevel level,UUID resident) {
         var b=get(level);
         return b.quarantined() || b.workers.containsKey(resident)
@@ -86,7 +92,8 @@ final class KitchenPurchase extends SettlementData {
         String phase=r.wallet.delivered()?(r.wallet.bought()?"Доставлено":"Отменено")
                 :r.wallet.bought()?"Везёт покупку":r.wallet.cancelled()?"Возвращает деньги"
                 :r.cancel?"Снимает бронь":r.wallet.funded()?"Идёт к фермеру":"Бронь · идёт за деньгами";
-        return phase+" · "+q.count()+" шт. · "+q.total()+" spur"
+        var crop="tfc:food/carrot".equals(q.item())?FieldCrop.CARROT:FieldCrop.CABBAGE;
+        return phase+" · "+crop.label+" × "+q.count()+" · "+q.total()+" spur"
                 +(r.reason.isBlank()?"":" · "+r.reason);
     }
 
@@ -242,6 +249,12 @@ final class KitchenPurchase extends SettlementData {
 
         Counter point() {return wallet.point();}
         boolean open() {return held || changing || wallet.held() || !wallet.delivered();}
+        boolean onDuty(ServerLevel l) {
+            if (held || changing || wallet.held() || wallet.delivered() || cancel && wallet.reserved()) return false;
+            var phase=ResidentRoutinePolicy.get().phase(l.getDayTime()).activity();
+            return phase==ResidentRoutinePolicy.Activity.WORK || phase==ResidentRoutinePolicy.Activity.FOOD
+                    && (wallet.bought() || wallet.cancelled());
+        }
         boolean cancellable() {return !held && !changing && !cancel && !wallet.held() && wallet.reserved() && !wallet.bought();}
         CompoundTag proof() {
             var n=new CompoundTag();
@@ -352,7 +365,7 @@ final class KitchenPurchase extends SettlementData {
                 release(c,r,till,r.cancel?r.reason:"Лавка или свежая партия недоступна");
             return;
         }
-        if (!shift(l)) {
+        if (!r.onDuty(l)) {
             r.walk.stop();
             r.reason="Ждём рабочей смены";
             return;
