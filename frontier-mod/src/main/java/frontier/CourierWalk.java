@@ -83,7 +83,7 @@ final class CourierWalk {
         choices.sort(Comparator.comparingDouble(p -> mob.distanceToSqr(Vec3.atBottomCenterOf(p))));
         stand = choices.get(Math.floorMod(attempts++, choices.size()));
         if (route == null) {
-            route = new PostRoute(level, mob, center);
+            route = new PostRoute(level, mob, center, access.binding());
             mob.goalSelector.addGoal(0, route);
         }
         route.request(stand, 60);
