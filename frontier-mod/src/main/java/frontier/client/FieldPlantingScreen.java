@@ -1,0 +1,153 @@
+package frontier.client;
+
+import frontier.FactoriaCoreMenu;
+import frontier.LandBook;
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import static frontier.LandBook.Action.PLANT_ASSIGN;
+
+/** The player chooses only the number of harvests. The current field and its grower stay linked. */
+final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
+    private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823,LINES=8;
+    private final LandBookScreen parent;
+    private final BlockPos center,pos;
+    private final CompoundTag field;
+    private int x,y,cycles=1,ticks,page;
+    private LandBook.Request preview,waiting;
+    private CompoundTag seen,review;
+    private Component problem;
+    private boolean assigned;
+    private List<FormattedCharSequence> lines;
+
+    private static Component tr(String name,Object... args) {
+        return Component.translatable("frontier.land."+name,args);
+    }
+
+    FieldPlantingScreen(LandBookScreen parent,BlockPos center,CompoundTag field) {
+        super(tr("plant_title"));
+        this.parent=parent;
+        this.center=center;
+        this.field=seen=field;
+        pos=BlockPos.of(field.getCompound("FieldCare").getLong("Pos"));
+    }
+    @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
+    @Override public boolean isPauseScreen() {return false;}
+    @Override public void onClose() {
+        parent.resumeInspection();
+        minecraft.setScreen(parent);
+    }
+    @Override protected void init() {
+        x=(width-312)/2;y=(height-230)/2;
+        buttons();
+    }
+
+    private void send(LandBook.Request request) {
+        if (waiting!=null) return;
+        problem=null;page=ticks=0;
+        if (request==null || seen!=getMenu().landPage()) {
+            problem=tr("field_changed");review=null;
+        } else {
+            waiting=request;
+            PacketDistributor.sendToServer(request);
+        }
+        buttons();
+    }
+
+    @Override public void tick() {
+        if (minecraft.player==null || minecraft.player.containerMenu!=getMenu()) {minecraft.setScreen(null);return;}
+        var result=getMenu().landPage();
+        if (waiting==null) {
+            if (seen!=result && !assigned) {
+                seen=result;problem=tr("field_changed");review=null;page=0;buttons();
+            }
+            return;
+        }
+        boolean signing=waiting.action()==PLANT_ASSIGN;
+        if (result==null || result==seen || !waiting.action().name().equals(result.getString("Action"))) {
+            if (++ticks<100) return;
+            problem=tr("timeout");
+        } else if (result.contains("Error")) problem=Component.literal(result.getString("Error"));
+        else if (!LandBook.plantResult(preview,result,signing)
+                || signing && (review==null || result.getLong("Work")!=review.getLong("Work")
+                        || result.getInt("Beds")!=review.getInt("Beds"))) problem=tr("field_changed");
+        else assigned=signing;
+        seen=result;waiting=null;
+        review=problem==null?result:null;
+        buttons();
+    }
+
+    private void button(int left,int top,int width,Component caption,Runnable task,boolean active) {
+        addRenderableWidget(Button.builder(caption,b->task.run()).bounds(x+left,y+top,width,18).build()).active=active;
+    }
+
+    private Component body() {
+        if (waiting!=null) return tr("waiting");
+        if (problem!=null) return problem;
+        if (assigned) return tr("plant_done",review.getInt("Beds"),cycles);
+        if (review!=null) return Component.literal(review.getString("Estimate"));
+        String status=field.getCompound("FieldCare").getString("Planting");
+        var hint=tr("plant_hint",LandBook.PLANT_BEDS,LandBook.PLANT_CYCLES);
+        return status.isBlank()?hint:Component.literal(status+"\n").append(hint);
+    }
+
+    private void buttons() {
+        clearWidgets();
+        button(7,6,49,tr("back"),this::onClose,true);
+        lines=font.split(body(),286);
+        page=Math.min(page,Math.max(0,(lines.size()-1)/LINES));
+        if (lines.size()>LINES) {
+            button(10,175,86,tr("device_previous"),()->{page--;buttons();},page>0);
+            button(216,175,86,tr("device_next"),()->{page++;buttons();},(page+1)*LINES<lines.size());
+        }
+        if (waiting!=null) return;
+        if (assigned) {
+            button(10,202,292,tr("care_field"),this::onClose,true);
+        } else if (review!=null || problem!=null) {
+            button(10,202,95,tr("advance_edit"),()->{review=null;problem=null;page=0;buttons();},true);
+            if (review!=null) button(110,202,192,tr("plant_sign"),
+                    ()->send(LandBook.plantApproval(preview,review)),true);
+        } else {
+            button(12,51,43,Component.literal("−1"),()->{cycles--;buttons();},cycles>1);
+            button(257,51,43,Component.literal("+1"),()->{cycles++;buttons();},cycles<LandBook.PLANT_CYCLES);
+            button(10,202,292,tr("plant_quote"),()->{
+                preview=LandBook.plantQuote(getMenu().containerId,center,field,cycles);
+                send(preview);
+            },true);
+        }
+    }
+
+    @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
+        super.renderBackground(g,mx,my,dt);
+        g.fill(x-2,y-2,x+314,y+232,0xff412c21);
+        g.fill(x,y,x+312,y+230,0xffeadbb5);
+        g.fill(x+2,y+2,x+310,y+28,0xff394638);
+        g.fill(x+7,y+76,x+305,y+171,0xffdac79e);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+        super.render(g,mx,my,dt);
+        g.drawCenteredString(font,title,x+156,y+11,0xffffe8ba);
+        g.drawString(font,tr("field_point",pos.toShortString()),x+12,y+34,INK,false);
+        if (review!=null) {
+            var work=BlockPos.of(review.getLong("Work"));
+            g.drawString(font,tr("care_worker",work.toShortString()),x+12,y+55,INK,false);
+        } else {
+            var value=tr("plant_cycles",cycles);
+            g.drawString(font,value,x+156-font.width(value)/2,y+56,INK,false);
+        }
+        for (int i=0;i<LINES && page*LINES+i<lines.size();i++)
+            g.drawString(font,lines.get(page*LINES+i),x+13,y+84+10*i,problem!=null?RED:assigned?GREEN:INK,false);
+        if (lines.size()>LINES) {
+            var footer=tr("device_page",page+1,(lines.size()+LINES-1)/LINES);
+            g.drawString(font,footer,x+156-font.width(footer)/2,y+180,INK,false);
+        }
+    }
+}

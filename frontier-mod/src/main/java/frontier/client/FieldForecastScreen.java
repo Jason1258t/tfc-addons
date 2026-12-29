@@ -23,7 +23,7 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
     private final BlockPos center,pos;
     private final UUID parcel;
     private final long version;
-    private static final int LINES=10;
+    private static final int LINES=8;
     private int x,y,choice,ticks,page;
     private List<FormattedCharSequence> lines;
     private boolean waiting,failed,started;
@@ -109,6 +109,9 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
         button(182,58,120,tr("field_map"),()->{
             if (canLocate()) parent.showFieldOutlet(BlockPos.of(care.getLong("Outlet")));
         },canLocate());
+        button(10,177,292,tr("plant_title"),()->{
+            if (canLocate()) minecraft.setScreen(new FieldPlantingScreen(parent,center,seen));
+        },canLocate());
         lines=font.split(waiting?tr("waiting"):message,286);
         page=Math.min(page,Math.max(0,(lines.size()-1)/LINES));
         if (lines.size()>LINES) {
@@ -121,7 +124,7 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
         g.fill(x-2,y-2,x+314,y+228,0xff412c21);
         g.fill(x,y,x+312,y+226,0xffeadbb5);
         g.fill(x+2,y+2,x+310,y+28,0xff394638);
-        g.fill(x+7,y+80,x+305,y+195,0xffdac79e);
+        g.fill(x+7,y+80,x+305,y+174,0xffdac79e);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.render(g,mx,my,dt);

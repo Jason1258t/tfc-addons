@@ -5,6 +5,7 @@ import frontier.FactoriaCoreMenu;
 import frontier.LandBook;
 import frontier.LandSurvey;
 import frontier.Frontier;
+import frontier.FieldWork;
 import frontier.SettlementService;
 import frontier.Territory;
 import java.util.List;
@@ -34,7 +35,8 @@ import static frontier.devtest.SupplyTest.*;
 public final class FieldT17 {
     private static final BlockPos OUT=SOIL.south(4),OTHER=SOIL.east(3),MISSING=SOIL.east(6);
     private static String outcome;
-    private static int plantedAt;
+    private static int plantedAt,preparedAt;
+    private static final BlockPos PLANT_BED=SOIL.south(2).west();
     private static BlockPos cropBed,neighbour;
     private static BlockEntity plant,otherPlant;
     private static BlockState underCrop,underNeighbour;
@@ -284,14 +286,58 @@ public final class FieldT17 {
                 && status.contains("на всём участке только полив") && status.contains("Земляные работы приостановлены");
     }
 
-    private static void checkPlanted() {
+    private static void checkPlanted() throws Exception {
         var status=Earthworks.status(owner,CORE,farmer,false);
         require(mixed(status) && level.getBlockEntity(cropBed.above())==plant
                 && level.getBlockEntity(neighbour.above())==otherPlant && level.getBlockState(cropBed.below())==underCrop
                 && level.getBlockState(neighbour.below())==underNeighbour
                 && supplies.equals(chest(FARM).saveWithoutMetadata(level.registryAccess())),"planted site "+status);
+        var book=new NetworkBookF16(level,OUT);
+        int menu=owner.containerMenu.containerId;
+        book.page(LandBook.plantQuote(menu,SOIL,page(cropBed,null,0,true),1),false);
+        plot(PLANT_BED);
+        var request=new LandBook.Request(menu,CARE_QUOTE,OUT,PLANT_BED,PLANT_BED,farmer,0,
+                new LandBook.Moisture(0,100).pack());
+        book.page(LandBook.careApproval(menu,book.page(request,true)),true);
+        preparedAt=ticks;
+    }
+
+    private static void plantThroughBook() throws Exception {
+        var book=new NetworkBookF16(level,OUT);
+        int menu=owner.containerMenu.containerId;
+        var point=PLANT_BED.above();
+        var quote=LandBook.plantQuote(menu,SOIL,page(point,null,0,true),16);
+        var review=book.page(quote,true);
+        require(review.getInt("Beds")==1 && review.getLong("Work")==FARM.asLong()
+                && FieldWork.planView(level,farmer)==null
+                && supplies.equals(chest(FARM).saveWithoutMetadata(level.registryAccess())),"preview wrote a job");
+        var approval=LandBook.plantApproval(quote,review);
+        chest(FARM).setItem(1,item(SEED));
+        book.page(approval,false);
+        chest(FARM).setItem(1,net.minecraft.world.item.ItemStack.EMPTY);
+        approval=LandBook.plantApproval(quote,book.page(quote,true));
+        book.page(new LandBook.Request(menu,PLANT_ASSIGN,SOIL,point,point,approval.id(),approval.revision(),1),false);
+        book.page(approval,false);
+        approval=LandBook.plantApproval(quote,book.page(quote,true));
+        inspect(PLANT_BED);
+        book.page(approval,false);
+        require(FieldWork.planView(level,farmer)==null,"stale job created");
+        var forecast=page(point,Territory.get(level).at(PLANT_BED),1,true);
+        require(quote.equals(LandBook.plantQuote(menu,SOIL,forecast,16)),"different field in forecast");
+        approval=LandBook.plantApproval(quote,book.page(quote,true));
+        var receipt=book.page(approval,true);
+        require(LandBook.plantResult(quote,receipt,true),"job receipt");
+        book.page(approval,false);
+        var plan=FieldWork.planView(level,farmer);
+        var progress=inspect(PLANT_BED).getString("Planting");
+        require(plan!=null && plan.order().equals(receipt.getUUID("Order")) && plan.cycles()==16
+                && plan.plots().size()==1 && plan.plots().getFirst().soil().equals(PLANT_BED)
+                && progress.contains("цикл 1 из 16") && page(point,Territory.get(level).at(point),0,true)
+                        .getString("Forecast").contains(progress)
+                && chest(FARM).getItem(1).isEmpty() && level.getBlockEntity(cropBed.above())==plant
+                && level.getBlockEntity(neighbour.above())==otherPlant,"plant plan or status "+progress);
         outcome="PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
-                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage";
+                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
@@ -305,7 +351,9 @@ public final class FieldT17 {
             if (context().town().independent(farmer)==null) return;
             if (plantedAt==0) run();
             if (ticks-plantedAt<25) return;
-            checkPlanted();
+            if (preparedAt==0) checkPlanted();
+            if (ticks-preparedAt<25) return;
+            plantThroughBook();
         } catch (Throwable ex) {
             outcome="ASSERTFAIL T17 "+ex;
             ex.printStackTrace();

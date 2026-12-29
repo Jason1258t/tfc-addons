@@ -87,7 +87,69 @@ public final class BookChecks {
         }
         return seen;
     }
+    private static void planting() {
+        var field=new CompoundTag();
+        var care=new CompoundTag();
+        var parcel=new UUID(18,3);
+        var center=new BlockPos(10,41,20);
+        var bed=center.east(3);
+        field.putString("Action","INSPECT");
+        field.putBoolean("Success",true);
+        field.putBoolean("Field",true);
+        field.putUUID("Parcel",parcel);
+        field.putLong("Version",12);
+        care.putLong("Pos",bed.asLong());
+        field.put("FieldCare",care);
+        var review=new CompoundTag();
+        review.putString("Action","PLANT_QUOTE");
+        review.putBoolean("Success",true);
+        review.putUUID("Parcel",parcel);
+        review.putLong("Version",12);
+        review.putLong("Pos",bed.asLong());
+        review.putLong("Work",center.above().asLong());
+        review.putString("Estimate","Урожай в свой сундук");
+        review.putLong("Signature",-550);
+        for (int n=1;n<=16;n++) {
+            var q=LandBook.plantQuote(14,center,field,n);
+            check(new LandBook.Request(14,LandBook.Action.PLANT_QUOTE,center,bed,bed,parcel,12,n).equals(q),"plant quote");
+            review.putInt("Cycles",n);
+            for (int count=1;count<=8;count++) {
+                review.putInt("Beds",count);
+                var sign=LandBook.plantApproval(q,review);
+                check(new LandBook.Request(14,LandBook.Action.PLANT_ASSIGN,center,bed,bed,parcel,-550,n).equals(sign),
+                        "plant approval");
+            }
+        }
+        check(LandBook.plantQuote(14,center,field,0)==null && LandBook.plantQuote(14,center,field,17)==null,
+                "plant cycle bounds");
+        var q=LandBook.plantQuote(14,center,field,16);
+        field.putString("Action","FIELD_FORECAST");
+        field.putLong("Pos",bed.asLong());
+        check(q.equals(LandBook.plantQuote(14,center,field,16)),"forecast origin");
+        field.putLong("Pos",bed.east().asLong());
+        check(LandBook.plantQuote(14,center,field,16)==null,"forecast changed point");
+        for (String key:java.util.List.of("Action","Success","Parcel","Version","Work","Pos","Beds","Cycles","Estimate","Signature")) {
+            var invalid=review.copy();
+            invalid.remove(key);
+            check(LandBook.plantApproval(q,invalid)==null,"incomplete planting offer "+key);
+        }
+        for (String key:java.util.List.of("Beds","Cycles","Version","Pos","Signature")) {
+            var invalid=review.copy();
+            if (key.equals("Beds")) invalid.putInt(key,9);
+            else if (key.equals("Cycles")) invalid.putInt(key,15);
+            else invalid.putLong(key,0);
+            check(LandBook.plantApproval(q,invalid)==null,"stale planting offer "+key);
+        }
+        review.putString("Action","PLANT_ASSIGN");
+        review.remove("Signature");
+        check(!LandBook.plantResult(q,review,true),"missing order");
+        review.putUUID("Order",new UUID(18,4));
+        check(LandBook.plantResult(q,review,true) && LandBook.plantApproval(q,review)==null,"receipt reused");
+        System.out.println("PASS planting map and forecast, 128 choices, malformed requests blocked");
+    }
+
     public static void main(String[] args) throws Exception {
+        planting();
         var empty=new Territory(null);
         var id=new UUID(11,21);
         var p=new BlockPos(63,0,63);
