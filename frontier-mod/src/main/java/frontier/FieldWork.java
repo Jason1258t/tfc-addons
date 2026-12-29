@@ -179,7 +179,7 @@ public final class FieldWork {
             var task = j.phase;
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
             hold(j);
-            if (!FieldCrop.deposit(chest, level.registryAccess(), j.cargo, p.market(), j.crop::seed, j.crop::food)) {
+            if (!FieldCrop.deposit(chest, level.registryAccess(), j.cargo, p.market() && j.crop.marketable, j.crop::seed, j.crop::food)) {
                 j.phase = task;
                 j.status = "NO_SPACE";
                 return;
@@ -212,12 +212,17 @@ public final class FieldWork {
                 if (j.route.approach(level, j, a.npc(), p.soil())) plant(level, j, a);
                 return;
             }
-            var cabbage = FieldCrop.CABBAGE;
-            var carrot = FieldCrop.CARROT;
-            int c = cabbage.seedSlot(chest), r = carrot.seedSlot(chest);
-            j.crop = FieldCrop.choose(c >= 0 && cabbage.suitable(level, p.soil(), w), cabbage.stock(chest) + j.plan.growing(cabbage),
-                    r >= 0 && carrot.suitable(level, p.soil(), w), carrot.stock(chest) + j.plan.growing(carrot));
-            if (j.crop == null) { j.status = c < 0 && r < 0 ? "NO_SEED" : "CLIMATE"; return; }
+            var crops = FieldCrop.values();
+            int[] stock = new int[crops.length];
+            boolean hasSeed = false;
+            for (var crop : crops) {
+                boolean available = crop.seedSlot(chest) >= 0;
+                hasSeed |= available;
+                stock[crop.ordinal()] = available && crop.suitable(level, p.soil(), w)
+                        ? crop.stock(chest) + j.plan.growing(crop) : -1;
+            }
+            j.crop = FieldCrop.choose(stock);
+            if (j.crop == null) { j.status = hasSeed ? "CLIMATE" : "NO_SEED"; return; }
             if (j.phase == Phase.SCOUT) { j.stamp(chest, Phase.FETCH); return; }
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
             hold(j);
