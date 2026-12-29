@@ -269,6 +269,26 @@
          "expect":["FRONTIER SURPLUS18 PASS changed=blocked replay=blocked crops=1 seeds=1 reserve=2 price=3 sold=1 default=1000 next=500 taxReplay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-kitchen-purchase-resume18": {
+      "steps": [
+        {"name":"fund","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-kitchen-purchase18-test fund","sleep 145","frontier-kitchen-purchase18-test report"],
+         "expect":["FRONTIER PURCHASE18 FUNDED reserved=2 inTransit=6"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"fund","save":true,
+         "cmd":["frontier-kitchen-purchase18-test resume","sleep 210","frontier-kitchen-purchase18-test report"],
+         "expect":["FRONTIER PURCHASE18 RESUME PASS reserved=2 paid=6 delivered=2 replay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"expire","kind":"server","world":"fund","save":true,
+         "cmd":["frontier-kitchen-purchase18-test expire","sleep 175","frontier-kitchen-purchase18-test report"],
+         "expect":["FRONTIER PURCHASE18 EXPIRE PASS reserved=0 paid=0 refund=6 recalled=4 replay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-kitchen-purchase18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-kitchen-purchase18-test start","sleep 295","frontier-kitchen-purchase18-test report"],
+         "expect":["FRONTIER PURCHASE18 PASS reserved=2 paid=6 delivered=2 refund=6 replay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
