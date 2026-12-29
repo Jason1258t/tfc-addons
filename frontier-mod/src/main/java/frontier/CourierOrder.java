@@ -16,6 +16,53 @@ import net.minecraft.world.level.chunk.LevelChunk;
 /** A reservation is a comparison key only. Only removeItem can create cargo. */
 final class CourierOrder {
     static final String KEY = "FrontierCourier";
+    /** One named warehouse bin and one line of the builder's accepted estimate. */
+    record Supply(UUID build,UUID builder,UUID vacancy,UUID seal,int slot,boolean valve) {
+        Supply {
+            if (build==null || builder==null || vacancy==null || seal==null || builder.equals(LandBook.NONE)
+                    || vacancy.equals(LandBook.NONE) || seal.equals(LandBook.NONE) || slot<0 || slot>=18)
+                throw new IllegalArgumentException("Проверьте строителя, метку и ячейку склада");
+        }
+        void check(Binding binding,int count) {
+            if (build.equals(LandBook.NONE) || binding.form()!=SettlementResidency.Form.MUNICIPAL
+                    || builder.equals(binding.worker()) || vacancy.equals(binding.job()) || count<1
+                    || count>(valve?1:IrrigationOrder.MAX_PIPES))
+                throw new IllegalArgumentException("Проверьте поручение на монтаж и партию деталей");
+        }
+        boolean accepts(ItemStack stack) {
+            return !stack.isEmpty() && stack.getComponentsPatch().isEmpty()
+                    && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()
+                            .equals(valve?"frontier:irrigation_valve":"frontier:irrigation_pipe");
+        }
+        boolean stamped(CompoundTag source,CompoundTag receiver,Binding b) {
+            if (!source.hasUUID(WarehouseSupply.KEY) || !seal.equals(source.getUUID(WarehouseSupply.KEY))) return false;
+            if (build.equals(LandBook.NONE)) return true; // Estimate only, rejected by check before reservation.
+            var proof=receiver.getCompound("FrontierIrrigationBuild");
+            return proof.hasUUID("Order") && build.equals(proof.getUUID("Order"))
+                    && proof.hasUUID("Worker") && builder.equals(proof.getUUID("Worker"))
+                    && proof.hasUUID("Job") && vacancy.equals(proof.getUUID("Job"))
+                    && proof.hasUUID("Town") && b.town().equals(proof.getUUID("Town"))
+                    && proof.hasUUID("Owner") && b.owner().equals(proof.getUUID("Owner"))
+                    && proof.contains("Core",Tag.TAG_LONG) && proof.getLong("Core")==b.core().asLong()
+                    && proof.contains("Chest",Tag.TAG_LONG) && proof.getLong("Chest")==b.receiver().asLong()
+                    && !proof.getBoolean("Installing");
+        }
+        CompoundTag write() {
+            var n=new CompoundTag();
+            n.putUUID("Build",build);
+            n.putUUID("Builder",builder);
+            n.putUUID("Vacancy",vacancy);
+            n.putUUID("Seal",seal);
+            n.putInt("Slot",slot);
+            n.putBoolean("Valve",valve);
+            return n;
+        }
+        static Supply read(CompoundTag n) {
+            return new Supply(n.getUUID("Build"),n.getUUID("Builder"),n.getUUID("Vacancy"),n.getUUID("Seal"),
+                    n.getInt("Slot"),n.getBoolean("Valve"));
+        }
+    }
+
     record Port(Container items, CompoundTag data) {
         Port(ChestBlockEntity chest) { this(chest, chest.getPersistentData()); }
         void mark(UUID id, String step) {
@@ -56,7 +103,7 @@ final class CourierOrder {
     // It is deliberately lost on reload: the receiver's file may then be ahead of the order.
     private WeakReference<Container> pickupSource;
     boolean canReturnDirectly() {
-        return phase==Phase.RETURNING && freight==null && purchase==null && !cargo.isEmpty()
+        return phase==Phase.RETURNING && freight==null && purchase==null && supply==null && !cargo.isEmpty()
                 && b.form()==SettlementResidency.Form.MUNICIPAL && pickupSource!=null && pickupSource.get()!=null;
     }
     boolean sameChests(Port source, Port receiver) {
@@ -67,6 +114,7 @@ final class CourierOrder {
     final Binding b;
     final int count;
     SupplyOrder.Purchase purchase;
+    Supply supply;
     FreightOrder freight;
     private Tag reserved;
     private ItemStack cargo = ItemStack.EMPTY;
@@ -140,17 +188,25 @@ final class CourierOrder {
         reason = "";
     }
 
+    private int sourceSlot() { return supply==null ? 0 : supply.slot(); }
+
     void reserve(Port source, HolderLookup.Provider lookup) {
-        var stack = source.items.getItem(0);
+        if (supply!=null) {
+            supply.check(b,count);
+            if (sourceSlot()>=source.items.getContainerSize() || !supply.accepts(source.items.getItem(sourceSlot())))
+                throw new IllegalArgumentException("В ячейке нет нужных деталей для монтажа");
+        }
+        var stack = source.items.getItem(sourceSlot());
         if (stack.isEmpty() || stack.getCount() < count || stack.getCount() > stack.getMaxStackSize())
-            throw new IllegalArgumentException("В первом слоте недостаточно товара");
+            throw new IllegalArgumentException(supply==null?"В первом слоте недостаточно товара":"Не хватает деталей в выбранной ячейке");
         reserved = stack.copyWithCount(count).save(lookup);
     }
 
     boolean confirmed(Port source, Port receiver) {
         if (receiver==null) return canReturnDirectly() && pickupSource.get()==source.items
                 && source.matches(id,"Taken") && from.matches(source);
-        return source.matches(id, phase == Phase.RESERVED ? "Reserved" : "Taken") && receiver.matches(id, "Open")
+        return (supply==null || supply.stamped(source.data,receiver.data,b))
+                && source.matches(id, phase == Phase.RESERVED ? "Reserved" : "Taken") && receiver.matches(id, "Open")
                 && sameChests(source, receiver);
     }
 
@@ -277,8 +333,12 @@ final class CourierOrder {
     // Keep an actionable reason visible until replenishment or a slot is actually available.
     boolean ready(Port source, Port receiver, HolderLookup.Provider lookup) {
         if (phase == Phase.RESERVED) {
-            var offered = source.items.getItem(0);
+            var offered = source.items.getItem(sourceSlot());
             if (!offered.isEmpty() && !edible(offered)) return false;
+            if (supply!=null && enough(offered,lookup) && supplySpace(receiver.items,offered.copyWithCount(count),lookup)<0) {
+                reason="Освободите место в рабочем сундуке начиная с 3-й ячейки";
+                return false;
+            }
             if (receiver.data.contains(WarehouseSupply.KEY) && enough(offered,lookup)
                     && space(receiver.items,false,offered.copyWithCount(count),lookup)<0) {
                 reason="Нет места для партии в сундуке TFC";
@@ -290,7 +350,7 @@ final class CourierOrder {
             if (!edible(cargo)) return false;
             boolean back = phase == Phase.RETURNING;
             if (space(back ? source.items : receiver.items, back, lookup) >= 0) return true;
-            reason = back ? "Нет места для возврата. Освободите слот 0" : "Нет места для всей партии";
+            reason = back ? "Нет места для возврата. Освободите слот "+sourceSlot() : "Нет места для всей партии";
         }
         return false;
     }
@@ -304,12 +364,12 @@ final class CourierOrder {
         }
         if (!ready(source, receiver, lookup)) return;
         if (phase == Phase.RESERVED) {
-            var stack = source.items.getItem(0);
+            var stack = source.items.getItem(sourceSlot());
             int left = stack.getCount() - count;
             phase = Phase.HELD;
             reason = "Требуется сверка выдачи";
-            cargo = source.items.removeItem(0, count);
-            var after = source.items.getItem(0);
+            cargo = source.items.removeItem(sourceSlot(), count);
+            var after = source.items.getItem(sourceSlot());
             if (cargo.isEmpty() || !reserved.equals(cargo.save(lookup)) || after.getCount() != left
                     || left > 0 && !reserved.equals(after.copyWithCount(count).save(lookup))) return;
             source.mark(id, "Taken");
@@ -322,7 +382,7 @@ final class CourierOrder {
             var dest = back ? source : receiver;
             int slot = space(dest.items, back, lookup);
             if (slot < 0) {
-                reason = back ? "Нет места для возврата. Освободите слот 0" : "Нет места для всей партии";
+                reason = back ? "Нет места для возврата. Освободите слот "+sourceSlot() : "Нет места для всей партии";
                 return;
             }
             int total = dest.items.getItem(slot).getCount() + count;
@@ -347,15 +407,25 @@ final class CourierOrder {
     }
 
     private int space(Container dest, boolean back, HolderLookup.Provider lookup) {
+        if (supply!=null) return back?space(dest,sourceSlot(),sourceSlot()+1,cargo,lookup):supplySpace(dest,cargo,lookup);
         return space(dest, back, cargo, lookup);
     }
 
+    static int supplySpace(Container dest,ItemStack cargo,HolderLookup.Provider lookup) {
+        return space(dest,2,dest.getContainerSize(),cargo,lookup);
+    }
+
     static int space(Container dest, boolean back, ItemStack cargo, HolderLookup.Provider lookup) {
-        int count = cargo.getCount();
         // Two rotten stacks both carry -4. Merging them would lose the boundary of the returned lot.
         if (back && !dest.getItem(0).isEmpty() && CourierFood.date(cargo.saveOptional(lookup)) == CourierFood.ROTTEN)
             return -1;
-        for (int i = 0; i < (back ? 1 : dest.getContainerSize()); i++) {
+        return space(dest,0,back?1:dest.getContainerSize(),cargo,lookup);
+    }
+
+    private static int space(Container dest,int first,int end,ItemStack cargo,HolderLookup.Provider lookup) {
+        int count=cargo.getCount();
+        if (cargo.isEmpty() || end>dest.getContainerSize()) return -1;
+        for (int i=first;i<end;i++) {
             var stack = dest.getItem(i);
             if (stack.getCount() + count > dest.getMaxStackSize(cargo)
                     || !dest.canPlaceItem(i, cargo)) continue;
@@ -383,6 +453,7 @@ final class CourierOrder {
         if (returnedRotten) n.putBoolean("ReturnedRotten", true);
         if (pantry!=null) n.put(KitchenLot.KEY,pantry.copy());
         if (purchase != null) n.put("Supply", purchase.write());
+        if (supply!=null) n.put("Irrigation",supply.write());
         if (freight != null) n.put("Freight", freight.write());
         if (reserved != null) n.put(freight != null && phase != Phase.RESERVED ? "Manifest" : "Reserved", reserved.copy());
         if (!cargo.isEmpty()) n.put("Cargo", cargo.save(lookup));
@@ -413,11 +484,18 @@ final class CourierOrder {
                 throw new IllegalArgumentException("invalid supplier");
         }
         if (n.contains("Freight")) o.freight = FreightOrder.read(n.getCompound("Freight"), b);
+        if (n.contains("Irrigation")) {
+            o.supply=Supply.read(n.getCompound("Irrigation"));
+            o.supply.check(b,o.count);
+            if (o.freight!=null || o.purchase!=null || o.pantry!=null || o.packedDate!=CourierFood.NONE || o.returnedRotten)
+                throw new IllegalArgumentException("invalid irrigation delivery");
+        }
         String proof = o.freight != null && o.phase != Phase.RESERVED ? "Manifest" : "Reserved";
         if (n.contains(proof)) {
             o.reserved = n.get(proof).copy();
             var stack = ItemStack.parse(lookup, o.reserved).orElseThrow();
             if (stack.getCount() != o.count || stack.getMaxStackSize() < o.count
+                    || o.supply!=null && !o.supply.accepts(stack)
                     || !CourierFood.validImage(o.reserved, stack, lookup)
                     || o.packedDate >= 0 && CourierFood.date(o.reserved) != o.packedDate)
                 throw new IllegalArgumentException("invalid reservation");
@@ -425,7 +503,8 @@ final class CourierOrder {
         if (n.contains("Cargo")) {
             var saved = n.get("Cargo");
             o.cargo = ItemStack.parse(lookup, saved).orElseThrow();
-            if (!CourierFood.validImage(saved, o.cargo, lookup)
+            if (o.supply!=null && (!o.supply.accepts(o.cargo) || o.cargo.getCount()!=o.count)
+                    || !CourierFood.validImage(saved, o.cargo, lookup)
                     || o.packedDate >= 0 && CourierFood.inspect(o.cargo, o.packedDate) == CourierFood.State.UNKNOWN)
                 throw new IllegalArgumentException("invalid courier food");
             // Only a verified TFC transition may change the detached journal during load.
