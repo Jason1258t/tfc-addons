@@ -231,6 +231,13 @@
          "expect":["FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-grain18": {
+      "steps": [
+        {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-grain18-test start","sleep 270","frontier-grain18-test report"],
+         "expect":["FRONTIER GRAIN18 PASS dry=24 hoe=copper policy=grain changed=blocked replay=blocked first=barley second=cabbage walked=2"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-barley-drill": {
       "steps": [
         {"name":"drill","kind":"server","levelType":"minecraft:flat","save":true,

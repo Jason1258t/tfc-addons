@@ -28,6 +28,9 @@ frontier-t18-plant-20261229-103353-f800f795
 frontier-multi18-20261229-104328-6daad94e
 frontier-barley-20261229-104346-606d8b3b
 frontier-t18-layout-20261229-104658-db1f36f0
+frontier-t17-20261229-105204-6541eb91
+frontier-f18-pump-20261229-105215-bddefac8
+frontier-barley-drill-20261229-105224-eb475c5c
 """.split()
 
 

@@ -65,18 +65,12 @@ public final class Earthworks extends SettlementData {
                 throw new IllegalArgumentException("Нужны границы 0–100 и водозабор рядом с полем на той же высоте");
             if (layout!=0) {
                 if (selected==null) throw new IllegalArgumentException("Для схемы нужны точные грядки");
-                var template=FieldLayout.place(layout,BlockPos.ZERO);
-                var shape=FieldLayout.place(layout,corner(beds).subtract(corner(template.beds())));
-                if (!(shape.dry()?outlet==null:shape.valve().equals(outlet))
-                        || !shape.matches(beds.stream().mapToLong(BlockPos::asLong).toArray()))
+                var shape=FieldLayout.restore(layout,beds);
+                if (!(shape.dry()?outlet==null:shape.valve().equals(outlet)))
                     throw new IllegalArgumentException("Расположение грядок не совпадает со схемой");
             }
             area=new ArrayList<>(beds);
             if (outlet!=null) area.add(outlet);
-        }
-        private static BlockPos corner(List<BlockPos> points) {
-            return new BlockPos(points.stream().mapToInt(BlockPos::getX).min().orElseThrow(),points.getFirst().getY(),
-                    points.stream().mapToInt(BlockPos::getZ).min().orElseThrow());
         }
         void stop() {
             if (walk!=null) walk.route.stop();

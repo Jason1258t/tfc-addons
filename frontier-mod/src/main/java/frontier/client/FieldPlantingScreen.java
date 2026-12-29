@@ -2,6 +2,7 @@ package frontier.client;
 
 import frontier.FactoriaCoreMenu;
 import frontier.LandBook;
+import frontier.FieldLayout;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -26,7 +27,7 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     private CompoundTag seen,review;
     private Component problem;
     private boolean assigned,preferGrain;
-    private final boolean grainField;
+    private final boolean grainField,drill;
     private List<FormattedCharSequence> lines;
 
     private static Component tr(String name,Object... args) {
@@ -34,12 +35,13 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     }
 
     FieldPlantingScreen(LandBookScreen parent,BlockPos center,CompoundTag field) {
-        super(tr("plant_title"));
+        super(field.getCompound("FieldCare").getInt("Layout")>=33?tr("drill_title"):tr("plant_title"));
         this.parent=parent;
         this.center=center;
         this.field=seen=field;
         var care=field.getCompound("FieldCare");
         pos=BlockPos.of(care.getLong("Pos"));
+        drill=care.getInt("Layout")>=33;
         grainField=care.getBoolean("GrainField");
         preferGrain=grainField && care.getBoolean("PreferGrain");
     }
@@ -75,11 +77,20 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
             }
             return;
         }
-        boolean signing=waiting.action()==PLANT_ASSIGN;
+        boolean signing=waiting.action()==PLANT_ASSIGN || waiting.action()==LandBook.Action.DRILL_ASSIGN;
         if (result==null || result==seen || !waiting.action().name().equals(result.getString("Action"))) {
             if (++ticks<100) return;
             problem=tr("timeout");
         } else if (result.contains("Error")) problem=Component.literal(result.getString("Error"));
+        else if (drill) {
+            if (!LandBook.drillResult(preview,result,signing)
+                    || signing && (review==null || result.getLong("Work")!=review.getLong("Work")
+                        || result.getLong("First")!=review.getLong("First")
+                        || !result.getString("Crop").equals(review.getString("Crop"))
+                        || !result.getString("Heading").equals(review.getString("Heading"))))
+                problem=tr("field_changed");
+            else assigned=signing;
+        }
         else if (!LandBook.plantResult(preview,result,signing)
                 || result.getInt("Fields")<1 || result.getInt("Fields")>result.getInt("Beds")
                 || signing && (review==null || result.getInt("Fields")!=review.getInt("Fields") || result.getLong("Work")!=review.getLong("Work")
@@ -97,9 +108,19 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     private Component body() {
         if (waiting!=null) return tr("waiting");
         if (problem!=null) return problem;
+        if (drill && assigned) return review.getBoolean("Harvest")?tr("drill_harvesting"):tr("drill_started");
         if (assigned) return tr("plant_done",review.getInt("Fields"),review.getInt("Beds"),cycles);
         if (review!=null) return Component.literal(review.getString("Estimate"));
         String status=field.getCompound("FieldCare").getString("Planting");
+        if (drill) {
+            var care=field.getCompound("FieldCare");
+            var first=BlockPos.of(care.getLong("DrillStart"));
+            var heading=FieldLayout.place(care.getInt("Layout"),BlockPos.ZERO).heading();
+            var text=Component.empty();
+            if (!status.isBlank()) text.append(status+"\n");
+            return text.append(tr("drill_hint",heading==net.minecraft.core.Direction.SOUTH?tr("drill_south"):tr("drill_north"),
+                    first.above().toShortString(),first.above().relative(heading.getOpposite(),2).toShortString()));
+        }
         String load=field.getCompound("FieldCare").getString("Load");
         var text=Component.empty();
         if (!status.isBlank()) text.append(status+"\n");
@@ -121,8 +142,11 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
             button(10,202,292,tr("care_field"),this::onClose,true);
         } else if (review!=null || problem!=null) {
             button(10,202,95,tr("advance_edit"),()->{review=null;problem=null;page=0;buttons();},true);
-            if (review!=null) button(110,202,192,tr("plant_sign"),
-                    ()->send(LandBook.plantApproval(preview,review)),true);
+            if (review!=null) button(110,202,192,drill?tr("confirm"):tr("plant_sign"),
+                    ()->send(drill?LandBook.drillApproval(preview,review):LandBook.plantApproval(preview,review)),true);
+        } else if (drill) {
+            button(10,202,143,tr("drill_sow"),()->quoteDrill(false),true);
+            button(159,202,143,tr("drill_reap"),()->quoteDrill(true),true);
         } else {
             button(12,51,43,Component.literal("−1"),()->{cycles--;buttons();},cycles>1);
             button(257,51,43,Component.literal("+1"),()->{cycles++;buttons();},cycles<LandBook.PLANT_CYCLES);
@@ -133,6 +157,11 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
                 send(preview);
             },true);
         }
+    }
+
+    private void quoteDrill(boolean harvest) {
+        preview=LandBook.drillQuote(getMenu().containerId,center,field,harvest);
+        send(preview);
     }
 
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
@@ -150,7 +179,7 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
             var work=BlockPos.of(review.getLong("Work"));
             g.drawString(font,tr("care_worker",work.toShortString()),x+12,y+55,INK,false);
         } else {
-            var value=tr("plant_cycles",cycles);
+            var value=drill?tr("drill_size"):tr("plant_cycles",cycles);
             g.drawString(font,value,x+156-font.width(value)/2,y+56,INK,false);
         }
         for (int i=0;i<LINES && page*LINES+i<lines.size();i++)

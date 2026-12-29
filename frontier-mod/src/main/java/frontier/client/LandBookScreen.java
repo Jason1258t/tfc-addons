@@ -326,8 +326,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             preview(FieldLayout.code(next,plan.turns(),plan.dry()),plan.anchor());
         });
         btn(164,74,139,tr("layout_rotate"),()->preview(FieldLayout.code(plan.design(),plan.turns()+1,plan.dry()),plan.anchor()));
-        btn(164,94,139,plan.dry()?tr("layout_dry"):tr("layout_water"),()->
-                preview(FieldLayout.code(plan.design(),plan.turns(),!plan.dry()),plan.anchor()));
+        btn(164,94,139,plan.dry()?tr("layout_dry"):tr("layout_water"),()->{
+            int next=FieldLayout.code(plan.design(),plan.turns(),!plan.dry());
+            preview(next,FieldLayout.restore(next,plan.beds()).anchor());
+        });
         btn(164,178,139,tr("layout_check"),()->minecraft.setScreen(new FieldCareScreen(this,a,b,plan)))
                 .active=!waiting && view.getLong("Center")==center.asLong() && view.getBoolean("Working");
     }
@@ -442,7 +444,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                             confirm=null;
                             minecraft.setScreen(new FieldForecastScreen(this,center,selection));
                         });
-                        if (care.hasUUID("CareOrder")) btn(164,153,139,tr("plant_title"),()->{
+                        if (care.hasUUID("CareOrder")) btn(164,153,139,care.getInt("Layout")>=33?tr("drill_title"):tr("plant_title"),()->{
                             if (selection!=menu.landPage()) return;
                             confirm=null;
                             minecraft.setScreen(new FieldPlantingScreen(this,center,selection));
