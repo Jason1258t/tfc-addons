@@ -29,9 +29,17 @@ public final class LandBook {
         KEEPER_LIST, KEEPER_OPEN, KEEPER_HIRE, CONNECT_NETWORK, DISCONNECT_NETWORK, FIELD_FORECAST,
         SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN, PLANT_QUOTE, PLANT_ASSIGN, CARE_STOP,
         DRILL_QUOTE, DRILL_ASSIGN, BUILD_QUOTE, BUILD_ASSIGN, BUILD_RETURN,
-        FARM_LIST, FARM_QUOTE, FARM_BUY, FARM_CANCEL, FARM_TAX_VIEW, FARM_TAX_SET
+        FARM_LIST, FARM_QUOTE, FARM_BUY, FARM_CANCEL, FARM_TAX_VIEW, FARM_TAX_SET,
+        FARM_TARGET_VIEW, FARM_TARGET_SET
     }
     private LandBook() {}
+
+    public static int targetChoice(int batches,int limit) {
+        if (batches==0 && limit==0) return 0;
+        if (batches<1 || batches>16 || limit<1 || limit>999)
+            throw new IllegalArgumentException("Задайте 1–16 варок и 1–999 spur или отключите пополнение");
+        return 1000*batches+limit;
+    }
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */
     public static UUID galleryToken(CompoundTag page) {
         if (!"YARD".equals(page.getString("Action")) || !page.getBoolean("Success")
