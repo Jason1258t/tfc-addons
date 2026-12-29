@@ -144,6 +144,8 @@ def collect(root, step, job, route=None):
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
     if step == "shift":
         marker = "FRONTIER HOME18 SHIFT PASS done=106 paid=192 till=64 pausedAt=1 resumedAt=1 manualAt=2 autoAt=3 reason=NO_HOME"
+    if step == "consent":
+        marker = "FRONTIER HOME18 YARD CONSENT PASS municipal=2 private=1 swapped=denied longer=denied released=1 till=64"
     if step == "decree":
         marker = "FRONTIER HOME18 DECREE PASS active=denied stale=denied replay=denied retained=2 paid=64 till=128"
     if step == "enlist":
@@ -204,6 +206,25 @@ def verify_step(root, route, step, job, world, prior):
         raise SystemExit("Identity changed across reload for " + job)
     print("Verified", job, step, current, flush=True)
     return current
+
+
+def consent(root):
+    # PAIR has its own collector and reload branch. Consume its checked copy only.
+    parent = "20261229-144412-817a"
+    if not (cache / parent / "world/level.dat").is_file() or not (base / "build/pair-resume.log").is_file():
+        raise SystemExit("Wait for PAIR collector")
+    if "PASS D4 pair loaded=false" not in (base / "build/pair-resume.log").read_text():
+        raise SystemExit("PAIR not verified")
+    collect(root, "pair", parent)
+    job = submit(root, "consent", parent)
+    world = collect(root, "consent", job)
+    disk = subprocess.check_output(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
+                                    "homeDiskChecks", "-PhomeWorlds=consent," + world], cwd=base, text=True)
+    (root / "consent.disk").write_text(disk)
+    npc = fields((cache / job / "latest.log").read_text(errors="replace"), "FRONTIER HOME18 YARD CONSENT PASS ")["npc"]
+    if fields(disk, "PASS consent ")["private"] != npc:
+        raise SystemExit("Private keeper identity differs")
+    print("Verified", job, "consent", npc, flush=True)
 
 
 def resume_build(root, step):
@@ -288,6 +309,8 @@ def follow(root, route, previous=None):
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
+    elif len(sys.argv) == 3 and sys.argv[1] == "consent":
+        consent(Path(sys.argv[2]).resolve(strict=True))
     elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access", "admit", "enlist", "decree"):
         resume_build(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 4 and sys.argv[1] == "loss":
@@ -299,4 +322,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")
+        raise SystemExit("yard.py freeze | yard.py run|consent|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")

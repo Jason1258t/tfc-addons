@@ -536,6 +536,8 @@ final class HomeDiskChecks {
         var town=journal.roster.town(CORE.asLong());
         check(town!=null && journal.consistent(town),"invalid world "+mode);
         check(state(CORE).getString("Name").equals("frontier:factoria_core"),"core block");
+        if (mode.equals("consentSite")) {consentSite(land,town);return null;}
+        if (mode.equals("consent")) {consent(land,journal,town);return null;}
         if(mode.equals("shift")) {shift(land,journal,town);return null;}
         if(mode.equals("yard")) {
             int value=coins(BlockPos.of(town.treasury()));
@@ -665,6 +667,48 @@ final class HomeDiskChecks {
         return id;
     }
 
+    static final BlockPos EXTRA=BASE.offset(23,0,8), PRIVATE_WORK=BASE.offset(20,0,-3), PRIVATE_CASH=BASE.offset(23,0,-3);
+
+    private void consentSite(Territory land,SettlementRoster.Town town) throws Exception {
+        for (var p:List.of(EXTRA,EXTRA.east(),PRIVATE_WORK,PRIVATE_CASH)) {
+            check(land.inside(town.id(),p) && land.at(p)==null && air(p) && air(p.above())
+                    && state(p.below()).getString("Name").equals("minecraft:stone"),"occupied consent fixture "+p);
+            for (var plan:List.of(OAK,BIRCH))
+                check(plan.layout().stream().noneMatch(cell->cell.pos().equals(p)),"house overlap "+p);
+        }
+        System.out.println("PASS support, clearance and title for spare bed and two private boxes");
+    }
+
+    private void consent(Territory land,SettlementJournal journal,SettlementRoster.Town town) throws Exception {
+        check(town.id().equals(D4) && YARD.equals(land.yard(CORE)) && town.privateAccounts.size()==1
+                && town.residences().size()==4 && town.vacancies().size()==3,"household count");
+        var a=town.privateAccounts.values().iterator().next();
+        var p=town.residence(a.npc());
+        check(a.available() && a.paid()==0 && a.owed()==0 && a.person().equals(p)
+                && p.bed()==OAK.head().asLong() && p.work()==PRIVATE_WORK.asLong()
+                && a.cash()==PRIVATE_CASH.asLong() && a.employer().equals(OWNER)
+                && !journal.book.used(a.npc()) && !town.freeHome(p.bed()),"private contract or home");
+        for (var pos:List.of(PRIVATE_WORK,PRIVATE_CASH)) {
+            var data=chest(pos).getCompound("NeoForgeData");
+            check(PrivateEmployment.title(town,pos.asLong(),data)
+                    && data.getCompound(PrivateEmployment.KEY).getUUID("Contract").equals(a.npc())
+                    && chest(pos).getList("Items",Tag.TAG_COMPOUND).isEmpty(),"private chest "+pos);
+        }
+        var npcs=entities();
+        location(npcs,a.npc(),OAK.room());
+        for (var job:town.vacancies()) if (job.work()==FIRST.asLong() || job.work()==SECOND.asLong())
+            assignedBed(npcs,town,journal.roster.inhabitant(town,job.id()).npc(),
+                    job.work()==FIRST.asLong()?OLD_HEAD:EXTRA.east());
+        check(land.home(land.at(OAK.head()).id()).equals(OAK) && !town.homes().contains(BIRCH.head().asLong())
+                && BIRCH.layout().stream().allMatch(cell->land.at(cell.pos())==null),"wrong plot released");
+        bed(BIRCH.head());
+        check(journal.book.paidTotal(CORE.asLong())==256 && coins(TILL)==64
+                && !chest(FIRST).getCompound("NeoForgeData").contains(HomeBuild.STAMP),"pay or stock stamp");
+        hammer(chest(FIRST),109);
+        hammer(chest(SECOND),115);
+        System.out.println("PASS consent private="+a.npc()+" two municipal returns, private home, boxes, cash, deed");
+    }
+
     private void decree(HomeDiskChecks before) throws Exception {
         var raw=HomeBookChecks.read(world.resolve("data"),"territory");
         String dim=raw.getString("Dimension");
@@ -718,7 +762,7 @@ final class HomeDiskChecks {
             System.out.println("PASS restored work chest, same assignment and contracts, only third plank and hammer use debited");
             return;
         }
-        if(args.length==2 && (Set.of("yard","shift","pause","move","reload").contains(args[0]))) {
+        if(args.length==2 && (Set.of("yard","shift","pause","move","reload","consentSite","consent").contains(args[0]))) {
             new HomeDiskChecks(Path.of(args[1])).verify(args[0]);
             return;
         }
