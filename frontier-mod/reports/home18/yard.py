@@ -223,15 +223,44 @@ def verify_step(root, route, step, job, world, prior):
     return current
 
 
-def consent(root):
-    # PAIR has its own collector and reload branch. Consume its checked copy only.
+def pair_child(root, step):
+    # On a cold restart, do not replay the accepted first phase. An SSH failure at
+    # stand-queue runtime occurs before pushInputs/add. No other error permits submission.
     parent = "20261229-144412-817a"
-    if not (cache / parent / "world/level.dat").is_file() or not (base / "build/pair-resume.log").is_file():
-        raise SystemExit("Wait for PAIR collector")
-    if "PASS D4 pair loaded=false" not in (base / "build/pair-resume.log").read_text():
-        raise SystemExit("PAIR not verified")
-    collect(root, "pair", parent)
-    job = submit(root, "consent", parent)
+    if step not in ("reload", "consent") or "PASS D4 pair loaded=false" not in (base / "build/pair-resume.log").read_text():
+        raise SystemExit("Check PAIR disk verdict")
+    if not evidence_ready(cache / parent):
+        raise SystemExit("Check PAIR transfer")
+    if step == "reload" and (root / "pair.id").read_text().strip() != parent:
+        raise SystemExit("Wrong PAIR source")
+    receipt = root / (step + ".id")
+    request = root / (step + ".request")
+    if not receipt.exists() and request.exists():
+        response = (root / (step + ".submit")).read_text().strip()
+        if not re.fullmatch(r"Ошибка: stand-queue runtime на [^:]+: ssh: connect to host [^ ]+ port 22: Operation timed out", response):
+            raise SystemExit("Ambiguous result. Recover ID via stand_jobs")
+        args = json.loads(request.read_text())
+        if args.get("worldJob") != parent or args.get("after") != parent or args.get("commands") != ["frontier-home18-yard " + step]:
+            raise SystemExit("Wrong child request")
+        listing = mcp("stand_jobs", {}, 120)
+        # A sibling referencing the same parent is legitimate. A match of this step requires review.
+        if "Runtime очереди: актуален" not in listing or args["note"] in listing or any(
+                parent in line and "frontier-home18-yard " + step in line for line in listing.splitlines()):
+            raise SystemExit("Review queue before continuing: " + listing[:140])
+        if checksum(root) != json.loads((root / "sha256.json").read_text()):
+            raise SystemExit("Frozen inputs changed")
+        # This marker precludes a second recovery even if the SSH response is lost.
+        with (root / (step + ".preflight")).open("x") as f:
+            f.write(listing)
+        request.rename(root / (step + ".offline.request"))
+        (root / (step + ".submit")).rename(root / (step + ".offline.submit"))
+    job = submit(root, step, parent)
+    if step == "reload":
+        world = collect(root, step, job)
+        worlds = "pair," + str(cache / parent / "world") + "," + world
+        subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
+                        "homeDiskChecks", "-PhomeWorlds=" + worlds], cwd=base, check=True)
+        return
     world = collect(root, "consent", job)
     disk = subprocess.check_output(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
                                     "homeDiskChecks", "-PhomeWorlds=consent," + world], cwd=base, text=True)
@@ -324,8 +353,8 @@ def follow(root, route, previous=None):
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
-    elif len(sys.argv) == 3 and sys.argv[1] == "consent":
-        consent(Path(sys.argv[2]).resolve(strict=True))
+    elif len(sys.argv) == 3 and sys.argv[1] in ("consent", "reload"):
+        pair_child(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access", "admit", "enlist", "decree"):
         resume_build(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 4 and sys.argv[1] == "loss":
@@ -337,4 +366,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|consent|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")
+        raise SystemExit("yard.py freeze | yard.py run|reload|consent|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")
