@@ -21,12 +21,12 @@ public final class HomeBook {
     record Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
                  HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
                  SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change,HomeDelivery.Recall recall,
-                 HomeRepair.Offer repair,HomeRelease.Consent consent) {
+                 HomeRepair.Offer repair,HomeRelease.Consent consent,HomeRelocation.Agreement agreement) {
         Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
               HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
               SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change,
               HomeDelivery.Recall recall,HomeRepair.Offer repair) {
-            this(town,draft,token,expires,action,staff,plan,id,bid,person,job,change,recall,repair,null);
+            this(town,draft,token,expires,action,staff,plan,id,bid,person,job,change,recall,repair,null,null);
         }
         Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
               HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
@@ -98,6 +98,10 @@ public final class HomeBook {
         if (old.id()!=null)
             require(old.plan().equals(land.homes(c.town().id(),c.actor().getUUID()).get(old.id())),CHANGED);
         switch (q.action()) {
+            case REHOUSE -> {
+                require(q.view()==HomeRequest.View.REHOUSE && old.id()!=null && old.agreement()!=null,CHANGED);
+                HomeRelocation.apply(c,old.plan(),old.agreement());
+            }
             case RELEASE_HOME -> {
                 require(q.view()==HomeRequest.View.RELEASE && old.id()!=null && q.index()==0,CHANGED);
                 HomeRelease.apply(c,old.id(),old.consent());
@@ -198,6 +202,9 @@ public final class HomeBook {
         var parcel=land.at(q.a());
         var homes=land.homes(town,c.actor().getUUID());
         UUID id=parcel!=null && homes.containsKey(parcel.id())?parcel.id():null;
+        boolean rehouse=q.view()==HomeRequest.View.REHOUSE;
+        require(!rehouse || id!=null && land.homeOrder(id)!=null && land.homeOrder(id).complete()
+                && HomeResidence.occupant(c.town(),homes.get(id).head())!=null,"Выберите заселённый дом");
         boolean decree=q.view()==HomeRequest.View.RELEASE;
         require(!decree || id!=null && q.index()==0 && land.homeOrder(id)!=null,"Для указа нужен подписанный дом");
         var plan=id==null?project(q):homes.get(id);
@@ -275,9 +282,9 @@ public final class HomeBook {
             out.putString("Status",(order.complete()?"Пустой дом":"Остановить заказ "+order.done()+"/"+order.total)
                     +" · участок "+id.toString().substring(0,8)+" · "+parcel.cells().size()+" клеток"
                     +(consent.registered()?" · снять койку с учёта":"")+" · расчистка вручную");
-            return new Offer(town,q,token,expires,RELEASE_HOME,null,plan,id,null,null,null,null,null,null,consent);
+            return new Offer(town,q,token,expires,RELEASE_HOME,null,plan,id,null,null,null,null,null,null,consent,null);
         }
-        out.putBoolean("SignedHome",true);
+        out.putBoolean("SignedHome",!rehouse);
         if (!order.complete()) {
             SettlementRoster.Resident selected;
             try { selected=builder(c,order,q.index(),out); }
@@ -337,20 +344,46 @@ public final class HomeBook {
         var who=HomeResidence.occupant(c.town(),plan.head());
         if (who!=null) {
             out.putUUID("Occupant",who);
-            freeBeds(c,out);
             var residence=c.town().residence(who);
-            if (residence!=null) out.putLong("JobSite",residence.work());
+            var free=HomeResidence.freeBeds(c);
+            var targets=HomeRelocation.targets(c,residence,free);
+            out.putLong("JobSite",residence.work());
+            boolean ask=residence.form()!=SettlementResidency.Form.MUNICIPAL;
+            out.putBoolean("Ask",ask);
+            if (rehouse) {
+                require(!targets.isEmpty(),"Подходящая койка больше недоступна");
+                int selected=Math.floorMod(q.index(),targets.size());
+                var head=targets.get(selected);
+                out.putInt("Choices",targets.size());
+                out.putInt("Selected",selected);
+                out.putLong("TargetBed",head.asLong());
+                out.putString("Tenant",describe(c,who));
+                HomeRelocation.Agreement answer;
+                try { answer=HomeRelocation.review(c,plan,residence,head); }
+                catch (IllegalArgumentException|IllegalStateException unavailable) {
+                    var reason=unavailable.getMessage();
+                    out.putString("Status",reason!=null && reason.matches("(?s).*[А-Яа-яЁё].*")?reason:
+                            "Проверьте доступ к койке и месту работы");
+                    return null;
+                }
+                out.putString("Status",ask?"Согласен. Путь до работы и обратно · "+answer.before()+" → "+answer.after()
+                        :"Путь до работы и обратно · "+answer.after()+". Договор сохраняется");
+                return new Offer(town,q,token,expires,REHOUSE,null,plan,id,null,null,null,null,null,null,null,answer);
+            }
+            out.putBoolean("CanRehouse",!targets.isEmpty());
+            out.putLongArray("FreeBeds",free.stream().mapToLong(BlockPos::asLong).toArray());
             var mob=c.level().getEntity(who);
             String at=mob==null || !mob.isAlive()?"Местоположение неизвестно":
                     mob.blockPosition().equals(plan.room())?"У койки":
-                    residence!=null && mob.blockPosition().distManhattan(BlockPos.of(residence.work()))==1
+                    mob.blockPosition().distManhattan(BlockPos.of(residence.work()))==1
                     ?"На рабочем месте":"Сейчас у "+mob.blockPosition().toShortString();
             out.putString("Status","Здесь живёт "+describe(c,who)+". "+at+
-                    (out.getLongArray("FreeBeds").length>0?"\nМожно пригласить следующего работника.":""));
+                    (ask && targets.isEmpty()?"\nВнесите койку другого сданного дома через «Наём» и откройте дверь."
+                    :!free.isEmpty()?"\nМожно пригласить следующего работника.":""));
             return null;
         }
         if (c.town().homes().contains(plan.head().asLong()) && !c.town().freeHome(plan.head().asLong())) {
-            out.putString("Status","Койка закреплена за вакансией");
+            out.putString("Status",HomeRelease.reservation(c.town(),plan.head().asLong()));
             return null;
         }
         var choices=HomeResidence.candidates(c.town());
@@ -381,6 +414,8 @@ public final class HomeBook {
     private static String describe(Context c,UUID npc) {
         var r=c.town().resident(npc);
         var v=r==null?null:c.town().vacancy(r.vacancy());
-        return (v==null?"Житель":SettlementRoles.get().labels().getOrDefault(v.role(),v.role()))+" "+npc.toString().substring(0,8);
+        String role=v==null?(c.town().independent(npc)!=null?"Фермер":"Частный кладовщик"):
+                SettlementRoles.get().labels().getOrDefault(v.role(),v.role());
+        return role+" "+npc.toString().substring(0,8);
     }
 }

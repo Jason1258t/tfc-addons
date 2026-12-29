@@ -66,7 +66,8 @@ public final class HomeBookChecks {
         check(HomeRequest.View.SITE.ordinal()==0 && HomeRequest.View.STAFF.ordinal()==1,"legacy views");
         check(ADVANCE.ordinal()==10 && PAUSE.ordinal()==11 && RESUME.ordinal()==12 && REASSIGN.ordinal()==13 && RECALL.ordinal()==14 && RESTORE.ordinal()==15 && WRITE_OFF.ordinal()==16
                 && CLOSE_JOB.ordinal()==17 && HomeRequest.View.WITHDRAW.ordinal()==5
-                && RELEASE_HOME.ordinal()==18 && HomeRequest.View.RELEASE.ordinal()==6,
+                && RELEASE_HOME.ordinal()==18 && HomeRequest.View.RELEASE.ordinal()==6
+                && REHOUSE.ordinal()==19 && HomeRequest.View.REHOUSE.ordinal()==7,
                 "append-only crew controls");
         int count=0;
         try {
@@ -98,6 +99,18 @@ public final class HomeBookChecks {
         var offer=new HomeBook.Offer(town,read,89,500,SIGN,null,plan,new UUID(21,2),null,null,null);
         var sign=read.with(SIGN,89);
         var decree=new HomeRequest(81,HomeRequest.View.RELEASE,plan.corner(),plan.head(),0,0,0,REVIEW,0);
+        var ask=new HomeRequest(81,HomeRequest.View.REHOUSE,plan.corner(),plan.head(),0,0,0,REVIEW,0);
+        var alternate=new HomeRequest(81,ask.view(),ask.a(),ask.b(),0,0,1,REVIEW,0);
+        var agree=new HomeBook.Offer(town,ask,96,500,REHOUSE,null,plan,new UUID(21,2),null,null,null);
+        check(agree.matches(ask.with(REHOUSE,96),town,12)
+                && !agree.matches(ask.with(REHOUSE,96),town,500)
+                && !agree.matches(ask.with(MOVE,96),town,12)
+                && !agree.matches(ask.with(RELEASE_HOME,96),town,12)
+                && !agree.matches(alternate.with(REHOUSE,96),town,12)
+                && !agree.matches(read.with(REHOUSE,96),town,12),"relocation consent scope");
+        for (int mask=0;mask<8;mask++) for (int trip:new int[]{-1,15,16,17})
+            check(HomeRelocation.accepts((mask&1)>0,(mask&2)>0,(mask&4)>0,16,trip)
+                    ==(mask==3 && (trip==15 || trip==16)),"resident reply");
         var release=new HomeBook.Offer(town,decree,87,500,RELEASE_HOME,null,plan,new UUID(21,2),null,null,null);
         check(release.matches(decree.with(RELEASE_HOME,87),town,499)
                 && !release.matches(decree.with(CANCEL,87),town,499)
@@ -163,6 +176,7 @@ public final class HomeBookChecks {
         for (String lang:new String[]{"ru_ru","en_us"}) {
             var entries=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/frontier/lang/"+lang+".json"))).getAsJsonObject();
             for (var key:java.util.List.of("role_builder","role_artisan","switch_role","artisan_help",
+                    "ask","ask_help","relocate","relocate_help","to_bed","from_bed",
                     "confirm_open_artisan","confirm_hire_artisan","withdraw","withdraw_help","decree","decree_help","confirm_stop_home"))
                 check(entries.has("frontier.home."+key),lang+key);
             for (var action:HomeRequest.Action.values()) if (action!=REVIEW) {
