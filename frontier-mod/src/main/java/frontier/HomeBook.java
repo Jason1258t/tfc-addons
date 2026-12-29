@@ -53,6 +53,7 @@ public final class HomeBook {
                 var town=c.town().id();
                 Offer offer=null;
                 if (q.view()==HomeRequest.View.STAFF) {
+                    freeBeds(c,out);
                     var terms=HomeStaff.review(c,q,out);
                     if (terms!=null) offer=new Offer(town,q,token,expires,terms.action(),terms,null,null,null,null,null);
                 } else offer=site(c,q,out,token,expires);
@@ -118,7 +119,7 @@ public final class HomeBook {
         out.putBoolean("Panes",plan.panes());
         out.putInt("Road",plan.road());
         out.putLong("End",plan.end().asLong());
-        out.putInt("Total",plan.bill().values().stream().mapToInt(Integer::intValue).sum());
+        out.putInt("Total",HomeBuild.total(plan));
         out.putLong("Door",plan.door().asLong());
         out.putLong("Head",plan.head().asLong());
         out.putLong("Approach",plan.approach().asLong());
@@ -154,6 +155,11 @@ public final class HomeBook {
             try {
                 bid=HomeBuild.quote(c,id);
                 out.putLong("Work",bid.chest().asLong());
+                out.putInt("Local",bid.local());
+                out.putInt("Shipment",bid.delivery());
+                out.putInt("Missing",bid.deficit());
+                out.putInt("Wage",bid.wage());
+                out.putInt("Durability",bid.uses());
                 for (var tag:bill) {
                     var row=(CompoundTag)tag;
                     row.putInt("Missing",bid.missing().getOrDefault(row.getString("Item"),0));
@@ -172,7 +178,16 @@ public final class HomeBook {
         var who=HomeResidence.occupant(c.town(),plan.head());
         if (who!=null) {
             out.putUUID("Occupant",who);
-            out.putString("Status","Здесь живёт "+describe(c,who));
+            freeBeds(c,out);
+            var residence=c.town().residence(who);
+            if (residence!=null) out.putLong("JobSite",residence.work());
+            var mob=c.level().getEntity(who);
+            String at=mob==null || !mob.isAlive()?"Местоположение неизвестно":
+                    mob.blockPosition().equals(plan.room())?"У койки":
+                    residence!=null && mob.blockPosition().distManhattan(BlockPos.of(residence.work()))==1
+                    ?"На рабочем месте":"Сейчас у "+mob.blockPosition().toShortString();
+            out.putString("Status","Здесь живёт "+describe(c,who)+". "+at+
+                    (out.getLongArray("FreeBeds").length>0?"\nМожно пригласить следующего работника.":""));
             return null;
         }
         if (c.town().homes().contains(plan.head().asLong()) && !c.town().freeHome(plan.head().asLong())) {
@@ -193,6 +208,10 @@ public final class HomeBook {
         out.putUUID("Candidate",person.npc());
         out.putString("Status",describe(c,person.npc())+" · освободит койку "+BlockPos.of(job.bed()).toShortString());
         return new Offer(town,q,token,expires,MOVE,null,plan,id,null,person,job);
+    }
+
+    private static void freeBeds(Context c,CompoundTag out) {
+        out.putLongArray("FreeBeds",HomeResidence.freeBeds(c).stream().mapToLong(BlockPos::asLong).toArray());
     }
 
     private static String describe(Context c,UUID npc) {
