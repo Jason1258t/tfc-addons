@@ -150,7 +150,10 @@ public final class HomeFreight18 {
                 && "REVIEW".equals(missing.getString("Next")),"missing panels "+missing);
         require(chest(BIN).isEmpty() && chest(BIN).getContainerSize()==18,"canopy bin");
         chest(BIN).setItem(0,new ItemStack(Items.PAPER,3));
-        chest(BIN).setItem(SLOT,owner.getInventory().removeItem(15,4));
+        var panes=owner.getInventory().removeItem(15,4);
+        require(ItemStack.matches(panes,new ItemStack(Items.GLASS_PANE,4)) && chest(BIN).canPlaceItem(SLOT,panes)
+                && chest(BIN).getMaxStackSize(panes)>=4,"TFC bin rejects panes");
+        chest(BIN).setItem(SLOT,panes);
         var quote=page(house(0));
         bill(quote,0,4,0);
         require(quote.getBoolean("Panes") && quote.getInt("Total")==106 && quote.getInt("Local")==102
