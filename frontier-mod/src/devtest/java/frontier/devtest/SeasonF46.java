@@ -95,14 +95,23 @@ public final class SeasonF46 {
         final Object server;
         final Method getTicks,offset,skip,rate,login;
         final int days;
-        final float originalRate;
+        final float originalRate,trialRate;
         final boolean online;
 
         Clock() throws Exception {
             server=tfc("util.calendar.Calendars").getField("SERVER").get(null);
             var t=server.getClass();
             var tag=(CompoundTag)t.getMethod("write").invoke(server);
+            require(tag.contains("calendarTickRate",CompoundTag.TAG_FLOAT),"missing clock rate");
             originalRate=tag.getFloat("calendarTickRate");
+            // StandCalendar may have left a disposable template frozen. Use TFC's resetToDefault formula.
+            if (originalRate==0) {
+                var common=tfc("config.TFCConfig").getField("COMMON").get(null);
+                int minutes=(int)setting(common,"defaultCalendarDayLength");
+                require(minutes>0,"invalid calendar day duration "+minutes);
+                trialRate=20f/minutes;
+                trace("frozenSource=true defaultDayMinutes="+minutes+" trialRate="+trialRate);
+            } else trialRate=originalRate;
             online=tag.getBoolean("arePlayersLoggedOn");
             days=(int)t.getMethod("getCalendarDaysInMonth").invoke(server);
             getTicks=t.getMethod("getTicks");
@@ -115,7 +124,7 @@ public final class SeasonF46 {
             var config=tfc("config.TFCConfig").getField("SERVER").get(null);
             trace("seed="+level.getSeed()+" model="+model+" clock="+tag+" growthModifier="+setting(config,"cropGrowthModifier")
                     +" expiryModifier="+setting(config,"cropExpiryModifier"));
-            require(originalRate>0 && Float.isFinite(originalRate) && days>0,"invalid source clock");
+            require(trialRate>0 && Float.isFinite(trialRate) && days>0,"invalid source clock");
             if (season || mode.equals("baseline"))
                 require(model.equals("net.dries007.tfc.util.climate.OverworldClimateModel"),"need tfc:overworld");
             temperature=climate.getMethod("getInstantTemperature",Level.class,BlockPos.class,
@@ -136,7 +145,7 @@ public final class SeasonF46 {
         }
 
         void restore(boolean done) throws Exception {
-            rate.invoke(server,originalRate);
+            rate.invoke(server,done?originalRate:trialRate);
             login.invoke(server,done?online:true);
         }
     }
