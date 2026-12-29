@@ -118,6 +118,32 @@ final class MilkCartChecks {
         test(!m.pack(data,List.of(milk(amount,0)),lookup));
         NbtIo.writeCompressed(data,dir.resolve("cart.dat"));
         NbtIo.writeCompressed(m.save(),dir.resolve("order.dat"));
+        var atEnd=m.save();
+        atEnd.putString("Phase","PARKED");
+        var parked=MilkCart.read(atEnd);
+        var actual=parked.unpack(data,lookup);
+        var unloaded=data.copy();
+        test(!parked.repack(data,actual,lookup) && unloaded.equals(data));
+        for (var item:actual) drain(item);
+        var swapped=actual.stream().map(ItemStack::copy).toList();
+        test(!parked.repack(data,swapped,lookup) && unloaded.equals(data));
+        var original=actual.getFirst().get(barrel).copy();
+        var changed=original.copy();
+        changed.putLong("sealedTick",92000);
+        actual.getFirst().set(barrel,changed);
+        test(!parked.repack(data,actual,lookup) && unloaded.equals(data));
+        actual.getFirst().set(barrel,original);
+        test(!parked.repack(new CompoundTag(),actual,lookup));
+        test(parked.repack(data,actual,lookup) && actual.stream().allMatch(ItemStack::isEmpty));
+        test(!parked.loaded() && !parked.parked() && parked.returning() && !parked.home());
+        test(!parked.repack(data,actual,lookup) && parked.takeHome(data,lookup).isEmpty());
+        NbtIo.writeCompressed(data,dir.resolve("return-cart.dat"));
+        NbtIo.writeCompressed(parked.save(),dir.resolve("return-order.dat"));
+    }
+    static void drain(ItemStack item) {
+        var empty=item.get(barrel).copy();
+        empty.put("fluid",new CompoundTag());
+        item.set(barrel,empty);
     }
     static void verify(Path dir,int count,int amount) throws Exception {
         var data=NbtIo.readCompressed(dir.resolve("cart.dat"),NbtAccounter.create(65536));
@@ -153,6 +179,68 @@ final class MilkCartChecks {
         test(MilkCart.read(parked.save()).unpack(data,lookup).isEmpty());
         test(MilkCart.read(saved).unpack(data,lookup).isEmpty());
     }
+    static void back(Path dir,int count,int amount) throws Exception {
+        var data=NbtIo.readCompressed(dir.resolve("return-cart.dat"),NbtAccounter.create(65536));
+        var saved=NbtIo.readCompressed(dir.resolve("return-order.dat"),NbtAccounter.create(65536));
+        var m=MilkCart.read(saved.copy());
+        test(m.plan().equals(plan(count)) && m.order().equals(ORDER) && m.returning() && m.save().equals(saved));
+        test(m.takeOne(data,lookup,()->true).isEmpty() && m.takeHome(data,lookup).isEmpty());
+        for (int step=0;step<=m.plan().length();step++)
+            test(m.escortAt(step).equals(m.plan().loading().east(Math.max(0,step-2))));
+        var wet=saved.copy();
+        wet.getList("Items",10).set(0,milk(amount,0).save(lookup));
+        reject(()->MilkCart.read(wet));
+        var wrong=saved.copy();
+        wrong.putString("Phase","CARRYING");
+        reject(()->MilkCart.read(wrong));
+        // Fixture for the physical arrival. The book stand verifies the live return.
+        saved.putString("Phase","HOME");
+        var home=MilkCart.read(saved);
+        test(home.home() && !home.returning() && !home.loaded() && home.escortAt(2).equals(home.plan().loading()));
+        var fake=data.copy();
+        fake.getCompound(MilkCart.RACK).putUUID("Horse",OWNER);
+        test(home.takeHome(fake,lookup).isEmpty() && home.takeOne(fake,lookup,()->true).isEmpty());
+        // Remove one at a time, loading an independent snapshot after each barrel.
+        var cart=data.copy();
+        for (int left=count;left>0;left--) {
+            var stale=MilkCart.read(home.save());
+            test(home.home() && left==home.plan().count());
+            if (left==1) {
+                var before=cart.copy();
+                test(home.takeOne(cart,lookup,()->false).isEmpty() && home.home() && before.equals(cart));
+            }
+            boolean last=left==1;
+            var recovered=home.takeOne(cart,lookup,()->last);
+            var expected=milk(amount,left-1);
+            drain(expected);
+            test(ItemStack.matches(expected,recovered) && home.home()!=last);
+            test(stale.takeOne(cart,lookup,()->true).isEmpty());
+            home=MilkCart.read(home.save());
+        }
+        test(!cart.contains(MilkCart.RACK) && !home.home() && home.takeHome(cart,lookup).isEmpty());
+        // Another order reuses the whole team. Even identical seal times cannot replay an old checkout.
+        var reused=MilkCart.read(saved);
+        var empties=reused.takeHome(data,lookup);
+        test(empties.size()==count && reused.reserved() && reused.order().equals(ORDER));
+        test(reused.takeHome(data,lookup).isEmpty() && MilkCart.read(saved).takeHome(data,lookup).isEmpty());
+        var next=MilkCart.read(reused.save());
+        for (int i=0;i<count;i++) empties.get(i).set(barrel,milk(amount,i).get(barrel).copy());
+        test(next.pack(data,empties,lookup) && empties.stream().allMatch(ItemStack::isEmpty));
+        var staleFull=NbtIo.readCompressed(dir.resolve("order.dat"),NbtAccounter.create(65536));
+        staleFull.putString("Phase","PARKED");
+        test(MilkCart.read(staleFull).unpack(data,lookup).isEmpty());
+        var arrival=next.save();
+        arrival.putString("Phase","PARKED");
+        var second=MilkCart.read(arrival);
+        var filled=second.unpack(data,lookup);
+        test(filled.size()==count);
+        for (var item:filled) drain(item);
+        test(second.repack(data,filled,lookup));
+        arrival=second.save();
+        arrival.putString("Phase","HOME");
+        test(MilkCart.read(saved).takeHome(data,lookup).isEmpty());
+        test(MilkCart.read(arrival).takeHome(data,lookup).size()==count);
+    }
     public static void main(String[] args) throws Exception {
         setup();
         lane();
@@ -160,8 +248,11 @@ final class MilkCartChecks {
             if (i>1 && amount!=10000) continue;
             var dir=Path.of(args[1],i+"-"+amount);
             if ("seed".equals(args[0])) seed(Files.createDirectories(dir),i,amount);
-            else verify(dir,i,amount);
+            else {
+                verify(dir,i,amount);
+                back(dir,i,amount);
+            }
         }
-        System.out.println("PASS milk cart "+args[0]+" checks="+checks+" routes=108 loads=7");
+        System.out.println("PASS milk cart "+args[0]+" checks="+checks+" routes=108 loads=7 returns=7");
     }
 }
