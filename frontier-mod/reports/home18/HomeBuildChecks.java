@@ -225,6 +225,35 @@ public final class HomeBuildChecks {
         System.out.println("PASS two homes: 106/106 then 56/133 then 133/133, same worker/job/chest. Concurrent worker, job, chest and foreign owner refused including reload");
     }
 
+    static void progressBill() {
+        var plan=new HomePlan(CORE,Direction.NORTH,"oak",true,6);
+        var order=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(ORDER,BUILDER,JOB,101),
+                new HomeSupply(List.of()),115);
+        order.done=56;
+        var box=(ChestBlockEntity)chest(DEST).items();
+        box.setItem(1,new ItemStack(Items.GLASS_PANE,1));
+        box.setItem(2,new ItemStack(Items.GLASS_PANE,2));
+        var bill=new net.minecraft.nbt.ListTag();
+        plan.bill().forEach((item,count)->{
+            var row=new CompoundTag();
+            row.putString("Item",item);
+            row.putInt("Count",count);
+            bill.add(row);
+        });
+        HomeDelivery.remaining(HomeBuild.Order.load(HomeAssignment.pause(order,true).save()),plan,box,null,bill);
+        int stock=0,missing=0;
+        for (var tag:bill) {
+            var row=(CompoundTag)tag;
+            var item=row.getString("Item");
+            check(row.getInt("Remaining")==plan.drawing().stream().skip(56).filter(t->item.equals(t.item())).count()
+                    && row.getInt("Transit")==0 && row.getInt("Count")==plan.bill().get(item),"progress "+row);
+            stock+=row.getInt("Stock");
+            missing+=row.getInt("Missing");
+        }
+        check(stock==2 && missing==57,"slot 2 excluded, 59 remaining");
+        System.out.println("PASS paused bill after reload 56/115, remaining=59 stock=2 missing=57");
+    }
+
     static void freight(boolean panes) {
         var glass=panes?Items.GLASS_PANE:Items.GLASS;
         var wrong=panes?Items.GLASS:Items.GLASS_PANE;
@@ -250,12 +279,31 @@ public final class HomeBuildChecks {
         denied(()->ledger.reserve(id,B,3,source,dest,null,null,manifest));
         denied(()->ledger.reserve(OTHER,B,4,source,dest,null,null,manifest));
         ledger.reserve(id,B,4,source,dest,null,null,manifest);
+        var box=(ChestBlockEntity)dest.items();
+        var reserved=HomeDelivery.recall(HomeDelivery.current(order,box,ledger),box);
+        check(reserved!=null && reserved.id().equals(id) && reserved.phase()==CourierJob.Phase.RESERVED,"reserved offer");
+        var wrongBox=chest(DEST);
+        denied(()->HomeDelivery.current(order,(ChestBlockEntity)wrongBox.items(),ledger));
+        var receipt=dest.data().getCompound(CourierOrder.KEY);
+        var signed=receipt.getCompound("Irrigation").copy();
+        receipt.getCompound("Irrigation").putInt("Count",5);
+        denied(()->HomeDelivery.current(order,box,ledger));
+        receipt.put("Irrigation",signed);
         source.items().removeItem(3,1);
         ledger.visit(ledger.owned(OWNER,id),source,dest,WORK);
         check(ledger.owned(OWNER,id).phase()==CourierJob.Phase.RESERVED,"stock changed");
         source.items().setItem(3,new ItemStack(glass,6));
         ledger.visit(ledger.owned(OWNER,id),source,dest,WORK);
         check(ledger.owned(OWNER,id).phase()==CourierJob.Phase.CARRYING && source.items().countItem(glass)==2,"pickup");
+        var carrying=HomeDelivery.recall(HomeDelivery.current(order,box,ledger),box);
+        check(carrying!=null && !carrying.equals(reserved),"pickup invalidates reserved offer");
+        var plan=new HomePlan(CORE,Direction.NORTH,"oak",panes);
+        var bill=new net.minecraft.nbt.ListTag();
+        var row=new CompoundTag();
+        row.putString("Item",trip.item());
+        bill.add(row);
+        HomeDelivery.remaining(order,plan,box,carrying.phase(),bill);
+        check(row.getInt("Transit")==4 && row.getInt("Stock")==0 && row.getInt("Missing")==0,"signed delivery");
         var saved=ledger.save(new CompoundTag(),lookup);
         var loaded=CourierJob.load(saved,lookup);
         var returning=CourierJob.load(saved.copy(),lookup);
@@ -263,6 +311,9 @@ public final class HomeBuildChecks {
         var backTo=read(DEST,save(dest));
         check(!returning.returningHome(B,manifest,id),"moving cargo cannot use a return permit");
         returning.cancelOwned(OWNER,id);
+        check(HomeDelivery.recall(HomeDelivery.current(order,box,returning),box)==null,"no double recall");
+        HomeDelivery.remaining(order,plan,box,CourierJob.Phase.RETURNING,bill);
+        check(row.getInt("Transit")==0 && row.getInt("Missing")==4,"return is not supply");
         returning=CourierJob.load(returning.save(new CompoundTag(),lookup),lookup);
         check(returning.returningHome(B,manifest,id) && !returning.returningHome(B,manifest,OTHER)
                 && !returning.returningHome(B,legacy,id)
@@ -281,6 +332,10 @@ public final class HomeBuildChecks {
         check(o.phase()==CourierJob.Phase.DONE && a.items().countItem(glass)==2 && b.items().getItem(2).is(glass) && b.items().getItem(2).getCount()==4
                 && b.items().getItem(0).is(Items.IRON_AXE) && b.items().getItem(1).isEmpty()
                 && b.data().getCompound(HomeBuild.STAMP).equals(order.save()),"receipt, slots and replay");
+        var received=(ChestBlockEntity)b.items();
+        check(HomeDelivery.recall(HomeDelivery.current(order,received,loaded),received)==null,"no recall after receipt");
+        HomeDelivery.remaining(order,plan,received,o.phase(),bill);
+        check(row.getInt("Stock")==4 && row.getInt("Transit")==0 && row.getInt("Missing")==0,"stock counted once");
         System.out.println("PASS courier "+trip.item()+": 6→2+4, warehouse slot 4 to work slot 3, tamper refused, NBT while carrying, 5 visits, legacy stamp isolated");
     }
 
@@ -293,6 +348,7 @@ public final class HomeBuildChecks {
         material();
         contract();
         secondHome();
+        progressBill();
         freight(false);
         freight(true);
     }

@@ -51,18 +51,18 @@ public final class HomeShift18 {
         return new HomeRequest(81,HomeRequest.View.SITE,PLAN.corner(),PLAN.end(),0,0,index,REVIEW,0);
     }
 
-    private static void staff(BlockPos work,BlockPos bed,HomeRequest.Action... actions) {
+    static void staff(BlockPos work,BlockPos bed,HomeRequest.Action... actions) {
         var q=new HomeRequest(81,HomeRequest.View.STAFF,work,bed,0,0,0,REVIEW,0);
         for (var action:actions) accept(offer(q,action));
     }
 
-    private static void placeBed(BlockPos at) {
+    static void placeBed(BlockPos at) {
         var state=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
         level.setBlock(at,state.setValue(BedBlock.PART,BedPart.FOOT),2);
         level.setBlock(at.east(),state.setValue(BedBlock.PART,BedPart.HEAD),2);
     }
 
-    private static void employ(BlockPos work,BlockPos pillow) {
+    private static void employ(BlockPos work,BlockPos pillow,HomePlan plan) {
         level.setBlock(work,Blocks.CHEST.defaultBlockState(),3);
         placeBed(pillow);
         staff(pillow,pillow,HomeRequest.Action.BED);
@@ -70,7 +70,7 @@ public final class HomeShift18 {
         var box=chest(work);
         box.setItem(0,item(HAMMER));
         int slot=2;
-        for (var entry:PLAN.bill().entrySet()) {
+        for (var entry:plan.bill().entrySet()) {
             var stack=item(entry.getKey());
             int count=entry.getValue();
             while (count>0) {
@@ -81,7 +81,7 @@ public final class HomeShift18 {
         }
     }
 
-    private static void money(int paid) {
+    static void money(int paid) {
         var wages=SettlementPayroll.get(level);
         require(!wages.held(CORE.asLong()) && wages.paidTotal(CORE.asLong())==paid
                 && SettlementService.balance(context())==256-paid,"payroll or treasury "+paid);
@@ -101,7 +101,7 @@ public final class HomeShift18 {
         throw new AssertionError("manual choice missing "+npc+" of "+count);
     }
 
-    private static void prepare() {
+    static void crew(HomePlan plan) {
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         level.players().add(owner);
         near(CORE);
@@ -114,9 +114,13 @@ public final class HomeShift18 {
         level.setBlock(TILL,Blocks.CHEST.defaultBlockState(),3);
         staff(TILL,TILL,TREASURY);
         for (int i=0;i<4;i++) chest(TILL).setItem(i,item(SPUR).copyWithCount(64));
-        employ(FIRST,BASE.offset(7,0,2));
-        employ(SECOND,BASE.offset(7,0,4));
+        employ(FIRST,BASE.offset(7,0,2),plan);
+        employ(SECOND,BASE.offset(7,0,4),plan);
         money(128);
+    }
+
+    private static void prepare() {
+        crew(PLAN);
         accept(offer(site(0),BOOK));
         id=Territory.get(level).at(PLAN.corner()).id();
         var auto=page(site(0));
@@ -157,11 +161,15 @@ public final class HomeShift18 {
                     && origin.getUUID("Job").equals(town.resident(signer).vacancy())
                     && origin.getLong("Start")==signedAt,"lost signature "+stamp);
         }
-        var steps=PLAN.steps();
-        require(steps.size()==106 && chest(source).getItem(0).is(item(HAMMER).getItem())
+        materials(PLAN,106,source,other,done);
+    }
+
+    static void materials(HomePlan plan,int total,BlockPos source,BlockPos other,int done) {
+        var steps=plan.steps();
+        require(steps.size()==total && chest(source).getItem(0).is(item(HAMMER).getItem())
                 && chest(source).getItem(0).getDamageValue()==done && chest(other).getItem(0).is(item(HAMMER).getItem())
                 && chest(other).getItem(0).getDamageValue()==0,"tool wear "+done);
-        PLAN.bill().forEach((key,n)->{
+        plan.bill().forEach((key,n)->{
             var material=item(key).getItem();
             long used=steps.subList(0,done).stream().filter(s->key.equals(s.item())).count();
             require(chest(source).countItem(material)==n-used && chest(other).countItem(material)==n,"materials "+key);

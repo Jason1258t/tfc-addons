@@ -66,7 +66,10 @@ def seed_from_cache(root, args):
     args.update(snapshot=snapshot["id"], overlay=str(overlay))
 
 
-def submit(root, step, source):
+routes = {"relay": ("start", "change", "finish"), "freight": ("carry", "receive", "cancel")}
+
+
+def submit(root, step, source, route=None):
     receipt = root / (step + ".id")
     if not receipt.exists():
         if checksum(root) != json.loads((root / "sha256.json").read_text()):
@@ -78,6 +81,15 @@ def submit(root, step, source):
                     untilTimeout=1650 if step == "pair" else 200, failOn=["ASSERTFAIL"],
                     note="frontier-home18-yard " + step + " " + root.name[-40:-28])
         request = step
+        if route:
+            if source is None:
+                args.pop("worldJob")
+                args.pop("after")
+                args["levelType"] = "minecraft:flat"
+            command = "frontier-home18-" + route + " " + step
+            args.update(timeout=1400, commands=[command], untilTimeout=900,
+                        untilLog="FRONTIER HOME18 " + route.upper() + " (" + step.upper() + " PASS|.*ASSERTFAIL)",
+                        note=command + " " + root.name[-40:-28])
         if step == "shift":
             args.pop("worldJob")
             args.pop("after")
@@ -103,7 +115,7 @@ def submit(root, step, source):
     return job
 
 
-def collect(root, step, job):
+def collect(root, step, job, route=None):
     folder = cache / job
     for _ in range(12):
         if (folder / "result.json").exists():
@@ -118,6 +130,8 @@ def collect(root, step, job):
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
     if step == "shift":
         marker = "FRONTIER HOME18 SHIFT PASS done=106 paid=192 till=64 pausedAt=1 resumedAt=1 manualAt=2 autoAt=3 reason=NO_HOME"
+    if route:
+        marker = "FRONTIER HOME18 " + route.upper() + " " + step.upper() + " PASS "
     if result["verdict"] != "passed" or log.count(marker) != 1 or "ASSERTFAIL" in log:
         raise SystemExit("Inspect " + str(folder))
     return str(folder / "world")
@@ -134,10 +148,72 @@ def run(root, shift=False):
                         "homeDiskChecks", "-PhomeWorlds=" + mode + "," + ",".join(worlds)], cwd=base, check=True)
 
 
+def fields(text, marker):
+    line, = [line for line in text.splitlines() if marker in line]
+    return dict(re.findall(r"([a-zA-Z]+)=([a-zA-Z0-9-]+)", line.split(marker, 1)[1]))
+
+
+def verify_step(root, route, step, job, world, prior):
+    marker = "FRONTIER HOME18 " + route.upper() + " " + step.upper() + " PASS "
+    live = fields((cache / job / "latest.log").read_text(errors="replace"), marker)
+    report = root / (step + ".disk")
+    with report.open("w") as out:
+        subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
+                        "home" + route.title() + "Disk", "-PhomePhase=" + step, "-PyardData=" + world + "/data"],
+                       cwd=base, stdout=out, stderr=subprocess.STDOUT, check=True)
+    disk = fields(report.read_text(), "PASS " + route + " " + step + " ")
+    if route == "freight":
+        disk["id"] = disk.pop("order")
+        match = ["id", "trip", "cargo", "stock", "done", "paid"]
+        stable = ["id", "trip", "builder", "keeper", "canopy"]
+    else:
+        match = ["id", "source", "other", "signer", "second", "job", "day", "signedAt", "successor"]
+        stable = match[:-1] + ["town", "firstJob"]
+        if step == "finish":
+            stable.append("successor")
+    if any(disk[k] != live[k] for k in match):
+        raise SystemExit("Server and disk disagree for " + job)
+    current = {**live, **disk}
+    if prior and any(current[k] != prior[k] for k in stable):
+        raise SystemExit("Identity changed across reload for " + job)
+    print("Verified", job, step, current, flush=True)
+    return current
+
+
+def follow(root, route):
+    # Both freight branches start at exactly the same saved CARRYING state.
+    jobs, evidence = {}, {}
+    failed = []
+    for step in routes[route]:
+        parent = {"change": "start", "finish": "change", "receive": "carry", "cancel": "carry"}.get(step)
+        job = submit(root, step, jobs.get(parent), route)
+        if job in jobs.values():
+            raise SystemExit("Duplicate job receipt")
+        request = json.loads((root / (step + ".request")).read_text())
+        if request.get("worldJob") != jobs.get(parent) or request["commands"] != ["frontier-home18-" + route + " " + step]:
+            raise SystemExit("Wrong world or phase")
+        jobs[step] = job
+        if step == "receive":
+            # Queue the independent return even if the receipt branch fails.
+            submit(root, "cancel", jobs["carry"], route)
+        try:
+            world = collect(root, step, job, route)
+            evidence[step] = verify_step(root, route, step, job, world, evidence.get(parent))
+        except (SystemExit, ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
+            if step != "receive":
+                raise
+            failed.append((job, str(error)))
+            print("Inspect receipt branch", failed, flush=True)
+    if failed:
+        raise SystemExit(str(failed))
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
+    elif len(sys.argv) == 3 and sys.argv[1] in routes:
+        follow(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|shift build/home18-yard-<sha>")
+        raise SystemExit("yard.py freeze | yard.py run|shift|relay|freight build/home18-yard-<sha>")

@@ -10,8 +10,8 @@ export TFC_PLATFORM_JAR="$A/build/moddev/artifacts/neoforge-21.1.251.jar"
 case "$1" in
   judge) exec bash reports/d1/reproduce.sh judge "$2";;
   journey|glass) kind=chain;;
-  book|windows|road|crew) kind=scene;;
-  *) echo "Use journey, glass, book, windows, road, crew or judge JOB";exit 1;;
+  book|windows|road|crew|move) kind=scene;;
+  *) echo "Use journey, glass, book, windows, road, crew, move or judge JOB";exit 1;;
 esac
 J="$T/.cache/mcp/candidates"
 O="$A/build/home18-overlay"

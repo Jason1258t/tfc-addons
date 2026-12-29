@@ -133,7 +133,14 @@ public final class HomeResidence {
 
     /** The caller supplies identities, never a trusted location or a client-side availability flag. */
     public static void move(ServerPlayer actor,BlockPos core,UUID booking,UUID npc) {
-        var c=WarehousePlan.access(actor,core);
+        inspect(WarehousePlan.access(actor,core),booking,npc,true);
+    }
+
+    static void review(SettlementService.Context c,UUID booking,UUID npc) {
+        inspect(c,booking,npc,false);
+    }
+
+    private static void inspect(SettlementService.Context c,UUID booking,UUID npc,boolean apply) {
         var plan=room(c,booking);
         var town=c.town();
         var level=c.level();
@@ -172,6 +179,7 @@ public final class HomeResidence {
         require(level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 new net.minecraft.world.phys.AABB(plan.room()).inflate(0.2)).isEmpty(),
                 "Освободите место у изголовья · "+plan.room().toShortString());
+        if (!apply) return;
         SettlementService.moveToRoom(c,v.id(),plan.head());
         // A move during rest gets a fresh route budget. Preserve any ongoing duty, delivery or lunch.
         var old=data.observation(npc);

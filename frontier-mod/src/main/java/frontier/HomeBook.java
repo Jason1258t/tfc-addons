@@ -20,16 +20,16 @@ public final class HomeBook {
 
     record Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
                  HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
-                 SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change) {
+                 SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change,HomeDelivery.Recall recall) {
         Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
               HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
               SettlementRoster.Resident person,SettlementRoster.Vacancy job) {
-            this(town,draft,token,expires,action,staff,plan,id,bid,person,job,null);
+            this(town,draft,token,expires,action,staff,plan,id,bid,person,job,null,null);
         }
         boolean matches(HomeRequest q,UUID townId,long now) {
             return town.equals(townId) && token!=0 && token==q.signature() && now<expires
                     && draft.equals(q.with(REVIEW,0)) && (q.action()==action && action!=REVIEW
-                    || q.action()==CANCEL && plan!=null && id!=null && person==null && change==null && (action==SIGN || action==REVIEW));
+                    || q.action()==CANCEL && plan!=null && id!=null && person==null && change==null && recall==null && (action==SIGN || action==REVIEW));
         }
     }
 
@@ -98,6 +98,11 @@ public final class HomeBook {
                 var r=land.homeOrder(old.id());
                 require(r!=null && old.change()!=null && old.change().action()==q.action(),CHANGED);
                 HomeAssignment.apply(c,r,builder(c,r,q.index(),null),old.change());
+            }
+            case RECALL -> {
+                var r=land.homeOrder(old.id());
+                require(q.index()==0 && r!=null && r.waiting() && !r.installing,CHANGED);
+                HomeDelivery.cancel(c,r,old.recall());
             }
             case MOVE -> {
                 require(old.person().equals(c.town().resident(old.person().npc()))
@@ -212,7 +217,13 @@ public final class HomeBook {
                 out.putInt("Durability",bid.uses());
                 for (var tag:bill) {
                     var row=(CompoundTag)tag;
-                    row.putInt("Missing",bid.missing().getOrDefault(row.getString("Item"),0));
+                    var item=row.getString("Item");
+                    int count=row.getInt("Count"),missing=bid.missing().getOrDefault(item,0);
+                    int transit=bid.supply().trips().stream().filter(t->t.item().equals(item)).mapToInt(HomeSupply.Trip::count).sum();
+                    row.putInt("Remaining",count);
+                    row.putInt("Stock",count-missing-transit);
+                    row.putInt("Transit",transit);
+                    row.putInt("Missing",missing);
                 }
                 out.putString("Status",bid.summary());
             } catch (IllegalStateException|IllegalArgumentException blocked) {
@@ -231,12 +242,17 @@ public final class HomeBook {
                 return null;
             }
             var action=selected==null?(order.paused?RESUME:PAUSE):REASSIGN;
-            if (order.waiting() || order.installing) return null;
+            if (order.installing) return null;
             try {
+                var recall=HomeDelivery.review(c,order,plan,bill,out);
+                if (order.waiting()) {
+                    if (selected!=null || recall==null) return null;
+                    return new Offer(town,q,token,expires,RECALL,null,plan,id,null,null,null,null,recall);
+                }
                 var change=HomeAssignment.review(c,order,selected,action);
                 if (action==PAUSE) out.putBoolean("CanPause",true);
                 if (action==RESUME) out.putBoolean("CanResume",true);
-                return new Offer(town,q,token,expires,action,null,plan,id,null,null,null,change);
+                return new Offer(town,q,token,expires,action,null,plan,id,null,null,null,change,null);
             } catch (IllegalArgumentException|IllegalStateException unavailable) {
                 out.putString("Status",order.done()+"/"+order.total+" · "+unavailable.getMessage());
                 return null;
@@ -274,6 +290,11 @@ public final class HomeBook {
         out.putInt("Choices",choices.size());
         out.putInt("Selected",index);
         out.putUUID("Candidate",person.npc());
+        try { HomeResidence.review(c,id,person.npc()); }
+        catch (IllegalStateException|IllegalArgumentException blocked) {
+            out.putString("Status",describe(c,person.npc())+" · "+blocked.getMessage());
+            return null;
+        }
         out.putString("Status",describe(c,person.npc())+" · освободит койку "+BlockPos.of(job.bed()).toShortString());
         return new Offer(town,q,token,expires,MOVE,null,plan,id,null,person,job);
     }

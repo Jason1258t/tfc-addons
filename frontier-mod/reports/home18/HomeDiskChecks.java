@@ -25,11 +25,11 @@ final class HomeDiskChecks {
             COOK_JOB=UUID.fromString("0578cd59-a677-4eac-b7cc-1d817058708c");
     private final Path world;
     private final Map<Long,CompoundTag> chunks=new HashMap<>();
-    private HomeDiskChecks(Path world){this.world=world;}
+    HomeDiskChecks(Path world){this.world=world;}
 
     static void check(boolean ok,String message) {if(!ok) throw new AssertionError(message);}
 
-    private CompoundTag chunk(BlockPos p) throws Exception {
+    CompoundTag chunk(BlockPos p) throws Exception {
         int x=p.getX()>>4,z=p.getZ()>>4;
         long key=BlockPos.asLong(x,0,z);
         if (chunks.containsKey(key)) return chunks.get(key);
@@ -58,7 +58,7 @@ final class HomeDiskChecks {
     }
 
     /** The yard and both approaches are in these four chunks. Entity regions are separate from block palettes. */
-    private Map<UUID,CompoundTag> entities() throws Exception {
+    Map<UUID,CompoundTag> entities() throws Exception {
         var npcs=new HashMap<UUID,CompoundTag>();
         for(int x=100;x<=101;x++) for(int z=99;z<=100;z++) {
             var chunk=region("entities",x,z);
@@ -75,7 +75,7 @@ final class HomeDiskChecks {
         return npcs;
     }
 
-    private static Vec3 location(Map<UUID,CompoundTag> npcs,UUID npc,BlockPos room) {
+    static Vec3 location(Map<UUID,CompoundTag> npcs,UUID npc,BlockPos room) {
         var n=npcs.get(npc);
         check(n!=null && n.getFloat("Health")>0 && n.getBoolean("PersistenceRequired"),"missing resident "+npc);
         var marker=new VisitorIdentity(npc,OWNER,"minecraft:overworld",CORE).marker();
@@ -87,7 +87,7 @@ final class HomeDiskChecks {
         return new Vec3(pos.getDouble(0),pos.getDouble(1),pos.getDouble(2));
     }
 
-    private CompoundTag state(BlockPos p) throws Exception {
+    CompoundTag state(BlockPos p) throws Exception {
         for(var elem:chunk(p).getList("sections",Tag.TAG_COMPOUND)) {
             var section=(CompoundTag)elem;
             if (section.getByte("Y")!=(p.getY()>>4)) continue;
@@ -105,7 +105,7 @@ final class HomeDiskChecks {
         throw new AssertionError("section "+p);
     }
 
-    private CompoundTag blockEntity(BlockPos p,String id) throws Exception {
+    CompoundTag blockEntity(BlockPos p,String id) throws Exception {
         check(state(p).getString("Name").equals(id),"block "+p+" "+id);
         for (var elem:chunk(p).getList("block_entities",Tag.TAG_COMPOUND)) {
             var t=(CompoundTag)elem;
@@ -115,11 +115,11 @@ final class HomeDiskChecks {
         throw new AssertionError("missing "+id+" "+p);
     }
 
-    private CompoundTag chest(BlockPos p) throws Exception {
+    CompoundTag chest(BlockPos p) throws Exception {
         return blockEntity(p,"minecraft:chest");
     }
 
-    private int coins(BlockPos p) throws Exception {
+    int coins(BlockPos p) throws Exception {
         int value=0;
         for(var tag:chest(p).getList("Items",Tag.TAG_COMPOUND)) {
             var s=(CompoundTag)tag;
@@ -130,7 +130,7 @@ final class HomeDiskChecks {
         return value;
     }
 
-    private boolean air(BlockPos p) throws Exception { return state(p).getString("Name").equals("minecraft:air"); }
+    boolean air(BlockPos p) throws Exception { return state(p).getString("Name").equals("minecraft:air"); }
 
     private static void collision(Territory land,SettlementRoster.Town town,HomePlan plan,UUID conflict) {
         try {
@@ -287,7 +287,7 @@ final class HomeDiskChecks {
         location(npcs,COOK,COOK_HEAD.north());
     }
 
-    private void expect(BlockPos p,String name,Map<String,String> properties) throws Exception {
+    void expect(BlockPos p,String name,Map<String,String> properties) throws Exception {
         var block=state(p);
         check(block.getString("Name").equals(name),"expected "+name+" at "+p+" saw "+block);
         for (var entry:properties.entrySet())
@@ -295,14 +295,14 @@ final class HomeDiskChecks {
                     "expected "+entry+" at "+p+" saw "+block);
     }
 
-    private void bed(BlockPos head) throws Exception {
+    void bed(BlockPos head) throws Exception {
         var bed=state(head).getString("Name");
         check(bed.endsWith("_bed"),"bed missing "+head);
         expect(head,bed,Map.of("part","head","facing","east"));
         expect(head.west(),bed,Map.of("part","foot","facing","east"));
     }
 
-    private static void hammer(CompoundTag box,int damage) {
+    static void hammer(CompoundTag box,int damage) {
         var stock=box.getList("Items",Tag.TAG_COMPOUND);
         var hammer=stock.getCompound(0);
         check(stock.size()==1 && hammer.contains("Slot",Tag.TAG_BYTE) && hammer.getByte("Slot")==0
@@ -414,7 +414,7 @@ final class HomeDiskChecks {
                 journal.book.account(first).lastPaidRev(),journal.book.account(second).lastPaidRev());
     }
 
-    private void untouched(BlockPos at,HomePlan plan) throws Exception {
+    void untouched(BlockPos at,HomePlan plan) throws Exception {
         var box=chest(at);
         check(!box.getCompound("NeoForgeData").contains(HomeBuild.STAMP),"second chest claimed");
         var items=new HashMap<String,Integer>();
@@ -497,6 +497,17 @@ final class HomeDiskChecks {
                 +" spare="+spare+" signer="+original.worker()+" NO_HOME="+gone.npc()+" successor="+current.worker());
     }
 
+    private void assignedBed(Map<UUID,CompoundTag> npcs,SettlementRoster.Town town,UUID worker,BlockPos head) throws Exception {
+        bed(head);
+        check(worker.equals(HomeResidence.occupant(town,head)) && !town.freeHome(head.asLong()),"bed assignment "+worker);
+        var entity=npcs.get(worker);
+        check(entity!=null,"missing NPC "+worker);
+        var home=entity.getCompound("Navigation").getCompound("Home");
+        var at=new BlockPos(home.getInt("X"),home.getInt("Y"),home.getInt("Z"));
+        check(at.getY()==head.getY() && at.distManhattan(head)==1,"invalid old home "+home);
+        location(npcs,worker,at);
+    }
+
     private interface Reading {}
     private record Identity(UUID town,UUID parcel,UUID builder,UUID job,SettlementResidency.Contract contract,
                             UUID artisan,SettlementResidency.Contract lease) implements Reading {}
@@ -574,7 +585,30 @@ final class HomeDiskChecks {
                 && town.municipal(order.worker(),order.call.job()),"wage or cash");
         var artisan=town.residences().stream().filter(r->r.work()==BASE.offset(11,0,0).asLong()).findFirst().orElse(null);
         check((artisan==null)==panes,"artisan");
-        if (!panes) check(artisan.bed()==(pause?BASE.offset(8,0,4):plan.head()).asLong(),"resident bed");
+        var npcs=entities();
+        assignedBed(npcs,town,order.worker(),BASE.offset(8,0,2));
+        var core=blockEntity(CORE,"frontier:factoria_core");
+        check(core.getLong("Turnover")== (panes?8:5) && OWNER.equals(core.getUUID("Owner")),"trades or owner");
+        var proof=TreasuryReceipts.read(chunk(TILL).getCompound("neoforge:attachments")
+                .getCompound("frontier:payroll_receipt"),CORE.asLong());
+        check(proof!=null && proof.equals(journal.evidence(town).save().getCompound("Proof"))
+                && proof.getLong("Treasury")==TILL.asLong()
+                && journal.book.compatible(CORE.asLong(),SettlementPayroll.readSnapshot(proof)),"cash journal");
+        if (!panes) {
+            var old=BASE.offset(8,0,4);
+            check(artisan.bed()==(pause?old:plan.head()).asLong(),"resident bed");
+            if (pause) assignedBed(npcs,town,artisan.npc(),old);
+            else {
+                bed(old);
+                check(town.freeHome(old.asLong()) && artisan.npc().equals(HomeResidence.occupant(town,plan.head()))
+                        && !town.freeHome(plan.head().asLong()),"old bed not released");
+                var pos=location(npcs,artisan.npc(),plan.room());
+                var offset=BlockPos.containing(pos).subtract(plan.door());
+                check(offset.getZ()>=1 && offset.getZ()<=3 && offset.getY()==0
+                        && pos.distanceToSqr(Vec3.atBottomCenterOf(plan.room()))<=2.25,"resident outside room "+pos);
+                System.out.println("PASS "+mode+" artisan at "+pos+", previous bed available");
+            }
+        }
         var id=new Identity(town.id(),parcel.id(),order.worker(),order.call.job(),town.residence(order.worker()).contract(),
                 panes?null:artisan.npc(),panes?null:artisan.contract());
         System.out.println("PASS "+mode+" done="+done+" till="+till+" materials="+actual+" "+id);
@@ -582,7 +616,7 @@ final class HomeDiskChecks {
     }
 
     public static void main(String[] args) throws Exception {
-        if(args.length==2 && (args[0].equals("yard") || args[0].equals("shift"))) {
+        if(args.length==2 && (Set.of("yard","shift","pause","move","reload").contains(args[0]))) {
             new HomeDiskChecks(Path.of(args[1])).verify(args[0]);
             return;
         }
