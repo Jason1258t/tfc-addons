@@ -125,6 +125,16 @@
          "expect":["FRONTIER K17 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-mixed18": {
+      "steps": [
+        {"name":"mixed","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-mixed18-test start","sleep 35","frontier-mixed18-test report"],
+         "expect":["FRONTIER MIXED18 PASS start cabbage=2 mixed=2 carrot=1 bare=0 control=0 water=1000-950-900-875"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"farmer","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-mixed18-test farmer","sleep 180","frontier-mixed18-test report"],
+         "expect":["FRONTIER MIXED18 PASS farmer book=confirmed replay=blocked choice=cabbage-carrot seeds=2,2-1,2-1,1 prewater=50 mixed=50 control=0 water=1000-950-900"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-w18-pipe": {
       "steps": [
         {"name":"pipe","kind":"server","levelType":"minecraft:flat","save":true,
@@ -223,7 +233,7 @@
       "steps": [
         {"name":"forecast","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-t17-test start","sleep 100","frontier-t17-test report"],
-         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-f17": {

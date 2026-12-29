@@ -3,6 +3,7 @@ package frontier.devtest;
 import frontier.Earthworks;
 import frontier.FactoriaCoreMenu;
 import frontier.FieldWork;
+import frontier.LandBook;
 import frontier.Frontier;
 import frontier.Territory;
 import java.util.List;
@@ -39,7 +40,7 @@ public final class MixedFieldW18 {
     private static final InteractionHand HAND=InteractionHand.MAIN_HAND;
     private static String mode,result;
     private static NetworkBookF16 book;
-    private static UUID care;
+    private static UUID care,planting;
     private static BlockPos cutting;
     private static int harvested;
     private static long first;
@@ -192,10 +193,24 @@ public final class MixedFieldW18 {
             bin.setItem(2,item(CARROTS).copyWithCount(2));
             bin.setChanged();
             stock(2,2);
-            FieldWork.plan(owner,CORE,farmer,BEDS,1,false,FIELD);
+            int menu=owner.containerMenu.containerId;
+            var inspect=new LandBook.Request(menu,LandBook.Action.INSPECT,SOIL,SOIL,SOIL,LandBook.NONE,0,0);
+            var request=LandBook.plantQuote(menu,SOIL,book.page(inspect,true),1);
+            require(request!=null,"missing planting button");
+            var quote=book.page(request,true);
+            var confirm=LandBook.plantApproval(request,quote);
+            require(confirm!=null && quote.getInt("Beds")==2 && FieldWork.planView(level,farmer)==null,"bad quote "+quote);
+            stock(2,2);
+            var receipt=book.page(confirm,true);
+            require(LandBook.plantResult(request,receipt,true),"bad receipt "+receipt);
+            planting=receipt.getUUID("Order");
+            book.page(confirm,false);
+            var status=book.page(inspect,true).getCompound("FieldCare").getString("Planting");
+            require(status.contains("цикл 1 из 1"),"missing cycle "+status);
+            stock(2,2);
         }
         var plan=FieldWork.planView(level,farmer);
-        require(plan!=null && plan.order().equals(FIELD) && plan.plots().size()==2
+        require(plan!=null && plan.order().equals(planting) && plan.plots().size()==2
                 && plan.completed()==0,"lost or completed field plan "+plan);
         if (elapsed%200==0) System.out.println(PREFIX+mode+" "+plan);
         int growing=0;
@@ -226,7 +241,7 @@ public final class MixedFieldW18 {
         if (ticks-switched<60) return;
         balance(2,true);
         require(plan.plots().stream().allMatch(b->b.hydration()==wet),"farmer saw dry beds "+plan);
-        result="PASS farmer choice=cabbage-carrot seeds=2,2-1,2-1,1 prewater=50 mixed=50 control=0 water=1000-950-900 dry="
+        result="PASS farmer book=confirmed replay=blocked choice=cabbage-carrot seeds=2,2-1,2-1,1 prewater=50 mixed=50 control=0 water=1000-950-900 dry="
                 +dry+" wet="+wet;
     }
 
