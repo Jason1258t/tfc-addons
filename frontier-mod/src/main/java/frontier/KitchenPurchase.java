@@ -254,7 +254,7 @@ final class KitchenPurchase extends SettlementData {
         String reason;
         if (active(c,point)!=null) reason=status(c,point);
         else if (plan==null) reason="Автозакупки отключены";
-        else if (plan.paused()) reason="После отзыва рейса пополнение приостановлено";
+        else if (plan.paused()) reason="Пауза. Проверьте проход и возобновите пополнение";
         else if (stock.batches()>=plan.batches()) reason="Запас собран";
         else if (balance.available(plan)<FreeFarmCounter.TERMS.unitSpur()) reason=KitchenTarget.OVER;
         else if (!shift(l)) reason="Ждём рабочей смены";
@@ -300,8 +300,11 @@ final class KitchenPurchase extends SettlementData {
             var plan=active.get((rotation+i)%active.size());
             var store=plan.point().store();
             try {notes.put(store,replenish(l,plan));}
-            catch (IllegalArgumentException | IllegalStateException unavailable) {
-                notes.put(store,unavailable.getMessage()==null?"Проверьте доступ к кухне":unavailable.getMessage());
+            catch (RuntimeException unavailable) {
+                if (quarantined()) return;
+                String reason=unavailable instanceof IllegalArgumentException || unavailable instanceof IllegalStateException
+                        ? unavailable.getMessage() : null;
+                notes.put(store,reason==null?"Проверьте доступ к кухне":reason);
             }
         }
         rotation=(rotation+(n==active.size()?1:n))%active.size();
@@ -546,7 +549,14 @@ final class KitchenPurchase extends SettlementData {
         var target=buying?w.quote().work():p.store();
         r.reason="";
         if (!r.walk.arrived(l,access,target)) {
-            if (w.reserved() && ++r.attempts>=60) release(c,r,till,"Нет прохода. Освободите путь");
+            if (w.reserved() && ++r.attempts>=60) {
+                // A blocked aisle must not generate a new reservation every minute.
+                if (r.target!=0) {
+                    var plan=checked(p,till);
+                    if (plan!=null && !plan.paused()) replace(plan.pause(),till);
+                }
+                release(c,r,till,"Нет прохода. Освободите путь");
+            }
             return;
         }
         require(access.mob().onGround() && access.mob().distanceToSqr(Vec3.atCenterOf(target))<=2.25
