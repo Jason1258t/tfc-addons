@@ -1,4 +1,11 @@
 {
+  "block.frontier.milk_vat": "Milk Vat Tap",
+  "block.frontier.milk_vat_section": "Aluminium Milk Vat Section",
+  "frontier.vat.assembly": "Tap closed. Stored buckets — %s. Build a solid 1×1×2, 2×2×3, 3×3×4 or 3×3×5 vat with one tap in a bottom corner. Leave a gap between vats.",
+  "frontier.vat.status": "%s · %s of %s buckets. Use a wooden bucket in your main hand to transfer milk.",
+  "frontier.vat.empty": "Empty",
+  "frontier.vat.refused": "Check the assembly and available space. The tap is reserved during delivery. The owner can transfer one full wooden bucket of the same kind of milk.",
+  "frontier.vat.locked": "Only the owner can remove the tap once the vat is empty and delivery has ended.",
   "block.frontier.irrigation_pipe": "Irrigation pipe",
   "block.frontier.irrigation_valve": "Field irrigation valve",
   "frontier.irrigation.help": "Place the valve at the field inlet with its intake facing a connected tank. Place the tank directly against the intake or connect it with 1 to 16 irrigation pipes in a straight line at farmland height. Use carrot, cabbage, barley, tomato or pumpkin seeds in your main hand for a preview. Repeat with seeds to water once. To assign a farmer, reserve a separate tank in the book and use an empty hand after the preview. With an active order, use an empty hand to check it, then again to stop. Seeds select the crop for manual watering and one pre-sowing dose per order. The farmer then waters each bed according to the crop growing on it. Empty beds stay dry after harvest.",
