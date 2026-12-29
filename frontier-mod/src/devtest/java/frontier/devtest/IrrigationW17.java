@@ -102,7 +102,12 @@ public final class IrrigationW17 {
         book.scan();
         book.connect(TANK);
         var time=now();
+        var held=tank().drain(1000,EXECUTE);
+        require(held.getAmount()==1000,"empty fixture");
         turn();
+        require(tank().fill(held,EXECUTE)==1000,"refill");
+        turn();
+        require(remaining()==1000 && hydration(SOIL,time)==dry,"refill confirmed an unavailable quote");
         require(remaining()==1000 && hydration(SOIL,time)==dry,"preview spent water");
         near(FARM);
         book.revoke(TANK,TANK);

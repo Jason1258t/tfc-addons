@@ -36,6 +36,8 @@ public final class IrrigationValve extends BlockEntity {
     private String progress="Ожидается проверка поля";
     private record Dose(BlockEntity soil,CompoundTag stamp) {}
     private Quote preview;
+    // An empty tank still allows a standing order, but it never offers a manual withdrawal.
+    private boolean manualOffered;
     private long expires;
     private boolean running;
     public IrrigationValve(BlockPos pos,BlockState state) {
@@ -79,6 +81,12 @@ public final class IrrigationValve extends BlockEntity {
                 && actor.isAlive() && actor.mayBuild() && !actor.isSpectator()
                 && (automatic || actor.canInteractWithBlock(pos,1)),"Подойдите к вентилю своего поля");
         var plan=Earthworks.watering(actor,pos,crop);
+        // Observe planting even while the supply is disconnected. Harvest must not
+        // reopen the pre-sowing window when the original supply returns.
+        if (automatic && order.beforeSowing() && !plan.plants().isEmpty()) {
+            order=order.plantedOnly();
+            setChanged();
+        }
         var ctx=plan.context();
         var source=pos.relative(side());
         var network=StorageNetworks.Network.resolve(ctx,source);
@@ -114,9 +122,10 @@ public final class IrrigationValve extends BlockEntity {
             var q=quote(actor,crop,false);
             var port=l.getBlockEntity(getBlockPos().relative(q.side()));
             boolean available=q.missing()==0 || intake.simulate(l,getBlockPos(),q.side(),q.missing())==q.missing();
-            if (q.equals(previous) && observed.get()==port && l.getGameTime()<expires && !q.beds().isEmpty() && available)
+            if (manualOffered && q.equals(previous) && observed.get()==port && l.getGameTime()<expires && !q.beds().isEmpty() && available)
                 return water(actor,q,false);
             preview=q;
+            manualOffered=available && !q.beds().isEmpty();
             observed=new WeakReference<>(port);
             expires=l.getGameTime()+300;
             String manual=q.beds().isEmpty()?"Сейчас полив не нужен · 0 мБ"
@@ -187,10 +196,6 @@ public final class IrrigationValve extends BlockEntity {
         running=true;
         try {
             var q=quote(owner,order.crop(),true);
-            if (order.beforeSowing() && !q.plants().isEmpty()) {
-                order=order.plantedOnly();
-                setChanged();
-            }
             if (q.beds().isEmpty()) {
                 progress=q.plants().isEmpty() && !order.beforeSowing()?"Ждём посева · пустую пашню не поливаем"
                         :"Сейчас вода не улучшит условия";
@@ -207,6 +212,11 @@ public final class IrrigationValve extends BlockEntity {
             progress=problem(bad);
         } catch (ReflectiveOperationException|LinkageError incompatible) {
             progress="Нет доступа к календарю TFC";
+        } catch (RuntimeException failure) {
+            String message="Сбой подачи. Проверьте подключение бака";
+            if (!message.equals(progress))
+                org.slf4j.LoggerFactory.getLogger(IrrigationValve.class).warn("Valve at {}", getBlockPos(), failure);
+            progress=message;
         } finally {running=false;}
     }
 
