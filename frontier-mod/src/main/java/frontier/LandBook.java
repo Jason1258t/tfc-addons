@@ -123,7 +123,9 @@ public final class LandBook {
 
     public static int milkCapacity(CompoundTag row) {
         if (!row.contains("Capacity")) return 4000;
-        return row.contains("Capacity",Tag.TAG_INT)?Math.max(0,row.getInt("Capacity")):0;
+        if (!row.contains("Capacity",Tag.TAG_INT)) return 0;
+        int n=row.getInt("Capacity");
+        return n==DairyPens.BATCH || DairyDestination.vatCapacity(n)?n:0;
     }
 
     public static boolean milkRoom(CompoundTag row) {
@@ -177,7 +179,7 @@ public final class LandBook {
                 || !page.hasUUID("Animal") || !page.getUUID("Animal").equals(quote.id()) || NONE.equals(quote.id())
                 || !page.contains("Work",Tag.TAG_LONG) || page.getLong("Work")!=quote.first().asLong()
                 || !page.contains("Receiver",Tag.TAG_LONG) || page.getLong("Receiver")!=quote.last().asLong()
-                || !page.contains("Milk",Tag.TAG_INT) || page.getInt("Milk")<0 || page.getInt("Portion")!=1000) return false;
+                || milkSpecies(page)<0 || !milkRoom(page) || !page.contains("Portion",Tag.TAG_INT) || page.getInt("Portion")!=1000) return false;
         return assigned?Action.DAIRY_ASSIGN.name().equals(page.getString("Action")) && page.hasUUID("Order")
                     && !NONE.equals(page.getUUID("Order")) && !page.contains("Signature")
                 :Action.DAIRY_QUOTE.name().equals(page.getString("Action")) && !page.contains("Order")

@@ -129,7 +129,8 @@ final class DairyBook {
             row.putInt("Species",kind);
             boolean accepts=kind>=-1 && DairyTfc.accepts(barrel,DairyTfc.Milk.choose(Math.max(0,kind))) && !CheeseJob.occupied(l,p);
             row.putInt("Milk",kind<0?0:fluid.getAmount());
-            row.putString("Reason",accepts?"":"Поставьте открытую бочку вертикально. Уберите предметы и оставьте место для ведра молока");
+            row.putString("Reason",accepts?"":barrel instanceof MilkVat?"Освободите место для полного ведра в накопителе"
+                    :"Поставьте открытую бочку вертикально. Уберите предметы и оставьте место для ведра молока");
             barrels.add(row);
         }
         rows(out,"Workers",workers);

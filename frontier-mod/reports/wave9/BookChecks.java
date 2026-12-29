@@ -249,6 +249,11 @@ public final class BookChecks {
                         "full portions only "+n+"/"+cap);
             }
         }
+        vessel.putInt("Milk",1000);
+        for (int bad:new int[]{0,3999,5000,224000,Integer.MAX_VALUE}) {
+            vessel.putInt("Capacity",bad);
+            check(!LandBook.milkRoom(vessel),"invalid vat capacity "+bad);
+        }
         System.out.println("PASS milk types 3, barrel and 4 tank sizes, legacy cow, unique barrel per species, independent signature and stop");
     }
     private static void dairy() {

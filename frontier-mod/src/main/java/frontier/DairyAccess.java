@@ -40,7 +40,7 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
         return true;
     }
 
-    private static boolean dedicated(Context c, BlockPos p) {
+    static boolean dedicated(Context c, BlockPos p) {
         var routines = ResidentRoutineData.get(c.level());
         if (routines.quarantined() || CourierJob.book(c.level()).occupied(p) || WarehouseSupply.at(c.level(),p)!=null)
             return false;

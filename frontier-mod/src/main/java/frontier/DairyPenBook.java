@@ -49,7 +49,8 @@ final class DairyPenBook {
             if (CheeseJob.occupied(l,p.receiver())) return "Сыровар работает с бочкой";
             if (!p.destination().equals(DairyDestination.at(c,p.receiver()))) return "Проверьте доступ, кран и все секции накопителя";
             if (active!=null) return "Животновод в рейсе за другим видом молока";
-            if (!DairyPens.batch(l.getBlockEntity(p.receiver()),p.milk())) return p.milk()==DairyTfc.Milk.COW?"Освободите бочку или передайте молоко сыровару":"Освободите бочку под новую порцию";
+            if (!DairyPens.batch(l.getBlockEntity(p.receiver()),p.milk())) return !p.destination().equals(DairyDestination.BARREL)
+                    ?"Освободите место для полного ведра в накопителе":p.milk()==DairyTfc.Milk.COW?"Освободите бочку или передайте молоко сыровару":"Освободите бочку под новую порцию";
             if (!DairyTfc.bucket(DairyAccess.station(c,p.work()).getItem(0),false,p.milk())) return "Нужно пустое деревянное ведро";
             if (ResidentRoutinePolicy.get().phase(l.getDayTime()).activity()!=ResidentRoutinePolicy.Activity.WORK)
                 return "Проверит стадо в рабочее время";

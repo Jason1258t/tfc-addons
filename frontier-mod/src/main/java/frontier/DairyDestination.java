@@ -12,8 +12,9 @@ record DairyDestination(UUID tap,BlockPos low,int capacity) {
     static final DairyDestination BARREL=new DairyDestination(LandBook.NONE,BlockPos.ZERO,DairyPens.BATCH);
     DairyDestination {
         if (LandBook.NONE.equals(tap)) require(low.equals(BlockPos.ZERO) && capacity==DairyPens.BATCH,"Неверная бочка");
-        else require(capacity==10000 || capacity==60000 || capacity==180000 || capacity==225000,"Неверный размер накопителя");
+        else require(vatCapacity(capacity),"Неверный размер накопителя");
     }
+    static boolean vatCapacity(int n) {return n==10000 || n==60000 || n==180000 || n==225000;}
     void verify(BlockPos receiver) {
         if (LandBook.NONE.equals(tap)) return;
         int edge=capacity==10000?0:capacity==60000?1:2;
@@ -28,7 +29,7 @@ record DairyDestination(UUID tap,BlockPos low,int capacity) {
         if (!sections.contains(pos)) return null;
         var low=pos;
         for (var section:sections) {
-            if (!DairyAccess.site(c,section) || c.roster().claimed(section.asLong())) return null;
+            if (!DairyAccess.site(c,section) || c.roster().claimed(section.asLong()) || !DairyAccess.dedicated(c,section)) return null;
             low=BlockPos.min(low,section);
         }
         if (!DairyAccess.permissions(c.level(),c.actor(),null,null,sections.toArray(BlockPos[]::new))) return null;
