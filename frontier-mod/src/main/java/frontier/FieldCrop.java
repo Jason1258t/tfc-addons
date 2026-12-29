@@ -12,12 +12,23 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
-/** Only the two single-block crops verified in the snapshot. No compile dependency on TFC. */
+/** Single-block crops verified in the snapshot. Order breaks ties at equal stock. No compile dependency on TFC. */
 enum FieldCrop {
-    CABBAGE("cabbage"), CARROT("carrot");
+    CABBAGE("cabbage","капуста","капусты","капусту",true),
+    CARROT("carrot","морковь","моркови","морковь",true),
+    BARLEY("barley","ячмень","ячменя","ячмень",false);
 
-    final String id;
-    FieldCrop(String id) { this.id = id; }
+    final String id, label, genitive, accusative;
+    // The farm counter currently prices cabbage and carrot produce only.
+    final boolean marketable;
+
+    FieldCrop(String id,String label,String genitive,String accusative,boolean marketable) {
+        this.id=id;
+        this.label=label;
+        this.genitive=genitive;
+        this.accusative=accusative;
+        this.marketable=marketable;
+    }
 
     private boolean matches(ItemStack stack, String path) {
         return !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("tfc:" + path + "/" + id);
@@ -67,6 +78,13 @@ enum FieldCrop {
                 (float) DairyTfc.read(be, "getGrowth"));
     }
 
+    static FieldCrop planted(ServerLevel level,BlockPos soil) throws ReflectiveOperationException {
+        var pos=soil.above();
+        if (level.isEmptyBlock(pos)) return null;
+        for (var candidate:values()) if (candidate.stage(level,pos)!=null) return candidate;
+        throw new IllegalArgumentException("Проверьте культуру на грядке "+soil.toShortString());
+    }
+
     int seedSlot(Container chest) {
         for (int i = 1; i < chest.getContainerSize(); i++) {
             var stack = chest.getItem(i);
@@ -83,8 +101,17 @@ enum FieldCrop {
     }
 
     static FieldCrop choose(boolean cabbage, int cabbages, boolean carrot, int carrots) {
-        if (cabbage && (!carrot || cabbages <= carrots)) return CABBAGE;
-        return carrot ? CARROT : null;
+        return choose(cabbage?cabbages:-1,carrot?carrots:-1,-1);
+    }
+
+    // One score per crop, only in memory. Negative scores exclude absent seeds and unsuitable climates.
+    static FieldCrop choose(int... stock) {
+        FieldCrop best=null;
+        for (var crop:values()) {
+            int amount=stock[crop.ordinal()];
+            if (amount>=0 && (best==null || amount<stock[best.ordinal()])) best=crop;
+        }
+        return best;
     }
 
     // Before breaking leave room for both normal loot pools, even if the market slot fills during the walk.

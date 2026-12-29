@@ -34,13 +34,6 @@ final class IrrigationForecast {
         return automatic || planted==seed ? planted : null;
     }
 
-    private static FieldCrop planted(ServerLevel level,BlockPos bed) throws ReflectiveOperationException {
-        var pos=bed.above();
-        if (level.isEmptyBlock(pos)) return null;
-        for (var candidate:FieldCrop.values()) if (candidate.stage(level,pos)!=null) return candidate;
-        throw new IllegalArgumentException("Проверьте культуру на грядке "+bed.toShortString());
-    }
-
     static String assess(ServerLevel level,List<BlockPos> beds,BlockPos outlet,int min,int max,FieldCrop crop,
                          List<BlockPos> doses,Map<BlockPos,FieldCrop> plants,boolean automatic) {
         if (outlet==null) throw new IllegalArgumentException("Для сравнения нужна отмеченная точка подачи воды");
@@ -53,7 +46,7 @@ final class IrrigationForecast {
             long now=FieldMoisture.now();
             for (var p:beds) {
                 if (!reaches(outlet,p)) { counts[Change.OUTSIDE.ordinal()]++; continue; }
-                var actual=plants==null?null:planted(level,p);
+                var actual=plants==null?null:FieldCrop.planted(level,p);
                 if (actual!=null) plants.put(p,actual);
                 var target=target(crop,actual,automatic);
                 var w=FieldCrop.measure(level,p);
@@ -79,7 +72,7 @@ final class IrrigationForecast {
         int helped=counts[Change.BENEFIT.ordinal()];
         String advice=risk!=null?"Не включать всю линию · риск на "+risk.toShortString()
                 :helped==0?"Подача не улучшит условия":"Дополнительно пригодных грядок · "+helped;
-        return "Прогноз для "+(crop==FieldCrop.CABBAGE?"капусты":"моркови")+" · "+outlet.toShortString()
+        return "Прогноз для "+crop.genitive+" · "+outlet.toShortString()
                 +" · "+advice+" · уже пригодны и сохранятся "+counts[Change.READY.ordinal()]
                 +" · выиграют "+helped+" · пострадают "+counts[Change.HARM.ordinal()]
                 +" · останутся непригодны "+counts[Change.UNSUITABLE.ordinal()]
