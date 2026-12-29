@@ -344,17 +344,20 @@ public final class HomeBookScene {
             System.out.println("FRONTIER HOME18 MOVE survival permissions=0 client="+c.player().getUUID());
             if (!EasyNpcBridge.availability().available()) throw new AssertionError("Easy NPC "+EasyNpcBridge.availability());
             StandCalendar.set(c.level(),2000);
-            till=book.offset(8,-1,-7);
-            oldBed=book.offset(5,-1,-6);
-            work=book.offset(4,-1,-2);
-            next=book.offset(7,-1,-2);
-            plan=new HomePlan(book.offset(4,-1,4),Direction.NORTH,"oak");
+            var core=(frontier.FactoriaCoreBlockEntity)c.level().getBlockEntity(book);
+            var setup=HomeMoveLayout.at(book,core.postLayout());
+            till=setup.till();
+            oldBed=setup.pillow();
+            work=setup.first();
+            next=setup.second();
+            plan=setup.plan();
             for (var p:java.util.List.of(till,work,next)) c.set(p,Blocks.CHEST.defaultBlockState());
             for (int i=0;i<2;i++) chest(c,till).setItem(i,SupplyTest.item(SupplyTest.SPUR).copyWithCount(64));
             var state=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
             c.level().setBlock(oldBed.west(),state.setValue(BedBlock.PART,BedPart.FOOT),2);
             c.level().setBlock(oldBed,state.setValue(BedBlock.PART,BedPart.HEAD),2);
             stock(c,work,plan);
+            if (!core.isActivePost()) throw new AssertionError("post damaged by furniture");
         }
 
         private void mark(BlockPos point,int mouseButton) {
@@ -407,7 +410,7 @@ public final class HomeBookScene {
                 var other=HomeResidence.occupant(town,oldBed);
                 scene.check("Освободившаяся койка и новый рабочий сундук",other!=null && !other.equals(npc)
                         && EasyNpcBridge.find(other,c.level()).ok() && town.residence(other).work()==next.asLong()
-                        && town.residence(other).profession().equals("builder") && ledger.account(other).advancePending()
+                        && town.residence(other).profession().equals("artisan") && ledger.account(other).advancePending()
                         && ledger.account(other).paidTotal()==64 && HomeResidence.freeBeds(context).isEmpty()
                         && chest(c,next).isEmpty());
             }
@@ -496,7 +499,9 @@ public final class HomeBookScene {
                 chest(c,till).setItem(2,SupplyTest.item(SupplyTest.SPUR).copyWithCount(64));
             });
             reply(scene,"Повторить с теми же А и Б",()->press("land.refresh"),"HOME_REVIEW",true);
-            scene.check("Вторая вакансия доступна",()->button("home.open_job")!=null).ticks(5).shot("vacancy");
+            reply(scene,"Выбрать ремесленника",()->press("home.role_builder"),"HOME_REVIEW",true);
+            scene.check("Вторая вакансия доступна",()->button("home.open_job")!=null
+                    && "artisan".equals(page().getString("Role"))).ticks(5).shot("vacancy");
             hire(scene);
             scene.ticks(5).shot("hired");
             scene.server("Сверить обоих работников и казну",c->accounts(scene,c,true,true));

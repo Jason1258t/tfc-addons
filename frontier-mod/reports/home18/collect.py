@@ -40,7 +40,7 @@ def collect(name, hashes, job, worlds):
     if "--check" in sys.argv:
         print("Validated", job, "judged" if verdict.exists() else "pending")
         return True
-    for _ in range(10):
+    for _ in range(20 if "--move-layout" in sys.argv else 10):
         if verdict.exists():
             break
         commands = subprocess.check_output(["ps", "-Ao", "command"], text=True).splitlines()
@@ -75,6 +75,13 @@ if "--clear" in sys.argv:
         subprocess.run([java, "-Djava.awt.headless=true", "reports/home18/HomeBookFrames.java", evidence],
                        cwd=base, check=True)
     sys.exit(0)
+
+if "--move-layout" in sys.argv:
+    corrected = ("move-20261229-193047-42a87890",
+                 ("19cd7f00050fa51c3dfa10eb462a33788eb74bd86cd756aefa6327f2f7a9c5b0",
+                  "57c834a794c4f6372268c967c21b14ebcd7909bcfbf93510e94398c4934a768c"),
+                 "20261229-193054-08a6", [])
+    sys.exit(0 if collect(*corrected) else 1)
 
 if "--move" in sys.argv:
     move = ("move-20261229-160024-23439e21",

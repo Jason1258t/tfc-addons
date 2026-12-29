@@ -1,6 +1,18 @@
 allprojects {
     afterEvaluate {
         def target = layout.buildDirectory.dir('home18/book')
+        def move = layout.buildDirectory.dir('home18/move-layout')
+        tasks.register('compileMoveLayout', JavaCompile) {
+            dependsOn tasks.named('devtestClasses')
+            source(project.file('reports/home18/HomeMoveLayoutChecks.java'))
+            classpath = sourceSets.devtest.runtimeClasspath
+            destinationDirectory = move
+        }
+        tasks.register('homeMoveLayout', JavaExec) {
+            dependsOn tasks.named('compileMoveLayout')
+            classpath = files(move,sourceSets.devtest.runtimeClasspath)
+            mainClass = 'frontier.HomeMoveLayoutChecks'
+        }
         tasks.register('compileHomeBookChecks', JavaCompile) {
             dependsOn tasks.named('classes')
             source(project.file('reports/home18/HomeReloadFaults.java'))

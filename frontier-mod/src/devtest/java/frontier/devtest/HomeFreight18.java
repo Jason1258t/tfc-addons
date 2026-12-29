@@ -120,8 +120,33 @@ public final class HomeFreight18 {
         canopy=Territory.get(level).at(SITE).id();
         permit(LandBook.Action.PERMIT_CANOPY);
         WarehouseInspectionProbe.build(owner,CORE,canopy,"maple");
-        permit(LandBook.Action.ACCEPT_CANOPY);
-        require(Territory.get(level).at(SITE).state()==Territory.State.RESERVED,"instant inspection");
+    }
+
+    // Do not call the inspector on the same tick as spawn and hire. Wait for the worker
+    // to physically reach the work chest, then observe the outstanding visit until accepted.
+    private static boolean dispatched;
+    private static boolean inspected() throws Exception {
+        var mob=level.getEntity(builder);
+        require(mob!=null && mob.isAlive(),"inspector unavailable");
+        if (!dispatched) {
+            var routine=ResidentRoutineData.get(level).observation(builder);
+            if (routine==null || routine.phase().activity()!=ResidentRoutinePolicy.Activity.WORK
+                    || routine.state()!=ResidentRoutinePolicy.State.ARRIVED || !mob.onGround()
+                    || mob.distanceToSqr(Vec3.atCenterOf(WORK))>6.25) return false;
+            permit(LandBook.Action.ACCEPT_CANOPY);
+            require(Territory.get(level).at(SITE).state()==Territory.State.RESERVED,"instant inspection");
+            dispatched=true;
+            System.out.println(LOG+"called inspector="+builder+" from="+mob.position()+" tick="+clock);
+        }
+        if (Territory.get(level).at(SITE).state()==Territory.State.ACTIVE) return true;
+        if (clock%20==0) {
+            var state=Territory.get(level).save(new CompoundTag(),level.registryAccess());
+            var calls=state.getList("Inspections",Tag.TAG_COMPOUND);
+            require(calls.size()==1 && builder.equals(calls.getCompound(0).getUUID("Worker"))
+                    && canopy.equals(calls.getCompound(0).getUUID("Booking")),"lost inspection at "+mob.position());
+            if (clock%100==0) System.out.println(LOG+"inspecting at "+mob.position());
+        }
+        return false;
     }
 
     private static void connect() throws Exception {
@@ -280,7 +305,7 @@ public final class HomeFreight18 {
         switch(stage) {
             case 0 -> seed();
             case 1 -> {
-                if (Territory.get(level).at(SITE).state()!=Territory.State.ACTIVE) return;
+                if (!inspected()) return;
                 connect();
             }
             case 2 -> {

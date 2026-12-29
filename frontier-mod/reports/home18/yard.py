@@ -68,7 +68,7 @@ def seed_from_cache(root, args):
     args.update(snapshot=snapshot["id"], overlay=str(overlay))
 
 
-routes = {"relay": ("start", "change", "finish"), "freight": ("carry", "receive", "cancel")}
+routes = {"relay": ("start", "change", "finish"), "freight": ("carry", "receive", "cancel", "loss")}
 
 
 def submit(root, step, source, route=None):
@@ -136,6 +136,10 @@ def evidence_ready(folder):
         return False
     if json.loads(verdict.read_text())["verdict"] != "passed":
         raise SystemExit("Inspect " + str(folder))
+    # A wrapper can report successful shutdown even if the scene stopped on ASSERTFAIL.
+    log = folder / "latest.log"
+    if log.is_file() and "ASSERTFAIL" in log.read_text(errors="replace"):
+        raise SystemExit("Scene assertion failed in " + str(log))
     files = ("latest.log", "world/level.dat", "world/entities/r.3.3.mca", "world/region/r.3.3.mca",
              "world/data/frontier_territory.dat", "world/data/frontier_settlement_journal.dat",
              "world/data/frontier_settlement_roster.dat", "world/data/frontier_settlement_payroll.dat")
@@ -282,70 +286,43 @@ def resume_build(root, step):
                     "homeDiskChecks", "-PhomeWorlds=" + worlds], cwd=base, check=True)
 
 
-def loss(root, carry):
-    # The existing controller owns stand_wait, receive and cancel. Consume its local copy, never resubmit carry.
-    parent = (carry / "carry.id").read_text().strip()
-    if parent != "20261229-160245-308c" or carry == root or checksum(carry) != json.loads((carry / "sha256.json").read_text()):
-        raise SystemExit("Unexpected carry parent")
-    folder = cache / parent
-    print("Waiting for local carry evidence", parent, flush=True)
-    for _ in range(1440):
-        if (folder / "result.json").exists():
-            if json.loads((folder / "result.json").read_text())["verdict"] != "passed":
-                raise SystemExit("Inspect carry " + parent)
-            if (folder / "world/data/frontier_courier.dat").exists() and evidence_ready(folder):
-                break
-        time.sleep(60)
-    else:
-        raise SystemExit("Check local carry collector and resume with the same directories")
-    world = collect(root, "carry", parent, "freight")
-    prior = verify_step(root, "freight", "carry", parent, world, None)
-    job = submit(root, "loss", parent, "freight")
-    request = json.loads((root / "loss.request").read_text())
-    if request.get("worldJob") != parent or request.get("after") != parent or request["commands"] != ["frontier-home18-freight loss"]:
-        raise SystemExit("Wrong loss world or phase")
-    result = verify_step(root, "freight", "loss", job, collect(root, "loss", job, "freight"), prior)
+def check_loss(result):
     expected = dict(phase="CANCELLED", source="0", cargo="0", stock="0", missing="4", done="0", paid="128", till="128")
     if any(result[key] != value for key, value in expected.items()):
         raise SystemExit("Wrong material or cash balance for loss")
 
 
-def follow(root, route, previous=None):
-    # Both freight branches start at exactly the same saved CARRYING state.
+def follow(root, route):
+    # Independent saved copies may branch only from the same disk-verified CARRYING state.
     if route == "freight":
-        carry = "20261229-160245-308c"
-        if (root / "carry.id").exists() and (root / "carry.id").read_text().strip() == carry:
-            raise SystemExit("Superseded receiver. Use continue-freight NEW CARRY with the original carry folder last")
-        if previous is not None and (previous == root or (root / "carry.request").exists()):
-            raise SystemExit("Mixed freight roots")
+        for path in (root / "carry.id", root / "receive.request", root / "cancel.request", root / "loss.request"):
+            if path.exists() and "20261229-160245-308c" in path.read_text():
+                raise SystemExit("Rejected CARRY has no freight. Do not branch from 20261229-160245-308c")
     jobs, evidence = {}, {}
     failed = []
     for step in routes[route]:
-        parent = {"change": "start", "finish": "change", "receive": "carry", "cancel": "carry"}.get(step)
-        origin = previous if previous and step == "carry" else root
-        if origin != root:
-            if (origin / "carry.id").read_text().strip() != carry or checksum(origin) != json.loads((origin / "sha256.json").read_text()):
-                raise SystemExit("Unexpected carry build")
-            if any((origin / (branch + ".request")).exists() for branch in ("receive", "cancel")):
-                raise SystemExit("A branch was already requested on the previous build")
-        job = submit(origin, step, jobs.get(parent), route)
+        parent = {"change": "start", "finish": "change", "receive": "carry", "cancel": "carry", "loss": "carry"}.get(step)
+        job = submit(root, step, jobs.get(parent), route)
         if job in jobs.values():
             raise SystemExit("Duplicate job receipt")
-        request = json.loads((origin / (step + ".request")).read_text())
+        request = json.loads((root / (step + ".request")).read_text())
         if request.get("worldJob") != jobs.get(parent) or request["commands"] != ["frontier-home18-" + route + " " + step]:
             raise SystemExit("Wrong world or phase")
         jobs[step] = job
         if step == "receive":
-            # Queue the independent return even if the receipt branch fails.
+            # The three alternatives share no writable world.
             submit(root, "cancel", jobs["carry"], route)
+            submit(root, "loss", jobs["carry"], route)
         try:
             world = collect(root, step, job, route)
             evidence[step] = verify_step(root, route, step, job, world, evidence.get(parent))
+            if step == "loss":
+                check_loss(evidence[step])
         except (SystemExit, ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
-            if step != "receive":
+            if step not in ("receive", "cancel", "loss"):
                 raise
             failed.append((job, str(error)))
-            print("Inspect receipt branch", failed, flush=True)
+            print("Inspect freight branch", failed, flush=True)
     if failed:
         raise SystemExit(str(failed))
 
@@ -357,13 +334,9 @@ if __name__ == "__main__":
         pair_child(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access", "admit", "enlist", "decree"):
         resume_build(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
-    elif len(sys.argv) == 4 and sys.argv[1] == "loss":
-        loss(Path(sys.argv[2]).resolve(strict=True), Path(sys.argv[3]).resolve(strict=True))
-    elif len(sys.argv) == 4 and sys.argv[1] == "continue-freight":
-        follow(Path(sys.argv[2]).resolve(strict=True), "freight", Path(sys.argv[3]).resolve(strict=True))
     elif len(sys.argv) == 3 and sys.argv[1] in routes:
         follow(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|reload|consent|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")
+        raise SystemExit("yard.py freeze | yard.py run|reload|consent|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha>")
