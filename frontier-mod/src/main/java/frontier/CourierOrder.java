@@ -31,8 +31,7 @@ final class CourierOrder {
         }
         boolean accepts(ItemStack stack) {
             return !stack.isEmpty() && stack.getComponentsPatch().isEmpty()
-                    && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()
-                            .equals(valve?"frontier:irrigation_valve":"frontier:irrigation_pipe");
+                    && stack.is(valve?Frontier.VALVE_ITEM.get():Frontier.PIPE_ITEM.get());
         }
         boolean stamped(CompoundTag source,CompoundTag receiver,Binding b) {
             if (!source.hasUUID(WarehouseSupply.KEY) || !seal.equals(source.getUUID(WarehouseSupply.KEY))) return false;
@@ -45,7 +44,7 @@ final class CourierOrder {
                     && proof.hasUUID("Owner") && b.owner().equals(proof.getUUID("Owner"))
                     && proof.contains("Core",Tag.TAG_LONG) && proof.getLong("Core")==b.core().asLong()
                     && proof.contains("Chest",Tag.TAG_LONG) && proof.getLong("Chest")==b.receiver().asLong()
-                    && !proof.getBoolean("Installing");
+                    && proof.contains("Installing",Tag.TAG_BYTE) && !proof.getBoolean("Installing");
         }
         CompoundTag write() {
             var n=new CompoundTag();
@@ -65,8 +64,10 @@ final class CourierOrder {
 
     record Port(Container items, CompoundTag data) {
         Port(ChestBlockEntity chest) { this(chest, chest.getPersistentData()); }
-        void mark(UUID id, String step) {
+        void mark(UUID id, String step) { mark(id,step,null); }
+        void mark(UUID id,String step,CompoundTag receipt) {
             var n = new CompoundTag();
+            if (receipt!=null) n.put("Irrigation",receipt);
             n.putUUID("Order", id);
             n.putString("Step", step);
             data.put(KEY, n);
@@ -202,10 +203,41 @@ final class CourierOrder {
         reserved = stack.copyWithCount(count).save(lookup);
     }
 
+    // Bind both open stamps to the exact bin, worker and quantity across a normal reload.
+    CompoundTag receipt() {
+        if (supply==null) return null;
+        var tag=supply.write();
+        tag.putUUID("Keeper",b.worker());
+        tag.putUUID("KeeperJob",b.job());
+        tag.putLong("Source",b.source().asLong());
+        tag.putInt("Count",count);
+        return tag;
+    }
+
+    boolean authorized(Port source,Port receiver) {
+        if (supply==null) return true;
+        if (!supply.stamped(source.data,receiver.data,b)) return false;
+        var proof=receiver.data.getCompound("FrontierIrrigationBuild");
+        if (!proof.contains("Shipped",Tag.TAG_INT)) return false;
+        int i=proof.getInt("Shipped");
+        try {
+            var plan=IrrigationSupply.read(proof.getCompound("Supply"));
+            if (i<0 || i>=plan.trips().size() || !plan.order(supply.build(),i).equals(id)) return false;
+            var trip=plan.trips().get(i);
+            return trip.keeper().equals(b.worker()) && trip.job().equals(b.job()) && trip.from().equals(b.source())
+                    && trip.slot()==supply.slot() && trip.seal().equals(supply.seal()) && trip.valve()==supply.valve()
+                    && trip.count()==count && trip.slot()<source.items.getContainerSize()
+                    && (phase!=Phase.RESERVED || source.items.getItem(trip.slot()).getCount()==trip.stock());
+        } catch (IllegalArgumentException|IllegalStateException badReceipt) { return false; }
+    }
+
     boolean confirmed(Port source, Port receiver) {
         if (receiver==null) return canReturnDirectly() && pickupSource.get()==source.items
                 && source.matches(id,"Taken") && from.matches(source);
-        return (supply==null || supply.stamped(source.data,receiver.data,b))
+        var receipt=receipt();
+        return java.util.Objects.equals(receipt,source.data.getCompound(KEY).get("Irrigation"))
+                && java.util.Objects.equals(receipt,receiver.data.getCompound(KEY).get("Irrigation"))
+                && authorized(source,receiver)
                 && source.matches(id, phase == Phase.RESERVED ? "Reserved" : "Taken") && receiver.matches(id, "Open")
                 && sameChests(source, receiver);
     }
@@ -334,6 +366,10 @@ final class CourierOrder {
     boolean ready(Port source, Port receiver, HolderLookup.Provider lookup) {
         if (phase == Phase.RESERVED) {
             var offered = source.items.getItem(sourceSlot());
+            if (supply!=null && !supply.accepts(offered)) {
+                reason="Проверьте детали в ячейке "+(sourceSlot()+1);
+                return false;
+            }
             if (!offered.isEmpty() && !edible(offered)) return false;
             if (supply!=null && enough(offered,lookup) && supplySpace(receiver.items,offered.copyWithCount(count),lookup)<0) {
                 reason="Освободите место в рабочем сундуке начиная с 3-й ячейки";
@@ -372,7 +408,7 @@ final class CourierOrder {
             var after = source.items.getItem(sourceSlot());
             if (cargo.isEmpty() || !reserved.equals(cargo.save(lookup)) || after.getCount() != left
                     || left > 0 && !reserved.equals(after.copyWithCount(count).save(lookup))) return;
-            source.mark(id, "Taken");
+            source.mark(id,"Taken",receipt());
             packedDate = CourierFood.date(reserved);
             reserved = null;
             pickupSource=new WeakReference<>(source.items);
@@ -412,7 +448,7 @@ final class CourierOrder {
     }
 
     static int supplySpace(Container dest,ItemStack cargo,HolderLookup.Provider lookup) {
-        return space(dest,2,dest.getContainerSize(),cargo,lookup);
+        return cargo.isEmpty()?-1:space(dest,2,dest.getContainerSize(),cargo,lookup);
     }
 
     static int space(Container dest, boolean back, ItemStack cargo, HolderLookup.Provider lookup) {
@@ -424,7 +460,7 @@ final class CourierOrder {
 
     private static int space(Container dest,int first,int end,ItemStack cargo,HolderLookup.Provider lookup) {
         int count=cargo.getCount();
-        if (cargo.isEmpty() || end>dest.getContainerSize()) return -1;
+        if (end>dest.getContainerSize()) return -1;
         for (int i=first;i<end;i++) {
             var stack = dest.getItem(i);
             if (stack.getCount() + count > dest.getMaxStackSize(cargo)
