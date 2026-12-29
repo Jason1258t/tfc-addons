@@ -203,25 +203,20 @@ public final class Earthworks extends SettlementData {
         // Test the same sequence of work slots we will consume. Simulation never removes a tool.
         private int checkHoes(ServerLevel l,FieldAccess a,long positions) {
             var chest=a.chest();
-            int slot=1,uses=0;
+            var tools=hoeSlots(chest,Long.bitCount(positions));
+            int nextTool=0;
             var actor=FieldWork.adapter(l,a,plot);
             if (actor==null) throw new IllegalStateException("Нет доступа для вспашки");
             for (long bits=positions;bits!=0;bits&=bits-1) {
                 var p=beds.get(Long.numberOfTrailingZeros(bits));
-                while (uses==0) {
-                    if (++slot>=chest.getContainerSize())
-                        throw new IllegalArgumentException("Для вспашки нужна мотыга в рабочем сундуке. Не хватает применений · "+Long.bitCount(bits));
-                    uses=hoeUses(chest.getItem(slot));
-                }
                 if (!l.mayInteract(actor,p) || !l.mayInteract(actor,p.above()) || !tillable(l,p))
                     throw new IllegalArgumentException("Нет доступа для вспашки · "+p.toShortString());
-                var ctx=new UseOnContext(l,actor,InteractionHand.MAIN_HAND,chest.getItem(slot).copy(),hit(p));
+                var ctx=new UseOnContext(l,actor,InteractionHand.MAIN_HAND,chest.getItem(tools[nextTool++]).copy(),hit(p));
                 var next=l.getBlockState(p).getToolModifiedState(ctx,ItemAbilities.HOE_TILL,true);
                 if (next==null || !kind(next,"farmland"))
                     throw new IllegalArgumentException("Эта мотыга не вспашет землю · "+p.toShortString());
-                uses--;
             }
-            return slot;
+            return tools[0];
         }
 
         private void useTool(ServerLevel l,FieldAccess a,BlockPos p,int tool) {

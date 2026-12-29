@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/tilling')
+        tasks.register('compileTillingChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/TillingChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=target
+        }
+        tasks.register('tillingChecks', JavaExec) {
+            dependsOn tasks.named('compileTillingChecks')
+            maxHeapSize='256m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath=files(target,sourceSets.main.runtimeClasspath)
+            mainClass='frontier.TillingChecks'
+        }
+    }
+}

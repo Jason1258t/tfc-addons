@@ -44,9 +44,18 @@ final class FieldGround {
         return (dirt(state) || kind(state,"grass")) && solid(level,p) && solid(level,p.below())
                 && level.isEmptyBlock(p.above()) && level.isEmptyBlock(p.above(2));
     }
-    static int hoeUses(ItemStack stack) {
-        if (stack.getCount()!=1 || !stack.isDamageableItem() || !stack.canPerformAction(ItemAbilities.HOE_TILL)) return 0;
-        return Math.max(0,stack.getMaxDamage()-stack.getDamageValue());
+    static int[] hoeSlots(Container chest,int count) {
+        int[] tools=new int[count];
+        int assigned=0;
+        for (int i=2;i<chest.getContainerSize() && assigned<count;i++) {
+            var stack=chest.getItem(i);
+            if (stack.getCount()!=1 || !stack.isDamageableItem() || !stack.canPerformAction(ItemAbilities.HOE_TILL)) continue;
+            int uses=stack.getMaxDamage()-stack.getDamageValue();
+            for (;uses>0 && assigned<count;uses--) tools[assigned++]=i;
+        }
+        if (assigned<count) throw new IllegalArgumentException(
+                "Для вспашки нужна мотыга в рабочем сундуке. Не хватает применений · "+(count-assigned));
+        return tools;
     }
     static boolean terrain(BlockState b) {
         return dirt(b) || kind(b,"grass") || b.is(Blocks.DIRT) || b.is(Blocks.CLAY)
