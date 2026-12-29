@@ -18,7 +18,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import static frontier.Territory.require;
 
 /** The origin is the first plank of the deck, in air on solid ground. Same axes as the canopy. */
@@ -27,7 +30,7 @@ public record HomePlan(BlockPos corner, Direction front, String wood) {
     public record Part(BlockPos pos,BlockState state) {}
     /** Click the given face of the neighbour. One item also pays for the second half of a bed or door. */
     public record Step(String item,List<Part> parts,Direction face) {}
-    private record Piece(BlockPos pos,String item,Direction face,Map<String,String> properties) {}
+    record Piece(BlockPos pos,String item,Direction face,Map<String,String> properties) {}
 
     public HomePlan {
         require(corner!=null && front!=null && front.getAxis().isHorizontal(),"Выберите угол и сторону входа");
@@ -71,7 +74,7 @@ public record HomePlan(BlockPos corner, Direction front, String wood) {
     }
 
     /** Saved progress indexes this exact sequence. Never reorder v1. Roof beams span from the rear wall. */
-    private List<Piece> drawing() {
+    List<Piece> drawing() {
         var steps=new ArrayList<Piece>();
         var inward=front.getOpposite();
         var right=front.getClockWise();
@@ -137,10 +140,9 @@ public record HomePlan(BlockPos corner, Direction front, String wood) {
             var first=new Part(p.pos,state);
             List<Part> parts;
             if (p.item.equals("minecraft:white_bed")) parts=List.of(first,new Part(head(),
-                    state.setValue(BedBlock.PART,net.minecraft.world.level.block.state.properties.BedPart.HEAD)));
+                    state.setValue(BedBlock.PART,BedPart.HEAD)));
             else if (p.pos.equals(door())) parts=List.of(first,new Part(door().above(),
-                    state.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
-                            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER)));
+                    state.setValue(DoorBlock.HALF,DoubleBlockHalf.UPPER)));
             else parts=List.of(first);
             steps.add(new Step(p.item,parts,p.face));
         }
