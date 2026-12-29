@@ -102,9 +102,13 @@ final class HomeAssignment {
                 && job!=null && "builder".equals(job.role()) && "minecraft:chest".equals(job.workBlock())
                 && job.work()==order.chest.asLong(),"Проверьте исходное рабочее место стройки");
         var stock=HomeBuild.source(c,order.chest);
-        require(stock.getPersistentData().getCompound(HomeBuild.STAMP).equals(order.save()),
-                "Изменилась квитанция рабочего сундука");
+        verifyReceipt(order,stock.getPersistentData());
         return stock;
+    }
+
+    static void verifyReceipt(Order order,net.minecraft.nbt.CompoundTag data) {
+        require(data.getCompound(HomeBuild.STAMP).equals(order.save()),
+                "Утеряна или изменена квитанция исходного сундука · "+order.chest.toShortString());
     }
 
     // Keep an immutable offer. The live Order mutates on each placement.
