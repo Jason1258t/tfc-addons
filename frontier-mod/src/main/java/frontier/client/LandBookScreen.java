@@ -46,6 +46,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         center=menu.corePos().below();
         seen=menu.landPage();
     }
+    LandBookScreen staffMap() {
+        center=menu.corePos();
+        tab=1;
+        return this;
+    }
     @Override public FactoriaCoreMenu getMenu(){return menu;}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void onClose(){
@@ -226,7 +231,9 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             return;
         }
         // ESC can leave a field reply ahead of the map reinspection.
-        if (result!=null && (FIELD_FORECAST.name().equals(result.getString("Action"))
+        if (result!=null && (DAIRY_STAFF.name().equals(result.getString("Action"))
+                || DAIRY_OPEN.name().equals(result.getString("Action")) || DAIRY_HIRE.name().equals(result.getString("Action"))
+                || FIELD_FORECAST.name().equals(result.getString("Action"))
                 || CARE_LIST.name().equals(result.getString("Action")) || CARE_QUOTE.name().equals(result.getString("Action"))
                 || CARE_ASSIGN.name().equals(result.getString("Action")) || PLANT_QUOTE.name().equals(result.getString("Action"))
                 || DRILL_QUOTE.name().equals(result.getString("Action")) || DRILL_ASSIGN.name().equals(result.getString("Action"))
@@ -473,6 +480,17 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 }
             } else if (selection.hasUUID("OldOrder")) act(1,"reconcile",RECONCILE,true);
             else act(1,"store",STORE,true);
+            if (selection==menu.landPage() && selection.contains("StaffWork",Tag.TAG_LONG)
+                    && a.asLong()==selection.getLong("StaffWork") && !selection.hasUUID("Finding")
+                    && !selection.hasUUID("OldOrder") && !selection.getBoolean("Field") && !selection.contains("Supply")) {
+                var role=selection.getString("StaffRole");
+                if (role.equals("chest") || role.equals("husbandry"))
+                    btn(164,134,139,tr("staff_husbandry"),()->minecraft.setScreen(new KeeperScreen(this,a,0)));
+                if (role.equals("chest") || role.equals("cheesemaker"))
+                    btn(164,153,139,tr("staff_cheese"),()->minecraft.setScreen(new KeeperScreen(this,a,1)));
+                if (role.equals("cook"))
+                    btn(164,134,139,tr("staff_cook"),()->minecraft.setScreen(new KeeperScreen(this,a,2)));
+            }
             if (selection.contains("Supply",Tag.TAG_COMPOUND) && !selection.hasUUID("Finding") && !selection.getBoolean("Field"))
                 btn(164,134,139,tr("supply_bins"),()->{
                     confirm=null;
