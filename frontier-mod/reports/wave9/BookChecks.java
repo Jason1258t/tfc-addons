@@ -87,6 +87,57 @@ public final class BookChecks {
         }
         return seen;
     }
+    private static void dairy() {
+        var core=new BlockPos(46,62,-88);
+        var work=core.east(4);
+        var receiver=core.west(7);
+        UUID worker=new UUID(18,77),cow=new UUID(18,78),vacancy=new UUID(18,79),town=new UUID(18,80);
+        var preview=LandBook.dairyQuote(33,core,work,cow,receiver);
+        var card=new CompoundTag();
+        card.putBoolean("Success",true);
+        card.putString("Action","DAIRY_QUOTE");
+        card.putUUID("Worker",worker);
+        card.putUUID("Animal",cow);
+        card.putLong("Work",work.asLong());
+        card.putLong("Receiver",receiver.asLong());
+        card.putInt("Milk",2000);
+        card.putInt("Portion",1000);
+        card.putString("Estimate","Одна дойка");
+        card.putLong("Signature",-72);
+        var signed=LandBook.dairyApproval(preview,card);
+        check(new LandBook.Request(33,LandBook.Action.DAIRY_ASSIGN,core,work,receiver,cow,-72,0).equals(signed),"dairy signature");
+        for (String key:card.getAllKeys()) {
+            var broken=card.copy();
+            broken.remove(key);
+            check(LandBook.dairyApproval(preview,broken)==null,"missing "+key);
+        }
+        var terms=new DairyBook.Terms(null,town,vacancy,worker,work,cow,receiver,1,2000,"A","B","C");
+        var offer=new DairyBook.Offer(-72,1100,terms,null,null,null,null,null);
+        for (var animal:java.util.List.of(cow,worker))
+            for (var w:java.util.List.of(work,work.above()))
+                for (var r:java.util.List.of(receiver,receiver.east()))
+                    for (int choice=0;choice<=1;choice++)
+                        for (long signature:new long[]{-72,0,72}) {
+                            var q=new LandBook.Request(33,LandBook.Action.DAIRY_ASSIGN,core,w,r,animal,signature,choice);
+                            check(offer.matches(q,1099,terms)==signed.equals(q),"dairy request "+q);
+                        }
+        check(!offer.matches(signed,1100,terms) && !offer.matches(preview,10,terms),"stale dairy approval");
+        for (var changed:java.util.List.of(
+                new DairyBook.Terms(worker,town,vacancy,worker,work,cow,receiver,1,2000,"A","B","C"),
+                new DairyBook.Terms(null,town,vacancy,cow,work,cow,receiver,1,2000,"A","B","C"),
+                new DairyBook.Terms(null,town,vacancy,worker,work,cow,receiver,2,2000,"A","B","C"),
+                new DairyBook.Terms(null,town,vacancy,worker,work,cow,receiver,1,3000,"A","B","C")))
+            check(!offer.matches(signed,1099,changed),"different terms "+changed);
+        card.putString("Action","DAIRY_ASSIGN");
+        card.putUUID("Order",new UUID(23,1));
+        check(!LandBook.dairyResult(preview,card,true),"ambiguous receipt");
+        card.remove("Signature");
+        check(LandBook.dairyResult(preview,card,true) && LandBook.dairyApproval(preview,card)==null,"accepted dairy order");
+        card.putInt("Portion",500);
+        check(!LandBook.dairyResult(preview,card,true),"short portion");
+        System.out.println("PASS milk book 48 requests, substituted worker, changed milk, cow uses and old order");
+    }
+
     private static void hiring() {
         var work=new BlockPos(145,60,51);
         var roles=java.util.List.of(KeeperBook.Role.ANIMAL,KeeperBook.Role.CHEESE,KeeperBook.Role.COOK);
@@ -328,6 +379,7 @@ public final class BookChecks {
         planting();
         stopHarvest();
         hiring();
+        dairy();
         var empty=new Territory(null);
         var id=new UUID(11,21);
         var p=new BlockPos(63,0,63);

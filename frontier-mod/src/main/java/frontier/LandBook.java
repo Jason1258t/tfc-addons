@@ -35,6 +35,35 @@ public final class LandBook {
     }
     private LandBook() {}
 
+    public static Request dairyList(int menu,BlockPos core) {
+        return new Request(menu,Action.DAIRY_LIST,core,core,core,NONE,0,0);
+    }
+
+    /** The work chest identifies one vacancy. The server resolves and pins its actual worker. */
+    public static Request dairyQuote(int menu,BlockPos core,BlockPos work,UUID animal,BlockPos receiver) {
+        return new Request(menu,Action.DAIRY_QUOTE,core,work,receiver,animal,0,0);
+    }
+
+    public static boolean dairyResult(Request quote,CompoundTag page,boolean assigned) {
+        if (quote==null || quote.action()!=Action.DAIRY_QUOTE || quote.choice()!=0 || quote.revision()!=0
+                || !page.getBoolean("Success") || page.contains("Error") || page.getString("Estimate").isBlank()
+                || !page.hasUUID("Worker") || NONE.equals(page.getUUID("Worker"))
+                || !page.hasUUID("Animal") || !page.getUUID("Animal").equals(quote.id()) || NONE.equals(quote.id())
+                || !page.contains("Work",Tag.TAG_LONG) || page.getLong("Work")!=quote.first().asLong()
+                || !page.contains("Receiver",Tag.TAG_LONG) || page.getLong("Receiver")!=quote.last().asLong()
+                || !page.contains("Milk",Tag.TAG_INT) || page.getInt("Milk")<0 || page.getInt("Portion")!=1000) return false;
+        return assigned?Action.DAIRY_ASSIGN.name().equals(page.getString("Action")) && page.hasUUID("Order")
+                    && !NONE.equals(page.getUUID("Order")) && !page.contains("Signature")
+                :Action.DAIRY_QUOTE.name().equals(page.getString("Action")) && !page.contains("Order")
+                    && page.contains("Signature",Tag.TAG_LONG) && page.getLong("Signature")!=0;
+    }
+
+    public static Request dairyApproval(Request quote,CompoundTag page) {
+        if (!dairyResult(quote,page,false)) return null;
+        return new Request(quote.menu(),Action.DAIRY_ASSIGN,quote.center(),quote.first(),quote.last(),
+                quote.id(),page.getLong("Signature"),0);
+    }
+
     public static int targetChoice(int batches,int limit) {
         if (batches==0 && limit==0) return 0;
         if (batches<1 || batches>16 || limit<1 || limit>999)

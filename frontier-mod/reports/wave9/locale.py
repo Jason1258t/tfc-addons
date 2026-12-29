@@ -12,6 +12,7 @@ screen += (root / "java/frontier/client/WarehouseSupplyScreen.java").read_text()
 screen += (root / "java/frontier/client/DeviceScreen.java").read_text()
 screen += (root / "java/frontier/client/DeliveryScreen.java").read_text()
 screen += (root / "java/frontier/client/KeeperScreen.java").read_text()
+screen += (root / "java/frontier/client/DairyScreen.java").read_text()
 screen += (root / "java/frontier/client/FieldForecastScreen.java").read_text()
 screen += (root / "java/frontier/client/FieldCareScreen.java").read_text()
 screen += (root / "java/frontier/client/FieldPlantingScreen.java").read_text()
@@ -24,7 +25,7 @@ screen += (root / "java/frontier/client/FarmTaxScreen.java").read_text()
 names = set(re.findall(r'(?:tr\(|act\(\d+,)"(\w+)"', screen))
 for crop in ("cabbage","carrot","barley","tomato","pumpkin"):
     assert "field_"+crop in names, f"Forecast button missing for {crop}"
-names.update(["open", "confirm","layout_reverse","layout_farmer","layout_rotate","layout_check"])
+names.update(["dairy_open","clear_hint","open", "confirm","layout_reverse","layout_farmer","layout_rotate","layout_check"])
 for stem, count in (("cell", 17), ("use", 9), ("tab", 4)):
     names.discard(stem)
     names.update(stem + str(i) for i in range(count))

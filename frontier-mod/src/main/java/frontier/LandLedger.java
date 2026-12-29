@@ -29,6 +29,7 @@ final class LandLedger {
             boolean drill=q.action()==Action.DRILL_QUOTE || q.action()==Action.DRILL_ASSIGN;
             boolean planting=q.action()==Action.HARVEST_STOP || q.action()==Action.PLANT_QUOTE || q.action()==Action.PLANT_ASSIGN;
             boolean care=q.action()==Action.CARE_LIST || q.action()==Action.CARE_QUOTE || q.action()==Action.CARE_ASSIGN || q.action()==Action.CARE_STOP;
+            boolean dairy=q.action()==Action.DAIRY_LIST || q.action()==Action.DAIRY_QUOTE || q.action()==Action.DAIRY_ASSIGN;
             boolean keeper=q.action()==Action.KEEPER_LIST || q.action()==Action.KEEPER_OPEN || q.action()==Action.KEEPER_HIRE
                     || q.action()==Action.DAIRY_STAFF || q.action()==Action.DAIRY_OPEN || q.action()==Action.DAIRY_HIRE;
             boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
@@ -43,14 +44,15 @@ final class LandLedger {
                 if (q.action()!=Action.HARVEST_STOP) menu.harvestOffer=null;
                 if (q.action()!=Action.PLANT_ASSIGN) menu.plantingOffer=null;
                 if (q.action()!=Action.CARE_ASSIGN) menu.careOffer=null;
+                if (q.action()!=Action.DAIRY_ASSIGN) menu.dairyOffer=null;
                 if (!keeper) menu.keeperOffer=null;
                 if (!network) menu.networkOffer=null;
-                if (tax || purchase || keeper || network || care || planting || drill || build) {
+                if (tax || purchase || dairy || keeper || network || care || planting || drill || build) {
                     menu.deliveryOffer=null;
                     menu.supplyOffer=null;
                 }
             }
-            if (tax || purchase || keeper || network || care || planting || drill || build) {
+            if (tax || purchase || dairy || keeper || network || care || planting || drill || build) {
                 if (tax) FarmTax.page(c,q,out);
                 else if (purchase) KitchenOrderBook.page(c,q,out);
                 else if (build) IrrigationBook.page(c,q,out);
@@ -58,6 +60,7 @@ final class LandLedger {
                 else if (q.action()==Action.HARVEST_STOP) FieldBook.stop(c,q,out);
                 else if (planting) FieldPlantingBook.page(c,q,out);
                 else if (care) FieldCareBook.page(c,q,out);
+                else if (dairy) DairyBook.page(c,q,out);
                 else if (keeper) KeeperBook.page(c,q,out);
                 else if (irrigation) StorageNetworks.applyIrrigation(c,q,out);
                 else StorageNetworks.apply(c,q,out);
@@ -198,6 +201,7 @@ final class LandLedger {
                 menu.purchaseOffer=null;
                 menu.taxOffer=null;
                 menu.targetOffer=null;
+                menu.dairyOffer=null;
                 menu.keeperOffer=null;
             }
             out.remove("GalleryToken");out.remove("Gallery");out.putBoolean("Success",false);
