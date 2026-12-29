@@ -40,6 +40,17 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("industry-process".equals(requested)) {
+            scene = new Scene(requested);
+            scene.ticks(600).client("JEI химические процессы", () -> {
+                jei("chemical_process");
+                ProcessPages.check(scene);
+            });
+            scene.ticks(30).client("Окно химических процессов", () -> check("Открыты процессы", recipeScreen()))
+                .shot("chemical-process").client("Закрыть процессы", () -> mc().setScreen(null));
+            Scene.launch(scene::start);
+            return;
+        }
         if ("industry-wave".equals(requested)) {
             scene = IndustryScene.create();
             for (String id : List.of("centrifuge", "column")) {
