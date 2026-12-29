@@ -25,12 +25,17 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import static frontier.Territory.require;
 
 /** The origin is the first plank of the deck, in air on solid ground. Same axes as the canopy. */
-public record HomePlan(BlockPos corner, Direction front, String wood) {
+public record HomePlan(BlockPos corner, Direction front, String wood, boolean panes) {
     static final String VERSION="frontier:home/cottage_v1";
+    static final String PANE_VERSION="frontier:home/cottage_panes_v1";
     public record Part(BlockPos pos,BlockState state) {}
     /** Click the given face of the neighbour. One item also pays for the second half of a bed or door. */
     public record Step(String item,List<Part> parts,Direction face) {}
     record Piece(BlockPos pos,String item,Direction face,Map<String,String> properties) {}
+
+    public HomePlan(BlockPos corner,Direction front,String wood) {
+        this(corner,front,wood,false);
+    }
 
     public HomePlan {
         require(corner!=null && front!=null && front.getAxis().isHorizontal(),"Выберите угол и сторону входа");
@@ -59,6 +64,7 @@ public record HomePlan(BlockPos corner, Direction front, String wood) {
         return List.copyOf(cells);
     }
 
+    private String glass() { return panes?"minecraft:glass_pane":"minecraft:glass"; }
     private String boards() { return "tfc:wood/planks/"+wood; }
     private String logs() { return "tfc:wood/log/"+wood; }
     private String stairs() { return boards()+"_stairs"; }
@@ -87,9 +93,16 @@ public record HomePlan(BlockPos corner, Direction front, String wood) {
             boolean side=x==0 || x==4, end=d==0 || d==4;
             if (!side && !end || d==0 && x==2) continue;
             if (side && end) steps.add(new Piece(at(x,y,d),logs(),Direction.UP,Map.of("axis","y","branch_direction","none")));
-            else if (side && y==2 && (d==1 || d==3))
-                steps.add(new Piece(at(x,y,d),"minecraft:glass",Direction.UP,Map.of()));
-            else steps.add(board(x,y,d,Direction.UP));
+            else if (side && y==2 && (d==1 || d==3)) {
+                if (!panes) steps.add(new Piece(at(x,y,d),glass(),Direction.UP,Map.of()));
+            } else steps.add(board(x,y,d,Direction.UP));
+        }
+        // Panes connect on placement. Both jambs must already exist, including on the first saved window.
+        if (panes) {
+            var connections=Map.of(front.getSerializedName(),"true",inward.getSerializedName(),"true",
+                    right.getSerializedName(),"false",right.getOpposite().getSerializedName(),"false","waterlogged","false");
+            for (int d=3;d>=1;d-=2) for (int x=0;x<=4;x+=4)
+                steps.add(new Piece(at(x,2,d),glass(),Direction.UP,connections));
         }
         for (int d=4;d>=0;d--) {
             steps.add(stair(0,3,d,right));
@@ -125,7 +138,7 @@ public record HomePlan(BlockPos corner, Direction front, String wood) {
         material(matrix,"tfc:wood/log/oak",logs());
         material(matrix,"tfc:wood/planks/oak_stairs",stairs());
         material(matrix,"tfc:wood/door/oak",doors());
-        material(matrix,"minecraft:glass","minecraft:glass");
+        material(matrix,glass(),glass());
         for (var item:bill().keySet()) {
             var block=BlockPalette.block(item);
             require(block.asItem() instanceof BlockItem i && i.getBlock()==block
@@ -191,7 +204,7 @@ public record HomePlan(BlockPos corner, Direction front, String wood) {
 
     CompoundTag save() {
         var n=new CompoundTag();
-        n.putString("Drawing",VERSION);
+        n.putString("Drawing",panes?PANE_VERSION:VERSION);
         n.putLong("Corner",corner.asLong());
         n.putString("Front",front.name());
         n.putString("Wood",wood);
@@ -200,7 +213,7 @@ public record HomePlan(BlockPos corner, Direction front, String wood) {
 
     static HomePlan load(CompoundTag n,Territory.Parcel p) {
         var plan=new HomePlan(BlockPos.of(SettlementData.number(n,"Corner")),
-                Direction.valueOf(n.getString("Front")),n.getString("Wood"));
+                Direction.valueOf(n.getString("Front")),n.getString("Wood"),PANE_VERSION.equals(n.getString("Drawing")));
         var layout=plan.layout();
         require(plan.save().equals(n) && p.kind()==Territory.Kind.BUILDING && p.delegate()==null
                 && p.owner().equals(p.operator()) && p.version()==(p.state()==Territory.State.ACTIVE?2:1)
