@@ -176,7 +176,7 @@ public final class HomePairChecks {
         System.out.println("FRONTIER HOME18 pair pass orders=2 occupied=2 paid=128 retired=1 new=0");
     }
 
-    public static void run() {
+    public static void main(String[] args) {
         try {
             var dir=Files.createTempDirectory(Path.of("build"),"home-pair-");
             var file=dir.resolve("settlement.dat");
