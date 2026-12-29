@@ -37,6 +37,16 @@ public final class WarehouseWalk {
 
     /** Called every five ticks. An Easy NPC routine's 1.5-block tolerance is not an inspection. */
     public boolean approach(ServerLevel level,Mob mob,BlockPos entrance,BlockPos goal) {
+        return approach(level,mob,entrance,goal,null);
+    }
+
+    // Between supply runs the entrance is the previous work position, not the chest.
+    static String destination(BlockPos target,BlockPos goal,BlockPos stock) {
+        if (stock==null) return "к навесу";
+        return !target.equals(goal) && target.distManhattan(stock)==1?"к рабочему сундуку":"к месту установки";
+    }
+
+    boolean approach(ServerLevel level,Mob mob,BlockPos entrance,BlockPos goal,BlockPos stock) {
         try {
             if (mob==null || mob.level()!=level || level.getEntity(mob.getUUID())!=mob
                     || !mob.isAlive() || mob.isRemoved() || mob.isPassenger())
@@ -44,8 +54,10 @@ public final class WarehouseWalk {
             var roster=SettlementRoster.get(level);
             var town=roster.townOf(mob.getUUID());
             if (roster.quarantined() || town==null) throw new IllegalStateException("Проверьте назначение строителя");
-            if (!clear(level,entrance) || !clear(level,goal))
-                throw new IllegalStateException("Нужны загруженный вход и сухое место перед сундуками");
+            var blocked=!clear(level,entrance)?entrance:!clear(level,goal)?goal:null;
+            if (blocked!=null)
+                throw new IllegalStateException(stock==null?"Нужны загруженный вход и сухое место перед сундуками":
+                        "Проверьте проход и опору · "+blocked.toShortString());
             var id=SettlementService.identity(level,town,mob.getUUID());
             if (walker==null || walker.get()!=mob || !id.equals(identity) || !door.equals(entrance) || !destination.equals(goal)) {
                 stop(mob);
@@ -67,14 +79,14 @@ public final class WarehouseWalk {
             if (local!=null) {
                 if (local.canUse() && mob.goalSelector.getAvailableGoals().stream().anyMatch(g->g.getGoal()==local))
                     return false;
-                throw new IllegalStateException("Проход к навесу изменился · "+target.toShortString());
+                throw new IllegalStateException("Проход "+destination(target,goal,stock)+" изменился · "+target.toShortString());
             }
 
             // Do not disable travel on a descending NPC just because the horizontal distance is short.
             boolean near=mob.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25;
             if (near && !mob.onGround()) {
                 if (!EasyNpcBridge.enableSurveyTravel(id,level,mob))
-                    throw new IllegalStateException("Строитель не может спуститься к навесу");
+                    throw new IllegalStateException("Строитель не может спуститься "+destination(target,goal,stock));
                 return false;
             }
             if ((near || target.equals(destination)) && localRoute(level,mob)) return false;
@@ -88,7 +100,7 @@ public final class WarehouseWalk {
             if (EasyNpcBridge.requestRoutine(id,level,target,64,bed)==EasyNpcBridge.RoutineMotion.MOVING)
                 return false;
             if (!near && !target.equals(destination) && localRoute(level,mob)) return false;
-            throw new IllegalStateException("Нет пути к навесу · "+target.toShortString());
+            throw new IllegalStateException("Нет пути "+destination(target,goal,stock)+" · "+target.toShortString());
         } catch (IllegalStateException unavailable) {
             stop(mob);
             throw unavailable;

@@ -547,6 +547,27 @@ final class HomeDiskChecks {
                 && order.chest.equals(WORK) && town.treasury()==TILL.asLong(),"order");
         var box=chest(WORK);
         check(box.getCompound("NeoForgeData").getCompound(HomeBuild.STAMP).equals(order.save()),"receipt");
+        if (pause) {
+            var original=box.getCompound("NeoForgeData");
+            HomeAssignment.verifyReceipt(order,original);
+            var contents=box.getList("Items",Tag.TAG_COMPOUND).copy();
+            for (boolean stale:new boolean[]{false,true}) {
+                // In memory only. Keep the same address, inventory, workers and every installed block.
+                var replacement=box.copy();
+                var dataCopy=replacement.getCompound("NeoForgeData");
+                if (stale) dataCopy.getCompound(HomeBuild.STAMP).putInt("Done",1);
+                else dataCopy.remove(HomeBuild.STAMP);
+                check(contents.equals(replacement.getList("Items",Tag.TAG_COMPOUND)),"changed items");
+                try {
+                    HomeAssignment.verifyReceipt(order,dataCopy);
+                    throw new AssertionError("unverified work chest");
+                } catch (IllegalArgumentException | IllegalStateException expected) {
+                    check(expected.getMessage().contains(order.chest.toShortString()),"missing original address");
+                }
+            }
+            HomeAssignment.verifyReceipt(order,original);
+            System.out.println("PASS in-memory missing and stale receipts blocked, original receipt valid at "+order.chest);
+        }
         var drawing=plan.drawing();
         var left=new TreeMap<String,Integer>();
         left.put("minecraft:glass",1); // control in slot 2, ignored by the builder
