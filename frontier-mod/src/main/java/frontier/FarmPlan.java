@@ -15,7 +15,7 @@ final class FarmPlan {
     final List<Job> beds;
     final int cycles;
     final boolean drilled;
-    boolean preferGrain;
+    boolean preferGrain,surplus;
     private int cursor;
 
     static List<BlockPos> rectangle(BlockPos from, BlockPos to) {
@@ -78,10 +78,11 @@ final class FarmPlan {
 
     // One receipt covers every bed. A late crop receipt must not authorize the same phase of the next cycle.
     String receipt() {
-        if (!grouped()) return (preferGrain?"G/":"")+beds.getFirst().phase.name();
+        String policy=(surplus?"S/":"")+(preferGrain?"G/":"");
+        if (!grouped()) return policy+beds.getFirst().phase.name();
         var phases = new StringJoiner("/");
         for (var j : beds) phases.add(j.cycle + "." + j.phase.name());
-        return drilled ? "F5/" + phases : preferGrain ? "G/" + phases : phases.toString();
+        return policy+(drilled?"F5/":"")+phases;
     }
 
     static boolean carrying(Job j) {
