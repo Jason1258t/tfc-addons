@@ -144,6 +144,8 @@ record MilkRoute(Staff staff, BlockPos source, DairyDestination from, int stock,
     }
 
     static MilkRoute read(CompoundTag t) {
+        require(t.hasUUID("Town") && t.hasUUID("Owner") && t.hasUUID("Worker") && t.hasUUID("Vacancy")
+                && (!t.contains("Cart") || t.hasUUID("Cart") && t.hasUUID("Horse")),CHANGE);
         var s=new Staff(t.getUUID("Town"),t.getUUID("Owner"),BlockPos.of(t.getLong("Core")),
                 t.getUUID("Worker"),t.getUUID("Vacancy"),BlockPos.of(t.getLong("Work")));
         var src=BlockPos.of(t.getLong("Source"));

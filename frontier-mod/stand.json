@@ -461,6 +461,30 @@
          "expect":["FRONTIER VAT18 PASS restored=4 repaired=true buckets=13 identity=changed"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-milk-run18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese-worker18-test milk","sleep 180","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS milk=4000 reserve=6000 stale=blocked cancelled=true empty=true cheese=ready"],"failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-milk-cart18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-milk-cart18-test start","sleep 150","frontier-milk-cart18-test report"],
+         "expect":["FRONTIER MILKCART18 PASS barrels=3 milk=30000 cargo=rack inventory=empty damage=blocked obstacle=stopped release=true"],"failOn":["ASSERTFAIL","FRONTIER MILKCART18 FAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-carrier18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-carrier18-test start","sleep 10","frontier-carrier18-test report"],
+         "expect":["FRONTIER CARRIER18 PASS packed=10000 reserve=30000 weight=ONE"],"failOn":["ASSERTFAIL","FRONTIER CARRIER18 FAIL"],"timeout":1800},
+        {"name":"return","kind":"server","world":"book","save":true,
+         "cmd":["frontier-carrier18-test resume","sleep 10","frontier-carrier18-test report"],
+         "expect":["FRONTIER CARRIER18 PASS restored=10000 store=10000 work=2,4,6,8,10 reserve=0 empty=true"],"failOn":["ASSERTFAIL","FRONTIER CARRIER18 FAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
