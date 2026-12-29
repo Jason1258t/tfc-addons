@@ -32,7 +32,7 @@ public final class IrrigationW18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-w18-test").requires(src->src.hasPermission(4));
-        for (String step:new String[]{"start","resume","prepare","plant"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"start","resume","prepare","plant","pipe"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=step;
             c.getSource().sendSuccess(()->Component.literal("FRONTIER W18 "+mode),false);
@@ -182,8 +182,14 @@ public final class IrrigationW18 {
             else {
                 if (ticks==90) start();
                 if (context().town().independent(farmer)==null) return;
-                if (ready==0) prepare();
-                if (ticks>=ready) fresh(ticks-ready);
+                if (mode.equals("pipe")) {
+                    if (ready==0) PipeW18.prepareLine();
+                    if (ticks==ready) open();
+                    if (ticks>=ready) result=PipeW18.run(ticks-ready,book);
+                } else {
+                    if (ready==0) prepare();
+                    if (ticks>=ready) fresh(ticks-ready);
+                }
             }
             if (result==null) return;
         } catch (Throwable ex) {
