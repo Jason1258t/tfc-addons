@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
@@ -102,8 +103,23 @@ public final class FarmMarket {
 
     private static boolean busy;
     public static Result execute(ServerLevel level, @Nullable ServerPlayer player, FarmAccess access, Request q) {
+        return execute(level,player,access,q,null);
+    }
+
+    // Only the signed counter wallet can stand in for a buyer, and only on its three own requests.
+    static Result kitchen(ServerLevel level, KitchenTrade.Wallet wallet, Mob carrier, Request q) {
+        return execute(level,null,(l,p,r)->wallet.authorize(l,carrier,r),q,wallet);
+    }
+
+    static FarmStore kitchenJournal(ServerLevel level,UUID farmer) {
+        if (busy || !level.getServer().isSameThread()) throw new IllegalStateException("Дождитесь сверки прилавка");
+        return store(level,farmer);
+    }
+
+    private static Result execute(ServerLevel level, @Nullable ServerPlayer player, FarmAccess access, Request q,
+                                  @Nullable KitchenTrade.Wallet wallet) {
         if (access == null || q == null || !level.getServer().isSameThread() || busy
-                || q.playerAction() != (player != null)) return new Result("DENIED", null);
+                || q.playerAction() != (player != null || wallet != null)) return new Result("DENIED", null);
         busy = true;
         try {
             var site = access.authorize(level, player, q);
@@ -130,8 +146,8 @@ public final class FarmMarket {
             var treasury = chest(level, site.treasury());
             var store = store(level,q.farmer());
             var env = new FarmStore.Environment(site.town(), site.work(), port(work), site.treasury(),
-                    treasury == null ? null : port(treasury), player == null ? null : player.getUUID(),
-                    player == null ? null : port(player), site.period(), site.rateBps(), site.terms());
+                    treasury == null ? null : port(treasury), wallet != null ? wallet.actor() : player == null ? null : player.getUUID(),
+                    wallet != null ? wallet.port() : player == null ? null : port(player), site.period(), site.rateBps(), site.terms());
             return store.execute(env, q);
         } catch (Refusal refused) {
             return new Result(refused.getMessage(), null);
