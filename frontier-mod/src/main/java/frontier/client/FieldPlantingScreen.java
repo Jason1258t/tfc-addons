@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import static frontier.LandBook.Action.PLANT_ASSIGN;
 
-/** The player chooses only the number of harvests. The current field and its grower stay linked. */
+/** One planting order sets the harvest count and optional grain preference. The current field and its grower stay linked. */
 final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823,LINES=8;
     private final LandBookScreen parent;
@@ -25,7 +25,8 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     private LandBook.Request preview,waiting;
     private CompoundTag seen,review;
     private Component problem;
-    private boolean assigned;
+    private boolean assigned,preferGrain;
+    private final boolean grainField;
     private List<FormattedCharSequence> lines;
 
     private static Component tr(String name,Object... args) {
@@ -39,6 +40,8 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         this.field=seen=field;
         var care=field.getCompound("FieldCare");
         pos=BlockPos.of(care.getLong("Pos"));
+        grainField=care.getBoolean("GrainField");
+        preferGrain=grainField && care.getBoolean("PreferGrain");
     }
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
     @Override public boolean isPauseScreen() {return false;}
@@ -123,8 +126,10 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         } else {
             button(12,51,43,Component.literal("−1"),()->{cycles--;buttons();},cycles>1);
             button(257,51,43,Component.literal("+1"),()->{cycles++;buttons();},cycles<LandBook.PLANT_CYCLES);
-            button(10,202,292,tr("plant_quote"),()->{
-                preview=LandBook.plantQuote(getMenu().containerId,center,field,cycles);
+            if (grainField) button(10,202,150,tr(preferGrain?"plant_prefer":"plant_free"),
+                    ()->{preferGrain=!preferGrain;buttons();},true);
+            button(grainField?165:10,202,grainField?137:292,tr("plant_quote"),()->{
+                preview=LandBook.plantQuote(getMenu().containerId,center,field,cycles,preferGrain);
                 send(preview);
             },true);
         }

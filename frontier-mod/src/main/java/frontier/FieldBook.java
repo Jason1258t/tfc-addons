@@ -42,15 +42,22 @@ final class FieldBook {
         if (access!=null) {
             var groups=new ArrayList<java.util.List<BlockPos>>();
             Earthworks.visitSites(level,s->{if (s.farmer().equals(site.farmer())) groups.add(s.beds());});
+            Earthworks.visitSites(level,s->{
+                if (s.farmer().equals(site.farmer()) && FieldLayout.grain(s.layout())
+                        && s.beds().stream().allMatch(p->level.hasChunkAt(p) && level.isEmptyBlock(p.above())))
+                    card.putBoolean("GrainField",true);
+            });
             card.putString("Load",FieldCapacity.quote(access.chest(),groups,java.util.List.of()).summary());
         }
         var ledger=FieldLedger.get(level);
         var job=ledger.quarantined()?null:ledger.jobs.get(site.farmer());
         if (job!=null && job.plot.owner().equals(field.owner()) && job.plot.town().equals(field.town())
                 && job.plot.core().equals(site.plot().core()) && job.plot.work().equals(site.plot().work())) {
+            card.putBoolean("PreferGrain",job.plan.preferGrain);
             var bed=job.plan.beds.stream().filter(b->b.plot.soil().getX()==pos.getX()
                     && b.plot.soil().getZ()==pos.getZ()).findFirst().orElse(null);
-            if (bed!=null) card.putString("Planting",planting(bed));
+            if (bed!=null) card.putString("Planting",planting(bed)
+                    +(FieldLayout.grain(site.layout())?(job.plan.preferGrain?" · сначала злаки":" · свободный выбор"):""));
         }
         var outlet=site.outlet();
         if (outlet==null) return "В поручении не отмечена точка подачи воды";

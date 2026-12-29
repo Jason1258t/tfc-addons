@@ -168,3 +168,17 @@ tr,figure,.widget{break-inside:avoid}h1,h2,h3{break-after:avoid}
 .section-soil em{display:block;font:600 12px/1.5 Arial,sans-serif;background:#12645b;color:#fff;padding:3px}
 .section-soil .outside em{background:#a1371e}
 .plant-range{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:16px}.plant-range select{max-width:100%;padding:5px;border:1px solid #97ada0;border-radius:4px;background:white}
+
+#layouts .field-tools,#layouts .field-view{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px}
+#layouts label{display:grid;font-size:14px;gap:4px;max-width:100%}
+#layouts label:has(input){display:flex;align-items:center}
+#layouts select{max-width:100%;min-width:0;background:#fff;border:1px solid #bacfc4;border-radius:4px;padding:5px}
+#layouts .field-view{gap:24px;margin-top:20px}
+#layouts .field-view>div+div{flex:1 1 200px;font-size:14px}
+#layouts .beds-map{width:100%;display:grid;gap:2px;align-self:center}
+#layouts .beds-map span{aspect-ratio:1;display:grid;place-items:center;line-height:1;font-weight:700;border-radius:2px}
+#layouts .bed{background:#835129;color:#ffe0a6}
+#layouts .walk{background:#e2d5b6;color:#605438}
+#layouts .tap{background:#123d5c;color:white}
+#layouts .pipe{background:#84d0cf;color:#11463e}
+#layouts output{display:block;color:var(--teal);font-weight:600;margin-top:10px}

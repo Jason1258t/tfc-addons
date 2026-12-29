@@ -68,6 +68,35 @@ const articles = pages.map((p,i)=>{
     })
     .replaceAll('<table>', '<div class="scroll"><table>').replaceAll('</table>','</table></div>')
     .replace(/<code>(#[0-9A-F]{6})<\/code>/g,'<code class="swatch" style="--color:$1">$1</code>')
+  if(p.id==='food'){
+    const java=read('../src/main/java/frontier/FieldLayout.java')
+    const rows=[...java.matchAll(/^ +[A-Z]+\(([".FV|,]+)\)[,;]/gm)].map(m=>JSON.parse('['+m[1]+']'))
+    const plans=source.split('\n').filter(l=>/^\| (Отдельная грядка|Огород|Зерновое поле|Промышленное поле) \|/.test(l)).map(l=>l.split('|').map(v=>v.trim()))
+    assert.equal(rows.length,4)
+    assert.equal(plans.length,rows.length)
+    const fieldSheet=require('./fields.js')
+    rows.forEach((parts,i)=>{
+      const plan=fieldSheet(parts,0,true)
+      assert.equal(plan.beds,Number(plans[i][3]))
+      assert.equal(plan.water,parseInt(plans[i][4]))
+      assert.equal(plan.pipes,parseInt(plans[i][5]))
+      assert.equal(plan.grid[0].length+'×'+plan.grid.length,plans[i][2])
+    })
+    const tools=source.split('| Лучшая мотыга')[1].split('\n\n')[0].split('\n').map(l=>l.split('|').map(v=>v.trim())).filter(c=>c.length===5&&/^\d+$/.test(c[2])&&/^\d+$/.test(c[3])&&[8,16,36,72,108,144].includes(Number(c[2])))
+    assert.equal(tools.length,6)
+    const prefix='<th>Схема</th>'
+    const start=html.lastIndexOf('<table>',html.indexOf(prefix))
+    assert(start>=0)
+    const preview=`<section class="widget" id="layouts" data-fields="${esc(JSON.stringify(rows))}">
+      <small>План поля · вид сверху</small>
+      <div class="field-tools"><label>Схема <select>${plans.map((r,i)=>'<option'+(i===2?' selected':'')+'>'+esc(r[1])+'</option>').join('')}</select></label>
+      <label>Мотыга <select>${tools.map(r=>'<option value="'+r[2]+'"'+(r[2]==='36'?' selected':'')+'>'+esc(r[1])+'</option>').join('')}</select></label>
+      <label><input type="checkbox" checked> Полив</label><button type="button">Повернуть ↻</button></div>
+      <div class="field-view"><div class="beds-map" aria-hidden="true"></div>
+      <div><b>≡ Грядка · Проход ┃ Труба ↓ Вентиль</b>
+      <output aria-live="polite"></output><p>Расчёт для одного поля у свободного фермера. Потребность в воде зависит от культуры, погоды и почвы.</p></div></div></section>`
+    html=html.slice(0,start)+preview+html.slice(start)
+  }
   if(portable)html=html.replace(/<a href="\.\.\/art\/pilots\/README.md">(.+?)<\/a>/g,'$1 (<code>art/pilots/README.md</code>)')
   if(!i) {
     html=html.replace(/<p><a href="#home">Визуальный справочник.+?<\/p>/,'')
@@ -84,6 +113,6 @@ const nav = pages.map((p,i)=>{
 const shell = read('atlas/template.html')
 const assets=JSON.stringify(Object.fromEntries(media))
 const output=shell.replace('@CSS@',()=>read('atlas/style.css')).replace('@NAV@',()=>nav)
-  .replace('@PAGES@',()=>articles.join('\n')).replace('@MEDIA@',()=>assets).replace('@JS@',()=>read('atlas/farm.js')+'\n'+read('atlas/reader.js'))
+  .replace('@PAGES@',()=>articles.join('\n')).replace('@MEDIA@',()=>assets).replace('@JS@',()=>read('atlas/farm.js')+'\n'+read('atlas/reader.js')+'\n;'+read('atlas/fields.js'))
 fs.writeFileSync(target,output)
 console.log(target, pages.length+' pages, '+media.size+' images, '+quests.length+' quests, '+stages.length+' stages, '+lots.length+' lots verified')

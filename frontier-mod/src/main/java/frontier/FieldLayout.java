@@ -26,6 +26,9 @@ public final class FieldLayout {
     }
 
     private static final int SCALE=1<<14;
+    public static boolean grain(int code) {
+        return code>0 && valid(code) && Design.values()[(code-1)/8]==Design.GRAIN;
+    }
     public static boolean valid(int code) {return code>=0 && code<=8*Design.values().length;}
     public static int code(int choice) {return choice>>>14;}
     public static int bounds(int choice) {return choice&(SCALE-1);}

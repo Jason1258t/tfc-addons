@@ -174,6 +174,20 @@ tr,figure,.widget{break-inside:avoid}h1,h2,h3{break-after:avoid}
 .section-soil em{display:block;font:600 12px/1.5 Arial,sans-serif;background:#12645b;color:#fff;padding:3px}
 .section-soil .outside em{background:#a1371e}
 .plant-range{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:16px}.plant-range select{max-width:100%;padding:5px;border:1px solid #97ada0;border-radius:4px;background:white}
+
+#layouts .field-tools,#layouts .field-view{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px}
+#layouts label{display:grid;font-size:14px;gap:4px;max-width:100%}
+#layouts label:has(input){display:flex;align-items:center}
+#layouts select{max-width:100%;min-width:0;background:#fff;border:1px solid #bacfc4;border-radius:4px;padding:5px}
+#layouts .field-view{gap:24px;margin-top:20px}
+#layouts .field-view>div+div{flex:1 1 200px;font-size:14px}
+#layouts .beds-map{width:100%;display:grid;gap:2px;align-self:center}
+#layouts .beds-map span{aspect-ratio:1;display:grid;place-items:center;line-height:1;font-weight:700;border-radius:2px}
+#layouts .bed{background:#835129;color:#ffe0a6}
+#layouts .walk{background:#e2d5b6;color:#605438}
+#layouts .tap{background:#123d5c;color:white}
+#layouts .pipe{background:#84d0cf;color:#11463e}
+#layouts output{display:block;color:var(--teal);font-weight:600;margin-top:10px}
 </style></head>
 <body>
 <button class="mask" aria-label="Закрыть содержание"></button>
@@ -1470,7 +1484,14 @@ tr,figure,.widget{break-inside:avoid}h1,h2,h3{break-after:avoid}
 <h3>Несколько полей у одного фермера</h3>
 <p><strong>Решение владельца от 29 декабря.</strong> Фермер обслуживает все закреплённые поля доступными ему средствами. Размер хозяйства зависит от оснащения. Два самостоятельных участка имеют свои границы, условия влажности, водозаборы и поручения по уходу. Их объединяет один фермер со своим рабочим сундуком.</p>
 <p><strong>Первое хозяйство.</strong> Разместите пост, согласуйте границы и обследуйте бак до вспашки. В книге откройте карту, выберите точку A для схемы, разверните её и проверьте проходы. Подготовьте землю и оборудование в мире. По готовой схеме фермер проверит расположение грядок, проходов и подачи воды. Схема служит чертежом. Заказ не выдаёт блоки и не переносит существующие посадки. Для своего контура можно выбрать две точки A и B вручную.</p>
-<div class="scroll"><table>
+<div class="scroll"><section class="widget" id="layouts" data-fields="[[&quot;.V.&quot;,&quot;.F.&quot;,&quot;...&quot;],[&quot;FFVFF&quot;,&quot;.....&quot;,&quot;FF.FF&quot;],[&quot;.FFF|FFF.&quot;,&quot;....|....&quot;,&quot;.FFF|FFF.&quot;,&quot;....V....&quot;,&quot;.FFF.FFF.&quot;,&quot;.........&quot;,&quot;.FFF.FFF.&quot;],[&quot;.FFF|FFF.&quot;,&quot;....|....&quot;,&quot;.FFF|FFF.&quot;,&quot;.FFF|FFF.&quot;,&quot;....V....&quot;,&quot;.FFF.FFF.&quot;,&quot;.FFF.FFF.&quot;,&quot;.........&quot;,&quot;.FFF.FFF.&quot;]]">
+      <small>План поля · вид сверху</small>
+      <div class="field-tools"><label>Схема <select><option>Отдельная грядка</option><option>Огород</option><option selected>Зерновое поле</option><option>Промышленное поле</option></select></label>
+      <label>Мотыга <select><option value="8">Без мотыги</option><option value="16">Каменная, обсидиановая или другая пригодная</option><option value="36" selected>Медная</option><option value="72">Бронзовая</option><option value="108">Кованое железо</option><option value="144">Стальная и выше</option></select></label>
+      <label><input type="checkbox" checked> Полив</label><button type="button">Повернуть ↻</button></div>
+      <div class="field-view"><div class="beds-map" aria-hidden="true"></div>
+      <div><b>≡ Грядка · Проход ┃ Труба ↓ Вентиль</b>
+      <output aria-live="polite"></output><p>Расчёт для одного поля у свободного фермера. Потребность в воде зависит от культуры, погоды и почвы.</p></div></div></section><table>
 <thead>
 <tr>
 <th>Схема</th>
@@ -5970,4 +5991,46 @@ function hydrationExample(){
   draw()
 }
 hydrationExample()
+
+;// The atlas embeds a copy of the exact Java plans at build time.
+function fieldSheet(rows,turns,water) {
+  let grid=rows.map(row=>water?row:row.replace(/[V|]/g,'.'))
+  for(let n=0;n<turns;n++) grid=Array.from(grid[0],(_,x)=>grid.map(row=>row[x]).reverse().join(''))
+  const count=letter=>grid.join('').split(letter).length-1
+  const beds=count('F')
+  return {grid,beds,paths:count('.'),pipes:count('|'),water:water?beds*25:0}
+}
+if(typeof module!=='undefined') module.exports=fieldSheet
+if(typeof document!=='undefined') {
+  const panel=document.querySelector('#layouts')
+  const rows=JSON.parse(panel.dataset.fields)
+  const controls=panel.querySelectorAll('button')
+  const [mode,soil]=panel.querySelectorAll('select')
+  const watered=panel.querySelector('input')
+  let turns=0
+  function display() {
+    const {grid,beds,pipes,paths,water}=fieldSheet(rows[mode.selectedIndex],turns,watered.checked)
+    const board=panel.querySelector('.beds-map')
+    board.style.gridTemplateColumns='repeat('+grid[0].length+',1fr)'
+    board.style.maxWidth=grid[0].length*34+'px'
+    board.replaceChildren()
+    const marks={F:['bed','≡','Грядка'],'.':['walk','·','Проход'],V:['tap','↓←↑→'[turns],'Выход вентиля'],'|':['pipe',turns%2?'━':'┃','Труба']}
+    for(const char of grid.join('')) {
+      const tile=document.createElement('span')
+      const [style,icon,name]=marks[char]
+      tile.className=style
+      tile.textContent=icon
+      tile.title=name
+      board.append(tile)
+    }
+    const limit=Number(soil.value)
+    const advice=limit<beds?'Нужна мотыга выше уровнем. Лимит посева — '+limit+'.':
+      'Свободно после посева — '+(limit-beds)+' из '+limit+'.'
+    panel.querySelector('output').textContent=grid[0].length+'×'+grid.length+' · грядок '+beds+' · проходов '+paths+
+      (watered.checked?' · вентиль '+['на юг','на запад','на север','на восток'][turns]+' · секций в контуре '+pipes+' · до '+water+' мБ за подачу. ':' · без полива. ')+advice
+  }
+  controls[0].onclick=()=>{turns=(turns+1)%4;display()}
+  mode.onchange=soil.onchange=watered.onchange=display
+  display()
+}
 </script></body></html>

@@ -354,6 +354,12 @@ public final class Earthworks extends SettlementData {
         return bounds+"Готово · "+site.beds.size()+" из "+site.beds.size()+" · "+low+"–"+high+"%";
     }
 
+    static boolean grain(ServerLevel level,UUID farmer,BlockPos pos) {
+        var data=book(level);
+        return !data.quarantined() && data.sites.values().stream().anyMatch(s->s.plot.farmer().equals(farmer)
+                && FieldLayout.grain(s.layout) && s.beds.contains(pos));
+    }
+
     static boolean allows(ServerLevel level,UUID farmer,BlockPos pos,int moisture) {
         var data=book(level);
         if (data.quarantined()) return false;
