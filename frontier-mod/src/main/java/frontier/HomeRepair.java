@@ -85,6 +85,10 @@ final class HomeRepair {
         require(current!=null && current.reservation()==null && current.equals(expected)
                 && current.order().equals(r.save()),"Обновите подтверждение восстановления");
         var chest=current.source();
+        require(expected.equals(inspect(r,chest,false,current.phase())),"Обновите подтверждение восстановления");
+        // Never continue a walk that started with the old chest or skip the next shortage check.
+        r.call.route().stop(null);
+        r.entrance=r.goal=null;
         chest.getPersistentData().remove(KEY);
         r.stamp(chest);
         r.retry=0;

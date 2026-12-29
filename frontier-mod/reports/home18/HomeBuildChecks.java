@@ -140,13 +140,69 @@ public final class HomeBuildChecks {
         var next=resumed.homeOrder(id);
         check(next.done()==2 && next.worker().equals(BUILDER) && !next.waiting() && !next.complete()
                 && next.save().equals(r.save()) && image.equals(resumed.save(new CompoundTag(),lookup)),"order reload");
+        check(HomeRepair.protectedChest(resumed,DEST,new CompoundTag())
+                && !HomeRepair.protectedChest(resumed,DEST.north(),new CompoundTag()),"protected address");
+        var paused=HomeAssignment.pause(next,true);
+        resumed.replaceHomeOrder(next,paused);
+        check(HomeRepair.protectedChest(resumed,DEST,new CompoundTag()),"manual pause protects original chest");
+        restore(HomeBuild.Order.load(paused.save()));
+        resumed.replaceHomeOrder(paused,HomeAssignment.pause(paused,false));
+        next=resumed.homeOrder(id);
         next.done=106;
         denied(()->resumed.acceptHome(id,OTHER));
         resumed.acceptHome(id,OWNER);
         denied(()->resumed.acceptHome(id,OWNER));
         var finished=Territory.load(null,resumed.save(new CompoundTag(),lookup));
+        check(!HomeRepair.protectedChest(finished,DEST,new CompoundTag()),"finished chest released");
         check(finished.homeOrder(id).complete() && finished.parcel(id).state()==Territory.State.ACTIVE,"title accepted once");
         System.out.println("PASS order: duplicate/foreign/cancel/incomplete refused, progress 2/106 roundtrip, simulated completion 106/106");
+    }
+
+    static void restore(HomeBuild.Order r) {
+        var before=r.save();
+        var original=chest(r.chest);
+        var box=(ChestBlockEntity)original.items();
+        denied(()->HomeRepair.inspect(r,box,false,null)); // Missing receipt alone proves nothing.
+        original.data().putUUID(HomeRepair.KEY,OTHER);
+        denied(()->HomeRepair.inspect(r,box,false,null));
+        original.data().putUUID(HomeRepair.KEY,r.id());
+        original.data().put(HomeBuild.STAMP,before.copy());
+        denied(()->HomeRepair.inspect(r,box,false,null));
+        original.data().remove(HomeBuild.STAMP);
+        original.data().putUUID(CourierOrder.KEY,OTHER);
+        denied(()->HomeRepair.inspect(r,box,false,null));
+        original.data().remove(CourierOrder.KEY);
+        denied(()->HomeRepair.inspect(r,box,true,null));
+        for (var phase:CourierJob.Phase.values()) if (phase!=CourierJob.Phase.CANCELLED)
+            denied(()->HomeRepair.inspect(r,box,false,phase));
+        var unpacked=read(r.chest,save(original));
+        var replacement=(ChestBlockEntity)unpacked.items();
+        var wrong=(ChestBlockEntity)read(r.chest.east(),save(original)).items();
+        denied(()->HomeRepair.inspect(r,wrong,false,null));
+        var first=HomeRepair.inspect(r,box,false,null);
+        var review=HomeRepair.inspect(r,replacement,false,null);
+        denied(()->HomeRepair.restore(r,first,review)); // same NBT, different live chest
+        denied(()->HomeRepair.restore(r,review,HomeRepair.inspect(r,replacement,false,CourierJob.Phase.CANCELLED)));
+        replacement.setItem(1,new ItemStack(Items.GLASS));
+        denied(()->HomeRepair.restore(r,review,review));
+        check(replacement.getItem(1).is(Items.GLASS),"must not empty a replacement");
+        replacement.removeItemNoUpdate(1);
+        r.installing=true;
+        denied(()->HomeRepair.inspect(r,replacement,false,null));
+        r.installing=false;
+        r.done++;
+        denied(()->HomeRepair.restore(r,review,HomeRepair.inspect(r,replacement,false,null)));
+        r.done--;
+        check(before.equals(r.save()) && !unpacked.data().contains(HomeBuild.STAMP),"failed restore wrote receipt");
+        r.entrance=WORK;
+        r.goal=DEST;
+        HomeRepair.restore(r,review,HomeRepair.inspect(r,replacement,false,null));
+        denied(()->HomeRepair.restore(r,review,review));
+        var after=read(r.chest,save(unpacked));
+        HomeAssignment.verifyReceipt(r,after.data());
+        check(after.items().isEmpty() && after.data().size()==1 && before.equals(r.save()) && r.paused
+                && r.entrance==null && r.goal==null && r.done==2,"no stock, debit, reassignment, lost pause or movement");
+        System.out.println("PASS restored empty same-site chest, unchanged paused order at 2/106, conflicts and replay refused");
     }
 
     static void secondHome() {
