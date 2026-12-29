@@ -241,6 +241,8 @@ public final class FieldWork {
             if (!inRange) { pause(j,a,"HYDRATION"); return; }
             if (!level.getBlockState(p.plant()).isAir()) { pause(j, a, "OCCUPIED"); return; }
             if (j.phase == Phase.PLANT) {
+                var obstacle=FieldFruits.obstacle(level,j,owner,j.crop,a);
+                if (obstacle!=null) {pause(j,a,obstacle);return;}
                 if (!j.crop.suitable(level, p.soil(), w)) { pause(j, a, "CLIMATE"); return; }
                 if (j.route.approach(level, j, a.npc(), p.soil())) plant(level, j, a);
                 return;
@@ -248,26 +250,37 @@ public final class FieldWork {
             var crops = FieldCrop.values();
             int[] stock = new int[crops.length];
             boolean hasSeed = false;
+            String blocked=null;
             for (var crop : crops) {
                 boolean available = crop.seedSlot(chest) >= 0;
                 hasSeed |= available;
-                stock[crop.ordinal()] = available && crop.suitable(level, p.soil(), w)
-                        ? crop.stock(chest) + j.plan.growing(crop) : -1;
+                boolean suitable=available && crop.suitable(level,p.soil(),w);
+                String obstacle=suitable?FieldFruits.obstacle(level,j,owner,crop,a):null;
+                if (obstacle!=null) blocked=obstacle;
+                stock[crop.ordinal()] = suitable && obstacle==null ? crop.stock(chest) + j.plan.growing(crop) : -1;
             }
             j.crop = FieldCrop.choose(j.plan.preferGrain && Earthworks.grain(level,p.farmer(),p.soil()),stock);
-            if (j.crop == null) { j.status = hasSeed ? "CLIMATE" : "NO_SEED"; return; }
+            if (j.crop == null) { j.status = blocked!=null?blocked:hasSeed ? "CLIMATE" : "NO_SEED"; return; }
             if (j.phase == Phase.SCOUT) { j.stamp(chest, Phase.FETCH); return; }
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
             hold(j);
             var seed = chest.removeItem(j.crop.seedSlot(chest), 1);
             if (!seed.isEmpty()) j.cargo.add(seed);
-            if (j.crop.seed(seed) && seed.getCount() == 1) j.stamp(chest, Phase.PLANT);
+            if (!j.crop.seed(seed) || seed.getCount()!=1) return;
+            if (j.crop==FieldCrop.TOMATO) {
+                int slot=FieldCrop.supportSlot(chest);
+                if (slot<0) return;
+                var stick=chest.removeItem(slot,1);
+                if (!stick.isEmpty()) j.cargo.add(stick);
+                if (!FieldCrop.support(stick) || stick.getCount()!=1) return;
+            }
+            j.stamp(chest,Phase.PLANT);
             return;
         }
         var stage = j.crop.stage(level, p.plant());
         if (stage == null || !j.samePlant(level)) { hold(j); j.status = "CROP_MISSING"; return; }
         j.age = stage.age();
-        if (!stage.mature()) {
+        if (j.crop!=FieldCrop.PUMPKIN && !stage.mature()) {
             j.status = !inRange ? "HYDRATION" : j.crop.suitable(level, p.soil(), w) ? "GROWING" : "CLIMATE";
             return;
         }
@@ -276,17 +289,19 @@ public final class FieldWork {
             return;
         }
         if (!FieldCrop.room(chest)) { j.status = "NO_SPACE"; return; }
+        if (j.crop==FieldCrop.PUMPKIN) {FieldFruits.collect(level,j,a,owner);return;}
         if (j.phase == Phase.GROW) { j.stamp(chest, Phase.HARVEST); return; }
+        if (j.crop==FieldCrop.TOMATO) {FieldFruits.pick(level,j,a,owner);return;}
         if (j.route.approach(level, j, a.npc(), p.plant())) harvest(level, j, a);
     }
 
     private static void pause(Job j, FieldAccess a, String status) {
         // If a planted slot became unsuitable in transit, return the actual seed before taking another.
-        if (j.phase == Phase.PLANT && j.plan.grouped()) j.stamp(a.chest(), Phase.RESTOCK);
+        if (j.phase == Phase.PLANT && (j.plan.grouped() || j.crop.repeating())) j.stamp(a.chest(), Phase.RESTOCK);
         j.status = status;
     }
 
-    private static void hold(Job j) {
+    static void hold(Job j) {
         j.phase = Phase.HELD;
         j.status = "HELD";
     }
@@ -304,7 +319,7 @@ public final class FieldWork {
         return player;
     }
 
-    private static void recover(FakePlayer actor, Job j) {
+    static void recover(FakePlayer actor, Job j) {
         var inventory = actor.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             var stack = inventory.removeItemNoUpdate(i);
@@ -327,10 +342,15 @@ public final class FieldWork {
             recover(actor, j);
         }
         var stage = j.crop.stage(level, pos.above());
-        if (j.cargo.isEmpty() && stage != null && stage.age() == 0 && j.samePlant(level)) {
+        if (stage != null && stage.age() == 0 && j.samePlant(level)) {
+            if (j.crop==FieldCrop.TOMATO && !FieldFruits.stake(level,j,actor)) return;
+            if (!j.cargo.isEmpty()) return;
+            if (j.crop==FieldCrop.PUMPKIN && !PumpkinFruit.markStem(level,j.plot)) return;
             j.age = stage.age();
             j.stamp(a.chest(), Phase.GROW);
-        } else if (level.getBlockState(pos.above()).isAir() && j.cargo.size() == 1 && ItemStack.matches(before, j.cargo.getFirst())) {
+        } else if (level.getBlockState(pos.above()).isAir() && j.cargo.size() == (j.crop==FieldCrop.TOMATO?2:1)
+                && ItemStack.matches(before,j.cargo.getLast())) {
+            if (j.crop==FieldCrop.TOMATO) j.cargo.addFirst(j.cargo.removeLast());
             j.phase = Phase.PLANT;
             j.status = "CANCELLED";
         }

@@ -128,6 +128,25 @@ public final class FarmPlanChecks {
         last.crop=FieldCrop.BARLEY;
         var store=chest();
         last.stamp(store,Phase.GROW);
+        var growing=new FieldLedger(lookup);
+        var tomato=growing.accept(plot(ID,FARMER,A),BOTH,16);
+        tomato.crop=FieldCrop.TOMATO;
+        var pumpkin=tomato.plan.beds.getLast();
+        pumpkin.crop=FieldCrop.PUMPKIN;
+        var box=chest();
+        box.setItem(1,new ItemStack(Items.STICK,4));
+        check(FieldCrop.supportSlot(box)==-1,"seed reserve not a supply slot");
+        box.setItem(4,new ItemStack(Items.STICK,2));
+        check(FieldCrop.supportSlot(box)==4,"ordinary supports");
+        for (var bed:tomato.plan.beds) {
+            bed.phase=Phase.RETURN;
+            bed.food=5;
+            bed.stamp(box,bed.deposited());
+            check(bed.phase==Phase.GROW && bed.cycle==2 && bed.food==0 && bed.seeds==0 && bed.crop.repeating(),
+                    "a new harvest does not consume another seed");
+        }
+        root.put("Regrowth",growing.save(new CompoundTag(),lookup));
+        root.put("RegrowthChest",box.saveCustomOnly(lookup));
         root.put("WholeFarm",large.save(new CompoundTag(),lookup));
         root.put("FarmChest",store.saveCustomOnly(lookup));
         root.put("Ledger", book.save(new CompoundTag(),lookup));
@@ -138,6 +157,21 @@ public final class FarmPlanChecks {
 
     static void reload(Path path) throws Exception {
         var root = NbtIo.readCompressed(path,NbtAccounter.unlimitedHeap());
+        var regrowth=FieldLedger.load(root.getCompound("Regrowth"),lookup);
+        var box=chest();
+        box.loadCustomOnly(root.getCompound("RegrowthChest"),lookup);
+        var tomato=regrowth.jobs.get(FARMER);
+        check(!regrowth.quarantined() && tomato.matches(box.getPersistentData()) && tomato.crop==FieldCrop.TOMATO
+                && tomato.plan.beds.getLast().crop==FieldCrop.PUMPKIN,"both live roots after restart");
+        for (int cycle=2;cycle<=16;cycle++) for (var bed:tomato.plan.beds) {
+            check(bed.cycle==cycle && bed.phase==Phase.GROW && bed.crop.repeating(),"wait at the same plant");
+            bed.phase=Phase.RETURN;
+            bed.stamp(box,bed.deposited());
+        }
+        check(tomato.plan.done() && tomato.plan.view().completed()==32 && !tomato.plan.runnable(),"quit after harvest limit");
+        check(FieldCrop.choose(-1,-1,-1,0,1)==FieldCrop.TOMATO && FieldCrop.choose(-1,-1,-1,1,0)==FieldCrop.PUMPKIN,
+                "fresh crop priorities");
+        System.out.println("PASS JVM2 tomato + pumpkin 32 harvest transitions, no extra seed, no replant");
         var large=FieldLedger.load(root.getCompound("WholeFarm"),lookup);
         var store=chest();
         store.loadCustomOnly(root.getCompound("FarmChest"),lookup);

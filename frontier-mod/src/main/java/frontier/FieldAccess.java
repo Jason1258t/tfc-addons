@@ -48,7 +48,7 @@ record FieldAccess(Mob npc, ChestBlockEntity chest) {
     }
 
     // Same unclaimed-only pilot as FreeFarmCounter. An incompatible FTB API grants no access.
-    private static boolean unclaimed(ServerLevel level, BlockPos[] positions) {
+    static boolean unclaimed(ServerLevel level, BlockPos[] positions) {
         if (!ModList.get().isLoaded("ftbchunks")) return true;
         try {
             String prefix = "dev.ftb.mods.ftbchunks.api.";

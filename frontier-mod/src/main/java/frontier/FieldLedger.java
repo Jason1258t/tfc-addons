@@ -68,6 +68,11 @@ final class FieldLedger extends SettlementData {
         Phase deposited() {
             if (cycle == plan.cycles) return Phase.DONE;
             cycle++;
+            if (crop!=null && crop.repeating()) {
+                seeds=food=0;
+                age=-1;
+                return Phase.GROW;
+            }
             crop = null;
             chunk = null;
             planted = null;
@@ -227,11 +232,13 @@ final class FieldLedger extends SettlementData {
                 throw new IllegalArgumentException("unexpected field drop");
         }
         boolean valid = switch (job.phase) {
-            case PICKUP -> job.crop != null && job.cargo.isEmpty() && !job.drops.isEmpty();
+            case PICKUP -> job.crop != null && job.crop!=FieldCrop.TOMATO && job.cargo.isEmpty() && !job.drops.isEmpty();
             case SCOUT, FETCH -> job.cargo.isEmpty();
-            case PLANT, RESTOCK -> job.crop != null && job.cargo.size() == 1 && job.cargo.getFirst().getCount() == 1
-                    && job.crop.seed(job.cargo.getFirst());
+            case PLANT, RESTOCK -> job.crop != null && job.cargo.size()==(job.crop==FieldCrop.TOMATO?2:1)
+                    && job.cargo.getFirst().getCount()==1 && job.crop.seed(job.cargo.getFirst())
+                    && (job.crop!=FieldCrop.TOMATO || job.cargo.getLast().getCount()==1 && FieldCrop.support(job.cargo.getLast()));
             case RETURN -> job.crop != null && !job.cargo.isEmpty()
+                    && (!job.crop.repeating() || job.food>0 && job.seeds==0)
                     && job.cargo.stream().allMatch(i -> job.crop.seed(i) || job.crop.food(i))
                     && job.cargo.stream().filter(job.crop::seed).mapToInt(ItemStack::getCount).sum() == job.seeds
                     && job.cargo.stream().filter(job.crop::food).mapToInt(ItemStack::getCount).sum() == job.food;
