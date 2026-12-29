@@ -84,6 +84,7 @@ public final class MilkCart {
     }
     UUID order() {return order;}
     Plan plan() {return plan;}
+    boolean reserved() {return phase==Phase.RESERVED;}
     boolean loaded() {return phase==Phase.CARRYING || phase==Phase.PARKED;}
     boolean parked() {return phase==Phase.PARKED;}
     boolean held() {return phase==Phase.HELD;}
@@ -287,6 +288,8 @@ public final class MilkCart {
     }
 
     static MilkCart read(CompoundTag t) {
+        require(t.hasUUID("Owner") && t.hasUUID("Horse") && t.hasUUID("Cart") && t.hasUUID("Order")
+                && t.contains("Work",CompoundTag.TAG_LONG) && t.contains("Tap",CompoundTag.TAG_LONG),CHANGED);
         var plan=new Plan(t.getUUID("Owner"),BlockPos.of(t.getLong("Tap")),BlockPos.of(t.getLong("Work")),
                 t.getUUID("Horse"),t.getUUID("Cart"),Direction.valueOf(t.getString("Side")),t.getInt("Count"));
         var run=new MilkCart(t.getUUID("Order"),plan);
