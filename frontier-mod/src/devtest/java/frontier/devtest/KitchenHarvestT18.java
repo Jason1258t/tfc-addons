@@ -41,7 +41,8 @@ public final class KitchenHarvestT18 {
     private static UUID cook,field,lot,order;
     private static int prepared,harvest,stock,capacity,sold;
     private static long date,signature,period,attempt;
-    private static Tag unit,dish;
+    private static Tag unit;
+    private static CompoundTag paidDish;
     private static Vec3 keeper;
     private static double distance;
     private static boolean funded,bought,delivered,loaded,boiled;
@@ -293,12 +294,32 @@ public final class KitchenHarvestT18 {
                 && till(SOUP)==1 && till(BUCKET)==1 && till(BOWL)==0,"serving "+ticket);
         for (int i=0;i<chest(STORE).getContainerSize();i++) {
             var stack=chest(STORE).getItem(i);
-            if (stack.is(item(SOUP).getItem())) dish=image(stack);
+            if (stack.is(item(SOUP).getItem())) paidDish=(CompoundTag)image(stack);
             if (stack.is(item(BUCKET).getItem())) require(stack.getCapability(Capabilities.FluidHandler.ITEM)
                     .getFluidInTank(0).isEmpty(),"water duplicated");
         }
-        require(dish!=null && ((CompoundTag)dish).getCompound("components").getCompound("tfc:food")
-                .contains("creation_date",Tag.TAG_LONG),"undated soup "+dish);
+        require(paidDish!=null,"missing soup");
+        var components=paidDish.getCompound("components");
+        var ingredients=components.getList("tfc:ingredients",Tag.TAG_COMPOUND);
+        var food=components.getCompound("tfc:food");
+        require(food.contains("creation_date",Tag.TAG_LONG) && food.getLong("creation_date")>=0
+                && ingredients.size()==3 && ingredients.getCompound(0).getString("id").equals(CARROT)
+                && ingredients.getCompound(1).getString("id").equals(CARROT) && unit.equals(ingredients.get(2)),
+                "wrong soup ingredients "+paidDish);
+        var output=pot.getClass().getMethod("getOutput").invoke(pot);
+        var second=(ItemStack)output.getClass().getMethod("stack").invoke(output);
+        var reserve=((CompoundTag)KitchenPurchaseT18.image(second)).getCompound("components");
+        require(second.getCount()==1 && second.is(item(SOUP).getItem())
+                && ingredients.equals(reserve.get("tfc:ingredients")) && food.equals(reserve.get("tfc:food")),
+                "wrong second serving "+reserve);
+        // RestaurantCounter.label replaces the portion stamp with the paid receipt on collection.
+        // Adjust only that field in the detached comparison image, keeping TFC's full food data.
+        var label=components.getCompound("minecraft:custom_data");
+        require(ticket.first().equals(label.getUUID("FrontierKitchenPortion")) && !label.contains("FrontierMeal"),
+                "unpaid receipt "+label);
+        label.remove("FrontierKitchenPortion");
+        label.putUUID("FrontierMeal",ticket.first());
+        System.out.println(LOG+"meal="+MEAL+" receipt="+ticket.first()+" ingredients="+ingredients);
         require("OK".equals(Supper.collect(owner,MEAL,1,6)),"purchase meal");
         sold=ticks;
         verifySale(false);
@@ -307,9 +328,11 @@ public final class KitchenHarvestT18 {
     }
 
     private static void verifySale(boolean closed) {
-        require("REPLAY".equals(Supper.collect(owner,MEAL,1,6)) && player(SOUP)==1 && till(SOUP)==0
-                && owner.getInventory().items.stream().anyMatch(s->s.is(item(SOUP).getItem()) && dish.equals(image(s)))
-                && Supper.status(owner,MEAL).sold()==1 && Supper.remainder(owner,MEAL).equals("FRESH")
+        require("REPLAY".equals(Supper.collect(owner,MEAL,1,6)) && player(SOUP)==1 && till(SOUP)==0,
+                "collection replay");
+        var plate=owner.getInventory().items.stream().filter(s->s.is(item(SOUP).getItem())).findFirst().orElseThrow();
+        require(paidDish.equals(image(plate)),"changed dish "+image(plate));
+        require(Supper.status(owner,MEAL).sold()==1 && Supper.remainder(owner,MEAL).equals("FRESH")
                 && MEAL.equals(Supper.reserveAt(owner,CORE,cook,STORE)) && KitchenJob.remainingOrders(level)==capacity-1
                 && !CourierJob.pending(level,worker),"duplicate sale or lost reserve");
         balance(0,12,3,6,closed);
