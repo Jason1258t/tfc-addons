@@ -613,21 +613,36 @@ frontier-herd-mixed18-20261229-144154-5e95b73c a8feb5683534cf85cbcdc3c68a76e0de2
     FRONTIER DAIRYBOOK18 START mixed
     FRONTIER DAIRYBOOK18 FAIL java.lang.AssertionError: wrong phase {Bed:440629291401416L,Name:"",Phase:"WAITING",Reason:"Ждём соискателя у свободной кровати",Signature:0L} ticks=90
 
-frontier-wheel18-20261229-144223-8c878d99 a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=pending
+frontier-wheel18-20261229-144223-8c878d99 a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=rejected
   main 7847368e531e6a5c15b2f2393ca06287dba9a91b04cd80e8142d7469beecb818
   devtest 3ae49789e153c6c38040545e3b630326a8255fda1e2453f1032b40d646fce211
-  20261229-144237-5bc4 book from new no local result
-  20261229-144246-990d return from 20261229-144237-5bc4 no local result
+  20261229-144237-5bc4 book from new failed jars=verified 20261117-180033-6dff
+    rcon 462539555911a99cbc07fc12709ba06f0ef61e73fd06cb18af049bcf83add4c3
+    FRONTIER WHEEL18 RUNNING start
+    FRONTIER WHEEL18 ASSERTFAIL java.lang.AssertionError: ingredient rennet 0
+  20261229-144246-990d return from 20261229-144237-5bc4 cancelled before launch, source failed
 
-frontier-cheese-gouda18-20261229-144248-b08c22df a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=pending
+frontier-cheese-gouda18-20261229-144248-b08c22df a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=rejected
   main 7847368e531e6a5c15b2f2393ca06287dba9a91b04cd80e8142d7469beecb818
   devtest 3ae49789e153c6c38040545e3b630326a8255fda1e2453f1032b40d646fce211
-  20261229-144257-ff56 book from new no local result
+  20261229-144257-ff56 book from new failed jars=verified 20261117-180033-6dff
+    rcon 2baf53c893d9575487f68deda18eba699ea1071c229de41302061f3a8e7a2205
+    FRONTIER CHEESEWORKER18 START wheel
+    FRONTIER CHEESEWORKER18 ASSERTFAIL tick=1340 java.lang.AssertionError: barrel list {Action:"CHEESE_LIST",Barrels:[{Count:2,Pos:445851971621064L,Reason:"Нужен сычуг × 2 в первой ячейке. Проверьте рецепт"}],Success:1b,Work:443103192551624L,Worker:[I;1724551551,2140032534,-1814361528,-1020554823]} ticks=1340
 
-frontier-pen-ui18-20261229-144259-a584968e a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=pending
+frontier-pen-ui18-20261229-144259-a584968e a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=accepted
   main 7847368e531e6a5c15b2f2393ca06287dba9a91b04cd80e8142d7469beecb818
   devtest 3ae49789e153c6c38040545e3b630326a8255fda1e2453f1032b40d646fce211
-  20261229-144308-e6a2 client from new no local result
+  20261229-144308-e6a2 client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-pen-ui18-choice.png 458644b9cd3a8011811fbcd3fbce1875ac02f63fa02fd235297c992167370bef
+    screenshots/scene-frontier-pen-ui18-map.png abf6f6581c5972b82b72985d9cf2091762411604a1830344ec670e0abe3f0202
+    screenshots/scene-frontier-pen-ui18-quote.png d1f3e05a0ab8400c13fa7e02022ca2c206e601ffe479ed3c97233f3c944c5f70
+    screenshots/scene-frontier-pen-ui18-released.png f04cbb6fc9e5d01a0b47fd326efdd9ab99891396ae7481fb0757c77bf7251fba
+    screenshots/scene-frontier-pen-ui18-signed.png 6b45dc855a4ae819d4af0209c9425188708906dbb5e9059305d561a769d7249b
+    screenshots/scene-frontier-pen-ui18-single.png 67cef77a06713e18c89ed4e1894753c63a053013186db039400ac57aa9916e48
+    screenshots/scene-frontier-pen-ui18-stale.png 50b14e5cfc44d21742d17554098cf900c847e81efaf859b3292797ec7efd48dd
+    screenshots/scene-frontier-pen-ui18-status.png fa9fd34d325a2a20bc58cd5d9535a6b3f7c4566538fd494eed0d090989768696
+    screenshots/scene-frontier-pen-ui18-stop.png db6def8f5770d013230a895a39dec71de66b8c32a04564767e2d3e4d30769747
 
 frontier-kitchen-pair18-20261229-144615-32a1bd5e 407ff424dd7e3eed7e25ef07cd177ccc77c1ee35 addon_stand=pending
   main 1c8f779d08ec90c7826db6e2f238635dbeea92a91d4d0dd01d990a42e8bcac20
