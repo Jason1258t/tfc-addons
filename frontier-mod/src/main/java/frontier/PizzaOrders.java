@@ -646,7 +646,7 @@ public final class PizzaOrders extends SettlementData {
             return (packed?"сосуд в ячейке ":"ячейка ")+(slot+1);
         }
 
-        private ItemStack serving(ChestBlockEntity box) {
+        ItemStack serving(ChestBlockEntity box) {
             if (slot>=PizzaKeeping.CHEST) return PizzaKeeping.onShelf(box,slot);
             if (!packed) return box.getItem(slot);
             return box.getLevel() instanceof ServerLevel l?PizzaKeeping.packed(box.getItem(slot),l):ItemStack.EMPTY;

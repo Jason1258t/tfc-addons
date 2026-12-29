@@ -106,7 +106,7 @@ public final class MailRescue {
         if (book.quarantined()) return;
         for (var t:book.trips.values()) if (npc.getUUID().equals(t.worker) && t.phase!=Phase.HELD) {
             try {
-                if (t.phase==Phase.WAIT) { book.cancel(t); return; }
+                if (t.phase==Phase.WAIT || t.phase==Phase.COLLECT) { book.cancel(t); return; }
                 String cause=source.typeHolder().unwrapKey().map(k->k.location().toString()).orElse("");
                 var site=npc.blockPosition();
                 boolean violent=source.getEntity()!=null || source.getDirectEntity()!=null
@@ -186,6 +186,8 @@ public final class MailRescue {
 
     private static void abort(ServerLevel l,MailRoutes book,Trip t,String reason) {
         try {
+            var extra=MailBag.companion(book,t);
+            if (extra!=null && extra.ticket!=null) MailCourier.fence(l,extra,".discard");
             if (t.ticket!=null) MailCourier.fence(l,t,".discard");
             refund(book,t,reason);
         } catch (RuntimeException error) {
@@ -206,6 +208,8 @@ public final class MailRescue {
     static void refund(MailRoutes book,Trip t,String reason) {
         require(book.trips.get(t.id)==t && (t.phase==Phase.RESCUE || t.phase==Phase.OUT || t.phase==Phase.BACK),
                 "Рейс уже закрыт");
+        var extra=MailBag.companion(book,t);
+        if (extra!=null) refund(book,extra,reason);
         var dest=book.boxes.get(t.to);
         if (t.ticket==null) {
             var src=book.boxes.get(t.from);

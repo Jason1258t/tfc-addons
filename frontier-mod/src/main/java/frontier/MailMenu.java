@@ -82,6 +82,51 @@ public final class MailMenu {
         actor.displayClientMessage(text,false);
     }
 
+    private static void staff(ServerPlayer actor,MailboxBlock.Box box,MailRoutes book,Address own,Offer o) {
+        var l=actor.serverLevel();
+        var roster=SettlementRoster.get(l);
+        var town=roster.town(own.town);
+        require(!roster.quarantined() && town!=null && actor.getUUID().equals(town.owner()) && own.intact(l),OLD);
+        var staff=own.staff;
+        var names=new LinkedHashSet<UUID>();
+        for (var p:town.residences()) if (MailStaff.eligible(p,town.owner())) names.add(p.npc());
+        names.addAll(staff.posted);
+        switch (o.action) {
+            case "post" -> {
+                require(MailStaff.eligible(town.residence(o.target),town.owner()) && !CourierJob.pending(l,o.target)
+                        && staff.posted.size()<LIMIT && staff.posted.add(o.target),OLD);
+                book.changed();
+            }
+            case "unpost" -> {
+                require(!MailRoutes.pending(l,o.target) && staff.posted.remove(o.target),OLD);
+                book.changed();
+            }
+            case "relief_on","relief_off" -> {
+                staff.relief=o.action.equals("relief_on");
+                book.changed();
+            }
+        }
+        var text=Component.literal("Курьеры · выберите нанятого кладовщика по рабочему месту.\n"+
+                "До назначения городского курьера свободные кладовщики доставляют почту. Частный обслуживает кухню.\n");
+        text.append(button(actor,box,staff.relief?"Запретить подмену":"Разрешить подмену",
+                staff.relief?"relief_off":"relief_on",null,null,o.page));
+        int start=Math.min(o.page,Math.max(0,names.size()-1)/PAGE)*PAGE;
+        int i=0;
+        for (var id:names) {
+            if (i++<start) continue;
+            if (i>start+PAGE) break;
+            var p=town.residence(id);
+            boolean assigned=staff.posted.contains(id);
+            text.append("\n"+(p==null?"Договор закрыт · "+id.toString().substring(0,8):
+                    (p.form()==SettlementResidency.Form.PRIVATE?"Кухня · ":"Город · ")+BlockPos.of(p.work()).toShortString()));
+            text.append(button(actor,box,assigned?"Снять с почты":"Назначить курьером",assigned?"unpost":"post",id,null,start/PAGE));
+        }
+        if (start>0) text.append(button(actor,box,"Назад","staff",null,null,start/PAGE-1));
+        if (start+PAGE<names.size()) text.append(button(actor,box,"Дальше","staff",null,null,start/PAGE+1));
+        text.append(button(actor,box,"К ящику","view",null,null));
+        actor.displayClientMessage(text,false);
+    }
+
     static void open(ServerPlayer actor,BlockPos pos) { open(actor,pos,0); }
 
     private static void open(ServerPlayer actor,BlockPos pos,int page) {
@@ -113,9 +158,19 @@ public final class MailMenu {
                 if (own.lastSale!=null) text.append("\nПоследний чек · "+own.lastSale.receipt()
                         +" · "+own.lastSale.menu().price()+" + "+MailFunds.FEE+" spur");
                 text.append("\nПосылка · ");
-                if (parcel!=null) text.append(parcel.label()+" · от "+mail.boxes.get(parcel.from).name);
-                else if (!own.parcel.isEmpty()) text.append(own.parcel.getHoverName()).append(" × "+own.parcel.getCount())
-                        .append(button(actor,box,"Забрать посылку","parcel",own.parcelId,own.parcel));
+                if (parcel!=null) {
+                    text.append(parcel.label()+" · от "+mail.boxes.get(parcel.from).name);
+                    if (parcel.phase==Phase.COLLECT)
+                        text.append(button(actor,box,"Оставить в ящике","keep",parcel.id,null));
+                }
+                else if (!own.parcel.isEmpty()) {
+                    text.append(own.parcel.getHoverName()).append(" × "+own.parcel.getCount());
+                    var src=own.sender==null?null:mail.address(own.sender,own.town);
+                    if (src!=null) text.append(" · от "+src.name);
+                    text.append(button(actor,box,"Забрать посылку","parcel",own.parcelId,own.parcel));
+                    if (own.declining) text.append(" · ждёт возврата");
+                    else if (own.sender!=null) text.append(button(actor,box,"Отказаться","decline",own.parcelId,own.parcel));
+                }
                 else text.append("свободно");
                 text.append("\nПриём · "+own.rules.mode().label).append(button(actor,box,"Настроить","settings",null,null));
                 if (out!=null) {
@@ -143,6 +198,8 @@ public final class MailMenu {
                         if (count>(page+1)*PAGE) text.append(button(actor,box,"Дальше","view",null,null,page+1));
                     }
                 }
+                var town=SettlementRoster.get(actor.serverLevel()).town(own.town);
+                if (town!=null && own.owner.equals(town.owner())) text.append(button(actor,box,"Курьеры","staff",null,null));
                 text.append(button(actor,box,"Обновить","view",null,null));
                 if (order==null && parcel==null && out==null && own.free() && own.returned.isEmpty())
                     text.append(button(actor,box,"Отключить","remove",null,null));
@@ -175,6 +232,10 @@ public final class MailMenu {
         } else {
             require(own!=null && own.owner.equals(actor.getUUID()) && o.pos.equals(own.pos),OLD);
             switch (o.action) {
+                case "staff","post","unpost","relief_on","relief_off" -> {
+                    staff(actor,box,mail,own,o);
+                    return;
+                }
                 case "settings","mode_ALL","mode_TRUSTED","mode_ORDERS","block","trust","reset" -> {
                     if (o.action.startsWith("mode_")) mail.mode(own,MailRules.Mode.valueOf(o.action.substring(5)));
                     else if (!o.action.equals("settings")) mail.contact(own,o.target,switch (o.action) {
@@ -197,9 +258,18 @@ public final class MailMenu {
                     actor.containerMenu.broadcastChanges();
                     own.note="Отправление принято · "+t.id;
                 }
+                case "decline" -> {
+                    require(own.intact(l) && !own.parcel.isEmpty() && o.item.equals(own.parcel.save(l.registryAccess())),OLD);
+                    mail.decline(own,o.target);
+                }
+                case "keep" -> {
+                    var t=mail.trips.get(o.target);
+                    require(t!=null && t.phase==Phase.COLLECT && own.seal.equals(t.to) && own.intact(l),OLD);
+                    mail.stopCollection(t);
+                }
                 case "cancel" -> {
                     var t=mail.trips.get(o.target);
-                    require(t!=null && (own.seal.equals(t.from) || t.ticket!=null && own.seal.equals(t.to) && t.phase==Phase.WAIT),OLD);
+                    require(t!=null && (own.seal.equals(t.from) && (t.phase==Phase.WAIT || t.phase==Phase.OUT) || t.ticket!=null && own.seal.equals(t.to) && t.phase==Phase.WAIT),OLD);
                     mail.cancel(t);
                 }
                 case "receive","parcel","return","refund" -> {

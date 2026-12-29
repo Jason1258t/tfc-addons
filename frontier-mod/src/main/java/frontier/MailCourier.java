@@ -15,45 +15,52 @@ import net.minecraft.world.item.ItemStack;
 import static frontier.MailRoutes.*;
 import static frontier.Territory.require;
 
-/** One paid municipal shift. The ordinary courier goal owns movement on both legs. */
+/** Paid town and restaurant contracts. The ordinary courier goal owns movement on both legs. */
 final class MailCourier {
     private MailCourier() {}
     static boolean shift(ServerLevel l) {
         return ResidentRoutinePolicy.get().phase(l.getDayTime()).activity()==ResidentRoutinePolicy.Activity.WORK;
     }
 
-    private static CourierAccess carrier(ServerLevel l,SettlementRoster.Town town,Trip t,BlockPos start,BlockPos end) {
+    private static CourierAccess carrier(ServerLevel l,MailRoutes book,SettlementRoster.Town town,Trip t,BlockPos start,BlockPos end) {
         var payroll=SettlementPayroll.get(l);
         var core=BlockPos.of(town.core());
         require(!payroll.quarantined() && !payroll.held(town.core()) && l.hasChunkAt(core)
                 && l.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be
                 && town.owner().equals(be.owner()) && SettlementService.hiringOpen(be)
                 && FreeFarmCounter.unclaimed(l,core,start,end),"Проверьте факторию, доступ и расчёты");
-        for (var r:town.residents()) {
-            var id=r.npc();
+        for (var person:MailStaff.forTown(book,town).candidates(town,t)) {
+            var id=person.npc();
             if (t.seal!=null && id.equals(t.seal.lost())) continue;
-            if (t.worker==null?CourierJob.pending(l,id):!t.worker.equals(id) || !r.vacancy().equals(t.job)) continue;
-            var v=town.vacancy(r.vacancy());
-            if (v==null || !"warehouse_keeper".equals(v.role()) || !town.municipal(id,v.id()) || r.missingSince()!=-1
-                    || !SettlementService.available(l,v) || MunicipalLunch.pending(l,id) || WarehouseVisit.pending(l,id)
-                    || LandDevelopment.pending(l,id) || !WarehouseVisit.paid(payroll.account(id),town.core(),SettlementService.day(l)))
-                continue;
+            boolean privateJob=person.form()==SettlementResidency.Form.PRIVATE;
+            var r=town.resident(id);
+            if (!privateJob && r==null) continue;
+            UUID job=privateJob?person.contract().id():r.vacancy();
+            if (t.worker==null?CourierJob.pending(l,id):!t.worker.equals(id) || !job.equals(t.job)) continue;
+            if (MunicipalLunch.pending(l,id) || WarehouseVisit.pending(l,id) || LandDevelopment.pending(l,id)) continue;
+            if (privateJob) {
+                if (t.ticket==null || !PrivateEmployment.canWork(l,id,t.ticket.menu().point().owner())) continue;
+            } else {
+                var v=town.vacancy(job);
+                if (v==null || !town.municipal(id,job) || r.missingSince()!=-1 || !SettlementService.available(l,v)
+                        || !WarehouseVisit.paid(payroll.account(id),town.core(),SettlementService.day(l))) continue;
+            }
             var found=EasyNpcBridge.find(id,l);
             if (!found.ok() || found.handle()==null || !EasyNpcBridge.owned(SettlementService.identity(l,town,id),l,found.handle())
                     || !(EasyNpcBridge.entity(found.handle()) instanceof Mob mob) || l.getEntity(id)!=mob
                     || mob.isRemoved() || !mob.isAlive() || mob.isPassenger() || mob.blockPosition().getY()!=start.getY()
-                    || !FreeFarmCounter.unclaimed(l,mob.blockPosition(),BlockPos.of(v.work()))) continue;
+                    || !FreeFarmCounter.unclaimed(l,mob.blockPosition(),BlockPos.of(person.work()))) continue;
             var b=new CourierAccess.Binding(town.id(),town.owner(),core,town.owner(),id,
-                    SettlementResidency.Form.MUNICIPAL,v.id(),start,end);
+                    person.form(),job,start,end);
             return new CourierAccess(b,mob,null,null);
         }
-        throw new IllegalArgumentException("Ждём свободного городского кладовщика с оплаченной сменой");
+        throw new IllegalArgumentException("Ждём свободного курьера или разрешённую подмену");
     }
 
     static boolean quicker(int hand,int box) { return hand>=0 && hand<box; }
 
-    private record Approach(BlockPos stand,int steps) {}
-    private static Approach best(ServerLevel l,CourierAccess a,BlockPos goal) {
+    record Approach(BlockPos stand,int steps) {}
+    static Approach best(ServerLevel l,CourierAccess a,BlockPos goal) {
         var center=a.binding().core().atY(goal.getY());
         var best=new Approach(null,Integer.MAX_VALUE);
         for (var side:Direction.Plane.HORIZONTAL) {
@@ -86,7 +93,7 @@ final class MailCourier {
         }
     }
 
-    private static ChestBlockEntity till(ServerLevel l,Trip t) {
+    static ChestBlockEntity till(ServerLevel l,Trip t) {
         var p=t.ticket.menu().point();
         require(l.hasChunkAt(p.store()) && p.equals(DiningRoom.registered(l,p.store()))
                 && l.getBlockEntity(p.store()) instanceof ChestBlockEntity box && !box.isRemoved()
@@ -110,6 +117,7 @@ final class MailCourier {
 
     static void advance(ServerLevel l,MailRoutes book,Trip t) {
         if (!MailRescue.ready(l,book,t)) return;
+        t.readyForPickup=false;
         var dest=book.boxes.get(t.to);
         var src=book.boxes.get(t.from);
         var start=t.source(book);
@@ -133,7 +141,12 @@ final class MailCourier {
             }
         }
         if (!shift(l)) { t.walk.stop(); t.status="Ждём смены"; return; }
-        var a=carrier(l,town,t,start,dest.pos);
+        t.readyForPickup=true;
+        if (t.worker==null && t.phase!=Phase.RESCUE && !book.firstReady(t)) {
+            t.status="Ждём очереди на отправку";
+            return;
+        }
+        var a=carrier(l,book,town,t,start,dest.pos);
         if (t.seal!=null) MailRescue.guard(l,book,t,a.mob());
         if (t.phase==Phase.RESCUE) {
             MailRescue.recover(l,book,t,a);
@@ -144,6 +157,13 @@ final class MailCourier {
             book.changed();
         }
         t.status="";
+        if (t.phase==Phase.COLLECT) {
+            if (!t.walk.arrived(l,a,dest.pos)) { waiting(book,t); return; }
+            t.phase=Phase.BACK;
+            t.attempts=0;
+            book.changed();
+            return;
+        }
         if (t.phase==Phase.WAIT) {
             if (!t.walk.arrived(l,a,start)) { waiting(book,t); return; }
             if (pizza!=null) {
@@ -154,6 +174,7 @@ final class MailCourier {
             t.phase=Phase.OUT;
             t.attempts=0;
             book.changed();
+            MailBag.tryLoad(l,book,t,a);
             return;
         }
         if (t.phase==Phase.BACK) {
@@ -162,6 +183,7 @@ final class MailCourier {
                 require(src.returned.isEmpty(),"Заберите прежний возврат");
                 src.returned=t.cargo;
                 src.note="Посылка вернулась";
+                dest.note="Посылка вернулась отправителю";
             } else {
                 var box=till(l,t);
                 var transfer=MailFunds.insert(box,box.getContainerSize(),List.of(t.cargo),book.lookup);
@@ -178,6 +200,7 @@ final class MailCourier {
         var recipient=buyer(l,dest);
         var direct=hand(recipient,t,dest,a.mob());
         if (direct==null) {
+            if (t.ticket==null) MailBag.tryLoad(l,book,t,a);
             if (!t.planned) choose(l,a,t,dest,recipient);
             if (t.meeting!=null) {
                 // Pick one rendezvous only. Do not follow a moving or disconnected player.
@@ -189,7 +212,7 @@ final class MailCourier {
             }
             if (!t.walk.arrived(l,a,dest.pos,t.stand)) { waiting(book,t); return; }
         }
-        deliver(l,book,t,dest,direct,recipient);
+        deliver(l,book,t,dest,direct,recipient,a.binding().form(),town);
     }
 
     private static void waiting(MailRoutes book,Trip t) {
@@ -209,14 +232,24 @@ final class MailCourier {
         RestaurantCounter.claim(folder,q.order(),0,q.buyer(),q.receipt(),kind);
     }
 
-    private static void deliver(ServerLevel l,MailRoutes book,Trip t,Address dest,MailFunds.Change hand,ServerPlayer actor) {
+    private static void deliver(ServerLevel l,MailRoutes book,Trip t,Address dest,MailFunds.Change hand,ServerPlayer actor,
+                                SettlementResidency.Form payer,SettlementRoster.Town town) {
         require(book.allowed(t) && dest.free(t.slot()) && dest.intact(l) && !t.cargo.isEmpty() && t.phase==Phase.OUT,"Сверьте адрес и груз");
         String note;
         if (t.ticket!=null) {
             require(PizzaSale.labelled(t.cargo,t.id) && KitchenTfc.fresh(KitchenReadiness.detached(l,t.cargo)),
                     "Проверьте чек и свежесть");
             var box=till(l,t);
-            var cash=MailFunds.insert(box,box.getContainerSize(),t.purse,book.lookup);
+            ChestBlockEntity treasury=null;
+            boolean municipal=payer==SettlementResidency.Form.MUNICIPAL;
+            if (municipal) {
+                require(town.treasury()!=null && SettlementService.checkEvidence(l,town,false),"Проверьте городскую казну");
+                var pos=BlockPos.of(town.treasury());
+                require(FreeFarmCounter.unclaimed(l,pos) && !net.minecraft.world.level.block.ChestBlock.isChestBlockedAt(l,pos)
+                        && l.getBlockEntity(pos) instanceof ChestBlockEntity,"Откройте доступ к казне");
+                treasury=(ChestBlockEntity)l.getBlockEntity(pos);
+            } else require(payer==SettlementResidency.Form.PRIVATE,"Сверьте договор курьера");
+            var cash=MailFunds.proceeds(box,treasury,t.purse,t.ticket.menu().price(),book.lookup);
             fence(l,t,".sale");
             t.phase=Phase.HELD;
             book.changed();
@@ -224,9 +257,11 @@ final class MailCourier {
             var receipt=t.ticket.write();
             receipt.putInt("Paid",t.ticket.menu().price());
             receipt.putInt("Delivery",MailFunds.FEE);
+            receipt.putString("Carrier",payer.name());
+            receipt.putUUID("Courier",t.worker);
             box.getPersistentData().put(PizzaSale.LAST,receipt);
             box.setChanged();
-            note="Пицца "+t.ticket.menu().price()+" spur, доставка "+MailFunds.FEE+" spur, чек "+t.id;
+            note="Пицца "+t.ticket.menu().price()+" spur, доставка "+MailFunds.FEE+" spur"+(municipal?" городу":" кухне")+", чек "+t.id;
         } else note="Посылка от "+book.boxes.get(t.from).name+" · "+t.id;
         t.phase=Phase.HELD;
         book.changed();
@@ -234,7 +269,10 @@ final class MailCourier {
         if (hand!=null) actor.containerMenu.broadcastChanges();
         dest.note=(hand==null?"В ящике · ":"Вручено · ")+note;
         if (t.from!=null) book.boxes.get(t.from).note="Доставлено · "+t.id;
-        if (actor!=null) actor.displayClientMessage(Component.literal(dest.note),false);
+        if (actor!=null) {
+            if (t.ticket==null && hand==null) dest.reminded=SettlementService.day(l);
+            actor.displayClientMessage(Component.literal(dest.note),false);
+        }
     }
 
     static void handover(MailRoutes book,Trip t,Address dest,MailFunds.Change hand) {
@@ -249,6 +287,7 @@ final class MailCourier {
         } else if (hand==null) {
             dest.parcel=t.cargo;
             dest.parcelId=t.id;
+            dest.sender=book.boxes.get(t.from).owner;
         }
         book.close(t);
     }

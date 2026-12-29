@@ -46,6 +46,49 @@ final class MailFunds {
                 new Change(till,cash,cash.changes(till,lookup),lookup),List.copyOf(result));
     }
 
+    record Proceeds(Change kitchen,Change transport) {
+        void apply() {
+            kitchen.apply();
+            if (transport!=null) transport.apply();
+        }
+    }
+
+    /** Plan both physical credits before claiming the one-use sale. Null treasury means restaurant crew. */
+    static Proceeds proceeds(Container till,Container treasury,List<ItemStack> coins,int price,
+                             HolderLookup.Provider lookup) {
+        require(till!=treasury && price>0,"Нужны раздельные кассы");
+        long value=0;
+        for (var item:coins) {
+            int d=Restaurant.denomination(item);
+            require(d>=0 && !item.isEmpty() && item.getCount()<=item.getMaxStackSize(),"Проверьте монеты доставки");
+            value+=PayrollPlan.VALUES[d]*item.getCount();
+        }
+        require(value==(long)price+FEE,"Сверьте сумму доставки");
+        if (treasury==null) return new Proceeds(insert(till,till.getContainerSize(),coins,lookup),null);
+        var kitchen=FarmInventory.copy(till,till.getContainerSize(),Restaurant::denomination);
+        var transport=FarmInventory.copy(treasury,treasury.getContainerSize(),Restaurant::denomination);
+        long before=kitchen.balance(0), town=transport.balance(0);
+        try {
+            var purse=new FarmInventory(9,Restaurant::denomination);
+            for (var item:coins) purse.put(item.copy(),0,9);
+            // Split the actual payment first. A nearly full till need only fit the meal price.
+            try {
+                purse.pay(0,transport,0,FEE,false);
+                purse.pay(0,kitchen,0,price,false);
+            } catch (FarmMarket.Refusal notExact) {
+                kitchen=FarmInventory.copy(till,till.getContainerSize(),Restaurant::denomination);
+                transport=FarmInventory.copy(treasury,treasury.getContainerSize(),Restaurant::denomination);
+                for (var item:coins) kitchen.put(item.copy(),0,till.getContainerSize());
+                kitchen.pay(0,transport,0,FEE,true);
+            }
+        } catch (FarmMarket.Refusal unavailable) {
+            throw new IllegalArgumentException("Для оплаты рейса нужны место и размен в кассе кухни и казне");
+        }
+        require(kitchen.balance(0)==before+price && transport.balance(0)==town+FEE,"Сверьте выручку за рейс");
+        return new Proceeds(new Change(till,kitchen,kitchen.changes(till,lookup),lookup),
+                new Change(treasury,transport,transport.changes(treasury,lookup),lookup));
+    }
+
     static Change insert(Container target,int size,List<ItemStack> stacks,HolderLookup.Provider lookup) {
         var image=FarmInventory.copy(target,size,Restaurant::denomination);
         try {
