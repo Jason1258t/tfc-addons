@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k18/stock')
+        tasks.register('compileStockTargetChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k18/StockChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('stockTargetChecks', JavaExec) {
+            dependsOn tasks.named('compileStockTargetChecks')
+            maxHeapSize = '256m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.StockChecks'
+        }
+    }
+}
