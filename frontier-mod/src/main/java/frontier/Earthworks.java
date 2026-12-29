@@ -35,12 +35,13 @@ public final class Earthworks extends SettlementData {
         final Plot plot;
         final BlockPos end,outlet;
         final List<BlockPos> beds,area;
-        final int min,max;
+        final int min,max,layout;
         FieldLedger.Job walk;
         boolean ready;
         String status="Осмотр";
-        Site(Plot p,BlockPos end,int min,int max,BlockPos outlet,List<BlockPos> selected) {
+        Site(Plot p,BlockPos end,int min,int max,BlockPos outlet,List<BlockPos> selected,int layout) {
             plot=p;
+            this.layout=layout;
             this.end=end;
             this.min=min;
             this.max=max;
@@ -62,8 +63,20 @@ public final class Earthworks extends SettlementData {
             }
             if (min<0 || max>100 || min>max || outlet!=null && (outlet.getY()!=p.soil().getY() || beds.contains(outlet)))
                 throw new IllegalArgumentException("Нужны границы 0–100 и водозабор рядом с полем на той же высоте");
+            if (layout!=0) {
+                if (selected==null) throw new IllegalArgumentException("Для схемы нужны точные грядки");
+                var template=FieldLayout.place(layout,BlockPos.ZERO);
+                var shape=FieldLayout.place(layout,corner(beds).subtract(corner(template.beds())));
+                if (!(shape.dry()?outlet==null:shape.valve().equals(outlet))
+                        || !shape.matches(beds.stream().mapToLong(BlockPos::asLong).toArray()))
+                    throw new IllegalArgumentException("Расположение грядок не совпадает со схемой");
+            }
             area=new ArrayList<>(beds);
             if (outlet!=null) area.add(outlet);
+        }
+        private static BlockPos corner(List<BlockPos> points) {
+            return new BlockPos(points.stream().mapToInt(BlockPos::getX).min().orElseThrow(),points.getFirst().getY(),
+                    points.stream().mapToInt(BlockPos::getZ).min().orElseThrow());
         }
         void stop() {
             if (walk!=null) walk.route.stop();
@@ -193,18 +206,23 @@ public final class Earthworks extends SettlementData {
 
     public static String plan(ServerPlayer owner,BlockPos core,UUID farmer,BlockPos first,BlockPos end,
                               int min,int max,BlockPos outlet,boolean apply) {
-        return plan(owner,core,farmer,first,end.immutable(),min,max,outlet,apply,null);
+        return plan(owner,core,farmer,first,end.immutable(),min,max,outlet,apply,null,0);
     }
 
     /** Map selection keeps paths, the pipe and any other non-farmland cells out of the title. */
     public static String plan(ServerPlayer owner,BlockPos core,UUID farmer,List<BlockPos> beds,
                               int min,int max,BlockPos outlet,boolean apply) {
+        return plan(owner,core,farmer,beds,min,max,outlet,apply,0);
+    }
+
+    static String plan(ServerPlayer owner,BlockPos core,UUID farmer,List<BlockPos> beds,
+                       int min,int max,BlockPos outlet,boolean apply,int layout) {
         if (beds.isEmpty()) throw new IllegalArgumentException("В зоне подачи нет грядок");
-        return plan(owner,core,farmer,beds.getFirst(),null,min,max,outlet,apply,beds);
+        return plan(owner,core,farmer,beds.getFirst(),null,min,max,outlet,apply,beds,layout);
     }
 
     private static String plan(ServerPlayer owner,BlockPos core,UUID farmer,BlockPos first,BlockPos end,
-                               int min,int max,BlockPos outlet,boolean apply,List<BlockPos> selected) {
+                               int min,int max,BlockPos outlet,boolean apply,List<BlockPos> selected,int layout) {
         var l=owner.serverLevel();
         var data=book(l);
         data.mutable();
@@ -212,7 +230,7 @@ public final class Earthworks extends SettlementData {
         var person=t.independent(farmer);
         if (person==null || !t.owner().equals(owner.getUUID())) throw new IllegalArgumentException("Нужен свой фермер");
         var p=new Plot(UUID.randomUUID(),t.id(),t.owner(),farmer,core.immutable(),BlockPos.of(person.work()),first.immutable(),false);
-        var site=new Site(p,end,min,max,outlet==null?null:outlet.immutable(),selected);
+        var site=new Site(p,end,min,max,outlet==null?null:outlet.immutable(),selected,layout);
         var a=site.access(owner);
         if (selected!=null && (outlet!=null && !l.getBlockState(outlet).is(Frontier.IRRIGATION_VALVE.get())
                 || site.beds.stream().anyMatch(pos->!kind(l.getBlockState(pos),"farmland"))))
@@ -353,7 +371,7 @@ public final class Earthworks extends SettlementData {
     static void visitSites(ServerLevel l,java.util.function.Consumer<LandReview.Site> visitor) {
         var data=book(l);
         data.mutable();
-        for (var s:data.sites.values()) visitor.accept(new LandReview.Site(s.plot,s.beds,s.outlet));
+        for (var s:data.sites.values()) visitor.accept(new LandReview.Site(s.plot,s.beds,s.outlet,s.layout));
     }
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
@@ -397,6 +415,7 @@ public final class Earthworks extends SettlementData {
             r.putUUID("Owner",p.owner()); r.putUUID("Town",p.town());
             r.putLong("Core",p.core().asLong()); r.putLong("Work",p.work().asLong());
             r.putLong("First",p.soil().asLong());
+            if (site.layout!=0) r.putInt("Layout",site.layout);
             if (site.end!=null) r.putLong("End",site.end.asLong());
             else r.putLongArray("Beds",site.beds.stream().mapToLong(BlockPos::asLong).toArray());
             if (site.outlet!=null) r.putLong("Outlet",site.outlet.asLong());
@@ -422,11 +441,13 @@ public final class Earthworks extends SettlementData {
                 if (r.contains("Dry")!= (r.contains("Beds") && !r.contains("Outlet"))
                         || r.contains("Dry") && (!r.contains("Dry",1) || r.getByte("Dry")!=1))
                     throw new IllegalArgumentException("Ambiguous outlet");
+                if (r.contains("Layout") && (!r.contains("Layout",3) || r.getInt("Layout")==0))
+                    throw new IllegalArgumentException("Invalid layout");
                 var points=r.getLongArray("Beds");
                 if (points.length>WaterPlan.LIMIT) throw new IllegalArgumentException("Too many beds");
                 var s=new Site(p,r.contains("End")?BlockPos.of(number(r,"End")):null,r.getInt("Min"),r.getInt("Max"),
                         r.contains("Outlet")?BlockPos.of(number(r,"Outlet")):null,
-                        r.contains("Beds")?Arrays.stream(points).mapToObj(BlockPos::of).toList():null);
+                        r.contains("Beds")?Arrays.stream(points).mapToObj(BlockPos::of).toList():null,r.getInt("Layout"));
                 s.ready=r.getBoolean("Ready");
                 int assigned=s.beds.size();
                 for (var other:data.sites.values()) if (other.plot.farmer().equals(p.farmer())) {

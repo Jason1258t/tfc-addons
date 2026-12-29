@@ -72,6 +72,28 @@ public final class OrderChecks {
         dry.putBoolean("Dry",true);
         var pair=Earthworks.load(root);
         check(!pair.quarantined() && pair.save(new CompoundTag(),null).equals(root));
+        var layouts=new CompoundTag();
+        layouts.putInt("Schema",1);
+        layouts.putBoolean("Quarantined",false);
+        var only=new net.minecraft.nbt.ListTag();
+        layouts.put("Sites",only);
+        for (int code=1;FieldLayout.valid(code);code++) {
+            var sheet=FieldLayout.place(code,valve);
+            var row=site.copy();
+            row.putInt("Layout",code);
+            if (sheet.dry()) {
+                row.remove("Outlet");
+                row.putBoolean("Dry",true);
+            }
+            row.putLongArray("Beds",sheet.beds().stream().mapToLong(BlockPos::asLong).toArray());
+            row.putLong("First",sheet.beds().getFirst().asLong());
+            only.add(row);
+            var field=Earthworks.load(layouts);
+            check(!field.quarantined() && field.save(new CompoundTag(),null).equals(layouts));
+            row.putInt("Layout",sheet.dry()?1:5);
+            check(Earthworks.load(layouts).quarantined());
+            only.clear();
+        }
         var orderId=dry.getUUID("Order");
         dry.putUUID("Order",site.getUUID("Order"));
         check(Earthworks.load(root).quarantined());

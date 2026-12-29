@@ -37,6 +37,7 @@ final class FieldBook {
         card.putInt("Beds",site.beds().size());
         card.putUUID("CareOrder",site.order());
         card.putBoolean("Dry",site.outlet()==null);
+        card.putInt("Layout",site.layout());
         var access=FieldAccess.check(level,site.plot(),c.actor());
         if (access!=null) {
             var groups=new ArrayList<java.util.List<BlockPos>>();
