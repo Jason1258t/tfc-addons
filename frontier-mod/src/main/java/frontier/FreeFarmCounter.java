@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class FreeFarmCounter {
     private static final String TAX = "FrontierIndependentTaxBps";
-    private static final Terms TERMS = new Terms(0,0,6,3);
+    static final Terms TERMS = new Terms(0,0,6,3);
     private FreeFarmCounter() {}
     public record Offer(UUID lot, ItemStack item, int available, long price) {}
 
@@ -65,7 +65,7 @@ public final class FreeFarmCounter {
         }
     }
 
-    private static boolean product(ItemStack stack) { return quality(stack)==Quality.SALEABLE; }
+    static boolean product(ItemStack stack) { return quality(stack)==Quality.SALEABLE; }
 
     // Public, unclaimed pilot only. Never infer permission on a protected plot from the farmer's role.
     private static boolean unclaimed(ServerLevel level,BlockPos... positions) {
@@ -87,7 +87,7 @@ public final class FreeFarmCounter {
         }
     }
 
-    private static @Nullable Site site(ServerLevel level, @Nullable ServerPlayer buyer, UUID npc) {
+    static @Nullable Site site(ServerLevel level, @Nullable ServerPlayer buyer, UUID npc) {
         var roster=SettlementRoster.get(level);
         var town=roster.townOf(npc);
         if (roster.quarantined() || town==null || town.resident(npc)!=null) return null;

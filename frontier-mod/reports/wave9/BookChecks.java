@@ -130,6 +130,14 @@ public final class BookChecks {
         var signed=LandBook.plantApproval(preferred,review);
         check(signed!=null && LandBook.grainFirst(signed.choice()) && LandBook.harvests(signed.choice())==16,
                 "grain policy bound to quote");
+        var surplus=LandBook.plantQuote(14,center,field,16,true,true);
+        check(LandBook.plantApproval(surplus,review)==null,"no implicit sale");
+        review.putBoolean("Surplus",true);
+        check(LandBook.plantApproval(preferred,review)==null,"substituted sale");
+        var sale=LandBook.plantApproval(surplus,review);
+        check(sale!=null && LandBook.surplus(sale.choice()) && LandBook.grainFirst(sale.choice())
+                && LandBook.harvests(sale.choice())==16 && LandBook.harvests(129)>16,"signed sale");
+        review.remove("Surplus");
         review.remove("PreferGrain");
         field.putString("Action","FIELD_FORECAST");
         field.putLong("Pos",bed.asLong());

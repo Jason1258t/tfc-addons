@@ -179,6 +179,7 @@ final class FieldLedger extends SettlementData {
         var list = new ListTag();
         for (var job : jobs.values()) {
             var t = writeJob(job);
+            if (job.plan.surplus) t.putBoolean("Surplus",true);
             if (job.plan.preferGrain) t.putBoolean("PreferGrain",true);
             if (job.plan.grouped()) {
                 t.putInt("Cycles", job.plan.cycles);
@@ -265,12 +266,17 @@ final class FieldLedger extends SettlementData {
                     if (!t.contains("Cycles", Tag.TAG_INT)) throw new IllegalArgumentException("missing cycles");
                     for (var entry : rows(t, "OtherBeds", (drilled ? SownStrip.MAX_BEDS : FarmPlan.MAX_PLOTS) - 1)) {
                         var child = (CompoundTag) entry;
-                        if (child.contains("Cycles") || child.contains("OtherBeds") || child.contains("Drilled") || child.contains("PreferGrain"))
+                        if (child.contains("Cycles") || child.contains("OtherBeds") || child.contains("Drilled") || child.contains("PreferGrain") || child.contains("Surplus"))
                             throw new IllegalArgumentException("nested field plan");
                         beds.add(readJob(child, lookup, true));
                     }
                 } else if (t.contains("OtherBeds")) throw new IllegalArgumentException("missing plan header");
                 var plan = new FarmPlan(beds, grouped ? t.getInt("Cycles") : 1, drilled);
+                if (t.contains("Surplus")) {
+                    if (drilled || !job.plot.market() || !t.contains("Surplus",Tag.TAG_BYTE) || t.getByte("Surplus")!=1)
+                        throw new IllegalArgumentException("Invalid surplus policy");
+                    plan.surplus=true;
+                }
                 if (t.contains("PreferGrain")) {
                     if (drilled || !t.contains("PreferGrain",Tag.TAG_BYTE) || t.getByte("PreferGrain")!=1)
                         throw new IllegalArgumentException("Invalid farmer policy");

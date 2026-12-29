@@ -86,6 +86,18 @@ public final class BarleyChecks {
                     "mixed ledger "+crops);
             check(saved.equals(loaded.save(new CompoundTag(),lookup)),"lossless ledger "+crops);
             check(!loaded.jobs.get(farmer).plan.preferGrain,"legacy free selection");
+            check(!loaded.jobs.get(farmer).plan.surplus,"legacy sale off");
+            var invalid=saved.copy();
+            invalid.getList("Jobs",10).getCompound(0).putBoolean("Surplus",true);
+            check(FieldLedger.load(invalid,lookup).quarantined(),"sale without market");
+            var market=new FieldLedger(lookup);
+            var sell=market.accept(new FieldAccess.Plot(plot.order(),plot.town(),plot.owner(),farmer,plot.core(),
+                    plot.work(),soil,true),beds,1).plan;
+            sell.surplus=true;
+            var restored=FieldLedger.load(market.save(new CompoundTag(),lookup),lookup);
+            check(!restored.quarantined() && restored.jobs.get(farmer).plan.surplus
+                    && restored.jobs.get(farmer).plan.receipt().equals(sell.receipt())
+                    && sell.receipt().startsWith("S/"),"sale receipt");
             var previous=plan.receipt();
             plan.preferGrain=true;
             var preferred=fields.save(new CompoundTag(),lookup);

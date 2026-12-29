@@ -66,24 +66,24 @@ public final class FieldWork {
                                 int cycles, boolean market, UUID order) {
         if (soils.isEmpty() || soils.size() > FarmPlan.MAX_PLOTS || cycles < 1 || cycles > FarmPlan.MAX_CYCLES)
             throw new IllegalArgumentException("Допустимо до 144 грядок по оснащению и 1–16 циклов");
-        return begin(owner, core, farmer, soils, cycles, market, order, null, false, false);
+        return begin(owner, core, farmer, soils, cycles, market, order, null, false, false, false);
     }
 
     public static PlanView adoptSowing(ServerPlayer owner, BlockPos core, UUID farmer, UUID order, boolean market) {
         var lane = SowingJob.completed(owner.serverLevel(), order);
         if (!lane.owner().equals(owner.getUUID()) || !lane.core().equals(core) || !lane.farmer().equals(farmer))
             throw new IllegalArgumentException("Нет доступа к этому проходу сеялки");
-        return begin(owner, core, farmer, SownStrip.soils(lane), 1, market, order, lane, false, false);
+        return begin(owner, core, farmer, SownStrip.soils(lane), 1, market, order, lane, false, false, false);
     }
 
     // A book quote runs the same soil, job, land and inventory guards without issuing a job or stamp.
     static PlanView fromBook(ServerPlayer owner,BlockPos core,UUID farmer,List<BlockPos> soils,int cycles,UUID order,
-                             boolean preview,boolean preferGrain) {
-        return begin(owner,core,farmer,soils,cycles,false,order,null,preview,preferGrain);
+                             boolean preview,boolean preferGrain,boolean surplus) {
+        return begin(owner,core,farmer,soils,cycles,surplus,order,null,preview,preferGrain,surplus);
     }
 
     private static PlanView begin(ServerPlayer owner, BlockPos core, UUID farmer, List<BlockPos> soils,
-                                  int cycles, boolean market, UUID order, @Nullable SowingLane lane, boolean preview,boolean preferGrain) {
+                                  int cycles, boolean market, UUID order, @Nullable SowingLane lane, boolean preview,boolean preferGrain,boolean surplus) {
         var level = owner.serverLevel();
         var book = FieldLedger.get(level);
         book.mutable();
@@ -98,7 +98,7 @@ public final class FieldWork {
         var old = book.jobs.get(farmer);
         if (lane != null && (!p.town().equals(lane.town()) || !p.work().equals(lane.work())))
             throw new IllegalArgumentException("Хозяйство изменилось после сева");
-        if (old != null && old.plan.drilled == (lane != null) && old.plan.preferGrain==preferGrain && old.plan.same(p, soils, cycles)) return old.plan.view();
+        if (old != null && old.plan.drilled == (lane != null) && old.plan.preferGrain==preferGrain && old.plan.surplus==surplus && old.plan.same(p, soils, cycles)) return old.plan.view();
         if (lane==null) FieldCapacity.quote(a.chest(),List.of(),soils).require();
         if (Earthworks.blocks(level,farmer,soils::contains)) throw new IllegalStateException("Поле занято мелиорацией");
         if (SowingJob.busy(level, farmer) || soils.stream().anyMatch(pos -> SowingJob.reserved(level, pos)))
@@ -140,6 +140,7 @@ public final class FieldWork {
         if (lane!=null && existing==null) throw new IllegalArgumentException("Нужно сверить участок посева");
         var plan = lane == null ? FarmPlan.create(p, soils, cycles) : new FarmPlan(adopted, 1, true);
         plan.preferGrain=preferGrain;
+        plan.surplus=surplus;
         if (preview) {
             book.checkAvailable(plan);
             return plan.view();

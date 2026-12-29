@@ -107,8 +107,9 @@ public final class LandBook {
     public static final int PLANT_CYCLES=FarmPlan.MAX_CYCLES,PLANT_BEDS=FarmPlan.MAX_PLOTS;
 
     /** Inspection and forecast point to the same parcel. The server resolves the farmer and the beds. */
-    static final int GRAIN_FIRST=32;
-    static int harvests(int choice) { return choice & ~GRAIN_FIRST; }
+    static final int GRAIN_FIRST=32,SURPLUS=64;
+    static boolean surplus(int choice) { return (choice & SURPLUS)!=0; }
+    static int harvests(int choice) { return choice & ~(GRAIN_FIRST|SURPLUS); }
     static boolean grainFirst(int choice) { return (choice & GRAIN_FIRST)!=0; }
 
     public static Request plantQuote(int menu,BlockPos center,CompoundTag field,int cycles) {
@@ -116,6 +117,10 @@ public final class LandBook {
     }
 
     public static Request plantQuote(int menu,BlockPos center,CompoundTag field,int cycles,boolean preferGrain) {
+        return plantQuote(menu,center,field,cycles,preferGrain,false);
+    }
+
+    public static Request plantQuote(int menu,BlockPos center,CompoundTag field,int cycles,boolean preferGrain,boolean surplus) {
         String action=field.getString("Action");
         var care=field.getCompound("FieldCare");
         if (!field.getBoolean("Success") || field.contains("Error") || field.contains("Decree")
@@ -126,7 +131,7 @@ public final class LandBook {
         } else if (!Action.FIELD_FORECAST.name().equals(action) || !field.contains("Pos",Tag.TAG_LONG)
                 || field.getLong("Pos")!=care.getLong("Pos")) return null;
         var pos=BlockPos.of(care.getLong("Pos"));
-        return new Request(menu,Action.PLANT_QUOTE,center,pos,pos,field.getUUID("Parcel"),field.getLong("Version"),cycles|(preferGrain?GRAIN_FIRST:0));
+        return new Request(menu,Action.PLANT_QUOTE,center,pos,pos,field.getUUID("Parcel"),field.getLong("Version"),cycles|(preferGrain?GRAIN_FIRST:0)|(surplus?SURPLUS:0));
     }
 
     public static boolean plantResult(Request preview,CompoundTag page,boolean assigned) {
@@ -137,6 +142,7 @@ public final class LandBook {
                 || !page.contains("Work",Tag.TAG_LONG) || page.getString("Estimate").isBlank()
                 || !page.contains("Beds",Tag.TAG_INT) || page.getInt("Beds")<1 || page.getInt("Beds")>PLANT_BEDS
                 || !page.contains("Cycles",Tag.TAG_INT) || page.getInt("Cycles")!=harvests(preview.choice())
+                || page.getBoolean("Surplus")!=surplus(preview.choice())
                 || page.getBoolean("PreferGrain")!=grainFirst(preview.choice())
                 || harvests(preview.choice())<1 || harvests(preview.choice())>PLANT_CYCLES) return false;
         String action=page.getString("Action");
