@@ -63,6 +63,7 @@ final class PizzaSale {
         var b=bag.changes(inventory,lookup);
         var bill=ticket.write();
         bill.putInt("Paid",price);
+        RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.dispatch"),null);
         RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.discard"),null);
         RestaurantCounter.claim(folder,ticket.order(),0,buyer,receipt,".sale");
         begin.run();

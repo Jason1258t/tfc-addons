@@ -667,7 +667,7 @@ public final class KitchenJob extends SettlementData {
         var job=get(level);
         var pizza=PizzaOrders.get(level);
         return job.quarantined() || job.cooks.containsKey(npc) || job.pots.pending(npc)
-                || pizza.quarantined() || pizza.byCook(npc)!=null || pizza.owes(npc);
+                || pizza.quarantined() || pizza.byCook(npc)!=null || pizza.owes(npc) || MailRoutes.get(level).owes(npc);
     }
 
     static boolean cooking(ServerLevel level,UUID cook,BlockPos store) {

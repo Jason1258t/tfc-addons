@@ -15,7 +15,7 @@ import static frontier.Territory.require;
 /** One menu view per customer. Clicks carry no mutable coordinates, price or buyer supplied by the client. */
 final class PizzaMenu {
     private static final WeakHashMap<ServerPlayer,List<Offer>> OFFERS=new WeakHashMap<>();
-    private record Offer(UUID nonce,String world,long until,PizzaTicket.Menu menu,PizzaTicket ticket,int shelf,int fridge) {
+    private record Offer(UUID nonce,String world,long until,PizzaTicket.Menu menu,PizzaTicket ticket,int shelf,int fridge,UUID address) {
         boolean valid(UUID id,String dimension,long now) {
             return nonce.equals(id) && world.equals(dimension) && now<until;
         }
@@ -56,7 +56,11 @@ final class PizzaMenu {
             var offers=new ArrayList<Offer>();
             String world=l.dimension().location().toString();
             long until=l.getGameTime()+1200;
-            var offer=new Offer(UUID.randomUUID(),world,until,menu,run==null?null:run.ticket,-1,-1);
+            var mail=MailRoutes.get(l);
+            var address=mail.quarantined()?null:mail.address(actor.getUUID(),point.town());
+            UUID destination=address!=null && address.free() && mail.incoming(address.seal)==null
+                    && address.pos.getY()==store.getY()?address.seal:null;
+            var offer=new Offer(UUID.randomUUID(),world,until,menu,run==null?null:run.ticket,-1,-1,destination);
             offers.add(offer);
             out.append(" · "+menu.price()+" spur за целую при получении");
             boolean waiting=false;
@@ -66,9 +70,13 @@ final class PizzaMenu {
                 boolean buyer=ready.ticket.buyer().equals(actor.getUUID());
                 if (!owner && !buyer) continue;
                 waiting|=buyer;
-                var claim=new Offer(UUID.randomUUID(),world,until,ready.menu,ready.ticket,shelf,fridge);
+                var claim=new Offer(UUID.randomUUID(),world,until,ready.menu,ready.ticket,shelf,fridge,destination);
                 offers.add(claim);
                 out.append("\nЧек …"+ready.ticket.receipt().toString().substring(28)+" · "+ready.location());
+                if (mail.assigned(ready.ticket.receipt())) {
+                    out.append(" · доставка · "+(mail.quarantined()?"сверьте почту":mail.trips.get(ready.ticket.receipt()).label()));
+                    continue;
+                }
                 if (!ready.onTray(box)) out.append(" · сверьте блюдо и чек");
                 else if (ready.expired(l,box)) {
                     out.append(" · испортилась, оплаты нет");
@@ -76,6 +84,7 @@ final class PizzaMenu {
                 } else {
                     if (buyer) out.append(button(claim,"Забрать за "+ready.menu.price()+" spur","collect"));
                     else out.append(" · ждёт покупателя");
+                    if (buyer && destination!=null) out.append(button(claim,"Доставить · +"+MailFunds.FEE+" spur","ship"));
                     if (shelf>=0 && ready.slot<PizzaKeeping.CHEST)
                         out.append(button(claim,"На полку "+PizzaKeeping.shelf(store,shelf).toShortString(),"shelve"));
                     if (fridge>=0 && ready.slot<PizzaKeeping.CHEST)
@@ -91,9 +100,14 @@ final class PizzaMenu {
                 } else if (!waiting) out.append(" · кухня занята");
             } else if (posted) {
                 if (owner && stored.isEmpty()) out.append(button(offer,"Снять с меню","hide"));
-                if (!waiting) {
+                if (mail.ordered(actor.getUUID())) out.append(" · проверьте доставку в почтовом ящике");
+                else if (!waiting) {
                     if (KitchenJob.cooking(l,point.cook(),store)) out.append(" · повар занят");
-                    else out.append(button(offer,"Заказать пиццу","order"));
+                    else {
+                        out.append(button(offer,"Заказать пиццу","order"));
+                        if (destination!=null) out.append(button(offer,"С доставкой · резерв "+menu.price()+" + "+MailFunds.FEE+" spur","order_ship"));
+                        else if (address==null) out.append(" · для доставки подключите личный почтовый ящик");
+                    }
                 }
             } else if (stored.isEmpty()) {
                 out.append("\nЧаша "+menu.bowl().toShortString()+" · печь "+menu.top().below().toShortString());
@@ -134,6 +148,22 @@ final class PizzaMenu {
                 data.remove(PizzaTicket.SIGN);
             }
             box.setChanged();
+        } else if (action.equals("order_ship") || action.equals("ship")) {
+            require(offer.address()!=null,"Обновите почтовый адрес");
+            boolean create=action.equals("order_ship");
+            if (create) {
+                require(run==null && menu.price()==PizzaTicket.PRICE,"Обновите меню кухни");
+                run=book.order(actor,menu);
+            }
+            require(run!=null && (create || run.onTray(box)),"Проверьте готовность заказа");
+            var mail=MailRoutes.get(l);
+            try { mail.dispatch(actor,run,box,offer.address()); }
+            catch (RuntimeException failed) {
+                if (create && !mail.assigned(run.ticket.receipt())) run.cancel(actor);
+                throw failed;
+            }
+            return Component.literal("Доставка оформлена · резерв "+menu.price()+" + "+MailFunds.FEE
+                    +" spur. Курьер вручит по пути или оставит в вашем ящике. Чек "+run.ticket.receipt());
         } else if (action.equals("order")) {
             require(run==null && menu.price()==PizzaTicket.PRICE,"Обновите меню кухни");
             book.order(actor,menu);

@@ -1,0 +1,239 @@
+package frontier;
+
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import static frontier.MailRoutes.*;
+import static frontier.Territory.require;
+
+/** One paid municipal shift. The ordinary courier goal owns movement on both legs. */
+final class MailCourier {
+    private MailCourier() {}
+    static boolean shift(ServerLevel l) {
+        return ResidentRoutinePolicy.get().phase(l.getDayTime()).activity()==ResidentRoutinePolicy.Activity.WORK;
+    }
+
+    private static CourierAccess carrier(ServerLevel l,SettlementRoster.Town town,Trip t,BlockPos start,BlockPos end) {
+        var payroll=SettlementPayroll.get(l);
+        var core=BlockPos.of(town.core());
+        require(!payroll.quarantined() && !payroll.held(town.core()) && l.hasChunkAt(core)
+                && l.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be
+                && town.owner().equals(be.owner()) && SettlementService.hiringOpen(be)
+                && FreeFarmCounter.unclaimed(l,core,start,end),"Проверьте факторию, доступ и расчёты");
+        for (var r:town.residents()) {
+            var id=r.npc();
+            if (t.worker==null?CourierJob.pending(l,id):!t.worker.equals(id) || !r.vacancy().equals(t.job)) continue;
+            var v=town.vacancy(r.vacancy());
+            if (v==null || !"warehouse_keeper".equals(v.role()) || !town.municipal(id,v.id()) || r.missingSince()!=-1
+                    || !SettlementService.available(l,v) || MunicipalLunch.pending(l,id) || WarehouseVisit.pending(l,id)
+                    || LandDevelopment.pending(l,id) || !WarehouseVisit.paid(payroll.account(id),town.core(),SettlementService.day(l)))
+                continue;
+            var found=EasyNpcBridge.find(id,l);
+            if (!found.ok() || found.handle()==null || !EasyNpcBridge.owned(SettlementService.identity(l,town,id),l,found.handle())
+                    || !(EasyNpcBridge.entity(found.handle()) instanceof Mob mob) || l.getEntity(id)!=mob
+                    || mob.isRemoved() || !mob.isAlive() || mob.isPassenger() || mob.blockPosition().getY()!=start.getY()
+                    || !FreeFarmCounter.unclaimed(l,mob.blockPosition(),BlockPos.of(v.work()))) continue;
+            var b=new CourierAccess.Binding(town.id(),town.owner(),core,town.owner(),id,
+                    SettlementResidency.Form.MUNICIPAL,v.id(),start,end);
+            return new CourierAccess(b,mob,null,null);
+        }
+        throw new IllegalArgumentException("Ждём свободного городского кладовщика с оплаченной сменой");
+    }
+
+    static boolean quicker(int hand,int box) { return hand>=0 && hand<box; }
+
+    private record Approach(BlockPos stand,int steps) {}
+    private static Approach best(ServerLevel l,CourierAccess a,BlockPos goal) {
+        var center=a.binding().core().atY(goal.getY());
+        var best=new Approach(null,Integer.MAX_VALUE);
+        for (var side:Direction.Plane.HORIZONTAL) {
+            var p=goal.relative(side);
+            if (!CourierWalk.clear(l,p) || a.mob().blockPosition().distManhattan(p)>=best.steps) continue;
+            int steps=PostRoute.distance(l,a.mob(),center,p);
+            if (steps<best.steps) best=new Approach(p,steps);
+        }
+        return best;
+    }
+
+    static MailFunds.Change room(Container bag,ItemStack cargo,HolderLookup.Provider lookup) {
+        try {
+            return MailFunds.insert(bag,36,List.of(cargo),lookup);
+        } catch (IllegalArgumentException full) { return null; }
+    }
+
+    private static void choose(ServerLevel l,CourierAccess a,Trip t,Address dest,ServerPlayer recipient) {
+        t.planned=true;
+        var box=best(l,a,dest.pos);
+        t.stand=box.stand;
+        if (recipient==null || recipient.blockPosition().getY()!=dest.pos.getY()
+                || !dest.town.equals(Territory.get(l).townAt(recipient.blockPosition()))
+                || !FreeFarmCounter.unclaimed(l,recipient.blockPosition())
+                || room(recipient.getInventory(),t.cargo,recipient.registryAccess())==null) return;
+        var near=best(l,a,recipient.blockPosition());
+        if (quicker(near.steps,box.steps)) {
+            t.meeting=recipient.blockPosition();
+            t.stand=near.stand;
+        }
+    }
+
+    private static ChestBlockEntity till(ServerLevel l,Trip t) {
+        var p=t.ticket.menu().point();
+        require(l.hasChunkAt(p.store()) && p.equals(DiningRoom.registered(l,p.store()))
+                && l.getBlockEntity(p.store()) instanceof ChestBlockEntity box && !box.isRemoved()
+                && p.write().equals(box.getPersistentData().get(DiningRoom.KEY))
+                && !net.minecraft.world.level.block.ChestBlock.isChestBlockedAt(l,p.store()),"Верните прежний прилавок");
+        return (ChestBlockEntity)l.getBlockEntity(p.store());
+    }
+
+    private static ServerPlayer buyer(ServerLevel l,Address dest) {
+        var actor=l.getServer().getPlayerList().getPlayer(dest.owner);
+        return actor!=null && actor.serverLevel()==l && actor.isAlive() && !actor.isSpectator()?actor:null;
+    }
+
+    private static MailFunds.Change hand(ServerPlayer recipient,Trip t,Address dest,Mob mob) {
+        if (recipient==null || !dest.owner.equals(recipient.getUUID()) || !mob.onGround()
+                || mob.distanceToSqr(recipient)>4 || !mob.hasLineOfSight(recipient)
+                || !dest.town.equals(Territory.get(recipient.serverLevel()).townAt(recipient.blockPosition()))
+                || !FreeFarmCounter.unclaimed(recipient.serverLevel(),recipient.blockPosition())) return null;
+        return room(recipient.getInventory(),t.cargo,recipient.registryAccess());
+    }
+
+    static void advance(ServerLevel l,MailRoutes book,Trip t) {
+        var dest=book.boxes.get(t.to);
+        var src=book.boxes.get(t.from);
+        var start=t.source(book);
+        var roster=SettlementRoster.get(l);
+        var town=roster.town(dest.town);
+        require(!roster.quarantined() && town!=null && dest.free() && l.hasChunkAt(start)
+                && (src==null || src.intact(l)),"Проверьте отправителя и поселение");
+        if (t.phase!=Phase.BACK) require(dest.intact(l),"Ждём загрузки ящика и сверки адреса");
+        PizzaOrders.Run pizza=null;
+        if (t.ticket!=null) {
+            require(t.ticket.menu().point().owner().equals(town.owner()) && t.ticket.menu().core().asLong()==town.core(),
+                    "Проверьте владельца кухни");
+            var box=till(l,t);
+            if (t.phase==Phase.WAIT) {
+                pizza=PizzaOrders.get(l).find(t.ticket);
+                require(pizza!=null && pizza.matches(box),"Сверьте заказ в кухне");
+                if (!pizza.onTray(box)) { t.status="Ждём готовности блюда"; return; }
+                if (pizza.expired(l,box)) { book.cancel(t); return; }
+            } else if (t.phase==Phase.OUT && !KitchenTfc.fresh(KitchenReadiness.detached(l,t.cargo))) {
+                book.cancel(t);
+            }
+        }
+        if (!shift(l)) { t.walk.stop(); t.status="Ждём смены"; return; }
+        var a=carrier(l,town,t,start,dest.pos);
+        if (t.worker==null) {
+            t.worker=a.binding().worker(); t.job=a.binding().job();
+            book.changed();
+        }
+        t.status="";
+        if (t.phase==Phase.WAIT) {
+            if (!t.walk.arrived(l,a,start)) { waiting(book,t); return; }
+            if (pizza!=null) {
+                var ready=pizza;
+                var box=till(l,t);
+                ready.dispatch(l,box,a.mob(),t);
+            }
+            t.phase=Phase.OUT;
+            t.attempts=0;
+            book.changed();
+            return;
+        }
+        if (t.phase==Phase.BACK) {
+            if (!t.walk.arrived(l,a,start)) { t.status="Возврат · проверьте проход"; return; }
+            if (t.ticket==null) {
+                require(src.returned.isEmpty(),"Заберите прежний возврат");
+                src.returned=t.cargo;
+                src.note="Посылка вернулась";
+            } else {
+                var box=till(l,t);
+                var transfer=MailFunds.insert(box,box.getContainerSize(),List.of(t.cargo),book.lookup);
+                fence(l,t,".discard");
+                t.phase=Phase.HELD;
+                book.changed();
+                transfer.apply();
+                dest.refund(t);
+                dest.note="Заказ вернулся в кухню. Заберите резерв";
+            }
+            book.close(t);
+            return;
+        }
+        var recipient=buyer(l,dest);
+        var direct=hand(recipient,t,dest,a.mob());
+        if (direct==null) {
+            if (!t.planned) choose(l,a,t,dest,recipient);
+            if (t.meeting!=null) {
+                // Pick one rendezvous only. Do not follow a moving or disconnected player.
+                if (recipient!=null && t.meeting.equals(recipient.blockPosition()) && t.attempts++<40
+                        && room(recipient.getInventory(),t.cargo,recipient.registryAccess())!=null
+                        && !t.walk.meet(l,a,t.meeting,t.stand)) return;
+                t.walk.stop();
+                t.meeting=null; t.stand=null; t.attempts=0;
+            }
+            if (!t.walk.arrived(l,a,dest.pos,t.stand)) { waiting(book,t); return; }
+        }
+        deliver(l,book,t,dest,direct,recipient);
+    }
+
+    private static void waiting(MailRoutes book,Trip t) {
+        if (++t.attempts==30) { t.stand=null; t.walk.stop(); }
+        if (t.attempts>=90) book.cancel(t);
+    }
+
+    private static void fence(ServerLevel l,Trip t,String kind) {
+        var folder=Restaurant.journal(l);
+        var q=t.ticket;
+        RestaurantCounter.verify(folder.resolve(q.order()+"-0.dispatch"),q.buyer()+" "+q.receipt());
+        RestaurantCounter.verify(folder.resolve(q.order()+"-0.sale"),null);
+        RestaurantCounter.verify(folder.resolve(q.order()+"-0.discard"),null);
+        RestaurantCounter.claim(folder,q.order(),0,q.buyer(),q.receipt(),kind);
+    }
+
+    private static void deliver(ServerLevel l,MailRoutes book,Trip t,Address dest,MailFunds.Change hand,ServerPlayer actor) {
+        require(dest.free() && dest.intact(l) && !t.cargo.isEmpty() && t.phase==Phase.OUT,"Сверьте адрес и груз");
+        String note;
+        if (t.ticket!=null) {
+            require(PizzaSale.labelled(t.cargo,t.id) && KitchenTfc.fresh(KitchenReadiness.detached(l,t.cargo)),
+                    "Проверьте чек и свежесть");
+            var box=till(l,t);
+            var cash=MailFunds.insert(box,box.getContainerSize(),t.purse,book.lookup);
+            fence(l,t,".sale");
+            t.phase=Phase.HELD;
+            book.changed();
+            cash.apply();
+            var receipt=t.ticket.write();
+            receipt.putInt("Paid",t.ticket.menu().price());
+            receipt.putInt("Delivery",MailFunds.FEE);
+            box.getPersistentData().put(PizzaSale.LAST,receipt);
+            box.setChanged();
+            dest.lastSale=t.ticket;
+            note="Пицца "+t.ticket.menu().price()+" spur, доставка "+MailFunds.FEE+" spur, чек "+t.id;
+        } else note="Посылка от "+book.boxes.get(t.from).name+" · "+t.id;
+        t.phase=Phase.HELD;
+        book.changed();
+        handover(book,t,dest,hand);
+        if (hand!=null) actor.containerMenu.broadcastChanges();
+        dest.note=(hand==null?"В ящике · ":"Вручено · ")+note;
+        if (t.from!=null) book.boxes.get(t.from).note="Доставлено · "+t.id;
+        if (actor!=null) actor.displayClientMessage(Component.literal(dest.note),false);
+    }
+
+    static void handover(MailRoutes book,Trip t,Address dest,MailFunds.Change hand) {
+        require(book.trips.get(t.id)==t && book.boxes.get(t.to)==dest && dest.free()
+                && t.phase==Phase.HELD && !t.cargo.isEmpty(),"Отправление уже выдано или адрес изменился");
+        if (hand==null) dest.inbox=t.cargo;
+        else hand.apply();
+        dest.received=t.id;
+        book.close(t);
+    }
+}

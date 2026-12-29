@@ -44,6 +44,13 @@ public class Frontier {
             () -> new MarketStallBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 2.0f)
                     .noOcclusion().sound(SoundType.WOOD)));
 
+    public static final DeferredBlock<MailboxBlock> MAILBOX = BLOCKS.register("mailbox",
+            () -> new MailboxBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f,1200f)
+                    .sound(SoundType.WOOD).pushReaction(PushReaction.BLOCK).noOcclusion()));
+    public static final DeferredItem<BlockItem> MAILBOX_ITEM = ITEMS.registerSimpleBlockItem(MAILBOX);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MailboxBlock.Box>> MAILBOX_BE =
+            BLOCK_ENTITIES.register("mailbox", () -> BlockEntityType.Builder.of(MailboxBlock.Box::new,MAILBOX.get()).build(null));
+
     public static final DeferredBlock<MilkVatBlock> MILK_VAT = BLOCKS.register("milk_vat",
             () -> new MilkVatBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(4f,1200f).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK)));
@@ -93,6 +100,7 @@ public class Frontier {
                 event.accept(STALL_ITEM);
                 event.accept(VALVE_ITEM);
                 event.accept(PIPE_ITEM);
+                event.accept(MAILBOX_ITEM);
                 event.accept(MILK_VAT_ITEM);
                 event.accept(MILK_VAT_SECTION_ITEM);
             } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {

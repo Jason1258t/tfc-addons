@@ -1,4 +1,5 @@
 {
+  "block.frontier.mailbox": "Mailbox",
   "block.frontier.milk_vat": "Milk Vat Tap",
   "block.frontier.milk_vat_section": "Aluminium Milk Vat Section",
   "frontier.vat.assembly": "Tap closed. Stored buckets — %s. Build a solid 1×1×2, 2×2×3, 3×3×4 or 3×3×5 vat with one tap in a bottom corner. Leave a gap between vats.",

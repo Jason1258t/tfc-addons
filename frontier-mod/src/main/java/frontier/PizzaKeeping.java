@@ -234,10 +234,21 @@ final class PizzaKeeping {
     static Withdrawal prepare(ServerPlayer actor,DiningRoom.Counter point,int slot,UUID receipt) {
         var l=actor.serverLevel();
         var pos=shelf(point.store(),slot);
+        require(actor.distanceToSqr(pos.getCenter())<=36 && l.mayInteract(actor,pos)
+                && CourierAccess.permitted(l,actor,new BlockPos[]{pos}),CHECK);
+        return checkedWithdrawal(l,point,slot,receipt);
+    }
+
+    static Withdrawal forCourier(ServerLevel l,DiningRoom.Counter point,int slot,UUID receipt) {
+        require(FreeFarmCounter.unclaimed(l,shelf(point.store(),slot)),CHECK);
+        return checkedWithdrawal(l,point,slot,receipt);
+    }
+
+    private static Withdrawal checkedWithdrawal(ServerLevel l,DiningRoom.Counter point,int slot,UUID receipt) {
+        var pos=shelf(point.store(),slot);
         var d=device(l,pos,slot>=FRIDGE);
         int i=inner(slot);
-        require(d!=null && actor.distanceToSqr(pos.getCenter())<=36 && l.mayInteract(actor,pos)
-                && CourierAccess.permitted(l,actor,new BlockPos[]{pos}) && point.town().equals(Territory.get(l).townAt(pos)),CHECK);
+        require(d!=null && point.town().equals(Territory.get(l).townAt(pos)),CHECK);
         var dish=d.inv.getStackInSlot(i);
         require(PizzaSale.labelled(dish,receipt) && KitchenTfc.is(dish,KitchenPizza.COOKED),CHECK);
         var actual=KitchenReadiness.detached(l,dish);

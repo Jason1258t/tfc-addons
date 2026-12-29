@@ -105,7 +105,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
 
     private static CourierAccess resolve(ServerLevel level, ServerPlayer actor, BlockPos core, UUID worker,
                                          BlockPos dest,boolean sourceOnly,BlockPos bin,CourierOrder.Supply supply) {
-        if (KitchenPurchase.pending(level,worker) || actor == null || actor.level() != level || !actor.isAlive() || actor.isSpectator() || !actor.mayBuild()
+        if (MailRoutes.pending(level,worker) || KitchenPurchase.pending(level,worker) || actor == null || actor.level() != level || !actor.isAlive() || actor.isSpectator() || !actor.mayBuild()
                 || actor.distanceToSqr(Vec3.atCenterOf(core)) > 4096) return null;
         var roster = SettlementRoster.get(level);
         var town = roster.townOf(worker);

@@ -39,13 +39,13 @@ public final class CourierJob extends SettlementData {
     public static boolean active(ServerLevel level, UUID worker) {
         var job = book(level);
         var order = job.open.get(worker);
-        return KitchenPurchase.walking(level,worker) || !job.quarantined() && order != null
+        return MailRoutes.walking(level,worker) || KitchenPurchase.walking(level,worker) || !job.quarantined() && order != null
                 && order.onDuty(ResidentRoutinePolicy.get().phase(level.getDayTime()).activity());
     }
 
     public static boolean pending(ServerLevel level, UUID worker) {
         var job = book(level);
-        return job.quarantined() || job.open.containsKey(worker) || KitchenPurchase.pending(level,worker);
+        return job.quarantined() || job.open.containsKey(worker) || KitchenPurchase.pending(level,worker) || MailRoutes.pending(level,worker);
     }
 
     // Read-only during advance(). This exception cannot reserve a new shipment.

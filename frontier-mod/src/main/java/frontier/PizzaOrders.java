@@ -49,7 +49,7 @@ public final class PizzaOrders extends SettlementData {
 
     // Serving a finished order needs the original counter, but not the cook or any appliance.
     static boolean reserved(ServerLevel l,UUID cook,BlockPos store) {
-        return locked(l,cook,store) || !get(l).waiting(store).isEmpty();
+        return locked(l,cook,store) || !get(l).waiting(store).isEmpty() || MailRoutes.get(l).owes(cook);
     }
 
     boolean owes(UUID cook) {
@@ -160,7 +160,7 @@ public final class PizzaOrders extends SettlementData {
         var l=actor.serverLevel();
         var point=menu.point();
         var box=PizzaTicket.nearby(actor,point);
-        require(menu.write().equals(box.getPersistentData().get(PizzaTicket.SIGN))
+        require(!MailRoutes.get(l).ordered(actor.getUUID()) && menu.write().equals(box.getPersistentData().get(PizzaTicket.SIGN))
                 && !locked(l,point.cook(),point.store()) && !KitchenPurchase.locked(l,point.cook())
                 && !CourierJob.book(l).occupied(point.store()),"Обновите меню или дождитесь доставки");
         var ticket=new PizzaTicket(UUID.randomUUID(),actor.getUUID(),UUID.randomUUID(),menu);
@@ -575,10 +575,39 @@ public final class PizzaOrders extends SettlementData {
             } finally { busy=false; }
         }
 
+        void dispatch(ServerLevel l,ChestBlockEntity box,net.minecraft.world.entity.Mob mob,MailRoutes.Trip trip) {
+            require(!busy && stored.get(ticket.receipt())==this && ticket.equals(trip.ticket)
+                    && trip.phase==MailRoutes.Phase.WAIT && trip.cargo.isEmpty()
+                    && MailRoutes.get(l).trips.get(ticket.receipt())==trip && mob.getUUID().equals(trip.worker)
+                    && mob.onGround() && mob.distanceToSqr(point.store().getCenter())<=2.25
+                    && consistent(box) && onTray(box) && unchanged(l,box),"Сверьте блюдо, курьера и чек");
+            var image=FarmInventory.copy(box,box.getContainerSize(),Restaurant::denomination);
+            var device=slot>=PizzaKeeping.CHEST?PizzaKeeping.forCourier(l,point,slot,ticket.receipt()):null;
+            var dish=device!=null?device.serving():packed?PizzaKeeping.unpack(image,slot,l):image.takeGoods(slot,1);
+            require(PizzaSale.labelled(dish,ticket.receipt()) && KitchenTfc.is(dish,KitchenPizza.COOKED)
+                    && KitchenTfc.fresh(KitchenReadiness.detached(l,dish)),"Проверьте свежесть и чек пиццы");
+            var delta=image.changes(box,lookup);
+            var folder=Restaurant.journal(l);
+            RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.sale"),null);
+            RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.discard"),null);
+            migrate(box);
+            RestaurantCounter.claim(folder,ticket.order(),0,ticket.buyer(),ticket.receipt(),".dispatch");
+            busy=true;
+            trip.phase=MailRoutes.Phase.HELD;
+            MailRoutes.get(l).changed();
+            try {
+                hold(box);
+                if (device!=null) device.commit();
+                else image.apply(box,delta,lookup);
+                trip.cargo=dish;
+                finish(box);
+            } finally { busy=false; }
+        }
+
         void collect(ServerPlayer actor,UUID receipt,int price) {
             var l=actor.serverLevel();
             var box=PizzaTicket.nearby(actor,point);
-            require(!busy && phase==Phase.READY && matches(box) && stored.get(receipt)==this,
+            require(!busy && !MailRoutes.get(l).assigned(receipt) && phase==Phase.READY && matches(box) && stored.get(receipt)==this,
                     "Сверьте заказ и прилавок");
             migrate(box);
             busy=true;
@@ -691,9 +720,10 @@ public final class PizzaOrders extends SettlementData {
             var l=actor.serverLevel();
             var box=PizzaTicket.nearby(actor,point);
             require(!busy && point.owner().equals(actor.getUUID()) && stored.get(ticket.receipt())==this
-                    && expired(l,box),"Сверьте порчу пиццы и номер заказа");
+                    && !MailRoutes.get(l).assigned(ticket.receipt()) && expired(l,box),"Сверьте порчу пиццы и номер заказа");
             var folder=Restaurant.journal(l);
             RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.sale"),null);
+            RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.dispatch"),null);
             RestaurantCounter.claim(folder,ticket.order(),0,ticket.buyer(),ticket.receipt(),".discard");
             finish(box);
         }
@@ -703,6 +733,10 @@ public final class PizzaOrders extends SettlementData {
             require(!busy && phase==Phase.PICKUP && active.get(point.store())==this && matches(box)
                     && (ticket.buyer().equals(actor.getUUID()) || point.owner().equals(actor.getUUID())),
                     "Отменить заказ можно до получения продуктов поваром");
+            var mail=MailRoutes.get(actor.serverLevel());
+            mail.mutable();
+            var delivery=mail.trips.get(ticket.receipt());
+            if (delivery!=null) mail.cancel(delivery);
             finish(box);
         }
     }

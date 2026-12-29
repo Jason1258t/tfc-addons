@@ -33,7 +33,7 @@ final class CourierWalk {
         retryAt = 0;
     }
 
-    private static boolean clear(ServerLevel level, BlockPos p) {
+    static boolean clear(ServerLevel level, BlockPos p) {
         return level.isInWorldBounds(p) && level.getWorldBorder().isWithinBounds(p)
                 && level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null
                 && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)
@@ -45,6 +45,14 @@ final class CourierWalk {
     }
 
     boolean arrived(ServerLevel level, CourierAccess access, BlockPos target, BlockPos required) {
+        return visit(level,access,target,required,false);
+    }
+
+    boolean meet(ServerLevel level,CourierAccess access,BlockPos target,BlockPos stand) {
+        return visit(level,access,target,stand,true);
+    }
+
+    private boolean visit(ServerLevel level,CourierAccess access,BlockPos target,BlockPos required,boolean hand) {
         var mob = access.mob();
         var center = access.binding().core().atY(target.getY());
         if (actor.get() != mob || route != null && mob.goalSelector.getAvailableGoals().stream()
@@ -60,6 +68,8 @@ final class CourierWalk {
             if (route.state() != PostRoute.State.WAITING) return false;
             if (stand.distManhattan(target) == 1 && clear(level, stand) && mob.onGround()
                     && mob.distanceToSqr(Vec3.atBottomCenterOf(stand)) < .16) {
+                // Hand delivery still needs a live buyer and unobstructed sight at transfer.
+                if (hand) { stop(); return true; }
                 var point = Vec3.atCenterOf(target);
                 var hit = level.clip(new ClipContext(mob.getEyePosition(), point, ClipContext.Block.COLLIDER,
                         ClipContext.Fluid.NONE, mob));

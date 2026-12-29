@@ -66,7 +66,7 @@ public final class FreeFarmCounter {
     static boolean product(ItemStack stack) { return quality(stack)==Quality.SALEABLE; }
 
     // Public, unclaimed pilot only. Never infer permission on a protected plot from the farmer's role.
-    private static boolean unclaimed(ServerLevel level,BlockPos... positions) {
+    static boolean unclaimed(ServerLevel level,BlockPos... positions) {
         if (!ModList.get().isLoaded("ftbchunks")) return true;
         try {
             String prefix="dev.ftb.mods.ftbchunks.api.";

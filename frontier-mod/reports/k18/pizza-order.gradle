@@ -2,20 +2,21 @@ allprojects {
     afterEvaluate {
         tasks.register('compilePizzaOrderChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/k18/PizzaOrderChecks.java'))
+            source(project.file('reports/k18/PizzaOrderChecks.java'),project.file('reports/k18/MailChecks.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = layout.buildDirectory.dir('k18/pizzaOrder/classes')
         }
         def file = layout.buildDirectory.file('k18/pizzaOrder/pizzaOrder-' + UUID.randomUUID() + '.nbt').get().asFile
-        ['pizzaOrderSeed', 'pizzaOrderChecks'].each { name ->
+        ['pizzaOrderSeed', 'pizzaOrderChecks','mailSeed','mailChecks'].each { name ->
             tasks.register(name, JavaExec) {
                 dependsOn tasks.named('compilePizzaOrderChecks')
                 if (name == 'pizzaOrderChecks') dependsOn tasks.named('pizzaOrderSeed')
                 maxHeapSize = '384m'
                 jvmArgs '-XX:ActiveProcessorCount=2'
                 classpath = files(layout.buildDirectory.dir('k18/pizzaOrder/classes'), sourceSets.main.runtimeClasspath)
-                mainClass = 'frontier.PizzaOrderChecks'
-                args(name == 'pizzaOrderSeed' ? 'seed' : 'reload', file.absolutePath)
+                if (name=='mailChecks') dependsOn tasks.named('mailSeed')
+                mainClass = name.startsWith('mail')?'frontier.MailChecks':'frontier.PizzaOrderChecks'
+                args(name.endsWith('Seed') ? 'seed' : 'reload', file.absolutePath+(name.startsWith('mail')?'.mail':''))
             }
         }
     }

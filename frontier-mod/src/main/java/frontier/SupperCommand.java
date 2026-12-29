@@ -45,7 +45,7 @@ public final class SupperCommand {
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var root=Commands.literal("frontier-supper");
         var pizza=Commands.literal("pizza");
-        for (String action:new String[]{"post","hide","view","order","collect","cancel","discard","shelve","chill"})
+        for (String action:new String[]{"post","hide","view","order","collect","cancel","discard","shelve","chill","ship","order_ship"})
             pizza.then(Commands.literal(action).then(Commands.argument("offer",UuidArgument.uuid()).executes(c->{
                 var actor=c.getSource().getPlayer();
                 if (actor==null) return 0;

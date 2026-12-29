@@ -49,6 +49,11 @@ public final class PostRoute extends Goal {
         return probe.request(destination,60) && probe.plan();
     }
 
+    static int distance(ServerLevel level,Mob mob,BlockPos centre,BlockPos destination) {
+        var probe=new PostRoute(level,mob,centre);
+        return probe.request(destination,60) && probe.plan()?probe.steps.size()-1:Integer.MAX_VALUE;
+    }
+
     boolean request(BlockPos destination, int wait) {
         if (wait < 1 || wait > 600 || destination.getY() != book.getY()
                 || !within(destination) || !within(mob.blockPosition())) return false;
