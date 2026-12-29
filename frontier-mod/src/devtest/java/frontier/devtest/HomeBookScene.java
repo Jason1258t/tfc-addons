@@ -1,9 +1,12 @@
 package frontier.devtest;
 
+import com.mojang.authlib.GameProfile;
 import frontier.EasyNpcBridge;
 import frontier.FactoriaCoreMenu;
 import frontier.HomeBuild;
 import frontier.HomePlan;
+import frontier.HomeResidence;
+import frontier.SettlementResidency;
 import frontier.MunicipalAdvance;
 import frontier.SettlementPayroll;
 import frontier.SettlementService;
@@ -25,6 +28,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.BlockHitResult;
@@ -42,11 +46,12 @@ public final class HomeBookScene {
     private static final String WINDOWS="frontier-home18-windows";
     private static final String ROAD="frontier-home18-road";
     private static final String CREW="frontier-home18-crew";
+    private static final String MOVE="frontier-home18-move";
     private static BlockPos book,corner;
     private static CompoundTag previous;
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
-        for (var name:java.util.List.of(NAME,WINDOWS,ROAD,CREW)) if (Scene.requested(name))
+        for (var name:java.util.List.of(NAME,WINDOWS,ROAD,CREW,MOVE)) if (Scene.requested(name))
             event.enqueueWork(()->Scene.launch(()->start(name)));
     }
 
@@ -152,16 +157,31 @@ public final class HomeBookScene {
         });
     }
 
+    private static ChestBlockEntity chest(Scene.Ctx c,BlockPos p) {
+        if (!(c.level().getBlockEntity(p) instanceof ChestBlockEntity box)) throw new AssertionError("chest "+p);
+        return box;
+    }
+
+    private static void stock(Scene.Ctx c,BlockPos work,HomePlan plan) {
+        var box=chest(c,work);
+        box.setItem(0,SupplyTest.item("tfc:metal/hammer/copper"));
+        int slot=2;
+        for (var entry:plan.bill().entrySet()) {
+            var stack=SupplyTest.item(entry.getKey());
+            for (int n=entry.getValue();n>0;n-=stack.getMaxStackSize())
+                box.setItem(slot++,stack.copyWithCount(Math.min(n,stack.getMaxStackSize())));
+        }
+    }
+
+    private static void confirm(Scene scene,String key) {
+        reply(scene,"Подтвердить "+key,()->{press("home."+key);press("land.confirm");},"HOME_REVIEW",true);
+    }
+
     /** This scene seeds hiring and stock only. All decisions about the house use the open client menu. */
     private static final class Crew {
         private final Map<UUID,BlockPos> workers=new HashMap<>();
         private UUID booking,first,signer;
         private int pausedAt;
-
-        private static ChestBlockEntity chest(Scene.Ctx c,BlockPos p) {
-            if (!(c.level().getBlockEntity(p) instanceof ChestBlockEntity box)) throw new AssertionError("chest "+p);
-            return box;
-        }
 
         private void prepare(Scene.Ctx c) {
             if (!EasyNpcBridge.availability().available()) throw new AssertionError("Easy NPC "+EasyNpcBridge.availability());
@@ -185,14 +205,7 @@ public final class HomeBookScene {
                 SettlementService.hire(context,worker);
                 MunicipalAdvance.issue(context,worker,64);
                 workers.put(worker,work);
-                var box=chest(c,work);
-                box.setItem(0,SupplyTest.item("tfc:metal/hammer/copper"));
-                int slot=2;
-                for (var entry:plan.bill().entrySet()) {
-                    var stack=SupplyTest.item(entry.getKey());
-                    for (int n=entry.getValue();n>0;n-=stack.getMaxStackSize())
-                        box.setItem(slot++,stack.copyWithCount(Math.min(n,stack.getMaxStackSize())));
-                }
+                stock(c,work,plan);
             }
         }
 
@@ -247,10 +260,6 @@ public final class HomeBookScene {
         private void pick(Scene scene,String label) {
             reply(scene,label,()->press("home.builder_pick",page().getInt("BuilderIndex")+1,page().getInt("Builders")),
                     "HOME_REVIEW",true);
-        }
-
-        private void confirm(Scene scene,String key) {
-            reply(scene,"Подтвердить "+key,()->{press("home."+key);press("land.confirm");},"HOME_REVIEW",true);
         }
 
         void run(Scene scene) {
@@ -308,8 +317,200 @@ public final class HomeBookScene {
         }
     }
 
+    /** Fresh integrated world. The client owns the post but has no operator permissions. */
+    private static final class Move {
+        private GameProfile host;
+        private BlockPos till,oldBed,work,next;
+        private HomePlan plan;
+        private UUID booking,npc,job;
+        private SettlementResidency.Contract contract;
+        private SettlementPayroll.Account paid;
+        private CompoundTag receipt;
+
+        private static void ordinary(Scene.Ctx c) {
+            var profile=c.player().getGameProfile();
+            if (c.server().getPlayerList().isOp(profile) || c.server().getProfilePermissions(profile)!=0
+                    || c.player().hasPermissions(1) || c.player().gameMode.getGameModeForPlayer()!=GameType.SURVIVAL)
+                throw new AssertionError("survival without privileges required");
+        }
+
+        void prepare(Scene.Ctx c) {
+            // Scene creates a cheats-enabled world. Survival mode alone leaves its local host at level 4.
+            // Separate the host profile for this disposable run. Keep the actual client, UUID and post owner.
+            host=c.server().getSingleplayerProfile();
+            c.server().setSingleplayerProfile(new GameProfile(UUID.randomUUID(),"SceneHost"));
+            c.server().getPlayerList().sendPlayerPermissionLevel(c.player());
+            ordinary(c);
+            System.out.println("FRONTIER HOME18 MOVE survival permissions=0 client="+c.player().getUUID());
+            if (!EasyNpcBridge.availability().available()) throw new AssertionError("Easy NPC "+EasyNpcBridge.availability());
+            StandCalendar.set(c.level(),2000);
+            till=book.offset(8,-1,-7);
+            oldBed=book.offset(5,-1,-6);
+            work=book.offset(4,-1,-2);
+            next=book.offset(7,-1,-2);
+            plan=new HomePlan(book.offset(4,-1,4),Direction.NORTH,"oak");
+            for (var p:java.util.List.of(till,work,next)) c.set(p,Blocks.CHEST.defaultBlockState());
+            for (int i=0;i<2;i++) chest(c,till).setItem(i,SupplyTest.item(SupplyTest.SPUR).copyWithCount(64));
+            var state=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
+            c.level().setBlock(oldBed.west(),state.setValue(BedBlock.PART,BedPart.FOOT),2);
+            c.level().setBlock(oldBed,state.setValue(BedBlock.PART,BedPart.HEAD),2);
+            stock(c,work,plan);
+        }
+
+        private void mark(BlockPos point,int mouseButton) {
+            var screen=mc().screen;
+            var center=BlockPos.of(page().getLong("Center"));
+            var d=point.subtract(center);
+            if (!(screen instanceof LandBookScreen) || d.getY()!=0 || Math.abs(d.getX())>10 || Math.abs(d.getZ())>10
+                    || !screen.mouseClicked((screen.width-312)/2+11+7*(10+d.getX()),
+                    (screen.height-230)/2+32+7*(10+d.getZ()),mouseButton)) throw new AssertionError("marker "+point);
+        }
+
+        private void staff(Scene scene,String label,java.util.function.Supplier<BlockPos> point,boolean setBed,boolean allowed) {
+            scene.client(label+" · карта",()->{mark(point.get(),0);if (setBed) mark(oldBed,1);});
+            reply(scene,label+" · дом",()->press("home.open"),"HOME_REVIEW",true);
+            reply(scene,label,()->press("home.staff"),"HOME_REVIEW",allowed);
+        }
+
+        private void hire(Scene scene) {
+            for (var action:java.util.List.of("open_job","invite","hire","advance")) confirm(scene,action);
+            scene.check("Повторная выплата недоступна",()->button("home.advance")==null && page().getLong("Signature")==0);
+        }
+
+        private static void door(Scene.Ctx c,BlockPos pos,boolean open) {
+            var state=c.level().getBlockState(pos);
+            ((DoorBlock)state.getBlock()).setOpen(null,c.level(),state,pos,open);
+            for (var p:java.util.List.of(pos,pos.above()))
+                if (c.level().getBlockState(p).getValue(DoorBlock.OPEN)!=open) throw new AssertionError("door "+p);
+        }
+
+        private void accounts(Scene scene,Scene.Ctx c,boolean moved,boolean hired) {
+            ordinary(c);
+            var context=SettlementService.context(c.player(),book,true);
+            var town=context.town();
+            var ledger=SettlementPayroll.get(c.level());
+            var person=town.residence(npc);
+            var address=moved?plan.head():oldBed;
+            scene.check("Первый договор, работа и жильё",town.municipal(npc,job) && contract.equals(person.contract())
+                    && paid.equals(ledger.account(npc)) && person.work()==work.asLong() && person.bed()==address.asLong()
+                    && npc.equals(HomeResidence.occupant(town,address)) && town.freeHome(oldBed.asLong())==(moved && !hired)
+                    && town.homes().size()==(moved?2:1) && town.vacancies().size()==(hired?2:1)
+                    && town.residences().size()==(hired?2:1) && EasyNpcBridge.find(npc,c.level()).ok());
+            scene.check("Без повторных списаний и замены акта",!ledger.held(book.asLong())
+                    && SettlementService.balance(context)==64 && ledger.paidTotal(book.asLong())==(hired?128:64)
+                    && receipt.equals(chest(c,work).getPersistentData().getCompound("FrontierHomeBuild")));
+            if (moved) {
+                var tag=c.level().getEntity(npc).saveWithoutId(new CompoundTag()).getCompound("Navigation").getCompound("Home");
+                scene.check("Новый дом в Easy NPC",plan.room().equals(new BlockPos(tag.getInt("X"),tag.getInt("Y"),tag.getInt("Z"))));
+            }
+            if (hired) {
+                var other=HomeResidence.occupant(town,oldBed);
+                scene.check("Освободившаяся койка и новый рабочий сундук",other!=null && !other.equals(npc)
+                        && EasyNpcBridge.find(other,c.level()).ok() && town.residence(other).work()==next.asLong()
+                        && town.residence(other).profession().equals("builder") && ledger.account(other).advancePending()
+                        && ledger.account(other).paidTotal()==64 && HomeResidence.freeBeds(context).isEmpty()
+                        && chest(c,next).isEmpty());
+            }
+        }
+
+        void run(Scene scene) {
+            staff(scene,"Назначить казну",()->till,false,true);
+            confirm(scene,"treasury");
+            backToMap(scene);
+            staff(scene,"Внести койку",()->oldBed,false,true);
+            confirm(scene,"bed");
+            backToMap(scene);
+            staff(scene,"Первый наём",()->work,true,true);
+            hire(scene);
+            scene.server("Проверить первый аванс",c->{
+                ordinary(c);
+                var town=SettlementRoster.get(c.level()).town(book.asLong());
+                npc=HomeResidence.occupant(town,oldBed);
+                job=town.resident(npc).vacancy();
+                contract=town.residence(npc).contract();
+                paid=SettlementPayroll.get(c.level()).account(npc);
+                scene.check("Ставка первого работника",paid.advancePending() && paid.paidTotal()==64);
+            });
+            backToMap(scene);
+            scene.client("Угол дома",()->mark(plan.corner(),0));
+            reply(scene,"Открыть проект",()->press("home.open"),"HOME_REVIEW",true);
+            confirm(scene,"book");
+            scene.client("Смета",()->{
+                booking=page().getUUID("Booking");
+                scene.check("Местные материалы и оплаченный строитель",page().getUUID("Builder").equals(npc)
+                        && page().getLong("Work")==work.asLong() && page().getInt("Local")==106
+                        && page().getInt("Missing")==0 && page().getInt("Shipment")==0);
+            }).ticks(5).shot("estimate");
+            confirm(scene,"sign");
+            scene.check("Заказ подписан",()->npc.equals(page().getUUID("Current")) && !page().getBoolean("Complete"));
+            // The door is the last paid step. Its client block update only triggers the independent server checks.
+            scene.until("Дождаться открытой двери",16000,()->{
+                var state=mc().level.getBlockState(plan.door());
+                return state.getBlock() instanceof DoorBlock && state.getValue(DoorBlock.OPEN);
+            });
+            scene.server("Приёмка 106 установок без подмены прогресса",c->{
+                var land=Territory.get(c.level());
+                var box=chest(c,work);
+                receipt=box.getPersistentData().getCompound("FrontierHomeBuild").copy();
+                for (int i=1;i<box.getContainerSize();i++) if (!box.getItem(i).isEmpty()) throw new AssertionError("leftover "+i);
+                scene.check("Сданный дом, акт и износ молота",land.parcel(booking).state()==Territory.State.ACTIVE
+                        && plan.equals(land.home(booking)) && plan.complete(c.level()) && HomeBuild.progress(c.level(),booking)==106
+                        && receipt.getBoolean("Complete") && receipt.getUUID("Worker").equals(npc)
+                        && receipt.getUUID("Order").equals(booking) && receipt.getInt("Done")==106
+                        && box.getItem(0).is(SupplyTest.item("tfc:metal/hammer/copper").getItem())
+                        && box.getItem(0).getDamageValue()==106);
+                accounts(scene,c,false,false);
+            });
+            reply(scene,"Обновить после сдачи",()->press("land.refresh"),"HOME_REVIEW",true);
+            scene.check("Один кандидат на переезд",()->page().getBoolean("Complete") && page().getInt("Choices")==1
+                    && page().getUUID("Candidate").equals(npc) && button("home.move")!=null && button("home.pause")==null)
+                    .ticks(5).shot("ready");
+            scene.client("Подтверждение переезда",()->press("home.move"));
+            scene.server("Закрыть дверь после выбора",c->door(c,plan.door(),false));
+            reply(scene,"Отказ при закрытой двери",()->press("land.confirm"),"HOME_MOVE",false);
+            scene.check("Старая подпись снята",()->page().getString("Error").contains("двер")
+                    && button("home.move")==null && button("land.confirm")==null && button("home.longer")==null)
+                    .ticks(5).shot("blocked");
+            scene.server("Отказ сохранил прежнюю койку",c->accounts(scene,c,false,false));
+            reply(scene,"Осмотреть дом с закрытой дверью",()->press("land.refresh"),"HOME_REVIEW",true);
+            scene.check("Заселение недоступно до открытия",()->page().getBoolean("Complete") && page().getLong("Signature")==0
+                    && page().getString("Status").contains("двер") && !page().getString("Next").equals("MOVE")
+                    && button("home.move")==null);
+            scene.server("Снова открыть вход",c->door(c,plan.door(),true));
+            reply(scene,"Обновить после открытия",()->press("land.refresh"),"HOME_REVIEW",true);
+            confirm(scene,"move");
+            scene.check("Переезд и свободная койка",()->npc.equals(page().getUUID("Occupant"))
+                    && page().getLong("JobSite")==work.asLong() && button("home.next_worker")!=null
+                    && java.util.Arrays.equals(page().getLongArray("FreeBeds"),new long[]{oldBed.asLong()}))
+                    .ticks(5).shot("moved");
+            scene.server("Новая прописка",c->accounts(scene,c,true,false));
+            reply(scene,"Следующий наём",()->press("home.next_worker"),"READ",true);
+            scene.check("Карта центрирована на Б",()->mc().screen instanceof LandBookScreen
+                    && page().getLong("Center")==oldBed.asLong() && button("home.open")!=null).ticks(5).shot("map");
+            // Do not touch B again. Both the failed review and the new vacancy use the bed selected by next_worker.
+            staff(scene,"Не хватает резерва",()->next,false,false);
+            scene.check("Без денег вакансия не открывается",()->page().getString("Error").contains("128")
+                    && button("home.open_job")==null).ticks(5).shot("shortage");
+            scene.server("Проверить отказ и добавить в казну 64 spur",c->{
+                accounts(scene,c,true,false);
+                chest(c,till).setItem(2,SupplyTest.item(SupplyTest.SPUR).copyWithCount(64));
+            });
+            reply(scene,"Повторить с теми же А и Б",()->press("land.refresh"),"HOME_REVIEW",true);
+            scene.check("Вторая вакансия доступна",()->button("home.open_job")!=null).ticks(5).shot("vacancy");
+            hire(scene);
+            scene.ticks(5).shot("hired");
+            scene.server("Сверить обоих работников и казну",c->accounts(scene,c,true,true));
+            scene.server("Восстановить профиль локального хоста",c->{
+                c.server().setSingleplayerProfile(host);
+                c.server().getPlayerList().sendPlayerPermissionLevel(c.player());
+            });
+        }
+    }
+
     private static void start(String name) {
         var scene=new Scene(name).area(21,19).gui(true);
+        var move=MOVE.equals(name)?new Move():null;
+        if (move!=null && Scene.inWorld()) throw new IllegalStateException("fresh scene required");
         scene.server("Пост I и ровный участок у рынка",c->{
             book=c.at(0,12,0);
             corner=book.offset(4,-1,5);
@@ -318,6 +519,7 @@ public final class HomeBookScene {
             c.player().teleportTo(c.level(),book.getX()+.5,book.getY(),book.getZ()-4.5,0,10);
             Wave3Post.seed(c.level(),c.player(),book);
             c.player().setGameMode(GameType.SURVIVAL);
+            if (move!=null) move.prepare(c);
         });
         scene.ticks(20).server("Открыть книгу поселения",c->c.level().getBlockState(book).useWithoutItem(c.level(),c.player(),
                 new BlockHitResult(Vec3.atCenterOf(book),Direction.UP,book,false)));
@@ -332,6 +534,11 @@ public final class HomeBookScene {
                     && s.mouseClicked((s.width-312)/2+8+14*7+3,(s.height-230)/2+29+15*7+3,0)
                     && button("home.open")!=null);
         });
+        if (move!=null) {
+            move.run(scene);
+            scene.start();
+            return;
+        }
         if (CREW.equals(name)) {
             new Crew().run(scene);
             scene.start();
