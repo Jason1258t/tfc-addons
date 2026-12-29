@@ -23,6 +23,7 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     private final BlockPos center,pos;
     private final CompoundTag field;
     private int x,y,cycles=1,ticks,page;
+    private final LandBook.Request stop;
     private LandBook.Request preview,waiting;
     private CompoundTag seen,review;
     private Component problem;
@@ -35,12 +36,17 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     }
 
     FieldPlantingScreen(LandBookScreen parent,BlockPos center,CompoundTag field) {
-        super(field.getCompound("FieldCare").getInt("Layout")>=33?tr("drill_title"):tr("plant_title"));
+        this(parent,center,field,null);
+    }
+
+    FieldPlantingScreen(LandBookScreen parent,BlockPos center,CompoundTag field,LandBook.Request stop) {
+        super(stop!=null?tr("harvest_stop"):field.getCompound("FieldCare").getInt("Layout")>=33?tr("drill_title"):tr("plant_title"));
+        this.stop=stop;
         this.parent=parent;
         this.center=center;
         this.field=seen=field;
         var care=field.getCompound("FieldCare");
-        pos=BlockPos.of(care.getLong("Pos"));
+        pos=stop!=null?stop.first():BlockPos.of(care.getLong("Pos"));
         drill=care.getInt("Layout")>=33;
         grainField=care.getBoolean("GrainField");
         surplus=!care.contains("Surplus") || care.getBoolean("Surplus");
@@ -83,6 +89,10 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
             if (++ticks<100) return;
             problem=tr("timeout");
         } else if (result.contains("Error")) problem=Component.literal(result.getString("Error"));
+        else if (stop!=null) {
+            if (LandBook.harvestStopped(stop,result)) assigned=true;
+            else problem=tr("field_changed");
+        }
         else if (drill) {
             if (!LandBook.drillResult(preview,result,signing)
                     || signing && (review==null || result.getLong("Work")!=review.getLong("Work")
@@ -109,6 +119,8 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     private Component body() {
         if (waiting!=null) return tr("waiting");
         if (problem!=null) return problem;
+        if (stop!=null) return assigned?tr("harvest_stopped"):Component.empty().append(tr("harvest_stop_hint"))
+                .append("\n").append(field.getCompound("FieldCare").getString("Planting"));
         if (drill && assigned) return review.getBoolean("Harvest")?tr("drill_harvesting"):tr("drill_started");
         if (assigned) return tr("plant_done",review.getInt("Fields"),review.getInt("Beds"),cycles);
         if (review!=null) return Component.literal(review.getString("Estimate"));
@@ -139,8 +151,10 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
             button(216,175,86,tr("device_next"),()->{page++;buttons();},(page+1)*LINES<lines.size());
         }
         if (waiting!=null) return;
-        if (assigned) {
+        if (assigned || stop!=null && problem!=null) {
             button(10,202,292,tr("care_field"),this::onClose,true);
+        } else if (stop!=null) {
+            button(10,202,292,tr("confirm"),()->send(stop),true);
         } else if (review!=null || problem!=null) {
             boolean cabbage=drill && review!=null && review.getBoolean("Harvest") && review.getString("Crop").equals("cabbage");
             button(10,202,cabbage?70:95,tr("advance_edit"),()->{review=null;problem=null;page=0;buttons();},true);
@@ -183,7 +197,10 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         super.render(g,mx,my,dt);
         g.drawCenteredString(font,title,x+156,y+11,0xffffe8ba);
         g.drawString(font,tr("field_point",pos.toShortString()),x+12,y+34,INK,false);
-        if (review!=null) {
+        if (stop!=null) {
+            var delivered=tr("harvest_deliveries",field.getCompound("FieldCare").getInt("Harvests"));
+            g.drawString(font,delivered,x+12,y+55,INK,false);
+        } else if (review!=null) {
             var work=BlockPos.of(review.getLong("Work"));
             g.drawString(font,tr("care_worker",work.toShortString()),x+12,y+55,INK,false);
         } else {

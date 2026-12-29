@@ -231,7 +231,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 || CARE_ASSIGN.name().equals(result.getString("Action")) || PLANT_QUOTE.name().equals(result.getString("Action"))
                 || DRILL_QUOTE.name().equals(result.getString("Action")) || DRILL_ASSIGN.name().equals(result.getString("Action"))
                 || BUILD_RETURN.name().equals(result.getString("Action")) || BUILD_QUOTE.name().equals(result.getString("Action")) || BUILD_ASSIGN.name().equals(result.getString("Action"))
-                || PLANT_ASSIGN.name().equals(result.getString("Action")))) {seen=result;return;}
+                || HARVEST_STOP.name().equals(result.getString("Action")) || PLANT_ASSIGN.name().equals(result.getString("Action")))) {seen=result;return;}
         seen=result;
         if (result!=null && (CONNECT_NETWORK.name().equals(result.getString("Action"))
                 || DISCONNECT_NETWORK.name().equals(result.getString("Action"))
@@ -450,7 +450,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                             confirm=null;
                             minecraft.setScreen(new FieldForecastScreen(this,center,selection));
                         });
-                        if (care.hasUUID("CareOrder")) btn(164,153,139,care.getInt("Layout")>=33?tr("drill_title"):tr("plant_title"),()->{
+                        var stop=LandBook.stopHarvest(menu.containerId,center,selection);
+                        if (stop!=null && care.getLong("Pos")==a.asLong()) btn(164,153,139,tr("harvest_stop"),()->{
+                            if (selection!=menu.landPage()) return;
+                            confirm=null;
+                            minecraft.setScreen(new FieldPlantingScreen(this,center,selection,stop));
+                        });
+                        else if (care.hasUUID("CareOrder")) btn(164,153,139,care.getInt("Layout")>=33?tr("drill_title"):tr("plant_title"),()->{
                             if (selection!=menu.landPage()) return;
                             confirm=null;
                             minecraft.setScreen(new FieldPlantingScreen(this,center,selection));

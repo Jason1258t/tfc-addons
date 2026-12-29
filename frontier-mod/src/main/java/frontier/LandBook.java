@@ -121,7 +121,7 @@ public final class LandBook {
     static int harvests(int choice) { return choice & ~(GRAIN_FIRST|SURPLUS); }
     static boolean grainFirst(int choice) { return (choice & GRAIN_FIRST)!=0; }
 
-    /** Stop only the seasonal job on the inspected column. The map may be one level above or below the soil. */
+    /** Stop only the repeating harvest on the inspected column. The map may be one level above or below the soil. */
     public static Request stopHarvest(int menu,BlockPos center,CompoundTag inspect) {
         var card=inspect.getCompound("FieldCare");
         if (!Action.INSPECT.name().equals(inspect.getString("Action")) || !inspect.getBoolean("Success")
@@ -130,7 +130,7 @@ public final class LandBook {
                 || !card.contains("Pos",Tag.TAG_LONG) || !card.hasUUID("CareOrder")
                 || !card.hasUUID("HarvestOrder") || NONE.equals(card.getUUID("HarvestOrder"))
                 || !card.contains("HarvestSoil",Tag.TAG_LONG) || !card.getBoolean("CanStop")
-                || card.getLong("SeasonEnd")<=0 || !card.contains("Finish",Tag.TAG_STRING) || !card.getString("Finish").isEmpty()
+                || card.getLong("HarvestDue")<=0 || !card.contains("Finish",Tag.TAG_STRING) || !card.getString("Finish").isEmpty()
                 || !card.contains("HarvestSignature",Tag.TAG_LONG) || card.getLong("HarvestSignature")==0) return null;
         var pos=BlockPos.of(card.getLong("Pos"));
         var soil=BlockPos.of(card.getLong("HarvestSoil"));
