@@ -6,6 +6,7 @@ import frontier.FactoriaCoreMenu;
 import frontier.HomeBuild;
 import frontier.HomePlan;
 import frontier.HomeResidence;
+import frontier.LandSurvey;
 import frontier.SettlementResidency;
 import frontier.MunicipalAdvance;
 import frontier.SettlementPayroll;
@@ -326,6 +327,7 @@ public final class HomeBookScene {
         private SettlementResidency.Contract contract;
         private SettlementPayroll.Account paid;
         private CompoundTag receipt;
+        private boolean signed;
 
         private static void ordinary(Scene.Ctx c) {
             var profile=c.player().getGameProfile();
@@ -351,6 +353,19 @@ public final class HomeBookScene {
             work=setup.first();
             next=setup.second();
             plan=setup.plan();
+        }
+
+        // FOUND surveys every existing chest as prior property. Furnish only the newly approved land.
+        void furnish(Scene.Ctx c) {
+            ordinary(c);
+            var core=(frontier.FactoriaCoreBlockEntity)c.level().getBlockEntity(book);
+            var town=SettlementRoster.get(c.level()).town(book.asLong());
+            var land=Territory.get(c.level());
+            var survey=LandSurvey.get(c.level());
+            for (var p:java.util.List.of(till,work,next,oldBed,oldBed.west())) {
+                if (town==null || !land.inside(town.id(),p) || land.at(p)!=null || survey.at(p)!=null
+                        || !c.level().isEmptyBlock(p)) throw new AssertionError("not free after founding "+p);
+            }
             for (var p:java.util.List.of(till,work,next)) c.set(p,Blocks.CHEST.defaultBlockState());
             for (int i=0;i<2;i++) chest(c,till).setItem(i,SupplyTest.item(SupplyTest.SPUR).copyWithCount(64));
             var state=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
@@ -445,9 +460,15 @@ public final class HomeBookScene {
                         && page().getInt("Missing")==0 && page().getInt("Shipment")==0);
             }).ticks(5).shot("estimate");
             confirm(scene,"sign");
-            scene.check("Заказ подписан",()->npc.equals(page().getUUID("Current")) && !page().getBoolean("Complete"));
+            scene.client("Заказ подписан",()->{
+                signed=page().hasUUID("Current") && page().getUUID("Current").equals(npc)
+                        && page().hasUUID("Booking") && page().getUUID("Booking").equals(booking)
+                        && !page().getBoolean("Complete");
+                scene.check("Исполнитель и номер подписанного заказа",signed);
+            });
             // The door is the last paid step. Its client block update only triggers the independent server checks.
             scene.until("Дождаться открытой двери",16000,()->{
+                if (!signed) throw new AssertionError("cannot wait for door without signed order");
                 var state=mc().level.getBlockState(plan.door());
                 return state.getBlock() instanceof DoorBlock && state.getValue(DoorBlock.OPEN);
             });
@@ -532,6 +553,7 @@ public final class HomeBookScene {
         reply(scene,"Земли",()->press("land.open"),"READ",true);
         reply(scene,"Граница",()->press("land.preview"),"PREVIEW",true);
         reply(scene,"Утвердить границу",()->{press("land.found");press("land.confirm");},"FOUND",true);
+        if (move!=null) scene.server("Обставить свободную землю после утверждения границы",move::furnish);
         scene.client("Точка А на карте",()->{
             press("land.tab3");
             var s=mc().screen;
