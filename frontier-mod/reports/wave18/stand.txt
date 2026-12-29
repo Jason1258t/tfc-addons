@@ -181,11 +181,17 @@ frontier-f46-20261229-101429-585f6830 914a46b746001fd184b79bcf34a229218d2b3f52 a
     FRONTIER F46 START day_cabbage
     FRONTIER F46 PASS day_cabbage beds=9 doses=12 used=300 valve=0.010002064829071363 rain=0.010094445819656054 aqueduct=0.010244690192242464 dates=24004 player=28805 steps=16 pipe=2 edgeCost=0 trialTicks=410 month=30 ticks=659
 
-frontier-k18-water-20261229-101807-2ef5be4a 58648c592f0a8c4d83baa81cf0d1621b930eb8ac addon_stand=pending
+frontier-k18-water-20261229-101807-2ef5be4a 58648c592f0a8c4d83baa81cf0d1621b930eb8ac addon_stand=accepted
   main 2e1173a4fb07892f421b9af52984b889f609098da374031b0ced1ac0373d74dd
   devtest ddd01929c5b6e5e09c3e6afa9e4a6985d6307f08a1c077e5466462dfa0d5aca9
-  20261229-101813-b277 water from new no local result
-  20261229-101818-d0ee supplied from 20261229-101813-b277 no local result
+  20261229-101813-b277 water from new passed jars=verified 20261117-180033-6dff
+    rcon aa313257463bbb1080b46d3d9f3c5f41835d308b1fbafd28aad0b68ae852c8e3
+    FRONTIER K15 water
+    FRONTIER K15 WATER mode=water tick=239 missing=refused salt=refused short=refused changed=refused A=LOAD B=COOK bucketA=1000 bucketB=400 logs=1,1
+  20261229-101818-d0ee supplied from 20261229-101813-b277 passed jars=verified 20261117-180033-6dff
+    rcon 5606a3db961b6da47aed73f8817c756e33480d9c280834bb1f80d3bc02d56713
+    FRONTIER K15 water-resume
+    FRONTIER K15 SUPPLIED mode=water-resume tick=1929 restored=2 waterA=1000 waterB=600 returnedA=0 returnedB=400 logs=1,1 till=6,6 bowls=1,1
 
 frontier-mixed18-20261229-102623-87421113 fc1f27f420da31b29e31573269600e2e50b5ef17 addon_stand=pending
   main b96e37542ce5948a7b14afdd73d6f85b9e5c06f89179772bea5a3af5a6bbd68d
@@ -309,3 +315,23 @@ frontier-f46-base-20261229-115558-075c790f ab3ac401ab7de181ad3956040a5a2bc8a777d
   main 6c1d450e591805cab2b09524b34a2f8a7bfae93d25a6ee3b9ed952e029ae67f7
   devtest c085eba229bd81137d9ee1df7decbcd378029697330f9d0c8dee837b16f994ab
   20261229-115603-51c2 baseline from new no local result
+
+frontier-tomato18-20261229-120356-120de790 b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=pending
+  main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
+  devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
+  20261229-120401-a66e book from new no local result
+
+frontier-pumpkin18-20261229-120402-82a4680a b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=pending
+  main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
+  devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
+  20261229-120407-4c0f book from new no local result
+
+frontier-t17-20261229-120408-4694af11 b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=pending
+  main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
+  devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
+  20261229-120413-8e31 forecast from new no local result
+
+frontier-t18-care-20261229-120414-a3d4b6af b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=pending
+  main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
+  devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
+  20261229-120419-7f47 client from new no local result
