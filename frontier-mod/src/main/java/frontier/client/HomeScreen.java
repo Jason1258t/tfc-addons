@@ -121,17 +121,35 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         select(site,draft.facing(),draft.wood(),0);
     }
 
-    private boolean restoring() {
-        return Action.RESTORE.name().equals(page.getString("Next"));
+    private boolean writingOff() {
+        return Action.WRITE_OFF.name().equals(page.getString("Next"));
     }
 
-    private Component restoreHint() {
-        return tr("restore_help",BlockPos.of(page.getLong("Work")).toShortString());
+    private boolean recovering() {
+        return writingOff() || Action.RESTORE.name().equals(page.getString("Next"));
+    }
+
+    // Only the disputed shipment is lost. The bill also includes stock and future trips.
+    private Component shipment() {
+        int count=page.getInt("ShipmentCount");
+        var item=ResourceLocation.tryParse(page.getString("ShipmentItem"));
+        String phase=page.getString("ShipmentPhase");
+        if (count<=0 || item==null || !BuiltInRegistries.ITEM.containsKey(item) || !page.hasUUID("ShipmentId")
+                || !("CARRYING".equals(phase) || "RETURNING".equals(phase))) return null;
+        return tr("write_off_batch",count,BuiltInRegistries.ITEM.get(item).getDescription());
+    }
+
+    private Component recoveryHint() {
+        var address=BlockPos.of(page.getLong("Work")).toShortString();
+        if (!writingOff()) return tr("restore_help",address);
+        var batch=shipment();
+        if (batch==null) return tr("write_off_stale");
+        return batch.copy().append("\n").append(tr("write_off_help",page.getUUID("ShipmentId").toString().substring(0,8),address));
     }
 
     private boolean builders() {
         return draft.view()!=View.STAFF && page.hasUUID("Booking") && !page.getBoolean("Complete")
-                && (page.getInt("Builders")>0 || restoring());
+                && (page.getInt("Builders")>0 || recovering());
     }
 
     private String workerLabel(String field,boolean detail) {
@@ -159,8 +177,10 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         clearWidgets();
         if (waiting!=null) return;
         if (confirm!=null) {
-            button(8,204,120,tr("undo"),()->{confirm=null;buttons();});
-            button(134,204,170,Component.translatable("frontier.land.confirm"),()->{
+            // A double-click on the write-off button must never sign the loss.
+            boolean loss=confirm==Action.WRITE_OFF;
+            button(loss?134:8,204,loss?170:120,tr("undo"),()->{confirm=null;buttons();});
+            button(loss?8:134,204,loss?120:170,Component.translatable("frontier.land.confirm"),()->{
                 if (seen!=getMenu().landPage()) send(draft);
                 else send(draft.with(confirm,page.getLong("Signature")));
             });
@@ -196,10 +216,11 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             }).setTooltip(Tooltip.create(tr("new_bed")));
         }
         if (!page.getBoolean("Success")) return;
-        if (restoring()) {
+        if (recovering()) {
             if (builders() && draft.index()==0 && page.getInt("BuilderIndex")==0 && page.hasUUID("Current")
-                    && page.contains("Work") && page.getLong("Signature")!=0)
-                action(Action.RESTORE,167,137).setTooltip(Tooltip.create(restoreHint()));
+                    && page.contains("Work",Tag.TAG_LONG) && page.getLong("Signature")!=0
+                    && (!writingOff() || shipment()!=null))
+                action(writingOff()?Action.WRITE_OFF:Action.RESTORE,167,137).setTooltip(Tooltip.create(recoveryHint()));
             return;
         }
         if (page.hasUUID("Occupant") && free.length>0)
@@ -270,17 +291,22 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         var current=active?tr(paused?"builder_paused":"builder_current",workerLabel("Current",false)):
                 tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString());
         var store=page.contains("Work")?tr("store",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools");
-        line(g,choice,8,128,143,active && page.contains("Durability") && page.getInt("Durability")==0?RED:GREEN,mx,my);
-        line(g,current,157,129,145,paused?RED:INK,mx,my);
+        if (writingOff()) {
+            var batch=shipment();
+            line(g,batch==null?tr("write_off_stale"):batch,8,128,295,RED,mx,my);
+        } else {
+            line(g,choice,8,128,143,active && page.contains("Durability") && page.getInt("Durability")==0?RED:GREEN,mx,my);
+            line(g,current,157,129,145,paused?RED:INK,mx,my);
+        }
         // The replacement must go at the original store, even if a different builder took over.
-        if (restoring()) line(g,tr("restore_at",BlockPos.of(page.getLong("Work")).toShortString()),8,145,295,INK,mx,my);
+        if (recovering()) line(g,tr("restore_at",BlockPos.of(page.getLong("Work")).toShortString()),8,145,295,INK,mx,my);
         else {
             line(g,store,157,144,145,INK,mx,my);
             if (confirm!=null && page.contains("BuilderWork"))
                 line(g,tr("workplace",BlockPos.of(page.getLong("BuilderWork")).toShortString()),8,145,143,INK,mx,my);
         }
-        if (mx>=x+8 && mx<x+303 && my>=y+125 && my<y+159 && (restoring() || my<y+142 || mx>=x+156 || confirm!=null))
-            hover=restoring()?restoreHint():builderHint();
+        if (mx>=x+8 && mx<x+303 && my>=y+125 && my<y+159 && (recovering() || my<y+142 || mx>=x+156 || confirm!=null))
+            hover=recovering()?recoveryHint():builderHint();
         if (mx>=x+8 && mx<x+151 && my>=y+58 && my<y+123)
             hover=tr("road_size",road).copy().append("\n").append(tr("end",BlockPos.of(page.getLong("End")).toShortString()))
                     .append("\n").append(tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString()));
