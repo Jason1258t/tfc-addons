@@ -100,6 +100,8 @@
   "frontier.land.keeper_register": "Зарегистрируйте в поселении свободную кровать и обновите список.",
   "frontier.land.keeper_arrival": "Кандидат придёт сам, пока рядом с постом есть игрок. Нужны работающий рынок и деньги в казне. Обновите список.",
   "frontier.land.cheese_open": "Сыроварня",
+  "frontier.land.wheel_review": "Проверить формовку гауды",
+  "frontier.land.wheel_ready": "Солёная вода. На головку нужны 3 из 4 свежих сгустков последней партии и 750 мБ.",
   "frontier.land.cheese_review": "Проверить закладку",
   "frontier.land.cheese_barrel": "Бочка %s из %s",
   "frontier.land.cheese_point": "Дубовая бочка · %s",

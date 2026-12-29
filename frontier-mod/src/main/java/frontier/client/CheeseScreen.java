@@ -136,7 +136,7 @@ final class CheeseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         if (problem!=null || row==null) return;
         if (index>0) button(12,68,74,tr("device_previous"),()->{index--;buttons();});
         if (index+1<list.barrels().size()) button(226,68,74,tr("device_next"),()->{index++;buttons();});
-        if (row.ready()) button(12,200,288,tr("cheese_review"),this::review);
+        if (row.ready()) button(12,200,288,tr(row.wheel()?"wheel_review":"cheese_review"),this::review);
     }
 
     private void wrap(GuiGraphics g,Component text,int top,int lines,int color,int mx,int my) {
@@ -174,7 +174,7 @@ final class CheeseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
             var label=tr("cheese_barrel",index+1,list.barrels().size());
             g.drawString(font,label,x+156-font.width(label)/2,y+73,INK,false);
             wrap(g,tr("cheese_point",row.pos().toShortString()),92,1,INK,mx,my);
-            wrap(g,row.ready()?tr("cheese_ready"):Component.literal(row.reason()),106,4,row.ready()?GREEN:RED,mx,my);
+            wrap(g,row.ready()?tr(row.wheel()?"wheel_ready":"cheese_ready"):Component.literal(row.reason()),106,4,row.ready()?GREEN:RED,mx,my);
             if (!status.isBlank()) wrap(g,Component.literal(status),152,4,INK,mx,my);
             else wrap(g,tr("cheese_hint"),152,4,INK,mx,my);
         }

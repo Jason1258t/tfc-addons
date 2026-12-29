@@ -100,6 +100,8 @@
   "frontier.land.keeper_register": "Register a free bed in the settlement, then refresh the list.",
   "frontier.land.keeper_arrival": "An applicant can arrive while a player is near the post. Keep the market open and the treasury funded. Refresh to check.",
   "frontier.land.cheese_open": "Cheesemaking",
+  "frontier.land.wheel_review": "Review Gouda wheel",
+  "frontier.land.wheel_ready": "Salt water. A wheel uses 3 of 4 fresh curds from the last batch and 750 mB.",
   "frontier.land.cheese_review": "Review batch",
   "frontier.land.cheese_barrel": "Barrel %s of %s",
   "frontier.land.cheese_point": "Oak barrel · %s",

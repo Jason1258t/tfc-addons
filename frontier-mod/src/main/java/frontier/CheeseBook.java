@@ -31,6 +31,45 @@ final class CheeseBook {
         }
     }
 
+    record WheelOffer(long nonce,long expires,CheeseJob.WheelPlan plan,WeakReference<Entity> worker,
+                      WeakReference<BlockEntity> chest,WeakReference<BlockEntity> first,WeakReference<BlockEntity> second,
+                      ItemStack stock) {
+        boolean matches(long now,Request q,CheeseJob.WheelPlan current,CheeseJob.Access a,BlockEntity vat,ItemStack curds) {
+            return nonce!=0 && q.revision()==nonce && now<expires && plan.equals(current)
+                    && worker.get()==a.npc() && chest.get()==a.source() && first.get()==a.barrel() && second.get()==vat
+                    && ItemStack.matches(stock,curds);
+        }
+    }
+
+    private static void wheel(Context c,Request q,CompoundTag out,FactoriaCoreMenu menu,WheelOffer offer) {
+        var p=CheeseJob.quoteWheel(c,q.id(),q.last());
+        var a=CheeseJob.access(c,p.origin());
+        var vat=c.level().getBlockEntity(q.last());
+        var stock=KitchenReadiness.detached(c.level(),a.source().getItem(2));
+        long now=c.level().getGameTime();
+        out.putLong("Receiver",q.last().asLong());
+        out.putLong("FirstBarrel",p.origin().receiver().asLong());
+        out.putInt("Count",3);
+        out.putInt("SaltWater",p.batch().saltWater());
+        out.putUUID("CurdOrder",p.batch().order());
+        if (q.action()==CHEESE_ASSIGN) {
+            require(offer!=null && offer.matches(now,q,p,a,vat,stock),CHANGED);
+            var batch=CheeseJob.assignWheel(c,p);
+            out.putUUID("Order",batch.id);
+            out.putString("Status",batch.status(c));
+        } else {
+            long nonce;
+            do nonce=UUID.randomUUID().getLeastSignificantBits(); while (nonce==0);
+            menu.wheelOffer=new WheelOffer(nonce,now+1200,p,new WeakReference<>(a.npc()),
+                    new WeakReference<>(a.source()),new WeakReference<>(a.barrel()),new WeakReference<>(vat),stock);
+            out.putLong("Signature",nonce);
+            out.putString("Estimate","Формовка гауды. Взять 3 из 4 сгустков в третьей ячейке. Во второй бочке из "
+                    +p.batch().saltWater()+" мБ солёной воды израсходовать 750 мБ. Остаток "
+                    +(p.batch().saltWater()-750)+" мБ. Выдержать 16 000 тиков TFC, свежую головку отнести в четвёртую ячейку. "
+                    +"Сыворотка останется в первой бочке.");
+        }
+    }
+
     private static void list(Context c,BlockPos work,UUID worker,CompoundTag out) {
         var l=c.level();
         var core=c.core().getBlockPos();
@@ -63,6 +102,19 @@ final class CheeseBook {
                     !CheeseBarrel.ready(l,pos,chest.getItem(0))?"Нужен сычуг × "+count+" в первой ячейке. Проверьте рецепт":
                     !CheeseJob.cloth(chest.getItem(1),2*count)?"Нужна сырная ткань × "+2*count+" во второй ячейке":
                     !chest.getItem(2).isEmpty()?"Освободите третью ячейку для сгустков":"";
+            int water=CheeseWheelBatch.saltWater(l,pos);
+            if (water>0) {
+                count=3;
+                row.putInt("SaltWater",water);
+                try {
+                    var p=CheeseJob.quoteWheel(c,worker,pos);
+                    row.putUUID("CurdOrder",p.batch().order());
+                    row.putLong("FirstBarrel",p.origin().receiver().asLong());
+                    issue="";
+                } catch (IllegalArgumentException | IllegalStateException unavailable) {
+                    issue=String.valueOf(unavailable.getMessage());
+                }
+            }
             row.putString("Reason",issue);
             row.putInt("Count",count);
             rows.add(row);
@@ -75,9 +127,11 @@ final class CheeseBook {
         require(c.actor().containerMenu instanceof FactoriaCoreMenu,"Откройте книгу поселения");
         var menu=(FactoriaCoreMenu)c.actor().containerMenu;
         var offer=menu.cheeseOffer;
+        var wheel=menu.wheelOffer;
         menu.cheeseOffer=null;
+        menu.wheelOffer=null;
         require(q.menu()==menu.containerId && menu.corePos().equals(q.center()) && menu.stillValid(c.actor())
-                && q.center().equals(c.core().getBlockPos()) && q.choice()==0 && SettlementService.hiringOpen(c.core()),CHANGED);
+                && q.center().equals(c.core().getBlockPos()) && (q.choice()==0 || q.choice()==1 && q.action()!=CHEESE_LIST) && SettlementService.hiringOpen(c.core()),CHANGED);
         var job=c.town().vacancies().stream().filter(v->v.work()==q.first().asLong() && v.role().equals("cheesemaker"))
                 .findFirst().orElseThrow(()->new IllegalArgumentException("Выберите рабочий сундук сыровара"));
         var r=c.roster().inhabitant(c.town(),job.id());
@@ -91,7 +145,11 @@ final class CheeseBook {
             return;
         }
         require(q.id().equals(r.npc()) && (q.action()==CHEESE_QUOTE && q.revision()==0
-                || q.action()==CHEESE_ASSIGN && offer!=null),CHANGED);
+                || q.action()==CHEESE_ASSIGN && (q.choice()==1?wheel!=null:offer!=null)),CHANGED);
+        if (q.choice()==1) {
+            wheel(c,q,out,menu,wheel);
+            return;
+        }
         var p=CheeseJob.quote(c,r.npc(),q.last());
         var a=CheeseJob.access(c,p);
         long now=c.level().getGameTime();
