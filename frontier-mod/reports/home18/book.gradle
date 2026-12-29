@@ -4,8 +4,18 @@ allprojects {
         tasks.register('compileHomeBookChecks', JavaCompile) {
             dependsOn tasks.named('classes')
             source(project.file('reports/home18/HomeBookChecks.java'),project.file('reports/home18/HomeDiskChecks.java'))
+            source(fileTree("reports/home18") { include "Home*Disk.java" })
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
+        }
+        ['Relay','Freight'].each { scene ->
+            tasks.register("home${scene}Disk", JavaExec) {
+                dependsOn tasks.named('compileHomeBookChecks')
+                maxHeapSize = "384m"
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = "frontier.Home${scene}Disk"
+                if (project.hasProperty("homePhase")) args project.property("homePhase"), project.property("yardData")
+            }
         }
         tasks.register('homeDiskChecks', JavaExec) {
             dependsOn tasks.named('compileHomeBookChecks')
