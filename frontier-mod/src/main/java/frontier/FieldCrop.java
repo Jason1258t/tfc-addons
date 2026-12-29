@@ -13,11 +13,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
-/** Single-block crops verified in the snapshot. Order breaks ties at equal stock. No compile dependency on TFC. */
+/** Crops verified in the snapshot. Order breaks ties at equal stock. No compile dependency on TFC. */
 enum FieldCrop {
     CABBAGE("cabbage","капуста","капусты","капусту",true),
     CARROT("carrot","морковь","моркови","морковь",true),
-    BARLEY("barley","ячмень","ячменя","ячмень",false);
+    BARLEY("barley","ячмень","ячменя","ячмень",false),
+    TOMATO("tomato","томат","томата","томат",false),
+    PUMPKIN("pumpkin","тыква","тыквы","тыкву",false);
 
     final String id, label, genitive, accusative;
     // The farm counter currently prices cabbage and carrot produce only.
@@ -35,7 +37,31 @@ enum FieldCrop {
         return !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("tfc:" + path + "/" + id);
     }
     boolean seed(ItemStack stack) { return matches(stack, "seeds"); }
-    boolean food(ItemStack stack) { return matches(stack, "food"); }
+    boolean food(ItemStack stack) {
+        return this==PUMPKIN ? !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("tfc:pumpkin")
+                : matches(stack, "food");
+    }
+    boolean repeating() {return this==TOMATO || this==PUMPKIN;}
+    static boolean support(ItemStack stack) {
+        return stack.is(net.minecraft.world.item.Items.STICK) && stack.getComponentsPatch().isEmpty()
+                && stack.getCount()<=stack.getMaxStackSize();
+    }
+    static int supportSlot(Container chest) {
+        for (int i=2;i<chest.getContainerSize();i++) if (support(chest.getItem(i))) return i;
+        return -1;
+    }
+    static boolean tomatoTop(ServerLevel level,BlockPos plant) {
+        if (!level.hasChunkAt(plant)) return false;
+        var bottom=level.getBlockState(plant);
+        var upper=level.getBlockState(plant.above());
+        if (!bottom.is(TOMATO.block()) || !upper.is(bottom.getBlock())) return false;
+        var definition=bottom.getBlock().getStateDefinition();
+        var part=definition.getProperty("part");
+        var stick=definition.getProperty("stick");
+        return part!=null && stick!=null && "bottom".equalsIgnoreCase(bottom.getValue(part).toString())
+                && "top".equalsIgnoreCase(upper.getValue(part).toString())
+                && Boolean.TRUE.equals(bottom.getValue(stick)) && Boolean.TRUE.equals(upper.getValue(stick));
+    }
 
     record Weather(int hydration, float temperature) {}
     record Stage(int age, int max, float growth) {
@@ -113,6 +139,7 @@ enum FieldCrop {
     static FieldCrop choose(int... stock) {
         FieldCrop best=null;
         for (var crop:values()) {
+            if (crop.ordinal()>=stock.length) break;
             int amount=stock[crop.ordinal()];
             if (amount>=0 && (best==null || amount<stock[best.ordinal()])) best=crop;
         }
