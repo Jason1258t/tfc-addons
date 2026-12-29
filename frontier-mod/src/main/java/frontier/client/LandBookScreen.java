@@ -28,7 +28,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     private final FactoriaCoreMenu menu;
     private int x,y,tab,staff,use,facing;
     private CompoundTag view=new CompoundTag(), seen, selection=new CompoundTag(), quote;
-    private BlockPos center,a,b,nextBed;
+    private BlockPos center,a,b,nextBed,markedB;
     private record FieldOrigin(BlockPos center,BlockPos a,BlockPos b) {}
     private FieldOrigin fieldOrigin;
     private FieldLayoutMap layout;
@@ -47,6 +47,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         center=menu.corePos().below();
         seen=menu.landPage();
     }
+    // A survey can replace A/B with detected corners. Only the player's own right-click suggests a cellar floor.
+    BlockPos floorHint() {return markedB;}
     LandBookScreen penMap() {
         a=b=center=menu.corePos();
         return this;
@@ -135,7 +137,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 return true;
             }
             fieldOrigin=null;
-            if (key==1) {b=p;nextBed=null;} else a=p;
+            if (key==1) {markedB=b=p;nextBed=null;} else a=p;
             confirm=null;quote=null;message="";failed=false;
             if (!selection.hasUUID("Finding") || tab!=1) selection=new CompoundTag();
             buttons();return true;
