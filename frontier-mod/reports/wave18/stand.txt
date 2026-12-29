@@ -524,11 +524,14 @@ frontier-kitchen-harvest18-20261229-125519-866debfe 7728b94e97aad8761734ba8c309a
     FRONTIER HARVEST18 START
     FRONTIER HARVEST18 ASSERTFAIL ticks=4050 java.lang.AssertionError: account View[lot=aa320087-300d-4bf7-a64d-d4032e4ca947, stock=2 tfc:food/cabbage, free=2, reserved=0, period=1, closeAttempt=1, closeId=c94ef2f4-4921-3d60-8fd2-fe2e8e58f4b4, taxDue=0, revenue=12, expenses=0, refunds=0, balance=12, rateBps=1000, carryBps=0] ticks=4050
 
-frontier-curd18-20261229-130217-7431579f 24f2e71c658882afe6e780b8c2b4287026bfd748 addon_stand=pending
+frontier-curd18-20261229-130217-7431579f 24f2e71c658882afe6e780b8c2b4287026bfd748 addon_stand=rejected
   main 97ebcf82900a5c8238bfc637b9dcf9b89dfef8a5b580201bb040cbb9b0931679
   devtest 4804246704dfc6c9d784ffacd447818e2482366de30b944067ae999876d126b3
-  20261229-130223-8a2b cloth from new no local result
-  20261229-130229-043e return from 20261229-130223-8a2b no local result
+  20261229-130223-8a2b cloth from new failed jars=verified 20261117-180033-6dff
+    rcon 570c4f3d5b7010d7cf6db66316334c595d42ba1d13415ce66d6ab84ca634b745
+    FRONTIER CURD18 RUNNING start
+    FRONTIER CURD18 ASSERTFAIL java.lang.AssertionError: preview 1
+  20261229-130229-043e return from 20261229-130223-8a2b cancelled before launch, source failed
 
 frontier-cheese-worker18-20261229-130230-4e8f7332 24f2e71c658882afe6e780b8c2b4287026bfd748 addon_stand=pending
   main 97ebcf82900a5c8238bfc637b9dcf9b89dfef8a5b580201bb040cbb9b0931679
@@ -660,3 +663,8 @@ frontier-cheese18-20261229-161801-9d5a5e51 6a3108a8347718d0509faaa23641b16776f11
   devtest b5d48021546ea294e6a8e7c9c1d195a6dd9ea3228e5a26212534f6084db40ccb
   20261229-161809-b327 sealed from new no local result
   20261229-161817-e6b2 curds from 20261229-161809-b327 no local result
+
+frontier-milk-cart-book18-20261229-163608-85e16530 139a787443c3658d915db9b3e5e8c8d0aab54376 addon_stand=pending
+  main 374ccdf6aa63f492a33705b69c8f3a360735caa6e80c834aac91dc31eecf2bb0
+  devtest 5b38fde0da203e54ac4a5416f92c948af280e778fe0c7e8b869baa833a2cf9c7
+  20261229-163620-dc34 book from new no local result
