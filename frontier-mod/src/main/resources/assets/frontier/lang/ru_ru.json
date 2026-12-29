@@ -230,6 +230,8 @@
   "frontier.land.advance_confirm": "Подписать выдачу %s spur из казны этому работнику? В первую выплату ему останется выдать %s.",
   "frontier.land.advance_hint": "Аванс можно выдать один раз до первой зарплаты. Для ориентира, обед стоит %s spur.",
   "frontier.land.kitchen": "Кухня",
+  "frontier.land.kitchen_visit": "Принять поставку",
+  "frontier.land.kitchen_visit_hint": "Подойдите к обоим сундукам. Присядьте и нажмите ПКМ пустой рукой по кладовой. Сверьте накладную перед приёмкой.",
   "frontier.land.kitchen_title": "Кухни и обеды",
   "frontier.land.kitchen_empty": "Нет открытых прилавков",
   "frontier.land.kitchen_counter": "Прилавок %s из %s  ·  Суп %s spur",

@@ -24,7 +24,7 @@ public final class LandBook {
         ADVANCE_REVIEW, ADVANCE, KITCHENS, REMOVE_COUNTER, MARK_COUNTER, PERMIT_CANOPY, ACCEPT_CANOPY,
         CONNECT_BIN, DISCONNECT_BIN, DELIVERY_LIST, DELIVERY_SEND, DELIVERY_CANCEL,
         KEEPER_LIST, KEEPER_OPEN, KEEPER_HIRE, CONNECT_NETWORK, DISCONNECT_NETWORK, FIELD_FORECAST,
-        SET_IRRIGATION, CLEAR_IRRIGATION
+        SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT
     }
     private LandBook() {}
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */
