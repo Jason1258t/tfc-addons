@@ -32,6 +32,8 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
     DeliveryBook.Offer deliveryOffer;
     KeeperBook.Offer keeperOffer;
     DairyBook.Offer dairyOffer;
+    DairyPenBook.Offer penOffer;
+    final java.util.Map<java.util.UUID,DairyPenBook.Stop> penStops=new java.util.HashMap<>();
     StorageNetworks.Offer networkOffer;
     FieldCareBook.Offer careOffer;
     FieldBook.HarvestOffer harvestOffer;

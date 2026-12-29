@@ -45,7 +45,7 @@ final class DairyBook {
     private static String animalIssue(Context c,Entity cow) {
         String issue=DairyTfc.condition(cow);
         if (!issue.isEmpty()) return issue;
-        if (!DairyAccess.pen(c,cow)) return "Проверьте загон и доступ к корове";
+        if (DairyAccess.pen(c,cow)==null) return "Проверьте загон и доступ к корове";
         return "";
     }
 
@@ -92,10 +92,12 @@ final class DairyBook {
         var nearby=l.getEntities((Entity)null,new AABB(core).inflate(64),DairyTfc::cow);
         nearby.sort(Comparator.comparingDouble(e->e.blockPosition().distSqr(core)));
         for (var cow:nearby) {
-            if (!DairyAccess.visible(c,cow)) continue;
+            var pen=DairyAccess.pen(c,cow);
+            if (pen==null) continue;
             if (animals.size()==LIMIT) {out.putBoolean("Partial",true);break;}
             var row=new CompoundTag();
             row.putUUID("Id",cow.getUUID());
+            row.putUUID("Worker",pen.worker());
             row.putLong("Pos",cow.blockPosition().asLong());
             row.putString("Name",KeeperBook.name(cow,"Корова"));
             row.putString("Reason",animalIssue(c,cow));
@@ -119,7 +121,7 @@ final class DairyBook {
             var barrel=l.getBlockEntity(p);
             var row=new CompoundTag();
             row.putLong("Pos",p.asLong());
-            boolean accepts=DairyTfc.accepts(barrel);
+            boolean accepts=DairyTfc.accepts(barrel) && !CheeseJob.occupied(l,p);
             row.putInt("Milk",accepts?DairyTfc.tank(barrel).getFluidInTank(0).getAmount():0);
             row.putString("Reason",accepts?"":"Поставьте открытую бочку вертикально. Уберите предметы и оставьте место для ведра молока");
             barrels.add(row);
@@ -174,6 +176,7 @@ final class DairyBook {
         if (q.action()==DAIRY_LIST) {
             require(core.equals(q.first()) && core.equals(q.last()) && q.id().equals(LandBook.NONE) && q.revision()==0,CHANGED);
             status(c,job,out);
+            DairyPenBook.list(c,menu,out);
             if (free) list(c,out);
             return;
         }
@@ -189,7 +192,9 @@ final class DairyBook {
         require(DairyAccess.visible(c,cow),"Проверьте корову и границы поселения");
         var issue=animalIssue(c,cow);
         require(issue.isEmpty(),issue);
-        require(DairyAccess.receiver(c,q.last()),"Проверьте доступ к дубовой бочке TFC");
+        var pen=DairyAccess.pen(c,cow);
+        require(pen!=null && pen.worker().equals(resident.npc()) && pen.vacancy().equals(v.id()),"Выберите животное из загона этого работника");
+        require(!CheeseJob.occupied(l,q.last()) && DairyAccess.receiver(c,q.last()),"Проверьте доступ к дубовой бочке TFC");
         var b=new DairyAccess.Binding(LandBook.NONE,c.town().id(),c.town().owner(),core,v.id(),resident.npc(),
                 q.first(),q.id(),q.last());
         var access=DairyAccess.check(l,b,c.actor());

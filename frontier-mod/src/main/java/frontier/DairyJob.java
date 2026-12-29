@@ -28,6 +28,10 @@ public final class DairyJob extends SettlementData {
     // A modded event may put output outside the active hand. Retain the whole remainder for manual review.
     private ListTag heldInventory = new ListTag();
     private boolean busy;
+    // Absent for the original explicit command and for jobs loaded from pre-pen saves.
+    private UUID pen;
+    private boolean recalled;
+    private long started;
     // Detect a different block entity while this chunk stays live. Across loads use the chunk receipt.
     private java.lang.ref.WeakReference<net.minecraft.world.level.chunk.LevelChunk> seenChunk;
     private java.lang.ref.WeakReference<BlockEntity> seenBarrel;
@@ -68,14 +72,15 @@ public final class DairyJob extends SettlementData {
         if (!binding.town().equals(c.town().id()) || !binding.owner().equals(c.actor().getUUID())
                 || binding.core().asLong()!=c.town().core())
             return phase==Phase.DONE ? "Можно назначить дойку" : "Сейчас выполняется другая дойка";
+        if (recalled && phase==Phase.DONE) return "Дойка отменена. Ведро в сундуке";
         if (phase==Phase.DONE) return "В бочку перелито 1 000 мБ молока. Ведро возвращено";
         if (phase==Phase.HELD || busy) return "Нужна сверка груза и бочки. Повтор исключён";
         var l=c.level();
         if (!DairyAccess.permitted(l,binding)) return "Проверьте наём, жильё и оплату животновода";
-        var a=DairyAccess.check(l,binding,c.actor());
+        var a=DairyAccess.check(l,binding,c.actor(),needsCow());
         if (a==null) return "Проверьте доступ к работнику, корове, сундуку и бочке";
         if (!matches(a.chest(), phase==Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
-                || !DairyReceipt.matches(l,a.barrel(),binding.order(),phase==Phase.RETURN))
+                || !recalled && !DairyReceipt.matches(l,a.barrel(),binding.order(),phase==Phase.RETURN))
             return "Проверьте метку сундука и исходный объём бочки";
         if (phase!=Phase.RETURN && !DairyTfc.accepts(a.barrel()))
             return "Откройте вертикальную бочку и освободите место для молока";
@@ -100,7 +105,21 @@ public final class DairyJob extends SettlementData {
         };
     }
 
+    void assignFromBook(SettlementService.Context c,UUID worker,UUID animal,BlockPos receiver) {
+        var assigned=DairyPens.get(c.level()).find(worker);
+        var cow=c.level().getEntity(animal);
+        if (assigned==null || !assigned.permits(c,cow) || !DairyTfc.condition(cow).isEmpty()
+                || !DairyAccess.receiver(c,receiver) || !DairyAccess.permitted(c.level(),assigned.binding(animal)))
+            throw new IllegalArgumentException("Проверьте загон животновода и рабочие точки");
+        DairyAccess.station(c,assigned.work());
+        assign(c,worker,animal,receiver,assigned.id());
+    }
+
     public void assign(SettlementService.Context c, UUID worker, UUID animal, BlockPos receiver) {
+        assign(c,worker,animal,receiver,null);
+    }
+
+    private void assign(SettlementService.Context c,UUID worker,UUID animal,BlockPos receiver,UUID penId) {
         mutable();
         var level = c.level();
         if (!level.getServer().isSameThread() || this != get(level) || busy
@@ -120,6 +139,9 @@ public final class DairyJob extends SettlementData {
         seenChunk = null;
         if (!sameReceiver(level, access.barrel())) throw new IllegalArgumentException("Чанк недоступен");
         binding = candidate;
+        pen=penId;
+        recalled=false;
+        started=level.getGameTime();
         mark(access.chest(), Phase.PICKUP);
         DairyReceipt.write(level, access.barrel(), binding.order(), false);
         change(Phase.PICKUP);
@@ -147,17 +169,47 @@ public final class DairyJob extends SettlementData {
         return !job.quarantined() && job.binding != null && job.worker().equals(npc) && job.phase != Phase.DONE ? job : null;
     }
 
+    private boolean needsCow() {
+        return pen==null || phase==Phase.MILK || phase==Phase.PICKUP;
+    }
+
+    // Only recall a trip for which no milk was collected. The actual bucket travels home.
+    private void recall() {
+        recalled=true;
+        change(phase==Phase.PICKUP?Phase.DONE:Phase.RETURN);
+    }
+
     private @Nullable DairyAccess resolve(ServerLevel level) {
         if (busy || quarantined() || phase == Phase.HELD || phase == Phase.DONE || phase == Phase.FREE) return null;
         var owner = level.players().stream().filter(p -> binding.owner().equals(p.getUUID())).findFirst().orElse(null);
-        var a = DairyAccess.check(level, binding, owner);
+        if (pen!=null) {
+            if (owner==null || !DairyAccess.permitted(level,binding)) return null;
+            try {
+                var c=SettlementService.context(owner,binding.core(),true);
+                if (!c.town().id().equals(binding.town()) || !DairyAccess.receiver(c,binding.receiver())) return null;
+                DairyAccess.station(c,binding.work());
+                if (needsCow()) {
+                    var current=DairyPens.get(level).find(worker());
+                    var cow=level.getEntity(animal());
+                    if (current==null || !current.id().equals(pen) || !current.vacancy().equals(binding.vacancy())
+                            || !current.work().equals(binding.work()) || !current.permits(c,cow)
+                            || !DairyTfc.condition(cow).isEmpty() || level.getGameTime()-started>2400) {
+                        recall();
+                        return null;
+                    }
+                }
+            } catch (IllegalArgumentException | IllegalStateException unavailable) {return null;}
+        }
+        var a = DairyAccess.check(level, binding, owner,needsCow());
         if (a == null || CheeseJob.occupied(level,binding.receiver()) || !sameReceiver(level, a.barrel()) || !matches(a.chest(), phase == Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
-                || !DairyReceipt.matches(level, a.barrel(), binding.order(), phase == Phase.RETURN)) return null;
+                || !recalled && !DairyReceipt.matches(level, a.barrel(), binding.order(), phase == Phase.RETURN)) return null;
         if (phase != Phase.RETURN && !DairyTfc.accepts(a.barrel())) return null;
-        var animalData = a.cow().getPersistentData();
-        boolean milked = animalData.hasUUID(ORDER) && binding.order().equals(animalData.getUUID(ORDER));
-        if (milked != (phase == Phase.POUR || phase == Phase.RETURN)) return null;
-        if (!milked && !DairyTfc.ready(a.cow())) return null;
+        if (needsCow()) {
+            var animalData = a.cow().getPersistentData();
+            boolean milked = animalData.hasUUID(ORDER) && binding.order().equals(animalData.getUUID(ORDER));
+            if (milked != (phase == Phase.POUR || phase == Phase.RETURN)) return null;
+            if (!milked && !DairyTfc.ready(a.cow())) return null;
+        }
         var slot = a.chest().getItem(0);
         if (phase == Phase.PICKUP ? !DairyTfc.bucket(slot, false) : !slot.isEmpty()) return null;
         return phase == Phase.PICKUP || DairyTfc.bucket(cargo, phase == Phase.POUR) ? a : null;
@@ -219,7 +271,7 @@ public final class DairyJob extends SettlementData {
     private void interact(ServerLevel level, DairyAccess a, Phase action) {
         var actor = DairyTfc.adapter(level, a.npc());
         var hand = InteractionHand.MAIN_HAND;
-        int uses = DairyTfc.uses(a.cow());
+        int uses = action==Phase.MILK?DairyTfc.uses(a.cow()):0;
         var tank = DairyTfc.tank(a.barrel());
         int before = tank.getFluidInTank(0).getAmount();
         actor.setItemInHand(hand, cargo);
@@ -266,6 +318,11 @@ public final class DairyJob extends SettlementData {
             root.putLong("Work", binding.work().asLong());
             root.putLong("Barrel", binding.receiver().asLong());
         }
+        if (pen!=null) {
+            root.putUUID("Pen",pen);
+            root.putLong("Started",started);
+            root.putBoolean("Recalled",recalled);
+        }
         if (!cargo.isEmpty()) root.put("Cargo", cargo.save(lookup));
         if (!heldInventory.isEmpty()) root.put("HeldInventory", heldInventory.copy());
         return root;
@@ -280,6 +337,14 @@ public final class DairyJob extends SettlementData {
                     tag.getUUID("Owner"), BlockPos.of(number(tag,"Core")), tag.getUUID("Vacancy"),
                     tag.getUUID("Worker"), BlockPos.of(number(tag,"Work")), tag.getUUID("Cow"),
                     BlockPos.of(number(tag,"Barrel")));
+            if (tag.contains("Pen") || tag.contains("Started") || tag.contains("Recalled")) {
+                job.pen=tag.getUUID("Pen");
+                job.started=number(tag,"Started");
+                job.recalled=tag.getBoolean("Recalled");
+                if (job.binding==null || job.pen.equals(LandBook.NONE) || !tag.contains("Recalled",CompoundTag.TAG_BYTE)
+                        || job.recalled && job.phase!=Phase.RETURN && job.phase!=Phase.DONE && job.phase!=Phase.HELD)
+                    throw new IllegalArgumentException("invalid dairy pen");
+            }
             if (tag.contains("Cargo")) job.cargo = ItemStack.parse(lookup, tag.get("Cargo")).orElseThrow();
             if (tag.contains("HeldInventory")) {
                 if (job.phase != Phase.HELD) throw new IllegalArgumentException("unexpected held items");

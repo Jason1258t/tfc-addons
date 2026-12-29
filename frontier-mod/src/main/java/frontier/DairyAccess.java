@@ -77,6 +77,12 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
                 && site(c,cow.blockPosition()) && permissions(c.level(),c.actor(),null,cow);
     }
 
+    static DairyPens.Pen pen(Context c,Entity cow) {
+        if (!DairyTfc.cow(cow)) return null;
+        for (var pen:DairyPens.get(c.level()).owned(c)) if (pen.permits(c,cow)) return pen;
+        return null;
+    }
+
     static boolean permitted(ServerLevel level, Binding b) {
         var roster = SettlementRoster.get(level);
         var payroll = SettlementPayroll.get(level);
@@ -97,6 +103,10 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
     }
 
     static DairyAccess check(ServerLevel level, Binding b, ServerPlayer owner) {
+        return check(level,b,owner,true);
+    }
+
+    static DairyAccess check(ServerLevel level,Binding b,ServerPlayer owner,boolean needCow) {
         if (!permitted(level, b) || owner == null || !owner.getUUID().equals(b.owner) || !owner.isAlive()
                 || owner.isSpectator() || !owner.mayBuild() || owner.level() != level
                 || owner.distanceToSqr(Vec3.atCenterOf(b.core)) > 64*64) return null;
@@ -104,9 +114,9 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
         var found = EasyNpcBridge.find(b.worker, level);
         if (!found.ok() || found.handle() == null || !EasyNpcBridge.owned(identity, level, found.handle())) return null;
         Entity npc = EasyNpcBridge.entity(found.handle());
-        Entity cow = level.getEntity(b.animal);
-        if (npc == null || !npc.isAlive() || !npc.getUUID().equals(b.worker) || !DairyTfc.cow(cow)) return null;
-        for (var p : new BlockPos[]{b.work, b.receiver, cow.blockPosition(), npc.blockPosition()}) {
+        Entity cow = needCow?level.getEntity(b.animal):null;
+        if (npc == null || !npc.isAlive() || !npc.getUUID().equals(b.worker) || needCow && !DairyTfc.cow(cow)) return null;
+        for (var p : new BlockPos[]{b.work, b.receiver, needCow?cow.blockPosition():b.work, npc.blockPosition()}) {
             if (!level.hasChunkAt(p) || !level.getWorldBorder().isWithinBounds(p) || !p.closerThan(b.core, 64)
                     || !level.mayInteract(owner, p)) return null;
         }

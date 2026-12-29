@@ -30,6 +30,7 @@ final class LandLedger {
             boolean drill=q.action()==Action.DRILL_QUOTE || q.action()==Action.DRILL_ASSIGN;
             boolean planting=q.action()==Action.HARVEST_STOP || q.action()==Action.PLANT_QUOTE || q.action()==Action.PLANT_ASSIGN;
             boolean care=q.action()==Action.CARE_LIST || q.action()==Action.CARE_QUOTE || q.action()==Action.CARE_ASSIGN || q.action()==Action.CARE_STOP;
+            boolean pen=q.action()==Action.PEN_QUOTE || q.action()==Action.PEN_ASSIGN || q.action()==Action.PEN_STOP;
             boolean dairy=q.action()==Action.DAIRY_LIST || q.action()==Action.DAIRY_QUOTE || q.action()==Action.DAIRY_ASSIGN;
             boolean keeper=q.action()==Action.KEEPER_LIST || q.action()==Action.KEEPER_OPEN || q.action()==Action.KEEPER_HIRE
                     || q.action()==Action.DAIRY_STAFF || q.action()==Action.DAIRY_OPEN || q.action()==Action.DAIRY_HIRE;
@@ -46,16 +47,19 @@ final class LandLedger {
                 if (q.action()!=Action.HARVEST_STOP) menu.harvestOffer=null;
                 if (q.action()!=Action.PLANT_ASSIGN) menu.plantingOffer=null;
                 if (q.action()!=Action.CARE_ASSIGN) menu.careOffer=null;
+                if (q.action()!=Action.PEN_ASSIGN) menu.penOffer=null;
+                if (q.action()!=Action.PEN_STOP) menu.penStops.clear();
                 if (q.action()!=Action.DAIRY_ASSIGN) menu.dairyOffer=null;
                 if (!keeper) menu.keeperOffer=null;
                 if (!network) menu.networkOffer=null;
-                if (cheese || tax || purchase || dairy || keeper || network || care || planting || drill || build) {
+                if (pen || cheese || tax || purchase || dairy || keeper || network || care || planting || drill || build) {
                     menu.deliveryOffer=null;
                     menu.supplyOffer=null;
                 }
             }
-            if (cheese || tax || purchase || dairy || keeper || network || care || planting || drill || build) {
-                if (cheese) CheeseBook.page(c,q,out);
+            if (pen || cheese || tax || purchase || dairy || keeper || network || care || planting || drill || build) {
+                if (pen) DairyPenBook.page(c,q,out);
+                else if (cheese) CheeseBook.page(c,q,out);
                 else if (tax) FarmTax.page(c,q,out);
                 else if (purchase) KitchenOrderBook.page(c,q,out);
                 else if (build) IrrigationBook.page(c,q,out);
@@ -204,6 +208,9 @@ final class LandLedger {
                 menu.purchaseOffer=null;
                 menu.taxOffer=null;
                 menu.targetOffer=null;
+                menu.penOffer=null;
+                menu.penStops.clear();
+                menu.cheeseOffer=null;
                 menu.dairyOffer=null;
                 menu.keeperOffer=null;
             }
@@ -244,7 +251,7 @@ final class LandLedger {
         var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
         var land=Territory.get(c.level());
         return switch (q.action()) {
-            case CHEESE_LIST,CHEESE_QUOTE,CHEESE_ASSIGN,KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
+            case PEN_QUOTE,PEN_ASSIGN,PEN_STOP,CHEESE_LIST,CHEESE_QUOTE,CHEESE_ASSIGN,KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
                     DAIRY_LIST,DAIRY_QUOTE,DAIRY_ASSIGN,DAIRY_STAFF,DAIRY_OPEN,DAIRY_HIRE,
                     KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
                     SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN,CARE_STOP,PLANT_QUOTE,PLANT_ASSIGN,HARVEST_STOP,
