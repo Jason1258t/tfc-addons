@@ -3,6 +3,7 @@ package frontier;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -36,6 +37,21 @@ public final class LandBook {
         long[] slots=page.getLongArray("Gallery");
         if (slots.length!=8 || java.util.Arrays.stream(slots).distinct().count()!=8) return NONE;
         return page.getUUID("GalleryToken");
+    }
+    /** A connected tank may offer a second, independent choice on the same single-use inspection. */
+    public static Request deviceRequest(int menu,CompoundTag card,boolean irrigation) {
+        if (!card.contains("Pos",Tag.TAG_LONG) || !card.contains("Anchor",Tag.TAG_LONG)
+                || !card.hasUUID("Town") || !card.contains("Enable",Tag.TAG_BYTE)
+                || !card.contains("Signature",Tag.TAG_LONG) || card.getLong("Signature")==0) return null;
+        Action action;
+        if (irrigation) {
+            if (card.getBoolean("Enable") || !card.getBoolean("CanDesignate")
+                    || !card.contains("Dedicated",Tag.TAG_BYTE)) return null;
+            action=card.getBoolean("Dedicated")?Action.CLEAR_IRRIGATION:Action.SET_IRRIGATION;
+        } else action=card.getBoolean("Enable")?Action.CONNECT_NETWORK:Action.DISCONNECT_NETWORK;
+        var pos=BlockPos.of(card.getLong("Pos"));
+        return new Request(menu,action,pos,pos,BlockPos.of(card.getLong("Anchor")),card.getUUID("Town"),
+                card.getLong("Signature"),0);
     }
     public record Request(int menu,Action action,BlockPos center,BlockPos first,BlockPos last,
                           UUID id,long revision,int choice) implements CustomPacketPayload {

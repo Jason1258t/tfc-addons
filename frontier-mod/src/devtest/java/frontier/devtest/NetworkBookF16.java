@@ -105,6 +105,36 @@ final class NetworkBookF16 {
         page(q,false);
     }
 
+    private LandBook.Request designation(BlockPos pos,BlockPos anchor,boolean dedicated) throws Exception {
+        var device=check(pos,anchor,false);
+        var q=LandBook.deviceRequest(boss.containerMenu.containerId,device,true);
+        if (q==null || q.action()!=(dedicated?LandBook.Action.SET_IRRIGATION:LandBook.Action.CLEAR_IRRIGATION)
+                || device.getString("Irrigation").isBlank()) throw new AssertionError("wrong tank purpose "+device);
+        return q;
+    }
+
+    private void purpose(BlockPos pos,BlockPos anchor,boolean dedicated) throws Exception {
+        var stale=designation(pos,anchor,dedicated);
+        inspect(pos);
+        page(stale,false);
+        var q=designation(pos,anchor,dedicated);
+        var reply=page(q,true);
+        if (!reply.contains("Anchor") || reply.getLong("Anchor")!=anchor.asLong())
+            throw new AssertionError("wrong tank response "+reply);
+        page(q,false);
+        page(new LandBook.Request(q.menu(),LandBook.Action.DISCONNECT_NETWORK,pos,pos,anchor,
+                q.id(),q.revision(),0),false);
+        designation(pos,anchor,!dedicated);
+    }
+
+    void designate(BlockPos pos,BlockPos anchor) throws Exception {
+        purpose(pos,anchor,true);
+    }
+
+    void clearDesignation(BlockPos pos,BlockPos anchor) throws Exception {
+        purpose(pos,anchor,false);
+    }
+
     void connect(BlockPos pos) throws Exception {
         blocked(pos);
         var remember=StorageNetworks.class.getDeclaredMethod("remember",ServerLevel.class,BlockEntity.class,UUID.class);

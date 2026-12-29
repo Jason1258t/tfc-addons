@@ -90,6 +90,36 @@ public final class BookChecks {
                 LandBook.Request.CODEC.encode(buf,q);
                 check(q.equals(LandBook.Request.CODEC.decode(buf)) && !buf.isReadable(),action.name());
             }
+            var card=new CompoundTag();
+            card.putLong("Pos",a.asLong());
+            card.putLong("Anchor",b.asLong());
+            card.putLong("Signature",-11L);
+            card.putUUID("Town",id);
+            card.putBoolean("Enable",false);
+            check(LandBook.deviceRequest(14,card,true)==null,"existing grant cannot offer irrigation");
+            check(LandBook.deviceRequest(14,card,false).action()==LandBook.Action.DISCONNECT_NETWORK,"revoke grant");
+            card.putBoolean("CanDesignate",true);
+            for (var dedicated:new boolean[]{false,true}) {
+                card.putBoolean("Dedicated",dedicated);
+                var action=dedicated?LandBook.Action.CLEAR_IRRIGATION:LandBook.Action.SET_IRRIGATION;
+                var q=new LandBook.Request(14,action,a,a,b,id,-11L,0);
+                check(q.equals(LandBook.deviceRequest(14,card,true)),"wrong designation");
+                for (String key:java.util.List.of("Pos","Anchor","Town","Signature","Enable","Dedicated","CanDesignate")) {
+                    var partial=card.copy();
+                    partial.remove(key);
+                    check(LandBook.deviceRequest(14,partial,true)==null,"incomplete tank card "+key);
+                }
+            }
+            card.putBoolean("CanDesignate",false);
+            check(LandBook.deviceRequest(14,card,true)==null,"designation unavailable");
+            card.putBoolean("Enable",true);
+            card.putBoolean("CanDesignate",true);
+            check(LandBook.deviceRequest(14,card,true)==null,"unconnected tank");
+            check(LandBook.deviceRequest(14,card,false).action()==LandBook.Action.CONNECT_NETWORK,"connect tank");
+            card.putBoolean("Enable",false);
+            card.putLong("Signature",0L);
+            check(LandBook.deviceRequest(14,card,true)==null,"missing signature");
+            System.out.println("PASS tank card, separate designation, release, unavailable and incomplete requests");
             var data=new CompoundTag();
             byte[] cells=new byte[LandBook.SIDE*LandBook.SIDE];
             for (int i=0;i<cells.length;i++) cells[i]=(byte)(i%17);
