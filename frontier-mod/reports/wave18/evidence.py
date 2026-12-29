@@ -115,6 +115,15 @@ def verify(name):
         if status=="pending" and "tfcJob" not in result:
             print("receipt still downloading")
             continue
+        # A dependent step cancelled before launch has a runId and a passport only.
+        if status=="rejected" and "tfcJob" not in result and result.get("process",{}).get("status")=="cancelled":
+            passport = read(dest / "passport.json")
+            check(result["runId"] == passport["runId"] == job and result["verdict"]=="failed", job + " cancellation")
+            args = passport["args"]
+            check(source and source in result["error"] and args[args.index("--world-job")+1]==source,
+                  job + " cancelled dependency")
+            print("cancelled before launch, source failed")
+            continue
         check(result["tfcJob"] == job, job + " identity")
         print(result["verdict"], end=" ")
         if not (dest / "candidate-manifest.json").exists() and status != "accepted":
