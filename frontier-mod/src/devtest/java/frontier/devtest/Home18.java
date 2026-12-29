@@ -301,6 +301,7 @@ public final class Home18 {
             if (!resident.equals(page(review(SITE,0)).getUUID("Candidate"))) i=1;
             var draft=review(SITE,i);
             require(resident.equals(page(draft).getUUID("Candidate")),"wrong worker");
+            HomeResidenceProbe.changedRoute(owner,CORE,id,draft,BENCH);
             accept(offer(draft,MOVE));
             HomeResidenceProbe.assigned(owner,CORE,id,resident,builder);
             StandCalendar.set(level,13000);
