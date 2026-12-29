@@ -48,7 +48,7 @@ import static frontier.devtest.IrrigationW17.hydration;
 import static frontier.devtest.IrrigationW17.now;
 import static frontier.devtest.SupplyTest.*;
 
-/** Disposable flat world per mode. Mature, kill or advance the season, never inject a harvest. */
+/** Disposable flat world per mode. Accelerate maturity or trigger TFC crop death. Never inject a harvest. */
 @EventBusSubscriber(modid="frontier_devtest")
 public final class RegrowingFieldT18 {
     private static final String PREFIX="FRONTIER REGROW18 ";
@@ -56,9 +56,8 @@ public final class RegrowingFieldT18 {
     private static final BlockPos PLANT=SOIL.above();
     private static final List<BlockPos> SIDES=Direction.Plane.HORIZONTAL.stream().map(PLANT::relative).toList();
     private static String mode,crop,result,seed,produce;
-    private static long end;
-    private static int transition;
-    private static boolean stopped;
+    private static long plantedAt,firstDue;
+    private static boolean stopped,killed;
     private static boolean tomato;
     private static NetworkBookF16 book;
     private static BlockEntity stem,foreign;
@@ -71,7 +70,7 @@ public final class RegrowingFieldT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-regrow18-test").requires(s->s.hasPermission(4));
-        for (String action:new String[]{"tomato","pumpkin","dead","expire"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"tomato","pumpkin","dead"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=action;
             tomato=mode.equals("tomato") || mode.equals("dead");
@@ -135,12 +134,10 @@ public final class RegrowingFieldT18 {
         var range=tfc("common.blocks.crop.CropBlock").getMethod("getClimateRange").invoke(block("tfc:crop/"+crop));
         var fits=range.getClass().getMethod("checkBoth",int.class,float.class,boolean.class);
         var clock=tfc("util.calendar.Calendars").getField("SERVER").get(null);
-        var temperature=tfc("util.climate.Climate").getMethod("getInstantTemperature",Level.class,BlockPos.class,
-                tfc("util.calendar.ICalendar"),long.class);
         long initial=now();
         for (int step=0;step<12;step++) {
             long candidate=initial+6000L*step;
-            float t=(float)temperature.invoke(null,level,PLANT,clock,candidate);
+            float t=temperature(candidate);
             for (var layer:List.of(Blocks.DIRT,Blocks.GRAVEL,Blocks.CLAY)) {
                 level.setBlock(SOIL.below(),layer.defaultBlockState(),2);
                 int h=hydration(SOIL,candidate);
@@ -287,28 +284,45 @@ public final class RegrowingFieldT18 {
                 +" growth="+growth()+" state="+level.getBlockState(PLANT));
     }
 
-    // Compare the signed deadline with the TFC month on both sides, independently of HarvestSeason.
-    private static Object season(long time) throws Exception {
+    private static float temperature(long tick) throws Exception {
         var clock=tfc("util.calendar.Calendars").getField("SERVER").get(null);
-        var calendar=tfc("util.calendar.ICalendar");
-        int days=(int)calendar.getMethod("getCalendarDaysInMonth").invoke(clock);
-        boolean north=(boolean)tfc("client.overworld.SolarCalculator").getMethod("getInNorthernHemisphere",
-                BlockPos.class,Level.class).invoke(null,PLANT,level);
-        var month=calendar.getMethod("getHemispheralCalendarMonthOfYear",boolean.class,long.class,long.class)
-                .invoke(clock,north,time,(long)days);
-        return month.getClass().getMethod("getSeason").invoke(month);
+        return (float)tfc("util.climate.Climate").getMethod("getInstantTemperature",Level.class,BlockPos.class,
+                tfc("util.calendar.ICalendar"),long.class).invoke(null,level,PLANT,clock,tick);
+    }
+
+    // Only compare like-for-like forecasts: one dry bed, a frozen calendar, flat biome weather
+    // and no supply of a nutrient this crop consumes. TFC can produce other nutrients.
+    private static void forecast() throws Exception {
+        var card=checkCard("").getCompound("FieldCare");
+        long due=card.getLong("HarvestDue"),now=now();
+        float fraction=growth(),t=temperature(now);
+        int h=hydration(SOIL,now);
+        var data=level.getBlockEntity(SOIL).saveWithoutMetadata(level.registryAccess());
+        var type=tfc("common.blocks.crop.CropBlock");
+        for (String key:List.of("n","p","k")) {
+            float use=(float)type.getMethod("get"+key.toUpperCase(java.util.Locale.ROOT)+"ForGrowth")
+                    .invoke(level.getBlockState(PLANT).getBlock());
+            require(data.contains(key,Tag.TAG_FLOAT) && (use<=0 || data.getFloat(key)==0),"unexpected nutrients "+data);
+        }
+        String info="crop="+crop+" delivered="+delivered+" now="+now+" due="+due+" initial="+(delivered==0?due:firstDue)
+                +" growth="+fraction+" npk="+data.getFloat("n")+"/"+data.getFloat("p")+"/"+data.getFloat("k")
+                +" temp="+t+" hydration="+h+" forecast="+card.getString("Forecast");
+        require(due>now && temperature(due)==t && hydration(SOIL,due)==h && !card.getString("Forecast").isBlank(),info);
+        if (delivered==0) {
+            require(fraction==0f,info);
+            firstDue=due;
+            plantedAt=now;
+        } else {
+            require(now==plantedAt && fraction>=.5f && fraction<1f && due<firstDue,info);
+        }
+        System.out.println(PREFIX+info);
     }
 
     private static CompoundTag checkCard(String finish) throws Exception {
         var page=inspect();
         var card=page.getCompound("FieldCare");
-        if (end==0) {
-            end=card.getLong("SeasonEnd");
-            require(end>now() && season(now())==season(end-1) && season(now())!=season(end),"deadline "+card);
-            System.out.println(PREFIX+"crop="+crop+" season="+season(now())+" now="+now()+" end="+end+" next="+season(end));
-        }
         require(order.equals(card.getUUID("HarvestOrder")) && card.getLong("HarvestSoil")==SOIL.asLong()
-                && card.getLong("SeasonEnd")==end && card.contains("Harvests",Tag.TAG_INT) && card.getInt("Harvests")==delivered
+                && card.getLong("HarvestDue")>0 && card.contains("Harvests",Tag.TAG_INT) && card.getInt("Harvests")==delivered
                 && card.contains("Finish",Tag.TAG_STRING) && card.getString("Finish").equals(finish)
                 && card.getBoolean("CanStop")==finish.isEmpty()
                 && (LandBook.stopHarvest(MENU,SOIL,page)!=null)==finish.isEmpty(),"harvest card "+card);
@@ -332,42 +346,22 @@ public final class RegrowingFieldT18 {
         System.out.println(PREFIX+"stop=RETURN wrongAddress=blocked replay=blocked loaded="+carrying);
     }
 
-    private static void forward(long tick) throws Exception {
-        var clock=tfc("util.calendar.Calendars").getField("SERVER").get(null);
-        require(tick>now(),"already passed deadline "+tick);
-        clock.getClass().getMethod("skipForwardBy",long.class).invoke(clock,tick-now());
-        require(now()==tick,"wrong TFC time "+now());
-    }
-
-    // Give the farmer a full scheduler visit on the last tick of this season.
-    private static void boundary(FieldWork.PlanView plan,FieldWork.View j) throws Exception {
-        if (transition==0) {
+    private static void death(FieldWork.PlanView plan,FieldWork.View j) throws Exception {
+        if (!killed) {
             plant();
-            checkCard("");
-            if (tomato) {
-                var state=level.getBlockState(PLANT);
-                tfc("common.blocks.crop.ClimbingCropBlock").getMethod("die",Level.class,BlockPos.class,BlockState.class,boolean.class)
-                        .invoke(state.getBlock(),level,PLANT,state,false);
-                require(level.getBlockState(PLANT).is(block("tfc:dead_crop/tomato")),"no dead tomato");
-            } else forward(end-1);
-            transition=1;
+            forecast();
+            var state=level.getBlockState(PLANT);
+            tfc("common.blocks.crop.ClimbingCropBlock").getMethod("die",Level.class,BlockPos.class,BlockState.class,boolean.class)
+                    .invoke(state.getBlock(),level,PLANT,state,false);
+            require(level.getBlockState(PLANT).is(block("tfc:dead_crop/tomato")),"no dead tomato");
+            killed=true;
             return;
         }
-        if (!tomato && transition==1) {
-            plant();
-            require(now()==end-1 && !plan.done() && j.phase().equals("GROW"),"early expiration "+plan);
-            checkCard("");
-            forward(end);
-            transition=2;
-            return;
-        }
-        String finish=tomato?"DEAD":"EXPIRED";
-        if (!tomato) plant();
-        require(plan.done() && j.phase().equals("DONE") && finish.equals(j.status()) && plan.completed()==0 && sowed==1 && picked==0 && broken==0
-                && (tomato?level.getBlockState(PLANT).is(block("tfc:dead_crop/tomato")):now()==end)
-                && chest(FARM).isEmpty() && FarmMarket.views(level,farmer).isEmpty(),"wrong season result "+plan);
-        checkCard(finish);
-        result="PASS "+mode+" crop="+crop+" finish="+finish+" deliveries=0";
+        require(plan.done() && j.phase().equals("DONE") && j.status().equals("DEAD") && plan.completed()==0
+                && sowed==1 && picked==0 && broken==0 && level.getBlockState(PLANT).is(block("tfc:dead_crop/tomato"))
+                && chest(FARM).isEmpty() && FarmMarket.views(level,farmer).isEmpty(),"wrong death result "+plan);
+        checkCard("DEAD");
+        result="PASS dead crop=tomato finish=DEAD deliveries=0";
     }
 
     private static void watch() throws Exception {
@@ -383,8 +377,8 @@ public final class RegrowingFieldT18 {
             stem=level.getBlockEntity(PLANT);
         }
         if (stem!=null) {
-            if (!mode.equals(crop)) {
-                boundary(plan,j);
+            if (mode.equals("dead")) {
+                death(plan,j);
                 return;
             }
             plant();
@@ -420,7 +414,7 @@ public final class RegrowingFieldT18 {
         require(chest(FARM).getItem(0).isEmpty() && chest(FARM).countItem(item(produce).getItem())==total,
                 "unexpected sale or stock "+plan);
         if (j.phase().equals("GROW") && advanced==delivered) {
-            checkCard("");
+            forecast();
             mature();
         }
         if (foreign!=null) untouched();
