@@ -142,12 +142,17 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         if (assigned) {
             button(10,202,292,tr("care_field"),this::onClose,true);
         } else if (review!=null || problem!=null) {
-            button(10,202,95,tr("advance_edit"),()->{review=null;problem=null;page=0;buttons();},true);
-            if (review!=null) button(110,202,192,drill?tr("confirm"):tr("plant_sign"),
+            boolean cabbage=drill && review!=null && review.getBoolean("Harvest") && review.getString("Crop").equals("cabbage");
+            button(10,202,cabbage?70:95,tr("advance_edit"),()->{review=null;problem=null;page=0;buttons();},true);
+            if (cabbage) {
+                boolean selling=review.getBoolean("Surplus");
+                button(84,202,121,tr(selling?"plant_sell":"plant_store"),()->quoteDrill(true,!selling),true);
+            }
+            if (review!=null) button(cabbage?209:110,202,cabbage?93:192,drill?tr("confirm"):tr("plant_sign"),
                     ()->send(drill?LandBook.drillApproval(preview,review):LandBook.plantApproval(preview,review)),true);
         } else if (drill) {
-            button(10,202,143,tr("drill_sow"),()->quoteDrill(false),true);
-            button(159,202,143,tr("drill_reap"),()->quoteDrill(true),true);
+            button(10,202,143,tr("drill_sow"),()->quoteDrill(false,false),true);
+            button(159,202,143,tr("drill_reap"),()->quoteDrill(true,false),true);
         } else {
             button(12,51,43,Component.literal("−1"),()->{cycles--;buttons();},cycles>1);
             button(257,51,43,Component.literal("+1"),()->{cycles++;buttons();},cycles<LandBook.PLANT_CYCLES);
@@ -162,8 +167,8 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         }
     }
 
-    private void quoteDrill(boolean harvest) {
-        preview=LandBook.drillQuote(getMenu().containerId,center,field,harvest);
+    private void quoteDrill(boolean harvest,boolean sell) {
+        preview=LandBook.drillQuote(getMenu().containerId,center,field,harvest,sell);
         send(preview);
     }
 

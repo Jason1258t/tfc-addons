@@ -273,7 +273,8 @@ final class FieldLedger extends SettlementData {
                 } else if (t.contains("OtherBeds")) throw new IllegalArgumentException("missing plan header");
                 var plan = new FarmPlan(beds, grouped ? t.getInt("Cycles") : 1, drilled);
                 if (t.contains("Surplus")) {
-                    if (drilled || !job.plot.market() || !t.contains("Surplus",Tag.TAG_BYTE) || t.getByte("Surplus")!=1)
+                    if (drilled && !FieldWork.canSellStrip(job.crop,beds.size())
+                            || !job.plot.market() || !t.contains("Surplus",Tag.TAG_BYTE) || t.getByte("Surplus")!=1)
                         throw new IllegalArgumentException("Invalid surplus policy");
                     plan.surplus=true;
                 }

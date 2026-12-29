@@ -42,7 +42,7 @@ final class FieldDrillBook {
 
     private record Team(AbstractHorse horse,Entity drill) {}
     private record Terms(Territory.Parcel field,LandReview.Site site,SowingLane lane,UUID previous,
-                         List<BlockState> ground) {}
+                         List<BlockState> ground,FarmTax.Rates tax) {}
     record Offer(long nonce,long expires,Request preview,Terms terms,WeakReference<Entity> farmer,
                  WeakReference<BlockEntity> chest,WeakReference<Entity> horse,WeakReference<Entity> drill,
                  ItemStack seed,List<WeakReference<BlockEntity>> crops) {
@@ -120,6 +120,15 @@ final class FieldDrillBook {
         return lane;
     }
 
+    static String harvestEstimate(FieldCrop crop,FarmTax.Rates tax) {
+        String action="Уборка вручную · "+crop.label+" · 6 грядок\nОдин сбор без повторного сева.\n";
+        if (tax==null) return action+"Весь урожай и семена останутся в хозяйстве.";
+        return action+"В запасе останутся 2 свежих кочана и все семена.\nИз нового сбора на продажу до "
+                +FreeFarmCounter.TERMS.limit()+" шт. по "+FreeFarmCounter.TERMS.unitSpur()+" spur."
+                +"\nНалог сейчас "+tax.current()/100.0+" %."
+                +(tax.next()<0?"":" Со следующего периода "+tax.next()/100.0+" %.");
+    }
+
     static void page(Context c,Request q,CompoundTag out) {
         require(c.actor().containerMenu instanceof FactoriaCoreMenu,"Откройте книгу фактории");
         var menu=(FactoriaCoreMenu)c.actor().containerMenu;
@@ -130,7 +139,8 @@ final class FieldDrillBook {
         var level=c.level();
         long now=level.getGameTime();
         boolean assign=q.action()==DRILL_ASSIGN;
-        boolean harvest=q.choice()==1;
+        boolean harvest=LandBook.drillHarvest(q.choice());
+        boolean surplus=LandBook.surplus(q.choice());
         require(q.first().equals(q.last()) && (q.choice()==0 || harvest)
                 && (assign?offer!=null && offer.matches(q,now):q.action()==DRILL_QUOTE),CHANGED);
         var land=Territory.get(level);
@@ -168,11 +178,13 @@ final class FieldDrillBook {
         } catch (ReflectiveOperationException | LinkageError unavailable) {
             throw new IllegalStateException("Недоступны данные сеялки или TFC",unavailable);
         }
+        require(!surplus || FieldWork.canSellStrip(lane.crop(),lane.total()),"Ячмень остаётся в хозяйстве");
+        var tax=surplus?FarmTax.read(c.core().getPersistentData(),now/24000L):null;
         var terms=new Terms(field,site,lane,previous==null?null:previous.plot.order(),
-                site.beds().stream().map(level::getBlockState).toList());
+                site.beds().stream().map(level::getBlockState).toList(),tax);
         if (assign) {
             require(offer.current(terms,access,team,plants),CHANGED);
-            if (harvest) FieldWork.adoptSowing(c.actor(),lane.core(),lane.farmer(),lane.order(),false);
+            if (harvest) FieldWork.adoptSowing(c.actor(),lane.core(),lane.farmer(),lane.order(),surplus,surplus);
             else SowingJob.assign(c.actor(),lane.core(),lane.farmer(),lane.order(),lane.horse(),lane.drill(),
                     lane.first(),lane.heading(),lane.length());
             out.putUUID("Order",lane.order());
@@ -194,8 +206,9 @@ final class FieldDrillBook {
         out.putString("Heading",lane.heading().getName());
         out.putString("Crop",lane.crop().id);
         out.putBoolean("Harvest",harvest);
+        out.putBoolean("Surplus",surplus);
         String way=lane.heading()==Direction.SOUTH?"на юг":"на север";
-        out.putString("Estimate",harvest?"Завершённый проход · "+lane.crop().label+" · 6 подтверждённых посадок. Один сбор вручную в сундук хозяйства без повторного сева."
+        out.putString("Estimate",harvest?harvestEstimate(lane.crop(),tax)
                 :"Один проход "+way+" · 6 семян "+lane.crop().genitive+". Лошадь "+strip.hitch().toShortString()
                 +" · сеялка "+strip.drill().toShortString()+". После прохода отдельно поручите уборку.");
     }
