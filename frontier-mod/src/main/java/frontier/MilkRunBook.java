@@ -23,17 +23,20 @@ final class MilkRunBook {
     private MilkRunBook() {}
     record Offer(long nonce,long expires,MilkRoute route,MilkRun.Trip previous,WeakReference<Entity> worker,
                  WeakReference<BlockEntity> chest,WeakReference<BlockEntity> tap,WeakReference<BlockEntity> end,
-                 List<ItemStack> empties) {
+                 List<ItemStack> empties,MilkParking parking) {
         boolean matches(long now,Request q,MilkRoute fresh,Access a,MilkRun.Trip last) {
             if (nonce==0 || q.revision()!=nonce || now>=expires || !route.equals(fresh) || previous!=last
                     || worker.get()!=a.npc() || chest.get()!=a.chest() || tap.get()!=a.tap() || end.get()!=a.end()) return false;
+            if (route.team()!=null && parking!=MilkRun.get(a.context().level()).stands.get(route.source())) return false;
+            if (parking!=null) return true;
             for (int i=0;i<route.count();i++)
                 if (!ItemStack.matches(empties.get(i),a.chest().getItem(SLOT+i))) return false;
             return true;
         }
     }
 
-    private static void route(CompoundTag out,MilkRoute r) {
+    private static void route(CompoundTag out,MilkRoute r,UUID parking) {
+        if (parking!=null) out.putUUID("Parking",parking);
         out.putUUID("Worker",r.staff().worker());
         out.putLong("Source",r.source().asLong());
         out.putLong("Receiver",r.receiver().asLong());
@@ -42,11 +45,12 @@ final class MilkRunBook {
         out.putString("Estimate",(r.team()==null?"Пешком":"С повозкой")+" · бочек "+r.count()
                 +" по "+r.portion()/1000+" вёдер. В накопителе останется "+(r.stock()-r.amount())/1000
                 +". В "+(r.to().equals(DairyDestination.BARREL)?"рабочей бочке":"приёмнике")+" будет "
-                +(r.initial()+r.amount())/1000+". Вернуть тару в сундук сыровара."
-                +(r.team()==null?"":" Упряжка останется у разгрузки."));
+                +(r.initial()+r.amount())/1000+". "
+                +(r.team()==null?"Вернуть тару в сундук сыровара.":
+                (parking==null?"Забрать тару из сундука. ":"Взять бочки со стоянки. ")+"Вернуть повозку с бочками к крану."));
     }
     private static void receipt(CompoundTag out,MilkRun.Trip t) {
-        route(out,t.route);
+        route(out,t.route,t.parking);
         out.putUUID("Order",t.id);
         out.putString("Phase",t.phase.name());
         out.putString("Status",t.status());
@@ -77,6 +81,7 @@ final class MilkRunBook {
         candidates.sort(Comparator.comparingDouble((BlockPos p)->p.distSqr(staff.work())).thenComparingLong(BlockPos::asLong));
         var sources=new ListTag();
         var receivers=new ListTag();
+        var stands=MilkRun.get(l).stands;
         var pens=DairyPens.get(l);
         require(!pens.quarantined(),"Сверьте журнал загонов");
         for (var p:candidates) {
@@ -92,7 +97,17 @@ final class MilkRunBook {
             row.putInt("Capacity",dest.capacity());
             row.putBoolean("Vat",vat);
             var pen=pens.receiver(p);
-            if (vat && volume>=2000 && sources.size()<128 && (pen==null || pen.milk()==DairyTfc.Milk.COW)) sources.add(row);
+            if (vat && sources.size()<128 && (pen==null || pen.milk()==DairyTfc.Milk.COW)) {
+                var parking=stands.get(p);
+                var source=row.copy();
+                boolean parked=parking!=null && parking.owned(c) && parking.source().equals(dest);
+                source.putInt("Parked",parked?parking.cart().plan().count():0);
+                if (parked) {
+                    source.putUUID("Parking",parking.cart().order());
+                    source.putLong("Destination",parking.cart().plan().work().asLong());
+                }
+                if (parked || volume>=2000) sources.add(source);
+            }
             if (pen==null && receivers.size()<128 && (vat?MilkCarrier.room(l,p,staff.owner(),dest)
                     :volume==0 && MilkCarrier.accepts(l,p,2000))) receivers.add(row.copy());
             if (sources.size()==128 && receivers.size()==128) break;
@@ -127,14 +142,15 @@ final class MilkRunBook {
         }
         require(q.action()==MILK_QUOTE && q.revision()==0 || q.action()==MILK_ASSIGN && offer!=null,CHANGE);
         var r=MilkRoute.quote(c,q.id(),q.first(),q.last(),q.choice());
-        var a=r.access(c,false,false,false);
+        var parking=r.team()==null?null:book.stands.get(r.source());
+        var a=r.access(c,false,false,false,parking!=null);
         long now=c.level().getGameTime();
         if (q.action()==MILK_ASSIGN) {
             require(offer.matches(now,q,r,a,last),CHANGE);
             receipt(out,book.assign(r,a));
         } else {
             var items=new ArrayList<ItemStack>();
-            for (int i=0;i<r.count();i++) {
+            if (parking==null) for (int i=0;i<r.count();i++) {
                 var item=a.chest().getItem(SLOT+i);
                 require(MilkCarrier.ready(c.level(),r.source(),r.staff().owner(),r.from(),r.portion(),item),CHANGE);
                 items.add(item.copy());
@@ -142,8 +158,8 @@ final class MilkRunBook {
             long nonce;
             do nonce=UUID.randomUUID().getLeastSignificantBits(); while (nonce==0);
             menu.milkOffer=new Offer(nonce,now+1200,r,last,new WeakReference<>(a.npc()),new WeakReference<>(a.chest()),
-                    new WeakReference<>(a.tap()),new WeakReference<>(a.end()),List.copyOf(items));
-            route(out,r);
+                    new WeakReference<>(a.tap()),new WeakReference<>(a.end()),List.copyOf(items),parking);
+            route(out,r,parking==null?null:parking.cart().order());
             if (r.team()!=null) {
                 var team=r.team();
                 var horse=c.level().getEntity(team.horse());

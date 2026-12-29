@@ -48,7 +48,8 @@ public final class MilkVat extends BlockEntity {
 
     boolean removable(ServerLevel world,ServerPlayer actor) {
         return damaged==null && milk.isEmpty() && (owner.equals(LandBook.NONE) || owner.equals(actor.getUUID()))
-                && !DairyJob.occupied(world,worldPosition) && !MilkRun.occupied(world,worldPosition);
+                && !DairyJob.occupied(world,worldPosition) && !MilkRun.occupied(world,worldPosition)
+                && !MilkRun.get(world).stands.containsKey(worldPosition);
     }
 
     private MilkVatLayout layout() {

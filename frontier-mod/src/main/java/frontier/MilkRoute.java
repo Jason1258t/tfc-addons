@@ -76,7 +76,12 @@ record MilkRoute(Staff staff, BlockPos source, DairyDestination from, int stock,
         int stock=milk(l.getBlockEntity(source)), initial=milk(l.getBlockEntity(receiver));
         require(stock>=amount,"Не хватает коровьего молока в накопителе");
         require(initial>=0 && initial<=to.capacity()-amount,"В приёмнике не хватает места или другое молоко");
-        var team=choice==2 || choice==3 || choice>=5?MilkCart.quote(c,source,receiver,Math.max(1,amount/10000)):null;
+        MilkCart.Plan team=null;
+        if (choice==2 || choice==3 || choice>=5) {
+            var parking=MilkRun.get(l).stands.get(source);
+            int count=Math.max(1,amount/10000);
+            team=parking==null?MilkCart.quote(c,source,receiver,count):parking.inspect(c,from,receiver,count);
+        }
         var route=new MilkRoute(staff,source,from,stock,receiver,to,initial,amount,team);
         require(route.choice()==choice,CHANGE);
         return route;
@@ -88,7 +93,7 @@ record MilkRoute(Staff staff, BlockPos source, DairyDestination from, int stock,
                 "Сыровару нужен доступ ко всей ёмкости");
     }
 
-    Access access(Context c,boolean picked,boolean drawn,boolean delivered) {
+    Access access(Context c,boolean picked,boolean drawn,boolean delivered,boolean reuse) {
         var l=c.level();
         var npc=CheeseJob.employee(c,staff);
         require(!CheeseJob.get(l).quarantined() && CheeseJob.active(l,staff.worker())==null
@@ -97,7 +102,7 @@ record MilkRoute(Staff staff, BlockPos source, DairyDestination from, int stock,
                 "Завершите дойку или освободите приёмник у сыроварни");
         var chest=DairyAccess.station(c,staff.work());
         require(DairyAccess.permissions(l,c.actor(),npc,null,staff.work()),"Нет доступа к рабочему сундуку");
-        for (int i=0;i<count();i++) {
+        if (!reuse && (team==null || !picked)) for (int i=0;i<count();i++) {
             var slot=chest.getItem(SLOT+i);
             require(picked?slot.isEmpty():MilkCarrier.empty(slot),picked?"Освободите ячейки тары для возврата":
                     "Положите по одной пустой дубовой бочке TFC в ячейки с пятой, всего "+count());

@@ -490,8 +490,8 @@
     "frontier-milk-cart-book18": {
       "steps": [
         {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
-         "cmd":["frontier-milk-cart18-test book","sleep 150","frontier-milk-cart18-test report"],
-         "expect":["FRONTIER MILKCART18 PASS book=verified barrels=3 milk=30000 cargo=rack inventory=empty stale=blocked replay=blocked returned=3"],"failOn":["ASSERTFAIL","FRONTIER MILKCART18 FAIL"],"timeout":1800}
+         "cmd":["frontier-milk-cart18-test book","sleep 300","frontier-milk-cart18-test report"],
+         "expect":["FRONTIER MILKCART18 PASS book=verified trips=2 barrels=3 milk=60000 cargo=rack inventory=empty stale=blocked replay=blocked returned=3 reused=3 dock=tap"],"failOn":["ASSERTFAIL","FRONTIER MILKCART18 FAIL"],"timeout":1800}
       ]
     },
     "frontier-grain18": {
