@@ -66,12 +66,21 @@ public final class LandBook {
         if (!page.getBoolean("Success") || page.contains("Error") || !page.hasUUID("Worker")
                 || !page.contains("Source",Tag.TAG_LONG) || !page.contains("Receiver",Tag.TAG_LONG)
                 || !page.contains("Amount",Tag.TAG_INT) || !page.contains("Cart",Tag.TAG_BYTE)
-                || page.getByte("Cart")!=0 && page.getByte("Cart")!=1) return null;
+                || page.getByte("Cart")!=0 && page.getByte("Cart")!=1
+                || page.contains("Parking") && (!page.hasUUID("Parking") || NONE.equals(page.getUUID("Parking"))
+                    || !page.getBoolean("Cart"))) return null;
         return milkQuote(menu,core,page.getUUID("Worker"),BlockPos.of(page.getLong("Source")),
                 BlockPos.of(page.getLong("Receiver")),page.getInt("Amount"),page.getBoolean("Cart"));
     }
 
     public static boolean milkResult(Request quote,CompoundTag page,boolean assigned) {
+        return milkResult(quote,page,assigned,page.hasUUID("Parking")?page.getUUID("Parking"):null);
+    }
+
+    /** Parking is the previous rack identity, not the new order. Never silently switch to chest barrels. */
+    public static boolean milkResult(Request quote,CompoundTag page,boolean assigned,UUID parking) {
+        if (parking==null?page.contains("Parking"):!page.hasUUID("Parking") || !parking.equals(page.getUUID("Parking")))
+            return false;
         if (quote==null || !quote.equals(milkRoute(quote.menu(),quote.center(),page))
                 || page.getString("Estimate").isBlank()) return false;
         return assigned?Action.MILK_ASSIGN.name().equals(page.getString("Action")) && !page.contains("Signature")
@@ -82,7 +91,11 @@ public final class LandBook {
     }
 
     public static Request milkApproval(Request quote,CompoundTag page) {
-        if (!milkResult(quote,page,false)) return null;
+        return milkApproval(quote,page,page.hasUUID("Parking")?page.getUUID("Parking"):null);
+    }
+
+    public static Request milkApproval(Request quote,CompoundTag page,UUID parking) {
+        if (!milkResult(quote,page,false,parking)) return null;
         return new Request(quote.menu(),Action.MILK_ASSIGN,quote.center(),quote.first(),quote.last(),quote.id(),
                 page.getLong("Signature"),quote.choice());
     }
