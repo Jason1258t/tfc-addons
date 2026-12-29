@@ -54,13 +54,19 @@ final class FarmTaxScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
             if (!reply.getBoolean("Success")) problem=Component.literal(reply.getString("Error"));
             else {
                 page=reply;
-                percent=initial()/100;
+                percent=effective(page)/100;
             }
         } else if (++ticks>=100) problem=tr("timeout");
         else return;
         waiting=null;buttons();
     }
-    private int initial() {return page.getInt("NextRate")<0?page.getInt("Rate"):page.getInt("NextRate");}
+    private static int effective(CompoundTag page) {
+        return page.getInt("NextRate")<0?page.getInt("Rate"):page.getInt("NextRate");
+    }
+    static Component nextPeriod(CompoundTag page) {
+        return tr(page.getInt("NextRate")<0?"tax_unchanged":"tax_next",
+                page.getLong("Period")+2,rate(effective(page)));
+    }
     private static String rate(int bps) {return java.math.BigDecimal.valueOf(bps,2).stripTrailingZeros().toPlainString()+" %";}
     private void button(int left,int top,int width,Component caption,Runnable task) {
         addRenderableWidget(Button.builder(caption,b->task.run()).bounds(x+left,y+top,width,18).build());
@@ -80,7 +86,7 @@ final class FarmTaxScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
                 if (percent+by>=0 && percent+by<=100)
                     button(left,90,40,Component.literal((by>0?"+":"")+by),()->{percent+=by;buttons();});
             }
-            if (percent*100!=initial()) button(10,181,280,tr("tax_review"),()->{confirm=true;buttons();});
+            if (percent*100!=effective(page)) button(10,181,280,tr("tax_review"),()->{confirm=true;buttons();});
         }
     }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
@@ -102,7 +108,7 @@ final class FarmTaxScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         }
         long next=page.getLong("Period")+2;
         wrap(g,tr("tax_current",next-1,rate(page.getInt("Rate"))),39,2,INK);
-        wrap(g,tr("tax_next",next,rate(initial())),61,2,GREEN);
+        wrap(g,nextPeriod(page),61,2,GREEN);
         if (page.getLong("Signature")==0) {wrap(g,tr("tax_saved"),99,6,GREEN);return;}
         String value=rate(percent*100);
         g.drawString(font,value,x+150-font.width(value)/2,y+95,INK,false);
