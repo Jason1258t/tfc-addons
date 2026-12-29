@@ -65,7 +65,7 @@ public final class FieldWork {
     public static PlanView plan(ServerPlayer owner, BlockPos core, UUID farmer, List<BlockPos> soils,
                                 int cycles, boolean market, UUID order) {
         if (soils.isEmpty() || soils.size() > FarmPlan.MAX_PLOTS || cycles < 1 || cycles > FarmPlan.MAX_CYCLES)
-            throw new IllegalArgumentException("Допустимо 1–8 грядок и 1–16 циклов");
+            throw new IllegalArgumentException("Допустимо до 144 грядок по оснащению и 1–16 циклов");
         return begin(owner, core, farmer, soils, cycles, market, order, null, false);
     }
 
@@ -98,6 +98,7 @@ public final class FieldWork {
         if (lane != null && (!p.town().equals(lane.town()) || !p.work().equals(lane.work())))
             throw new IllegalArgumentException("Хозяйство изменилось после сева");
         if (old != null && old.plan.drilled == (lane != null) && old.plan.same(p, soils, cycles)) return old.plan.view();
+        if (lane==null) FieldCapacity.quote(a.chest(),List.of(),soils).require();
         if (Earthworks.blocks(level,farmer,soils::contains)) throw new IllegalStateException("Поле занято мелиорацией");
         if (SowingJob.busy(level, farmer) || soils.stream().anyMatch(pos -> SowingJob.reserved(level, pos)))
             throw new IllegalStateException("Фермер или участок заняты сеялкой");
@@ -128,7 +129,13 @@ public final class FieldWork {
             }
         }
         var land=Territory.get(level);
-        var existing=land.field(p.town(),p.owner(),farmer,soils,null,false);
+        // A book order can span distinct, already registered parcels. Never merge titles
+        // or silently extend an existing parcel to include an unclaimed bed.
+        boolean registered=lane==null && soils.stream().allMatch(pos->land.at(pos)!=null);
+        if (registered) for (var soil:soils)
+            if (land.field(p.town(),p.owner(),farmer,List.of(soil),null,false)==null)
+                throw new IllegalArgumentException("Проверьте границы каждого поля");
+        var existing=registered?land.at(soils.getFirst()).id():land.field(p.town(),p.owner(),farmer,soils,null,false);
         if (lane!=null && existing==null) throw new IllegalArgumentException("Нужно сверить участок посева");
         var plan = lane == null ? FarmPlan.create(p, soils, cycles) : new FarmPlan(adopted, 1, true);
         if (preview) {
@@ -196,6 +203,12 @@ public final class FieldWork {
         if (!level.hasChunksAt(p.soil().offset(-4,-1,-4), p.soil().offset(4,1,4))) { j.status = "UNLOADED"; return; }
         if (j.plan.drilled && (!SownStrip.matches(level, p) || !j.samePlant(level))) {
             j.stamp(chest, Phase.SKIPPED);
+            return;
+        }
+        // Finish a carry and save standing crops even when an implement breaks.
+        if (!j.plan.drilled && (j.phase==Phase.SCOUT || j.phase==Phase.FETCH)
+                && j.plan.beds.size()>FieldCapacity.quote(chest,List.of(),List.of()).bedLimit()) {
+            j.status="CAPACITY";
             return;
         }
         if (j.phase == Phase.SCOUT && !j.route.approach(level, j, a.npc(), p.soil())) return;

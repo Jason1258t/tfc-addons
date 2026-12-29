@@ -113,7 +113,7 @@ public final class BookChecks {
             var q=LandBook.plantQuote(14,center,field,n);
             check(new LandBook.Request(14,LandBook.Action.PLANT_QUOTE,center,bed,bed,parcel,12,n).equals(q),"plant quote");
             review.putInt("Cycles",n);
-            for (int count=1;count<=8;count++) {
+            for (int count=1;count<=LandBook.PLANT_BEDS;count++) {
                 review.putInt("Beds",count);
                 var sign=LandBook.plantApproval(q,review);
                 check(new LandBook.Request(14,LandBook.Action.PLANT_ASSIGN,center,bed,bed,parcel,-550,n).equals(sign),
@@ -135,7 +135,7 @@ public final class BookChecks {
         }
         for (String key:java.util.List.of("Beds","Cycles","Version","Pos","Signature")) {
             var invalid=review.copy();
-            if (key.equals("Beds")) invalid.putInt(key,9);
+            if (key.equals("Beds")) invalid.putInt(key,LandBook.PLANT_BEDS+1);
             else if (key.equals("Cycles")) invalid.putInt(key,15);
             else invalid.putLong(key,0);
             check(LandBook.plantApproval(q,invalid)==null,"stale planting offer "+key);
@@ -145,7 +145,7 @@ public final class BookChecks {
         check(!LandBook.plantResult(q,review,true),"missing order");
         review.putUUID("Order",new UUID(18,4));
         check(LandBook.plantResult(q,review,true) && LandBook.plantApproval(q,review)==null,"receipt reused");
-        System.out.println("PASS planting map and forecast, 128 choices, malformed requests blocked");
+        System.out.println("PASS planting map and forecast, 2304 choices, malformed requests blocked");
     }
 
     public static void main(String[] args) throws Exception {

@@ -63,12 +63,11 @@ public final class IrrigationValve extends BlockEntity {
         stopUntil=0;
     }
 
-    private static String label(FieldCrop crop) {return crop==FieldCrop.CARROT?"морковь":"капуста";}
 
     String status(ServerPlayer actor,UUID care) {
         if (order==null || !order.owner().equals(actor.getUUID())) return "Автополив выключен";
         String note=order.care().equals(care)?progress:"Уход изменился. Остановите прежнее поручение у вентиля";
-        String mode=order.beforeSowing()?"до посева · "+label(order.crop()):"по культурам на грядках";
+        String mode=order.beforeSowing()?"до посева · "+order.crop().label:"по культурам на грядках";
         return "Автополив · "+mode+" · "+note+" · последняя подача "+lastCost+" мБ";
     }
 
@@ -159,8 +158,8 @@ public final class IrrigationValve extends BlockEntity {
             if (order!=null) return manual+". "+status(actor,q.care())+". Для остановки нажмите дважды пустой рукой";
             if (q.dedication()==null) return manual+". Для автополива выделите бак в книге";
             return manual+". Пустой рукой за 15 секунд — поручить фермеру автополив. "
-                    +(q.plants().isEmpty()?"До посева одна подача под "+(crop==FieldCrop.CARROT?"морковь":"капусту")+". ":"")
-                    +"Фермер подаёт по "+FieldMoisture.DOSE+" мБ на нуждающуюся грядку с морковью или капустой. "
+                    +(q.plants().isEmpty()?"До посева одна подача под "+crop.accusative+". ":"")
+                    +"Фермер подаёт по "+FieldMoisture.DOSE+" мБ на нуждающуюся грядку с морковью, капустой или ячменём. "
                     +"При смене культуры полив подстроится";
         } catch (IllegalArgumentException|IllegalStateException bad) {
             return problem(bad);
@@ -233,8 +232,9 @@ public final class IrrigationValve extends BlockEntity {
             order=order.plantedOnly();
             lastCost=q.cost();
             long carrots=q.beds().stream().filter(p->q.plants().get(p)==FieldCrop.CARROT).count();
+            long barley=q.beds().stream().filter(p->q.plants().get(p)==FieldCrop.BARLEY).count();
             progress=q.plants().isEmpty()?"Предпосевная подача выполнена":"Полито · морковь "+carrots
-                    +" · капуста "+(q.beds().size()-carrots);
+                    +" · капуста "+(q.beds().size()-carrots-barley)+(barley>0?" · ячмень "+barley:"");
             setChanged();
         } catch (IllegalArgumentException|IllegalStateException bad) {
             progress=problem(bad);

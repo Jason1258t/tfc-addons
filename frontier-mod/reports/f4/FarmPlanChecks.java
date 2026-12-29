@@ -53,7 +53,8 @@ public final class FarmPlanChecks {
         var book = new FieldLedger(lookup);
         var square = FarmPlan.rectangle(B.south(), A);
         check(square.size() == 8 && square.getFirst().equals(A) && square.getLast().equals(B.south()), "rectangle");
-        refuse(() -> FarmPlan.rectangle(A, A.east(8)));
+        check(FarmPlan.rectangle(A, A.east(11).south(11)).size()==144,"full assignment");
+        refuse(() -> FarmPlan.rectangle(A, A.east(144)));
         refuse(() -> FarmPlan.rectangle(A, A.above()));
         refuse(() -> FarmPlan.rectangle(A, new BlockPos(Integer.MIN_VALUE,199,Integer.MIN_VALUE)));
         refuse(() -> book.accept(p, List.of(A,A), 2));

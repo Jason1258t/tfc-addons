@@ -11,7 +11,7 @@ import net.minecraft.core.BlockPos;
 
 /** One farmer, one chest, independent growing plants, at most one physical action per visit. */
 final class FarmPlan {
-    static final int MAX_PLOTS = 8, MAX_CYCLES = 16;
+    static final int MAX_PLOTS = 144, MAX_CYCLES = 16;
     final List<Job> beds;
     final int cycles;
     final boolean drilled;
@@ -44,7 +44,7 @@ final class FarmPlan {
         if (drilled) SownStrip.validate(jobs, cycles);
         else if (jobs.isEmpty() || jobs.size() > MAX_PLOTS || cycles < 1 || cycles > MAX_CYCLES
                 || jobs.stream().anyMatch(j -> j.phase == Phase.SKIPPED))
-            throw new IllegalArgumentException("Допустимо 1–8 грядок и 1–16 циклов");
+            throw new IllegalArgumentException("Допустимо до 144 грядок по оснащению и 1–16 циклов");
         beds = List.copyOf(jobs);
         this.cycles = cycles;
         var seen = new HashSet<BlockPos>();
