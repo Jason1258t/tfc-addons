@@ -21,7 +21,13 @@ public final class HomeBook {
     record Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
                  HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
                  SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change,HomeDelivery.Recall recall,
-                 HomeRepair.Offer repair) {
+                 HomeRepair.Offer repair,HomeRelease.Consent consent) {
+        Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
+              HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
+              SettlementRoster.Resident person,SettlementRoster.Vacancy job,HomeAssignment.Change change,
+              HomeDelivery.Recall recall,HomeRepair.Offer repair) {
+            this(town,draft,token,expires,action,staff,plan,id,bid,person,job,change,recall,repair,null);
+        }
         Offer(UUID town,HomeRequest draft,long token,long expires,HomeRequest.Action action,
               HomeStaff.Terms staff,HomePlan plan,UUID id,HomeBuild.Bid bid,
               SettlementRoster.Resident person,SettlementRoster.Vacancy job) {
@@ -92,6 +98,10 @@ public final class HomeBook {
         if (old.id()!=null)
             require(old.plan().equals(land.homes(c.town().id(),c.actor().getUUID()).get(old.id())),CHANGED);
         switch (q.action()) {
+            case RELEASE_HOME -> {
+                require(q.view()==HomeRequest.View.RELEASE && old.id()!=null && q.index()==0,CHANGED);
+                HomeRelease.apply(c,old.id(),old.consent());
+            }
             case CLOSE_JOB -> {
                 require(q.view()==HomeRequest.View.WITHDRAW && old.job()!=null
                         && old.job().equals(HomeStaff.withdrawal(c,q,new CompoundTag())),CHANGED);
@@ -188,6 +198,8 @@ public final class HomeBook {
         var parcel=land.at(q.a());
         var homes=land.homes(town,c.actor().getUUID());
         UUID id=parcel!=null && homes.containsKey(parcel.id())?parcel.id():null;
+        boolean decree=q.view()==HomeRequest.View.RELEASE;
+        require(!decree || id!=null && q.index()==0 && land.homeOrder(id)!=null,"Для указа нужен подписанный дом");
         var plan=id==null?project(q):homes.get(id);
         out.putLong("Corner",plan.corner().asLong());
         out.putInt("Facing",FACES.indexOf(plan.front()));
@@ -257,6 +269,15 @@ public final class HomeBook {
         out.putInt("Done",order.done());
         out.putLong("Work",order.chest.asLong());
         out.putString("Status",HomeBuild.status(c,id));
+        if (decree) {
+            var consent=HomeRelease.review(c,id);
+            out.putBoolean("Complete",order.complete());
+            out.putString("Status",(order.complete()?"Пустой дом":"Остановить заказ "+order.done()+"/"+order.total)
+                    +" · участок "+id.toString().substring(0,8)+" · "+parcel.cells().size()+" клеток"
+                    +(consent.registered()?" · снять койку с учёта":"")+" · расчистка вручную");
+            return new Offer(town,q,token,expires,RELEASE_HOME,null,plan,id,null,null,null,null,null,null,consent);
+        }
+        out.putBoolean("SignedHome",true);
         if (!order.complete()) {
             SettlementRoster.Resident selected;
             try { selected=builder(c,order,q.index(),out); }

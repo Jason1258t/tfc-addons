@@ -65,7 +65,8 @@ public final class HomeBookChecks {
         var plan=new HomePlan(new BlockPos(-102,79,63),Direction.NORTH,"oak");
         check(HomeRequest.View.SITE.ordinal()==0 && HomeRequest.View.STAFF.ordinal()==1,"legacy views");
         check(ADVANCE.ordinal()==10 && PAUSE.ordinal()==11 && RESUME.ordinal()==12 && REASSIGN.ordinal()==13 && RECALL.ordinal()==14 && RESTORE.ordinal()==15 && WRITE_OFF.ordinal()==16
-                && CLOSE_JOB.ordinal()==17 && HomeRequest.View.WITHDRAW.ordinal()==5,
+                && CLOSE_JOB.ordinal()==17 && HomeRequest.View.WITHDRAW.ordinal()==5
+                && RELEASE_HOME.ordinal()==18 && HomeRequest.View.RELEASE.ordinal()==6,
                 "append-only crew controls");
         int count=0;
         try {
@@ -96,6 +97,14 @@ public final class HomeBookChecks {
         var read=new HomeRequest(81,HomeRequest.View.SITE,plan.corner(),plan.head(),0,0,0,REVIEW,0);
         var offer=new HomeBook.Offer(town,read,89,500,SIGN,null,plan,new UUID(21,2),null,null,null);
         var sign=read.with(SIGN,89);
+        var decree=new HomeRequest(81,HomeRequest.View.RELEASE,plan.corner(),plan.head(),0,0,0,REVIEW,0);
+        var release=new HomeBook.Offer(town,decree,87,500,RELEASE_HOME,null,plan,new UUID(21,2),null,null,null);
+        check(release.matches(decree.with(RELEASE_HOME,87),town,499)
+                && !release.matches(decree.with(CANCEL,87),town,499)
+                && !release.matches(read.with(RELEASE_HOME,87),town,499)
+                && !release.matches(decree.with(RELEASE_HOME,87),town,500)
+                && !release.matches(decree.with(RELEASE_HOME,87),new UUID(3,5),499)
+                && !offer.matches(read.with(RELEASE_HOME,89),town,499),"house decree scope");
         check(offer.matches(sign,town,499) && offer.matches(read.with(CANCEL,89),town,499),"review");
         check(!offer.matches(new HomeRequest(81,HomeRequest.View.PANES,read.a(),read.b(),0,0,0,SIGN,89),town,4),
                 "different glazing on signed offer");
@@ -154,7 +163,7 @@ public final class HomeBookChecks {
         for (String lang:new String[]{"ru_ru","en_us"}) {
             var entries=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/frontier/lang/"+lang+".json"))).getAsJsonObject();
             for (var key:java.util.List.of("role_builder","role_artisan","switch_role","artisan_help",
-                    "confirm_open_artisan","confirm_hire_artisan","withdraw","withdraw_help"))
+                    "confirm_open_artisan","confirm_hire_artisan","withdraw","withdraw_help","decree","decree_help","confirm_stop_home"))
                 check(entries.has("frontier.home."+key),lang+key);
             for (var action:HomeRequest.Action.values()) if (action!=REVIEW) {
                 var key=action.name().toLowerCase(java.util.Locale.ROOT);
