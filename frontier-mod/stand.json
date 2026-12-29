@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-home18-book": {"shots":["map","bill","rotated","staff","blocked"],"timeout":1800},
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
     "frontier-lots-ui18": {"shots":["first","second","quote","reserved"],"timeout":1800},
     "frontier-target-ui18": {"shots":["empty","stock","review","active","stop","off"],"timeout":1800},
