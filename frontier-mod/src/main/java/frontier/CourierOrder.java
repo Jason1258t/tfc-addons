@@ -17,26 +17,32 @@ import net.minecraft.world.level.chunk.LevelChunk;
 final class CourierOrder {
     static final String KEY = "FrontierCourier";
     /** One named warehouse bin and one line of the builder's accepted estimate. */
-    record Supply(UUID build,UUID builder,UUID vacancy,UUID seal,int slot,boolean valve) {
+    record Supply(UUID build,UUID builder,UUID vacancy,UUID seal,int slot,boolean valve,String material) {
+        Supply(UUID build,UUID builder,UUID vacancy,UUID seal,int slot,boolean valve) {
+            this(build,builder,vacancy,seal,slot,valve,null);
+        }
+        String proofKey() { return material==null?"FrontierIrrigationBuild":HomeBuild.STAMP; }
         Supply {
             if (build==null || builder==null || vacancy==null || seal==null || builder.equals(LandBook.NONE)
-                    || vacancy.equals(LandBook.NONE) || seal.equals(LandBook.NONE) || slot<0 || slot>=18)
+                    || vacancy.equals(LandBook.NONE) || seal.equals(LandBook.NONE) || slot<0 || slot>=18
+                    || material!=null && (valve || !HomeSupply.allowed(material)))
                 throw new IllegalArgumentException("Проверьте строителя, метку и ячейку склада");
         }
         void check(Binding binding,int count) {
             if (build.equals(LandBook.NONE) || binding.form()!=SettlementResidency.Form.MUNICIPAL
                     || builder.equals(binding.worker()) || vacancy.equals(binding.job()) || count<1
-                    || count>(valve?1:IrrigationOrder.MAX_PIPES))
+                    || count>(material!=null?64:valve?1:IrrigationOrder.MAX_PIPES))
                 throw new IllegalArgumentException("Проверьте поручение на монтаж и партию деталей");
         }
         boolean accepts(ItemStack stack) {
+            if (material!=null) return HomeSupply.plain(stack,material);
             return !stack.isEmpty() && stack.getComponentsPatch().isEmpty()
                     && stack.is(valve?Frontier.VALVE_ITEM.get():Frontier.PIPE_ITEM.get());
         }
         boolean stamped(CompoundTag source,CompoundTag receiver,Binding b) {
             if (!source.hasUUID(WarehouseSupply.KEY) || !seal.equals(source.getUUID(WarehouseSupply.KEY))) return false;
             if (build.equals(LandBook.NONE)) return true; // Estimate only, rejected by check before reservation.
-            var proof=receiver.getCompound("FrontierIrrigationBuild");
+            var proof=receiver.getCompound(proofKey());
             return proof.hasUUID("Order") && build.equals(proof.getUUID("Order"))
                     && proof.hasUUID("Worker") && builder.equals(proof.getUUID("Worker"))
                     && proof.hasUUID("Job") && vacancy.equals(proof.getUUID("Job"))
@@ -54,11 +60,12 @@ final class CourierOrder {
             n.putUUID("Seal",seal);
             n.putInt("Slot",slot);
             n.putBoolean("Valve",valve);
+            if (material!=null) n.putString("Material",material);
             return n;
         }
         static Supply read(CompoundTag n) {
             return new Supply(n.getUUID("Build"),n.getUUID("Builder"),n.getUUID("Vacancy"),n.getUUID("Seal"),
-                    n.getInt("Slot"),n.getBoolean("Valve"));
+                    n.getInt("Slot"),n.getBoolean("Valve"),n.contains("Material")?n.getString("Material"):null);
         }
     }
 
@@ -217,10 +224,12 @@ final class CourierOrder {
     boolean authorized(Port source,Port receiver) {
         if (supply==null) return true;
         if (!supply.stamped(source.data,receiver.data,b)) return false;
-        var proof=receiver.data.getCompound("FrontierIrrigationBuild");
+        var proof=receiver.data.getCompound(supply.proofKey());
         if (!proof.contains("Shipped",Tag.TAG_INT)) return false;
         int i=proof.getInt("Shipped");
         try {
+            if (supply.material()!=null)
+                return HomeSupply.read(proof.getCompound("Supply")).authorized(this,i,source.items);
             var plan=IrrigationSupply.read(proof.getCompound("Supply"));
             if (i<0 || i>=plan.trips().size() || !plan.order(supply.build(),i).equals(id)) return false;
             var trip=plan.trips().get(i);
