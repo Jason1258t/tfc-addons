@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-home18-crew": {"shots":["auto","first","second","signed","paused","handover","confirm","resumed"],"timeout":1800},
     "frontier-home18-road": {"shots":["map","longer","shorter","marked","returned"],"timeout":1800},
     "frontier-home18-windows": {"shots":["map","bill","rotated","panes","staff","blocked"],"timeout":1800},
     "frontier-home18-book": {"shots":["map","bill","rotated","staff","blocked"],"timeout":1800},
