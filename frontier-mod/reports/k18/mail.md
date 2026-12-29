@@ -42,3 +42,7 @@ JDK 21, две JVM для записи и чтения NBT, обычные ко�
 ./gradlew --offline --max-workers=1 -I reports/k18/pizza-order.gradle \
   -PoldMail="$PWD/build/k18/pizzaOrder/pizzaOrder-ca9eaad7-196c-4262-80cb-14bbae0d8833.nbt.mail" inboxChecks jar devtestJar
 ```
+
+## Независимая сверка MAIL18 · 30 декабря
+
+[Условия](../wave18/WORKER-MAIL-01.md) заданы до получения результата. Внешний файл из work `d711441a` сопоставлен с игровыми правилами через [mail_proof.py](../wave18/mail_proof.py). Совпали 16 решений по личным посылкам и 16 по заказам кухни. С проверкой числа строк всего 33 условия. Это сверка допуска и занятости двух ячеек. Движение NPC требует отдельной приёмки.

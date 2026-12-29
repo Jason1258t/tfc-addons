@@ -2,7 +2,7 @@
 
 Интеграция `test/frontier-wave18-integration` от `b677a6b7` в дереве `/Users/ivan/vscodeProjects/Frontier-wave7-test`. Команды ниже выполнять из `frontier-mod`. Исходное дерево `feat/frontier-art-direction` сохранено. Работа локальная, выпуска и переноса в main нет.
 
-## Сводка первого координатора · 30 декабря, 00:26 МСК
+## Сводка первого координатора · 30 декабря, 00:27 МСК
 
 **Интеграция `ee36a4c39a01515633e89c7621f347a5430a9875`, игровой код `76f450b1`.** [Владение](#координация). Принятый в начале HEAD `afb73cec`. Включены [HOME18](../home18/admission-decree.md) по `4cf740a8` через `e2dcc9f1`, затем по `dc46dfc2` через `546792bd`. Решение Б по указу и А по переезду с согласия жильца. Равноценная комната в другом сданном доме с суммарным путём на работу и обратно не длиннее прежнего. REHOUSE в конце HomeRequest. Номера LandBook и формат мира сохранены. Обе стороны обновлять вместе.
 
@@ -77,12 +77,14 @@
 
 ### Незавершённые работы Forge Spirits
 
+DAIRY18 и MAIL18 приняты. Из исходных трёх задач остаётся остановленная HOME18. Отдельные задания HOME18 ведёт координатор жилья.
+
 [Оператор](codex://threads/01a2c2de-451b-7d22-ade2-cf94195648d1) зарегистрирован. Только он управляет профилем, очередью, попытками и доставкой в work проекта `tfc-frontier`. [Журнал](file:///Users/ivan/.local/share/forge-spirits/frontier-1229-18/RUN-FRONTIER-18.md). На 21:43 МСК партия остановлена. HOME18 `tMMSOVKVBHN73QS2FYLR4UUGE74` failed rev 20. После потери ответа на `fr-20261229-18-a-issue-17` обнаружена пятая попытка `aNQZ6MOFHT5ESDP34MDSDPCAVON` с contractor_failed. Причина неизвестна. Пакета нет, точная запись с LF не проверена. Оригинал `aSVPPSDR6MQLQ6L2ZY3N3FQ3IVS` сохранён. [HOME18](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/HOME18-OWNER.md) и [DAIRY18](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/DAIRY18-OWNER.md) согласовали остановку без finish, шестой попытки и ручной доставки.
 
 Сверена [квитанция восстановления профиля](file:///Users/ivan/.local/share/forge-spirits/frontier-1229-18/restored-3.json). Оператор уже вернул `text frontier-mod/drafts/README.md`, rev 3. На момент восстановления work `0a81b391de2eec61c169096d7ded8740e160d48e`. Затем оператор возобновил независимые задания Frontier без зависимости от HOME18.
 
 - [DAIRY18](WORKER-DAIRY-01.md) от `4e2a74e4`, `t3RBENNELA5JT24X325BYCYY2ZS`. Попытка `aM64L3R2BEZAEJXGNIOM6ONNQSI` rev 4 criteria_failed. Нет решений, последняя строка повторена. Уточнены шаблоны 16 строк без подсказок. Уточнение `fr-20261229-18-b-issue-5`, попытка `aKQ27DEN6T6ER4KZQNLNHLJV6TM` принята. Доставка в work от `0a81b391de2eec61c169096d7ded8740e160d48e` до `889232499a13220d5936d77a9519eecaad0d8a0a`, оба ордера approved, merge confirmed. По proof.git проверен один файл SHA-256 `0566a0a9ba46c832dbe645cc17fb28dac7c23d30dbc025336f268022b0566474`. Все 16 решений совпали с CheeseDemand. Журнал `/tmp/frontier-w18/coord-delivery-88923249.log`. Не повторять.
-- [MAIL18](WORKER-MAIL-01.md) от `3a7a8389`, `tJ4GFLH3GODM2JJLXNMAHHELTVN`. Попытка `aHZDIAWPDQ6OMAXVK7XFSDXMU4R` rev 4 contractor_failed. Файла, патча и доставки нет. В общем журнале согласовано одно уточнение входных шаблонов на той же карточке после DAIRY18. Критерии сохранены. В 00:25:43 rev 7 running от `88923249`, `fr-20261229-18-m-issue-5`.
+- [MAIL18](WORKER-MAIL-01.md) от `3a7a8389`, `tJ4GFLH3GODM2JJLXNMAHHELTVN`. Попытка `aHZDIAWPDQ6OMAXVK7XFSDXMU4R` rev 4 contractor_failed. Файла, патча и доставки нет. В общем журнале согласовано одно уточнение входных шаблонов на той же карточке после DAIRY18. Критерии сохранены. Уточнение `fr-20261229-18-m-issue-5`, попытка `aY2NAK65RHZQ5MKHDFYOJOEY3X3` принята. Доставка в work от `889232499a13220d5936d77a9519eecaad0d8a0a` до `d711441a3f1aa0417c41ce8326e235d89c6f6238`, оба ордера approved, merge confirmed. В proof.git один новый файл, SHA-256 `97266f583b5a14af1d37aa8633393b4eda9703dcea5a933e28f021a02d092d74`. В 16 строках совпали все 32 решения о приёме. Журнал `/tmp/frontier-w18/coord-delivery-d711441a.log`. Не повторять.
 
 Сначала прочитать RUN и готовые результаты в build. Для новой подтверждённой доставки однократно вызвать из frontier-mod `python3 -B reports/wave18/dairy_proof.py "$HOME/.local/share/forge-spirits/frontier-1229-18/proof.git" "$PARENT" "$COMMIT"` для DAIRY18 или заменить имя скрипта на `mail_proof.py` для MAIL18. Взять точные SHA родителя и доставки из RUN. Проверяется один новый файл, все 16 входов и совпадение решений с игровым кодом. Ветка work остаётся отдельной. Модельный ответ не подтверждает Minecraft.
 
