@@ -21,6 +21,7 @@ final class LandLedger {
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
+            boolean cheese=q.action()==Action.CHEESE_LIST || q.action()==Action.CHEESE_QUOTE || q.action()==Action.CHEESE_ASSIGN;
             boolean tax=q.action()==Action.FARM_TAX_VIEW || q.action()==Action.FARM_TAX_SET;
             boolean purchase=q.action()==Action.FARM_TARGET_VIEW || q.action()==Action.FARM_TARGET_SET
                     || q.action()==Action.FARM_LIST || q.action()==Action.FARM_QUOTE
@@ -34,6 +35,7 @@ final class LandLedger {
             boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
             boolean network=irrigation || q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
+                if (q.action()!=Action.CHEESE_ASSIGN) menu.cheeseOffer=null;
                 if (q.action()!=Action.FARM_TAX_SET) menu.taxOffer=null;
                 if (q.action()!=Action.FARM_TARGET_SET) menu.targetOffer=null;
                 if (q.action()!=Action.FARM_BUY) menu.purchaseOffer=null;
@@ -45,13 +47,14 @@ final class LandLedger {
                 if (q.action()!=Action.CARE_ASSIGN) menu.careOffer=null;
                 if (!keeper) menu.keeperOffer=null;
                 if (!network) menu.networkOffer=null;
-                if (tax || purchase || keeper || network || care || planting || drill || build) {
+                if (cheese || tax || purchase || keeper || network || care || planting || drill || build) {
                     menu.deliveryOffer=null;
                     menu.supplyOffer=null;
                 }
             }
-            if (tax || purchase || keeper || network || care || planting || drill || build) {
-                if (tax) FarmTax.page(c,q,out);
+            if (cheese || tax || purchase || keeper || network || care || planting || drill || build) {
+                if (cheese) CheeseBook.page(c,q,out);
+                else if (tax) FarmTax.page(c,q,out);
                 else if (purchase) KitchenOrderBook.page(c,q,out);
                 else if (build) IrrigationBook.page(c,q,out);
                 else if (drill) FieldDrillBook.page(c,q,out);
@@ -237,7 +240,7 @@ final class LandLedger {
         var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
         var land=Territory.get(c.level());
         return switch (q.action()) {
-            case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
+            case CHEESE_LIST,CHEESE_QUOTE,CHEESE_ASSIGN,KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
                     DAIRY_LIST,DAIRY_QUOTE,DAIRY_ASSIGN,DAIRY_STAFF,DAIRY_OPEN,DAIRY_HIRE,
                     KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
                     SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN,CARE_STOP,PLANT_QUOTE,PLANT_ASSIGN,HARVEST_STOP,

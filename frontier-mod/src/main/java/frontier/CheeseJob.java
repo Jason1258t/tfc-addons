@@ -53,6 +53,11 @@ final class CheeseJob extends SettlementData {
                 && receiver.equals(b.plan.receiver));
     }
 
+    Batch latest(UUID worker) {
+        mutable();
+        return workers.get(worker);
+    }
+
     static Batch active(ServerLevel level,UUID worker) {
         var book=get(level);
         var b=book.workers.get(worker);
@@ -136,6 +141,22 @@ final class CheeseJob extends SettlementData {
             this.phase=phase;
         }
         Phase phase() { return phase; }
+        String status(Context c) {
+            var point=plan.receiver.toShortString();
+            if (phase==Phase.HELD) return "Сверьте расход и содержимое бочки "+point+". Повтор остановлен";
+            if (phase==Phase.DONE) return "Свёрнутое молоко в бочке "+point+" · "+2000*plan.count+" мБ";
+            if (resolve(c.level())==null) return "Проверьте доступ, расходники и метки партии у бочки "+point;
+            if (phase==Phase.WAIT) return switch (CheeseBarrel.stage(c.level(),plan.receiver,id)) {
+                case WAITING -> "Свёртывание в бочке "+point+". Дождитесь окончания выдержки";
+                case DONE -> "Свёртывание завершено. Сыровар проверит бочку "+point+" в рабочее время";
+                default -> "Сверьте запечатанную бочку "+point+" и состав партии";
+            };
+            return switch (phase) {
+                case PICKUP -> "Сыровар возьмёт сычуг × "+plan.count+" в рабочее время";
+                case SEAL -> "Сыровар несёт сычуг к бочке "+point;
+                default -> "Проверьте сыроварню";
+            };
+        }
         ItemStack cargo() { return cargo.copy(); }
 
         private void mark(ChestBlockEntity chest,Phase next) {
