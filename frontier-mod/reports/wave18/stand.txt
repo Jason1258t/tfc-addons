@@ -118,3 +118,9 @@ frontier-k18-water-20261229-101807-2ef5be4a 58648c592f0a8c4d83baa81cf0d1621b930e
   devtest ddd01929c5b6e5e09c3e6afa9e4a6985d6307f08a1c077e5466462dfa0d5aca9
   20261229-101813-b277 water from new no local result
   20261229-101818-d0ee supplied from 20261229-101813-b277 no local result
+
+frontier-mixed18-20261229-102623-87421113 fc1f27f420da31b29e31573269600e2e50b5ef17 addon_stand=pending
+  main b96e37542ce5948a7b14afdd73d6f85b9e5c06f89179772bea5a3af5a6bbd68d
+  devtest 3b7abd16630f3f95a2157fb8b6b13a9a7595f7d7299aa3ad88059aba65e9d708
+  20261229-102630-ba63 mixed from new no local result
+  20261229-102638-b3bf farmer from new no local result

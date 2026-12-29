@@ -8,11 +8,11 @@ export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 export PATH="$JAVA_HOME/bin:$PATH"
 export TFC_PLATFORM_JAR="$A/build/moddev/artifacts/neoforge-21.1.251.jar"
 case "${1:-}" in
-  k18|t18|t18-care|canopy|canopy-layout|finding-map|field-hands|land-book|routes|post|print|f5|l3|k2|water|t1|f6|f6-tools|k3|wave8|t2|t3|l4|d2|t4|l5|d3|k4|t5|a1|k6|k7|k8|k9|k10|k15|f16|t16|w18|w18-sow|w18-pipe|mixed18|k18-fire|k18-water|f46|f46-base|f18|f18-pump|w17|t17|f17|k17|k15-choice|t13|t11|t12|f11|f12|f13|f14|f10|t9|f9|t8)
+  k18|t18|t18-care|t18-plant|canopy|canopy-layout|finding-map|field-hands|land-book|routes|post|print|f5|l3|k2|water|t1|f6|f6-tools|k3|wave8|t2|t3|l4|d2|t4|l5|d3|k4|t5|a1|k6|k7|k8|k9|k10|k15|f16|t16|w18|w18-sow|w18-pipe|mixed18|k18-fire|k18-water|f46|f46-base|f18|f18-pump|w17|t17|f17|k17|k15-choice|t13|t11|t12|f11|f12|f13|f14|f10|t9|f9|t8)
     name="frontier-d1-$1"
     kind=scene
     case "$1" in f5|l3|k2|water|t1|f6|f6-tools|k3|wave8|t2|t3|l4|d2|t4|l5|d3|k4|t5|a1|k6|k7|k8|k9|k10|k15|f16|t16|w18|w18-sow|w18-pipe|mixed18|k18-fire|k18-water|f46|f46-base|f18|f18-pump|w17|t17|f17|k17|k15-choice|t13|t11|t12|f11|f12|f13|f14|f10|t9|f9|t8) name="frontier-$1"; kind=chain;; esac
-    if [[ $1 == k18 || $1 == t18 || $1 == t18-care || $1 == land-book || $1 == field-hands || $1 == canopy || $1 == canopy-layout || $1 == finding-map ]]; then name="frontier-$1"; fi
+    if [[ $1 == k18 || $1 == t18 || $1 == t18-care || $1 == t18-plant || $1 == land-book || $1 == field-hands || $1 == canopy || $1 == canopy-layout || $1 == finding-map ]]; then name="frontier-$1"; fi
     if [[ $1 == post ]]; then kind=chain; fi
     J="$T/.cache/mcp/candidates"
     O="$A/build/d1-overlay"
@@ -29,5 +29,5 @@ case "${1:-}" in
     cd "$T"
     node scripts/mcp-call.mjs tfc-pack addon_stand "{\"job\":\"$2\",\"timeout\":2500}" --timeout 2600
     ;;
-  *) echo "Use k18, t18, t18-care, post, print, routes, f5, l3, k2, water, t1, f6, f6-tools, k3, wave8, t2, t3, l4, d2, t4, l5, d3, k4, t5, a1, k6, k7, k8, k9, k10, k15, f16, t16, w18, w18-sow, w18-pipe, mixed18, k18-fire, k18-water, f46, f46-base, f18, f18-pump, w17, t17, f17, k17, k15-choice, t13, t11, t12, f11, f12, f13, f14, f10, t9, f9, t8, canopy, canopy-layout, finding-map, field-hands, land-book or judge JOB"; exit 1;;
+  *) echo "Use k18, t18, t18-care, t18-plant, post, print, routes, f5, l3, k2, water, t1, f6, f6-tools, k3, wave8, t2, t3, l4, d2, t4, l5, d3, k4, t5, a1, k6, k7, k8, k9, k10, k15, f16, t16, w18, w18-sow, w18-pipe, mixed18, k18-fire, k18-water, f46, f46-base, f18, f18-pump, w17, t17, f17, k17, k15-choice, t13, t11, t12, f11, f12, f13, f14, f10, t9, f9, t8, canopy, canopy-layout, finding-map, field-hands, land-book or judge JOB"; exit 1;;
 esac

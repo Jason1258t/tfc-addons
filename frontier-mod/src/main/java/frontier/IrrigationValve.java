@@ -151,16 +151,16 @@ public final class IrrigationValve extends BlockEntity {
             manualOffered=available && !q.beds().isEmpty();
             observed=new WeakReference<>(port);
             expires=l.getGameTime()+300;
-            String manual=q.beds().isEmpty()?"Сейчас полив не нужен · 0 мБ"
-                    :!available?"Проверьте подачу пресной воды. Нужно из бака "+q.missing()+" мБ"
-                    :"Грядок к поливу "+q.beds().size()+" · расход "+q.cost()+" мБ · из бака "+q.missing()
+            String manual=q.beds().isEmpty()?"Разовая подача не нужна · 0 мБ"
+                    :!available?"Для разовой подачи нужно из бака "+q.missing()+" мБ"
+                    :"Разовая подача · грядок "+q.beds().size()+" · расход "+q.cost()+" мБ · из бака "+q.missing()
                     +" мБ. Повторите семенами для разовой подачи";
             manual+=" · бак "+q.tail().relative(q.side()).toShortString()+" · секций трубы "+getBlockPos().distManhattan(q.tail());
             if (order!=null) return manual+". "+status(actor,q.care())+". Для остановки нажмите дважды пустой рукой";
             if (q.dedication()==null) return manual+". Для автополива выделите бак в книге";
             return manual+". Пустой рукой за 15 секунд — поручить фермеру автополив. "
                     +(q.plants().isEmpty()?"До посева одна подача под "+(crop==FieldCrop.CARROT?"морковь":"капусту")+". ":"")
-                    +"Затем по "+FieldMoisture.DOSE+" мБ на нуждающуюся грядку с морковью или капустой. "
+                    +"Фермер подаёт по "+FieldMoisture.DOSE+" мБ на нуждающуюся грядку с морковью или капустой. "
                     +"При смене культуры полив подстроится";
         } catch (IllegalArgumentException|IllegalStateException bad) {
             return problem(bad);

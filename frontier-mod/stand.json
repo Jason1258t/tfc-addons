@@ -1,6 +1,7 @@
 {
   "scenes": {
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
+    "frontier-t18-plant": {"shots":["cycles","cost","signed","status"],"timeout":1800},
     "frontier-t18-care": {"shots":["choices","estimate","field","forecast","inlet"],"timeout":1800},
     "frontier-t18": {"shots":["shared","confirm","dedicated","released"],"timeout":1800},
     "frontier-canopy": {"shots":["map","bill","obstruction"],"timeout":1800},
@@ -233,7 +234,7 @@
       "steps": [
         {"name":"forecast","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-t17-test start","sleep 100","frontier-t17-test report"],
-         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-f17": {
