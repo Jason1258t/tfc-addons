@@ -35,7 +35,7 @@ def exact(value):
 def molecule(name, amount=250, concentration=1.0):
     return {"type": "destroy:mixture_with_molecule", "molecule": f"destroy:{name}", "concentration": concentration, "amount": amount}
 
-def recipe(name, items=(), fluids=(), item_results=(), fluid_results=(), time=200, voltage=240, current=4, catalyst=None, priority=0, requires_mod=None):
+def recipe(name, items=(), fluids=(), item_results=(), fluid_results=(), time=200, voltage=240, current=4, catalyst=None, priority=0, requires_mod=None, regeneration=False):
     normalized_fluids = []
     for ingredient in fluids:
         if "fluid" in ingredient and "type" not in ingredient:
@@ -49,6 +49,8 @@ def recipe(name, items=(), fluids=(), item_results=(), fluid_results=(), time=20
         "results": [{"id": i} if isinstance(i, str) else i for i in item_results] + list(fluid_results),
         "processing_time": time, "voltage": voltage, "current": current, "priority": priority,
     })
+    if regeneration:
+        data["regeneration"] = True
     if catalyst:
         data["catalyst"] = catalyst
     write(f"data/{NS}/recipe/metallurgy/{name}.json", data)
@@ -89,9 +91,9 @@ recipe("red_mud_washing", [f"{NS}:red_mud"], [{"fluid": "minecraft:water", "amou
 for source in ("gangue", "red_mud"):
     residue = f"#{NS}:bayer_residues" if source == "red_mud" else f"{NS}:{source}"
     recipe(f"stabilize_{source}", [residue, "tfc:powder/lime"], item_results=[f"{NS}:stabilized_tailings"], time=100, voltage=240, current=1)
-recipe("regenerate_etchant", [], [{"type": "destroy:mixture_with_salt", "cation": "destroy:iron_ii", "anion": "destroy:chloride", "concentration": 6.0, "amount": 250}, molecule("chlorine", 50)], [], [
-    fluid("regenerated_ferric_chloride", [("iron_iii", 6), ("chloride", 18), ("copper_ii", 3), ("water", 20)], 200),
-    fluid("copper_chloride", [("copper_ii", 1), ("chloride", 2), ("water", 10)], 50)], time=300, voltage=600, current=8)
+recipe("regenerate_etchant", [], [{"type": "destroy:mixture_with_salt", "cation": "destroy:iron_ii", "anion": "destroy:chloride", "concentration": 6.0, "amount": 250}, molecule("chlorine", 50)], time=300, voltage=600, current=8, regeneration=True)
+recipe("regenerate_etchant_l1", fluids=[molecule("iron_ii", 250, .024), molecule("chlorine", 3)],
+       time=300, voltage=600, current=8, regeneration=True)
 recipe("electronic_scrap_leaching", [f"{NS}:electronic_scrap"], [salt("proton", "sulfate")], [f"{NS}:precious_residue"], [fluid("copper_sulfate", solutions["copper"], 100)], time=300, voltage=240, current=4)
 recipe("precious_metals_recovery", [f"{NS}:precious_residue", "tfc:powder/lime"], [salt("proton", "nitrate")], [f"{NS}:stabilized_tailings"], [
     {"id": "tfc:metal/gold", "amount": 1}, {"id": "tfc:metal/silver", "amount": 2}], time=400, voltage=600, current=8)

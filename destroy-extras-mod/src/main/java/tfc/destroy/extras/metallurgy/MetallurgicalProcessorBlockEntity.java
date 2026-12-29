@@ -171,7 +171,31 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
         return catalyst == null || items.getStackInSlot(2).is(catalyst);
     }
 
+    private MetallurgyRecipe plannedRecipe;
+    private FluidStack plannedFeed = FluidStack.EMPTY, plannedGas = FluidStack.EMPTY;
+    private List<FluidStack> products = List.of();
+
+    private List<FluidStack> fluidProducts(MetallurgyRecipe value) {
+        if (!value.regeneration()) return value.getFluidResults();
+        if (plannedRecipe != value || !FluidStack.matches(plannedFeed, input.getFluid())
+            || !FluidStack.matches(plannedGas, reagent.getFluid())) {
+            plannedRecipe = value;
+            plannedFeed = input.getFluid().copy();
+            plannedGas = reagent.getFluid().copy();
+            products = EtchantRegeneration.plan(value, plannedFeed, plannedGas);
+        }
+        return products;
+    }
+
+    private boolean hasFluids(RecipeHolder<MetallurgyRecipe> holder) {
+        // Старая копия datapack с фиксированными выходами на этих ID небезопасна.
+        if (!holder.value().regeneration() && (holder.id().equals(DestroyExtras.rl("metallurgy/regenerate_etchant"))
+            || holder.id().equals(DestroyExtras.rl("metallurgy/regenerate_etchant_l1")))) return false;
+        return hasFluids(holder.value());
+    }
+
     private boolean hasFluids(MetallurgyRecipe value) {
+        if (value.regeneration()) return fluidProducts(value).size() == 2;
         List<SizedFluidIngredient> ingredients = value.getFluidIngredients();
         FluidTank[] tanks = {input, reagent};
         for (int i = 0; i < ingredients.size(); i++) {
@@ -189,7 +213,7 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
             if (inputs[i].drain(ingredients.get(i).amount(), FluidTank.FluidAction.SIMULATE).getAmount() != ingredients.get(i).amount()) return false;
         }
         FluidTank[] outputs = {output, secondaryOutput};
-        List<FluidStack> results = value.getFluidResults();
+        List<FluidStack> results = fluidProducts(value);
         for (int i = 0; i < results.size(); i++) if (outputs[i].fill(results.get(i).copy(), FluidTank.FluidAction.SIMULATE) != results.get(i).getAmount()) return false;
         List<ProcessingOutput> itemResults = value.getRollableResults();
         for (int i = 0; i < itemResults.size(); i++) if (!canInsert(3 + i, itemResults.get(i).getStack())) return false;
@@ -203,11 +227,11 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
     }
 
     private void completeFluids(MetallurgyRecipe value) {
+        List<FluidStack> results = fluidProducts(value);
         FluidTank[] inputs = {input, reagent};
         List<SizedFluidIngredient> ingredients = value.getFluidIngredients();
         for (int i = 0; i < ingredients.size(); i++) inputs[i].drain(ingredients.get(i).amount(), FluidTank.FluidAction.EXECUTE);
         FluidTank[] outputs = {output, secondaryOutput};
-        List<FluidStack> results = value.getFluidResults();
         for (int i = 0; i < results.size(); i++) outputs[i].fill(results.get(i).copy(), FluidTank.FluidAction.EXECUTE);
     }
 
@@ -241,7 +265,7 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
         if (level == null || level.getGameTime() < nextRecipeScan) return;
         nextRecipeScan = level.getGameTime() + 20;
         var best = BatchRules.select(manager.getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get()),
-            recipeId, progress, candidate -> hasItems(candidate.value()) && hasFluids(candidate.value()),
+            recipeId, progress, candidate -> hasItems(candidate.value()) && hasFluids(candidate),
             RecipeHolder::id, candidate -> candidate.value().priority());
         if (best != null) setRecipe(best);
         else if (recipeId != null || progress != 0) clearSelection();

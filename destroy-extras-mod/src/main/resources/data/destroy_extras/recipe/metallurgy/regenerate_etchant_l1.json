@@ -1,0 +1,23 @@
+{
+  "type": "destroy_extras:metallurgy",
+  "ingredients": [
+    {
+      "type": "destroy:mixture_with_molecule",
+      "molecule": "destroy:iron_ii",
+      "concentration": 0.024,
+      "amount": 250
+    },
+    {
+      "type": "destroy:mixture_with_molecule",
+      "molecule": "destroy:chlorine",
+      "concentration": 1.0,
+      "amount": 3
+    }
+  ],
+  "results": [],
+  "processing_time": 300,
+  "voltage": 600,
+  "current": 8,
+  "priority": 0,
+  "regeneration": true
+}

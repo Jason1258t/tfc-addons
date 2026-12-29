@@ -59,7 +59,7 @@ final class ChemicalProcessCategory implements IRecipeCategory<ChemicalProcessCa
     }
 
     // Состав после растворения двух порций железа и отвода H2 при 298 K.
-    private static FluidStack ferricSolution() {
+    static FluidStack ferricSolution() {
         var water = DestroyMolecules.WATER;
         var solution = new LegacyMixture()
             .addMolecule(DestroyMolecules.IRON_III, 18F / 500)

@@ -260,5 +260,7 @@
   "reactor.destroy_extras.socket": "%s · %s",
   "reactor.destroy_extras.thermal": "Thermal module",
   "reactor.destroy_extras.pressure": "Pressure module",
-  "node.destroy_extras.process.plus": "Terminal + (%s V)"
+  "node.destroy_extras.process.plus": "Terminal + (%s V)",
+  "jei.destroy_extras.metallurgy.dynamic": "Example for this mixture",
+  "jei.destroy_extras.metallurgy.makeup": "+50 mB water"
 }

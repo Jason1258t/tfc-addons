@@ -98,6 +98,11 @@ public final class ReactorTest {
                 check(index == STAGES.size(), "incomplete run");
                 if (stage.equals("gas")) gas(); else ammonia();
                 level.getServer().getCommandStorage().set(SAVE, data);
+            } else if (List.of("recover", "releaseMain", "releaseSide", "checkpoint", "resumed",
+                "refill", "reuse", "makeup", "third").contains(stage)) {
+                check(index == STAGES.size(), "incomplete run");
+                recycle(stage);
+                level.getServer().getCommandStorage().set(SAVE, data);
             } else if (stage.equals("inspect")) {
                 check(index == STAGES.size(), "incomplete run");
                 inspect();
@@ -402,6 +407,97 @@ public final class ReactorTest {
     }
 
     /** После штатной загрузки и до дальнейших экспериментов с продуктами. */
+    private static final BlockPos PROCESSOR = new BlockPos(30, -60, 10);
+
+    private void recycle(String step) {
+        var p = (tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlockEntity) level.getBlockEntity(PROCESSOR);
+        var waste = port(WASTE, WEST);
+        var feed = port(PROCESSOR, WEST);
+        var gas = port(PROCESSOR, NORTH);
+        var main = port(PROCESSOR, EAST);
+        var side = port(PROCESSOR, SOUTH);
+        var water = port(WATER_TANK, WEST);
+        var inlet = port(BATH, WEST);
+        var expected = sample("FirstSpent").copyWithAmount(250);
+        switch (step) {
+            case "recover" -> {
+                check(amount(waste) == 500 && p.batches == 0, "initial stock");
+                check(FluidStack.matches(move(waste, feed, 250), expected), "actual waste");
+                var standard = IdentifiedFluids.identify(sample("Cl2"));
+                check(standard.is(ProcessGas.CHLORINE.fluid()), "named chlorine");
+                fill(gas, standard.copyWithAmount(50));
+                fill(main, new FluidStack(Fluids.WATER, 8000));
+                fill(side, new FluidStack(Fluids.WATER, 8000));
+            }
+            case "releaseMain", "releaseSide" -> {
+                check(p.status() == tfc.destroy.extras.metallurgy.MetallurgyStatus.BLOCKED_OUTPUT
+                    && p.progress == 0 && p.batches == 0 && amount(gas) == 50 && amount(waste) == 250
+                    && FluidStack.matches(feed.getFluidInTank(0), expected)
+                    && amount(main) == (step.equals("releaseMain") ? 8000 : 0) && amount(side) == 8000, "blocked");
+                var blocker = (step.equals("releaseMain") ? main : side).drain(8000, EXECUTE);
+                check(blocker.getAmount() == 8000 && blocker.is(Fluids.WATER), "blocker");
+            }
+            case "checkpoint", "resumed" -> {
+                check(p.progress > 0 && p.progress < 300 && p.batches == 0 && amount(gas) == 50
+                    && amount(main) == 0 && amount(side) == 0 && amount(waste) == 250
+                    && FluidStack.matches(feed.getFluidInTank(0), expected)
+                    && DestroyExtras.rl("metallurgy/regenerate_etchant_l1").equals(p.recipeId()), "running batch");
+                if (step.equals("checkpoint")) {
+                    data.putInt("RegProgress", p.progress);
+                    data.putLong("RegTick", level.getGameTime());
+                } else {
+                    int saved = data.getInt("RegProgress");
+                    long elapsed = level.getGameTime() - data.getLong("RegTick");
+                    check(saved > 0 && elapsed >= 0 && elapsed < saved && p.progress >= saved
+                        && p.progress <= saved + elapsed + 1, "lost progress");
+                    say("saved=" + saved + " loaded=" + p.progress + " elapsed=" + elapsed);
+                }
+            }
+            case "refill", "reuse" -> {
+                int n = step.equals("refill") ? 1 : 2;
+                var liquid = main.getFluidInTank(0).copy();
+                var residue = side.getFluidInTank(0).copy();
+                check(p.batches == n && amount(gas) == 50 - 3*n && amount(feed) == 0 && amount(waste) == 500 - 250*n
+                    && amount(main) == 200*n && amount(side) == 50*n && moles(liquid, COPPER_II) == 0
+                    && moles(residue, IRON_II) == 0 && moles(residue, IRON_III) == 0
+                    && Math.abs(moles(residue, COPPER_II) - 3*n) < .001 && Math.abs(moles(residue, CHLORIDE) - 6*n) < .001
+                    && Math.abs(moles(liquid, IRON_III) - 9*n) < .001 && moles(liquid, IRON_II) == 0
+                    && Math.abs(moles(liquid, CHLORIDE) - 50*n) < .001 && Math.abs(moles(liquid, PROTON) - 23*n) < .001
+                    && Math.abs(moles(residue, WATER) + moles(liquid, WATER) - n*moles(expected, WATER)) < .005, "recovery balance");
+                say("return " + chemistry(liquid) + " side " + chemistry(residue));
+                if (n == 1) move(waste, feed, 250);
+                else {
+                    move(main, inlet, 200);
+                    blanks(4, 7);
+                }
+            }
+            case "makeup" -> {
+                check(bath().batches == 2 && bath().progress == 0 && amount(inlet) == 200 && amount(water) == 3900,
+                    "no free top up");
+                check(move(water, inlet, 50).is(Fluids.WATER), "water supply");
+                var fresh = bath().input.getFluid();
+                check(fresh.getAmount() == 250 && Math.abs(moles(fresh, IRON_III) - 9) < .001
+                    && Math.abs(moles(fresh, WATER) - moles(main.getFluidInTank(0), WATER)
+                    - 50*LegacyMixture.pure(WATER).getConcentrationOf(WATER)) < .005, "top up chemistry");
+                say("makeup=50 " + chemistry(fresh));
+            }
+            case "third" -> {
+                board(0, 4);
+                board(3, 10);
+                board(4, 7);
+                var spent = waste.getFluidInTank(0);
+                check(bath().batches == 3 && bath().progress == 0 && items(BATH).getStackInSlot(1).isEmpty()
+                    && amount(inlet) == 0 && amount(water) == 3850 && amount(waste) == 250
+                    && p.batches == 2 && amount(gas) == 44 && amount(main) == 200 && amount(side) == 100
+                    && Math.abs(moles(spent, IRON_III)-3) < .001 && Math.abs(moles(spent, IRON_II)-6) < .001
+                    && Math.abs(moles(spent, COPPER_II)-3) < .001, "third board");
+                say("boards=3 makeup=50 chlorineUsed=6 storedReturn=200 side=100 waste " + chemistry(spent));
+            }
+            default -> throw new IllegalArgumentException(step);
+        }
+        say("recycle=" + step + " batches=" + p.batches + " progress=" + p.progress + " gas=" + amount(gas));
+    }
+
     private void inspect() {
         checkM2(200);
         board(0, 4);

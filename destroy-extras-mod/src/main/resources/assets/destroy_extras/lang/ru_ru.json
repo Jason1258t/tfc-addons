@@ -260,5 +260,7 @@
   "reactor.destroy_extras.socket": "%s · %s",
   "reactor.destroy_extras.thermal": "Термомодуль",
   "reactor.destroy_extras.pressure": "Давление",
-  "node.destroy_extras.process.plus": "Клемма «+» (%s В)"
+  "node.destroy_extras.process.plus": "Клемма «+» (%s В)",
+  "jei.destroy_extras.metallurgy.dynamic": "Пример для данного состава",
+  "jei.destroy_extras.metallurgy.makeup": "+50 мБ воды"
 }

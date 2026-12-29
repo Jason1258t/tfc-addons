@@ -249,7 +249,13 @@ final class M13Test {
     private static int environment(CommandContext<CommandSourceStack> c) {
         reset();
         var recipes = c.getSource().getLevel().getRecipeManager().getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get());
-        check(c, recipes.size() == 23, "загружены 23 рецепта химической металлургии");
+        boolean bayer = net.neoforged.fml.ModList.get().isLoaded("tfc_ie_addon");
+        int expected = bayer ? 24 : 23;
+        check(c, recipes.size() == expected
+            && recipes.stream().anyMatch(h -> h.id().equals(DestroyExtras.rl("metallurgy/bayer_digest"))) == bayer
+            && recipe(c.getSource().getLevel(), "regenerate_etchant").regeneration()
+            && recipe(c.getSource().getLevel(), "regenerate_etchant_l1").regeneration(),
+            "загружены оба режима регенерации, рецептов " + recipes.size() + "/" + expected + ", Bayer=" + bayer);
         for (RecipeHolder<MetallurgyRecipe> holder : recipes) {
             MetallurgyRecipe r = holder.value();
             check(c, r.voltage() == 240 || r.voltage() == 600, holder.id() + ": допустимый номинал EE");
@@ -305,7 +311,7 @@ final class M13Test {
             default -> 600;
         });
         switch (testCase) {
-            case "regen_l1", "regen_control", "regen_strong" -> {
+            case "regen_l1", "regen_control", "regen_strong", "regen_impure" -> {
                 FluidStack input;
                 if (testCase.equals("regen_l1")) {
                     // Проба реального бака после industrypcb result. Сам бак не опустошаем.
@@ -320,8 +326,10 @@ final class M13Test {
                     if (strong) solution.addMolecule(DestroyMolecules.COPPER_II, 3);
                     input = MixtureFluid.of(250, solution);
                 }
-                var chlorine = MixtureFluid.of(50, new LegacyMixture().addMolecule(DestroyMolecules.CHLORINE, 1));
-                var inputs = recipe(level, "regenerate_etchant").getFluidIngredients();
+                var gas = new LegacyMixture().addMolecule(DestroyMolecules.CHLORINE, 1);
+                if (testCase.equals("regen_impure")) gas.addMolecule(DestroyMolecules.COPPER_II, 1);
+                var chlorine = MixtureFluid.of(50, gas);
+                var inputs = recipe(level, testCase.equals("regen_l1") ? "regenerate_etchant_l1" : "regenerate_etchant").getFluidIngredients();
                 process(level).input.setFluid(input);
                 process(level).reagent.setFluid(chlorine);
                 say(c, "REG feed=" + testCase + " accepted=" + inputs.getFirst().test(input)

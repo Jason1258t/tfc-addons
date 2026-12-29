@@ -121,6 +121,15 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
             return tank == 1 && input.isFluidValid(stack);
         }
         public int fill(FluidStack stack, FluidAction action) {
+            // Подпитка возврата M13. Воду учитывает тот же бак Destroy, что и исходный раствор.
+            if (stack.is(Fluids.WATER) && !stack.isEmpty() && input.getFluidAmount() < 250
+                && petrolpark.mc.destroy.DestroyFluids.isMixture(input.getFluid())
+                && EtchingChemistry.moles(input.getFluid(), petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules.IRON_III) > 0) {
+                int n = Math.min(250 - input.getFluidAmount(), stack.getAmount());
+                var water = petrolpark.mc.destroy.chemistry.legacy.LegacyMixture.pure(
+                    petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules.WATER);
+                return input.fill(petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid.of(n, water), action);
+            }
             return input.fill(stack, action);
         }
         public FluidStack drain(FluidStack stack, FluidAction action) {
