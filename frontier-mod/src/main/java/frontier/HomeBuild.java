@@ -379,7 +379,7 @@ public final class HomeBuild {
         if (r.goal==null) r.goal=stand(c,mob,perimeter(plan),step,r.entrance);
         require(clear(c,r.entrance) && clear(c,r.goal)
                 && CourierAccess.permitted(l,c.actor(),new BlockPos[]{mob.blockPosition()}),"Закрыт проход к стройке");
-        return r.call.route().approach(l,mob,r.entrance,r.goal);
+        return r.call.route().approach(l,mob,r.entrance,r.goal,r.chest);
     }
 
     // Only the exact fake hand and exact step have authority in TerritoryGuard during the synchronous useOn.

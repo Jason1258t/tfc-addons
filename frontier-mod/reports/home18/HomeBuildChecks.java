@@ -25,6 +25,10 @@ public final class HomeBuildChecks {
     private static final HomeSupply SUPPLY=new HomeSupply(List.of(TRIP));
 
     static void reach() {
+        check(WarehouseWalk.destination(WORK.north(),DEST,WORK).equals("к рабочему сундуку")
+                && WarehouseWalk.destination(DEST,DEST,WORK).equals("к месту установки")
+                && WarehouseWalk.destination(DEST.north(),DEST,WORK).equals("к месту установки")
+                && WarehouseWalk.destination(DEST,DEST,null).equals("к навесу"),"specific route explanation");
         int tested=0,pairs=0,roads=0;
         for (var face:Direction.Plane.HORIZONTAL) for (int length=3;length<=12;length++) {
             var plan=new HomePlan(CORE,face,"oak",true,length);
