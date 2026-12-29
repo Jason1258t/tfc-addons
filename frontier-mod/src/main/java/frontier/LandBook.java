@@ -26,7 +26,7 @@ public final class LandBook {
         ADVANCE_REVIEW, ADVANCE, KITCHENS, REMOVE_COUNTER, MARK_COUNTER, PERMIT_CANOPY, ACCEPT_CANOPY,
         CONNECT_BIN, DISCONNECT_BIN, DELIVERY_LIST, DELIVERY_SEND, DELIVERY_CANCEL,
         KEEPER_LIST, KEEPER_OPEN, KEEPER_HIRE, CONNECT_NETWORK, DISCONNECT_NETWORK, FIELD_FORECAST,
-        SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN
+        SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN, PLANT_QUOTE, PLANT_ASSIGN
     }
     private LandBook() {}
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */
@@ -99,6 +99,43 @@ public final class LandBook {
         if (bounds<0 || bounds/101>bounds%101) return null;
         return new Request(menu,Action.CARE_ASSIGN,BlockPos.of(page.getLong("Valve")),BlockPos.of(page.getLong("First")),
                 BlockPos.of(page.getLong("Last")),page.getUUID("Farmer"),page.getLong("Signature"),bounds);
+    }
+
+    public static final int PLANT_CYCLES=FarmPlan.MAX_CYCLES,PLANT_BEDS=FarmPlan.MAX_PLOTS;
+
+    /** Inspection and forecast point to the same parcel. The server resolves the farmer and the beds. */
+    public static Request plantQuote(int menu,BlockPos center,CompoundTag field,int cycles) {
+        String action=field.getString("Action");
+        var care=field.getCompound("FieldCare");
+        if (!field.getBoolean("Success") || field.contains("Error") || field.contains("Decree")
+                || !field.hasUUID("Parcel") || !field.contains("Version",Tag.TAG_LONG)
+                || !care.contains("Pos",Tag.TAG_LONG) || cycles<1 || cycles>PLANT_CYCLES) return null;
+        if (Action.INSPECT.name().equals(action)) {
+            if (!field.getBoolean("Field")) return null;
+        } else if (!Action.FIELD_FORECAST.name().equals(action) || !field.contains("Pos",Tag.TAG_LONG)
+                || field.getLong("Pos")!=care.getLong("Pos")) return null;
+        var pos=BlockPos.of(care.getLong("Pos"));
+        return new Request(menu,Action.PLANT_QUOTE,center,pos,pos,field.getUUID("Parcel"),field.getLong("Version"),cycles);
+    }
+
+    public static boolean plantResult(Request preview,CompoundTag page,boolean assigned) {
+        if (preview==null || preview.action()!=Action.PLANT_QUOTE || !page.getBoolean("Success") || page.contains("Error")
+                || !page.hasUUID("Parcel") || !preview.id().equals(page.getUUID("Parcel"))
+                || !page.contains("Version",Tag.TAG_LONG) || preview.revision()!=page.getLong("Version")
+                || !page.contains("Pos",Tag.TAG_LONG) || preview.first().asLong()!=page.getLong("Pos")
+                || !page.contains("Work",Tag.TAG_LONG) || page.getString("Estimate").isBlank()
+                || !page.contains("Beds",Tag.TAG_INT) || page.getInt("Beds")<1 || page.getInt("Beds")>PLANT_BEDS
+                || !page.contains("Cycles",Tag.TAG_INT) || page.getInt("Cycles")!=preview.choice()
+                || preview.choice()<1 || preview.choice()>PLANT_CYCLES) return false;
+        String action=page.getString("Action");
+        return assigned?Action.PLANT_ASSIGN.name().equals(action) && page.hasUUID("Order") && !page.contains("Signature")
+                :Action.PLANT_QUOTE.name().equals(action) && page.getLong("Signature")!=0 && !page.contains("Order");
+    }
+
+    public static Request plantApproval(Request preview,CompoundTag page) {
+        if (!plantResult(preview,page,false)) return null;
+        return new Request(preview.menu(),Action.PLANT_ASSIGN,preview.center(),preview.first(),preview.first(),
+                preview.id(),page.getLong("Signature"),preview.choice());
     }
 
     public record Request(int menu,Action action,BlockPos center,BlockPos first,BlockPos last,
