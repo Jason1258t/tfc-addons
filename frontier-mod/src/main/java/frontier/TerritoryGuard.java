@@ -191,6 +191,7 @@ public final class TerritoryGuard {
         var state=l.getBlockState(pos);
         var land=Territory.get(l);
         var parcel=land.at(pos);
+        if (actor instanceof FakePlayer && HomeBuild.placing(actor,parcel,pos)) return;
         if (parcel!=null && parcel.kind()==Kind.STORAGE && parcel.state()==State.RESERVED) {
             var plan=land.signedWarehouse(parcel);
             if (plan!=null) {

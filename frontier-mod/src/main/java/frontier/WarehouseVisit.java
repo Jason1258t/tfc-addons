@@ -35,7 +35,8 @@ public final class WarehouseVisit {
 
     static boolean pending(ServerLevel level,UUID worker) {
         var land=Territory.get(level);
-        return land.quarantined() || land.inspecting(worker) || IrrigationBuild.pending(level,worker);
+        return land.quarantined() || land.inspecting(worker) || IrrigationBuild.pending(level,worker)
+                || HomeBuild.pending(level,worker);
     }
 
     static boolean paid(SettlementPayroll.Account a,long core,long today) {
