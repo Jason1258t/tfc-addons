@@ -71,7 +71,7 @@ public final class HorseTeam {
                 && !h.isVehicle() && !c.isPassenger() && !c.isVehicle() && !h.isInWaterOrBubble() && !h.isOnFire();
     }
 
-    public static boolean claim(ServerPlayer owner, UUID order, AbstractHorse h, Entity c, BlockPos hitch) {
+    private static boolean eligible(ServerPlayer owner, AbstractHorse h, Entity c, BlockPos hitch) {
         if (!live(h,c) || owner == null || owner.level()!=h.level() || !owner.isAlive() || !owner.mayBuild()
                 || owner.isSpectator() || !ready(h,c) || h.getOwnerUUID()!=null && !owner.getUUID().equals(h.getOwnerUUID())
                 || h.distanceToSqr(Vec3.atBottomCenterOf(hitch))>.81 || h.distanceToSqr(c)<1.69 || h.distanceToSqr(c)>7.29)
@@ -80,6 +80,19 @@ public final class HorseTeam {
         if (!BuiltInRegistries.ENTITY_TYPE.getKey(h.getType()).toString().equals("tfc:horse")
                 || !kind.getNamespace().equals("tfcastikorcarts")
                 || !(kind.getPath().startsWith("supply_cart/") || kind.getPath().startsWith("seed_drill/"))) return false;
+        return true;
+    }
+
+    /** Preview a new reservation. Never hitch or release a pair while reviewing a quote. */
+    static boolean canClaim(ServerPlayer owner, AbstractHorse h, Entity c, BlockPos hitch) {
+        if (!eligible(owner,h,c,hitch) || h.getPersistentData().contains(KEY) || c.getPersistentData().contains(KEY)) return false;
+        try {
+            return pulling(c)==null && drawn(h)==null;
+        } catch (ReflectiveOperationException | LinkageError failure) { return false; }
+    }
+
+    public static boolean claim(ServerPlayer owner, UUID order, AbstractHorse h, Entity c, BlockPos hitch) {
+        if (!eligible(owner,h,c,hitch)) return false;
         var a=h.getPersistentData();
         var b=c.getPersistentData();
         if (a.contains(KEY) || b.contains(KEY))
