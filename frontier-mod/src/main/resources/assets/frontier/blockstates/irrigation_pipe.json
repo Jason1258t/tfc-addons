@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=z": {"model":"frontier:block/irrigation_pipe"},
+    "axis=x": {"model":"frontier:block/irrigation_pipe","y":90}
+  }
+}

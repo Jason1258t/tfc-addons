@@ -42,6 +42,10 @@ public class Frontier {
             () -> new MarketStallBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 2.0f)
                     .noOcclusion().sound(SoundType.WOOD)));
 
+    public static final DeferredBlock<IrrigationPipeBlock> IRRIGATION_PIPE = BLOCKS.register("irrigation_pipe",
+            () -> new IrrigationPipeBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD)
+                    .strength(2.0f).sound(SoundType.WOOD).noOcclusion()));
+    public static final DeferredItem<BlockItem> PIPE_ITEM = ITEMS.registerSimpleBlockItem(IRRIGATION_PIPE);
     public static final DeferredBlock<IrrigationValveBlock> IRRIGATION_VALVE = BLOCKS.register("irrigation_valve",
             () -> new IrrigationValveBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD)
                     .strength(2.0f).sound(SoundType.WOOD).noOcclusion()));
@@ -75,6 +79,7 @@ public class Frontier {
                 event.accept(ROOF_ITEM);
                 event.accept(STALL_ITEM);
                 event.accept(VALVE_ITEM);
+                event.accept(PIPE_ITEM);
             } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
                 event.accept(MARKET_PLANNER);
             }

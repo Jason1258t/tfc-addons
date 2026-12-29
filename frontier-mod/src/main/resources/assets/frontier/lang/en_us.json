@@ -1,6 +1,7 @@
 {
+  "block.frontier.irrigation_pipe": "Irrigation pipe",
   "block.frontier.irrigation_valve": "Field irrigation valve",
-  "frontier.irrigation.help": "Place the valve at the field inlet with its pipe against a connected tank. Use carrot or cabbage seeds in your main hand for a preview. Repeat with seeds to water once. To assign a farmer, reserve a separate tank in the book and use an empty hand after the preview. With an active order, use an empty hand to check it, then again to stop. Each new order allows one watering before sowing. After that, only the selected crop is watered. Empty beds stay dry after harvest.",
+  "frontier.irrigation.help": "Place the valve at the field inlet with its intake facing a connected tank. Place the tank directly against the intake or connect it with 1 to 16 irrigation pipes in a straight line at farmland height. Use carrot or cabbage seeds in your main hand for a preview. Repeat with seeds to water once. To assign a farmer, reserve a separate tank in the book and use an empty hand after the preview. With an active order, use an empty hand to check it, then again to stop. Each new order allows one watering before sowing. After that, only the selected crop is watered. Empty beds stay dry after harvest.",
   "frontier.land.open": "Land",
   "frontier.land.title": "Settlement lands",
   "frontier.land.back": "Back",
