@@ -412,71 +412,117 @@ frontier-lots-ui18-20261229-115551-56fca48e ab3ac401ab7de181ad3956040a5a2bc8a777
     screenshots/scene-frontier-lots-ui18-reserved.png 8ae3d1bb7a08df4b0b7125ca17d6b84db23703f9a55b45fc61630fbeca9e91ba
     screenshots/scene-frontier-lots-ui18-second.png fc730b7fb6fd087b5f3798aa7e6644a55b301e4ccbecfccff33a158618c3cc8b
 
-frontier-f46-base-20261229-115558-075c790f ab3ac401ab7de181ad3956040a5a2bc8a777d603 addon_stand=pending
+frontier-f46-base-20261229-115558-075c790f ab3ac401ab7de181ad3956040a5a2bc8a777d603 addon_stand=accepted
   main 6c1d450e591805cab2b09524b34a2f8a7bfae93d25a6ee3b9ed952e029ae67f7
   devtest c085eba229bd81137d9ee1df7decbcd378029697330f9d0c8dee837b16f994ab
-  20261229-115603-51c2 baseline from new no local result
+  20261229-115603-51c2 baseline from new passed jars=verified 20261117-180033-6dff
+    rcon 3f7eaef2803fa83d07a0182cbeeceac2232748c1e343f1dd78940b3e55679ea2
+    FRONTIER F46 START baseline
+    FRONTIER F46 PASS baseline seed=4338359422833346679 days=90 ticks=90
 
-frontier-tomato18-20261229-120356-120de790 b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=pending
+frontier-tomato18-20261229-120356-120de790 b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=rejected
   main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
   devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
-  20261229-120401-a66e book from new no local result
+  20261229-120401-a66e book from new failed jars=verified 20261117-180033-6dff
+    rcon 0d6781db9a366f13ed6c97f3d001048b29a1ee33eb18bc88adb866ae898dc575
+    FRONTIER REGROW18 START tomato
+    FRONTIER REGROW18 ASSERTFAIL tomato ticks=179 java.lang.AssertionError: Request[menu=58, action=PLANT_ASSIGN, center=BlockPos{x=1619, y=199, z=1604}, first=BlockPos{x=1619, y=199, z=1604}, last=BlockPos{x=1619, y=199, z=1604}, id=45a2fd40-addd-4e4b-8dc5-b508d36b1b37, revision=-8072990990556339110, choice=66]   ticks=179
 
-frontier-pumpkin18-20261229-120402-82a4680a b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=pending
+frontier-pumpkin18-20261229-120402-82a4680a b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=accepted
   main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
   devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
-  20261229-120407-4c0f book from new no local result
+  20261229-120407-4c0f book from new passed jars=verified 20261117-180033-6dff
+    rcon 8977a963bc9d63806e51f6a2562a9ab974627ea0a752aa89347a1bb8f4dea768
+    FRONTIER REGROW18 START pumpkin
+    FRONTIER REGROW18 PASS pumpkin cycles=2 seed=1 sameBE=true market=0 support=0 picked=0 broken=2 food=2 foreign=kept ticks=779
 
-frontier-t17-20261229-120408-4694af11 b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=pending
+frontier-t17-20261229-120408-4694af11 b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=rejected
   main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
   devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
-  20261229-120413-8e31 forecast from new no local result
+  20261229-120413-8e31 forecast from new failed jars=verified 20261117-180033-6dff
+    rcon 056ce66ba6ba0bc237116eb2d2702c361c30b3195414069af43074f0bef37e76
+    FRONTIER T17 START
+    FRONTIER T17 ASSERTFAIL T17 java.lang.AssertionError: repeating crops missing from quote Урожай останется в хозяйстве. Свободный выбор культур. Пустых полей 2 · 1618, 199, 1606 (1) / 1627, 199, 1608 (1). Без мотыги · грядок 2 + 0 = 2 · посев до 8 · уход до 36. Грядок 2 · сборов с каждой 16 · всего 32. Семена в сундуке · капуста 0 · морковь 0 · ячмень 0 · томат 1 · тыква 1. Обычные палки с ячейки 3 · 0. Фермер выбирает культуру по климату и запасам. Если семян не хватит, подождёт.
 
-frontier-t18-care-20261229-120414-a3d4b6af b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=pending
+frontier-t18-care-20261229-120414-a3d4b6af b49097cfe701e6b0f96227a34225c1a3d51831eb addon_stand=accepted
   main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
   devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
-  20261229-120419-7f47 client from new no local result
+  20261229-120419-7f47 client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-t18-care-choices.png b23c9f6ba35802fbb77996b54264f5c7229a40ce58e6a9d62b41334349348dbd
+    screenshots/scene-frontier-t18-care-estimate.png bea62cc61022fc353fa26dc0a4335ccde033e9496027424b19036446bb397f29
+    screenshots/scene-frontier-t18-care-field.png 69556fdf9e2a333dc216fb13e7af04469b02759dc44ae5a9a4dec28be45a4976
+    screenshots/scene-frontier-t18-care-forecast.png 2037b86fd71e10582decdd0c65c9fde77c22d4c96a5b199976e2fdadcfb2804b
+    screenshots/scene-frontier-t18-care-inlet.png b06c8dc567493433eed548efbd1905ed8750f4c214f7dd5c50a1ddda52257ad6
 
-frontier-tomato18-20261229-123352-506bd417 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=pending
+frontier-tomato18-20261229-123352-506bd417 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=rejected
   main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
   devtest ba60a65fb8b946a381d94cdbdcdedbbf9f18e092e6881b4b97e604310aee431f
-  20261229-123408-ca20 book from new no local result
+  20261229-123408-ca20 book from new failed jars=verified 20261117-180033-6dff
+    rcon 9594858c38a6d844c35b30581cb2e896c784da114eb1e9ec8003fc51b076cad5
+    FRONTIER REGROW18 START tomato
+    FRONTIER REGROW18 ASSERTFAIL tomato ticks=179 java.lang.AssertionError: Request[menu=58, action=PLANT_ASSIGN, center=BlockPos{x=1619, y=199, z=1604}, first=BlockPos{x=1619, y=199, z=1604}, last=BlockPos{x=1619, y=199, z=1604}, id=4aa97504-f8fe-46c9-a46a-7089058de111, revision=-5616625778335838011, choice=65]   ticks=179
 
-frontier-pumpkin18-20261229-123410-87a246ae 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=pending
+frontier-pumpkin18-20261229-123410-87a246ae 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=accepted
   main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
   devtest ba60a65fb8b946a381d94cdbdcdedbbf9f18e092e6881b4b97e604310aee431f
-  20261229-123417-a8f7 book from new no local result
+  20261229-123417-a8f7 book from new passed jars=verified 20261117-180033-6dff
+    rcon c56bf68756b847f7c96f9872bcdc1a0044895a12e9313eb71ebd796f8703a805
+    FRONTIER REGROW18 START pumpkin
+    FRONTIER REGROW18 PASS pumpkin cycles=1 deliveries=2 finish=STOPPED stop=RETURN seed=1 sameBE=true market=0 support=0 picked=0 broken=2 food=2 foreign=kept ticks=1259
 
-frontier-dead18-20261229-123419-7793bafa 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=pending
+frontier-dead18-20261229-123419-7793bafa 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=rejected
   main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
   devtest ba60a65fb8b946a381d94cdbdcdedbbf9f18e092e6881b4b97e604310aee431f
-  20261229-123425-1730 book from new no local result
+  20261229-123425-1730 book from new failed jars=verified 20261117-180033-6dff
+    rcon 9cddf8966a5f2367cd3d88aaf5f640f604df563d3ab33eb1031ae006f5ad4e3d
+    FRONTIER REGROW18 START dead
+    FRONTIER REGROW18 ASSERTFAIL dead ticks=179 java.lang.AssertionError: Request[menu=58, action=PLANT_ASSIGN, center=BlockPos{x=1619, y=199, z=1604}, first=BlockPos{x=1619, y=199, z=1604}, last=BlockPos{x=1619, y=199, z=1604}, id=76f93ac7-bf0a-4f9d-965d-fc6444f199d3, revision=-5829107786790886959, choice=65]   ticks=179
 
-frontier-weather18-20261229-123501-53ba830c 3569afc47b218db610278059811eac65d35a54a5 addon_stand=pending
+frontier-weather18-20261229-123501-53ba830c 3569afc47b218db610278059811eac65d35a54a5 addon_stand=accepted
   main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
   devtest 67aab010a4226796e547d2b4df4120a780c4f1c340101bb94deac959a54b7504
-  20261229-123507-b578 book from new no local result
+  20261229-123507-b578 book from new passed jars=verified 20261117-180033-6dff
+    rcon e637c0246158c776f2e6a88be3397fd09a5ee52ce971edfe3abb0a78608a2dfa
+    FRONTIER WEATHER18 RUNNING
+    FRONTIER WEATHER18 PASS TOMATO at=1608, 142, 3608 now=9631757 days=100 current=Weather[hydration=36, temperature=2.5022488] lethal=9655757 temp=1.89709 hydration=36 step=4 paused=0 control=CARROT at=1608, 142, 3608 now=9631757 days=100 current=Weather[hydration=36, temperature=2.015499] due=12031757 seed=1424126736998296857 sites=1 trials=2
 
-frontier-t18-layout-20261229-123721-f19f18df dd6f9249169ca7943e26f21962092b71d5995468 addon_stand=pending
+frontier-t18-layout-20261229-123721-f19f18df dd6f9249169ca7943e26f21962092b71d5995468 addon_stand=rejected
   main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
   devtest 917a076f2fe168c63853f201e3768dd34e7a99f59a087d06e8d0bf4ae429e018
-  20261229-123728-6669 client from new no local result
+  20261229-123728-6669 client from new failed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-t18-layout-assigned.png 6f62949ba18d258121ed343a15189a2f8305d2b1538cf0e12c87d7a76cb350f6
+    screenshots/scene-frontier-t18-layout-dry.png 3fe3e739a96e35bb0ab5e1dc33c5dd27c1ff5c4a934799a99f4697ca1172dde6
+    screenshots/scene-frontier-t18-layout-installation.png 9bc320ec7a09ff7e46140aa5b990ff25886c993885a8affc85d649ed5c9b155e
+    screenshots/scene-frontier-t18-layout-lane.png ab9bd894ff5379a9874f80217efaea6516ae6137507eb8b6d74a2e2c3a898094
+    screenshots/scene-frontier-t18-layout-layout.png 8767aaa64d48589af2ba5c8cd07b2d90c71503a1025f480fdd34c1b5075a02dd
+    screenshots/scene-frontier-t18-layout-prepared.png 5e125e1665097cfd7edf72ad2da088704952d6987b27e483dbd7a1b0a854364d
+    screenshots/scene-frontier-t18-layout-rotated.png 6560f485821bfc48ceb59c9141153f3e1bf4961ab5c2b9a14c3ead8ad0379283
+    screenshots/scene-frontier-t18-layout-stopped.png 23eda195281b3c564774c09ec5aa302da86e10ca42ee0c28075ea19ddcf00559
 
-frontier-cheese18-20261229-125153-0cd8aca4 dbf2ccd6810c57c28c782693dbfee109a86d45c4 addon_stand=pending
+frontier-cheese18-20261229-125153-0cd8aca4 dbf2ccd6810c57c28c782693dbfee109a86d45c4 addon_stand=rejected
   main 08b693b4a2725acdf6b62bc8726b0f7eaee6bdd5ecebe1ab18591106aff2b3f4
   devtest d3c2af030f950df3c126ac50f866dcee3337e4edb6a9e386ea65cd65c2a48519
-  20261229-125159-f9a1 sealed from new no local result
-  20261229-125205-4adf curds from 20261229-125159-f9a1 no local result
+  20261229-125159-f9a1 sealed from new failed jars=verified 20261117-180033-6dff
+    rcon 84fe54a8e4a75c6c43e9e6a63f0fc710f1892d3cab93e7f63fc649370e2a3e5d
+    FRONTIER CHEESE18 RUNNING start
+    FRONTIER CHEESE18 ASSERTFAIL java.lang.AssertionError: preview 1
+  20261229-125205-4adf curds from 20261229-125159-f9a1 cancelled before launch, source failed
 
-frontier-dairy-staff18-20261229-125512-60e04521 7728b94e97aad8761734ba8c309a5513ade12966 addon_stand=pending
+frontier-dairy-staff18-20261229-125512-60e04521 7728b94e97aad8761734ba8c309a5513ade12966 addon_stand=rejected
   main 00158541221f64a3e3d15274465701e175bf1c99b219638c2fb9555df945e807
   devtest 97a009b00520ccb63eab688c3986db9cbb1e439ed18e52ace55cbeb1a6b11a07
-  20261229-125518-28cf book from new no local result
+  20261229-125518-28cf book from new failed jars=verified 20261117-180033-6dff
+    rcon 7665b1975de1865d82bfc2e8c0528031e5e58ab041331767bb35f633d9bc932e
+    FRONTIER DAIRYBOOK18 START staff
+    FRONTIER DAIRYBOOK18 FAIL java.lang.AssertionError: wrong phase {Bed:440629291401416L,Name:"",Phase:"WAITING",Reason:"Ждём соискателя у свободной кровати",Signature:0L} ticks=90
 
-frontier-kitchen-harvest18-20261229-125519-866debfe 7728b94e97aad8761734ba8c309a5513ade12966 addon_stand=pending
+frontier-kitchen-harvest18-20261229-125519-866debfe 7728b94e97aad8761734ba8c309a5513ade12966 addon_stand=rejected
   main 00158541221f64a3e3d15274465701e175bf1c99b219638c2fb9555df945e807
   devtest 97a009b00520ccb63eab688c3986db9cbb1e439ed18e52ace55cbeb1a6b11a07
-  20261229-125525-326b book from new no local result
+  20261229-125525-326b book from new failed jars=verified 20261117-180033-6dff
+    rcon 9fde052c894c1c29911b2c107ed957cc62fdcd192fdc204046a202e67a125069
+    FRONTIER HARVEST18 START
+    FRONTIER HARVEST18 ASSERTFAIL ticks=4050 java.lang.AssertionError: account View[lot=aa320087-300d-4bf7-a64d-d4032e4ca947, stock=2 tfc:food/cabbage, free=2, reserved=0, period=1, closeAttempt=1, closeId=c94ef2f4-4921-3d60-8fd2-fe2e8e58f4b4, taxDue=0, revenue=12, expenses=0, refunds=0, balance=12, rateBps=1000, carryBps=0] ticks=4050
 
 frontier-curd18-20261229-130217-7431579f 24f2e71c658882afe6e780b8c2b4287026bfd748 addon_stand=pending
   main 97ebcf82900a5c8238bfc637b9dcf9b89dfef8a5b580201bb040cbb9b0931679
@@ -552,3 +598,49 @@ frontier-kitchen-pair18-20261229-144615-32a1bd5e 407ff424dd7e3eed7e25ef07cd177cc
   devtest fad081efaaf9619f691f1a7c4a7e26a33b6d09f26bca39e4cc95334262d09c10
   20261229-144627-76ff pair from new no local result
   20261229-144640-7dd9 resume from 20261229-144627-76ff no local result
+
+frontier-carrier18-20261229-160716-c6196eaf 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+  main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
+  devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
+  20261229-160724-36c9 book from new no local result
+  20261229-160732-2f4c return from 20261229-160724-36c9 no local result
+
+frontier-milk-run18-20261229-160733-7c6ba0db 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+  main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
+  devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
+  20261229-160740-57f5 book from new no local result
+
+frontier-milk-cart18-20261229-160742-cac8d6ab 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+  main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
+  devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
+  20261229-160749-2495 book from new no local result
+
+frontier-t17-20261229-160750-26ddcdd4 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+  main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
+  devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
+  20261229-160755-37e9 forecast from new no local result
+
+frontier-dead18-20261229-160757-d3b881fd 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+  main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
+  devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
+  20261229-160803-983b book from new no local result
+
+frontier-tomato18-20261229-160805-2e146aac 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+  main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
+  devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
+  20261229-160811-fd9b book from new no local result
+
+frontier-dairy-staff18-20261229-160812-99cb1939 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+  main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
+  devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
+  20261229-160819-7537 book from new no local result
+
+frontier-milk-cart-book18-20261229-160913-71f01580 017e8ce4d991edd780fa4cd67ce665f1f4f3dcd3 addon_stand=pending
+  main 9db5f4d0d0363f2e7291cf4017314bc922dec902df0805d6b1b29ca95c25ce10
+  devtest 1fbc7c4cc04e1c9b01e84c5737346b99a76589f084b7705bf1448104fc8a6332
+  20261229-160921-140d book from new no local result
+
+frontier-milk-cart-ui18-20261229-160922-ff17e44a 017e8ce4d991edd780fa4cd67ce665f1f4f3dcd3 addon_stand=pending
+  main 9db5f4d0d0363f2e7291cf4017314bc922dec902df0805d6b1b29ca95c25ce10
+  devtest 1fbc7c4cc04e1c9b01e84c5737346b99a76589f084b7705bf1448104fc8a6332
+  20261229-160929-b1db client from new no local result
