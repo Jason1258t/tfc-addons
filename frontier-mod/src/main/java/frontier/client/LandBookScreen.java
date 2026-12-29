@@ -229,6 +229,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (result!=null && (FIELD_FORECAST.name().equals(result.getString("Action"))
                 || CARE_LIST.name().equals(result.getString("Action")) || CARE_QUOTE.name().equals(result.getString("Action"))
                 || CARE_ASSIGN.name().equals(result.getString("Action")) || PLANT_QUOTE.name().equals(result.getString("Action"))
+                || DRILL_QUOTE.name().equals(result.getString("Action")) || DRILL_ASSIGN.name().equals(result.getString("Action"))
+                || BUILD_QUOTE.name().equals(result.getString("Action")) || BUILD_ASSIGN.name().equals(result.getString("Action"))
                 || PLANT_ASSIGN.name().equals(result.getString("Action")))) {seen=result;return;}
         seen=result;
         if (result!=null && (CONNECT_NETWORK.name().equals(result.getString("Action"))
@@ -312,8 +314,9 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         resetSelection();
         layout=new FieldLayoutMap(FieldLayout.place(code,point));
         // Keep the entire footprint visible even when the next design is larger or rotated.
-        if (point.getY()!=center.getY() || Math.abs(point.getX()-center.getX())>R-4
-                || Math.abs(point.getZ()-center.getZ())>R-4) {
+        if (point.getY()!=center.getY() || layout.plan.first().getX()<center.getX()-R
+                || layout.plan.last().getX()>center.getX()+R || layout.plan.first().getZ()<center.getZ()-R
+                || layout.plan.last().getZ()>center.getZ()+R) {
             center=point;
             request(READ);
         } else buttons();
@@ -325,12 +328,15 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             var next=designs[Math.floorMod(plan.design().ordinal()+by,designs.length)];
             preview(FieldLayout.code(next,plan.turns(),plan.dry()),plan.anchor());
         });
-        btn(164,74,139,tr("layout_rotate"),()->preview(FieldLayout.code(plan.design(),plan.turns()+1,plan.dry()),plan.anchor()));
+        btn(164,74,139,tr(plan.design()==FieldLayout.Design.DRILL?"layout_reverse":"layout_rotate"),()->preview(FieldLayout.code(plan.design(),plan.turns()+1,plan.dry()),plan.anchor()));
         btn(164,94,139,plan.dry()?tr("layout_dry"):tr("layout_water"),()->{
             int next=FieldLayout.code(plan.design(),plan.turns(),!plan.dry());
             preview(next,FieldLayout.restore(next,plan.beds()).anchor());
         });
-        btn(164,178,139,tr("layout_check"),()->minecraft.setScreen(new FieldCareScreen(this,a,b,plan)))
+        if (!plan.dry()) btn(164,178,68,tr("build_open"),
+                ()->minecraft.setScreen(new IrrigationScreen(this,plan,view.getString("BuildStatus"))))
+                .active=!waiting && view.getLong("Center")==center.asLong() && view.getBoolean("Working");
+        btn(plan.dry()?164:235,178,plan.dry()?139:68,tr(plan.dry()?"layout_check":"layout_farmer"),()->minecraft.setScreen(new FieldCareScreen(this,a,b,plan)))
                 .active=!waiting && view.getLong("Center")==center.asLong() && view.getBoolean("Working");
     }
     private Button btn(int left,int top,int w,Component label,Runnable task) {

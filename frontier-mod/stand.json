@@ -238,6 +238,13 @@
          "expect":["FRONTIER DRILL BOOK18 PASS layout=35 changed=blocked replay=blocked planted=6 harvested=6 drill=0 seeds=6"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-irrigation-build18": {
+      "steps": [
+        {"name":"build","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-irrigation-build18-test start","sleep 240","frontier-irrigation-build18-test report"],
+         "expect":["FRONTIER BUILD18 PASS paid=64 changed=blocked replay=blocked pipes=2 valve=1 till=1 hoe=1"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,

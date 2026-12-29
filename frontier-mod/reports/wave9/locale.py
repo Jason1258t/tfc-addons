@@ -14,11 +14,12 @@ screen += (root / "java/frontier/client/FieldForecastScreen.java").read_text()
 screen += (root / "java/frontier/client/FieldCareScreen.java").read_text()
 screen += (root / "java/frontier/client/FieldPlantingScreen.java").read_text()
 screen += (root / "java/frontier/client/FieldLayoutMap.java").read_text()
+screen += (root / "java/frontier/client/IrrigationScreen.java").read_text()
 advance = root / "java/frontier/client/AdvanceScreen.java"
 if advance.exists():
     screen += advance.read_text()
 names = set(re.findall(r'(?:tr\(|act\(\d+,)"(\w+)"', screen))
-names.update(["open", "confirm"])
+names.update(["open", "confirm","layout_reverse","layout_farmer","layout_rotate","layout_check"])
 for stem, count in (("cell", 17), ("use", 9), ("tab", 4)):
     names.discard(stem)
     names.update(stem + str(i) for i in range(count))
