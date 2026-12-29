@@ -481,7 +481,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             btn(164,96,139,tr("front",new String[]{"↑","→","↓","←"}[facing]),()->{
                 facing=(facing+1)%4;resetSelection();buttons();
             });
-            act(1,"plan",PLAN,false);
+            btn(164,115,75,tr("shed_plan"),()->request(PLAN));
+            btn(242,115,61,Component.translatable("frontier.home.open"),()->{
+                resetSelection();
+                minecraft.setScreen(new HomeScreen(this,a,b,facing));
+            });
             if (selection.contains("Warehouse")) {
                 btn(164,134,139,tr("shed_card"),()->minecraft.setScreen(
                         new WarehouseScreen(this,selection.getCompound("Warehouse"))));
