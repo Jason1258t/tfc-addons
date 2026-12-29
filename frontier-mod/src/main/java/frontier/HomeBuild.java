@@ -8,19 +8,25 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -29,10 +35,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import java.util.UUID;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 import static frontier.Territory.require;
 
@@ -158,7 +160,7 @@ public final class HomeBuild {
         for (int i=2;i<chest.getContainerSize();i++) {
             var stack=chest.getItem(i);
             if (stack.isEmpty()) continue;
-            var id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            var id=BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             if (HomeSupply.plain(stack,id)) need.computeIfPresent(id,(key,n)->n<=stack.getCount()?null:n-stack.getCount());
         }
         return need;
@@ -204,8 +206,14 @@ public final class HomeBuild {
     }
 
     static boolean pending(ServerLevel level,UUID worker) {
-        if (ResidentRoutinePolicy.get().phase(level.getDayTime()).activity()!=ResidentRoutinePolicy.Activity.WORK) return false;
-        return Territory.get(level).homeOrders().values().stream().anyMatch(r->!r.complete && r.worker().equals(worker));
+        return ResidentRoutinePolicy.get().phase(level.getDayTime()).activity()==ResidentRoutinePolicy.Activity.WORK
+                && assigned(level,worker);
+    }
+
+    /** Release the NPC for food and sleep, but keep the job bound outside the shift. */
+    static boolean assigned(ServerLevel level,UUID worker) {
+        var land=Territory.get(level);
+        return land.quarantined() || land.homeOrders().values().stream().anyMatch(r->!r.complete && r.worker().equals(worker));
     }
 
     public static int progress(ServerLevel level,UUID id) {
@@ -245,10 +253,22 @@ public final class HomeBuild {
         return true;
     }
 
+    /** WarehouseWalk accepts a horizontal offset below 0.4 and a vertical error below 0.01. */
+    static boolean safeStop(Vec3 eyes,HomePlan.Step step) {
+        for (var part:step.parts()) {
+            var delta=eyes.subtract(Vec3.atCenterOf(part.pos()));
+            double horizontal=delta.horizontalDistance()+.4, vertical=Math.abs(delta.y)+.01;
+            if (horizontal*horizontal+vertical*vertical>4.5*4.5) return false;
+        }
+        return true;
+    }
+
     private static BlockPos stand(Context c,Mob mob,List<BlockPos> choices,HomePlan.Step step,BlockPos near) {
         var targets=choices.stream()
                 .filter(p->step==null || reaches(Vec3.atBottomCenterOf(p).add(0,mob.getEyeHeight(),0),step))
-                .sorted(Comparator.comparingInt(near::distManhattan)).toList();
+                .sorted(Comparator.comparing((BlockPos p)->step!=null &&
+                        !safeStop(Vec3.atBottomCenterOf(p).add(0,mob.getEyeHeight(),0),step))
+                        .thenComparingInt(near::distManhattan)).toList();
         BlockPos first=null;
         for (var p:targets) {
             if (!clear(c,p)) continue;
@@ -307,7 +327,7 @@ public final class HomeBuild {
                 && l.mayInteract(actor,support) && !l.getBlockState(support).canBeReplaced()
                 && PLACING.get()==null,"Нет опоры или права установки · "+support.toShortString());
         for (var part:step.parts()) require(l.isEmptyBlock(part.pos()) && l.mayInteract(actor,part.pos())
-                && l.getEntities((net.minecraft.world.entity.Entity)null,new AABB(part.pos()),e->!e.isSpectator() && e.blocksBuilding).isEmpty(),
+                && l.getEntities((Entity)null,new AABB(part.pos()),e->!e.isSpectator() && e.blocksBuilding).isEmpty(),
                 "Освободите место установки · "+part.pos().toShortString());
         var tool=hammer(source);
         int slot=2;
@@ -407,8 +427,12 @@ public final class HomeBuild {
             r.retry=l.getGameTime()+20;
             var reason=denied instanceof IllegalArgumentException || denied instanceof IllegalStateException
                     ?String.valueOf(denied.getMessage()):"Проверьте площадку и рабочий сундук";
-            if (!reason.equals(r.note) && owner!=null)
-                owner.displayClientMessage(Component.literal("Стройка приостановлена · "+reason),false);
+            if (!reason.equals(r.note) || r.installing) {
+                if (owner!=null) owner.displayClientMessage(Component.literal("Стройка приостановлена · "+reason),false);
+                if (r.installing || !(denied instanceof IllegalArgumentException || denied instanceof IllegalStateException))
+                    org.slf4j.LoggerFactory.getLogger("frontier").warn("Home order {} at {}/{} held",
+                            r.id(),r.done,r.total,denied);
+            }
             r.note=reason;
         }
     }

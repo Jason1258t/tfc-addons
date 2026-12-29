@@ -33,16 +33,16 @@ public final class HomeBuildChecks {
                 var part=new HomePlan.Part(p,Blocks.STONE.defaultBlockState());
                 var step=new HomePlan.Step("minecraft:stone",List.of(part),Direction.UP);
                 check(stands.stream().anyMatch(pos->!pos.equals(p) &&
-                        HomeBuild.reaches(Vec3.atBottomCenterOf(pos).add(0,1.60,0),step)),"unreachable "+face+" "+p);
+                        HomeBuild.safeStop(Vec3.atBottomCenterOf(pos).add(0,1.60,0),step)),"unreachable "+face+" "+p);
                 tested++;
             }
             for (var pair:List.of(List.of(plan.head().relative(face),plan.head()),List.of(plan.door(),plan.door().above()))) {
                 var step=new HomePlan.Step("fixture",pair.stream().map(p->new HomePlan.Part(p,Blocks.STONE.defaultBlockState())).toList(),Direction.UP);
-                check(stands.stream().anyMatch(pos->HomeBuild.reaches(Vec3.atBottomCenterOf(pos).add(0,1.60,0),step)),
+                check(stands.stream().anyMatch(pos->HomeBuild.safeStop(Vec3.atBottomCenterOf(pos).add(0,1.60,0),step)),
                         "no stand covers both halves "+face+" "+pair);
             }
         }
-        System.out.println("PASS reach: four directions, "+tested+" cell checks and 8 double fixtures at eye height 1.60");
+        System.out.println("PASS reach: four directions, "+tested+" cell checks and 8 double fixtures at eye height 1.60 with 0.4+0.01 walk tolerance");
     }
 
     static void contract() {

@@ -381,6 +381,7 @@ public final class SettlementService {
         if (SettlementPayroll.get(c.level).held(c.town.core())) throw new IllegalStateException("payroll held");
         SettlementPayroll.get(c.level).wallet(npc).lunches().requireDismissal();
         if (LandDevelopment.pending(c.level,npc)) throw new IllegalStateException("Землемер ещё выполняет заказ");
+        if (HomeBuild.assigned(c.level,npc)) throw new IllegalStateException("Дождитесь сдачи дома строителем");
         if (WarehouseVisit.pending(c.level,npc)) throw new IllegalStateException("Строитель ещё принимает склад");
         if (c.town.vacancy(r.vacancy()).role().equals("cook")) {
             if (KitchenPurchase.locked(c.level,npc)) throw new IllegalStateException("Сначала завершите закупку кухни.");
