@@ -2,6 +2,9 @@ package frontier.devtest;
 
 import java.util.HashSet;
 import java.util.UUID;
+import java.util.List;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,7 +23,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
-/** Stand only. The caller transfers the real four-piece sale stack. Only the gem saw is a fixture. */
+/** Stand only. The caller transfers the real four-piece sale stack. The brass rod and amethyst powder are fixtures. */
 public final class HomeGlassProbe {
     private HomeGlassProbe() {}
 
@@ -35,8 +38,12 @@ public final class HomeGlassProbe {
         var input=BuiltInRegistries.ITEM.getOptional(glass).orElseThrow(()->new IllegalStateException("Missing item "+glass));
         var block=BuiltInRegistries.BLOCK.getOptional(glass).orElseThrow(()->new IllegalStateException("Missing block "+glass));
         var sawId=ResourceLocation.parse("tfc:gem_saw");
-        var saw=new ItemStack(BuiltInRegistries.ITEM.getOptional(sawId)
-                .orElseThrow(()->new IllegalStateException("Missing tool "+sawId)));
+        var grid=CraftingInput.of(2,1,List.of(SupplyTest.item("tfc:metal/rod/brass"),SupplyTest.item("tfc:powder/amethyst")));
+        var recipe=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).orElseThrow();
+        var saw=recipe.value().assemble(grid,level.registryAccess());
+        check(saw.getCount()==1 && BuiltInRegistries.ITEM.getKey(saw.getItem()).equals(sawId)
+                && saw.getDamageValue()==0,"unexpected saw recipe "+recipe.id());
+        System.out.println("FRONTIER HOME18 SAW recipe="+recipe.id()+" result="+sawId);
         var tag=TagKey.create(Registries.BLOCK,ResourceLocation.parse("tfc:mineable/glass_saw"));
         var pane=Items.GLASS_PANE;
         var hand=InteractionHand.MAIN_HAND;
@@ -102,7 +109,7 @@ public final class HomeGlassProbe {
                 && inv.countItem(pane)==0 && panes.is(pane) && panes.getCount()==4,"inventory balance");
         for (int i=0;i<4;i++) check(level.isEmptyBlock(start.east(i)),"block residue "+i);
         System.out.println("FRONTIER HOME18 GLASS PASS poured=4 placed=4 drops="+drops.size()
-                +" panes="+panes.getCount()+" remaining=0 preparedSaw="+sawId+" damage="+saw.getDamageValue()
+                +" panes="+panes.getCount()+" remaining=0 saw="+sawId+" damage="+saw.getDamageValue()
                 +" pickupDelaySkipped=true");
         return panes;
     }
