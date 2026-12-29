@@ -98,6 +98,7 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
         return resident != null && resident.phase() == SettlementRoster.Phase.HIRED
                 && resident.missingSince() == -1 && resident.vacancy().equals(b.vacancy) && vacancy != null && vacancy.role().equals("husbandry")
                 && vacancy.work() == b.work.asLong() && vacancy.workBlock().equals("minecraft:chest")
+                && SettlementService.available(level,vacancy)
                 && account != null && account.core() == town.core() && account.status() == SettlementPayroll.Status.OPEN
                 && account.reason() == SettlementPayroll.Reason.NONE;
     }

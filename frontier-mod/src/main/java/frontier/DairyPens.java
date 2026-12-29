@@ -118,7 +118,16 @@ final class DairyPens extends SettlementData {
                     || !DairyTfc.bucket(DairyAccess.station(c,p.work).getItem(0),false)) return;
             var barrel=level.getBlockEntity(p.receiver);
             if (!batch(barrel)) return;
-            for (var cow:p.herd(c)) {
+            var herd=p.herd(c);
+            // After a blocked approach, try a different eligible animal on the next visit.
+            var last=job.binding();
+            if (last!=null && last.worker().equals(worker) && herd.size()>1) {
+                for (int i=0;i<herd.size();i++) if (herd.get(i).getUUID().equals(last.animal())) {
+                    java.util.Collections.rotate(herd,-i-1);
+                    break;
+                }
+            }
+            for (var cow:herd) {
                 if (!DairyTfc.condition(cow).isEmpty() || DairyAccess.check(level,p.binding(cow.getUUID()),owner)==null
                         || ResidentRoutines.adjacent(level,cow.blockPosition())==null) continue;
                 job.assignFromBook(c,worker,cow.getUUID(),p.receiver);

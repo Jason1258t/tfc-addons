@@ -186,7 +186,7 @@ public final class DairyJob extends SettlementData {
             if (owner==null || !DairyAccess.permitted(level,binding)) return null;
             try {
                 var c=SettlementService.context(owner,binding.core(),true);
-                if (!c.town().id().equals(binding.town()) || !DairyAccess.receiver(c,binding.receiver())) return null;
+                if (!c.town().id().equals(binding.town())) return null;
                 DairyAccess.station(c,binding.work());
                 if (needsCow()) {
                     var current=DairyPens.get(level).find(worker());
@@ -198,6 +198,7 @@ public final class DairyJob extends SettlementData {
                         return null;
                     }
                 }
+                if (!DairyAccess.receiver(c,binding.receiver())) return null;
             } catch (IllegalArgumentException | IllegalStateException unavailable) {return null;}
         }
         var a = DairyAccess.check(level, binding, owner,needsCow());
