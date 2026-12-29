@@ -163,6 +163,7 @@ public final class PrivateEmployment {
         var town=c.town();
         var head=SettlementService.bedHead(level,bed);
         access(c,head);
+        HomeResidence.validateBed(c,head);
         require(!level.getBlockState(head).getValue(BedBlock.OCCUPIED),"кровать занята");
         SettlementService.access(level,head);
         var source=initial(c,work);

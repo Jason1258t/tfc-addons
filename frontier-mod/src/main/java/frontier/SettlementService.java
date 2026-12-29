@@ -220,6 +220,7 @@ public final class SettlementService {
     public static UUID approveFarm(Context c,BlockPos bed,BlockPos work) {
         BlockPos head=bedHead(c.level,bed);
         authorizeFarm(c,head,work,true);
+        HomeResidence.validateBed(c,head);
         var chest=farmChest(c.level,work,c.actor);
         SettlementImmigration.requireEmpty(chest.isEmpty() && !PrivateEmployment.marked(chest),chest.getPersistentData());
         UUID npc=UUID.randomUUID();
@@ -262,6 +263,7 @@ public final class SettlementService {
 
     private static BlockPos farmCell(ServerLevel level,SettlementRoster.Town town,SettlementResidency.Person p) {
         verifyFarm(level,town,p);
+        HomeResidence.arrival(level,town,BlockPos.of(p.bed()));
         access(level,BlockPos.of(p.bed()));
         BlockPos cell=access(level,BlockPos.of(p.work()));
         if (!level.getWorldBorder().isWithinBounds(cell)

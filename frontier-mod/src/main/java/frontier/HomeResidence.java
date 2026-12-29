@@ -89,19 +89,39 @@ public final class HomeResidence {
         return mob;
     }
 
-    private static HomePlan room(SettlementService.Context c,UUID id) {
-        var level=c.level();
+    private static HomePlan commissioned(ServerLevel level,SettlementRoster.Town town,UUID id) {
         var land=Territory.get(level);
         var parcel=land.parcel(id);
         var plan=land.home(id);
         var order=land.homeOrder(id);
-        require(plan!=null && parcel.kind()==Territory.Kind.BUILDING && parcel.town().equals(c.town().id())
-                && parcel.owner().equals(c.actor().getUUID()),"Выберите свой дом в этом поселении");
+        require(plan!=null && parcel.kind()==Territory.Kind.BUILDING && parcel.town().equals(town.id())
+                && parcel.owner().equals(town.owner()),"Выберите свой дом в этом поселении");
         require(parcel.state()==Territory.State.ACTIVE && order!=null && order.complete(),"Дождитесь сдачи дома");
+        return plan;
+    }
+
+    private static HomePlan room(SettlementService.Context c,UUID id) {
+        var level=c.level();
+        require(c.town().owner().equals(c.actor().getUUID()),"Выберите свой дом в этом поселении");
+        var plan=commissioned(level,c.town(),id);
         var points=new BlockPos[]{plan.head(),plan.room(),plan.door(),plan.entry(),plan.approach()};
         for (var point:points) require(level.hasChunkAt(point) && level.mayInteract(c.actor(),point)
                 && level.getWorldBorder().isWithinBounds(point),"Проверьте доступ к дому · "+point.toShortString());
         require(CourierAccess.permitted(level,c.actor(),points),"Нет разрешения на заселение");
+        return readyRoom(level,plan);
+    }
+
+    /** Farm approval and arrival are separate. Check the room again before spawning, even offline. */
+    static void arrival(ServerLevel level,SettlementRoster.Town town,BlockPos head) {
+        var id=booking(level,head);
+        if (id==null) return;
+        var plan=commissioned(level,town,id);
+        require(plan.head().equals(head),"В этом доме только одна штатная койка");
+        require(level.hasChunkAt(plan.door()) && level.hasChunkAt(plan.entry()),"Загрузите вход в дом");
+        readyRoom(level,plan);
+    }
+
+    private static HomePlan readyRoom(ServerLevel level,HomePlan plan) {
         require(open(level,plan),"Откройте дверь и освободите вход · "+plan.door().toShortString());
         require(plan.complete(level),"Проверьте пол, стены, кровлю, койку и дорогу · "+plan.corner().toShortString());
         var head=SettlementService.bedHead(level,plan.head());

@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -178,6 +179,20 @@ public final class HomeYard18 {
         require(town.residence(worker).bed()==FOOT.east().asLong() && town.residence(tenant).bed()==extra.east().asLong()
                 && firstContract.equals(town.residence(worker).contract()) && secondContract.equals(town.residence(tenant).contract())
                 && town.freeHome(OAK.head().asLong()) && town.freeHome(BIRCH.head().asLong()),"municipal reassignment");
+        require(level.setBlock(work,Blocks.CHEST.defaultBlockState(),3),"farm fixture");
+        HomeResidenceProbe.closedRoom(c,BIRCH,()->SettlementService.approveFarm(c,BIRCH.head(),work));
+        var pending=SettlementService.approveFarm(c,BIRCH.head(),work);
+        require(!town.freeHome(BIRCH.head().asLong()),"no farm reservation");
+        var door=(DoorBlock)level.getBlockState(BIRCH.door()).getBlock();
+        try {
+            door.setOpen(null,level,level.getBlockState(BIRCH.door()),BIRCH.door(),false);
+            require(SettlementService.status(c).lines().anyMatch(line->line.contains(pending.toString())
+                    && line.contains("Откройте дверь")),"approval bypassed arrival check");
+        } finally {
+            door.setOpen(null,level,level.getBlockState(BIRCH.door()),BIRCH.door(),true);
+        }
+        SettlementService.cancelFarm(c,pending);
+        require(town.freeHome(BIRCH.head().asLong()) && level.removeBlock(work,false),"farm release");
         for (var p:new BlockPos[]{work,cash}) {
             near(p);
             owner.getInventory().selected=7;
@@ -185,6 +200,7 @@ public final class HomeYard18 {
             PrivateEmployment.placeChest(context(),p);
         }
         near(CORE);
+        HomeResidenceProbe.closedRoom(c,BIRCH,()->PrivateEmployment.sign(c,BIRCH.head(),work,cash));
         var npc=PrivateEmployment.sign(c,BIRCH.head(),work,cash);
         var before=town.residence(npc);
         var pay=PrivateEmployment.view(c,npc);
