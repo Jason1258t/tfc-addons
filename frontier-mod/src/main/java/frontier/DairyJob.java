@@ -30,6 +30,7 @@ public final class DairyJob extends SettlementData {
     private boolean busy;
     // Absent for the original explicit command and for jobs loaded from pre-pen saves.
     private UUID pen;
+    private DairyTfc.Milk milk=DairyTfc.Milk.COW;
     private boolean recalled;
     private long started;
     // Detect a different block entity while this chunk stays live. Across loads use the chunk receipt.
@@ -57,6 +58,7 @@ public final class DairyJob extends SettlementData {
     public Phase phase() { return phase; }
     public ItemStack cargo() { return cargo.copy(); }
     public UUID worker() { return binding.worker(); }
+    DairyTfc.Milk milk() {return milk;}
     public UUID animal() { return binding.animal(); }
 
     @Nullable Binding binding() { return binding; }
@@ -73,23 +75,23 @@ public final class DairyJob extends SettlementData {
                 || binding.core().asLong()!=c.town().core())
             return phase==Phase.DONE ? "Можно назначить дойку" : "Сейчас выполняется другая дойка";
         if (recalled && phase==Phase.DONE) return "Дойка отменена. Ведро в сундуке";
-        if (phase==Phase.DONE) return "В бочку перелито 1 000 мБ молока. Ведро возвращено";
+        if (phase==Phase.DONE) return milk.label+" · в бочке ещё 1 000 мБ. Ведро возвращено";
         if (phase==Phase.HELD || busy) return "Нужна сверка груза и бочки. Повтор исключён";
         var l=c.level();
         if (!DairyAccess.permitted(l,binding)) return "Проверьте наём, жильё и оплату животновода";
         var a=DairyAccess.check(l,binding,c.actor(),needsCow());
-        if (a==null) return "Проверьте доступ к работнику, корове, сундуку и бочке";
+        if (a==null) return "Проверьте доступ к работнику, животному, сундуку и бочке";
         if (!matches(a.chest(), phase==Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
-                || !recalled && !DairyReceipt.matches(l,a.barrel(),binding.order(),phase==Phase.RETURN))
+                || !recalled && !DairyReceipt.matches(l,a.barrel(),binding.order(),phase==Phase.RETURN,milk))
             return "Проверьте метку сундука и исходный объём бочки";
-        if (phase!=Phase.RETURN && !DairyTfc.accepts(a.barrel()))
+        if (phase!=Phase.RETURN && !DairyTfc.accepts(a.barrel(),milk))
             return "Откройте вертикальную бочку и освободите место для молока";
         if (phase==Phase.PICKUP || phase==Phase.MILK) {
             var reason=DairyTfc.condition(a.cow());
             if (!reason.isEmpty()) return reason;
         }
         var slot=a.chest().getItem(0);
-        if (phase==Phase.PICKUP && !DairyTfc.bucket(slot,false)) return "Положите пустое деревянное ведро в первую ячейку";
+        if (phase==Phase.PICKUP && !DairyTfc.bucket(slot,false,milk)) return "Положите пустое деревянное ведро в первую ячейку";
         if (phase!=Phase.PICKUP && !slot.isEmpty()) return "Освободите первую ячейку для возврата ведра";
         if (ResidentRoutinePolicy.get().phase(l.getDayTime()).activity()!=ResidentRoutinePolicy.Activity.WORK)
             return "Продолжит в рабочее время";
@@ -98,7 +100,7 @@ public final class DairyJob extends SettlementData {
             return "Проверьте проход к точке " + focus(a).toShortString();
         return switch (phase) {
             case PICKUP -> "Идёт за ведром";
-            case MILK -> "Идёт к корове";
+            case MILK -> "Идёт к животному";
             case POUR -> "Несёт молоко к бочке";
             case RETURN -> "Возвращает пустое ведро";
             default -> "Проверьте поручение";
@@ -106,9 +108,9 @@ public final class DairyJob extends SettlementData {
     }
 
     void assignFromBook(SettlementService.Context c,UUID worker,UUID animal,BlockPos receiver) {
-        var assigned=DairyPens.get(c.level()).find(worker);
+        var assigned=DairyPens.get(c.level()).receiver(receiver);
         var cow=c.level().getEntity(animal);
-        if (assigned==null || !assigned.permits(c,cow) || !DairyTfc.condition(cow).isEmpty()
+        if (assigned==null || !assigned.worker().equals(worker) || !assigned.permits(c,cow) || !DairyTfc.condition(cow).isEmpty()
                 || !DairyAccess.receiver(c,receiver) || !DairyAccess.permitted(c.level(),assigned.binding(animal)))
             throw new IllegalArgumentException("Проверьте загон животновода и рабочие точки");
         DairyAccess.station(c,assigned.work());
@@ -133,17 +135,20 @@ public final class DairyJob extends SettlementData {
         var candidate = new Binding(UUID.randomUUID(), town.id(), town.owner(), BlockPos.of(town.core()),
                 vacancy.id(), worker, BlockPos.of(vacancy.work()), animal, receiver.immutable());
         var access = DairyAccess.check(level, candidate, c.actor());
-        if (access == null || !DairyTfc.ready(access.cow()) || !DairyTfc.accepts(access.barrel())
-                || !DairyTfc.bucket(access.chest().getItem(0), false))
-            throw new IllegalArgumentException("Проверьте доступ, животновода, корову, ведро и бочку");
+        var kind=access==null?null:DairyTfc.Milk.of(access.cow());
+        if (kind==null || penId==null && kind!=DairyTfc.Milk.COW
+                || !DairyTfc.ready(access.cow()) || !DairyTfc.accepts(access.barrel(),kind)
+                || !DairyTfc.bucket(access.chest().getItem(0), false,kind))
+            throw new IllegalArgumentException("Проверьте доступ, животновода, животное, ведро и бочку");
         seenChunk = null;
         if (!sameReceiver(level, access.barrel())) throw new IllegalArgumentException("Чанк недоступен");
         binding = candidate;
         pen=penId;
+        milk=kind;
         recalled=false;
         started=level.getGameTime();
         mark(access.chest(), Phase.PICKUP);
-        DairyReceipt.write(level, access.barrel(), binding.order(), false);
+        DairyReceipt.write(level, access.barrel(), binding.order(), false,milk);
         change(Phase.PICKUP);
     }
 
@@ -189,9 +194,9 @@ public final class DairyJob extends SettlementData {
                 if (!c.town().id().equals(binding.town())) return null;
                 DairyAccess.station(c,binding.work());
                 if (needsCow()) {
-                    var current=DairyPens.get(level).find(worker());
+                    var current=DairyPens.get(level).receiver(binding.receiver());
                     var cow=level.getEntity(animal());
-                    if (current==null || !current.id().equals(pen) || !current.vacancy().equals(binding.vacancy())
+                    if (current==null || current.milk()!=milk || !current.worker().equals(worker()) || !current.id().equals(pen) || !current.vacancy().equals(binding.vacancy())
                             || !current.work().equals(binding.work()) || !current.permits(c,cow)
                             || !DairyTfc.condition(cow).isEmpty() || level.getGameTime()-started>2400) {
                         recall();
@@ -203,8 +208,8 @@ public final class DairyJob extends SettlementData {
         }
         var a = DairyAccess.check(level, binding, owner,needsCow());
         if (a == null || CheeseJob.occupied(level,binding.receiver()) || !sameReceiver(level, a.barrel()) || !matches(a.chest(), phase == Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
-                || !recalled && !DairyReceipt.matches(level, a.barrel(), binding.order(), phase == Phase.RETURN)) return null;
-        if (phase != Phase.RETURN && !DairyTfc.accepts(a.barrel())) return null;
+                || !recalled && !DairyReceipt.matches(level, a.barrel(), binding.order(), phase == Phase.RETURN,milk)) return null;
+        if (phase != Phase.RETURN && !DairyTfc.accepts(a.barrel(),milk)) return null;
         if (needsCow()) {
             var animalData = a.cow().getPersistentData();
             boolean milked = animalData.hasUUID(ORDER) && binding.order().equals(animalData.getUUID(ORDER));
@@ -212,8 +217,8 @@ public final class DairyJob extends SettlementData {
             if (!milked && !DairyTfc.ready(a.cow())) return null;
         }
         var slot = a.chest().getItem(0);
-        if (phase == Phase.PICKUP ? !DairyTfc.bucket(slot, false) : !slot.isEmpty()) return null;
-        return phase == Phase.PICKUP || DairyTfc.bucket(cargo, phase == Phase.POUR) ? a : null;
+        if (phase == Phase.PICKUP ? !DairyTfc.bucket(slot, false,milk) : !slot.isEmpty()) return null;
+        return phase == Phase.PICKUP || DairyTfc.bucket(cargo, phase == Phase.POUR,milk) ? a : null;
     }
 
     private BlockPos focus(DairyAccess access) {
@@ -247,7 +252,7 @@ public final class DairyJob extends SettlementData {
                 case PICKUP -> {
                     cargo = a.chest().removeItemNoUpdate(0);
                     mark(a.chest(), Phase.RETURN);
-                    if (DairyTfc.bucket(cargo, false)) change(Phase.MILK);
+                    if (DairyTfc.bucket(cargo, false,milk)) change(Phase.MILK);
                 }
                 case MILK, POUR -> interact(level, a, action);
                 case RETURN -> {
@@ -258,7 +263,7 @@ public final class DairyJob extends SettlementData {
                     }
                     if (!cargo.isEmpty()) return false;
                     mark(a.chest(), Phase.DONE);
-                    if (DairyTfc.bucket(a.chest().getItem(0), false)) change(Phase.DONE);
+                    if (DairyTfc.bucket(a.chest().getItem(0), false,milk)) change(Phase.DONE);
                 }
                 default -> throw new IllegalStateException("inactive dairy order");
             }
@@ -293,17 +298,17 @@ public final class DairyJob extends SettlementData {
         }
         if (!heldInventory.isEmpty()) return;
         if (action == Phase.MILK) {
-            if (DairyTfc.bucket(cargo, true) && DairyTfc.uses(a.cow()) == uses + 1
-                    && DairyTfc.cooldown(a.cow()) == DairyTfc.INTERVAL) {
+            if (DairyTfc.bucket(cargo, true,milk) && DairyTfc.uses(a.cow()) == uses + 1
+                    && DairyTfc.cooldown(a.cow()) > 0 && !DairyTfc.ready(a.cow())) {
                 a.cow().getPersistentData().putUUID(ORDER, binding.order());
                 change(Phase.POUR);
-            } else if (DairyTfc.bucket(cargo, false) && DairyTfc.uses(a.cow()) == uses
+            } else if (DairyTfc.bucket(cargo, false,milk) && DairyTfc.uses(a.cow()) == uses
                     && DairyTfc.cooldown(a.cow()) == 0) change(Phase.MILK);
         } else if (level.getBlockEntity(binding.receiver()) == a.barrel()
-                && DairyTfc.bucket(cargo, false) && DairyTfc.poured(tank, before)) {
-            DairyReceipt.write(level, a.barrel(), binding.order(), true);
+                && DairyTfc.bucket(cargo, false,milk) && DairyTfc.poured(tank, before,milk)) {
+            DairyReceipt.write(level, a.barrel(), binding.order(), true,milk);
             change(Phase.RETURN);
-        } else if (DairyTfc.bucket(cargo, true) && tank.getFluidInTank(0).getAmount() == before) change(Phase.POUR);
+        } else if (DairyTfc.bucket(cargo, true,milk) && tank.getFluidInTank(0).getAmount() == before) change(Phase.POUR);
     }
 
     @Override CompoundTag encode(CompoundTag root) {
@@ -321,6 +326,7 @@ public final class DairyJob extends SettlementData {
         }
         if (pen!=null) {
             root.putUUID("Pen",pen);
+            root.putInt("Species",milk.ordinal());
             root.putLong("Started",started);
             root.putBoolean("Recalled",recalled);
         }
@@ -338,8 +344,9 @@ public final class DairyJob extends SettlementData {
                     tag.getUUID("Owner"), BlockPos.of(number(tag,"Core")), tag.getUUID("Vacancy"),
                     tag.getUUID("Worker"), BlockPos.of(number(tag,"Work")), tag.getUUID("Cow"),
                     BlockPos.of(number(tag,"Barrel")));
-            if (tag.contains("Pen") || tag.contains("Started") || tag.contains("Recalled")) {
+            if (tag.contains("Species") || tag.contains("Pen") || tag.contains("Started") || tag.contains("Recalled")) {
                 job.pen=tag.getUUID("Pen");
+                job.milk=DairyTfc.Milk.load(tag);
                 job.started=number(tag,"Started");
                 job.recalled=tag.getBoolean("Recalled");
                 if (job.binding==null || job.pen.equals(LandBook.NONE) || !tag.contains("Recalled",CompoundTag.TAG_BYTE)
@@ -354,7 +361,7 @@ public final class DairyJob extends SettlementData {
             boolean valid = switch (job.phase) {
                 case FREE, PICKUP, DONE -> job.cargo.isEmpty();
                 case HELD -> true;
-                case MILK, RETURN, POUR -> DairyTfc.bucket(job.cargo, job.phase == Phase.POUR);
+                case MILK, RETURN, POUR -> DairyTfc.bucket(job.cargo, job.phase == Phase.POUR,job.milk);
             };
             if (!valid) throw new IllegalArgumentException("invalid dairy cargo");
         } catch (RuntimeException error) {

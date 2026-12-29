@@ -29,7 +29,7 @@ final class DairyPenBook {
         var row=p.describe();
         var herd=p.herd(c);
         int ready=0;
-        String reason="В загоне нет доступных коров";
+        String reason="В загоне нет доступных животных этого вида";
         for (var cow:herd) {
             var issue=DairyTfc.condition(cow);
             if (issue.isEmpty()) ready++;
@@ -47,8 +47,8 @@ final class DairyPenBook {
             if (DairyJob.active(l,p.worker())!=null) return DairyJob.get(l).status(c);
             if (CheeseJob.occupied(l,p.receiver())) return "Сыровар работает с бочкой";
             if (!DairyAccess.receiver(c,p.receiver())) return "Проверьте доступ к бочке";
-            if (!DairyPens.batch(l.getBlockEntity(p.receiver()))) return "Освободите бочку или передайте молоко сыровару";
-            if (!DairyTfc.bucket(DairyAccess.station(c,p.work()).getItem(0),false)) return "Нужно пустое деревянное ведро";
+            if (!DairyPens.batch(l.getBlockEntity(p.receiver()),p.milk())) return p.milk()==DairyTfc.Milk.COW?"Освободите бочку или передайте молоко сыровару":"Освободите бочку под новую порцию";
+            if (!DairyTfc.bucket(DairyAccess.station(c,p.work()).getItem(0),false,p.milk())) return "Нужно пустое деревянное ведро";
             if (ResidentRoutinePolicy.get().phase(l.getDayTime()).activity()!=ResidentRoutinePolicy.Activity.WORK)
                 return "Проверит стадо в рабочее время";
             return current;
@@ -60,7 +60,7 @@ final class DairyPenBook {
         for (var p:DairyPens.get(c.level()).owned(c)) {
             var row=row(c,p);
             var stop=new Stop(p.id(),nonce(),c.level().getGameTime()+1200);
-            menu.penStops.put(p.worker(),stop);
+            menu.penStops.put(p.id(),stop);
             row.putLong("StopSignature",stop.nonce);
             row.putString("Status",status(c,p,row.getString("Status")));
             list.add(row);
@@ -72,21 +72,23 @@ final class DairyPenBook {
         var menu=(FactoriaCoreMenu)c.actor().containerMenu;
         var offer=menu.penOffer;
         menu.penOffer=null;
-        var stop=menu.penStops.get(q.id());
+        var milk=DairyTfc.Milk.choose(q.choice());
+        var assigned=DairyPens.get(c.level()).find(q.id(),milk);
+        var stop=assigned==null?null:menu.penStops.get(assigned.id());
         menu.penStops.clear();
         require(menu.containerId==q.menu() && menu.corePos().equals(c.core().getBlockPos())
-                && q.choice()==0 && menu.stillValid(c.actor()) && c.town().owner().equals(c.actor().getUUID()),CHANGED);
+                && menu.stillValid(c.actor()) && c.town().owner().equals(c.actor().getUUID()),CHANGED);
         var l=c.level();
         var pens=DairyPens.get(l);
         long now=l.getGameTime();
         if (q.action()==PEN_STOP) {
-            var p=pens.find(q.id());
+            var p=assigned;
             require(p!=null && p.belongs(c) && p.first().equals(q.first()) && p.last().equals(q.last())
                     && p.receiver().equals(q.center()) && stop!=null && stop.pen.equals(p.id())
                     && stop.nonce==q.revision() && now<stop.expires,CHANGED);
             out.merge(row(c,p));
             pens.remove(p);
-            out.putString("Estimate","Автодойка остановлена. Если ведро уже в пути, животновод вернёт его в сундук.");
+            out.putString("Estimate",p.milk().label+" · автодойка остановлена. Если ведро уже в пути, животновод вернёт его в сундук.");
             return;
         }
         boolean sign=q.action()==PEN_ASSIGN;
@@ -100,32 +102,32 @@ final class DairyPenBook {
         var v=c.town().vacancy(worker.vacancy());
         require(v!=null && v.role().equals("husbandry"),"Нужен животновод");
         var p=new Pen(sign?offer.pen.id():UUID.randomUUID(),c.town().id(),c.town().owner(),menu.corePos(),
-                v.id(),worker.npc(),BlockPos.of(v.work()),q.center(),q.first(),q.last());
+                v.id(),worker.npc(),BlockPos.of(v.work()),q.center(),q.first(),q.last(),milk);
         pens.available(p);
         p.checkArea(c);
         require(DairyAccess.permitted(l,p.binding(LandBook.NONE)) && DairyJob.active(l,q.id())==null,
                 "Проверьте договор и занятость животновода");
         var chest=DairyAccess.station(c,p.work());
         var bucket=chest.getItem(0);
-        require(DairyTfc.bucket(bucket,false),"Положите пустое деревянное ведро в первую ячейку");
+        require(DairyTfc.bucket(bucket,false,milk),"Положите пустое деревянное ведро в первую ячейку");
         require(DairyAccess.receiver(c,p.receiver()) && !CheeseJob.occupied(l,p.receiver()) && !DairyJob.occupied(l,p.receiver())
                 && DairyAccess.permissions(l,c.actor(),npc,null,p.work(),p.receiver()),"Бочка занята или недоступна");
         var barrel=l.getBlockEntity(p.receiver());
-        require(DairyPens.batch(barrel),"Нужна открытая бочка с местом под молоко, до четырёх литров");
-        int milk=DairyTfc.tank(barrel).getFluidInTank(0).getAmount();
+        require(DairyPens.batch(barrel,p.milk()),"Нужна открытая бочка с местом под молоко, до четырёх литров");
+        int amount=DairyTfc.tank(barrel).getFluidInTank(0).getAmount();
         var info=row(c,p);
         out.merge(info);
         out.putString("Estimate",KeeperBook.name(npc,"Животновод")+" · "+p.first().toShortString()+" — "+p.last().toShortString()
-                +". Автоматически доить всех готовых коров, включая новых и подросших. Ведро из "+p.work().toShortString()
-                +". Бочка "+p.receiver().toShortString()+" · "+milk+" / 4000 мБ. До остановки в книге.");
+                +". "+milk.label+". Доить всех готовых животных этого вида, включая новых и подросших. Ведро из "+p.work().toShortString()
+                +". Бочка "+p.receiver().toShortString()+" · "+amount+" / 4000 мБ. До остановки в книге.");
         if (sign) {
             require(offer.pen.equals(p) && offer.worker.get()==npc && offer.chest.get()==chest
-                    && offer.barrel.get()==barrel && ItemStack.matches(bucket,offer.bucket) && offer.milk==milk,CHANGED);
+                    && offer.barrel.get()==barrel && ItemStack.matches(bucket,offer.bucket) && offer.milk==amount,CHANGED);
             pens.add(p);
         } else {
             out.remove("Pen");
             menu.penOffer=new Offer(p,nonce(),now+1200,new WeakReference<>(npc),new WeakReference<>(chest),
-                    new WeakReference<>(barrel),bucket.copy(),milk);
+                    new WeakReference<>(barrel),bucket.copy(),amount);
             out.putLong("Signature",menu.penOffer.nonce);
         }
     }

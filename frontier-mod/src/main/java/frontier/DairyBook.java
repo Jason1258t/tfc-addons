@@ -45,7 +45,7 @@ final class DairyBook {
     private static String animalIssue(Context c,Entity cow) {
         String issue=DairyTfc.condition(cow);
         if (!issue.isEmpty()) return issue;
-        if (DairyAccess.pen(c,cow)==null) return "Проверьте загон и доступ к корове";
+        if (DairyAccess.pen(c,cow)==null) return "Проверьте загон и доступ к животному";
         return "";
     }
 
@@ -98,8 +98,9 @@ final class DairyBook {
             var row=new CompoundTag();
             row.putUUID("Id",cow.getUUID());
             row.putUUID("Worker",pen.worker());
+            row.putInt("Species",pen.milk().ordinal());
             row.putLong("Pos",cow.blockPosition().asLong());
-            row.putString("Name",KeeperBook.name(cow,"Корова"));
+            row.putString("Name",KeeperBook.name(cow,DairyTfc.Milk.of(cow).name));
             row.putString("Reason",animalIssue(c,cow));
             row.putString("Care",DairyTfc.care(cow));
             animals.add(row);
@@ -121,8 +122,11 @@ final class DairyBook {
             var barrel=l.getBlockEntity(p);
             var row=new CompoundTag();
             row.putLong("Pos",p.asLong());
-            boolean accepts=DairyTfc.accepts(barrel) && !CheeseJob.occupied(l,p);
-            row.putInt("Milk",accepts?DairyTfc.tank(barrel).getFluidInTank(0).getAmount():0);
+            var fluid=DairyTfc.tank(barrel).getFluidInTank(0);
+            int kind=DairyTfc.Milk.contents(fluid);
+            row.putInt("Species",kind);
+            boolean accepts=kind>=-1 && DairyTfc.accepts(barrel,DairyTfc.Milk.choose(Math.max(0,kind))) && !CheeseJob.occupied(l,p);
+            row.putInt("Milk",kind<0?0:fluid.getAmount());
             row.putString("Reason",accepts?"":"Поставьте открытую бочку вертикально. Уберите предметы и оставьте место для ведра молока");
             barrels.add(row);
         }
@@ -152,8 +156,8 @@ final class DairyBook {
                 var npc=KeeperBook.worker(c,c.town().resident(b.worker()));
                 if (npc!=null) out.putString("WorkerName",KeeperBook.name(npc,"Животновод"));
                 var cow=c.level().getEntity(b.animal());
-                if (DairyAccess.visible(c,cow)) {
-                    out.putString("CowName",KeeperBook.name(cow,"Корова"));
+                if (DairyAccess.visible(c,cow) && DairyAccess.pen(c,cow)!=null) {
+                    out.putString("CowName",KeeperBook.name(cow,DairyTfc.Milk.of(cow).name));
                     out.putLong("CowPos",cow.blockPosition().asLong());
                 }
             }
@@ -189,21 +193,21 @@ final class DairyBook {
         String bucket=bucketIssue(c,q.first());
         require(bucket.isEmpty(),bucket);
         var cow=l.getEntity(q.id());
-        require(DairyAccess.visible(c,cow),"Проверьте корову и границы поселения");
+        require(DairyAccess.visible(c,cow),"Проверьте животное и границы поселения");
         var issue=animalIssue(c,cow);
         require(issue.isEmpty(),issue);
         var pen=DairyAccess.pen(c,cow);
-        require(pen!=null && pen.worker().equals(resident.npc()) && pen.vacancy().equals(v.id()),"Выберите животное из загона этого работника");
+        require(pen!=null && pen.worker().equals(resident.npc()) && pen.vacancy().equals(v.id()) && pen.receiver().equals(q.last()),"Выберите животное из загона этого работника");
         require(!CheeseJob.occupied(l,q.last()) && DairyAccess.receiver(c,q.last()),"Проверьте доступ к дубовой бочке TFC");
         var b=new DairyAccess.Binding(LandBook.NONE,c.town().id(),c.town().owner(),core,v.id(),resident.npc(),
                 q.first(),q.id(),q.last());
         var access=DairyAccess.check(l,b,c.actor());
         require(access!=null,"Проверьте работника, выплаты и доступ к рабочим точкам");
-        require(DairyTfc.accepts(access.barrel()),"Нужна открытая вертикальная бочка с местом для ведра молока");
+        require(DairyPens.batch(access.barrel(),pen.milk()),"Нужна открытая вертикальная бочка с местом для ведра молока");
         var previous=job.binding();
         int milk=DairyTfc.tank(access.barrel()).getFluidInTank(0).getAmount();
         var terms=new Terms(previous==null?null:previous.order(),b.town(),v.id(),b.worker(),b.work(),b.animal(),
-                b.receiver(),DairyTfc.uses(cow),milk,KeeperBook.name(access.npc(),"Животновод"),KeeperBook.name(cow,"Корова"),DairyTfc.care(cow));
+                b.receiver(),DairyTfc.uses(cow),milk,KeeperBook.name(access.npc(),"Животновод"),KeeperBook.name(cow,DairyTfc.Milk.of(cow).name),DairyTfc.care(cow));
         long now=l.getGameTime();
         if (sign) {
             require(offer.matches(q,now,terms) && offer.same(access),CHANGED);
@@ -217,6 +221,7 @@ final class DairyBook {
                     new WeakReference<>(access.chest()),new WeakReference<>(access.barrel()),access.chest().getItem(0).copy());
             out.putLong("Signature",nonce);
         }
+        out.putInt("Species",pen.milk().ordinal());
         out.putUUID("Worker",b.worker());
         out.putUUID("Animal",b.animal());
         out.putLong("Work",b.work().asLong());
@@ -225,7 +230,7 @@ final class DairyBook {
         out.putInt("Portion",DairyTfc.PORTION);
         out.putString("Estimate",terms.name+" · один рейс в рабочую смену. Взять ведро из первой ячейки сундука "
                 +b.work().toShortString()+".\n"+terms.cow+" · "+cow.blockPosition().toShortString()
-                +". "+terms.care+". Надоить "+DairyTfc.PORTION+" мБ и перелить в бочку "+b.receiver().toShortString()
+                +". "+terms.care+". Надоить "+DairyTfc.PORTION+" мБ («"+pen.milk().label+"») и перелить в бочку "+b.receiver().toShortString()
                 +". В ней будет "+(milk+DairyTfc.PORTION)+" мБ. Вернуть пустое ведро в сундук.");
     }
 }

@@ -390,7 +390,7 @@ public final class SettlementService {
                 && (DairyJob.get(c.level).quarantined() || DairyJob.active(c.level,npc)!=null))
             throw new IllegalStateException("Дождитесь возврата ведра животноводом.");
         if (c.town.vacancy(r.vacancy()).role().equals("husbandry")
-                && (DairyPens.get(c.level).quarantined() || DairyPens.get(c.level).find(npc)!=null))
+                && (DairyPens.get(c.level).quarantined() || DairyPens.get(c.level).assigned(npc)))
             throw new IllegalStateException("Сначала остановите автодойку загона в книге.");
         if (c.town.vacancy(r.vacancy()).role().equals("cook")) {
             if (KitchenPurchase.locked(c.level,npc)) throw new IllegalStateException("Сначала завершите закупку кухни.");

@@ -1,6 +1,7 @@
 package frontier;
 
 import frontier.DairyAccess.Binding;
+import frontier.DairyTfc.Milk;
 import frontier.SettlementService.Context;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,7 +21,7 @@ import static frontier.Territory.require;
 final class DairyPens extends SettlementData {
     static final int LIMIT=1024, BATCH=4*DairyTfc.PORTION;
     record Pen(UUID id,UUID town,UUID owner,BlockPos core,UUID vacancy,UUID worker,BlockPos work,
-               BlockPos receiver,BlockPos first,BlockPos last) {
+               BlockPos receiver,BlockPos first,BlockPos last,Milk milk) {
         Pen {
             require(LandBook.penBounds(first,last),
                     "Отметьте загон на одной высоте у ног животных, до 16 × 16 блоков");
@@ -45,7 +46,7 @@ final class DairyPens extends SettlementData {
         }
         Binding binding(UUID animal) {return new Binding(id,town,owner,core,vacancy,worker,work,animal,receiver);}
         boolean permits(Context c,Entity cow) {
-            return belongs(c) && cow!=null && contains(cow.blockPosition()) && DairyAccess.visible(c,cow)
+            return belongs(c) && Milk.of(cow)==milk && contains(cow.blockPosition()) && DairyAccess.visible(c,cow)
                     && !cow.isPassenger() && !cow.isVehicle()
                     && !(cow instanceof net.minecraft.world.entity.Mob mob && mob.isLeashed());
         }
@@ -69,6 +70,7 @@ final class DairyPens extends SettlementData {
         }
         CompoundTag describe() {
             var t=new CompoundTag();
+            t.putInt("Species",milk.ordinal());
             t.putUUID("Pen",id);t.putUUID("Worker",worker);
             t.putLong("Work",work.asLong());t.putLong("Receiver",receiver.asLong());
             t.putLong("First",first.asLong());t.putLong("Last",last.asLong());
@@ -85,60 +87,88 @@ final class DairyPens extends SettlementData {
         mutable();
         return pens.values().stream().filter(p->p.belongs(c)).toList();
     }
-    Pen find(UUID worker) {return quarantined()?null:pens.get(worker);}
+    Pen find(UUID worker,Milk milk) {
+        if (quarantined()) return null;
+        for (var p:pens.values()) if (p.worker.equals(worker) && p.milk==milk) return p;
+        return null;
+    }
+    boolean assigned(UUID worker) {return pens.values().stream().anyMatch(p->p.worker.equals(worker));}
+    Pen receiver(BlockPos pos) {
+        if (quarantined()) return null;
+        for (var p:pens.values()) if (p.receiver.equals(pos)) return p;
+        return null;
+    }
     void available(Pen p) {
         mutable();
         require(pens.size()<LIMIT,"Слишком много загонов");
-        require(!pens.containsKey(p.worker),"Сначала остановите прежнее поручение животновода");
+        require(!pens.containsKey(p.id) && receiver(p.receiver)==null,"Бочка уже закреплена за загоном");
         for (var old:pens.values()) {
-            require(!p.id.equals(old.id) && !p.overlaps(old),"Границы загонов пересекаются");
-            require(!p.work.equals(old.work) && !p.receiver.equals(old.receiver),"Сундук или бочка уже закреплены за загоном");
+            if (p.worker.equals(old.worker)) {
+                require(p.milk!=old.milk,"Для этого вида молока уже есть бочка");
+                require(p.town.equals(old.town) && p.owner.equals(old.owner) && p.core.equals(old.core)
+                        && p.work.equals(old.work) && p.vacancy.equals(old.vacancy)
+                        && p.min().equals(old.min()) && p.max().equals(old.max()),
+                        "Для другой бочки выберите тот же загон животновода");
+            } else {
+                require(!p.overlaps(old),"Границы загонов пересекаются");
+                require(!p.work.equals(old.work),"Сундук уже закреплён за загоном");
+            }
         }
     }
-    void add(Pen p) {available(p);pens.put(p.worker,p);setDirty();}
+    void add(Pen p) {available(p);pens.put(p.id,p);setDirty();}
     void remove(Pen p) {
         mutable();
-        require(pens.remove(p.worker,p),"Загон уже изменён");
+        require(pens.remove(p.id,p),"Загон уже изменён");
         next.remove(p.worker);
         setDirty();
     }
     // Called by the regular resident work rotation. Never request a chunk or simulate an off-line visit.
     static void dispatch(ServerLevel level,UUID worker) {
         var data=get(level);
-        var p=data.find(worker);
-        if (p==null || data.next.getOrDefault(worker,0L)>level.getGameTime()) return;
+        if (data.quarantined() || !data.assigned(worker) || data.next.getOrDefault(worker,0L)>level.getGameTime()) return;
         var job=DairyJob.get(level);
         if (job.quarantined() || job.phase()!=DairyJob.Phase.FREE && job.phase()!=DairyJob.Phase.DONE) return;
         data.next.put(worker,level.getGameTime()+100);
-        var owner=level.players().stream().filter(e->p.owner.equals(e.getUUID())).findFirst().orElse(null);
-        if (owner==null || !DairyAccess.permitted(level,p.binding(LandBook.NONE))) return;
-        try {
-            var c=SettlementService.context(owner,p.core,true);
-            if (!p.belongs(c) || !DairyAccess.receiver(c,p.receiver) || CheeseJob.occupied(level,p.receiver)
-                    || !DairyTfc.bucket(DairyAccess.station(c,p.work).getItem(0),false)) return;
-            var barrel=level.getBlockEntity(p.receiver);
-            if (!batch(barrel)) return;
-            var herd=p.herd(c);
-            // After a blocked approach, try a different eligible animal on the next visit.
-            var last=job.binding();
-            if (last!=null && last.worker().equals(worker) && herd.size()>1) {
-                for (int i=0;i<herd.size();i++) if (herd.get(i).getUUID().equals(last.animal())) {
-                    java.util.Collections.rotate(herd,-i-1);
-                    break;
-                }
+        // A missing receiver for one milk must not stall visits for the other species.
+        int offset=job.binding()!=null && worker.equals(job.worker())?job.milk().ordinal()+1:0;
+        for (int i=0;i<Milk.values().length;i++) {
+            var p=data.find(worker,Milk.choose((offset+i)%Milk.values().length));
+            if (p==null) continue;
+            try {dispatch(level,p,job);}
+            catch (IllegalArgumentException | IllegalStateException unavailable) {
+                // Reevaluate this receiver on the next visit.
             }
-            for (var cow:herd) {
-                if (!DairyTfc.condition(cow).isEmpty() || DairyAccess.check(level,p.binding(cow.getUUID()),owner)==null
-                        || ResidentRoutines.adjacent(level,cow.blockPosition())==null) continue;
-                job.assignFromBook(c,worker,cow.getUUID(),p.receiver);
-                return;
-            }
-        } catch (IllegalArgumentException | IllegalStateException unavailable) {
-            // Access, stock and employment are reconsidered on the next visit.
+            if (job.phase()!=DairyJob.Phase.FREE && job.phase()!=DairyJob.Phase.DONE) return;
         }
     }
-    static boolean batch(net.minecraft.world.level.block.entity.BlockEntity barrel) {
-        if (!DairyTfc.accepts(barrel)) return false;
+
+    private static void dispatch(ServerLevel level,Pen p,DairyJob job) {
+        var worker=p.worker;
+        var owner=level.players().stream().filter(e->p.owner.equals(e.getUUID())).findFirst().orElse(null);
+        if (owner==null || !DairyAccess.permitted(level,p.binding(LandBook.NONE))) return;
+        var c=SettlementService.context(owner,p.core,true);
+        if (!p.belongs(c) || !DairyAccess.receiver(c,p.receiver) || CheeseJob.occupied(level,p.receiver)
+                || !DairyTfc.bucket(DairyAccess.station(c,p.work).getItem(0),false,p.milk)) return;
+        var barrel=level.getBlockEntity(p.receiver);
+        if (!batch(barrel,p.milk)) return;
+        var herd=p.herd(c);
+        // After a blocked approach, try a different eligible animal on the next visit.
+        var last=job.binding();
+        if (last!=null && last.worker().equals(worker) && herd.size()>1) {
+            for (int i=0;i<herd.size();i++) if (herd.get(i).getUUID().equals(last.animal())) {
+                java.util.Collections.rotate(herd,-i-1);
+                break;
+            }
+        }
+        for (var cow:herd) {
+            if (!DairyTfc.condition(cow).isEmpty() || DairyAccess.check(level,p.binding(cow.getUUID()),owner)==null
+                    || ResidentRoutines.adjacent(level,cow.blockPosition())==null) continue;
+            job.assignFromBook(c,worker,cow.getUUID(),p.receiver);
+            return;
+        }
+    }
+    static boolean batch(net.minecraft.world.level.block.entity.BlockEntity barrel,Milk milk) {
+        if (!DairyTfc.accepts(barrel,milk)) return false;
         int n=DairyTfc.tank(barrel).getFluidInTank(0).getAmount();
         return n%DairyTfc.PORTION==0 && n<BATCH;
     }
@@ -161,7 +191,7 @@ final class DairyPens extends SettlementData {
                 var t=(CompoundTag)row;
                 data.add(new Pen(t.getUUID("Pen"),t.getUUID("Town"),t.getUUID("Owner"),BlockPos.of(number(t,"Core")),
                         t.getUUID("Vacancy"),t.getUUID("Worker"),BlockPos.of(number(t,"Work")),
-                        BlockPos.of(number(t,"Receiver")),BlockPos.of(number(t,"First")),BlockPos.of(number(t,"Last"))));
+                        BlockPos.of(number(t,"Receiver")),BlockPos.of(number(t,"First")),BlockPos.of(number(t,"Last")),Milk.load(t)));
             }
             data.setDirty(false);
         } catch (RuntimeException invalid) {data.quarantine(root,invalid);}
