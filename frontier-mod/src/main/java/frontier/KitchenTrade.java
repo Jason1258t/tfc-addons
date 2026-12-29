@@ -106,7 +106,10 @@ final class KitchenTrade {
 
     // Legacy callers may omit the lot only when there is exactly one usable offer.
     static Quote quote(ServerLevel level,DiningRoom.Counter point,UUID farmer,int count) {
-        var offers=quotes(level,point,farmer);
+        return single(quotes(level,point,farmer),count);
+    }
+
+    static Quote single(List<Quote> offers,int count) {
         require(offers.size()==1,"Выберите одну доступную партию у фермера");
         return choose(offers,offers.getFirst().lot(),count);
     }
