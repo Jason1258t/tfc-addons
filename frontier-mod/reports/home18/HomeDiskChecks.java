@@ -512,17 +512,21 @@ final class HomeDiskChecks {
     private record Identity(UUID town,UUID parcel,UUID builder,UUID job,SettlementResidency.Contract contract,
                             UUID artisan,SettlementResidency.Contract lease) implements Reading {}
 
-    private Reading verify(String mode) throws Exception {
+    private Reading verify(String mode) throws Exception {return verify(mode,null);}
+
+    Reading verify(String mode,HomeReloadFaults fault) throws Exception {
         boolean panes=mode.equals("glass"),restore=mode.equals("restore"),pause=mode.equals("pause") || restore;
         var data=world.resolve("data");
         var raw=HomeBookChecks.read(data,"territory");
         String dim=raw.getString("Dimension");
         check(dim.equals("minecraft:overworld"),"dimension");
         raw.putString("Dimension","offline");
+        var roster=HomeBookChecks.read(data,"settlement_roster");
+        var payroll=HomeBookChecks.read(data,"settlement_payroll");
+        if (fault!=null) fault.inject(this,raw,roster,payroll);
         var land=Territory.load(null,raw);
         var journal=new SettlementJournal(data.resolve("frontier_settlement_journal.dat"),dim,
-                SettlementRoster.decode(HomeBookChecks.read(data,"settlement_roster"),dim),
-                SettlementPayroll.load(HomeBookChecks.read(data,"settlement_payroll"),null));
+                SettlementRoster.decode(roster,dim),SettlementPayroll.load(payroll,null));
         var town=journal.roster.town(CORE.asLong());
         check(!land.quarantined() && !journal.roster.quarantined() && !journal.book.quarantined()
                 && town!=null && journal.consistent(town),"invalid world "+mode);
@@ -669,6 +673,11 @@ final class HomeDiskChecks {
             var id=new HomeDiskChecks(Path.of(args[i])).verify(modes.get(i));
             if(first!=null) check(first.equals(id),"changed worker, job or contract");
             first=id;
+        }
+        var faults=System.getProperty("homeFaults");
+        if (faults!=null) {
+            check(args.length==3,"expected pause,move,reload worlds for fault checks");
+            HomeReloadFaults.run(Path.of(faults),Path.of(args[1]),Path.of(args[2]));
         }
     }
 }
