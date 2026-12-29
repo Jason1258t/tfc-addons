@@ -517,6 +517,7 @@ public final class HomeBuildChecks {
         contract();
         secondHome();
         progressBill();
+        HomeRemainingChecks.run();
         freight(false);
         freight(true);
     }
