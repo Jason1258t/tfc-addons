@@ -14,6 +14,27 @@ public final class OrderChecks {
     }
 
     public static void main(String[] args) {
+        var data=new CompoundTag();
+        var record=new CompoundTag();
+        record.putString("Dimension","minecraft:overworld");
+        record.putLong("Pos",12345L);
+        record.putLongArray("Starts",new long[]{1200,7200});
+        data.put(FieldMoisture.KEY,record);
+        data.putInt("other",7);
+        var disk=new CompoundTag();
+        disk.putLong("waterTick",987L);
+        FieldMoisture.writeHistory(data,disk);
+        check(!disk.contains("other") && disk.getLong("waterTick")==987L);
+        data.remove(FieldMoisture.KEY);
+        FieldMoisture.readHistory(disk,data);
+        check(data.getCompound(FieldMoisture.KEY).equals(record) && data.getInt("other")==7);
+        disk.getCompound(FieldMoisture.KEY).putLongArray("Starts",new long[]{1200,1201});
+        check(data.getCompound(FieldMoisture.KEY).equals(record));
+        FieldMoisture.readHistory(disk,data);
+        check(!data.contains(FieldMoisture.KEY));
+        data.put(FieldMoisture.KEY,record);
+        FieldMoisture.readHistory(new CompoundTag(),data);
+        check(!data.contains(FieldMoisture.KEY));
         var valve=new BlockPos(-105,70,42);
         var a=valve.east();
         var b=a.south();

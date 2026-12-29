@@ -44,6 +44,18 @@ public final class FieldMoisture {
         return result;
     }
 
+    public static void writeHistory(CompoundTag data,CompoundTag saved) {
+        if (data.contains(KEY,CompoundTag.TAG_COMPOUND)) saved.put(KEY,data.getCompound(KEY).copy());
+    }
+
+    public static void readHistory(CompoundTag saved,CompoundTag data) {
+        data.remove(KEY);
+        var record=saved.getCompound(KEY);
+        var starts=record.getLongArray("Starts");
+        if (record.contains("Pos",CompoundTag.TAG_LONG) && !record.getString("Dimension").isEmpty()
+                && starts.length!=0 && valid(starts)) data.put(KEY,record.copy());
+    }
+
     private static long[] history(BlockEntity bed) {
         var n=bed.getPersistentData().getCompound(KEY);
         if (!n.contains("Pos") || n.getLong("Pos")!=bed.getBlockPos().asLong()

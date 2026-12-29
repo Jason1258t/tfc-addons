@@ -118,6 +118,8 @@ public final class IrrigationW18 {
                 && status.contains("25 мБ"),"dose "+remaining()+" "+status);
         require(!level.getBlockEntity(OUT).saveWithoutMetadata(level.registryAccess()).getCompound("IrrigationOrder")
                 .getBoolean("BeforeSowing"),"first cycle not closed");
+        var saved=level.getBlockEntity(SOIL).saveWithoutMetadata(level.registryAccess());
+        require(saved.getCompound("FrontierWater").getLongArray("Starts").length==1,"missing history on disk "+saved);
         result="PASS "+mode+" shared=blocked stale=blocked reissue=blocked water=1000-975 planted="
                 +!level.isEmptyBlock(SOIL.above())+" dry="+dry+" wet="+wet;
     }
@@ -131,7 +133,7 @@ public final class IrrigationW18 {
         }
         if (elapsed==60) {
             var starts=level.getBlockEntity(SOIL).getPersistentData().getCompound("FrontierWater").getLongArray("Starts");
-            require(starts.length==1 && remaining()==975 && forecast().contains("25 мБ"),"replayed "+forecast());
+            require(starts.length==1 && remaining()==975 && forecast().contains("25 мБ"),"replayed water="+remaining()+" starts="+java.util.Arrays.toString(starts)+" "+forecast());
             require(hydration(SOIL,starts[0])==hydration(CONTROL,starts[0])+20,"lost hydration");
             StandCalendar.set(level,7200);
             require(now()>=starts[0]+6000,"calendar");
