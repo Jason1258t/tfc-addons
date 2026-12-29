@@ -286,8 +286,9 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                     .append("\n").append(tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString()));
     }
 
-    @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        renderBackground(g,mx,my,delta);
+    // Screen.render applies the background blur before its widgets. Draw the paper after that blur.
+    @Override public void renderBackground(GuiGraphics g,int mx,int my,float delta) {
+        super.renderBackground(g,mx,my,delta);
         hover=null;
         g.fill(x,y,x+312,y+230,0xff573d2d);
         g.fill(x+3,y+22,x+309,y+227,0xffeadbb5);
@@ -351,6 +352,9 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         for (int i=0;i<Math.min(lines.size(),3);i++)
             g.drawString(font,lines.get(i),x+12,y+168+i*10,error?RED:INK,false);
         if (lines.size()>3 && my>=y+164 && my<=y+200) hover=status;
+    }
+
+    @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         super.render(g,mx,my,delta);
         if (hover!=null) g.renderTooltip(font,font.split(hover,225),mx,my);
     }
