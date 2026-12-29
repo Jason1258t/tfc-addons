@@ -3,6 +3,7 @@ package frontier;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -169,6 +170,12 @@ public final class LandBook {
                 || page.getBoolean("Harvest")!=(preview.choice()==1) || page.getInt("Beds")!=6
                 || !List.of("north","south").contains(page.getString("Heading"))
                 || !List.of("barley","cabbage").contains(page.getString("Crop")) || page.getString("Estimate").isBlank()) return false;
+        var first=BlockPos.of(page.getLong("First"));
+        var dir="south".equals(page.getString("Heading"))?Direction.SOUTH:Direction.NORTH;
+        int row=(preview.first().getZ()-first.getZ())*dir.getStepZ();
+        if (row<0 || row>1 || Math.abs(preview.first().getX()-first.getX())>1 || Math.abs(preview.first().getY()-first.getY())>1
+                || !page.contains("HorsePos",Tag.TAG_LONG) || page.getLong("HorsePos")!=first.above().asLong()
+                || !page.contains("DrillPos",Tag.TAG_LONG) || page.getLong("DrillPos")!=first.above().relative(dir,-2).asLong()) return false;
         return assigned?Action.DRILL_ASSIGN.name().equals(page.getString("Action")) && page.hasUUID("Order") && !page.contains("Signature")
                 :Action.DRILL_QUOTE.name().equals(page.getString("Action")) && page.getLong("Signature")!=0 && !page.contains("Order");
     }

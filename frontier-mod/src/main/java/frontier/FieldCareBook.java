@@ -137,6 +137,7 @@ final class FieldCareBook {
         var farmers=new ListTag();
         for (var person:c.town().settlers()) {
             var work=BlockPos.of(person.work());
+            if (layout!=null && !layout.serves(work)) continue;
             var usable=options.stream().filter(o->serves(c,person.npc(),work,o)).toList();
             if (usable.isEmpty() || access(c,person.npc(),work,usable.getFirst().beds.getFirst())==null) continue;
             var row=new CompoundTag();
@@ -205,6 +206,7 @@ final class FieldCareBook {
         var person=c.town().independent(q.id());
         require(person!=null,"Проверьте фермера и рабочий сундук");
         var work=BlockPos.of(person.work());
+        require(layout==null || layout.serves(work),"Проверьте расстояние от начала полосы до сундука");
         var worker=access(c,q.id(),work,beds.getFirst());
         require(worker!=null && serves(c,q.id(),work,new Outlet(q.center(),beds)),"Проверьте фермера и рабочий сундук");
         var prior=previous(c,q.id(),beds,q.center());
