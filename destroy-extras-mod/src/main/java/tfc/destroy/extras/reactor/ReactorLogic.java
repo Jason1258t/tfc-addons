@@ -89,8 +89,13 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
         return ItemInteractionResult.SUCCESS;
     }
     @Override public void tickServer(IMultiblockContext<State> context) {
-        if (context.getLevel().getRawLevel() instanceof ServerLevel level)
-            context.getState().tick(level, context.getLevel().toAbsolute(ReactorMultiblock.POWER));
+        if (!(context.getLevel().getRawLevel() instanceof ServerLevel level)) return;
+        State state = context.getState();
+        state.tick(level, context.getLevel().toAbsolute(ReactorMultiblock.POWER));
+        if (state.mountsChanged) {
+            state.mountsChanged = false;
+            context.requestMasterBESync();
+        }
     }
 
     public static final class State implements IMultiblockState {
@@ -102,6 +107,11 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
         private String status = "empty";
         private int progress, batches;
         private boolean failed;
+        private boolean mountsChanged;
+        private ItemStack thermalDisplay = ItemStack.EMPTY, pressureDisplay = ItemStack.EMPTY;
+
+        public ItemStack thermalDisplay() { return thermalDisplay; }
+        public ItemStack pressureDisplay() { return pressureDisplay; }
         private final ItemStackHandler items = new ItemStackHandler(3) {
             @Override public boolean isItemValid(int slot, ItemStack stack) {
                 return switch (slot) {
@@ -113,6 +123,7 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             }
             @Override public int getSlotLimit(int slot) { return slot == 0 ? 64 : 1; }
             @Override protected void onContentsChanged(int slot) {
+                if (slot != 0) mountsChanged = true;
                 if (slot != 0 || getStackInSlot(0).getCount() < Math.max(1, route().consumed)) reset();
                 else dirty.run();
             }
@@ -236,6 +247,19 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
                 + " gas=" + gas.getFluidAmount() + " iron=" + items.getStackInSlot(0).getCount()
                 + " temp=" + temperature() + " volumePct=" + chamber(100);
         }
+        // Пакет внешнего вида не передаёт сырьё и не затрагивает сохранённую партию.
+        @Override public void writeSyncNBT(CompoundTag tag, HolderLookup.Provider reg) {
+            tag.put("Thermal", items.getStackInSlot(1).saveOptional(reg));
+            tag.put("Pressure", items.getStackInSlot(2).saveOptional(reg));
+        }
+        @Override public void readSyncNBT(CompoundTag tag, HolderLookup.Provider reg) {
+            thermalDisplay = display(tag, "Thermal", 1, reg);
+            pressureDisplay = display(tag, "Pressure", 2, reg);
+        }
+        private ItemStack display(CompoundTag tag, String key, int slot, HolderLookup.Provider reg) {
+            ItemStack stack = ItemStack.parseOptional(reg, tag.getCompound(key));
+            return items.isItemValid(slot, stack) ? stack : ItemStack.EMPTY;
+        }
         @Override public void writeSaveNBT(CompoundTag tag, HolderLookup.Provider reg) {
             tag.put("A", a.writeToNBT(reg, new CompoundTag()));
             tag.put("B", b.writeToNBT(reg, new CompoundTag()));
@@ -252,6 +276,7 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             product.readFromNBT(reg, tag.getCompound("Product"));
             gas.readFromNBT(reg, tag.getCompound("Gas"));
             items.deserializeNBT(reg, tag.getCompound("Parts"));
+            mountsChanged = true;
             progress = Math.clamp(tag.getInt("Progress"),0,TIME-1);
             batches = tag.getInt("Batches");
             failed = tag.getBoolean("Failed");

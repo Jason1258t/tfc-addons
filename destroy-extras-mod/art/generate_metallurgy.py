@@ -115,8 +115,7 @@ names = {
 for item, (_, _, texture) in names.items():
     write(f"assets/{NS}/models/item/{item}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": texture}})
 write(f"assets/{NS}/models/item/metallurgical_processor.json", {"parent": f"{NS}:block/metallurgical_processor"})
-write(f"assets/{NS}/models/block/metallurgical_processor.json", {"parent": "minecraft:block/orientable", "textures": {
-    "top": "create:block/copper_casing", "front": "create:block/copper_casing", "side": "create:block/copper_casing"}})
+# Объёмная модель M13 и её текстуры создаются отдельно в generate_processor_art.py.
 write(f"assets/{NS}/blockstates/metallurgical_processor.json", {"variants": {"": {"model": f"{NS}:block/metallurgical_processor"}}})
 write(f"data/{NS}/loot_table/blocks/metallurgical_processor.json", {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{NS}:metallurgical_processor"}], "functions": [{"function": "minecraft:copy_components", "source": "block_entity", "include": ["minecraft:block_entity_data"]}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 ru = json.loads((ROOT / f"assets/{NS}/lang/ru_ru.json").read_text())

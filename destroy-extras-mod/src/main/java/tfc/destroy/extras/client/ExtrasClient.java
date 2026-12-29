@@ -5,6 +5,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import tfc.destroy.extras.DestroyExtras;
+import tfc.destroy.extras.reactor.Reactors;
 
 /** Клиентская регистрация: экраны машин. На выделенном сервере класс не загружается. */
 @EventBusSubscriber(modid = DestroyExtras.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -15,6 +16,8 @@ public final class ExtrasClient {
     static void renderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(DestroyExtras.ETCHING_BATH_BE.get(), EtchingBathRenderer::new);
         event.registerBlockEntityRenderer(DestroyExtras.FLUID_INTERFACE_BE.get(), FluidInterfaceRenderer::new);
+        event.registerBlockEntityRenderer(Reactors.BASIC.registration.masterBE().get(), ReactorModuleRenderer::new);
+        event.registerBlockEntityRenderer(Reactors.UV.registration.masterBE().get(), ReactorModuleRenderer::new);
         event.registerBlockEntityRenderer(DestroyExtras.ELECTROLYZER.masterBE().get(), ElectrolyzerIndicatorRenderer::new);
     }
 

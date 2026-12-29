@@ -94,7 +94,12 @@ public final class ReactorTest {
         try {
             int index = data.getInt("Index");
             check(level == level.getServer().overworld(), "overworld only");
-            if (stage.equals("gas") || stage.equals("ammonia")) {
+            if (stage.equals("mounts") || stage.equals("remounts")) {
+                check(index == 0, "use a fresh test world");
+                mounts(stage.equals("remounts"));
+                say("END " + stage + " passed=1");
+                return 1;
+            } else if (stage.equals("gas") || stage.equals("ammonia")) {
                 check(index == STAGES.size(), "incomplete run");
                 if (stage.equals("gas")) gas(); else ammonia();
                 level.getServer().getCommandStorage().set(SAVE, data);
@@ -496,6 +501,76 @@ public final class ReactorTest {
             default -> throw new IllegalArgumentException(step);
         }
         say("recycle=" + step + " batches=" + p.batches + " progress=" + p.progress + " gas=" + amount(gas));
+    }
+
+    // Отдельный одноразовый мир. По 15 комплектаций для каждого поворота IE.
+    private void mounts(boolean loaded) {
+        var reg = level.registryAccess();
+        int count = 0;
+        for (var face : List.of(SOUTH, EAST, NORTH, WEST)) {
+            var rotation = new MultiblockOrientation(face.getOpposite(), false);
+            for (var template : List.of(Reactors.BASIC, Reactors.UV)) {
+                boolean uv = template == Reactors.UV;
+                for (String thermal : List.of("none", "heater", "cooler")) {
+                    if (uv && thermal.equals("heater")) continue;
+                    for (String pressure : List.of("none", "vacuum", "compressor")) {
+                        var cell = new BlockPos(3 + 5*(count%8), -56, 3 + 5*(count/8));
+                        if (!loaded) {
+                            for (var part : template.getStructure(level)) {
+                                var pos = cell.offset(rotation.getAbsoluteOffset(part.pos().subtract(ReactorMultiblock.CELL)));
+                                check(level.isLoaded(pos) && level.isEmptyBlock(pos), "occupied " + pos);
+                                level.setBlockAndUpdate(pos, part.state());
+                            }
+                            check(template.createStructure(level, cell, face, null), "form " + cell);
+                        }
+                        var orientation = level.getBlockState(cell).getValue(blusunrize.immersiveengineering.api.IEProperties.FACING_HORIZONTAL);
+                        check(orientation == face.getOpposite(), "orientation " + orientation + " front " + face);
+                        var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, cell, face);
+                        check(handler != null, "controller " + cell);
+                        var state = reactor(cell);
+                        var blank = new CompoundTag();
+                        state.writeSyncNBT(blank, reg);
+                        if (!loaded) {
+                            check(!handler.insertItem(1, new ItemStack(Reactors.VACUUM.get()), false).isEmpty()
+                                && !handler.insertItem(2, new ItemStack(Reactors.COOLER.get()), false).isEmpty()
+                                && (!uv || !handler.insertItem(1, new ItemStack(Reactors.HEATER.get()), false).isEmpty()),
+                                "foreign module");
+                            for (int slot : List.of(1, 2)) {
+                                String name = slot == 1 ? thermal : pressure;
+                                if (name.equals("none")) continue;
+                                var stack = new ItemStack(BuiltInRegistries.ITEM.get(DestroyExtras.rl("reactor_" + name)));
+                                check(handler.insertItem(slot, stack.copy(), true).isEmpty()
+                                    && handler.getStackInSlot(slot).isEmpty()
+                                    && handler.insertItem(slot, stack.copy(), false).isEmpty()
+                                    && !handler.insertItem(slot, stack.copy(), false).isEmpty(), "socket " + slot);
+                            }
+                        }
+                        var packet = new CompoundTag();
+                        state.writeSyncNBT(packet, reg);
+                        check(packet.size() == 2, "unexpected payload");
+                        state.readSyncNBT(packet, reg);
+                        int visible = 0;
+                        for (int slot : List.of(1, 2)) {
+                            String expected = slot == 1 ? thermal : pressure;
+                            var displayed = slot == 1 ? state.thermalDisplay() : state.pressureDisplay();
+                            check(ItemStack.matches(handler.getStackInSlot(slot), displayed)
+                                && (expected.equals("none") ? displayed.isEmpty() :
+                                    displayed.is(BuiltInRegistries.ITEM.get(DestroyExtras.rl("reactor_" + expected)))),
+                                "sync " + cell + " " + slot);
+                            if (!displayed.isEmpty()) visible++;
+                        }
+                        if (!loaded) {
+                            state.readSyncNBT(blank, reg);
+                            check(state.thermalDisplay().isEmpty() && state.pressureDisplay().isEmpty(), "stale module");
+                        }
+                        say("mount " + face + " " + (uv ? "uv" : "basic") + " " + thermal + " " + pressure + " "
+                            + visible + " " + state.summary().split(" temp=")[1].replace("volumePct=", ""));
+                        count++;
+                    }
+                }
+            }
+        }
+        check(count == 60, "mount count");
     }
 
     private void inspect() {

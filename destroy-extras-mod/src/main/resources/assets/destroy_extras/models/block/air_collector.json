@@ -6,11 +6,11 @@
     "copper": "destroy_extras:block/machines/fluid_interface_terminal",
     "black": "destroy_extras:block/machines/fluid_interface_insulator",
     "port": "destroy_extras:block/machines/fluid_interface_hatch",
-    "metal": "create:block/andesite_block",
-    "gold": "create:block/brass_block",
-    "white": "minecraft:block/iron_block",
-    "n2": "minecraft:block/blue_concrete",
-    "o2": "minecraft:block/cyan_concrete"
+    "metal": "destroy_extras:block/machines/air_metal",
+    "gold": "destroy_extras:block/machines/air_gold",
+    "white": "destroy_extras:block/machines/air_white",
+    "n2": "destroy_extras:block/machines/air_n2",
+    "o2": "destroy_extras:block/machines/air_o2"
   },
   "elements": [
     {

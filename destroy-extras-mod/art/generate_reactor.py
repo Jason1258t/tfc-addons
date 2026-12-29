@@ -93,7 +93,7 @@ def resources(name):
     structure(name)
 
 
-def atlas(name):
+def atlas(name, module=False):
     uv = name == 'uv_reactor'
     jewel = (['#241830', '#442359', '#744499', '#b86bdc', '#f0aaff', '#fff2ff'] if uv else
              ['#142730', '#134450', '#157777', '#2ab4a1', '#79e9cf', '#ebfff0'])
@@ -209,7 +209,7 @@ def atlas(name):
         d.line((x,4,x,10), fill='#dfdbe9')
     dest = ASSETS / 'textures/block'
     # Контроллер без направления: люк повторяется на боковых гранях.
-    for side in ['side', 'top', 'bottom']:
+    for side in ([] if module else ['side', 'top', 'bottom']):
         d = panel('controller_'+side, colors['green'] if side == 'side' else steel)
         if side == 'side':
             d.rectangle((1, 4, 14, 11), fill=colors['bronze'])
@@ -227,11 +227,33 @@ def atlas(name):
         else:
             d.rectangle((3, 3, 12, 12), fill=colors['iron'], outline=dark)
         tiles.pop('controller_'+side).save(dest / f'{name}_controller_{side}.png')
+    if module:
+        d = panel('motor', '#225760')
+        for x in (3, 6, 9, 12):
+            d.line((x, 3, x, 12), fill='#173540', width=2)
+            d.line((x, 3, x, 12), fill='#538282')
+        d = tile('hot', '#352931')
+        for x in (3, 7, 11):
+            d.line([(x,13),(x,11),(x+1,9),(x+1,7),(x-1,5),(x,2)], fill='#ffb83d', width=2)
+        d = tile('radiator', '#173349')
+        for x in range(1,16,3):
+            d.line((x, 0, x, 15), fill='#80a6ae')
+        for y in range(0,16,4):
+            d.line((0, y, 15, y), fill='#314f5d')
+        d = tile('paint', '#9c3d31')
+        for y in range(16):
+            d.line((0, y, 15, y), fill=tone('#a24232', 20-4*abs(y-4)))
+        d = tile('enamel', '#447e99')
+        for x in range(0, 15, 6):
+            d.line((x, 2, x+1, 4), fill='#558ba2')
     result = Image.new('RGBA', (128, 128), dark)
     assert len(tiles) <= 64
     for i, image in enumerate(tiles.values()):
         result.paste(image, ((i % 8) * 16, (i // 8) * 16))
-    result.save(dest / f'multiblock/{name}.png')
+    folder = 'item' if module else 'block/multiblock'
+    path = ASSETS / f'textures/{folder}/{name}.png'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    result.save(path)
     return list(tiles)
 
 
@@ -242,9 +264,10 @@ DIRECTIONS = {'e': (-Z, Y, X), 'w': (Z, Y, -X), 's': (X, Y, Z),
 
 
 class Model:
-    def __init__(self, name):
+    def __init__(self, name, module=False):
         self.name = name
-        self.tiles = atlas(name)
+        self.module = module
+        self.tiles = atlas(name, module)
         self.faces = []
 
     def face(self, points, mat, uv=None):
@@ -300,13 +323,18 @@ class Model:
                 edges[tuple(a.round(5)), tuple(b.round(5))] += 1
         assert all(edges[b, a] == count for (a, b), count in edges.items())
 
+        if self.module:
+            vertices = np.concatenate([p for p, _, _ in self.faces])
+            assert np.all(vertices.min(0) >= [2.5, 2, 3]) and np.all(vertices.max(0) <= [13.5, 13.9, 14])
+            assert vertices.min(0)[1] == 2
+            return
         # Проверяем вершины реального меша, включая прорисованные торцы клемм и посадочные места.
         def centers(axis, value):
             return [points.mean(axis=0) for points, _, n in self.faces
                     if n @ axis > .9999 and abs(points[0] @ axis - value) < 1e-5]
 
         assert np.allclose(centers(Y, 30.4), [[20.8, 30.4, 8], [27.2, 30.4, 8]])
-        assert np.allclose(centers(Y, 31.75), [[8, 31.75, 24], [40, 31.75, 24]])
+        assert np.allclose([p for p in centers(Y, 20) if p[2] == 24], [[6, 20, 24], [42, 20, 24]])
         for axis, point in [(-X, (.04, 8, 24)), (X, (47.96, 8, 24)), (-Z, (24, 8, .04)), (Y, (24, 31.96, 24))]:
             rim = centers(axis, axis @ point)
             if axis is Y and self.name == 'uv_reactor':
@@ -317,9 +345,11 @@ class Model:
     def save(self):
         self.validate()
         # Одна группа и один материал. Индексы нормалей и развёртки остаются раздельными.
-        obj = ASSETS / f'models/block/multiblock/{self.name}.obj'
+        folder = 'item' if self.module else 'block/multiblock'
+        origin = np.zeros(3) if self.module else MASTER
+        obj = ASSETS / f'models/{folder}/{self.name}.obj'
         obj.with_suffix('.mtl').write_text(f'newmtl {self.name}\nKd 1.0 1.0 1.0\n'
-                                            f'map_Kd {PREFIX}block/multiblock/{self.name}\n')
+                                            f'map_Kd {PREFIX}{folder}/{self.name}\n')
         rows = [f'mtllib {self.name}.mtl', 'o ' + self.name]
         pos, uv, norm, loops = {}, {}, {}, []
         occupied = set()
@@ -332,10 +362,10 @@ class Model:
             assert np.all(points >= 0) and np.all(points <= np.array(SIZE)*16)
             assert np.all(coords > 0) and np.all(coords < 1)
             occupied.add(tuple(np.floor(np.mean(points, axis=0)/16)))
-            corners = [f'{index(pos, p/16 - MASTER)}/{index(uv, c)}/{index(norm, normal)}'
+            corners = [f'{index(pos, p/16 - origin)}/{index(uv, c)}/{index(norm, normal)}'
                        for p, c in zip(points, coords)]
             loops.append('f ' + ' '.join(corners))
-        assert set(POSITIONS) <= occupied
+        assert occupied == ({(0, 0, 0)} if self.module else set(POSITIONS))
         for tag, table in [('v', pos), ('vt', uv), ('vn', norm)]:
             rows.extend(tag + ' ' + ' '.join(f'{x:.6f}' for x in key) for key in table)
         rows.extend(['usemtl ' + self.name, *loops])
@@ -431,12 +461,14 @@ def build(name):
     # Две узкие стойки для сменных модулей. Под каждой проходит вход с задвижкой.
     for i, (x, color) in enumerate([(8, 'blue'), (40, 'teal')]):
         sign = 1 if i == 0 else -1
-        box((x-1.6, 2.5, 7), (x+1.6, 27.6, 10), 'steel')
-        box((x-1.6, 2.5, 19), (x+1.6, 28, 21.1), 'zinc')
-        box((x-1.5, 26.35, 8), (x+1.5, 28.25, 25), 'steel')
-        box((x-3.85, 27.3, 20), (x+3.85, 30.32, 28), 'green', s='casing')
-        box((x-3.3, 30.32, 20.7), (x+3.3, 31.75, 27.3), 'iron', u='socket'+str(i))
-        box((x-1.7, 28.2, 27.95), (x+1.7, 29.5, 28.13), color)
+        # Съёмная кассета опирается на высоту 20, целиком внутри верхней клетки.
+        seat = x - sign*2
+        box((x-1.6, 2.5, 7), (x+1.6, 17.7, 10), 'steel')
+        box((x-1.6, 2.5, 18.9), (x+1.6, 18.35, 20.9), 'zinc')
+        box((seat-3, 17.68, 15), (seat+3, 18.7, 23), 'steel')
+        box((seat-5, 18.42, 19.4), (seat+5, 19.63, 28.6), 'green', s='casing')
+        box((seat-4.6, 19.63, 19.8), (seat+4.6, 20, 28.2), 'iron', u='socket'+str(i))
+        box((seat-2, 18.55, 28.55), (seat+2, 19.5, 28.77), color)
         turn((x, 0, 24), 'u', [(6, 2.1, 'steel'), (11.4, 2.1, 'bronze'), (12.25, 1.45, 'copper'),
                                (13.5, 1.45, 'darkgold'), (13.5, .65, 'iron'), (16.9, .65, 'steel')])
         # Маховик с открытыми спицами.
