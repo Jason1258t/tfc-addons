@@ -176,9 +176,64 @@ public final class HomePairChecks {
         System.out.println("FRONTIER HOME18 pair pass orders=2 occupied=2 paid=128 retired=1 new=0");
     }
 
+    /** A hire alone never grants access to the previous employee's signed work. */
+    private void interrupted(boolean unpaid) {
+        var job=open(WORK,64);
+        invite(job,FIRST);
+        hire(FIRST);
+        journal.book.advance(town().core(),FIRST,1,64);
+        var plan=new HomePlan(new BlockPos(6,70,10),Direction.NORTH,"oak",false,6);
+        var id=land.reserveHome(town().id(),OWNER,plan);
+        var original=order(id,job);
+        land.homeOrder(id,original);
+        original.done=56;
+        var signed=original.save();
+        int max=SettlementRoles.get().maxUnpaidDays;
+        if (unpaid) {
+            check(journal.book.settle(town().core(),FIRST,2,64,max,0L)==SettlementPayroll.Outcome.PAID,"advance credit");
+            for (int n=1;n<=max;n++) {
+                var out=journal.book.settle(town().core(),FIRST,2+n,64,max,null);
+                check(out==(n==max?SettlementPayroll.Outcome.LEAVE:SettlementPayroll.Outcome.UNPAID),"wage grace");
+            }
+        }
+        journal.atomic(()->{
+            if (!unpaid) journal.book.reason(town().core(),FIRST,SettlementPayroll.Reason.NO_HOME);
+            journal.roster.transition(town(),FIRST,HIRED,RETIRING);
+            journal.book.releaseOne(town().core(),FIRST);
+            journal.roster.release(town(),FIRST);
+        });
+        reload();
+        check(!town().freeHome(BED) && town().resident(FIRST)==null,"vacancy after loss");
+        invite(job,SECOND);
+        long day=unpaid?3L+max:2L;
+        journal.atomic(()->{
+            journal.book.open(town().core(),SECOND,day);
+            journal.roster.transition(town(),SECOND,INVITED,HIRED);
+            journal.book.advance(town().core(),SECOND,day,64);
+        });
+        reload();
+        var pay=journal.book.account(FIRST);
+        var held=land.homeOrder(id);
+        check(pay.status()==SettlementPayroll.Status.CLOSED && pay.paidTotal()==64
+                && pay.reason()==(unpaid?SettlementPayroll.Reason.LEFT_UNPAID:SettlementPayroll.Reason.NO_HOME)
+                && journal.book.writtenOff(town().core())==(unpaid?max*64L:0L)
+                && journal.book.paidTotal(town().core())==128 && WarehouseVisit.paid(journal.book.account(SECOND),town().core(),day)
+                && town().municipal(SECOND,job) && !town().municipal(held.worker(),job)
+                && signed.equals(held.save()) && held.done==56 && held.total==115,"silent takeover or lost debit");
+        var other=land.reserveHome(town().id(),OWNER,new HomePlan(new BlockPos(20,70,10),Direction.NORTH,"oak"));
+        denied(()->land.homeOrder(other,new HomeBuild.Order(town().id(),OWNER,CORE,BlockPos.of(WORK),
+                new WarehouseVisit.Call(other,SECOND,job,12),new HomeSupply(List.of()),106)));
+        System.out.println("PASS interrupted "+pay.reason()+" 56/115 same vacancy, paid successor, no implicit takeover");
+    }
+
     public static void main(String[] args) {
         try {
             var dir=Files.createTempDirectory(Path.of("build"),"home-pair-");
+            for (boolean unpaid:new boolean[]{false,true}) {
+                var loss=dir.resolve("loss-"+unpaid+".dat");
+                try { new HomePairChecks(loss).interrupted(unpaid); }
+                finally { Files.deleteIfExists(loss); }
+            }
             var file=dir.resolve("settlement.dat");
             try { new HomePairChecks(file).runPair(); }
             finally { Files.deleteIfExists(file); Files.deleteIfExists(dir); }
