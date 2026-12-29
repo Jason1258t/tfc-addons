@@ -271,7 +271,9 @@ public final class MilkRun extends SettlementData {
             if (a==null) return false;
             var p=Vec3.atCenterOf(focus);
             if (a.npc().distanceToSqr(p)>9) return false;
-            var hit=l.clip(new ClipContext(a.npc().getEyePosition(),p,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,a.npc()));
+            var eye=a.npc().getEyePosition();
+            var aim=l.getBlockEntity(focus) instanceof MilkVat?MilkVatLayout.tapAim(focus,eye):p;
+            var hit=l.clip(new ClipContext(eye,aim,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,a.npc()));
             if (hit.getType()!=HitResult.Type.MISS && !hit.getBlockPos().equals(focus)) return false;
             var before=phase;
             var c=a.context();

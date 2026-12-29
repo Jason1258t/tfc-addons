@@ -6,12 +6,22 @@ import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 
 /** Face-connected components are indivisible. No search past the first missing chunk or oversize group. */
 record MilkVatLayout(Set<BlockPos> sections,int capacity) {
     enum Part { TAP, SECTION, OTHER, UNLOADED }
     static final MilkVatLayout NONE=new MilkVatLayout(Set.of(),0);
     static final int MAX=45, UNIT=5000;
+
+    // Aim one pixel inside the near face. From the adjacent cell a ray to the centre
+    // can enter the upper section before it reaches the tap below it.
+    static Vec3 tapAim(BlockPos tap,Vec3 eye) {
+        var centre=Vec3.atCenterOf(tap);
+        double x=eye.x-centre.x,z=eye.z-centre.z;
+        double scale=(7.0/16)/Math.max(0.5,Math.max(Math.abs(x),Math.abs(z)));
+        return centre.add(x*scale,0,z*scale);
+    }
 
     static MilkVatLayout scan(BlockPos tap,Function<BlockPos,Part> read) {
         if (read.apply(tap)!=Part.TAP) return NONE;

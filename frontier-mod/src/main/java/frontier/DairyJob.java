@@ -255,7 +255,10 @@ public final class DairyJob extends SettlementData {
         var npc = a.npc();
         Vec3 point = phase == Phase.MILK ? a.cow().getBoundingBox().getCenter() : Vec3.atCenterOf(expected);
         if (npc.distanceToSqr(point) > 9) return false;
-        var hit = level.clip(new ClipContext(npc.getEyePosition(), point, ClipContext.Block.COLLIDER,
+        var eye=npc.getEyePosition();
+        var aim=phase==Phase.POUR && level.getBlockEntity(expected) instanceof MilkVat
+                ? MilkVatLayout.tapAim(expected,eye) : point;
+        var hit = level.clip(new ClipContext(eye, aim, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, npc));
         if (hit.getType() != HitResult.Type.MISS && (phase == Phase.MILK || !expected.equals(hit.getBlockPos()))) return false;
         busy = true;
