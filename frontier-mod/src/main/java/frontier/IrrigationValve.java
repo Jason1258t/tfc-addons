@@ -71,6 +71,30 @@ public final class IrrigationValve extends BlockEntity {
         return "Автополив · "+mode+" · "+note+" · последняя подача "+lastCost+" мБ";
     }
 
+    // A conditional forecast only. Never invoke quote(), close the pre-sowing window or drain the tank.
+    boolean supplied(ServerPlayer owner,FieldAccess.Plot care,BlockPos soil) {
+        if (order==null || running || owner==null || owner.level()!=level || isRemoved()
+                || !order.care().equals(care.order()) || !order.owner().equals(owner.getUUID())) return false;
+        try {
+            var ctx=SettlementService.context(owner,care.core(),true);
+            var land=Territory.get(ctx.level());
+            var field=land.at(soil);
+            var inlet=land.at(getBlockPos());
+            if (field==null || inlet==null || field.state()!=Territory.State.ACTIVE || inlet.state()!=Territory.State.ACTIVE)
+                return false;
+            var tail=tail(ctx);
+            var source=tail.relative(side());
+            var port=level.getBlockEntity(source);
+            var permit=StorageNetworks.irrigation(ctx,source);
+            int missing=Math.max(0,FieldMoisture.DOSE-intake.amount());
+            return order.pipes()==getBlockPos().distManhattan(tail) && port!=null && !port.isRemoved()
+                    && order.matches(owner.getUUID(),care.order(),field.id(),inlet.id(),side(),permit.id(),port.getPersistentData())
+                    && (missing==0 || intake.simulate(ctx.level(),tail,side(),missing)==missing);
+        } catch (IllegalArgumentException | IllegalStateException unavailable) {
+            return false;
+        }
+    }
+
     Direction side() {
         return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
     }

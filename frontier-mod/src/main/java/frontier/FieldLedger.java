@@ -29,29 +29,31 @@ final class FieldLedger extends SettlementData {
         final Plot plot;
         FarmPlan plan;
         int cycle = 1;
-        // A season starts at this planting. Prior annual harvests still count as cycle - 1.
-        long seasonEnd;
+        // A nonzero estimate identifies a managed repeat crop. It never authorizes picking.
+        long harvestDue;
         int harvests;
-        String finish = "";
+        long reviewedDay = -1; // Transient. Recheck a loaded crop on the first visit.
+        String finish = "", forecast = "";
 
         boolean canStop() {
-            return seasonEnd > 0 && finish.isEmpty() && (phase == Phase.GROW || phase == Phase.HARVEST
+            return harvestDue > 0 && finish.isEmpty() && (phase == Phase.GROW || phase == Phase.HARVEST
                     || phase == Phase.PICKUP || phase == Phase.RETURN);
         }
 
-        void finishSeason(ChestBlockEntity chest, String reason) {
-            if (!canStop()) throw new IllegalStateException("Нет действующего сезонного сбора");
+        void finishHarvest(ChestBlockEntity chest, String reason) {
+            if (!canStop()) throw new IllegalStateException("Нет действующего повторного сбора");
             finish = reason;
+            if (!"WEATHER".equals(reason)) forecast = "";
             // Keep the drop receipt or physical cargo until the farmer has delivered it.
             stamp(chest, phase == Phase.PICKUP || phase == Phase.RETURN ? phase : Phase.DONE);
         }
 
         int completed() {
-            return seasonEnd > 0 ? cycle - 1 + harvests : cycle - (phase == Phase.DONE ? 0 : 1);
+            return harvestDue > 0 ? cycle - 1 + harvests : cycle - (phase == Phase.DONE ? 0 : 1);
         }
 
         String receipt() {
-            return phase.name() + (seasonEnd == 0 ? "" : ":" + crop.name() + ":" + seasonEnd + ":" + harvests + ":" + finish);
+            return phase.name() + (harvestDue == 0 ? "" : ":" + crop.name() + ":" + harvestDue + ":" + harvests + ":" + finish);
         }
         final List<ItemStack> cargo = new ArrayList<>();
         final List<Drop> drops = new ArrayList<>();
@@ -90,7 +92,9 @@ final class FieldLedger extends SettlementData {
         }
 
         Phase deposited() {
-            if (seasonEnd > 0) {
+            forecast = "";
+            reviewedDay = -1;
+            if (harvestDue > 0) {
                 harvests++;
                 if (!finish.isEmpty()) return Phase.DONE;
                 seeds=food=0;
@@ -189,6 +193,7 @@ final class FieldLedger extends SettlementData {
         t.putBoolean("Market", p.market());
         t.putString("Phase", job.phase.name());
         t.putString("Status", job.status);
+        if (!job.forecast.isEmpty()) t.putString("Forecast",job.forecast);
         if (job.crop != null) t.putString("Crop", job.crop.name());
         t.putInt("Hydration", job.hydration);
         t.putFloat("Temperature", job.temperature);
@@ -208,8 +213,8 @@ final class FieldLedger extends SettlementData {
             }
             t.put("Drops", drops);
         }
-        if (job.seasonEnd > 0) {
-            t.putLong("SeasonEnd",job.seasonEnd);
+        if (job.harvestDue > 0) {
+            t.putLong("HarvestDue",job.harvestDue);
             t.putInt("Harvests",job.harvests);
             t.putString("Finish",job.finish);
         }
@@ -249,21 +254,22 @@ final class FieldLedger extends SettlementData {
         var job = new Job(p);
         job.phase = Phase.valueOf(t.getString("Phase"));
         job.status = t.getString("Status");
+        job.forecast = t.getString("Forecast");
         if (t.contains("Crop")) job.crop = FieldCrop.valueOf(t.getString("Crop"));
-        if (t.contains("SeasonEnd") || t.contains("Harvests") || t.contains("Finish")) {
-            job.seasonEnd = number(t,"SeasonEnd");
+        if (t.contains("HarvestDue") || t.contains("Harvests") || t.contains("Finish")) {
+            job.harvestDue = number(t,"HarvestDue");
             job.harvests = t.getInt("Harvests");
             job.finish = t.getString("Finish");
-            if (job.seasonEnd <= 0 || !t.contains("Harvests",Tag.TAG_INT) || job.harvests < 0
+            if (job.harvestDue <= 0 || !t.contains("Harvests",Tag.TAG_INT) || job.harvests < 0
                     || job.harvests > Integer.MAX_VALUE / FarmPlan.MAX_PLOTS - FarmPlan.MAX_CYCLES
                     || !t.contains("Finish",Tag.TAG_STRING) || job.crop == null || !job.crop.repeating()
                     || !switch (job.phase) {
                         case GROW, HARVEST -> job.finish.isEmpty();
-                        case PICKUP, RETURN, HELD -> Set.of("","STOPPED","EXPIRED","DEAD","LOST").contains(job.finish);
-                        case DONE -> Set.of("STOPPED","EXPIRED","DEAD","LOST").contains(job.finish)
+                        case PICKUP, RETURN, HELD -> Set.of("","STOPPED","WEATHER","DEAD","LOST").contains(job.finish);
+                        case DONE -> Set.of("STOPPED","WEATHER","DEAD","LOST").contains(job.finish)
                                 && job.finish.equals(job.status);
                         default -> false;
-                    }) throw new IllegalArgumentException("Invalid seasonal harvest");
+                    }) throw new IllegalArgumentException("Invalid repeat harvest");
         }
         job.hydration = t.getInt("Hydration");
         job.temperature = t.getFloat("Temperature");

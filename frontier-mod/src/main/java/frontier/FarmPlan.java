@@ -53,8 +53,8 @@ final class FarmPlan {
         int occupied = 0;
         for (var j : beds) {
             if (!j.plot.equals(first.at(j.plot.soil())) || !seen.add(j.plot.soil()) || j.cycle < 1
-                    || j.cycle > cycles || drilled && j.seasonEnd != 0
-                    || j.seasonEnd == 0 && j.phase == Phase.DONE && j.cycle != cycles)
+                    || j.cycle > cycles || drilled && j.harvestDue != 0
+                    || j.harvestDue == 0 && j.phase == Phase.DONE && j.cycle != cycles)
                 throw new IllegalArgumentException("Несовместимые грядки или номер цикла");
             if (carrying(j) && ++occupied > 1)
                 throw new IllegalArgumentException("Фермер уже несёт груз");

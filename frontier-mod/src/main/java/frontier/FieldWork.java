@@ -75,7 +75,7 @@ public final class FieldWork {
             var a = FieldAccess.check(level,j.plot,owner);
             if (a == null || !j.matches(a.chest().getPersistentData())) return false;
             TerritoryGuard.active(j.plot,level);
-            j.finishSeason(a.chest(),"STOPPED");
+            j.finishHarvest(a.chest(),"STOPPED");
             book.setDirty();
             if (j.phase == Phase.DONE) j.route.stop();
             return true;
@@ -84,7 +84,7 @@ public final class FieldWork {
         }
     }
 
-    /** Annual harvest limit per bed. A living repeat crop instead runs until its planting season ends. */
+    /** Annual harvest limit per bed. A living repeat crop is revisited based on its development. */
     public static PlanView plan(ServerPlayer owner, BlockPos core, UUID farmer, List<BlockPos> soils,
                                 int cycles, boolean market, UUID order) {
         if (soils.isEmpty() || soils.size() > FarmPlan.MAX_PLOTS || cycles < 1 || cycles > FarmPlan.MAX_CYCLES)
@@ -194,6 +194,7 @@ public final class FieldWork {
         var job = active.get(Math.floorMod(level.getGameTime() / 20, active.size())).plan.next();
         book.busy = true;
         var before = job.view();
+        var forecast = job.forecast;
         try {
             step(level, job);
         } catch (RuntimeException | ReflectiveOperationException | LinkageError failure) {
@@ -203,7 +204,7 @@ public final class FieldWork {
         } finally {
             book.busy = false;
             if (!"MOVING".equals(job.status)) job.route.stop();
-            if (!before.equals(job.view())) book.setDirty();
+            if (!before.equals(job.view()) || !forecast.equals(job.forecast)) book.setDirty();
         }
     }
 
@@ -215,11 +216,9 @@ public final class FieldWork {
         TerritoryGuard.active(p,level);
         var chest = a.chest();
         if (j.canStop()) {
-            long now = HarvestSeason.now();
-            if (now < 0 && !FarmPlan.carrying(j)) { j.status = "UNAVAILABLE"; return; }
-            String reason = now >= j.seasonEnd ? "EXPIRED" : FieldFruits.rootLoss(level,j);
+            String reason = FieldFruits.rootLoss(level,j);
             if (reason != null) {
-                j.finishSeason(chest,reason);
+                j.finishHarvest(chest,reason);
                 FieldLedger.get(level).setDirty();
                 if (j.phase == Phase.DONE) return;
             }
@@ -250,6 +249,8 @@ public final class FieldWork {
                 j.stamp(chest, Phase.SCOUT);
             } else {
                 j.stamp(chest, j.deposited());
+                // Never put forecasting between moving the cargo and committing the delivery.
+                if (j.canStop()) refresh(level,j,a,owner);
             }
             return;
         }
@@ -277,12 +278,15 @@ public final class FieldWork {
                 var obstacle=FieldFruits.obstacle(level,j,owner,j.crop,a);
                 if (obstacle!=null) {pause(j,a,obstacle);return;}
                 if (!j.crop.suitable(level, p.soil(), w)) { pause(j, a, "CLIMATE"); return; }
-                if (j.route.approach(level, j, a.npc(), p.soil())) plant(level, j, a);
+                if (j.route.approach(level, j, a.npc(), p.soil())) plant(level, j, a, owner);
                 return;
             }
             var crops = FieldCrop.values();
             int[] stock = new int[crops.length];
+            CropOutlook outlook=null;
+            var estimates=new CropOutlook.Estimate[crops.length];
             boolean hasSeed = false;
+            j.forecast="";
             String blocked=null;
             for (var crop : crops) {
                 boolean available = crop.seedSlot(chest) >= 0;
@@ -290,10 +294,22 @@ public final class FieldWork {
                 boolean suitable=available && crop.suitable(level,p.soil(),w);
                 String obstacle=suitable?FieldFruits.obstacle(level,j,owner,crop,a):null;
                 if (obstacle!=null) blocked=obstacle;
+                if (suitable && obstacle==null) {
+                    if (outlook==null) outlook=new CropOutlook(level,p,owner);
+                    var estimate=estimates[crop.ordinal()]=outlook.assess(crop,0);
+                    if (!estimate.possible()) {
+                        suitable=false;
+                        if (j.forecast.isEmpty() || estimate.risk()) {
+                            blocked=estimate.risk()?"WEATHER":"FORECAST";
+                            j.forecast=estimate.note();
+                        }
+                    }
+                }
                 stock[crop.ordinal()] = suitable && obstacle==null ? crop.stock(chest) + j.plan.growing(crop) : -1;
             }
             j.crop = FieldCrop.choose(j.plan.preferGrain && Earthworks.grain(level,p.farmer(),p.soil()),stock);
             if (j.crop == null) { j.status = blocked!=null?blocked:hasSeed ? "CLIMATE" : "NO_SEED"; return; }
+            j.forecast=estimates[j.crop.ordinal()].note();
             if (j.phase == Phase.SCOUT) { j.stamp(chest, Phase.FETCH); return; }
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
             hold(j);
@@ -313,6 +329,10 @@ public final class FieldWork {
         var stage = j.crop.stage(level, p.plant());
         if (stage == null || !j.samePlant(level)) { hold(j); j.status = "CROP_MISSING"; return; }
         j.age = stage.age();
+        if (!stage.mature() && !j.plan.drilled && (j.crop!=FieldCrop.PUMPKIN || PumpkinFruit.find(level,p)==null)) {
+            if (j.reviewedDay!=FieldMoisture.now()/CropOutlook.DAY) refresh(level,j,a,owner);
+            if (j.phase==Phase.DONE) return;
+        }
         if (j.crop!=FieldCrop.PUMPKIN && !stage.mature()) {
             j.status = !inRange ? "HYDRATION" : j.crop.suitable(level, p.soil(), w) ? "GROWING" : "CLIMATE";
             return;
@@ -328,9 +348,32 @@ public final class FieldWork {
         if (j.route.approach(level, j, a.npc(), p.plant())) harvest(level, j, a);
     }
 
+    private static void refresh(ServerLevel level,Job j,FieldAccess a,ServerPlayer owner) {
+        try {
+            var p=j.plot;
+            if (!level.hasChunksAt(p.soil().offset(-4,-1,-4),p.soil().offset(4,1,4))) return;
+            var stage=j.crop.stage(level,p.plant());
+            if (stage==null || !j.samePlant(level) || stage.mature()
+                    || j.crop==FieldCrop.PUMPKIN && PumpkinFruit.find(level,p)!=null) return;
+            j.reviewedDay=FieldMoisture.now()/CropOutlook.DAY;
+            var estimate=new CropOutlook(level,p,owner).assess(j.crop,stage.growth());
+            j.forecast=estimate.note();
+            if (j.canStop()) {
+                if (estimate.possible()) {
+                    j.harvestDue=estimate.due();
+                    j.stamp(a.chest(),j.phase);
+                    FieldLedger.get(level).setDirty();
+                } else if (estimate.risk() && j.harvests>0) j.finishHarvest(a.chest(),"WEATHER");
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
+            j.forecast=CropOutlook.Estimate.unknown().note();
+        }
+    }
+
     private static void pause(Job j, FieldAccess a, String status) {
         // If a planted slot became unsuitable in transit, return the actual seed before taking another.
-        if (j.phase == Phase.PLANT && (j.plan.grouped() || j.crop.repeating())) j.stamp(a.chest(), Phase.RESTOCK);
+        if (j.phase == Phase.PLANT && (j.plan.grouped() || j.crop.repeating()
+                || status.equals("WEATHER") || status.equals("FORECAST"))) j.stamp(a.chest(), Phase.RESTOCK);
         j.status = status;
     }
 
@@ -360,13 +403,14 @@ public final class FieldWork {
         }
     }
 
-    private static void plant(ServerLevel level, Job j, FieldAccess a) throws ReflectiveOperationException {
+    private static void plant(ServerLevel level, Job j, FieldAccess a, ServerPlayer owner) throws ReflectiveOperationException {
         var actor = adapter(level, a, j.plot);
         if (actor == null) { j.status = "ACCESS"; return; }
         var pos = j.plot.soil();
         var hand = InteractionHand.MAIN_HAND;
-        long end = j.crop.repeating() ? HarvestSeason.end(level,j.plot.plant()) : 0;
-        if (j.crop.repeating() && end == 0) { pause(j,a,"UNAVAILABLE"); return; }
+        var estimate=new CropOutlook(level,j.plot,owner).assess(j.crop,0);
+        j.forecast=estimate.note();
+        if (!estimate.possible()) { pause(j,a,estimate.risk()?"WEATHER":"FORECAST"); return; }
         var before = j.cargo.getFirst().copy();
         hold(j);
         actor.setItemInHand(hand, j.cargo.removeFirst());
@@ -382,7 +426,8 @@ public final class FieldWork {
             if (!j.cargo.isEmpty()) return;
             if (j.crop==FieldCrop.PUMPKIN && !PumpkinFruit.markStem(level,j.plot)) return;
             j.age = stage.age();
-            j.seasonEnd = end;
+            j.harvestDue = j.crop.repeating()?estimate.due():0;
+            j.reviewedDay = FieldMoisture.now()/CropOutlook.DAY;
             j.stamp(a.chest(), Phase.GROW);
         } else if (level.getBlockState(pos.above()).isAir() && j.cargo.size() == (j.crop==FieldCrop.TOMATO?2:1)
                 && ItemStack.matches(before,j.cargo.getLast())) {

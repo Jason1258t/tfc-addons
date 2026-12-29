@@ -87,10 +87,14 @@ enum FieldCrop {
         return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:crop/" + id)).orElseThrow();
     }
 
+    Object climateRange() throws ReflectiveOperationException {
+        return tfc("common.blocks.crop.CropBlock").getMethod("getClimateRange").invoke(block());
+    }
+
     boolean suitable(ServerLevel level, BlockPos soil, Weather w) throws ReflectiveOperationException {
         var block = block();
         if (!block.defaultBlockState().canSurvive(level, soil.above()) || !Float.isFinite(w.temperature)) return false;
-        var range = tfc("common.blocks.crop.CropBlock").getMethod("getClimateRange").invoke(block);
+        var range = climateRange();
         return (boolean) range.getClass().getMethod("checkBoth", int.class, float.class, boolean.class)
                 .invoke(range, w.hydration, w.temperature, false);
     }

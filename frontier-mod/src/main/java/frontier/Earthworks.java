@@ -407,6 +407,18 @@ public final class Earthworks extends SettlementData {
                 && FieldLayout.grain(s.layout) && s.beds.contains(pos));
     }
 
+    static CropOutlook.Water forecastWater(ServerLevel level,ServerPlayer owner,Plot plot) {
+        var data=book(level);
+        if (!data.quarantined()) for (var s:data.sites.values()) {
+            if (s.outlet!=null && s.plot.farmer().equals(plot.farmer()) && s.plot.town().equals(plot.town())
+                    && s.beds.contains(plot.soil()) && IrrigationForecast.reaches(s.outlet,plot.soil())
+                    && level.hasChunkAt(s.outlet) && level.getBlockEntity(s.outlet) instanceof IrrigationValve valve
+                    && valve.supplied(owner,s.plot,plot.soil()))
+                return new CropOutlook.Water(s.min,s.max);
+        }
+        return null;
+    }
+
     static boolean allows(ServerLevel level,UUID farmer,BlockPos pos,int moisture) {
         var data=book(level);
         if (data.quarantined()) return false;
