@@ -31,19 +31,22 @@ public final class IdentifiedFluids {
     private static BaseFlowingFluid.Properties properties() {
         return new BaseFlowingFluid.Properties(ETCHANT_TYPE, ETCHANT, FLOWING_ETCHANT);
     }
-    public static void register(IEventBus bus) { TYPES.register(bus); FLUIDS.register(bus); }
+    public static void register(IEventBus bus) { ProcessGas.register(TYPES, FLUIDS); TYPES.register(bus); FLUIDS.register(bus); }
     public static boolean recognises(FluidStack stack) {
         return DestroyFluids.isMixture(stack)
-            && EtchingChemistry.canEtch(stack.copyWithAmount(250), 250, 3.0F);
+            && (ProcessGas.detect(stack) != null || EtchingChemistry.canEtch(stack.copyWithAmount(250), 250, 3.0F));
     }
     public static FluidStack identify(FluidStack stack) {
         if (!recognises(stack)) return stack.copy();
-        FluidStack result = new FluidStack(ETCHANT.get(), stack.getAmount());
-        result.applyComponents(stack.getComponentsPatch());
-        return result;
+        ProcessGas gas = ProcessGas.detect(stack);
+        return ProcessGas.convert(stack, gas == null ? ETCHANT.get() : gas.fluid());
     }
     /** Явный возврат к Destroy для проверки рецепта: без синтеза, разбавления или восстановления Fe(III). */
     public static FluidStack asMixture(FluidStack stack) {
+        for (var gas : ProcessGas.values()) {
+            if (gas.named(stack)) return gas.matches(stack)
+                ? ProcessGas.convert(stack, DestroyFluids.MIXTURE.get().getSource()) : FluidStack.EMPTY;
+        }
         if (!stack.is(ETCHANT.get()) && !stack.is(FLOWING_ETCHANT.get())) return stack;
         FluidStack result = new FluidStack(DestroyFluids.MIXTURE.get().getSource(), stack.getAmount());
         result.applyComponents(stack.getComponentsPatch());

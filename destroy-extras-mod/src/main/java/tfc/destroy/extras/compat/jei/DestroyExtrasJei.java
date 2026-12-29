@@ -5,6 +5,8 @@ import com.simibubi.create.compat.jei.category.CreateRecipeCategory;
 import com.simibubi.create.content.processing.basin.BasinRecipe;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.neoforge.NeoForgeTypes;
+import mezz.jei.api.registration.IExtraIngredientRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.constants.VanillaTypes;
@@ -13,6 +15,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import tfc.destroy.extras.DestroyExtras;
+import tfc.destroy.extras.air.AirCollector;
+import tfc.destroy.extras.fluids.IdentifiedFluids;
 import tfc.destroy.extras.recipe.ExtrasRecipeTypes;
 import tfc.destroy.extras.recipe.MetallurgyRecipe;
 
@@ -47,7 +51,13 @@ public final class DestroyExtrasJei implements IModPlugin {
             .catalyst(DestroyExtras.METALLURGY_BLOCK::get)
             .emptyBackground(177, 57)
             .build(DestroyExtras.rl("metallurgy"), MetallurgyCategory::new);
-        registration.addRecipeCategories(metallurgy, electrolysis, etching);
+        registration.addRecipeCategories(metallurgy, electrolysis, etching,
+            new ChemicalProcessCategory(registration.getJeiHelpers().getGuiHelper()));
+    }
+
+    @Override
+    public void registerExtraIngredients(IExtraIngredientRegistration registration) {
+        registration.addExtraIngredients(NeoForgeTypes.FLUID_STACK, ChemicalProcessCategory.namedFluids());
     }
 
     @Override
@@ -55,6 +65,26 @@ public final class DestroyExtrasJei implements IModPlugin {
         if (electrolysis != null) electrolysis.registerRecipes(registration);
         if (etching != null) etching.registerRecipes(registration);
         if (metallurgy != null) metallurgy.registerRecipes(registration);
+        registration.addRecipes(ChemicalProcessCategory.TYPE, ChemicalProcessCategory.recipes());
+        registration.addIngredientInfo(AirCollector.ITEM.get(), Component.translatable("jei.destroy_extras.process.collector_info"));
+        registration.addIngredientInfo(DestroyExtras.FLUID_INTERFACE_ITEM.get(),
+            Component.translatable("jei.destroy_extras.process.analysis_info"));
+        for (var fluid : ChemicalProcessCategory.namedFluids()) {
+            var info = fluid.is(IdentifiedFluids.ETCHANT.get())
+                ? Component.translatable("jei.destroy_extras.process.ferric")
+                : Component.translatable("jei.destroy_extras.process.gas_info");
+            registration.addIngredientInfo(fluid, NeoForgeTypes.FLUID_STACK, info);
+        }
+        var assembly = Component.translatable("jei.destroy_extras.process.assembly");
+        var ports = Component.translatable("jei.destroy_extras.process.ports");
+        var modules = Component.translatable("jei.destroy_extras.process.modules");
+        registration.addItemStackInfo(ChemicalProcessCategory.part("reactor_controller"), assembly, ports, modules,
+            Component.translatable("jei.destroy_extras.process.ammonia"));
+        registration.addItemStackInfo(ChemicalProcessCategory.part("uv_reactor_controller"), assembly, ports, modules,
+            Component.translatable("jei.destroy_extras.process.cooler"));
+        for (String id : new String[] {"reactor_heater", "reactor_cooler", "reactor_vacuum", "reactor_compressor"}) {
+            registration.addItemStackInfo(ChemicalProcessCategory.part(id), modules);
+        }
         registration.addIngredientInfo(
             new ItemStack(DestroyExtras.ETCHING_BATH_BLOCK.get()),
             VanillaTypes.ITEM_STACK,
@@ -63,6 +93,9 @@ public final class DestroyExtrasJei implements IModPlugin {
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addRecipeCatalysts(ChemicalProcessCategory.TYPE,
+            new ItemStack(AirCollector.ITEM.get()), new ItemStack(DestroyExtras.FLUID_INTERFACE_ITEM.get()),
+            ChemicalProcessCategory.part("reactor_controller"), ChemicalProcessCategory.part("uv_reactor_controller"));
         if (electrolysis != null) electrolysis.registerCatalysts(registration);
         if (etching != null) etching.registerCatalysts(registration);
         if (metallurgy != null) metallurgy.registerCatalysts(registration);

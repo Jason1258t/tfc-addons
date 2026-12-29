@@ -100,8 +100,13 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
         }
     };
 
-    /** Все стороны принимают раствор; откачка начинает с отдельного бака отработки. Старые баки доступны для возврата. */
-    public final IFluidHandler fluids = new IFluidHandler() {
+    /** Подача сохранена с шести сторон. Снизу можно откачать только отработку. */
+    public final IFluidHandler wasteOutlet = new BathPort(true);
+    public final IFluidHandler fluids = new BathPort(false);
+
+    private final class BathPort implements IFluidHandler {
+        private final boolean wasteOnly;
+        BathPort(boolean wasteOnly) { this.wasteOnly = wasteOnly; }
         private FluidTank tankAt(int index) { return switch (index) { case 0 -> spent; case 1 -> input; case 2 -> hydrochloricAcid; default -> water; }; }
         public int getTanks() {
             return 4;
@@ -119,20 +124,20 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
             return input.fill(stack, action);
         }
         public FluidStack drain(FluidStack stack, FluidAction action) {
-            for (int i = 0; i < getTanks(); i++) {
+            for (int i = 0; i < (wasteOnly ? 1 : getTanks()); i++) {
                 FluidStack result = tankAt(i).drain(stack, action);
                 if (!result.isEmpty()) return result;
             }
             return FluidStack.EMPTY;
         }
         public FluidStack drain(int amount, FluidAction action) {
-            for (int i = 0; i < getTanks(); i++) {
+            for (int i = 0; i < (wasteOnly ? 1 : getTanks()); i++) {
                 FluidStack result = tankAt(i).drain(amount, action);
                 if (!result.isEmpty()) return result;
             }
             return FluidStack.EMPTY;
         }
-    };
+    }
 
     private RecipeManager recipeManager;
     private RecipeHolder<EtchingRecipe> recipe;

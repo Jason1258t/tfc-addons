@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "destroy_extras:block/air_collector"
+    },
+    "facing=east": {
+      "model": "destroy_extras:block/air_collector",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "destroy_extras:block/air_collector",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "destroy_extras:block/air_collector",
+      "y": 270
+    }
+  }
+}

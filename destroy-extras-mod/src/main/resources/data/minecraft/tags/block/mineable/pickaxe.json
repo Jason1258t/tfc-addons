@@ -35,6 +35,11 @@
     "destroy_extras:gas_cylinder_steel",
     "destroy_extras:gas_cylinder_stainless_steel",
     "destroy_extras:gas_cylinder_blue_steel",
-    "destroy_extras:fluid_interface"
+    "destroy_extras:fluid_interface",
+    "destroy_extras:reactor",
+    "destroy_extras:reactor_controller",
+    "destroy_extras:uv_reactor",
+    "destroy_extras:uv_reactor_controller",
+    "destroy_extras:air_collector"
   ]
 }

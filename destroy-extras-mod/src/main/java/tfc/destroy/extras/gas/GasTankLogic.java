@@ -127,7 +127,11 @@ final class GasTankLogic implements IMultiblockLogic<GasTankLogic.State>, IServe
     }
 
     static String gasSpecies(FluidStack stack) {
-        if (stack.isEmpty() || !DestroyFluids.isMixture(stack)) return "";
+        if (stack.isEmpty()) return "";
+        if (!DestroyFluids.isMixture(stack)) {
+            var gas = tfc.destroy.extras.fluids.ProcessGas.detect(stack);
+            return gas != null && supports(gas.molecule().getFullID()) ? gas.molecule().getFullID() : "";
+        }
         CompoundTag mixture = stack.get(DestroyDataComponents.MIXTURE);
         if (mixture == null) return "";
         var contents = mixture.getList("Contents", Tag.TAG_COMPOUND);
