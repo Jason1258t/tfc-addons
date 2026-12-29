@@ -85,11 +85,11 @@ public final class DairyJob extends SettlementData {
                 || binding.core().asLong()!=c.town().core())
             return phase==Phase.DONE ? "Можно назначить дойку" : "Сейчас выполняется другая дойка";
         if (recalled && phase==Phase.DONE) return "Дойка отменена. Ведро в сундуке";
-        if (phase==Phase.DONE) return milk.label+" · в бочке ещё 1 000 мБ. Ведро возвращено";
+        if (phase==Phase.DONE) return milk.label+" · доставлено 1 000 мБ. Ведро возвращено";
         if (phase==Phase.HELD || busy) return "Нужна сверка груза и бочки. Повтор исключён";
         var l=c.level();
         if (!DairyAccess.permitted(l,binding)) return "Проверьте наём, жильё и оплату животновода";
-        var a=DairyAccess.check(l,binding,c.actor(),needsCow());
+        var a=DairyAccess.check(l,binding,c.actor(),needsCow(),recalled);
         if (a==null) return "Проверьте доступ к работнику, животному, сундуку и бочке";
         if (!matches(a.chest(), phase==Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
                 || !recalled && !DairyReceipt.matches(l,a.barrel(),binding.order(),phase==Phase.RETURN,milk))
@@ -214,11 +214,14 @@ public final class DairyJob extends SettlementData {
                         return null;
                     }
                 }
-                if (!destination.equals(DairyDestination.at(c,binding.receiver()))) return null;
+                if (!recalled && !destination.equals(DairyDestination.at(c,binding.receiver()))) {
+                    if (needsCow()) recall();
+                    return null;
+                }
             } catch (IllegalArgumentException | IllegalStateException unavailable) {return null;}
         }
-        var a = DairyAccess.check(level, binding, owner,needsCow());
-        if (a == null || CheeseJob.occupied(level,binding.receiver()) || !sameReceiver(level, a.barrel()) || !matches(a.chest(), phase == Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
+        var a = DairyAccess.check(level, binding, owner,needsCow(),recalled);
+        if (a == null || !recalled && (CheeseJob.occupied(level,binding.receiver()) || !sameReceiver(level, a.barrel())) || !matches(a.chest(), phase == Phase.PICKUP ? Phase.PICKUP : Phase.RETURN)
                 || !recalled && !DairyReceipt.matches(level, a.barrel(), binding.order(), phase == Phase.RETURN,milk)) return null;
         if (phase != Phase.RETURN && !DairyTfc.accepts(a.barrel(),milk)) return null;
         if (needsCow()) {

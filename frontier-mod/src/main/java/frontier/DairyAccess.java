@@ -108,6 +108,11 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
     }
 
     static DairyAccess check(ServerLevel level,Binding b,ServerPlayer owner,boolean needCow) {
+        return check(level,b,owner,needCow,false);
+    }
+
+    static DairyAccess check(ServerLevel level,Binding b,ServerPlayer owner,boolean needCow,boolean emptyRecall) {
+        if (emptyRecall && needCow) return null;
         if (!permitted(level, b) || owner == null || !owner.getUUID().equals(b.owner) || !owner.isAlive()
                 || owner.isSpectator() || !owner.mayBuild() || owner.level() != level
                 || owner.distanceToSqr(Vec3.atCenterOf(b.core)) > 64*64) return null;
@@ -117,7 +122,7 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
         Entity npc = EasyNpcBridge.entity(found.handle());
         Entity cow = needCow?level.getEntity(b.animal):null;
         if (npc == null || !npc.isAlive() || !npc.getUUID().equals(b.worker) || needCow && !DairyTfc.cow(cow)) return null;
-        for (var p : new BlockPos[]{b.work, b.receiver, needCow?cow.blockPosition():b.work, npc.blockPosition()}) {
+        for (var p : new BlockPos[]{b.work, emptyRecall?b.work:b.receiver, needCow?cow.blockPosition():b.work, npc.blockPosition()}) {
             if (!level.hasChunkAt(p) || !level.getWorldBorder().isWithinBounds(p) || !p.closerThan(b.core, 64)
                     || !level.mayInteract(owner, p)) return null;
         }
@@ -126,6 +131,7 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
                 || !(level.getBlockEntity(b.work) instanceof ChestBlockEntity chest)
                 || chest.getLootTable() != null || chest.collectComponents().has(net.minecraft.core.component.DataComponents.LOCK)
                 || !chest.canOpen(owner) || ChestBlock.isChestBlockedAt(level, b.work)) return null;
+        if (emptyRecall) return permissions(level,owner,npc,null,b.work)?new DairyAccess(npc,null,chest,null):null;
         for (var town : SettlementRoster.get(level).towns()) {
             for (var v : town.vacancies()) if (v.work() == b.receiver.asLong()) return null;
         }

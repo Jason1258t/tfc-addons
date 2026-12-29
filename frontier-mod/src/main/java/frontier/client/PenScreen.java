@@ -327,7 +327,9 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                 g.drawString(font,title,x+156-font.width(title)/2,y+41,INK,false);
                 wrap(g,area(BlockPos.of(row.getLong("First")),BlockPos.of(row.getLong("Last"))),13,62,286,2,INK,mx,my);
                 wrap(g,summary(row),13,85,286,3,INK,mx,my);
-                wrap(g,approval==null?Component.literal(row.getString("Status")):tr("pen_stop_hint"),13,120,286,approval==null?5:7,
+                boolean amount=approval==null && row.contains("Milk",Tag.TAG_INT);
+                if (amount) wrap(g,tr("dairy_milk",row.getInt("Milk"),LandBook.milkCapacity(row)),13,120,286,1,INK,mx,my);
+                wrap(g,approval==null?Component.literal(row.getString("Status")):tr("pen_stop_hint"),13,amount?132:120,286,approval==null?5:7,
                         approval==null?GREEN:RED,mx,my);
             }
         } else {
