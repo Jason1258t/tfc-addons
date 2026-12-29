@@ -193,33 +193,61 @@ frontier-k18-water-20261229-101807-2ef5be4a 58648c592f0a8c4d83baa81cf0d1621b930e
     FRONTIER K15 water-resume
     FRONTIER K15 SUPPLIED mode=water-resume tick=1929 restored=2 waterA=1000 waterB=600 returnedA=0 returnedB=400 logs=1,1 till=6,6 bowls=1,1
 
-frontier-mixed18-20261229-102623-87421113 fc1f27f420da31b29e31573269600e2e50b5ef17 addon_stand=pending
+frontier-mixed18-20261229-102623-87421113 fc1f27f420da31b29e31573269600e2e50b5ef17 addon_stand=accepted
   main b96e37542ce5948a7b14afdd73d6f85b9e5c06f89179772bea5a3af5a6bbd68d
   devtest 3b7abd16630f3f95a2157fb8b6b13a9a7595f7d7299aa3ad88059aba65e9d708
-  20261229-102630-ba63 mixed from new no local result
-  20261229-102638-b3bf farmer from new no local result
+  20261229-102630-ba63 mixed from new passed jars=verified 20261117-180033-6dff
+    rcon 9666a17c60c7e54ad7c7b60e92acdfd36f93d468aa78eb276932405bc47463ab
+    FRONTIER MIXED18 START start
+    FRONTIER MIXED18 PASS start cabbage=2 mixed=2 carrot=1 bare=0 control=0 water=1000-950-900-875 dry=15 wet=35 ticks=379
+  20261229-102638-b3bf farmer from new passed jars=verified 20261117-180033-6dff
+    rcon 10e893e68397adccca585d141574b925dbaf5bef92c04d80c9951f077f67e561
+    FRONTIER MIXED18 START farmer
+    FRONTIER MIXED18 PASS farmer book=confirmed replay=blocked choice=cabbage-carrot seeds=2,2-1,2-1,1 prewater=50 mixed=50 control=0 water=1000-950-900 dry=15 wet=35 ticks=679
 
-frontier-t18-plant-20261229-103353-f800f795 1aca308dfc71c76813eb5fed1fd6cb28ef6b3f65 addon_stand=pending
+frontier-t18-plant-20261229-103353-f800f795 1aca308dfc71c76813eb5fed1fd6cb28ef6b3f65 addon_stand=accepted
   main 110ac4abab51c49318249ef8a82cf87c953051634d9a74b68b5f3a8130d6d4b8
   devtest e84f018e45bad8ff2b5c6fe4622788acd84c378738b6191049b70b34bf20d71a
-  20261229-103405-dd9b client from new no local result
+  20261229-103405-dd9b client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-t18-plant-cost.png eaeb5ccc862e7b54a089258b51c1c23889bb54f003c73820c064a8ea58f24a0e
+    screenshots/scene-frontier-t18-plant-cycles.png b4c97c0ca865654f7ad40a6a88d98f5702595fcae1e470c8585c41b7f701cbde
+    screenshots/scene-frontier-t18-plant-signed.png 275d3db7b6fd07e890625b329bdd55ac6b62e1919ee3719aaa370a922af465d9
+    screenshots/scene-frontier-t18-plant-status.png f69a3312467d1c555df843f30a4f78e8d69631716b825aada5f7f04df6a22f39
 
-frontier-multi18-20261229-104328-6daad94e 95c8d1289b7b0c3c10466464d33a02f3aa1883c1 addon_stand=pending
+frontier-multi18-20261229-104328-6daad94e 95c8d1289b7b0c3c10466464d33a02f3aa1883c1 addon_stand=accepted
   main 9fe54294b3553b702080e98f044f77aa458f2e8ee2c718c169b38aea78e9ffe1
   devtest 5f58f5efbddd71cec4762de2f4bfc0ae6d9a569bec278f2a86c6a68532457f20
-  20261229-104337-e4ef start from new no local result
-  20261229-104345-2e26 resume from 20261229-104337-e4ef no local result
+  20261229-104337-e4ef start from new passed jars=verified 20261117-180033-6dff
+    rcon 65835dd8229fd7b4f389972c277d107b18463313d67cd2b663de6a61832eb8ec
+    FRONTIER MULTI18 START start
+    FRONTIER MULTI18 PASS start fields=2 beds=4+5 dry=true completed=0 order=1cad1653-9fb0-401d-bb03-9ba06303c6f2 bare=blocked swapped=blocked replay=blocked ticks=164
+  20261229-104345-2e26 resume from 20261229-104337-e4ef passed jars=verified 20261117-180033-6dff
+    rcon f93b4847ef5e1a1fbdace4fb05b7411653d02f14ee2a40b62d8b75a2b43f0097
+    FRONTIER MULTI18 START resume
+    FRONTIER MULTI18 PASS resume fields=2 beds=4+5 dry=true completed=0 order=1cad1653-9fb0-401d-bb03-9ba06303c6f2 ids=unchanged ticks=90
 
-frontier-barley-20261229-104346-606d8b3b 95c8d1289b7b0c3c10466464d33a02f3aa1883c1 addon_stand=pending
+frontier-barley-20261229-104346-606d8b3b 95c8d1289b7b0c3c10466464d33a02f3aa1883c1 addon_stand=accepted
   main 9fe54294b3553b702080e98f044f77aa458f2e8ee2c718c169b38aea78e9ffe1
   devtest 5f58f5efbddd71cec4762de2f4bfc0ae6d9a569bec278f2a86c6a68532457f20
-  20261229-104356-c344 plain from new no local result
-  20261229-104406-dd94 irrigated from new no local result
+  20261229-104356-c344 plain from new passed jars=verified 20261117-180033-6dff
+    rcon fd605a5460a4cd17f77dabccde9d4568ce9da09fc16ca40afa7e4ba9af0bc99f
+    FRONTIER BARLEY START plain
+    FRONTIER BARLEY PASS plain seed=1-0-1 crop=barley ageFixture=7 food=9 market=0 processed=0 water=none h=15 ticks=659
+  20261229-104406-dd94 irrigated from new passed jars=verified 20261117-180033-6dff
+    rcon 3517d0edcc53f99f8986ab1f3888c78c153e2eef1ca8be3f488a42f039f43ec8
+    FRONTIER BARLEY START irrigated
+    FRONTIER BARLEY PASS irrigated seed=1-0-1 crop=barley ageFixture=7 food=10 market=0 processed=0 water=1000-975-950 h=35 ticks=2539
 
-frontier-t18-layout-20261229-104658-db1f36f0 b6964a72696ab47c335778e6eadcdc942afb790a addon_stand=pending
+frontier-t18-layout-20261229-104658-db1f36f0 b6964a72696ab47c335778e6eadcdc942afb790a addon_stand=rejected
   main 0c224bcc6e161e99de3ad5f02d389bf375652a66426e0b2d4721d0cb4cdbaa52
   devtest 0efea57b25035b78f52184db600a89f72a3ada0452d4c3272f131caf69021cd1
-  20261229-104707-f413 client from new no local result
+  20261229-104707-f413 client from new failed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-t18-layout-assigned.png 063aba19c8776dbfc7c91e0086cdd32ad932c7429eadd60a150fbe52c8f6e5d0
+    screenshots/scene-frontier-t18-layout-dry.png ed9a3e4aa05820b021ef62fb5017de4bb78c01358c842af986658fdb1c5dda8d
+    screenshots/scene-frontier-t18-layout-layout.png 78c2df92bcdf4fad32fc02139c329a0b58159266a830c57bc3c16c4508ac5d6c
+    screenshots/scene-frontier-t18-layout-prepared.png bc1384ab5f557c001b801b404019aab1eb8ad42707e49b09f6d271d7d0025d96
+    screenshots/scene-frontier-t18-layout-rotated.png 157d48d297367a89b05cb910af4e3a9d7bb08b36009bd116fadf9786c7ec223b
+    screenshots/scene-frontier-t18-layout-stopped.png 9d84937b498c8425552ba87429f636e653a8c1b0ce0fb17d1ca89f302b57cacf
 
 frontier-t17-20261229-105204-6541eb91 cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=pending
   main 48bbd39eb46d17d78128154b3cdbdbc345ab64c0cc91776519ae5b6b38ab6266
@@ -335,3 +363,23 @@ frontier-t18-care-20261229-120414-a3d4b6af b49097cfe701e6b0f96227a34225c1a3d5183
   main c5d735a9b060a091a825a92546655a560e28ccb9e72f9266d6df48b79bf144fb
   devtest 0df589bd9ad4f81d07ae336afcb7614e355f9a359336b9e6faa1f36c36bbde7c
   20261229-120419-7f47 client from new no local result
+
+frontier-tomato18-20261229-123352-506bd417 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=pending
+  main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
+  devtest ba60a65fb8b946a381d94cdbdcdedbbf9f18e092e6881b4b97e604310aee431f
+  20261229-123408-ca20 book from new no local result
+
+frontier-pumpkin18-20261229-123410-87a246ae 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=pending
+  main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
+  devtest ba60a65fb8b946a381d94cdbdcdedbbf9f18e092e6881b4b97e604310aee431f
+  20261229-123417-a8f7 book from new no local result
+
+frontier-dead18-20261229-123419-7793bafa 2a19a1343e9d432a9beb7f8fcbca605066662d90 addon_stand=pending
+  main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
+  devtest ba60a65fb8b946a381d94cdbdcdedbbf9f18e092e6881b4b97e604310aee431f
+  20261229-123425-1730 book from new no local result
+
+frontier-weather18-20261229-123501-53ba830c 3569afc47b218db610278059811eac65d35a54a5 addon_stand=pending
+  main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
+  devtest 67aab010a4226796e547d2b4df4120a780c4f1c340101bb94deac959a54b7504
+  20261229-123507-b578 book from new no local result

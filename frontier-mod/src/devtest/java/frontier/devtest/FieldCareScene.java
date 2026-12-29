@@ -175,9 +175,19 @@ public final class FieldCareScene {
         scene.client("Оставить проход вместо линии",()->press("layout_water"));
         scene.ticks(6).shot("dry");
         scene.client("Выбрать одну грядку",()->{click(29,"→");click(29,"→");});
+        scene.server("Фундамент поста занимает западный проход",c->{
+            var plan=FieldLayout.place(FieldLayout.code(FieldLayout.Design.BED,1,true),first);
+            var blocked=plan.paths().stream().filter(p->!plan.ready(c.level(),FieldLayout.Part.PATH,p)).toList();
+            scene.check("Заняты две клетки над фундаментом",blocked.size()==2
+                    && blocked.contains(first.west(2)) && blocked.contains(first.west(2).south()));
+            first=first.east();
+        });
+        scene.client("Сместить грядку на восток от фундамента",()->select(first,0));
         scene.server("Подготовить ровно одну грядку",c->{
             var plan=FieldLayout.place(FieldLayout.code(FieldLayout.Design.BED,1,true),first);
-            scene.check("Схема ничего не построила",plan.paths().stream().allMatch(p->c.level().getBlockState(p).is(Blocks.STONE))
+            scene.check("Схема ничего не построила",plan.paths().size()==8
+                    && plan.paths().stream().allMatch(p->c.level().getBlockState(p).is(Blocks.STONE)
+                    && plan.ready(c.level(),FieldLayout.Part.PATH,p))
                     && c.level().getBlockState(first.west()).is(Blocks.STONE) && Territory.get(c.level()).at(first.west())==null);
             var soil=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:farmland/mollisol")).orElseThrow();
             c.set(first.west().below(),Blocks.GRAVEL.defaultBlockState());
