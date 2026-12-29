@@ -99,10 +99,13 @@ frontier-w17-20261229-095548-ad1c7c0d dc620d404500d185c9de885687d395274889f1c6 a
     FRONTIER W17 START
     FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true before=15 after=35 ticks=159
 
-frontier-t17-20261229-100028-ed129db3 dc27f3cb163c1111a6d433782ea4d884020e44f2 addon_stand=pending
+frontier-t17-20261229-100028-ed129db3 dc27f3cb163c1111a6d433782ea4d884020e44f2 addon_stand=accepted
   main 8a51b70ceff3f035d2f8c2eefe21a7ade790084aa4f13ffac9859bd9499f23f9
   devtest d8f5593b6c5955ecf9bbd23585031b5d6d93fa6ab6ae1ab518c2621f6ceebabc
-  20261229-100035-1405 forecast from new no local result
+  20261229-100035-1405 forecast from new passed jars=verified 20261117-180033-6dff
+    rcon a2f609f6e5ef6e80e8d5e59702f49918abdd8dca7631becb2b71f6bee6a9f043
+    FRONTIER T17 START
+    FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked ticks=119
 
 frontier-t18-care-20261229-100219-ebef0553 a8c085f91d410719978cc5226e3838be3370c281 addon_stand=pending
   main 0380bd194621e26bfed319aad876b9ff15ea2062f727c478e9826a373fb20bd5
@@ -188,3 +191,8 @@ frontier-barley-drill-20261229-105224-eb475c5c cd35c8a9b1300e1c17d0a91842e028ccf
   main 48bbd39eb46d17d78128154b3cdbdbc345ab64c0cc91776519ae5b6b38ab6266
   devtest 9132ad9dc1e544c8ea6ae4c6006dd4599fb0c2aef153fac5cf87f12ea71a8b64
   20261229-105237-fd6b drill from new no local result
+
+frontier-grain18-20261229-105734-a048fda0 ed3270d08971ecb04a5a71e0ec463b6bce515cb2 addon_stand=pending
+  main 5be0e5818b2f9c7b16debd854ea255a3f783db68d00e8f9b544f0387515d7a93
+  devtest 53929ba1e02337b59fc256667b38d7c18725120f6616a61a06440d1adb6dbce2
+  20261229-105743-5557 policy from new no local result

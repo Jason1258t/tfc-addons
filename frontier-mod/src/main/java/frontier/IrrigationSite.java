@@ -88,10 +88,7 @@ record IrrigationSite(int code,BlockPos anchor,BlockPos tank,UUID grant,int miss
         require(CourierAccess.permitted(l,c.actor(),protectedArea.toArray(BlockPos[]::new)),"Нет доступа к площадке");
         for (var p:protectedArea) require(land.at(p)==null && survey.at(p)==null && l.mayInteract(c.actor(),p),
                 "Участок занят или защищён · "+p.toShortString());
-        for (var p:footprint) require(!SowingJob.reserved(l,p),"Здесь работает сеялка");
-        for (var old:LandReview.pending(c.actor(),c.core().getBlockPos()))
-            require(java.util.Collections.disjoint(old.beds(),footprint) && !footprint.contains(old.outlet()),
-                    "Сначала сверьте старое поручение фермера");
+        LandReview.protect(l,protectedArea,null);
         for (var p:plan.beds()) {
             var soil=l.getBlockState(p);
             require((FieldGround.dirt(soil) || FieldGround.kind(soil,"grass") || FieldGround.kind(soil,"farmland"))
