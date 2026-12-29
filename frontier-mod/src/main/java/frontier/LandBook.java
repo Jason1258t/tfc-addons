@@ -28,7 +28,7 @@ public final class LandBook {
         CONNECT_BIN, DISCONNECT_BIN, DELIVERY_LIST, DELIVERY_SEND, DELIVERY_CANCEL,
         KEEPER_LIST, KEEPER_OPEN, KEEPER_HIRE, CONNECT_NETWORK, DISCONNECT_NETWORK, FIELD_FORECAST,
         SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN, PLANT_QUOTE, PLANT_ASSIGN, CARE_STOP,
-        DRILL_QUOTE, DRILL_ASSIGN
+        DRILL_QUOTE, DRILL_ASSIGN, BUILD_QUOTE, BUILD_ASSIGN
     }
     private LandBook() {}
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */
@@ -184,6 +184,36 @@ public final class LandBook {
         if (!drillResult(preview,page,false)) return null;
         return new Request(preview.menu(),Action.DRILL_ASSIGN,preview.center(),preview.first(),preview.first(),
                 preview.id(),page.getLong("Signature"),preview.choice());
+    }
+
+    public static Request buildQuote(int menu,FieldLayout.Plan plan) {
+        return plan.dry()?null:new Request(menu,Action.BUILD_QUOTE,plan.anchor(),plan.first(),plan.last(),NONE,0,plan.code());
+    }
+
+    public static boolean buildResult(Request quote,CompoundTag page,boolean assigned) {
+        if (quote==null || quote.action()!=Action.BUILD_QUOTE || page==null || !page.getBoolean("Success")
+                || page.contains("Error") || page.getInt("Layout")!=quote.choice() || !page.hasUUID("Worker")
+                || !page.contains("Tank",Tag.TAG_LONG) || !page.contains("Anchor",Tag.TAG_LONG)
+                || page.getLong("Anchor")!=quote.center().asLong() || page.getString("Estimate").isBlank()
+                || NONE.equals(page.getUUID("Worker")) || !page.contains("PipesAvailable",Tag.TAG_INT)
+                || !page.contains("ValvesAvailable",Tag.TAG_INT)
+                || page.getInt("PipesAvailable")<Integer.bitCount(page.getInt("Missing")>>>1)
+                || page.getInt("ValvesAvailable")<(page.getInt("Missing")&1)
+                || !FieldLayout.valid(quote.choice()) || quote.choice()==0) return false;
+        var plan=FieldLayout.place(quote.choice(),quote.center());
+        var tank=BlockPos.of(page.getLong("Tank"));
+        int distance=plan.anchor().distManhattan(tank);
+        return quote.equals(buildQuote(quote.menu(),plan)) && distance>plan.pipes().size() && distance<=17
+                && tank.equals(plan.anchor().relative(plan.facing().getOpposite(),distance))
+                && page.getInt("Missing")>0 && page.getInt("Missing")>>>distance==0
+                && (assigned?Action.BUILD_ASSIGN.name().equals(page.getString("Action")) && !page.contains("Signature")
+                :Action.BUILD_QUOTE.name().equals(page.getString("Action")) && page.getLong("Signature")!=0);
+    }
+
+    public static Request buildApproval(Request quote,CompoundTag page) {
+        if (!buildResult(quote,page,false)) return null;
+        return new Request(quote.menu(),Action.BUILD_ASSIGN,quote.center(),quote.first(),quote.last(),
+                page.getUUID("Worker"),page.getLong("Signature"),quote.choice());
     }
 
     public record Request(int menu,Action action,BlockPos center,BlockPos first,BlockPos last,

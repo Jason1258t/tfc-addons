@@ -71,8 +71,11 @@ const articles = pages.map((p,i)=>{
   if(p.id==='food'){
     const java=read('../src/main/java/frontier/FieldLayout.java')
     const rows=[...java.matchAll(/^ +[A-Z]+\(([".FV|,]+)\)[,;]/gm)].map(m=>JSON.parse('['+m[1]+']'))
-    const plans=source.split('\n').filter(l=>/^\| (Отдельная грядка|Огород|Зерновое поле|Промышленное поле) \|/.test(l)).map(l=>l.split('|').map(v=>v.trim()))
-    assert.equal(rows.length,4)
+    const plans=source.split('\n').filter(l=>/^\| (Отдельная грядка|Огород|Зерновое поле|Промышленное поле|Полоса сеялки) \|/.test(l)).map(l=>l.split('|').map(v=>v.trim()))
+    assert.equal(rows.length,5)
+    const dry=JSON.parse('['+java.match(/DRY_DRILL=\{([^}]+)\}/)[1]+']')
+    assert.equal(dry.length,9)
+    assert.equal(dry[0].length,5)
     assert.equal(plans.length,rows.length)
     const fieldSheet=require('./fields.js')
     rows.forEach((parts,i)=>{
@@ -82,6 +85,7 @@ const articles = pages.map((p,i)=>{
       assert.equal(plan.pipes,parseInt(plans[i][5]))
       assert.equal(plan.grid[0].length+'×'+plan.grid.length,plans[i][2])
     })
+    rows.push(dry)
     const tools=source.split('| Лучшая мотыга')[1].split('\n\n')[0].split('\n').map(l=>l.split('|').map(v=>v.trim())).filter(c=>c.length===5&&/^\d+$/.test(c[2])&&/^\d+$/.test(c[3])&&[8,16,36,72,108,144].includes(Number(c[2])))
     assert.equal(tools.length,6)
     const prefix='<th>Схема</th>'

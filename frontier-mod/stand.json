@@ -1,7 +1,7 @@
 {
   "scenes": {
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
-    "frontier-t18-layout": {"shots":["layout","rotated","dry","prepared","assigned","stopped"],"timeout":1800},
+    "frontier-t18-layout": {"shots":["lane","installation","layout","rotated","dry","prepared","assigned","stopped"],"timeout":1800},
     "frontier-t18-plant": {"shots":["cycles","cost","signed","status"],"timeout":1800},
     "frontier-t18-care": {"shots":["choices","estimate","field","forecast","inlet"],"timeout":1800},
     "frontier-t18": {"shots":["shared","confirm","dedicated","released"],"timeout":1800},
@@ -229,6 +229,20 @@
         {"name":"water","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-w17-test start","sleep 100","frontier-w17-test report"],
          "expect":["FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-drill-book18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-drill-book18-test start","sleep 300","frontier-drill-book18-test report"],
+         "expect":["FRONTIER DRILL BOOK18 PASS layout=35 changed=blocked replay=blocked planted=6 harvested=6 drill=0 seeds=6"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-irrigation-build18": {
+      "steps": [
+        {"name":"build","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-irrigation-build18-test start","sleep 240","frontier-irrigation-build18-test report"],
+         "expect":["FRONTIER BUILD18 PASS paid=64 changed=blocked replay=blocked pipes=2 valve=1 till=1 hoe=1"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-grain18": {

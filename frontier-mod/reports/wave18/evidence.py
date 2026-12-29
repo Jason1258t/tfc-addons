@@ -31,6 +31,8 @@ frontier-t18-layout-20261229-104658-db1f36f0
 frontier-t17-20261229-105204-6541eb91
 frontier-f18-pump-20261229-105215-bddefac8
 frontier-barley-drill-20261229-105224-eb475c5c
+frontier-grain18-20261229-105734-a048fda0
+frontier-drill-book18-20261229-105918-3624157c
 """.split()
 
 
