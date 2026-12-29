@@ -21,19 +21,22 @@ final class LandLedger {
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
+            boolean care=q.action()==Action.CARE_LIST || q.action()==Action.CARE_QUOTE || q.action()==Action.CARE_ASSIGN;
             boolean keeper=q.action()==Action.KEEPER_LIST || q.action()==Action.KEEPER_OPEN || q.action()==Action.KEEPER_HIRE;
             boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
             boolean network=irrigation || q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
+                if (q.action()!=Action.CARE_ASSIGN) menu.careOffer=null;
                 if (!keeper) menu.keeperOffer=null;
                 if (!network) menu.networkOffer=null;
-                if (keeper || network) {
+                if (keeper || network || care) {
                     menu.deliveryOffer=null;
                     menu.supplyOffer=null;
                 }
             }
-            if (keeper || network) {
-                if (keeper) KeeperBook.page(c,q,out);
+            if (keeper || network || care) {
+                if (care) FieldCareBook.page(c,q,out);
+                else if (keeper) KeeperBook.page(c,q,out);
                 else if (irrigation) StorageNetworks.applyIrrigation(c,q,out);
                 else StorageNetworks.apply(c,q,out);
                 out.putBoolean("Success",true);
@@ -147,7 +150,10 @@ final class LandLedger {
             }
         } catch (IllegalArgumentException|IllegalStateException ex) {
             YardLand.discard(player);
-            if (player.containerMenu instanceof FactoriaCoreMenu menu) menu.networkOffer=null;
+            if (player.containerMenu instanceof FactoriaCoreMenu menu) {
+                menu.networkOffer=null;
+                menu.careOffer=null;
+            }
             out.remove("GalleryToken");out.remove("Gallery");out.putBoolean("Success",false);
             var reason=String.valueOf(ex.getMessage());
             out.putString("Error",reason.substring(0,Math.min(reason.length(),384)));
@@ -187,7 +193,7 @@ final class LandLedger {
         return switch (q.action()) {
             case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
                     KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
-                    SET_IRRIGATION,CLEAR_IRRIGATION ->
+                    SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN ->
                     throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);
@@ -198,12 +204,15 @@ final class LandLedger {
                 var p=land.at(a);
                 device(c,a,f,p,out);
                 StorageNetworks.withdrawal(c,a,out);
-                if (p==null) for (var old:LandReview.pending(player,core)) if (old.beds().contains(a)
-                        || old.beds().contains(a.below()) || old.beds().contains(a.above())) {
-                    out.putUUID("OldOrder",old.order()); out.putUUID("Farmer",old.farmer());
-                    out.putInt("Beds",old.beds().size());
-                    break;
-                }
+                // A legacy field may already be registered while its water point still needs review.
+                if (p==null || p.kind()==Territory.Kind.FIELD && p.state()==Territory.State.ACTIVE
+                        && p.town().equals(c.town().id()) && p.owner().equals(player.getUUID()))
+                    for (var old:LandReview.pending(player,core)) if ((p==null || p.operator().equals(old.farmer()))
+                            && (old.beds().contains(a) || old.beds().contains(a.below()) || old.beds().contains(a.above()))) {
+                        out.putUUID("OldOrder",old.order()); out.putUUID("Farmer",old.farmer());
+                        out.putInt("Beds",old.beds().size());
+                        break;
+                    }
                 if (f!=null && f.town().equals(c.town().id())) {
                     out.putUUID("Finding",f.id());out.putLong("Version",f.version());
                     out.putInt("Use",f.use().ordinal());

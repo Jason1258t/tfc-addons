@@ -199,8 +199,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             }
             return;
         }
-        // An ESC during a forecast may leave its reply ahead of the map reinspection.
-        if (result!=null && FIELD_FORECAST.name().equals(result.getString("Action"))) {seen=result;return;}
+        // ESC can leave a field reply ahead of the map reinspection.
+        if (result!=null && (FIELD_FORECAST.name().equals(result.getString("Action"))
+                || CARE_LIST.name().equals(result.getString("Action")) || CARE_QUOTE.name().equals(result.getString("Action"))
+                || CARE_ASSIGN.name().equals(result.getString("Action")))) {seen=result;return;}
         seen=result;
         if (result!=null && (CONNECT_NETWORK.name().equals(result.getString("Action"))
                 || DISCONNECT_NETWORK.name().equals(result.getString("Action"))
@@ -315,6 +317,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             }
             else if (view.getBoolean("Working")) { act(0,"inspect",INSPECT,false);act(1,"scan",SCAN,false);act(2,"road",ROAD,true); }
             boolean yard=view.getInt("Area")>0 && view.getBoolean("Working");
+            if (yard) btn(164,172,139,tr("care_title"),()->{
+                confirm=null;
+                minecraft.setScreen(new FieldCareScreen(this,a,b));
+            });
             if (yard) btn(237,153,66,tr("yard"),()->{
                 resetSelection();
                 var start=BlockPos.of(view.getLong("Shop"));var end=BlockPos.of(view.getLong("YardEnd"));
@@ -532,7 +538,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             } else if (tab==2) print(g,Component.literal(BlockPos.of(worker().getLong("Work")).toShortString()),159,INK);
             if (tab==2 && !view.hasUUID("Project") && quote==null && worker().hasUUID("Id"))
                 print(g,tr("earned",worker().getInt("Earned")),170,INK);
-            if (tab<3 || !selection.contains("Issue")) print(g,tr("free",Math.max(0,limit-area-reserved)),hasDevice()?171:184,INK);
+            int freeTop=hasDevice()?171:tab==0 && view.getBoolean("Working") && area>0?190:184;
+            if (tab<3 || !selection.contains("Issue")) print(g,tr("free",Math.max(0,limit-area-reserved)),freeTop,INK);
         }
         var p=pos(mx,my);
         var text=waiting?tr("waiting"):message.isEmpty()?tr("hint"):Component.literal(message);

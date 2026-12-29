@@ -11,6 +11,7 @@ screen += (root / "java/frontier/client/DeviceScreen.java").read_text()
 screen += (root / "java/frontier/client/DeliveryScreen.java").read_text()
 screen += (root / "java/frontier/client/KeeperScreen.java").read_text()
 screen += (root / "java/frontier/client/FieldForecastScreen.java").read_text()
+screen += (root / "java/frontier/client/FieldCareScreen.java").read_text()
 advance = root / "java/frontier/client/AdvanceScreen.java"
 if advance.exists():
     screen += advance.read_text()

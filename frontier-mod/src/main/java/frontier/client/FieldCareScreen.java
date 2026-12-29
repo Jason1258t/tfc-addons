@@ -1,0 +1,188 @@
+package frontier.client;
+
+import frontier.FactoriaCoreMenu;
+import frontier.LandBook;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import static frontier.LandBook.Action.*;
+
+/** Pick from the accessible farms and installed valves. A review is separate from the signature. */
+final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
+    private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823;
+    private final LandBookScreen parent;
+    private final BlockPos first,last;
+    private int x,y,farmer,valve,low,high=100,ticks;
+    private ListTag people=new ListTag();
+    private long[] valves={};
+    private CompoundTag seen,review;
+    private LandBook.Request waiting;
+    private Component problem;
+    private boolean assigned,started;
+
+    private static Component tr(String name,Object... args) {
+        return Component.translatable("frontier.land."+name,args);
+    }
+    FieldCareScreen(LandBookScreen parent,BlockPos a,BlockPos b) {
+        super(tr("care_title"));
+        this.parent=parent;
+        first=a;
+        last=b;
+    }
+    @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
+    @Override public boolean isPauseScreen() {return false;}
+    @Override public void onClose() {
+        if (assigned) parent.resumeInspection();
+        minecraft.setScreen(parent);
+    }
+    @Override protected void init() {
+        x=(width-312)/2;y=(height-230)/2;
+        if (!started) refresh();
+        else buttons();
+        started=true;
+    }
+    private void refresh() {
+        request(new LandBook.Request(getMenu().containerId,CARE_LIST,first,first,last,LandBook.NONE,0,0));
+    }
+    private CompoundTag person() {return people.getCompound(farmer);}
+    private void quote() {
+        request(new LandBook.Request(getMenu().containerId,CARE_QUOTE,BlockPos.of(valves[valve]),first,last,
+                person().getUUID("Id"),0,LandBook.careBounds(low,high)));
+    }
+    private void sign() {
+        if (review==null || review!=getMenu().landPage() || assigned) return;
+        var q=LandBook.careApproval(getMenu().containerId,review);
+        if (q!=null) request(q);
+    }
+    private void request(LandBook.Request q) {
+        if (waiting!=null) return;
+        seen=getMenu().landPage();
+        problem=null;review=null;waiting=q;ticks=0;
+        PacketDistributor.sendToServer(q);
+        buttons();
+    }
+    @Override public void tick() {
+        if (minecraft.player==null || minecraft.player.containerMenu!=getMenu()) {minecraft.setScreen(null);return;}
+        var page=getMenu().landPage();
+        if (waiting==null) {
+            if (review!=null && page!=review && !assigned) {
+                review=null;problem=tr("field_changed");buttons();
+            }
+            return;
+        }
+        if (page==null || page==seen || !waiting.action().name().equals(page.getString("Action"))) {
+            if (++ticks<100) return;
+            problem=tr("timeout");
+        } else if (page.contains("Error")) problem=Component.literal(page.getString("Error"));
+        else if (!page.getBoolean("Success") || page.getLong("First")!=first.asLong()
+                || page.getLong("Last")!=last.asLong()) problem=tr("field_changed");
+        else if (waiting.action()==CARE_LIST) {
+            people=page.getList("Farmers",Tag.TAG_COMPOUND);
+            valves=page.getLongArray("Valves");
+            farmer=valve=0;
+            if (people.isEmpty() || valves.length==0) problem=tr("field_changed");
+        } else if (!page.hasUUID("Farmer") || !page.getUUID("Farmer").equals(waiting.id())
+                || page.getLong("Work")!=person().getLong("Work") || page.getLong("Valve")!=valves[valve]
+                || page.getInt("Bounds")!=waiting.choice() || waiting.action()==CARE_QUOTE
+                && LandBook.careApproval(getMenu().containerId,page)==null) problem=tr("field_changed");
+        else {
+            review=page;
+            assigned=waiting.action()==CARE_ASSIGN;
+        }
+        waiting=null;
+        buttons();
+    }
+    private void button(int left,int top,int width,Component caption,Runnable task) {
+        addRenderableWidget(Button.builder(caption,b->task.run()).bounds(x+left,y+top,width,18).build());
+    }
+    private void cycle(int top,boolean chooseFarmer) {
+        for (int by:new int[]{-1,1}) button(by<0?10:276,top,26,Component.literal(by<0?"←":"→"),()->{
+            if (chooseFarmer) farmer=Math.floorMod(farmer+by,people.size());
+            else valve=Math.floorMod(valve+by,valves.length);
+        });
+    }
+    private void adjust(int top,boolean minimum) {
+        int left=10;
+        for (int by:new int[]{-10,-1,1,10}) {
+            if (by==1) left=228;
+            button(left,top,36,Component.literal(by>0?"+"+by:String.valueOf(by)),()->{
+                if (minimum) low=Math.clamp(low+by,0,high);
+                else high=Math.clamp(high+by,low,100);
+            });
+            left+=38;
+        }
+    }
+    private void buttons() {
+        clearWidgets();
+        button(7,6,49,tr("back"),this::onClose);
+        if (waiting!=null) return;
+        if (assigned) {
+            button(10,202,292,tr("care_field"),this::onClose);
+            return;
+        }
+        button(245,6,60,tr("refresh"),this::refresh);
+        if (problem!=null || review!=null) {
+            if (!people.isEmpty() && valves.length>0)
+                button(10,202,95,tr("advance_edit"),()->{review=null;problem=null;buttons();});
+            if (review!=null) button(110,202,192,tr("care_sign"),this::sign);
+            return;
+        }
+        if (people.size()>1) cycle(57,true);
+        if (valves.length>1) cycle(79,false);
+        adjust(102,true);
+        adjust(124,false);
+        button(10,202,292,tr("care_quote"),this::quote);
+    }
+    @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {
+        super.renderBackground(g,mx,my,dt);
+        g.fill(x-2,y-2,x+314,y+232,0xff412c21);
+        g.fill(x,y,x+312,y+230,0xffeadbb5);
+        g.fill(x+2,y+2,x+310,y+28,0xff394638);
+        g.fill(x+7,y+54,x+305,y+(review==null?99:89),0xffdac79e);
+    }
+    private void line(GuiGraphics g,int top,Component text) {
+        g.drawString(font,text,x+156-font.width(text)/2,y+top,INK,false);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+        super.render(g,mx,my,dt);
+        g.drawCenteredString(font,title,x+156,y+11,0xffffe8ba);
+        line(g,32,Component.literal("A  "+first.toShortString()));
+        line(g,43,Component.literal("B  "+last.toShortString()));
+        if (waiting!=null || problem!=null) {
+            g.drawWordWrap(font,waiting!=null?tr("waiting"):problem,x+12,y+62,288,waiting!=null?INK:RED);
+            return;
+        }
+        var work=BlockPos.of(person().getLong("Work")).toShortString();
+        var outlet=BlockPos.of(valves[valve]).toShortString();
+        if (review==null) {
+            line(g,62,tr("care_worker",work));
+            line(g,84,tr("care_valve",outlet));
+            line(g,107,tr("care_low",low));
+            line(g,129,tr("care_high",high));
+            g.drawWordWrap(font,tr("care_hint"),x+12,y+151,288,INK);
+            return;
+        }
+        line(g,56,tr("care_worker",work));
+        line(g,67,tr("care_valve",outlet));
+        line(g,78,tr("care_range",low,high));
+        if (assigned) {
+            g.drawWordWrap(font,tr("care_done"),x+12,y+100,288,GREEN);
+            return;
+        }
+        int top=y+96;
+        for (var line:font.split(Component.literal(review.getString("Estimate")),286)) {
+            g.drawString(font,line,x+13,top,INK,false);top+=10;
+        }
+        boolean replace=review.contains("Previous",Tag.TAG_LONG);
+        var notice=replace?tr("care_replace",BlockPos.of(review.getLong("Previous")).toShortString()):tr("care_spend");
+        g.drawWordWrap(font,notice,x+12,top+5,288,replace?RED:GREEN);
+    }
+}
