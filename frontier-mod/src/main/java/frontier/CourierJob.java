@@ -91,6 +91,31 @@ public final class CourierJob extends SettlementData {
         }
     }
 
+    /** Internal route for one accepted irrigation delivery. Ordinary commands cannot target a workplace. */
+    static View assignSupply(ServerPlayer actor,BlockPos core,UUID order,UUID worker,BlockPos source,
+                             BlockPos receiver,int count,CourierOrder.Supply supply) {
+        var level=actor.serverLevel();
+        var job=book(level);
+        job.available();
+        if (supply==null || supply.build().equals(LandBook.NONE) || order.equals(LandBook.NONE))
+            throw new IllegalArgumentException("Нужен подтверждённый монтаж");
+        if (job.orders.containsKey(order)) {
+            var o=job.owned(actor.getUUID(),order);
+            if (!supply.equals(o.supply) || !o.b.source().equals(source) || !o.b.core().equals(core)
+                    || !o.b.worker().equals(worker) || !o.b.receiver().equals(receiver) || count!=o.count)
+                throw new IllegalArgumentException("UUID уже назначен другому заказу");
+            return o.view(actor.getUUID());
+        }
+        job.busy=true;
+        try {
+            var a=CourierAccess.supply(level,actor,core,worker,source,receiver,supply);
+            if (a==null) throw new IllegalArgumentException("Проверьте наём, оплату, склад и поручение строителя");
+            return job.reserve(order,a.binding(),count,new Port(a.source()),new Port(a.receiver()),null,null,supply);
+        } finally {
+            job.busy=false;
+        }
+    }
+
     /** Attach before the first walking tick. A failed new request must never depart on foot. */
     public static View assignFreight(ServerPlayer actor, BlockPos core, UUID order, UUID worker, BlockPos receiver,
                                      int count, UUID horse, UUID cart) {
@@ -132,7 +157,7 @@ public final class CourierJob extends SettlementData {
 
     View replay(UUID owner, BlockPos core, UUID id, UUID worker, BlockPos receiver, int count) {
         var o = owned(owner, id);
-        if (!o.b.core().equals(core) || !o.b.worker().equals(worker) || !o.b.receiver().equals(receiver)
+        if (o.supply!=null || !o.b.core().equals(core) || !o.b.worker().equals(worker) || !o.b.receiver().equals(receiver)
                 || o.count != count) throw new IllegalArgumentException("UUID уже назначен другому заказу");
         return o.view(owner);
     }
@@ -200,12 +225,23 @@ public final class CourierJob extends SettlementData {
 
     View reserve(UUID id, Binding b, int count, Port source, Port receiver,
                  SupplyOrder.Purchase purchase, Runnable deposit) {
+        return reserve(id,b,count,source,receiver,purchase,deposit,null);
+    }
+
+    View reserve(UUID id,Binding b,int count,Port source,Port receiver,
+                 SupplyOrder.Purchase purchase,Runnable deposit,CourierOrder.Supply supply) {
         mutable();
         if (source.items() == receiver.items() || source.data() == receiver.data())
             throw new IllegalArgumentException("Для доставки нужны разные склады");
         reusable(source, b.owner(), b.source());
         reusable(receiver, b.owner(), b.receiver());
         var o = new CourierOrder(id, b, count);
+        if (supply!=null) {
+            supply.check(b,count);
+            if (purchase!=null || deposit!=null || !supply.stamped(source.data(),receiver.data(),b))
+                throw new IllegalArgumentException("Нет квитанции на монтаж");
+            o.supply=supply;
+        }
         if (!o.sameChests(source, receiver)) throw new IllegalStateException("Склад выгружен");
         checkCapacity(o);
         if (purchase != null) {
@@ -213,6 +249,7 @@ public final class CourierJob extends SettlementData {
             deposit.run();
         }
         o.reserve(source, lookup);
+        if (supply!=null && !o.ready(source,receiver,lookup)) throw new IllegalArgumentException(o.reason);
         index(o);
         setDirty();
         source.mark(id, "Reserved");
@@ -252,8 +289,9 @@ public final class CourierJob extends SettlementData {
         }
         var b = o.b;
         var owner = level.players().stream().filter(p -> b.owner().equals(p.getUUID())).findFirst().orElse(null);
-        var access = CourierAccess.returning(level,owner,o);
-        if (access==null) access=CourierAccess.resolve(level, owner, b.core(), b.worker(), b.receiver());
+        var access = o.supply==null ? CourierAccess.returning(level,owner,o)
+                : CourierAccess.supply(level,owner,b.core(),b.worker(),b.source(),b.receiver(),o.supply);
+        if (access==null && o.supply==null) access=CourierAccess.resolve(level, owner, b.core(), b.worker(), b.receiver());
         if (access == null || !access.binding().equals(b)) {
             o.walk.stop();
             o.reason = "Проверьте владельца, наём, загрузку и доступ к складам";

@@ -42,6 +42,11 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
 
     static Binding employment(SettlementRoster.Town town, SettlementPayroll payroll, UUID owner,
                               UUID worker, BlockPos receiver) {
+        return employment(town,payroll,owner,worker,receiver,null);
+    }
+
+    private static Binding employment(SettlementRoster.Town town, SettlementPayroll payroll, UUID owner,
+                                      UUID worker,BlockPos receiver,BlockPos bin) {
         var person = town.residence(worker);
         if (person == null || person.contract() == null || !"warehouse_keeper".equals(person.profession())
                 || !("minecraft:chest".equals(person.workBlock()) || person.form()==Form.MUNICIPAL
@@ -60,7 +65,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
             job = person.contract().id();
         }
         return new Binding(town.id(), town.owner(), BlockPos.of(town.core()), owner, worker,
-                person.form(), job, BlockPos.of(person.work()), receiver);
+                person.form(), job, bin==null?BlockPos.of(person.work()):bin, receiver);
     }
 
     static boolean dedicated(SettlementRoster roster, ResidentRoutineData routines, Binding b) {
@@ -84,25 +89,25 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
     }
 
     static CourierAccess resolve(ServerLevel level, ServerPlayer actor, BlockPos core, UUID worker, BlockPos dest) {
-        return resolve(level,actor,core,worker,dest,false);
+        return resolve(level,actor,core,worker,dest,false,null,null);
     }
 
     static CourierAccess returning(ServerLevel level, ServerPlayer actor, CourierOrder o) {
         if (!o.canReturnDirectly()) return null;
         var b=o.b;
-        var a=resolve(level,actor,b.core(),b.worker(),b.receiver(),true);
+        var a=resolve(level,actor,b.core(),b.worker(),b.receiver(),true,null,null);
         return a!=null && a.binding.equals(b) && o.confirmed(new CourierOrder.Port(a.source),null) ? a : null;
     }
 
     private static CourierAccess resolve(ServerLevel level, ServerPlayer actor, BlockPos core, UUID worker,
-                                         BlockPos dest, boolean sourceOnly) {
+                                         BlockPos dest,boolean sourceOnly,BlockPos bin,CourierOrder.Supply supply) {
         if (actor == null || actor.level() != level || !actor.isAlive() || actor.isSpectator() || !actor.mayBuild()
                 || actor.distanceToSqr(Vec3.atCenterOf(core)) > 4096) return null;
         var roster = SettlementRoster.get(level);
         var town = roster.townOf(worker);
         if (roster.quarantined() || town == null || core.asLong() != town.core()) return null;
-        var b = employment(town, SettlementPayroll.get(level), actor.getUUID(), worker, dest);
-        if (b == null || !dedicated(roster, ResidentRoutineData.get(level), b)
+        var b = employment(town, SettlementPayroll.get(level), actor.getUUID(), worker, dest,bin);
+        if (b == null || supply==null && !dedicated(roster, ResidentRoutineData.get(level), b)
                 || b.form == Form.PRIVATE && !privateCanWork(level, worker, b.owner)) return null;
         var id = new VisitorIdentity(worker, b.founder, level.dimension().location().toString(), core);
         var found = EasyNpcBridge.find(worker, level);
@@ -118,6 +123,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
         if (!permitted(level, actor, positions)
                 || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
                 || !b.founder.equals(be.owner()) || !SettlementService.hiringOpen(be)) return null;
+        if (supply!=null) return builderRoute(level,actor,town,b,mob,supply);
         ChestBlockEntity source,receiver;
         try {
             source=endpoint(level,actor,b,b.source);
@@ -131,6 +137,39 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
         if (source == null || receiver == null || source == receiver || PrivateEmployment.marked(receiver)
                 || b.form == Form.MUNICIPAL && PrivateEmployment.marked(source)) return null;
         return TerritoryGuard.stores(actor,b,false) ? new CourierAccess(b, mob, source, receiver) : null;
+    }
+
+    static CourierAccess supply(ServerLevel level,ServerPlayer actor,BlockPos core,UUID worker,BlockPos source,
+                                BlockPos receiver,CourierOrder.Supply supply) {
+        if (supply==null || source==null) return null;
+        try {
+            return resolve(level,actor,core,worker,receiver,false,source,supply);
+        } catch (IllegalArgumentException|IllegalStateException unavailable) { return null; }
+    }
+
+    // Only the named builder's workplace is exempt from the ordinary dedicated receiver rule.
+    private static CourierAccess builderRoute(ServerLevel level,ServerPlayer actor,SettlementRoster.Town town,
+                                               Binding b,Mob mob,CourierOrder.Supply supply) {
+        if (b.form!=Form.MUNICIPAL || b.worker.equals(supply.builder())) return null;
+        var job=town.vacancy(b.job);
+        var dest=town.vacancy(supply.vacancy());
+        var payroll=SettlementPayroll.get(level);
+        var roster=SettlementRoster.get(level);
+        if (job==null || dest==null || dest.work()!=b.receiver.asLong() || !SettlementService.available(level,job)
+                || job.work()!=b.source.asLong() && roster.claimed(b.source.asLong())
+                || !WarehouseVisit.paid(payroll.account(b.worker),town.core(),SettlementService.day(level))
+                || MunicipalLunch.pending(level,b.worker)) return null;
+        var c=SettlementService.context(actor,b.core,true);
+        if (c.town()!=town || !StorageNetworks.permitted(c,b.receiver)) return null;
+        WarehouseVisit.employee(c,new WarehouseVisit.Call(supply.build(),supply.builder(),supply.vacancy(),level.getGameTime()));
+        var source=WarehouseSupply.connected(actor,town.id(),b.source);
+        var receiver=TerritoryGuard.warehouse(actor,town,b.receiver);
+        if (source==receiver || receiver.isRemoved() || PrivateEmployment.marked(receiver)
+                || receiver.getPersistentData().contains(WarehouseSupply.KEY)
+                || supply.slot()>=source.getContainerSize()
+                || !supply.stamped(source.getPersistentData(),receiver.getPersistentData(),b)) return null;
+        if (!supply.build().equals(LandBook.NONE) && !SettlementService.checkEvidence(level,town,false)) return null;
+        return new CourierAccess(b,mob,source,receiver);
     }
 
     private static ChestBlockEntity endpoint(ServerLevel level,ServerPlayer actor,Binding b,BlockPos pos) {
