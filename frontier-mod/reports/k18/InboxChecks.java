@@ -152,7 +152,33 @@ public final class InboxChecks {
     }
     public static void main(String[] args) throws Exception {
         bootstrap();
-        if (args[0].equals("seed")) seed(Path.of(args[1]));
+        if (args[0].equals("vectors")) {
+            int rows=0;
+            try (var input=java.nio.file.Files.newBufferedReader(Path.of(args[1]))) {
+                for (var entry:com.google.gson.JsonParser.parseReader(input).getAsJsonArray()) {
+                    var r=entry.getAsJsonArray();
+                    var b=base();
+                    var a=b.boxes.get(id(41));
+                    var s=b.boxes.get(id(42));
+                    b.mode(a,MailRules.Mode.values()[r.get(0).getAsInt()]);
+                    b.contact(a,s.owner,switch(r.get(1).getAsInt()) {
+                        case 0 -> null;
+                        case 1 -> TRUST;
+                        case 2 -> BLOCK;
+                        default -> throw new AssertionError();
+                    });
+                    if (r.get(2).getAsInt()==1) {
+                        a.parcel=new ItemStack(Items.PAPER);
+                        a.parcelId=id(504);
+                    }
+                    if (r.get(3).getAsInt()==1) b.add(dish());
+                    check((b.available(a,Slot.PARCEL) && a.rules.accepts(s.owner))==(r.get(4).getAsInt()==1));
+                    check(b.available(a,Slot.ORDER)==(r.get(5).getAsInt()==1));
+                    rows++;
+                }
+            }
+            check(rows==16);
+        } else if (args[0].equals("seed")) seed(Path.of(args[1]));
         else {
             resume(Path.of(args[1]));
             if (args.length==3) {

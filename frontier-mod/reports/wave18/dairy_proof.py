@@ -24,7 +24,7 @@ def validate(raw):
             raise ValueError(f"Changed input or malformed decision at row {n}")
 
 
-def inspect(repo, parent, commit):
+def inspect(repo, parent, commit, artifact=ARTIFACT, validator=validate):
     def git(*args):
         return subprocess.check_output(["git", "--no-replace-objects", "--git-dir=" + str(repo), *args])
 
@@ -33,14 +33,14 @@ def inspect(repo, parent, commit):
     if git("show", "-s", "--format=%P", commit).decode().strip() != parent:
         raise ValueError("Unexpected parent")
     diff = git("diff-tree", "--no-commit-id", "-r", "--no-renames", "--name-status", "-z", parent, commit)
-    if diff != b"A\0" + ARTIFACT.encode() + b"\0":
+    if diff != b"A\0" + artifact.encode() + b"\0":
         raise ValueError("Expected one new file at the agreed path")
-    entry = git("ls-tree", commit, "--", ARTIFACT)
-    obj = commit + ":" + ARTIFACT
+    entry = git("ls-tree", commit, "--", artifact)
+    obj = commit + ":" + artifact
     if not entry.startswith(b"100644 blob ") or not 0 < int(git("cat-file", "-s", obj)) < 16384:
         raise ValueError("Expected a small regular file")
     raw = git("cat-file", "blob", obj)
-    validate(raw)
+    validator(raw)
     print("parent", parent, "commit", commit, "SHA256", hashlib.sha256(raw).hexdigest(), flush=True)
     return raw
 

@@ -7,6 +7,13 @@ allprojects {
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = layout.buildDirectory.dir('k18/pizzaOrder/classes')
         }
+        tasks.register('mailVectors', JavaExec) {
+            dependsOn tasks.named('compilePizzaOrderChecks')
+            maxHeapSize = '384m'
+            classpath = files(layout.buildDirectory.dir('k18/pizzaOrder/classes'), sourceSets.main.runtimeClasspath)
+            mainClass='frontier.InboxChecks'
+            args 'vectors',project.findProperty('mailVectorsPath')?:''
+        }
         def file = layout.buildDirectory.file('k18/pizzaOrder/pizzaOrder-' + UUID.randomUUID() + '.nbt').get().asFile
         suites.each { prefix, entry ->
             ['Seed','Checks'].each { stage ->
