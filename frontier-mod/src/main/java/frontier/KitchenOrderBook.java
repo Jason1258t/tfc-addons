@@ -59,6 +59,10 @@ final class KitchenOrderBook {
                 && point.pot().equals(q.last()) && point.store().equals(q.center()),CHANGED);
         out.putLong("Store",point.store().asLong());
         out.putLong("Pot",point.pot().asLong());
+        if (q.action()==FARM_TARGET_VIEW || q.action()==FARM_TARGET_SET) {
+            KitchenPurchase.target(c,point,menu,q,out);
+            return;
+        }
         var active=KitchenPurchase.active(c,point);
         if (q.action()==FARM_CANCEL) {
             require(q.choice()==0 && q.revision()==0 && q.id().equals(active) && KitchenPurchase.cancellable(c,point),CHANGED);

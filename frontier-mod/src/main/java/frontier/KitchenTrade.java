@@ -76,7 +76,7 @@ final class KitchenTrade {
         return inspect(level,point,FreeFarmCounter.site(level,null,farmer),count,false);
     }
 
-    private static int spur(ItemStack item) {
+    static int spur(ItemStack item) {
         int d=Restaurant.denomination(item);
         return d>=0 && PayrollPlan.VALUES[d]==1 ? d : -1;
     }

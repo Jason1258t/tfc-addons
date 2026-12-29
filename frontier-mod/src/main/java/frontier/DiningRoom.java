@@ -107,6 +107,8 @@ public final class DiningRoom extends SettlementData {
         if (!start) {
             require(!KitchenPurchase.locked(level,cook),"Сначала завершите закупку кухни");
             rooms.stop(town,t.owner(),cook,store,expected);
+            KitchenPurchase.retire(level,store);
+            data.remove(KitchenTarget.KEY);
             data.remove(KEY);
         } else {
             var r=t.resident(cook);
