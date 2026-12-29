@@ -4,6 +4,9 @@ import frontier.FarmMarket.Action;
 import frontier.FarmMarket.Request;
 import frontier.FarmMarket.Result;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -59,21 +62,53 @@ final class KitchenTrade {
                 && DiningRoom.open(level,point.town(),point.cook(),point.store()),"Проверьте именной прилавок кухни");
     }
 
-    private static Quote inspect(ServerLevel level,DiningRoom.Counter point,FarmAccess.Site site,int count,boolean reserved) {
+    private static List<Quote> inspect(ServerLevel level,DiningRoom.Counter point,FarmAccess.Site site,boolean reserved) {
         open(level,point);
         require(site!=null && site.town().equals(point.town()) && !point.store().equals(site.work()),UNAVAILABLE);
         var farmer=site.farmer().getUUID();
-        var v=FarmMarket.view(level,farmer);
-        require(v!=null && v.lot()!=null && v.period()==site.period() && v.rateBps()==site.rateBps()
-                && v.taxDue()==0 && (reserved?v.reserved():v.available(site.terms()))>=count
-                && FreeFarmCounter.product(v.stock()),UNAVAILABLE);
-        var image=v.stock().save(level.registryAccess());
-        return new Quote(farmer,site.work(),v.lot(),BuiltInRegistries.ITEM.getKey(v.stock().getItem()).toString(),
-                CourierFood.date(image),count,site.terms().unitSpur());
+        return active(farmer,site,FarmMarket.views(level,farmer),reserved,level.registryAccess());
     }
 
+    static List<Quote> active(UUID farmer,FarmAccess.Site site,List<FarmMarket.View> lots,boolean reserved,
+                              HolderLookup.Provider lookup) {
+        var terms=site.terms();
+        if (terms==null) return List.of();
+        var seen=new HashSet<UUID>();
+        var offers=new ArrayList<Quote>();
+        for (var v:lots) {
+            require(v.lot()!=null && seen.add(v.lot()),INVALID);
+            int count=reserved?Math.min(v.reserved(),terms.limit()):v.available(terms);
+            if (count<=0 || v.period()!=site.period() || v.rateBps()!=site.rateBps() || v.taxDue()!=0
+                    || !KitchenTfc.is(v.stock(),"tfc:food/carrot") && !KitchenTfc.is(v.stock(),"tfc:food/cabbage")
+                    || !FreeFarmCounter.product(v.stock())) continue;
+            var image=v.stock().save(lookup);
+            offers.add(new Quote(farmer,site.work(),v.lot(),BuiltInRegistries.ITEM.getKey(v.stock().getItem()).toString(),
+                    CourierFood.date(image),count,terms.unitSpur()));
+        }
+        return List.copyOf(offers);
+    }
+
+    static List<Quote> quotes(ServerLevel level,DiningRoom.Counter point,UUID farmer) {
+        return inspect(level,point,FreeFarmCounter.site(level,null,farmer),false);
+    }
+
+    static Quote choose(List<Quote> offers,UUID lot,int count) {
+        for (var q:offers) if (q.lot().equals(lot)) {
+            require(count>0 && count<=q.count(),UNAVAILABLE);
+            return new Quote(q.farmer(),q.work(),lot,q.item(),q.date(),count,q.unitSpur());
+        }
+        throw new IllegalArgumentException(UNAVAILABLE);
+    }
+
+    static Quote quote(ServerLevel level,DiningRoom.Counter point,UUID farmer,UUID lot,int count) {
+        return choose(quotes(level,point,farmer),lot,count);
+    }
+
+    // Legacy callers may omit the lot only when there is exactly one usable offer.
     static Quote quote(ServerLevel level,DiningRoom.Counter point,UUID farmer,int count) {
-        return inspect(level,point,FreeFarmCounter.site(level,null,farmer),count,false);
+        var offers=quotes(level,point,farmer);
+        require(offers.size()==1,"Выберите одну доступную партию у фермера");
+        return choose(offers,offers.getFirst().lot(),count);
     }
 
     static int spur(ItemStack item) {
@@ -157,7 +192,7 @@ final class KitchenTrade {
 
         boolean available(ServerLevel level) {
             if (!reserved() || held) return false;
-            try { return q.equals(inspect(level,point,FreeFarmCounter.site(level,null,q.farmer()),q.count(),true)); }
+            try { return q.equals(choose(inspect(level,point,FreeFarmCounter.site(level,null,q.farmer()),true),q.lot(),q.count())); }
             catch (IllegalArgumentException unavailable) { return false; }
         }
 
@@ -169,7 +204,7 @@ final class KitchenTrade {
             // Cancellation releases this purse's reservation even after spoilage or a rollover.
             if (a==Action.CANCEL) return reserved()?site:null;
             if (a==Action.RESERVE && phase!=Phase.NEW || a==Action.BUY && (phase!=Phase.FUNDED || !keeper(l,carrier))) return null;
-            try { return q.equals(inspect(l,point,site,q.count(),a==Action.BUY)) ? site : null; }
+            try { return q.equals(choose(inspect(l,point,site,a==Action.BUY),q.lot(),q.count())) ? site : null; }
             catch (IllegalArgumentException refused) { return null; }
         }
 
