@@ -62,14 +62,18 @@ public final class LandBook {
         return new Request(menu,Action.MILK_QUOTE,core,source,receiver,worker,0,choice);
     }
 
-    public static boolean milkResult(Request quote,CompoundTag page,boolean assigned) {
-        if (quote==null || !page.getBoolean("Success") || page.contains("Error") || !page.hasUUID("Worker")
+    public static Request milkRoute(int menu,BlockPos core,CompoundTag page) {
+        if (!page.getBoolean("Success") || page.contains("Error") || !page.hasUUID("Worker")
                 || !page.contains("Source",Tag.TAG_LONG) || !page.contains("Receiver",Tag.TAG_LONG)
                 || !page.contains("Amount",Tag.TAG_INT) || !page.contains("Cart",Tag.TAG_BYTE)
-                || (page.getByte("Cart")!=0 && page.getByte("Cart")!=1) || page.getString("Estimate").isBlank()
-                || !quote.equals(milkQuote(quote.menu(),quote.center(),page.getUUID("Worker"),
-                        BlockPos.of(page.getLong("Source")),BlockPos.of(page.getLong("Receiver")),
-                        page.getInt("Amount"),page.getBoolean("Cart")))) return false;
+                || page.getByte("Cart")!=0 && page.getByte("Cart")!=1) return null;
+        return milkQuote(menu,core,page.getUUID("Worker"),BlockPos.of(page.getLong("Source")),
+                BlockPos.of(page.getLong("Receiver")),page.getInt("Amount"),page.getBoolean("Cart"));
+    }
+
+    public static boolean milkResult(Request quote,CompoundTag page,boolean assigned) {
+        if (quote==null || !quote.equals(milkRoute(quote.menu(),quote.center(),page))
+                || page.getString("Estimate").isBlank()) return false;
         return assigned?Action.MILK_ASSIGN.name().equals(page.getString("Action")) && !page.contains("Signature")
                 && page.hasUUID("Order") && !NONE.equals(page.getUUID("Order"))
                 && !page.getString("Phase").isBlank() && !page.getString("Status").isBlank()
@@ -81,6 +85,26 @@ public final class LandBook {
         if (!milkResult(quote,page,false)) return null;
         return new Request(quote.menu(),Action.MILK_ASSIGN,quote.center(),quote.first(),quote.last(),quote.id(),
                 page.getLong("Signature"),quote.choice());
+    }
+
+    private static Request milkRecall(int menu,BlockPos core,UUID worker,CompoundTag page) {
+        var route=milkRoute(menu,core,page);
+        if (route==null || !route.id().equals(worker) || !page.hasUUID("Order") || NONE.equals(page.getUUID("Order"))
+                || page.contains("Signature") || page.getString("Status").isBlank()) return null;
+        return new Request(menu,Action.MILK_CANCEL,core,route.first(),route.last(),page.getUUID("Order"),0,route.choice());
+    }
+
+    public static Request milkCancel(int menu,BlockPos core,UUID worker,CompoundTag page) {
+        var action=page.getString("Action");
+        if ((!Action.MILK_LIST.name().equals(action) && !Action.MILK_ASSIGN.name().equals(action))
+                || !"PICKUP".equals(page.getString("Phase"))) return null;
+        return milkRecall(menu,core,worker,page);
+    }
+
+    public static boolean milkCancelled(Request cancel,UUID worker,CompoundTag page) {
+        return cancel!=null && Action.MILK_CANCEL.name().equals(page.getString("Action"))
+                && "CANCELLED".equals(page.getString("Phase"))
+                && cancel.equals(milkRecall(cancel.menu(),cancel.center(),worker,page));
     }
 
     /** A and B are inclusive positions at hoof height. Preserve their order through the signature. */

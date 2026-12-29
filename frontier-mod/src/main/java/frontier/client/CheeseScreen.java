@@ -49,6 +49,14 @@ final class CheeseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         else buttons();
     }
 
+    void resumeMilk() {
+        started=false;
+        minecraft.setScreen(this);
+    }
+    private void milk() {
+        if (list==null || seen!=getMenu().landPage()) {fail(tr("cheese_changed"));return;}
+        minecraft.setScreen(new MilkRunScreen(this,list.worker(),name));
+    }
     private void refresh() {send(CheesePage.list(getMenu().containerId,getMenu().corePos(),work));}
     private void review() {
         selection=list.select(getMenu().containerId,getMenu().corePos(),index);
@@ -132,11 +140,12 @@ final class CheeseScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
             return;
         }
         button(245,6,60,tr("refresh"),this::refresh);
+        if (problem==null && list!=null) button(12,200,92,tr("milk_run"),this::milk);
         var row=barrel();
         if (problem!=null || row==null) return;
         if (index>0) button(12,68,74,tr("device_previous"),()->{index--;buttons();});
         if (index+1<list.barrels().size()) button(226,68,74,tr("device_next"),()->{index++;buttons();});
-        if (row.ready()) button(12,200,288,tr(row.wheel()?"wheel_review":"cheese_review"),this::review);
+        if (row.ready()) button(108,200,192,tr(row.wheel()?"wheel_review":"cheese_review"),this::review);
     }
 
     private void wrap(GuiGraphics g,Component text,int top,int lines,int color,int mx,int my) {
