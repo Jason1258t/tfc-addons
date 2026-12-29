@@ -78,7 +78,8 @@ public final class CentrifugeBlockEntity extends BlockEntity implements IHaveGog
     private void process() {
         requestingPower = false;
         if (feed.isEmpty() || device == null) return;
-        var recipe = SeparationRecipe.find(level, MACHINE, feed.getFluid());
+        var recipe = SeparationRecipe.find(level, MACHINE, feed.getFluid(), null,
+                progress > 0 ? portion : FluidStack.EMPTY, selected);
         if (recipe == null) {
             if (duration != 0 || progress != 0) {
                 resetBatch();

@@ -14,6 +14,7 @@ import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
+import tfc.destroy.extras.fluids.IdentifiedFluids;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -180,6 +181,7 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             return ReactorChemistry.standard(f, ProcessGas.HYDROGEN) && (a.isEmpty() || ProcessGas.NITROGEN.matches(a.getFluid()));
         }
         private boolean canCondition(FluidStack f) {
+            f = IdentifiedFluids.asMixture(f);
             if (!f.is(petrolpark.mc.destroy.DestroyFluids.MIXTURE.get().getSource())) return false;
             var data = f.get(petrolpark.mc.destroy.DestroyDataComponents.MIXTURE);
             if (data == null || data.getList("Contents", 10).isEmpty()) return false;
@@ -232,11 +234,15 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             if (++progress < TIME) return;
             if (thermostat) {
                 // Теплообмен без химической реакции. Сохраняем состав, метки и все прочие компоненты.
-                var result = a.getFluid().copy();
+                var result = IdentifiedFluids.asMixture(a.getFluid()).copy();
                 var key = petrolpark.mc.destroy.DestroyDataComponents.MIXTURE;
                 var data = result.get(key).copy();
                 data.putFloat("Temperature", temperature());
                 result.set(key, data);
+                if (!a.getFluid().is(result.getFluid())) {
+                    result = IdentifiedFluids.fraction(result);
+                    if (result.isEmpty()) { failed = true; device.setActive(false); progress = 0; return; }
+                }
                 device.setActive(false);
                 progress = 0;
                 if (!fits(product, result)) { status = "blocked"; return; }

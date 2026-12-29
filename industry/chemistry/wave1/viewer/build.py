@@ -51,9 +51,12 @@ def book(modules):
     manual = (WAVE / 'README.md').read_text()
     route = (WAVE.parent / 'reactors.md').read_text().split('## Воспроизведение')[0]
     manual += '\n\n<h1 id="route">Три платы L1</h1>\n\n' + route.split('\n', 1)[1]
-    manual = manual.replace('(../reactors.md)', '(#route)')
+    manual += '\n\n<h1 id="frontier">Холодильник для Frontier</h1>\n\n' + (WAVE / 'frontier-cold.md').read_text().split('\n', 1)[1]
+    manual = manual.replace('(../reactors.md)', '(#route)').replace('(frontier-cold.md)', '(#frontier)')
     manual = re.sub(r'(?<!!)\[([^]]+)\]\((?!#)[^)]+\)', r'\1', manual)
     manual = re.sub(r'^## (.+)$', lambda m: '<h2 id="' + m[1].lower().replace(' ', '-') + '">' + m[1] + '</h2>',
+                    manual, flags=re.M)
+    manual = re.sub(r'^### (.+)$', lambda m: '<h3 id="' + m[1].lower().replace(' ', '-') + '">' + m[1] + '</h3>',
                     manual, flags=re.M)
     text = subprocess.run(['node', '-e', 'console.log(require(process.argv[1]).marked.parse('
                            'require("fs").readFileSync(0,"utf8")))', str(modules / 'marked')], input=manual,

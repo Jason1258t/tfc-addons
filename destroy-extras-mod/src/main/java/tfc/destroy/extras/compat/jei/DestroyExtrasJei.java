@@ -79,7 +79,9 @@ public final class DestroyExtrasJei implements IModPlugin {
         for (var fluid : ChemicalProcessCategory.namedFluids()) {
             var info = fluid.is(IdentifiedFluids.ETCHANT.get())
                 ? Component.translatable("jei.destroy_extras.process.ferric")
-                : Component.translatable("jei.destroy_extras.process.gas_info");
+                : tfc.destroy.extras.fluids.ProcessGas.detect(fluid) != null
+                    ? Component.translatable("jei.destroy_extras.process.gas_info")
+                    : Component.translatable("jei.destroy_extras.process.fraction_info");
             registration.addIngredientInfo(fluid, NeoForgeTypes.FLUID_STACK, info);
         }
         var assembly = Component.translatable("jei.destroy_extras.process.assembly");

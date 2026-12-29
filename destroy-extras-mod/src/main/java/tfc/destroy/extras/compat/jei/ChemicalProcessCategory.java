@@ -30,6 +30,8 @@ import tfc.destroy.extras.air.AirCollectorEntity;
 import tfc.destroy.extras.fluids.FluidInterfaceBlockEntity;
 import tfc.destroy.extras.fluids.IdentifiedFluids;
 import tfc.destroy.extras.fluids.ProcessGas;
+import tfc.destroy.extras.fluids.ProcessFraction;
+import tfc.destroy.extras.separation.MixtureSeparation;
 import tfc.destroy.extras.reactor.ReactorLogic;
 
 /** Примеры партий для JEI. Состав хранится в компонентах самих жидкостей, как и в машине. */
@@ -70,10 +72,17 @@ final class ChemicalProcessCategory implements IRecipeCategory<ChemicalProcessCa
         return MixtureFluid.of(500, solution);
     }
 
+    private static FluidStack pure(ProcessFraction product) {
+        return MixtureFluid.of(250, LegacyMixture.pure(product.molecule()).setTemperature(298.15F));
+    }
+
     static List<FluidStack> namedFluids() {
         List<FluidStack> fluids = new ArrayList<>();
         for (var gas : ProcessGas.values()) fluids.add(sample(gas));
         fluids.add(IdentifiedFluids.identify(ferricSolution()));
+        for (var entry : ProcessFraction.values()) if (entry.molecule() != null)
+            fluids.add(IdentifiedFluids.identify(pure(entry)));
+        fluids.add(IdentifiedFluids.fraction(MixtureSeparation.example()));
         return fluids;
     }
 
@@ -98,6 +107,16 @@ final class ChemicalProcessCategory implements IRecipeCategory<ChemicalProcessCa
         for (var gas : ProcessGas.values()) {
             steps.add(analysis(gas.name().toLowerCase(Locale.ROOT), IdentifiedFluids.asMixture(sample(gas)),
                 Component.translatable("jei.destroy_extras.process.pure", FluidInterfaceBlockEntity.MIN_BATCH, FluidInterfaceBlockEntity.CAPACITY)));
+        }
+        for (var entry : ProcessFraction.values()) {
+            if (entry.molecule() == null) continue;
+            var input = pure(entry);
+            var id = entry.name().toLowerCase(Locale.ROOT);
+            steps.add(new Step("analysis_" + id, Component.translatable("fluid.destroy_extras." + id),
+                Component.translatable("jei.destroy_extras.process.single"),
+                new ItemStack(DestroyExtras.FLUID_INTERFACE_ITEM.get()), ItemStack.EMPTY, RecipeIngredientRole.CATALYST,
+                List.of(input), List.of(IdentifiedFluids.identify(input)),
+                rating((int) FluidInterfaceBlockEntity.VOLTAGE, (int) FluidInterfaceBlockEntity.CURRENT, FluidInterfaceBlockEntity.ANALYSIS_TICKS)));
         }
         var hcl = sample(ProcessGas.HYDROGEN_CHLORIDE);
         var hydrogen = sample(ProcessGas.HYDROGEN);

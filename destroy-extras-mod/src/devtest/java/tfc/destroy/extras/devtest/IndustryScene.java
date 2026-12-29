@@ -3,29 +3,52 @@ package tfc.destroy.extras.devtest;
 import blusunrize.immersiveengineering.api.multiblocks.blocks.env.IMultiblockContext;
 import blusunrize.immersiveengineering.api.multiblocks.blocks.logic.IMultiblockBE;
 import blusunrize.immersiveengineering.common.blocks.multiblocks.IETemplateMultiblock;
+import com.george_vi.electroenergetics.CEEBlocks;
+import com.george_vi.electroenergetics.CEEWireTypes;
+import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
+import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
+import com.george_vi.electroenergetics.foundation.device.ElectricalDeviceBlock;
+import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
+import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import mezz.jei.api.neoforge.NeoForgeTypes;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.common.Internal;
+import net.dries007.tfc.common.component.food.FoodCapability;
+import net.dries007.tfc.util.calendar.Calendars;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
+import petrolpark.mc.destroy.DestroyDataComponents;
 import tfc.destroy.extras.DestroyExtras;
 import tfc.destroy.extras.centrifuge.Centrifuge;
 import tfc.destroy.extras.centrifuge.CentrifugeBlock;
+import tfc.destroy.extras.centrifuge.CentrifugeBlockEntity;
+import tfc.destroy.extras.cold.Refrigerator;
+import tfc.destroy.extras.cold.RefrigeratorBlockEntity;
 import tfc.destroy.extras.column.Column;
 import tfc.destroy.extras.reactor.ReactorLogic;
 import tfc.destroy.extras.reactor.ReactorMultiblock;
 import tfc.destroy.extras.reactor.Reactors;
+import tfc.destroy.extras.separation.MixtureSeparation;
 import tfc.destroy.extras.separation.SeparationRecipe;
 import tfc.stand.scene.Scene;
 
@@ -47,8 +70,8 @@ final class IndustryScene {
             form(c, TOWER, Column.CELL, Column.TOWER);
             c.set(c.origin().offset(ROTOR), Centrifuge.BLOCK.get().defaultBlockState()
                 .setValue(CentrifugeBlock.FACING, Direction.SOUTH));
-            c.set(c.origin().offset(FRIDGE), tfc.destroy.extras.cold.Refrigerator.BLOCK.get().defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
+            c.set(c.origin().offset(FRIDGE), Refrigerator.BLOCK.get().defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
             mount(c, BASIC, "heater", "compressor");
             mount(c, UV, "cooler", "vacuum");
         });
@@ -75,7 +98,133 @@ final class IndustryScene {
         scene.camera(-7, .55, 0, 2.3, 151, 28).shot("centrifuge");
         scene.camera(-9, .55, 0, 2.3, 153, 22).shot("fridge");
         scene.client("Загруженные модели и геометрия IE", () -> checkModels(scene));
+        poweredMachines(scene);
         return scene.gui(true).ticks(100);
+    }
+
+    private static void voltage(Scene.Ctx c, BlockPos offset, int volts) {
+        var devices = DevicesSavedData.load(c.level());
+        var battery = Objects.requireNonNull(devices.getDevice(c.origin().offset(offset).north(3), CreativeBatteryDevice.class));
+        battery.voltage = volts;
+        battery.acFrequency = 0;
+        devices.setDirty();
+    }
+
+    private static void wireAndLoad(Scene.Ctx c) {
+        for (var offset : List.of(ROTOR, FRIDGE)) {
+            var machine = c.origin().offset(offset);
+            var battery = machine.north(3);
+            if (!c.level().isEmptyBlock(battery)) throw new IllegalStateException("Занято место источника " + battery);
+            c.set(battery, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+            for (var node : List.of(battery, machine)) {
+                var state = c.level().getBlockState(node);
+                ((ElectricalDeviceBlock<?>) state.getBlock()).ensureNodesExist(c.level(), node, state);
+            }
+            voltage(c, offset, 0);
+            for (int i = 0; i < 2; i++) InfrastructureSavedData.load(c.level()).connect(
+                new InWorldNode(i, battery), new InWorldNode(i, machine), CEEWireTypes.COPPER.get());
+        }
+        var input = Objects.requireNonNull(c.level().getCapability(Capabilities.FluidHandler.BLOCK,
+            c.origin().offset(ROTOR), Direction.UP));
+        var feed = MixtureSeparation.example();
+        if (feed.getAmount() != 1000 || input.fill(feed, FluidAction.EXECUTE) != 1000)
+            throw new IllegalStateException("Не принята литровая порция смеси");
+        var shelves = Objects.requireNonNull(c.level().getCapability(Capabilities.ItemHandler.BLOCK,
+            c.origin().offset(FRIDGE), Direction.UP));
+        var cheese = FoodCapability.setCreationDate(new ItemStack(BuiltInRegistries.ITEM.get(
+            ResourceLocation.parse("tfc:food/cheese"))), Math.max(0, Calendars.SERVER.getTicks() - 1000));
+        if (cheese.isEmpty() || !shelves.insertItem(0, cheese, false).isEmpty())
+            throw new IllegalStateException("Не удалось положить сыр");
+    }
+
+    private static CentrifugeBlockEntity rotor(Scene scene) {
+        return (CentrifugeBlockEntity) Minecraft.getInstance().level.getBlockEntity(scene.origin().offset(ROTOR));
+    }
+
+    private static boolean lit(Scene scene) {
+        return Minecraft.getInstance().level.getBlockState(scene.origin().offset(FRIDGE)).getValue(BlockStateProperties.LIT);
+    }
+
+    // Эти углы читает CentrifugeRenderer. Фаза меняется и между сетевыми пакетами.
+    private record Sample(float angle, int progress) {
+        static Sample read(CentrifugeBlockEntity be) { return new Sample(be.angle(0) % 360, be.progress()); }
+    }
+
+    private static void poweredMachines(Scene scene) {
+        scene.server("Две цепи EE, смесь Destroy и свежий сыр", IndustryScene::wireAndLoad);
+        scene.camera(-7, .65, 0, 1.95, 155, 48);
+        scene.until("Смесь в центрифуге, обе цепи без напряжения", 150, () ->
+            rotor(scene).port(Direction.UP).getFluidInTank(0).getAmount() == 1000
+                && rotor(scene).progress() == 0 && !rotor(scene).running() && !lit(scene));
+        scene.server("Ротор 240 В и холодильник 120 В", IndustryScene::supply);
+        scene.until("Клиент видит вращение и охлаждение", 200, () ->
+            rotor(scene).running() && rotor(scene).progress() > 0 && lit(scene));
+        Sample[] start = new Sample[1], paused = new Sample[1];
+        scene.client("Начальная фаза", () -> start[0] = Sample.read(rotor(scene)));
+        scene.shot("rotor-on");
+        scene.until("Продвижение партии и поворот чаши", 60, () -> {
+            var be = rotor(scene);
+            var next = Sample.read(be);
+            if (!be.running() || next.progress() <= start[0].progress() || (next.angle() - start[0].angle()) % 90 == 0) return false;
+            scene.check("Ротор EE " + start[0] + " → " + next, be.angle(.5f) - be.angle(0) == 9f);
+            return true;
+        }).shot("rotor-turn");
+        scene.server("Проверить EE и отключить обе цепи", c -> {
+            var be = (CentrifugeBlockEntity) c.level().getBlockEntity(c.origin().offset(ROTOR));
+            var fridge = (RefrigeratorBlockEntity) c.level().getBlockEntity(c.origin().offset(FRIDGE));
+            if (!be.running() || !be.device().hasWorkingPower() || !fridge.cooling() || !fridge.device().hasWorkingPower())
+                throw new IllegalStateException("Нет рабочего питания на сервере");
+            voltage(c, ROTOR, 0);
+            voltage(c, FRIDGE, 0);
+        });
+        scene.until("Пауза и погасший индикатор", 150, () ->
+            !rotor(scene).running() && rotor(scene).progress() > 0 && !lit(scene));
+        scene.client("Фаза остановленного ротора", () -> paused[0] = Sample.read(rotor(scene)));
+        scene.ticks(23).client("Без EE чаша и партия неподвижны", () -> {
+            var be = rotor(scene);
+            var next = Sample.read(be);
+            scene.check("Пауза EE " + paused[0] + " → " + next, !lit(scene) && !be.running()
+                && paused[0].equals(next) && be.angle(0) == be.angle(.5f)
+                && be.port(Direction.UP).getFluidInTank(0).getAmount() == 1000 && be.batches() == 0);
+        }).shot("rotor-off");
+        scene.server("Сверить паузу с сервером и возобновить питание", c -> {
+            var be = (CentrifugeBlockEntity) c.level().getBlockEntity(c.origin().offset(ROTOR));
+            var fridge = (RefrigeratorBlockEntity) c.level().getBlockEntity(c.origin().offset(FRIDGE));
+            if (be.running() || be.device().hasWorkingPower() || fridge.cooling() || fridge.device().hasWorkingPower()
+                || !paused[0].equals(Sample.read(be)))
+                throw new IllegalStateException("Серверная пауза расходится с клиентом");
+            supply(c);
+        });
+        scene.until("Ротор продолжил партию, индикатор снова горит", 150, () ->
+            rotor(scene).running() && rotor(scene).progress() > paused[0].progress() && lit(scene));
+        scene.camera(-9, .55, 0, 2.3, 153, 22)
+            .check("Холодильник LIT", () -> lit(scene)).shot("fridge-lit");
+        scene.until("Клиент получил продукты разделения", 500, () ->
+            !rotor(scene).running() && rotor(scene).batches() == 1);
+        scene.client("Проверка выходов центрифуги", () -> {
+            var be = rotor(scene);
+            var side = be.port(Direction.SOUTH).getFluidInTank(0);
+            var bottom = be.port(Direction.DOWN).getFluidInTank(0);
+            scene.check("Выходы " + side.getHoverName().getString() + " " + side.getAmount() + " + "
+                + bottom.getHoverName().getString() + " " + bottom.getAmount(), be.port(Direction.UP).getFluidInTank(0).isEmpty()
+                && be.progress() == 0 && products(side, bottom));
+        });
+        scene.server("Выключить источники", c -> {
+            voltage(c, ROTOR, 0);
+            voltage(c, FRIDGE, 0);
+        });
+    }
+
+    private static void supply(Scene.Ctx c) {
+        voltage(c, ROTOR, 240);
+        voltage(c, FRIDGE, 120);
+    }
+
+    private static boolean products(FluidStack side, FluidStack bottom) {
+        return BuiltInRegistries.FLUID.getKey(side.getFluid()).equals(DestroyExtras.rl("process_water"))
+            && BuiltInRegistries.FLUID.getKey(bottom.getFluid()).equals(DestroyExtras.rl("fraction"))
+            && side.getAmount() == 500 && bottom.getAmount() == 500
+            && side.get(DestroyDataComponents.MIXTURE) != null && bottom.get(DestroyDataComponents.MIXTURE) != null;
     }
 
     private static void form(Scene.Ctx c, BlockPos offset, BlockPos master, IETemplateMultiblock template) {
@@ -135,7 +284,7 @@ final class IndustryScene {
         checkGeometry(scene, BASIC, Reactors.BASIC.registration.block().get(), 2, 2);
         checkGeometry(scene, UV, Reactors.UV.registration.block().get(), 2, 2);
         checkGeometry(scene, TOWER, Column.TOWER.registration.block().get(), 6, 3);
-        checkGeometry(scene, FRIDGE, tfc.destroy.extras.cold.Refrigerator.BLOCK.get(), 1, 1);
+        checkGeometry(scene, FRIDGE, Refrigerator.BLOCK.get(), 1, 1);
         checkGeometry(scene, ROTOR, Centrifuge.BLOCK.get(), 1, 1);
         var manager = mc.getModelManager();
         var rotor = manager.getModel(ModelResourceLocation.standalone(DestroyExtras.rl("block/centrifuge/inner")));
@@ -169,11 +318,34 @@ final class IndustryScene {
 
     static void checkRecipes(Scene scene, String machine) {
         var connection = Objects.requireNonNull(Minecraft.getInstance().getConnection());
-        long expected = connection.getRecipeManager().getAllRecipesFor(SeparationRecipe.type()).stream()
-            .filter(r -> machine.equals(r.value().machine()) && !r.value().inputs().isEmpty()).count();
+        var expected = connection.getRecipeManager().getAllRecipesFor(SeparationRecipe.type()).stream()
+            .filter(r -> machine.equals(r.value().machine()) && !r.value().inputs().isEmpty())
+            .map(r -> r.id()).collect(Collectors.toSet());
+        var type = Internal.getJeiRuntime().getRecipeManager().getRecipeType(DestroyExtras.rl(machine)).orElseThrow();
+        checkPages(scene, machine, type, expected);
+    }
+
+    private static <T> void checkPages(Scene scene, String machine, RecipeType<T> type,
+                                       Set<ResourceLocation> expected) {
         var manager = Internal.getJeiRuntime().getRecipeManager();
-        var type = manager.getRecipeType(DestroyExtras.rl(machine)).orElseThrow();
-        long pages = manager.createRecipeLookup(type).get().count();
-        scene.check("Страницы JEI " + machine + " " + pages + "/" + expected, pages == expected && expected > 0);
+        var category = manager.getRecipeCategory(type);
+        var pages = manager.createRecipeLookup(type).get().toList();
+        var ids = pages.stream().map(category::getRegistryName).collect(Collectors.toSet());
+        var exampleId = DestroyExtras.rl("separation/example_" + machine);
+        scene.check("Страницы JEI " + machine + " " + pages.size() + "/" + expected.size() + " + 1",
+            !expected.isEmpty() && pages.size() == expected.size() + 1 && ids.size() == pages.size()
+                && ids.containsAll(expected) && ids.contains(exampleId) && !expected.contains(exampleId));
+        var demo = pages.stream().filter(page -> exampleId.equals(category.getRegistryName(page))).findFirst().orElseThrow();
+        var ingredients = manager.getRecipeIngredients(category, demo);
+        var outputs = ingredients.getIngredients(RecipeIngredientRole.OUTPUT).stream()
+            .map(i -> i.getIngredient(NeoForgeTypes.FLUID_STACK).orElseThrow()).toList();
+        var names = outputs.stream().map(f -> f.getHoverName().getString() + " " + f.getAmount()).toList();
+        scene.check("Динамическое разделение JEI " + machine + " " + names, machine.equals("centrifuge")
+            ? outputs.size() == 2 && products(outputs.get(0), outputs.get(1))
+                && FluidStack.matches(outputs.get(0), rotor(scene).port(Direction.SOUTH).getFluidInTank(0))
+                && FluidStack.matches(outputs.get(1), rotor(scene).port(Direction.DOWN).getFluidInTank(0))
+            : outputs.size() == 3 && outputs.get(0).getAmount() == 250 && outputs.get(1).getAmount() == 500
+                && outputs.get(2).getAmount() == 250 && outputs.stream().map(f -> BuiltInRegistries.FLUID.getKey(f.getFluid()))
+                    .toList().equals(List.of(DestroyExtras.rl("toluene"), DestroyExtras.rl("process_water"), DestroyExtras.rl("ethanol"))));
     }
 }

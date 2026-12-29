@@ -57,13 +57,15 @@ public final class SeparationTest {
                 var source = c.getSource();
                 var test = new SeparationTest(source.getLevel());
                 boolean ok = true;
-                for (String part : List.of("tower","spin","cold","heat")) {
+                for (String part : List.of("tower","spin","cold","heat","fractions")) {
                     if (!List.of("setup","start","pause","save","resume","check").contains(stage)
+                        && !(part.equals("fractions") && List.of("second","third","fourth").contains(stage))
                         && !part.equals("tower") && !(part.equals("spin") && !stage.equals("second"))) continue;
                     try {
                         var answer = switch (part) {
                             case "spin" -> List.of("third","fourth","finish").contains(stage)
                                 ? SpinTest.overflow(test.level,stage) : SpinTest.stage(test.level, stage);
+                            case "fractions" -> FractionTest.stage(test.level, stage, HOT);
                             case "cold" -> ColdTest.stage(test.level, stage);
                             case "heat" -> test.heat(stage);
                             default -> test.tower(stage);

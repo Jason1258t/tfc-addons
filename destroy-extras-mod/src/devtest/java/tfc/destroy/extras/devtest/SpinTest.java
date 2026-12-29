@@ -134,7 +134,7 @@ final class SpinTest {
         return info;
     }
 
-    private static void power(ServerLevel level, BlockPos p, int volts) {
+    static void power(ServerLevel level, BlockPos p, int volts) {
         var devices = DevicesSavedData.load(level);
         var battery = devices.getDevice(p, CreativeBatteryDevice.class);
         check(battery != null, "missing battery " + p);

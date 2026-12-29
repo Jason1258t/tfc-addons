@@ -7,18 +7,28 @@ import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
 import com.george_vi.electroenergetics.foundation.device.ElectricalDeviceBlock;
 import com.george_vi.electroenergetics.foundation.nodes.InWorldNode;
 import com.george_vi.electroenergetics.simulation.infrastructure.InfrastructureSavedData;
+import io.netty.buffer.Unpooled;
 import java.util.List;
 import net.dries007.tfc.common.component.food.FoodCapability;
+import net.dries007.tfc.common.component.food.FoodTraits;
 import net.dries007.tfc.util.calendar.Calendars;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import tfc.destroy.extras.cold.Refrigerator;
 import tfc.destroy.extras.cold.RefrigeratorBlock;
 import tfc.destroy.extras.cold.RefrigeratorBlockEntity;
@@ -53,27 +63,36 @@ final class ColdTest {
         var output = level.getCapability(Capabilities.ItemHandler.BLOCK, POS, Direction.DOWN);
         check(input != null && output != null && input.getSlots() == 9, "ports");
         long before = data.getLong("date");
-        var cheese = food("cheese", before);
-        var apple = food("red_apple", before);
+        var apple = food("tfc:food/red_apple", before);
+        apple.set(DataComponents.CUSTOM_NAME, Component.literal("Cold control"));
+        var samples = List.of(food("tfc:food/cheese", before), apple, gouda("aged", before), gouda("vintage", before));
         if (stage.equals("setup")) {
-            var stone = new ItemStack(Items.STONE);
-            var rotten = FoodCapability.setRotten(apple.copy());
-            check(!input.insertItem(2, stone, false).isEmpty() && !input.insertItem(2, rotten, false).isEmpty()
-                && input.getStackInSlot(2).isEmpty(), "accepted invalid food");
             var player = FakePlayerFactory.getMinecraft(level);
             var menu = cabinet.createMenu(1, player.getInventory(), player);
-            check(!menu.getSlot(0).mayPlace(stone) && menu.getSlot(0).mayPlace(apple), "menu filter");
-            check(input.insertItem(0, cheese.copy(), true).isEmpty() && output.getStackInSlot(0).isEmpty()
-                && input.insertItem(0, cheese.copy(), false).isEmpty()
-                && input.insertItem(1, apple.copy(), false).isEmpty(), "food insertion");
+            for (var rejected : List.of(new ItemStack(Items.STONE), FoodCapability.setRotten(apple.copy()),
+                    FoodCapability.setNonDecaying(apple.copy()))) {
+                check(!menu.getSlot(0).mayPlace(rejected) && !input.isItemValid(0, rejected)
+                    && ItemStack.matches(input.insertItem(0, rejected.copy(), true), rejected)
+                    && ItemStack.matches(input.insertItem(0, rejected.copy(), false), rejected)
+                    && input.getStackInSlot(0).isEmpty(), "filter " + rejected);
+            }
+            for (int slot = 0; slot < samples.size(); slot++) {
+                var sample = samples.get(slot);
+                var offered = detached(level, sample);
+                check(menu.getSlot(slot).mayPlace(sample) && input.isItemValid(slot, sample)
+                    && input.insertItem(slot, offered, true).isEmpty() && ItemStack.matches(offered, sample)
+                    && output.getStackInSlot(slot).isEmpty() && input.insertItem(slot, offered, false).isEmpty()
+                    && ItemStack.matches(detached(level, output.getStackInSlot(slot)), sample), "food insertion " + slot);
+            }
             // На пустом сервере часы TFC обычно стоят. Активируем их без перемотки времени.
             clock.setPlayersLoggedOn(true);
         }
-        var a = output.getStackInSlot(0);
-        var b = output.getStackInSlot(1);
-        check(a.is(cheese.getItem()) && b.is(apple.getItem()) && a.getCount() == 1 && b.getCount() == 1, "food count");
-        long date = FoodCapability.get(a).getCreationDate();
-        check(date >= 0 && date <= now && date == FoodCapability.get(b).getCreationDate(), "food dates " + date + "/" + now);
+        check(level.getBlockState(POS).getValue(BlockStateProperties.LIT) == cabinet.cooling(), "lit " + stage);
+        long date = FoodCapability.get(detached(level, output.getStackInSlot(0))).getCreationDate();
+        check(date >= 0 && date <= now, "food date " + date + "/" + now);
+        for (var sample : samples) FoodCapability.setCreationDate(sample, date);
+        for (var side : Direction.values()) inspect(level, side, samples);
+        inspect(level, null, samples);
         long dt = now - data.getLong("tick");
         long saved = date - before;
         String report = "cold=" + now + "," + date + "," + (cabinet.cooling() ? 1 : 0);
@@ -91,10 +110,10 @@ final class ColdTest {
                     "cooling " + stage + " dt=" + dt + " saved=" + saved + " " + report);
                 power(level, 0);
                 if (stage.equals("check")) {
-                    for (int slot = 0; slot < 2; slot++) {
+                    for (int slot = 0; slot < samples.size(); slot++) {
                         var preview = output.extractItem(slot, 1, true);
                         var removed = output.extractItem(slot, 1, false);
-                        check(!preview.isEmpty() && ItemStack.matches(preview, removed)
+                        check(ItemStack.matches(samples.get(slot), preview) && ItemStack.matches(preview, removed)
                             && FoodCapability.get(removed).getCreationDate() == date
                             && output.extractItem(slot, 1, false).isEmpty(), "extraction " + slot);
                     }
@@ -115,11 +134,69 @@ final class ColdTest {
         data.putLong("date", date);
         data.putLong("tick", now);
         storage.set(SAVE, data);
-        return report;
+        return stage.equals("check") ? report + " aged=PASS vintage=PASS extract=PASS" : report;
+    }
+
+    private static void inspect(ServerLevel level, Direction side, List<ItemStack> samples) {
+        var port = level.getCapability(Capabilities.ItemHandler.BLOCK, POS, side);
+        check(port != null && port.getSlots() == 9, "port " + side);
+        for (int slot = 0; slot < port.getSlots(); slot++) {
+            String where = side + " slot " + slot;
+            check(port.getSlotLimit(slot) > 0, "limit " + where);
+            if (slot >= samples.size()) {
+                check(port.getStackInSlot(slot).isEmpty() && port.extractItem(slot, 1, true).isEmpty()
+                    && port.insertItem(slot, samples.get(2).copy(), true).isEmpty()
+                    && port.getStackInSlot(slot).isEmpty(), "free " + where);
+                continue;
+            }
+            var expected = samples.get(slot);
+            var read = detached(level, port.getStackInSlot(slot));
+            var food = FoodCapability.get(read);
+            check(food != null && !food.isRotten() && ItemStack.matches(expected, read)
+                && food.getRottenDate() == FoodCapability.get(expected).getRottenDate(), "quality " + where);
+            if (slot == 2 || slot == 3) {
+                // Проверяем ту же форму среза, которую принимает CheeseSlice.quality в Frontier.
+                var components = ((CompoundTag) read.save(level.registryAccess())).getCompound("components");
+                var data = components.getCompound("tfc:food");
+                var traits = data.getList("traits", Tag.TAG_STRING);
+                check(components.size() == 1 && data.size() == 2 && data.contains("creation_date", Tag.TAG_LONG)
+                    && data.getLong("creation_date") == food.getCreationDate() && traits.size() == 1
+                    && traits.getString(0).equals(slot == 2 ? "firmalife:aged" : "firmalife:vintage"), "slice " + where);
+            }
+            // Одна и та же гауда с разной выдержкой не должна складываться.
+            if (slot == 2) {
+                var vintage = samples.get(3);
+                check(ItemStack.matches(vintage, port.insertItem(slot, vintage.copy(), true)), "mixed " + where);
+            }
+            check(ItemStack.matches(expected, port.extractItem(slot, 1, true))
+                && ItemStack.matches(expected, detached(level, port.getStackInSlot(slot))), "preview " + where);
+        }
+    }
+
+    // Как KitchenReadiness.detached у Frontier. Обычная копия разделяет FoodComponent с оригиналом.
+    private static ItemStack detached(ServerLevel level, ItemStack stack) {
+        check(!stack.isEmpty(), "missing sample");
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess(), ConnectionType.NEOFORGE);
+        try {
+            ItemStack.STREAM_CODEC.encode(buffer, stack);
+            return ItemStack.STREAM_CODEC.decode(buffer);
+        } finally {
+            buffer.release();
+        }
+    }
+
+    private static ItemStack gouda(String age, long date) {
+        var trait = FoodTraits.REGISTRY.getHolderOrThrow(ResourceKey.create(FoodTraits.KEY,
+            ResourceLocation.fromNamespaceAndPath("firmalife", age)));
+        var stack = FoodCapability.applyTrait(food("firmalife:food/gouda", date), trait);
+        check(FoodCapability.hasTrait(stack, trait) && FoodCapability.get(stack).getTraits().size() == 1,
+            "missing gouda trait " + age);
+        // applyTrait пересчитывает возраст. Только в эталоне задаём общую исходную дату.
+        return FoodCapability.setCreationDate(stack, date);
     }
 
     private static ItemStack food(String path, long date) {
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("tfc:food/" + path));
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(path));
         var stack = new ItemStack(item);
         check(!stack.isEmpty() && FoodCapability.has(stack), "missing TFC food " + path);
         return FoodCapability.setCreationDate(stack, date);

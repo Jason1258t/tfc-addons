@@ -150,7 +150,8 @@ public final class ColumnLogic implements IMultiblockLogic<ColumnLogic.State>, I
         private void tick(Level level, BlockPos heat, BlockPos controller) {
             master = controller;
             blocked = 0;
-            var recipe = feed.isEmpty() ? null : SeparationRecipe.find(level, "column", feed.getFluid(), master);
+            var recipe = feed.isEmpty() ? null : SeparationRecipe.find(level, "column", feed.getFluid(), master,
+                progress > 0 ? portion : FluidStack.EMPTY, lastRecipe);
             if (recipe == null) {
                 status = feed.isEmpty() || SeparationRecipe.accepts(level, "column", feed.getFluid(), master)
                     ? "empty" : "invalid";

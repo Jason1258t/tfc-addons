@@ -1,6 +1,8 @@
 package tfc.destroy.extras.compat.jei;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import tfc.destroy.extras.separation.MixtureSeparation;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -57,7 +59,11 @@ final class SeparationCategory implements IRecipeCategory<SeparationCategory.Pag
                 .sorted(Comparator.<RecipeHolder<SeparationRecipe>>comparingInt(h ->
                     h.id().getPath().equals("separation/crude_oil") ? 0 : 1).thenComparing(RecipeHolder::id))
                 .map(Page::new).filter(page -> !page.feeds().isEmpty()).toList();
-            registration.addRecipes(type, pages);
+            var examples = new ArrayList<>(pages);
+            var demo = SeparationRecipe.find(Minecraft.getInstance().level, machine, MixtureSeparation.example());
+            if (demo != null) examples.add(new Page(DestroyExtras.rl("separation/example_" + machine),
+                demo.inputs(), demo.inputAmount(), demo.outputs(), demo.duration(), demo.biomes()));
+            registration.addRecipes(type, examples);
         }
         registration.addItemStackInfo(controller, column
             ? Component.translatable("jei.destroy_extras.separation.column_info")
@@ -126,6 +132,9 @@ final class SeparationCategory implements IRecipeCategory<SeparationCategory.Pag
         var power = column ? Component.translatable("jei.destroy_extras.separation.heat", page.duration())
             : Component.translatable("jei.destroy_extras.separation.drive", page.duration());
         g.drawCenteredString(font, power, column ? 42 : 88, 2, 0xFFFFFF);
+        if (page.id().getPath().startsWith("separation/example_"))
+            g.drawCenteredString(font, Component.translatable("jei.destroy_extras.separation.example"),
+                42, center() - 31, 0xFFE783);
         if (!page.biomes().isEmpty()) {
             g.drawCenteredString(font, Component.translatable("jei.destroy_extras.separation.biome"),
                 24, center() - 32, 0xFFE783);
