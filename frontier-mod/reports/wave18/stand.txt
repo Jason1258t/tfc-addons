@@ -814,20 +814,28 @@ frontier-cheese-priority18-20261229-170341-b8459b79 57af08f8e346e81999b214ec45ad
     FRONTIER CHEESESERVICE18 START
     FRONTIER CHEESESERVICE18 PASS fixture=2 kitchen=1 personal=1 priority=kitchen returned=1 blocked=lid stale=blocked replay=blocked paid=0 dates=kept ticks=639
 
-frontier-cheese-manual18-20261229-171331-9975b4ff 95aab7b7120d7d4b5bda022f2edcbf0231bedb70 addon_stand=pending
+frontier-cheese-manual18-20261229-171331-9975b4ff 95aab7b7120d7d4b5bda022f2edcbf0231bedb70 addon_stand=rejected
   main a2ca65c3079c06516453ef3049b06c872c993ac131e3dd3df07da29772b428e4
   devtest 1869ca68232594a217b983c22411d0dd374cdfa7ec108f55249955c1604ac4ee
-  20261229-171400-bde3 manual from new no local result
+  20261229-171400-bde3 manual from new failed jars=verified 20261117-180033-6dff
+    rcon bd2d4aa4b1375f845b407769e944002af36cf418e0dc2576bae163f7638ceefb
+    FRONTIER CHEESEWORKER18 START manual
+    FRONTIER CHEESEWORKER18 ASSERTFAIL tick=6400 java.lang.AssertionError: timeout PLACE worker=(1611.9043653403446, 200.0, 1600.2125787160996) Routine schedule: WORK; food presence=UNCONFIGURED (availability only, no consumption); leisure=unconfigured
 
-frontier-gouda-menu18-20261229-171904-189b6564 e7af7dfa789802f1ed5dbbea81673d918e00b8cf addon_stand=pending
+frontier-gouda-menu18-20261229-171904-189b6564 e7af7dfa789802f1ed5dbbea81673d918e00b8cf addon_stand=accepted
   main 511c31d8b43f2b6e17221521457f6f6cea6dc2fd331ec59540e6712b8b3c9939
   devtest 2e8717f41523a84522bf12dee2cdf2de1dde3efa13e973e2ee0e23bb83500144
-  20261229-171911-e2e1 menu from new no local result
+  20261229-171911-e2e1 menu from new passed jars=verified 20261117-180033-6dff
+    rcon 8e4d07653995467d8a621bd0fe45350b5b93a7cbbd457e96ef7cae6808cd5ae6
+    FRONTIER GOUDAMENU18 PASS aged=4 vintage=4 stale=blocked pizza=assembled oven=selected dough=4 sauce=3 soup=excluded
 
-frontier-dairy-book18-20261229-172012-e1396dd1 7505fa0d0fbf39d2f8b34705b1f1401d0b5a314a addon_stand=pending
+frontier-dairy-book18-20261229-172012-e1396dd1 7505fa0d0fbf39d2f8b34705b1f1401d0b5a314a addon_stand=accepted
   main 511c31d8b43f2b6e17221521457f6f6cea6dc2fd331ec59540e6712b8b3c9939
   devtest 2e8717f41523a84522bf12dee2cdf2de1dde3efa13e973e2ee0e23bb83500144
-  20261229-172030-7266 book from new no local result
+  20261229-172030-7266 book from new passed jars=verified 20261117-180033-6dff
+    rcon c32f6ba1d84c4295fab5ccf52079e96842a6c549ce9650ce1b2c3afc896d518f
+    FRONTIER DAIRYBOOK18 START start
+    FRONTIER DAIRYBOOK18 PASS staff=3 signature=blocked replay=blocked dismissal=blocked bucket=returned milk=1000 uses=1 walk=46.53311694121292 ticks=1479
 
 frontier-pizza18-20261229-174223-352a0c07 a9c033c7bd828874139583c11e930004dd22f261 addon_stand=pending
   main c39004968b2d82e932f95419fa95a7a8ae1b1eb66673f43d8846b4536b3f56b6
