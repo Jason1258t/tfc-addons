@@ -12,6 +12,7 @@ import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
 import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
 import tfc.destroy.extras.fluids.IdentifiedFluids;
 import tfc.destroy.extras.fluids.ProcessGas;
+import tfc.destroy.extras.fluids.ProcessFraction;
 import tfc.destroy.extras.recipe.MetallurgyRecipe;
 
 /** Игровая модель разделения M13. Учитываем только одну порцию, даже если на входе полный бак. */
@@ -24,7 +25,8 @@ public final class EtchantRegeneration {
             || !ProcessGas.CHLORINE.matches(gas)) return List.of();
         int dose = ingredients.get(1).amount();
         var tag = feed.get(DestroyDataComponents.MIXTURE);
-        if (tag == null || tag.contains("Results") || gas.get(DestroyDataComponents.MIXTURE).contains("Results")
+        if (tag == null || ProcessFraction.read(feed) == null || ProcessFraction.read(gas) == null
+            || tag.contains("Results") || gas.get(DestroyDataComponents.MIXTURE).contains("Results")
             || feed.getAmount() < 250 || gas.getAmount() < dose) return List.of();
         var solution = LegacyMixture.readNBT(tag.copy(), false);
         var parts = solution.getContents(false);
@@ -37,7 +39,7 @@ public final class EtchantRegeneration {
             if (!Float.isFinite(c) || c <= 0 || solution.getState(part) != 0) return List.of();
         }
         var chlorine = IdentifiedFluids.asMixture(gas);
-        if (LegacyMixture.readNBT(chlorine.get(DestroyDataComponents.MIXTURE).copy(), false)
+        if (chlorine.isEmpty() || LegacyMixture.readNBT(chlorine.get(DestroyDataComponents.MIXTURE).copy(), false)
                 .getConcentrationOf(CHLORINE) != 1F
             || !ingredients.get(0).test(feed) || !ingredients.get(1).test(chlorine)) return List.of();
 

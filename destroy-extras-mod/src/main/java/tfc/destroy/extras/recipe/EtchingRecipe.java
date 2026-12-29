@@ -41,7 +41,8 @@ public final class EtchingRecipe extends BasinRecipe {
 
     /** Именованный раствор хранит исходную химию и совместим с существующими datapack-рецептами смеси. */
     public boolean acceptsFluid(net.neoforged.neoforge.fluids.FluidStack stack) {
-        return input().test(tfc.destroy.extras.fluids.IdentifiedFluids.asMixture(stack));
+        return tfc.destroy.extras.etching.EtchingChemistry.intact(stack)
+            && input().test(tfc.destroy.extras.fluids.IdentifiedFluids.asMixture(stack));
     }
 
     public ItemStack output() {

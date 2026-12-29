@@ -165,7 +165,7 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
         return new GeniusFluidTank(capacity, stack -> {}) {
             @Override
             public boolean isFluidValid(FluidStack stack) {
-                return validator.test(stack);
+                return EtchingChemistry.intact(stack) && EtchingChemistry.intact(getFluid()) && validator.test(stack);
             }
 
             @Override
@@ -284,7 +284,8 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
 
     /** Survival-граница M3: 25 мБ чистого HCl + 250 мБ воды атомарно дают 275 мБ кислоты. */
     private void absorbAcid() {
-        if (hydrochloricAcid.getFluidAmount() < 25 || water.getFluidAmount() < 250) return;
+        if (hydrochloricAcid.getFluidAmount() < 25 || water.getFluidAmount() < 250
+            || !EtchingChemistry.isPureAcidGas(hydrochloricAcid.getFluid()) || !EtchingChemistry.intact(water.getFluid())) return;
         FluidStack waterStack = water.getFluid().copyWithAmount(250);
         if (waterStack.getFluid() == Fluids.WATER) {
             waterStack = MixtureFluid.of(250, new LegacyMixture().addMolecule(DestroyMolecules.WATER,
