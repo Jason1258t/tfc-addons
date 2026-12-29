@@ -9,6 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -23,7 +24,7 @@ import tfc.stand.scene.Scene;
 
 import static frontier.devtest.TankBookScene.*;
 
-/** The fixture supplies a farmer and two bare beds. Only book actions may designate the field or inlet. */
+/** The fixture supplies a farmer and two crops on separate beds. Only book actions may designate the field or inlet. */
 @EventBusSubscriber(modid="frontier_devtest",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
 public final class FieldCareScene {
     private static BlockPos book,first,last,valve,farm;
@@ -57,6 +58,16 @@ public final class FieldCareScene {
         FreeFarmCounter.rate(c.player(),book,1000);
         farmer=SettlementService.approveFarm(town,home,farm);
         c.player().setGameMode(GameType.SURVIVAL);
+    }
+
+    private static void sow(Scene.Ctx c,BlockPos bed,String crop) {
+        var owner=c.player();
+        owner.setItemInHand(InteractionHand.MAIN_HAND,SupplyTest.item("tfc:seeds/"+crop));
+        owner.gameMode.useItemOn(owner,c.level(),owner.getMainHandItem(),InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(bed).add(0,.4375,0),Direction.UP,bed,false));
+        var state=c.level().getBlockState(bed.above());
+        if (!owner.getMainHandItem().isEmpty() || !BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString()
+                .equals("tfc:crop/"+crop)) throw new AssertionError("sowing "+crop);
     }
 
     private static void select(BlockPos point,int key) {
@@ -95,6 +106,9 @@ public final class FieldCareScene {
             }
             c.set(first.south(2),Blocks.WATER.defaultBlockState());
             c.set(valve,Frontier.IRRIGATION_VALVE.get().defaultBlockState());
+            c.player().teleportTo(c.level(),first.getX()+1.5,first.getY()+1,first.getZ()-1.5,0,45);
+            sow(c,first,"carrot");
+            sow(c,last,"cabbage");
             c.player().teleportTo(c.level(),book.getX()+.5,book.getY(),book.getZ()-4.5,0,10);
         });
         scene.ticks(12).server("Открыть книгу",c->c.level().getBlockState(book).useWithoutItem(c.level(),c.player(),
@@ -125,7 +139,7 @@ public final class FieldCareScene {
                 && page().getLong("First")==first.west().asLong() && page().getLong("Last")==last.asLong()
                 && page().getInt("Gaps")==2 && page().getInt("Outside")==0
                 && java.util.Arrays.equals(page().getLongArray("CareBeds"),new long[]{first.asLong(),last.asLong()})
-                && !page().contains("Previous") && !page().getString("Estimate").isBlank() && button("care_sign")!=null));
+                && !page().contains("Previous") && FieldT17.mixed(page().getString("Estimate")) && button("care_sign")!=null));
         scene.ticks(6).shot("estimate");
         scene.server("Смета не занимает землю",c->{
             var land=Territory.get(c.level());
@@ -154,6 +168,12 @@ public final class FieldCareScene {
         scene.ticks(6).shot("inlet");
         step(scene,"Назад к полю",()->press("field_return"),"INSPECT");
         scene.client("Исходные грядки",()->checkField(scene));
+        scene.server("Оба посева защищены",c->{
+            var status=Earthworks.status(c.player(),book,farmer,false);
+            scene.check("Земляные работы приостановлены",FieldT17.mixed(status)
+                    && c.level().getBlockState(first.below()).is(Blocks.GRAVEL)
+                    && c.level().getBlockState(last.below()).is(Blocks.GRAVEL));
+        });
         scene.start();
     }
 }

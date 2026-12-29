@@ -36,7 +36,7 @@ public final class FieldT17 {
     private static String outcome;
     private static int plantedAt;
     private static BlockPos cropBed,neighbour;
-    private static BlockEntity plant;
+    private static BlockEntity plant,otherPlant;
     private static BlockState underCrop,underNeighbour;
     private static CompoundTag supplies;
 
@@ -210,6 +210,11 @@ public final class FieldT17 {
         review=book.page(newPlot,true);
         require(review.getString("Estimate").contains("морковь") && review.getString("Estimate").contains("только полив"),
                 "no planted restriction "+review);
+        var single=LandBook.careApproval(newPlot.menu(),review);
+        otherPlant=sow(neighbour,"cabbage");
+        book.page(single,false);
+        review=book.page(newPlot,true);
+        require(mixed(review.getString("Estimate")),"mixed estimate "+review);
         book.page(LandBook.careApproval(newPlot.menu(),review),true);
         underCrop=level.getBlockState(cropBed.below());
         underNeighbour=level.getBlockState(neighbour.below());
@@ -274,14 +279,19 @@ public final class FieldT17 {
         supplies=stores;
     }
 
+    static boolean mixed(String status) {
+        return status.contains("морковь × 1") && status.contains("капуста × 1")
+                && status.contains("на всём участке только полив") && status.contains("Земляные работы приостановлены");
+    }
+
     private static void checkPlanted() {
         var status=Earthworks.status(owner,CORE,farmer,false);
-        require(status.contains("Посевы") && status.contains("морковь") && level.getBlockEntity(cropBed.above())==plant
-                && level.isEmptyBlock(neighbour.above()) && level.getBlockState(cropBed.below())==underCrop
+        require(mixed(status) && level.getBlockEntity(cropBed.above())==plant
+                && level.getBlockEntity(neighbour.above())==otherPlant && level.getBlockState(cropBed.below())==underCrop
                 && level.getBlockState(neighbour.below())==underNeighbour
                 && supplies.equals(chest(FARM).saveWithoutMetadata(level.registryAccess())),"planted site "+status);
         outcome="PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
-                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected";
+                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
