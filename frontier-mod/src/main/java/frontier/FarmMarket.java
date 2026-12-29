@@ -92,6 +92,16 @@ public final class FarmMarket {
                 level.dimension().location().toString(), owner, level.registryAccess(), FarmMarket::denomination);
     }
 
+    /** Nonempty lots only. Cash, revenue, tax and closeId are the same farm account in every row. */
+    public static java.util.List<View> views(ServerLevel level, UUID farmer) {
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("farm off server thread");
+        var store = store(level, farmer);
+        if (!store.exists()) return java.util.List.of();
+        var work = chest(level, store.work());
+        if (work == null) throw new IllegalStateException("unavailable farm chest");
+        return store.views(port(work));
+    }
+
     public static @Nullable View view(ServerLevel level, UUID farmer) {
         if (!level.getServer().isSameThread()) throw new IllegalStateException("farm off server thread");
         var store = store(level, farmer);
