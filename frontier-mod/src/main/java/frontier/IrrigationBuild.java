@@ -188,9 +188,8 @@ public final class IrrigationBuild extends SettlementData {
         var pos=BlockPos.of(c.town().vacancy(call.job()).work());
         var chest=source(c,pos);
         int pipes=count(chest,Frontier.PIPE_ITEM.get()),valves=count(chest,Frontier.VALVE_ITEM.get());
-        String summary="С 3-й ячейки доступно труб "+pipes+", вентилей "+valves+". Смена оплачена.";
-        require(pipes>=site.pipes() && valves>=site.valves(),"В сундук "+pos.toShortString()+" нужно труб "+site.pipes()
-                +", вентилей "+site.valves()+". "+summary);
+        String summary="С 3-й ячейки. Трубы "+site.pipes()+" из "+pipes+", вентиль "+site.valves()+" из "+valves+". Смена оплачена.";
+        require(pipes>=site.pipes() && valves>=site.valves(),"Не хватает деталей в сундуке "+pos.toShortString()+". "+summary);
         var data=chest.getPersistentData();
         var last=data.getCompound(STAMP);
         require(!data.contains(STAMP) || last.hasUUID("Order") && !last.getBoolean("Installing"),
