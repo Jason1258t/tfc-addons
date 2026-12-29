@@ -1,6 +1,11 @@
 allprojects {
     afterEvaluate {
         def target = layout.buildDirectory.dir('home18/book')
+        tasks.register('homeMoveLayout', JavaExec) {
+            dependsOn tasks.named('devtestClasses')
+            classpath = sourceSets.devtest.runtimeClasspath
+            mainClass = 'frontier.HomeMoveLayout'
+        }
         tasks.register('compileHomeBookChecks', JavaCompile) {
             dependsOn tasks.named('classes')
             source(project.file('reports/home18/HomeReloadFaults.java'))
