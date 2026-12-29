@@ -84,6 +84,7 @@ public final class MilkCart {
     }
     UUID order() {return order;}
     Plan plan() {return plan;}
+    boolean reserved() {return phase==Phase.RESERVED;}
     boolean loaded() {return phase==Phase.CARRYING || phase==Phase.PARKED;}
     boolean parked() {return phase==Phase.PARKED;}
     boolean held() {return phase==Phase.HELD;}
