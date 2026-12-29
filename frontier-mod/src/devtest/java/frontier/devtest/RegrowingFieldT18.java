@@ -21,6 +21,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -31,6 +32,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -55,7 +58,8 @@ public final class RegrowingFieldT18 {
     private static String mode,result,seed,produce;
     private static boolean tomato;
     private static NetworkBookF16 book;
-    private static BlockEntity stem;
+    private static BlockEntity stem,foreign;
+    private static CompoundTag foreignUnit;
     private static BlockPos fruit;
     private static UUID order,actor,plantId;
     private static int prepared,sowed,supported,picked,broken,advanced,delivered,total,carrying;
@@ -213,6 +217,36 @@ public final class RegrowingFieldT18 {
         return (float)tfc("common.blockentities.CropBlockEntity").getMethod("getGrowth").invoke(stem);
     }
 
+    private static CompoundTag pumpkin(BlockEntity be) throws Exception {
+        return fresh((ItemStack)tfc("common.blockentities.DecayingBlockEntity").getMethod("getStack").invoke(be));
+    }
+
+    // Only after the second native fruit has appeared. An ordinary placement beside it
+    // must not acquire the stem's identity or be broken on behalf of this farmer.
+    private static void placeOther() throws Exception {
+        var pos=SIDES.stream().filter(p->level.isEmptyBlock(p) && level.getEntities(null,new AABB(p)).isEmpty())
+                .findFirst().orElseThrow();
+        var hand=InteractionHand.MAIN_HAND;
+        require(owner.getItemInHand(hand).isEmpty(),"owner hand");
+        owner.setPos(Vec3.atBottomCenterOf(pos.offset(pos.subtract(PLANT))));
+        owner.setItemInHand(hand,item(produce));
+        var hit=new BlockHitResult(Vec3.atBottomCenterOf(pos),Direction.UP,pos.below(),false);
+        var placed=owner.gameMode.useItemOn(owner,level,owner.getItemInHand(hand),hand,hit);
+        near(FARM);
+        foreign=level.getBlockEntity(pos);
+        require(placed.consumesAction() && owner.getItemInHand(hand).isEmpty() && foreign!=null
+                && level.getBlockState(pos).is(block(produce)),"owner placement "+placed+" "+pos);
+        foreignUnit=pumpkin(foreign);
+        System.out.println(PREFIX+"ordinary owner fruit="+pos+" farmer fruit="+fruit);
+    }
+
+    private static void untouched() throws Exception {
+        var pos=foreign.getBlockPos();
+        require(!foreign.isRemoved() && level.getBlockEntity(pos)==foreign && level.getBlockState(pos).is(block(produce))
+                && !foreign.components().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains("FrontierPumpkinFruit")
+                && foreignUnit.equals(pumpkin(foreign)),"owner fruit changed "+pos);
+    }
+
     private static void mature() throws Exception {
         var state=level.getBlockState(PLANT);
         var type=tfc("common.blocks.crop.CropBlock");
@@ -237,7 +271,8 @@ public final class RegrowingFieldT18 {
             var tag=marker(be,"FrontierPumpkinFruit");
             require(plantId.equals(tag.getUUID("Plant")) && order.equals(tag.getUUID("Order"))
                     && tag.getLong("Stem")==PLANT.asLong() && tag.getLong("Fruit")==fruit.asLong(),"fruit marker "+tag);
-            produced.add(fresh((ItemStack)tfc("common.blockentities.DecayingBlockEntity").getMethod("getStack").invoke(be)));
+            produced.add(pumpkin(be));
+            if (delivered==1) placeOther();
             dropped=null;
         }
         System.out.println(PREFIX+mode+" maturityFixture="+(++advanced)+" sameBE=true postGrowthTick=true fruit="+fruit
@@ -287,11 +322,13 @@ public final class RegrowingFieldT18 {
         require(chest(FARM).getItem(0).isEmpty() && chest(FARM).countItem(item(produce).getItem())==total,
                 "unexpected sale or stock "+plan);
         if (j.phase().equals("GROW") && advanced==delivered) mature();
+        if (foreign!=null) untouched();
         if (plan.done()) {
             require(delivered==2 && advanced==2 && Territory.get(level).at(SOIL).operator().equals(farmer)
-                    && SIDES.stream().allMatch(p->level.isEmptyBlock(p) && Territory.get(level).at(p)==null),"completion "+plan);
+                    && tomato==(foreign==null) && SIDES.stream().allMatch(p->Territory.get(level).at(p)==null
+                    && (level.isEmptyBlock(p) || foreign!=null && p.equals(foreign.getBlockPos()))),"completion "+plan);
             result="PASS "+mode+" cycles=2 seed=1 sameBE=true market=0 support="+supported+" picked="+picked
-                    +" broken="+broken+" food="+total;
+                    +" broken="+broken+" food="+total+(tomato?"":" foreign=kept");
         }
     }
 
