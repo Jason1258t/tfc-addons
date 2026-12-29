@@ -267,7 +267,12 @@ public final class HomeBook {
                         && box.getPersistentData().contains(HomeRepair.KEY)) {
                     var repair=HomeRepair.review(c,order);
                     require(selected==null,"Вернитесь к текущему строителю для восстановления сундука");
-                    HomeDelivery.remaining(order,plan,box,repair.phase(),bill);
+                    var shipment=HomeDelivery.shipment(order,CourierJob.book(level));
+                    // A missing receiver cannot accept the disputed load or an outstanding reservation.
+                    boolean loss=repair.loss() || shipment!=null && shipment.homeLoss();
+                    var phase=repair.phase()==CourierJob.Phase.RESERVED?CourierJob.Phase.CANCELLED:repair.phase();
+                    HomeDelivery.remaining(order,plan,box,phase,bill,HomeAssignment.needsReceiver(c.town(),
+                            SettlementPayroll.get(level),order,SettlementService.day(level)),loss);
                     if (repair.shipment()!=null) {
                         out.putUUID("ShipmentId",repair.shipment());
                         out.putString("ShipmentPhase",repair.phase().name());

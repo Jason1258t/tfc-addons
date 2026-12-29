@@ -149,6 +149,21 @@ record HomeSupply(List<Trip> trips) {
         return new HomeSupply(result);
     }
 
+    // A later slot can cover only a whole batch. Never skip an oversized batch of this material.
+    int uncovered(int start,String item,int need) {
+        for (int i=start;i<trips.size() && need>0;i++) {
+            var next=trips.get(i);
+            if (!next.item.equals(item)) continue;
+            if (next.count>need) break;
+            need-=next.count;
+        }
+        return need;
+    }
+
+    int uncoveredAfter(int index,int need) {
+        return uncovered(index+1,trips.get(index).item,need);
+    }
+
     /** The deterministic shipment id survives restarts even before the builder sees the signed receipt. */
     boolean arrived(Context c,Call call,ChestBlockEntity chest,int index,Map<String,Integer> missing) {
         var id=order(call.id(),index);
@@ -177,7 +192,8 @@ record HomeSupply(List<Trip> trips) {
                 && core.equals(o.b.core()) && o.b.town().equals(c.town().id()),INVALID);
         if (o.phase()==CourierJob.Phase.CANCELLED) {
             int need=missing.getOrDefault(t.item,0);
-            require(need==0,"Доставка отменена. Донесите "+need+" шт. "+t.item);
+            if (o.homeLoss()) need=uncoveredAfter(index,need);
+            require(need==0,(o.homeLoss()?"Груз списан":"Доставка отменена")+". Донесите "+need+" шт. "+t.item);
             return true;
         }
         if (o.phase()!=CourierJob.Phase.DONE) {

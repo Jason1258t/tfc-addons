@@ -63,8 +63,11 @@ public final class HomeResidence {
     static void recruitment(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Vacancy job,
                             @Nullable ServerPlayer actor) {
         var head=BlockPos.of(job.bed());
-        require(!sleeping(level,head),"На койке сейчас спят");
-        if (booking(level,head)==null) return;
+        if (booking(level,head)==null) {
+            // Outside commissioned housing preserve the existing builder check and other roles' rules.
+            if ("builder".equals(job.role())) require(!sleeping(level,head),"На койке сейчас спят");
+            return;
+        }
         if (actor==null) actor=level.getServer().getPlayerList().getPlayer(town.owner());
         require(actor!=null && actor.serverLevel()==level,"Владелец должен подтвердить доступ к дому");
         var c=WarehousePlan.access(actor,BlockPos.of(town.core()));

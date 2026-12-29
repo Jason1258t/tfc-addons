@@ -515,7 +515,8 @@ final class HomeDiskChecks {
     private Reading verify(String mode) throws Exception {return verify(mode,null);}
 
     Reading verify(String mode,HomeReloadFaults fault) throws Exception {
-        boolean panes=mode.equals("glass"),restore=mode.equals("restore"),pause=mode.equals("pause") || restore;
+        boolean admit=mode.equals("admit");
+        boolean panes=mode.equals("glass") || admit,restore=mode.equals("restore"),pause=mode.equals("pause") || restore;
         var data=world.resolve("data");
         var raw=HomeBookChecks.read(data,"territory");
         String dim=raw.getString("Dimension");
@@ -610,10 +611,10 @@ final class HomeDiskChecks {
         check(control && tool==(!pause || restore) && actual.equals(left),"stock "+actual+" expected "+left);
         int till=coins(TILL);
         var pay=journal.book.account(order.worker());
-        check(pay.paidTotal()==64 && pay.owed()==0 && till==(panes?0:pause?128:64)
+        check(pay.paidTotal()==64 && pay.owed()==0 && till==(admit?128:panes?0:pause?128:64)
                 && town.municipal(order.worker(),order.call.job()),"wage or cash");
         var artisan=town.residences().stream().filter(r->r.work()==BASE.offset(11,0,0).asLong()).findFirst().orElse(null);
-        check((artisan==null)==panes,"artisan");
+        check((artisan==null)==(panes && !admit),"artisan");
         var npcs=entities();
         assignedBed(npcs,town,order.worker(),BASE.offset(8,0,2));
         var core=blockEntity(CORE,"frontier:factoria_core");
@@ -623,6 +624,15 @@ final class HomeDiskChecks {
         check(proof!=null && proof.equals(journal.evidence(town).save().getCompound("Proof"))
                 && proof.getLong("Treasury")==TILL.asLong()
                 && journal.book.compatible(CORE.asLong(),SettlementPayroll.readSnapshot(proof)),"cash journal");
+        if (admit) {
+            assignedBed(npcs,town,artisan.npc(),plan.head());
+            var fresh=journal.book.account(artisan.npc());
+            check(town.residents().size()==2 && town.vacancies().size()==2
+                    && town.municipal(artisan.npc(),town.resident(artisan.npc()).vacancy())
+                    && fresh.status()==SettlementPayroll.Status.OPEN && fresh.paidTotal()==0 && fresh.owed()==0,
+                    "new artisan contract or duplicate admission");
+            System.out.println("PASS admitted artisan "+artisan.npc()+" on glazed world");
+        }
         if (!panes) {
             var old=BASE.offset(8,0,4);
             check(artisan.bed()==(pause?old:plan.head()).asLong(),"resident bed");
@@ -645,6 +655,12 @@ final class HomeDiskChecks {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length==3 && args[0].equals("admit")) {
+            var before=new HomeDiskChecks(Path.of(args[1])).verify("glass");
+            var after=new HomeDiskChecks(Path.of(args[2])).verify("admit");
+            check(before.equals(after),"changed town, parcel, builder or builder contract");
+            return;
+        }
         if (args.length==3 && args[0].equals("restore")) {
             var before=new HomeDiskChecks(Path.of(args[1])).verify("pause");
             var after=new HomeDiskChecks(Path.of(args[2])).verify("restore");

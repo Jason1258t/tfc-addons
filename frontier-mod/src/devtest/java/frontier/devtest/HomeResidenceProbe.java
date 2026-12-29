@@ -67,6 +67,26 @@ public final class HomeResidenceProbe {
         }
     }
 
+    static void closedRoom(SettlementService.Context c,HomePlan plan,Runnable action) {
+        var l=c.level();
+        var lower=l.getBlockState(plan.door());
+        var upper=l.getBlockState(plan.door().above());
+        check(lower.getValue(DoorBlock.OPEN) && upper.getValue(DoorBlock.OPEN),"door already shut");
+        var snapshot=image(c);
+        try {
+            l.setBlock(plan.door(),lower.setValue(DoorBlock.OPEN,false),Block.UPDATE_CLIENTS);
+            l.setBlock(plan.door().above(),upper.setValue(DoorBlock.OPEN,false),Block.UPDATE_CLIENTS);
+            action.run();
+            throw new AssertionError("HOME18 admitted to a closed room");
+        } catch (IllegalArgumentException|IllegalStateException ex) {
+            check(ex.getMessage()!=null && ex.getMessage().startsWith("Откройте дверь"),"wrong denial "+ex);
+        } finally {
+            l.setBlock(plan.door(),lower,Block.UPDATE_CLIENTS);
+            l.setBlock(plan.door().above(),upper,Block.UPDATE_CLIENTS);
+        }
+        check(image(c).equals(snapshot) && plan.complete(l),"changed on closed room refusal");
+    }
+
     /** In one server action, immediately before the successful move from the book. */
     public static void refusals(ServerPlayer actor,BlockPos core,UUID booking,UUID npc) {
         var c=SettlementService.context(actor,core,true);

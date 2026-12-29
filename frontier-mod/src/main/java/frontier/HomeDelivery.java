@@ -4,7 +4,6 @@ import frontier.CourierJob.Phase;
 import frontier.HomeBuild.Order;
 import frontier.SettlementService.Context;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -37,11 +36,13 @@ final class HomeDelivery {
             out.putString("Status",route+" · "+trip.count()+" шт. · склад "+trip.from().toShortString()
                     +(shipment.reason.isBlank()?"":" · "+shipment.reason));
         }
-        boolean needsReceiver=shipment==null && order.waiting() && HomeAssignment.needsReceiver(c.town(),
+        boolean writtenOff=shipment!=null && shipment.homeLoss();
+        boolean laterTrips=order.shipped+1<order.supply.trips().size();
+        boolean needsReceiver=(shipment==null || writtenOff && laterTrips) && HomeAssignment.needsReceiver(c.town(),
                 SettlementPayroll.get(c.level()),order,SettlementService.day(c.level()));
-        if (needsReceiver) out.putString("Status","Наймите и оплатите строителя на прежней вакансии"
+        if (needsReceiver) out.putString("Status",(writtenOff?"Груз списан без возврата. ":"")+"Наймите и оплатите строителя на прежней вакансии"
                 +" или внесите остаток вручную, затем смените строителя");
-        remaining(order,plan,chest,phase,bill,needsReceiver);
+        remaining(order,plan,chest,phase,bill,needsReceiver,writtenOff);
         try {
             var hammer=HomeBuild.hammer(chest);
             out.putInt("Durability",hammer.getMaxDamage()-hammer.getDamageValue());
@@ -91,36 +92,37 @@ final class HomeDelivery {
 
     // Transit means still covered by the signed trips, including batches awaiting their turn.
     static void remaining(Order r,HomePlan plan,ChestBlockEntity chest,Phase phase,ListTag bill) {
-        remaining(r,plan,chest,phase,bill,false);
+        remaining(r,plan,chest,phase,bill,false,false);
     }
 
-    static void remaining(Order r,HomePlan plan,ChestBlockEntity chest,Phase phase,ListTag bill,boolean needsReceiver) {
-        Map<String,Integer> need=new HashMap<>(),pending=new HashMap<>();
+    static void remaining(Order r,HomePlan plan,ChestBlockEntity chest,Phase phase,ListTag bill,
+                          boolean needsReceiver,boolean writtenOff) {
+        Map<String,Integer> need=new HashMap<>();
         var drawing=plan.drawing();
         for (int i=r.done;i<drawing.size();i++) need.merge(drawing.get(i).item(),1,Integer::sum);
         var shortage=new HashMap<>(need);
         HomeBuild.deductStock(chest,shortage);
-        var blocked=new HashSet<String>();
-        if (r.waiting() && (phase==Phase.CANCELLED || phase==Phase.RETURNING || phase==Phase.HELD))
-            blocked.add(r.supply.trips().get(r.shipped).item());
-        for (int i=r.shipped;!needsReceiver && i<r.supply.trips().size();i++) {
-            var t=r.supply.trips().get(i);
-            if (blocked.contains(t.item()) || i==r.shipped && phase==Phase.DONE) continue;
-            // arrived() cannot skip an oversized batch until this item's entire shortage is filled.
-            int uncovered=shortage.getOrDefault(t.item(),0)-pending.getOrDefault(t.item(),0);
-            if (uncovered>=t.count() || i==r.shipped && phase!=null)
-                pending.merge(t.item(),t.count(),Integer::sum);
-            else blocked.add(t.item());
-        }
         for (var entry:bill) {
             var row=(CompoundTag)entry;
             var item=row.getString("Item");
             int remaining=need.getOrDefault(item,0),missing=shortage.getOrDefault(item,0);
-            int transit=Math.min(missing,pending.getOrDefault(item,0));
+            int manual=missing;
+            if (r.waiting() && !needsReceiver) {
+                var current=r.supply.trips().get(r.shipped);
+                if (phase==null || !current.item().equals(item)) {
+                    manual=r.supply.uncovered(r.shipped,item,missing);
+                } else if (writtenOff || phase==Phase.DONE) {
+                    // A completed delivery is in stock. A written-off delivery contributes nothing.
+                    manual=r.supply.uncoveredAfter(r.shipped,missing);
+                } else if (phase==Phase.RESERVED || phase==Phase.CARRYING) {
+                    // An already dispatched batch may exceed today's shortage after a manual deposit.
+                    manual=r.supply.uncovered(r.shipped+1,item,Math.max(0,missing-current.count()));
+                }
+            }
             row.putInt("Remaining",remaining);
             row.putInt("Stock",remaining-missing);
-            row.putInt("Transit",transit);
-            row.putInt("Missing",missing-transit);
+            row.putInt("Transit",missing-manual);
+            row.putInt("Missing",manual);
         }
     }
 }
