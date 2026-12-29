@@ -5,7 +5,9 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -41,6 +43,17 @@ public class Frontier {
     public static final DeferredBlock<MarketStallBlock> MARKET_STALL = BLOCKS.register("market_stall",
             () -> new MarketStallBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(1.5f, 2.0f)
                     .noOcclusion().sound(SoundType.WOOD)));
+
+    public static final DeferredBlock<MilkVatBlock> MILK_VAT = BLOCKS.register("milk_vat",
+            () -> new MilkVatBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4f,1200f).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK)));
+    public static final DeferredBlock<Block> MILK_VAT_SECTION = BLOCKS.register("milk_vat_section",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3f,6f).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK)));
+    public static final DeferredItem<BlockItem> MILK_VAT_ITEM = ITEMS.registerSimpleBlockItem(MILK_VAT);
+    public static final DeferredItem<BlockItem> MILK_VAT_SECTION_ITEM = ITEMS.registerSimpleBlockItem(MILK_VAT_SECTION);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MilkVat>> MILK_VAT_BE =
+            BLOCK_ENTITIES.register("milk_vat", () -> BlockEntityType.Builder.of(MilkVat::new,MILK_VAT.get()).build(null));
 
     public static final DeferredBlock<IrrigationPipeBlock> IRRIGATION_PIPE = BLOCKS.register("irrigation_pipe",
             () -> new IrrigationPipeBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD)
@@ -80,6 +93,8 @@ public class Frontier {
                 event.accept(STALL_ITEM);
                 event.accept(VALVE_ITEM);
                 event.accept(PIPE_ITEM);
+                event.accept(MILK_VAT_ITEM);
+                event.accept(MILK_VAT_SECTION_ITEM);
             } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
                 event.accept(MARKET_PLANNER);
             }
