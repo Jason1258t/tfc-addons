@@ -93,6 +93,25 @@ final class FarmStore {
         return book.view();
     }
 
+    // After leaving the stall the carrier may finish its return without the seller or chest being loaded.
+    // The disk journal and the wallet must agree on both the reservation and its exact disposition.
+    Receipt checkKitchen(UUID town, BlockPos pos, UUID actor, Port wallet, Request reservation, Request disposition) {
+        if (!exists || !work().equals(pos) || !town.equals(root.getUUID("Town")))
+            throw new IllegalStateException("Сверьте прилавок фермера");
+        wallet.check(marker,book.lastPlayer.get(actor));
+        var receipt=book.replay(reservation,actor);
+        if (receipt==null) throw new IllegalStateException("Нет квитанции брони");
+        for (var entry:book.journal.values()) {
+            var q=entry.request();
+            if ((q.action()==Action.BUY || q.action()==Action.CANCEL) && reservation.id().equals(q.link())) {
+                if (!q.equals(disposition)) throw new IllegalStateException("Иной расчёт по брони");
+                return book.replay(q,actor);
+            }
+        }
+        if (disposition!=null) throw new IllegalStateException("Нет квитанции расчёта");
+        return receipt;
+    }
+
     private static int slots(Request q) { return q.playerAction() ? 36 : 27; }
 
     private CompoundTag event(Request q, UUID actor, long period, int rate, FarmAccess.Terms terms,
