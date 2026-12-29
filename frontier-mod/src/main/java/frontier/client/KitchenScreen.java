@@ -76,6 +76,9 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
     private void button(int left,int top,int width,Component caption,Runnable task) {
         addRenderableWidget(Button.builder(caption,b->task.run()).bounds(x+left,y+top,width,17).build());
     }
+    private void orders() {
+        minecraft.setScreen(new KitchenOrderScreen(this,BlockPos.of(page.getLong("Store")),BlockPos.of(page.getLong("Pot"))));
+    }
     private void buttons() {
         clearWidgets();
         button(7,6,48,tr("back"),this::onClose);
@@ -86,14 +89,17 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
             button(8,32,24,Component.literal("←"),()->{index--;request(Action.KITCHENS);});
             button(272,32,24,Component.literal("→"),()->{index++;request(Action.KITCHENS);});
         }
-        if (page.hasUUID("Seal")) {
+        if (page.getBoolean("Purchasing") && !page.hasUUID("Visit")) {
+            button(12,97,280,tr("farm_orders"),this::orders);
+        } else if (page.hasUUID("Seal")) {
             if (confirm) {
                 button(12,97,96,tr("kitchen_keep"),()->{confirm=false;buttons();});
                 button(114,97,178,tr("kitchen_confirm"),()->request(Action.REMOVE_COUNTER));
             } else button(12,97,280,tr("kitchen_retire"),()->{confirm=true;buttons();});
         } else if (page.hasUUID("Visit")) {
-            button(12,97,138,tr("kitchen_visit"),()->request(Action.PANTRY_VISIT));
-            button(154,97,138,tr("kitchen_mark_short"),()->request(Action.MARK_COUNTER));
+            button(12,97,100,tr("farm_visit"),()->request(Action.PANTRY_VISIT));
+            button(115,97,79,tr("farm_orders"),this::orders);
+            button(197,97,95,tr("kitchen_mark_short"),()->request(Action.MARK_COUNTER));
         } else if (page.getInt("Cooks")>0)
             button(12,97,280,tr("kitchen_mark"),()->request(Action.MARK_COUNTER));
         if (first>0) button(242,119,24,Component.literal("←"),()->{first-=PER_PAGE;buttons();});

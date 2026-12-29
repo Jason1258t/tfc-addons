@@ -120,6 +120,7 @@ final class KitchenBook {
             var point=DiningRoom.registered(level,q.first());
             require(offer!=null && offer.matches(point,q,now) && point.owner().equals(owner.getUUID())
                     && point.town().equals(town.id()) && missing(c,point),"Прилавок изменился. Обновите список");
+            require(!KitchenPurchase.locked(level,point.cook()),"Сначала завершите закупку кухни");
             DiningRoom.get(level).stop(town.id(),owner.getUUID(),point.cook(),point.store(),q.revision());
             revision=DiningRoom.revision(level);
             out.putBoolean("Retired",true);
@@ -170,6 +171,7 @@ final class KitchenBook {
         out.putInt("Index",n);
         out.putLong("Store",store.asLong());
         out.putLong("Pot",point.pot().asLong());
+        if (KitchenPurchase.locked(level,point.cook())) out.putBoolean("Purchasing",true);
         boolean open=false;
         if (level.getChunkSource().getChunkNow(store.getX()>>4,store.getZ()>>4)==null) {
             out.putString("Reason","Подойдите к прилавку, чтобы загрузить участок");

@@ -21,6 +21,8 @@ final class LandLedger {
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
+            boolean purchase=q.action()==Action.FARM_LIST || q.action()==Action.FARM_QUOTE
+                    || q.action()==Action.FARM_BUY || q.action()==Action.FARM_CANCEL;
             boolean build=q.action()==Action.BUILD_QUOTE || q.action()==Action.BUILD_ASSIGN || q.action()==Action.BUILD_RETURN;
             boolean drill=q.action()==Action.DRILL_QUOTE || q.action()==Action.DRILL_ASSIGN;
             boolean planting=q.action()==Action.PLANT_QUOTE || q.action()==Action.PLANT_ASSIGN;
@@ -29,19 +31,22 @@ final class LandLedger {
             boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
             boolean network=irrigation || q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
+                if (q.action()!=Action.FARM_BUY) menu.purchaseOffer=null;
+                if (purchase) menu.kitchenOffer=null;
                 if (q.action()!=Action.BUILD_ASSIGN) menu.buildOffer=null;
                 if (q.action()!=Action.DRILL_ASSIGN) menu.drillOffer=null;
                 if (q.action()!=Action.PLANT_ASSIGN) menu.plantingOffer=null;
                 if (q.action()!=Action.CARE_ASSIGN) menu.careOffer=null;
                 if (!keeper) menu.keeperOffer=null;
                 if (!network) menu.networkOffer=null;
-                if (keeper || network || care || planting || drill || build) {
+                if (purchase || keeper || network || care || planting || drill || build) {
                     menu.deliveryOffer=null;
                     menu.supplyOffer=null;
                 }
             }
-            if (keeper || network || care || planting || drill || build) {
-                if (build) IrrigationBook.page(c,q,out);
+            if (purchase || keeper || network || care || planting || drill || build) {
+                if (purchase) KitchenOrderBook.page(c,q,out);
+                else if (build) IrrigationBook.page(c,q,out);
                 else if (drill) FieldDrillBook.page(c,q,out);
                 else if (planting) FieldPlantingBook.page(c,q,out);
                 else if (care) FieldCareBook.page(c,q,out);
@@ -181,6 +186,7 @@ final class LandLedger {
                 menu.plantingOffer=null;
                 menu.drillOffer=null;
                 menu.buildOffer=null;
+                menu.purchaseOffer=null;
             }
             out.remove("GalleryToken");out.remove("Gallery");out.putBoolean("Success",false);
             var reason=String.valueOf(ex.getMessage());
@@ -222,7 +228,7 @@ final class LandLedger {
             case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
                     KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
                     SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN,CARE_STOP,PLANT_QUOTE,PLANT_ASSIGN,
-                    DRILL_QUOTE,DRILL_ASSIGN,BUILD_QUOTE,BUILD_ASSIGN,BUILD_RETURN ->
+                    DRILL_QUOTE,DRILL_ASSIGN,BUILD_QUOTE,BUILD_ASSIGN,BUILD_RETURN,FARM_LIST,FARM_QUOTE,FARM_BUY,FARM_CANCEL ->
                     throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);

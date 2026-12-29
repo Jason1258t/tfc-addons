@@ -355,6 +355,7 @@ public final class SettlementService {
         if (LandDevelopment.pending(c.level,npc)) throw new IllegalStateException("Землемер ещё выполняет заказ");
         if (WarehouseVisit.pending(c.level,npc)) throw new IllegalStateException("Строитель ещё принимает склад");
         if (c.town.vacancy(r.vacancy()).role().equals("cook")) {
+            if (KitchenPurchase.locked(c.level,npc)) throw new IllegalStateException("Сначала завершите закупку кухни.");
             if (KitchenJob.pending(c.level,npc)) throw new IllegalStateException("Сначала завершите заказ на кухне.");
             MealClaims.requireCookDismissal(c.level,c.town,npc);
         }

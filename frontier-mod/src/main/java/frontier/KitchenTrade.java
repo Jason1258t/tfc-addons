@@ -46,6 +46,7 @@ final class KitchenTrade {
             return t;
         }
         static Quote read(CompoundTag t) {
+            require(t.hasUUID("Farmer") && t.hasUUID("Lot"),INVALID);
             var q=new Quote(t.getUUID("Farmer"),BlockPos.of(t.getLong("Work")),t.getUUID("Lot"),
                     t.getString("Item"),t.getLong("Date"),t.getInt("Count"),t.getLong("Unit"));
             require(q.save().equals(t),INVALID);
@@ -132,7 +133,7 @@ final class KitchenTrade {
         UUID actor() { return id("wallet"); }
         FarmStore.Port port() { return new FarmStore.Port(bag,data,bag::setChanged); }
 
-        private Request request(Action a) {
+        Request request(Action a) {
             return switch (a) {
                 case RESERVE -> new Request(order,q.farmer(),a,q.lot(),q.count(),q.unitSpur(),-1);
                 case CANCEL -> new Request(id("cancel"),q.farmer(),a,order,0,0,-1);
@@ -176,7 +177,7 @@ final class KitchenTrade {
             if (held || phase==Phase.NEW) throw new IllegalStateException(INVALID);
             var outcome=bought()?request(Action.BUY):cancelled()?request(Action.CANCEL):null;
             return FarmMarket.kitchenJournal(level,q.farmer()).checkKitchen(point.town(),q.work(),actor(),
-                    port(),request(Action.RESERVE),outcome);
+                    port(),request(Action.RESERVE),outcome,phase==Phase.BOUGHT);
         }
 
         void check(ServerLevel level) {
@@ -303,7 +304,10 @@ final class KitchenTrade {
     }
 
     static Wallet read(CompoundTag t,HolderLookup.Provider lookup) {
-        var w=create(t.getUUID("Order"),DiningRoom.Counter.read(t.getCompound("Point")),Quote.read(t.getCompound("Quote")));
+        var point=t.getCompound("Point");
+        require(t.hasUUID("Order") && point.hasUUID("Town") && point.hasUUID("Owner") && point.hasUUID("Cook")
+                && point.hasUUID("Vacancy") && point.hasUUID("Seal"),INVALID);
+        var w=create(t.getUUID("Order"),DiningRoom.Counter.read(point),Quote.read(t.getCompound("Quote")));
         w.phase=Phase.valueOf(t.getString("Phase"));
         w.held=t.getBoolean("Held");
         w.data.merge(t.getCompound("Wallet").copy());
@@ -312,7 +316,7 @@ final class KitchenTrade {
             var row=(CompoundTag)entry;
             int slot=row.getInt("Slot");
             var image=row.getCompound("Stack");
-            var stack=ItemStack.parse(lookup,image.copy()).orElseThrow();
+            var stack=ItemStack.parse(lookup,image.copy()).orElseThrow(()->new IllegalArgumentException(INVALID));
             require(slot>=0 && slot<SIZE && w.bag.getItem(slot).isEmpty() && stack.getCount()<=stack.getMaxStackSize()
                     && CourierFood.validImage(image,stack,lookup),INVALID);
             row.put("Stack",stack.save(lookup));

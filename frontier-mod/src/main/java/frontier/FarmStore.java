@@ -95,18 +95,30 @@ final class FarmStore {
 
     // After leaving the stall the carrier may finish its return without the seller or chest being loaded.
     // The disk journal and the wallet must agree on both the reservation and its exact disposition.
-    Receipt checkKitchen(UUID town, BlockPos pos, UUID actor, Port wallet, Request reservation, Request disposition) {
+    Receipt checkKitchen(UUID town, BlockPos pos, UUID actor, Port wallet, Request reservation, Request disposition,
+                         boolean carrying) {
         if (!exists || !work().equals(pos) || !town.equals(root.getUUID("Town")))
             throw new IllegalStateException("Сверьте прилавок фермера");
         wallet.check(marker,book.lastPlayer.get(actor));
         var receipt=book.replay(reservation,actor);
         if (receipt==null) throw new IllegalStateException("Нет квитанции брони");
-        for (var entry:book.journal.values()) {
-            var q=entry.request();
-            if ((q.action()==Action.BUY || q.action()==Action.CANCEL) && reservation.id().equals(q.link())) {
-                if (!q.equals(disposition)) throw new IllegalStateException("Иной расчёт по брони");
-                return book.replay(q,actor);
+        for (var item:history) {
+            var row=(CompoundTag)item;
+            if (!row.hasUUID("Link") || !reservation.id().equals(row.getUUID("Link"))) continue;
+            var q=book.journal.get(row.getUUID("Id")).request();
+            if (q.action()!=Action.BUY && q.action()!=Action.CANCEL) continue;
+            if (!q.equals(disposition)) throw new IllegalStateException("Иной расчёт по брони");
+            if (carrying) {
+                // All spur leave the purse. BUY fills its first slot with the whole lot.
+                var cargo=wallet.container().getItem(0);
+                var current=cargo.saveOptional(lookup);
+                var expected=SettlementData.rows(row,"Delta",36).getCompound(0).getCompound("After");
+                if (q.action()!=Action.BUY || expected.isEmpty() || !(expected.equals(current)
+                        || CourierFood.sameAfterDecay(expected,current)
+                        && CourierFood.inspect(cargo,CourierFood.date(expected))==CourierFood.State.SPOILED))
+                    throw new IllegalStateException("Груз не совпал с накладной фермера");
             }
+            return book.replay(q,actor);
         }
         if (disposition!=null) throw new IllegalStateException("Нет квитанции расчёта");
         return receipt;
