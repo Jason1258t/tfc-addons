@@ -182,3 +182,4 @@ tr,figure,.widget{break-inside:avoid}h1,h2,h3{break-after:avoid}
 #layouts .tap{background:#123d5c;color:white}
 #layouts .pipe{background:#84d0cf;color:#11463e}
 #layouts output{display:block;color:var(--teal);font-weight:600;margin-top:10px}
+@media print{#layouts select{display:block!important}#layouts button{display:none!important}#layouts{break-inside:avoid}}
