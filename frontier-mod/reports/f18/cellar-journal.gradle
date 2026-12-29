@@ -23,3 +23,20 @@ allprojects {
         }
     }
 }
+
+allprojects {
+    afterEvaluate {
+        tasks.register('compileCellarPassage', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/CellarPassageChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=layout.buildDirectory.dir('f18/cellar-door')
+        }
+        tasks.register('cellarPassage', JavaExec) {
+            dependsOn tasks.named('compileCellarPassage')
+            maxHeapSize='384m'
+            classpath=files(layout.buildDirectory.dir('f18/cellar-door'),sourceSets.main.runtimeClasspath)
+            mainClass='frontier.CellarPassageChecks'
+        }
+    }
+}
