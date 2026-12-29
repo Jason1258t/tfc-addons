@@ -188,7 +188,7 @@ public final class FieldWork {
             var task = j.phase;
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
             hold(j);
-            if (!FieldCrop.deposit(chest, level.registryAccess(), j.cargo, p.market() && j.crop.marketable, j.crop::seed, j.crop::food)) {
+            if (!j.crop.deposit(level,chest,j.cargo,p.market() && (task==Phase.RETURN || !j.plan.surplus),j.plan.surplus)) {
                 j.phase = task;
                 j.status = "NO_SPACE";
                 return;
