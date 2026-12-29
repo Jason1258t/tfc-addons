@@ -24,14 +24,20 @@ def inspect(job):
     water = tank["TankContent"]["Fluid"]
     if str(water["id"]) != "minecraft:water":
         raise ValueError("unexpected tank fluid")
+    order = valve.get("IrrigationOrder", {})
     print(job, "calendar", int(clock["calendarTime"]), "month", int(clock["daysInMonth"]),
           "tank", int(water["amount"]), "cost", int(valve.get("LastCost", 0)),
-          "ordered", "IrrigationOrder" in valve)
+          "ordered", bool(order), "prewater left", bool(order.get("BeforeSowing", 0)),
+          "seed", str(order.get("Crop", "-")), "pipes", int(order.get("Pipes", 0)))
+    total = 0
     for (x, y, z), be in sorted(blocks.items()):
         if y != 199 or z != 1604 or be["id"] != "tfc:farmland":
             continue
         history = be.get("FrontierWater", {}).get("Starts", [])
+        total += len(history) * 25
         print("  bed", x, "above", state(chunk, x, y+1, z)["Name"], "starts", list(map(int, history)))
+    # Short scenarios only. The history is capped, and a destroyed bed takes its record with it.
+    print("  recorded mB on row", total, "drawn from initial 1000", 1000-int(water["amount"]))
 
 
 for name in sys.argv[1:]:
