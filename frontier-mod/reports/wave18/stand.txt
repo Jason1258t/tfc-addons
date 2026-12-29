@@ -700,46 +700,74 @@ frontier-dead18-20261229-160757-d3b881fd 241aa78347ed3a30f8e254dbfec16349defbf8b
     FRONTIER REGROW18 START dead
     FRONTIER REGROW18 PASS dead crop=tomato finish=DEAD deliveries=0 ticks=439
 
-frontier-tomato18-20261229-160805-2e146aac 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+frontier-tomato18-20261229-160805-2e146aac 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=rejected
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
   devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
-  20261229-160811-fd9b book from new no local result
+  20261229-160811-fd9b book from new failed jars=verified 20261117-180033-6dff
+    rcon ceb9d394d485650d7ff988f6e6ef75e5d042121d3043e7beb1153792e747e639
+    FRONTIER REGROW18 START tomato
+    FRONTIER REGROW18 ASSERTFAIL tomato ticks=459 java.lang.AssertionError: wrong harvest View[order=ac44ae60-510b-4a39-8eb2-9db733cf05a3, soil=BlockPos{x=1619, y=199, z=1604}, phase=RETURN, status=RETURN, crop=tomato, hydration=30, temperature=23.257011, age=4, seeds=0, food=6] picked=0 broken=0 ticks=459
 
-frontier-dairy-staff18-20261229-160812-99cb1939 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=pending
+frontier-dairy-staff18-20261229-160812-99cb1939 241aa78347ed3a30f8e254dbfec16349defbf8b0 addon_stand=accepted
   main 0055ba881a4bea989d9deff0f62d709bf8ca9f348279613cb043314b09108e11
   devtest 34b5e67c1e325f3903c04c2ca276e82ab45eb2bdd1c7276a56f6e72b5ee73730
-  20261229-160819-7537 book from new no local result
+  20261229-160819-7537 book from new passed jars=verified 20261117-180033-6dff
+    rcon fceb02e23b0605f78bcd18b3ef4c6c432dc43df23463ae1b79344c3ce384c7b9
+    FRONTIER DAIRYBOOK18 START staff
+    FRONTIER DAIRYBOOK18 PASS staff=3 signature=blocked replay=blocked cash=192 ticks=1400
 
-frontier-milk-cart-book18-20261229-160913-71f01580 017e8ce4d991edd780fa4cd67ce665f1f4f3dcd3 addon_stand=pending
+frontier-milk-cart-book18-20261229-160913-71f01580 017e8ce4d991edd780fa4cd67ce665f1f4f3dcd3 addon_stand=rejected
   main 9db5f4d0d0363f2e7291cf4017314bc922dec902df0805d6b1b29ca95c25ce10
   devtest 1fbc7c4cc04e1c9b01e84c5737346b99a76589f084b7705bf1448104fc8a6332
-  20261229-160921-140d book from new no local result
+  20261229-160921-140d book from new failed jars=verified 20261117-180033-6dff
+    rcon acc63152c680df709ff3be03f0c03bd9a6d353e6fab2b16c4d731a3c7efaef00
+    FRONTIER MILKCART18 BOOK
+    FRONTIER MILKCART18 FAIL ASSERTFAIL tick=90 stage=0 worker=(1603.5, 200.0, 1603.5) cart=(1614.5, 200.0, 1604.5) java.lang.AssertionError: Request[menu=48, action=MILK_QUOTE, center=BlockPos{x=1606, y=201, z=1611}, first=BlockPos{x=1614, y=200, z=1607}, last=BlockPos{x=1625, y=200, z=1607}, id=d2563e9c-1f0a-4a71-96ba-8ac7f84407cf, revision=0, choice=7] Поставьте одну свободную лошадь и пустую грузовую повозку на полосе у крана
 
-frontier-milk-cart-ui18-20261229-160922-ff17e44a 017e8ce4d991edd780fa4cd67ce665f1f4f3dcd3 addon_stand=pending
+frontier-milk-cart-ui18-20261229-160922-ff17e44a 017e8ce4d991edd780fa4cd67ce665f1f4f3dcd3 addon_stand=accepted
   main 9db5f4d0d0363f2e7291cf4017314bc922dec902df0805d6b1b29ca95c25ce10
   devtest 1fbc7c4cc04e1c9b01e84c5737346b99a76589f084b7705bf1448104fc8a6332
-  20261229-160929-b1db client from new no local result
+  20261229-160929-b1db client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-milk-cart-ui18-01-Loaded.png 8a51a8a145ff13cf9293050cc23ccfa929f626460caa46a84893ee7e0c67ade9
+    screenshots/scene-frontier-milk-cart-ui18-02-Delivered.png 202ccbfee41e4b36f52d6a3ab1c322df11d4205389bc91080bc45633360c6227
 
-frontier-t18-layout-20261229-161356-f07b1119 700c1aca4412ba1729910fbb676e0c18c5b76e65 addon_stand=pending
+frontier-t18-layout-20261229-161356-f07b1119 700c1aca4412ba1729910fbb676e0c18c5b76e65 addon_stand=accepted
   main b66785a71fddc2104fe8690456393b4aa6ed1743f7c93ac9a15ccb9475076f89
   devtest 1fbc7c4cc04e1c9b01e84c5737346b99a76589f084b7705bf1448104fc8a6332
-  20261229-161405-a368 client from new no local result
+  20261229-161405-a368 client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-t18-layout-assigned.png 970da31cdd466d4d6fc43c167780f887dc922ac24f643434e86f388580a9e0c3
+    screenshots/scene-frontier-t18-layout-dry.png 3c7b7350b0f749311c71435e24d35b30d0659c726904a0928249ccecd9a3d65a
+    screenshots/scene-frontier-t18-layout-installation.png 172d435b54d635418805cc53c663a25c67b86c06da7385d51bb198fef280cf9c
+    screenshots/scene-frontier-t18-layout-lane.png a770c30c33867d98a181bab9392926c298b0e36ec216900fe9188dab5375ce73
+    screenshots/scene-frontier-t18-layout-layout.png 47f4e42ce9d90ab6b5cc9f2c0b7db9fe62ccfd8e23fc46b93dec00455e40d868
+    screenshots/scene-frontier-t18-layout-prepared.png b06cccf002c8dbd8161c62725742f0a463fed5b75d6a16c63c58d39b4d03cac4
+    screenshots/scene-frontier-t18-layout-rotated.png 9cdc4829dd18edf185cec3d8d905494ce5626310c11ef400a87506a36420cbaa
+    screenshots/scene-frontier-t18-layout-stopped.png 1a3465a5d4accb127084065ee107be55e9029ed26bf06baabb0aae165cce2359
 
-frontier-kitchen-harvest18-20261229-161532-a2312f94 a372f379a4a70a59670f9c1bd4c8c9ee4ba3ef94 addon_stand=pending
+frontier-kitchen-harvest18-20261229-161532-a2312f94 a372f379a4a70a59670f9c1bd4c8c9ee4ba3ef94 addon_stand=accepted
   main 32e436818c3dbbbe8305a146a7f0004d57bcd1bf3eb45a08805ad3480a4c25a1
   devtest 1fbc7c4cc04e1c9b01e84c5737346b99a76589f084b7705bf1448104fc8a6332
-  20261229-161540-55a4 book from new no local result
+  20261229-161540-55a4 book from new passed jars=verified 20261117-180033-6dff
+    rcon 47a2550d4067af42644ff3e3ef1572c0e569256f25d1517313765e7d8ffe2765
+    FRONTIER HARVEST18 START
+    FRONTIER HARVEST18 PASS reserved=4 bought=4 paid=12 cooked=1 left=3 served=1 sold=1 tax=1 carry=2000 replay=stable harvest=8 kept=2 free=2 date=7056000 meal=a08c00e6-c974-4f95-ae56-ed98859fdd29 ticks=3990
 
-frontier-cheese18-20261229-161801-9d5a5e51 6a3108a8347718d0509faaa23641b16776f11698 addon_stand=pending
+frontier-cheese18-20261229-161801-9d5a5e51 6a3108a8347718d0509faaa23641b16776f11698 addon_stand=rejected
   main 32e436818c3dbbbe8305a146a7f0004d57bcd1bf3eb45a08805ad3480a4c25a1
   devtest b5d48021546ea294e6a8e7c9c1d195a6dd9ea3228e5a26212534f6084db40ccb
-  20261229-161809-b327 sealed from new no local result
-  20261229-161817-e6b2 curds from 20261229-161809-b327 no local result
+  20261229-161809-b327 sealed from new failed jars=verified 20261117-180033-6dff
+    rcon 70c18054fc4141c1137d7108d04b70e4772c22fcdab7b3b8cd47c64d87d2ee38
+    FRONTIER CHEESE18 RUNNING start
+    FRONTIER CHEESE18 ASSERTFAIL java.lang.AssertionError: preview 1 exact=false stock=false stable=true left=1
+  20261229-161817-e6b2 curds from 20261229-161809-b327 cancelled before launch, source failed
 
-frontier-milk-cart-book18-20261229-163608-85e16530 139a787443c3658d915db9b3e5e8c8d0aab54376 addon_stand=pending
+frontier-milk-cart-book18-20261229-163608-85e16530 139a787443c3658d915db9b3e5e8c8d0aab54376 addon_stand=rejected
   main 374ccdf6aa63f492a33705b69c8f3a360735caa6e80c834aac91dc31eecf2bb0
   devtest 5b38fde0da203e54ac4a5416f92c948af280e778fe0c7e8b869baa833a2cf9c7
-  20261229-163620-dc34 book from new no local result
+  20261229-163620-dc34 book from new failed jars=verified 20261117-180033-6dff
+    rcon e87edb528094d879377f47e62cba9ea8d1f8b3c3ca70b8ce70e70dcf067bec6d
+    FRONTIER MILKCART18 BOOK
+    FRONTIER MILKCART18 FAIL ASSERTFAIL tick=90 stage=0 worker=(1603.5, 200.0, 1603.5) cart=(1614.5, 200.0, 1604.5) java.lang.AssertionError: Request[menu=48, action=MILK_QUOTE, center=BlockPos{x=1606, y=201, z=1611}, first=BlockPos{x=1614, y=200, z=1607}, last=BlockPos{x=1625, y=200, z=1607}, id=47d4c2f0-363d-4c2a-a102-be725890bb30, revision=0, choice=7] Поставьте одну свободную лошадь и пустую грузовую повозку на полосе у крана
 
 frontier-cellar18-20261229-164009-fe52f2ab 4f87f72c6a76acdfcfc4711367075d726b2937b1 addon_stand=pending
   main d314115ffe07881223f9ce258a1b68ab109aa8905fc2ba6a8bbe0ad41f6d390c
