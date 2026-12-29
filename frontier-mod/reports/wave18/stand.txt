@@ -789,16 +789,22 @@ frontier-curd18-20261229-164324-6074a679 341a1fae2607339b0beb62b9564acaae28b6e8d
     FRONTIER CURD18 RUNNING resume
     FRONTIER CURD18 PASS collected=2+4 whey=2000+4000 date=true restored=true spoiled=held
 
-frontier-cellar-book18-20261229-164339-53815a80 341a1fae2607339b0beb62b9564acaae28b6e8db addon_stand=pending
+frontier-cellar-book18-20261229-164339-53815a80 341a1fae2607339b0beb62b9564acaae28b6e8db addon_stand=rejected
   main 4518f3ab063970f28de1073ac5668b879de0bdf4ce198f99e093a3a068be72ce
   devtest f8324f156247c5b052940443ea943e817c67c823fb2a8f1937e155e9cbc85ef7
-  20261229-164346-abef book from new no local result
+  20261229-164346-abef book from new failed jars=verified 20261117-180033-6dff
+    rcon 81d97c2aad9680b981df9ea500868939191e84d673ba8857104f48cdfceebe43
+    FRONTIER CHEESEWORKER18 START cellar
+    FRONTIER CHEESEWORKER18 ASSERTFAIL tick=5400 java.lang.AssertionError: timeout PLACE worker=(1611.9043653403446, 200.0, 1600.2125787160996) Routine schedule: WORK; food presence=UNCONFIGURED (availability only, no consumption); leisure=unconfigured
 
-frontier-cheese-service18-20261229-170246-3c1ef9b4 57af08f8e346e81999b214ec45ad0bb07058fd8e addon_stand=pending
+frontier-cheese-service18-20261229-170246-3c1ef9b4 57af08f8e346e81999b214ec45ad0bb07058fd8e addon_stand=rejected
   main 8fda9c5f6a90fc0df280178f2fff8689737d1e1776a9b4d4524528918b434b55
   devtest 990028ea975dbbeda686cb43d35ec28cbc63972682ba5e4dffcd1df4520d5711
-  20261229-170314-bfc1 stock from new no local result
-  20261229-170338-9b47 refill from 20261229-170314-bfc1 no local result
+  20261229-170314-bfc1 stock from new failed jars=verified 20261117-180033-6dff
+    rcon ac300680643f4cafcd2f05e3db24318daef79c1db2f4adf18487413a06b8644a
+    FRONTIER CHEESEWORKER18 START service
+    FRONTIER CHEESEWORKER18 ASSERTFAIL tick=7800 java.lang.AssertionError: timeout PLACE worker=(1611.9043653403446, 200.0, 1600.2125787160996) Routine schedule: WORK; food presence=UNCONFIGURED (availability only, no consumption); leisure=unconfigured
+  20261229-170338-9b47 refill from 20261229-170314-bfc1 cancelled before launch, source failed
 
 frontier-cheese-priority18-20261229-170341-b8459b79 57af08f8e346e81999b214ec45ad0bb07058fd8e addon_stand=pending
   main 8fda9c5f6a90fc0df280178f2fff8689737d1e1776a9b4d4524528918b434b55
