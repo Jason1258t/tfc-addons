@@ -19,16 +19,39 @@ import static frontier.LandBook.SIDE;
 final class FieldLayoutMap {
     private static final int INK=0xff312e26;
     final Plan plan;
+    // A drill lane can face only north or south. Browsing past it must not rotate the other layouts.
+    private final int turns;
     private final Map<BlockPos,Part> parts=new LinkedHashMap<>();
     private final int[] total=new int[Part.values().length],ready=total.clone();
 
-    FieldLayoutMap(Plan plan) {
+    static FieldLayoutMap start(BlockPos anchor) {
+        return new FieldLayoutMap(FieldLayout.place(FieldLayout.code(FieldLayout.Design.BED,0,false),anchor),0);
+    }
+    private FieldLayoutMap(Plan plan,int turns) {
         this.plan=plan;
+        this.turns=turns;
         plan.beds().forEach(p->parts.put(p,Part.BED));
         plan.paths().forEach(p->parts.put(p,Part.PATH));
         plan.pipes().forEach(p->parts.put(p,Part.PIPE));
         if (!plan.dry()) parts.put(plan.anchor(),Part.VALVE);
         parts.values().forEach(part->total[part.ordinal()]++);
+    }
+    FieldLayoutMap at(BlockPos anchor) {
+        return new FieldLayoutMap(FieldLayout.place(plan.code(),anchor),turns);
+    }
+    FieldLayoutMap cycle(int by) {
+        var designs=FieldLayout.Design.values();
+        var next=designs[Math.floorMod(plan.design().ordinal()+by,designs.length)];
+        return new FieldLayoutMap(FieldLayout.place(FieldLayout.code(next,turns,plan.dry()),plan.anchor()),turns);
+    }
+    FieldLayoutMap rotate() {
+        int angle=(turns+(plan.design()==FieldLayout.Design.DRILL?2:1))%4;
+        int code=FieldLayout.code(plan.design(),angle,plan.dry());
+        return new FieldLayoutMap(FieldLayout.place(code,plan.anchor()),angle);
+    }
+    FieldLayoutMap toggleWater() {
+        int code=FieldLayout.code(plan.design(),turns,!plan.dry());
+        return new FieldLayoutMap(FieldLayout.restore(code,plan.beds()),turns);
     }
     private static Component tr(String name,Object... args) {
         return Component.translatable("frontier.land."+name,args);

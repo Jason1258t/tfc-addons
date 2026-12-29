@@ -131,7 +131,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         BlockPos p=pos(mx,my);
         if (!waiting && p!=null && key<=1) {
             if (layout!=null) {
-                if (key==0) preview(layout.plan.code(),p);
+                if (key==0) preview(layout.at(p));
                 return true;
             }
             fieldOrigin=null;
@@ -336,12 +336,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     private void move(int dx,int dy,int dz){
         fieldOrigin=null;
         center=center.offset(dx,dy,dz);
-        if (layout!=null) layout=new FieldLayoutMap(FieldLayout.place(layout.plan.code(),layout.plan.anchor().offset(dx,dy,dz)));
+        if (layout!=null) layout=layout.at(layout.plan.anchor().offset(dx,dy,dz));
         request(READ);
     }
-    private void preview(int code,BlockPos point) {
+    private void preview(FieldLayoutMap next) {
         resetSelection();
-        layout=new FieldLayoutMap(FieldLayout.place(code,point));
+        layout=next;
+        var point=next.plan.anchor();
         // Keep the entire footprint visible even when the next design is larger or rotated.
         if (point.getY()!=center.getY() || layout.plan.first().getX()<center.getX()-R
                 || layout.plan.last().getX()>center.getX()+R || layout.plan.first().getZ()<center.getZ()-R
@@ -352,16 +353,11 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     }
     private void layoutButtons() {
         var plan=layout.plan;
-        var designs=FieldLayout.Design.values();
-        for (int by:new int[]{-1,1}) btn(by<0?164:282,29,21,Component.literal(by<0?"←":"→"),()->{
-            var next=designs[Math.floorMod(plan.design().ordinal()+by,designs.length)];
-            preview(FieldLayout.code(next,plan.turns(),plan.dry()),plan.anchor());
-        });
-        btn(164,74,139,tr(plan.design()==FieldLayout.Design.DRILL?"layout_reverse":"layout_rotate"),()->preview(FieldLayout.code(plan.design(),plan.turns()+1,plan.dry()),plan.anchor()));
-        btn(164,94,139,plan.dry()?tr("layout_dry"):tr("layout_water"),()->{
-            int next=FieldLayout.code(plan.design(),plan.turns(),!plan.dry());
-            preview(next,FieldLayout.restore(next,plan.beds()).anchor());
-        });
+        for (int by:new int[]{-1,1}) btn(by<0?164:282,29,21,Component.literal(by<0?"←":"→"),
+                ()->preview(layout.cycle(by)));
+        btn(164,74,139,tr(plan.design()==FieldLayout.Design.DRILL?"layout_reverse":"layout_rotate"),
+                ()->preview(layout.rotate()));
+        btn(164,94,139,plan.dry()?tr("layout_dry"):tr("layout_water"),()->preview(layout.toggleWater()));
         if (!plan.dry()) btn(164,178,68,tr("build_open"),
                 ()->minecraft.setScreen(new IrrigationScreen(this,plan,view)))
                 .active=!waiting && view.getLong("Center")==center.asLong() && view.getBoolean("Working");
@@ -432,7 +428,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 act(2,"road",ROAD,true);
             }
             boolean yard=view.getInt("Area")>0 && view.getBoolean("Working");
-            if (yard) btn(251,172,52,tr("layout_title"),()->preview(FieldLayout.code(FieldLayout.Design.BED,0,false),a));
+            if (yard) btn(251,172,52,tr("layout_title"),()->preview(FieldLayoutMap.start(a)));
             if (yard) btn(164,172,84,tr("care_title"),()->{
                 confirm=null;
                 minecraft.setScreen(new FieldCareScreen(this,a,b,null));
