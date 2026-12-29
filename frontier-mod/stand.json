@@ -6,6 +6,7 @@
     "frontier-home18-windows": {"shots":["map","bill","rotated","panes","staff","blocked"],"timeout":1800},
     "frontier-home18-book": {"shots":["map","bill","rotated","staff","blocked"],"timeout":1800},
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
+    "frontier-milk-cart-ui18": {"shots":["01-Loaded","02-Delivered"],"timeout":1800},
     "frontier-pen-ui18": {"shots":["map","choice","quote","stale","signed","single","status","stop","released"],"timeout":1800},
     "frontier-lots-ui18": {"shots":["first","second","quote","reserved"],"timeout":1800},
     "frontier-target-ui18": {"shots":["empty","stock","review","active","stop","off"],"timeout":1800},
@@ -484,6 +485,13 @@
         {"name":"return","kind":"server","world":"book","save":true,
          "cmd":["frontier-carrier18-test resume","sleep 10","frontier-carrier18-test report"],
          "expect":["FRONTIER CARRIER18 PASS restored=10000 store=10000 work=2,4,6,8,10 reserve=0 empty=true"],"failOn":["ASSERTFAIL","FRONTIER CARRIER18 FAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-milk-cart-book18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-milk-cart18-test book","sleep 150","frontier-milk-cart18-test report"],
+         "expect":["FRONTIER MILKCART18 PASS book=verified barrels=3 milk=30000 cargo=rack inventory=empty stale=blocked replay=blocked returned=3"],"failOn":["ASSERTFAIL","FRONTIER MILKCART18 FAIL"],"timeout":1800}
       ]
     },
     "frontier-grain18": {

@@ -144,6 +144,14 @@ final class MilkRunBook {
             menu.milkOffer=new Offer(nonce,now+1200,r,last,new WeakReference<>(a.npc()),new WeakReference<>(a.chest()),
                     new WeakReference<>(a.tap()),new WeakReference<>(a.end()),List.copyOf(items));
             route(out,r);
+            if (r.team()!=null) {
+                var team=r.team();
+                var horse=c.level().getEntity(team.horse());
+                require(horse!=null,CHANGE);
+                var name=horse.getName().getString(32);
+                out.putString("Estimate",out.getString("Estimate")+" "+name+" у "+team.hitch().toShortString()
+                        +". Повозка у "+team.dock().toShortString()+". Путь "+team.length()+" бл.");
+            }
             out.putLong("Signature",nonce);
         }
     }
