@@ -152,7 +152,7 @@ public final class MilkVat extends BlockEntity {
             var assigned=pens.receiver(worldPosition);
             if (pens.quarantined() || assigned!=null && assigned.milk()!=kind
                     || !accepts(fluid) || milk.getAmount()+PORTION>limit) return false;
-            var drained=bucket.drain(fluid.copy(),EXECUTE);
+            var drained=bucket.drain(PORTION,EXECUTE);
             if (!FluidStack.matches(drained,fluid)) return false;
             next=drained.copyWithAmount(milk.getAmount()+PORTION);
         } else {

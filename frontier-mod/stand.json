@@ -3,6 +3,7 @@
     "frontier-home18-windows": {"shots":["map","bill","rotated","panes","staff","blocked"],"timeout":1800},
     "frontier-home18-book": {"shots":["map","bill","rotated","staff","blocked"],"timeout":1800},
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
+    "frontier-pen-ui18": {"shots":["map","choice","quote","stale","signed","single","status","stop","released"],"timeout":1800},
     "frontier-lots-ui18": {"shots":["first","second","quote","reserved"],"timeout":1800},
     "frontier-target-ui18": {"shots":["empty","stock","review","active","stop","off"],"timeout":1800},
     "frontier-purchase-ui18": {"shots":["offer","quote","tax","next"],"timeout":1800},
@@ -415,6 +416,47 @@
         {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-dairy-book18-test herd","sleep 295","frontier-dairy-book18-test report"],
          "expect":["FRONTIER DAIRYBOOK18 PASS herd=auto calf=grew outside=skipped exit=returned newcomer=milked stop=blocked milk=2000 uses=2 walk="],"failOn":["FRONTIER DAIRYBOOK18 FAIL","ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-cheese-gouda18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese-worker18-test wheel","sleep 240","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS wheel=1 stale=blocked replay=blocked curds=3 spare=1 whey=4000 saltWater=250 slot=4 walk=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-herd-mixed18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-dairy-book18-test mixed","sleep 350","frontier-dairy-book18-test report"],
+         "expect":["FRONTIER DAIRYBOOK18 PASS mixed=cow[+]goat[+]yak skipped=goat later=goat milk=1000[+]1000[+]1000 uses=1[+]1[+]1 cooldown=24000[+]72000[+]23500 shared=blocked area=blocked stop=all walk="],"failOn":["FRONTIER DAIRYBOOK18 FAIL","ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-herd-vat18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-dairy-book18-test vat","sleep 295","frontier-dairy-book18-test report"],
+         "expect":["FRONTIER DAIRYBOOK18 PASS vat=auto capacity=60000 broken=blocked restored=true stop=blocked milk=2000 uses=2 walk="],"failOn":["FRONTIER DAIRYBOOK18 FAIL","ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-wheel18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-wheel18-test start","sleep 15","frontier-wheel18-test report"],
+         "expect":["FRONTIER WHEEL18 PASS sealed=2 saltWater=750,1000 curds=6 spare=2"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"return","kind":"server","world":"book","save":true,
+         "cmd":["frontier-wheel18-test resume","sleep 15","frontier-wheel18-test report"],
+         "expect":["FRONTIER WHEEL18 PASS wheels=2 left=0,250 restored=true stale=blocked foreign=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-vat18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-vat18-test start","sleep 10","frontier-vat18-test report"],
+         "expect":["FRONTIER VAT18 PASS capacities=10,60,180,225 milk=3 full=blocked damaged=locked"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"return","kind":"server","world":"book","save":true,
+         "cmd":["frontier-vat18-test resume","sleep 10","frontier-vat18-test report"],
+         "expect":["FRONTIER VAT18 PASS restored=4 repaired=true buckets=13 identity=changed"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-grain18": {
