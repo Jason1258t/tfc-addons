@@ -1,6 +1,7 @@
 package frontier;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,8 @@ import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import static frontier.PizzaCargo.Slot.*;
@@ -26,6 +29,8 @@ import static frontier.Territory.require;
 public final class PizzaOrders extends SettlementData {
     enum Phase { PICKUP, MIX, SAUCE, BAKE, RETURN, READY, HELD }
     private final Map<BlockPos,Run> active=new LinkedHashMap<>();
+    static final String STORED="FrontierPizzaStored";
+    private final Map<UUID,Run> stored=new LinkedHashMap<>();
     private final HolderLookup.Provider lookup;
     private static final int LIMIT=SettlementRoster.MAX_TOWNS*SettlementRoster.MAX_VACANCIES;
 
@@ -38,9 +43,47 @@ public final class PizzaOrders extends SettlementData {
 
     static boolean locked(ServerLevel l,UUID cook,BlockPos store) {
         var book=get(l);
-        return book.quarantined() || book.active.containsKey(store) || book.byCook(cook)!=null
-                || l.hasChunkAt(store) && l.getBlockEntity(store) instanceof ChestBlockEntity box
-                && box.getPersistentData().contains(PizzaTicket.ACTIVE);
+        if (book.quarantined() || book.active.containsKey(store) || book.byCook(cook)!=null) return true;
+        return l.hasChunkAt(store) && l.getBlockEntity(store) instanceof ChestBlockEntity box && !book.consistent(box);
+    }
+
+    // Serving a finished order needs the original counter, but not the cook or any appliance.
+    static boolean reserved(ServerLevel l,UUID cook,BlockPos store) {
+        return locked(l,cook,store) || !get(l).waiting(store).isEmpty();
+    }
+
+    boolean owes(UUID cook) {
+        return stored.values().stream().anyMatch(r->r.point.cook().equals(cook));
+    }
+
+    boolean shelfOccupied(BlockPos pos) { return otherCounter(pos,null); }
+
+    boolean otherCounter(BlockPos pos,BlockPos except) {
+        if (quarantined()) return true;
+        for (var run:stored.values())
+            if (!run.point.store().equals(except) && run.slot>=PizzaKeeping.CHEST
+                    && PizzaKeeping.shelf(run.point.store(),run.slot).equals(pos)) return true;
+        return false;
+    }
+
+    private static boolean protectedShelf(ServerLevel level,BlockPos pos) {
+        if (!CellarShelf.supported(level,pos) && !PizzaKeeping.refrigerator(level,pos)) return false;
+        var book=get(level);
+        if (!book.quarantined()) return book.shelfOccupied(pos);
+        return PizzaKeeping.marked(level,pos);
+    }
+
+    @SubscribeEvent public static void shelfClick(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel() instanceof ServerLevel l && protectedShelf(l,event.getPos())) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            event.getEntity().displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "Блюдо зарезервировано. Получите его по чеку у прилавка"),true);
+        }
+    }
+
+    @SubscribeEvent public static void shelfBreak(BlockEvent.BreakEvent event) {
+        if (event.getLevel() instanceof ServerLevel l && protectedShelf(l,event.getPos())) event.setCanceled(true);
     }
 
     Run byCook(UUID cook) {
@@ -50,15 +93,66 @@ public final class PizzaOrders extends SettlementData {
 
     Run at(BlockPos store) { mutable(); return active.get(store); }
 
+    List<Run> waiting(BlockPos store) {
+        mutable();
+        return stored.values().stream().filter(r->r.point.store().equals(store)).toList();
+    }
+
+    Run find(PizzaTicket ticket) {
+        mutable();
+        var run=stored.get(ticket.receipt());
+        if (run==null) run=at(ticket.menu().point().store());
+        return run!=null && run.ticket.equals(ticket)?run:null;
+    }
+
+    boolean consistent(ChestBlockEntity box) {
+        var data=box.getPersistentData();
+        var pos=box.getBlockPos();
+        var run=active.get(pos);
+        if (run!=null && !run.matches(box)) return false;
+        int count=0;
+        boolean legacy=false;
+        for (var r:waiting(pos)) {
+            if (!r.matches(box)) return false;
+            if (r.legacy(box)) legacy=true;
+            else count++;
+        }
+        return data.contains(PizzaTicket.ACTIVE)==(run!=null || legacy)
+                && (!data.contains(STORED) || data.contains(STORED,10))
+                && data.getCompound(STORED).size()==count;
+    }
+
     private void index(Run r) {
-        require(active.size()<LIMIT && !active.containsKey(r.point.store()) && byCook(r.point.cook())==null,
-                "Повар или прилавок уже заняты");
-        for (var other:active.values())
-            require(!other.point.pot().equals(r.point.pot()) && !other.menu.top().equals(r.menu.top())
-                    && !other.menu.bowl().equals(r.menu.bowl()) && !other.ticket.order().equals(r.ticket.order())
-                    && !other.ticket.receipt().equals(r.ticket.receipt()) && !other.ticket.buyer().equals(r.ticket.buyer()),
-                    "Оборудование или посетитель уже заняты другим заказом");
-        active.put(r.point.store(),r);
+        require(active.size()+stored.size()<LIMIT,"Журнал заказов заполнен");
+        if (!r.parked()) {
+            require(!active.containsKey(r.point.store()) && byCook(r.point.cook())==null,
+                    "Повар или прилавок уже заняты");
+            for (var other:active.values())
+                require(!other.point.pot().equals(r.point.pot()) && !other.menu.top().equals(r.menu.top())
+                        && !other.menu.bowl().equals(r.menu.bowl()),"Оборудование уже занято");
+        }
+        for (var other:active.values()) unique(r,other);
+        for (var other:stored.values()) unique(r,other);
+        if (r.parked()) stored.put(r.ticket.receipt(),r);
+        else active.put(r.point.store(),r);
+    }
+
+    private void unique(Run r,Run other) {
+        require(!other.ticket.order().equals(r.ticket.order()) && !other.ticket.receipt().equals(r.ticket.receipt())
+                && !other.ticket.buyer().equals(r.ticket.buyer()),"Проверьте чек или получите прежний заказ");
+        if (other.slot>=PizzaKeeping.CHEST && r.slot>=PizzaKeeping.CHEST
+                && (!other.point.store().equals(r.point.store()) || (other.slot<PizzaKeeping.FRIDGE)!=(r.slot<PizzaKeeping.FRIDGE)))
+            require(!PizzaKeeping.shelf(other.point.store(),other.slot).equals(PizzaKeeping.shelf(r.point.store(),r.slot)),
+                    "Двойная бронь полки");
+        if (other.point.store().equals(r.point.store())) {
+            require(other.point.equals(r.point),"Сменился прилавок");
+            require(!r.parked() || !other.parked() || r.slot!=other.slot,"Ячейка уже занята");
+        }
+    }
+
+    // The old release kept READY in the same witness as a running order. Migrate on the first write.
+    void migrate(ChestBlockEntity box) {
+        for (var run:waiting(box.getBlockPos())) if (run.legacy(box)) run.saveTo(box);
     }
 
     Run order(ServerPlayer actor,PizzaTicket.Menu menu) {
@@ -79,7 +173,9 @@ public final class PizzaOrders extends SettlementData {
         var run=new Run(ticket);
         run.plan(l,box,FarmInventory.copy(box,box.getContainerSize(),Restaurant::denomination));
         require(run.witness.observe(l,a),"Проверьте прилавок");
+        require(waiting(point.store()).stream().allMatch(r->r.onTray(box)),"Проверьте готовые блюда");
         index(run);
+        migrate(box);
         run.saveTo(box);
         var routines=ResidentRoutineData.get(l);
         var prior=routines.observation(point.cook());
@@ -96,6 +192,7 @@ public final class PizzaOrders extends SettlementData {
     @Override CompoundTag encode(CompoundTag root) {
         var list=new ListTag();
         for (var run:active.values()) list.add(run.write());
+        for (var run:stored.values()) list.add(run.write());
         root.put("Orders",list);
         return root;
     }
@@ -112,12 +209,14 @@ public final class PizzaOrders extends SettlementData {
                 run.work=tag.getCompound("Work").copy();
                 run.refuel=tag.getBoolean("Refuel");
                 run.slot=tag.getInt("Slot");
+                run.packed=tag.getBoolean("Vessel");
                 run.validate();
                 require(tag.equals(run.write()),"Несогласованная запись пиццы");
                 book.index(run);
             }
         } catch (RuntimeException invalid) {
             book.active.clear();
+            book.stored.clear();
             book.quarantine(root,invalid);
         }
         return book;
@@ -153,7 +252,7 @@ public final class PizzaOrders extends SettlementData {
         PizzaCargo cargo=new PizzaCargo();
         CompoundTag work=new CompoundTag();
         int slot=-1;
-        boolean refuel;
+        boolean refuel,packed;
         private KitchenOven oven;
         private boolean busy,mutating;
         private String reason="";
@@ -171,17 +270,24 @@ public final class PizzaOrders extends SettlementData {
             n.put("Cargo",cargo.write(lookup));
             n.put("Work",work.copy());
             n.putInt("Slot",slot);
+            if (packed) n.putBoolean("Vessel",true);
             n.putBoolean("Refuel",refuel);
             return n;
         }
 
         void validate() {
-            if (phase==Phase.HELD) return;
+            require(!packed || parked() && slot>=0 && slot<PizzaKeeping.CHEST,"Проверьте ячейку сосуда");
+            if (phase==Phase.HELD) {
+                require(slot>=-1 && slot<PizzaKeeping.LIMIT,"Неверная ячейка удержанного блюда");
+                return;
+            }
             require(!refuel || (phase==Phase.SAUCE || phase==Phase.BAKE) && !cargo.has(LOG) && !work.isEmpty(),"Дрова");
-            require(phase==Phase.READY ? slot>=0 && slot<27 : slot==-1,"Ячейка");
+            require(phase==Phase.READY ? slot>=0 && slot<PizzaKeeping.LIMIT : slot==-1,"Ячейка");
             if (phase==Phase.PICKUP || phase==Phase.READY) {
                 require(cargo.items.isEmpty() && cargo.extras.isEmpty() && cargo.source.isEmpty(),"Груз");
                 require(phase==Phase.READY ? KitchenPizza.COOKED.equals(work.getString("id")) : work.isEmpty(),"Блюдо");
+                if (phase==Phase.READY) require(PizzaSale.labelled(ItemStack.parse(lookup,work.copy()).orElseThrow(),
+                        ticket.receipt()),"Чек не соответствует сохранённому блюду");
                 return;
             }
             require(cargo.has(PEEL) && cargo.has(DISH)==(phase==Phase.RETURN),"Лопата и пицца");
@@ -197,22 +303,49 @@ public final class PizzaOrders extends SettlementData {
             else if (!work.isEmpty()) require(work.getString("Part").equals(phase==Phase.MIX?"BASE":"SAUCE"),"Закладка");
         }
 
+        boolean parked() { return phase==Phase.READY || phase==Phase.HELD && slot>=0; }
+
+        private boolean legacy(ChestBlockEntity box) {
+            var data=box.getPersistentData();
+            return parked() && !data.getCompound(STORED).contains(ticket.receipt().toString())
+                    && write().equals(data.get(PizzaTicket.ACTIVE));
+        }
+
+        private CompoundTag record(ChestBlockEntity box) {
+            var data=box.getPersistentData();
+            return parked() && !legacy(box)?data.getCompound(STORED).getCompound(ticket.receipt().toString())
+                    :data.getCompound(PizzaTicket.ACTIVE);
+        }
+
         boolean matches(ChestBlockEntity box) {
             return !box.isRemoved() && point.store().equals(box.getBlockPos())
                     && point.write().equals(box.getPersistentData().get(DiningRoom.KEY))
-                    && write().equals(box.getPersistentData().get(PizzaTicket.ACTIVE));
+                    && write().equals(record(box));
         }
 
-        private void saveTo(ChestBlockEntity box) {
+        void saveTo(ChestBlockEntity box) {
             changed();
-            box.getPersistentData().put(PizzaTicket.ACTIVE,write());
+            var data=box.getPersistentData();
+            if (parked()) {
+                boolean moved=active.remove(point.store(),this);
+                if (moved || legacy(box)) data.remove(PizzaTicket.ACTIVE);
+                stored.put(ticket.receipt(),this);
+                var receipts=data.getCompound(STORED);
+                receipts.put(ticket.receipt().toString(),write());
+                data.put(STORED,receipts);
+            } else data.put(PizzaTicket.ACTIVE,write());
             box.setChanged();
         }
 
-        private void finish(ChestBlockEntity box) {
-            box.getPersistentData().remove(PizzaTicket.ACTIVE);
+        void finish(ChestBlockEntity box) {
+            var data=box.getPersistentData();
+            if (stored.remove(ticket.receipt(),this)) {
+                if (legacy(box)) data.remove(PizzaTicket.ACTIVE);
+                var receipts=data.getCompound(STORED);
+                receipts.remove(ticket.receipt().toString());
+                if (receipts.isEmpty()) data.remove(STORED);
+            } else if (active.remove(point.store(),this)) data.remove(PizzaTicket.ACTIVE);
             box.setChanged();
-            active.remove(point.store(),this);
             changed();
         }
 
@@ -275,7 +408,7 @@ public final class PizzaOrders extends SettlementData {
         private void hold(ChestBlockEntity box) {
             mutating=true;
             changed();
-            box.getPersistentData().getCompound(PizzaTicket.ACTIVE).putBoolean("Changing",true);
+            record(box).putBoolean("Changing",true);
             box.setChanged();
         }
 
@@ -381,6 +514,8 @@ public final class PizzaOrders extends SettlementData {
         }
 
         private void deliver(ServerLevel l,ChestBlockEntity box) {
+            require(consistent(box) && waiting(point.store()).stream().allMatch(r->r.onTray(box)),
+                    "Проверьте занятые ячейки готовых заказов");
             var image=FarmInventory.copy(box,box.getContainerSize(),Restaurant::denomination);
             var dish=cargo.get(DISH);
             // Return a spoiled serving too. It is never sold and only the owner may write it off.
@@ -389,14 +524,17 @@ public final class PizzaOrders extends SettlementData {
             PizzaSale.stamp(copy,ticket);
             cargo.items.put(DISH,copy);
             PizzaCargo.Delivery sent;
-            try { sent=cargo.deliver(image,box.getContainerSize(),lookup); }
+            try { sent=cargo.deliver(image,box.getContainerSize(),l); }
             finally { cargo.items.put(DISH,dish); }
             hold(box);
             image.apply(box,image.changes(box,lookup),lookup);
             slot=sent.slot();
+            packed=sent.packed();
             box.getPersistentData().put(PizzaCargo.STOCK,sent.stock());
-            work=KitchenOven.image(l,copy);
             cargo=new PizzaCargo();
+            var saved=serving(box);
+            require(PizzaSale.labelled(saved,ticket.receipt()),"Сверьте номер блюда в ячейке");
+            work=KitchenOven.image(l,saved);
             phase=Phase.READY;
         }
 
@@ -440,16 +578,30 @@ public final class PizzaOrders extends SettlementData {
         void collect(ServerPlayer actor,UUID receipt,int price) {
             var l=actor.serverLevel();
             var box=PizzaTicket.nearby(actor,point);
-            require(!busy && phase==Phase.READY && matches(box) && active.get(point.store())==this,
+            require(!busy && phase==Phase.READY && matches(box) && stored.get(receipt)==this,
                     "Сверьте заказ и прилавок");
+            migrate(box);
             busy=true;
             mutating=false;
             try {
                 var store=new FarmStore.Port(box,box.getPersistentData(),box::setChanged);
-                PizzaSale.pay(ticket,actor.getUUID(),receipt,price,store,slot,Restaurant.customer(actor),
-                        lookup,Restaurant::denomination,Restaurant.journal(l),
-                        x->KitchenTfc.is(x,KitchenPizza.COOKED) && work.equals(KitchenOven.image(l,x))
-                                && KitchenTfc.fresh(KitchenReadiness.detached(l,x)),()->hold(box));
+                require(ticket.buyer().equals(actor.getUUID()) && price==menu.price() && onTray(box)
+                        && unchanged(l,box) && KitchenTfc.fresh(KitchenReadiness.detached(l,serving(box))),
+                        "Проверьте чек, состав и свежесть блюда");
+                var shelf=slot>=PizzaKeeping.CHEST?PizzaKeeping.prepare(actor,point,slot,receipt):null;
+                var customer=Restaurant.customer(actor);
+                if (!packed && shelf==null) {
+                    PizzaSale.pay(ticket,actor.getUUID(),receipt,price,store,slot,customer,lookup,
+                            Restaurant::denomination,Restaurant.journal(l),
+                            x->work.equals(KitchenOven.image(l,x)) && KitchenTfc.fresh(KitchenReadiness.detached(l,x)),
+                            ()->hold(box));
+                } else {
+                    PizzaSale.pay(ticket,actor.getUUID(),receipt,price,store,customer,lookup,
+                            Restaurant::denomination,Restaurant.journal(l),
+                            x->KitchenTfc.is(x,KitchenPizza.COOKED) && KitchenTfc.fresh(KitchenReadiness.detached(l,x)),
+                            ()->{ hold(box); if (shelf!=null) shelf.commit(); },
+                            till->shelf==null?PizzaKeeping.unpack(till,slot,l):shelf.serving());
+                }
                 finish(box);
             } catch (RuntimeException | LinkageError failure) {
                 if (mutating) {
@@ -460,24 +612,85 @@ public final class PizzaOrders extends SettlementData {
             } finally { busy=false; }
         }
 
+        String location() {
+            if (slot>=PizzaKeeping.CHEST) return PizzaKeeping.label(point.store(),slot);
+            return (packed?"сосуд в ячейке ":"ячейка ")+(slot+1);
+        }
+
+        private ItemStack serving(ChestBlockEntity box) {
+            if (slot>=PizzaKeeping.CHEST) return PizzaKeeping.onShelf(box,slot);
+            if (!packed) return box.getItem(slot);
+            return box.getLevel() instanceof ServerLevel l?PizzaKeeping.packed(box.getItem(slot),l):ItemStack.EMPTY;
+        }
+
         boolean onTray(ChestBlockEntity box) {
             if (phase!=Phase.READY || !matches(box)) return false;
-            var dish=box.getItem(slot);
+            var dish=serving(box);
             return PizzaSale.labelled(dish,ticket.receipt()) && KitchenTfc.is(dish,KitchenPizza.COOKED);
+        }
+
+        private boolean unchanged(ServerLevel l,ChestBlockEntity box) {
+            var dish=serving(box);
+            return slot>=PizzaKeeping.CHEST?PizzaKeeping.matches(l,point.store(),slot,work,dish)
+                    :work.equals(KitchenOven.image(l,dish));
         }
 
         boolean expired(ServerLevel l,ChestBlockEntity box) {
             if (!onTray(box)) return false;
+            var actual=KitchenReadiness.detached(l,serving(box));
+            if (!KitchenTfc.rotten(actual,KitchenPizza.COOKED)) return false;
+            if (slot>=PizzaKeeping.CHEST) return PizzaKeeping.matches(l,point.store(),slot,work,actual);
             var expected=ItemStack.parse(l.registryAccess(),work.copy()).orElse(ItemStack.EMPTY);
-            var actual=KitchenReadiness.detached(l,box.getItem(slot));
-            return KitchenTfc.rotten(expected,KitchenPizza.COOKED) && KitchenTfc.rotten(actual,KitchenPizza.COOKED)
+            return KitchenTfc.rotten(expected,KitchenPizza.COOKED)
                     && KitchenOven.image(l,expected).equals(KitchenOven.image(l,actual));
+        }
+
+        void shelve(ServerPlayer actor,int destination) {
+            var l=actor.serverLevel();
+            var box=PizzaTicket.nearby(actor,point);
+            require(!busy && point.owner().equals(actor.getUUID()) && stored.get(ticket.receipt())==this
+                    && slot<PizzaKeeping.CHEST && destination>=PizzaKeeping.CHEST
+                    && consistent(box)
+                    && waiting(point.store()).stream().noneMatch(r->r.slot==destination)
+                    && onTray(box) && unchanged(l,box),"Обновите список свободных ячеек");
+            var folder=Restaurant.journal(l);
+            RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.sale"),null);
+            RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.discard"),null);
+            var image=FarmInventory.copy(box,box.getContainerSize(),Restaurant::denomination);
+            var dish=packed?PizzaKeeping.unpack(image,slot,l):image.takeGoods(slot,1);
+            require(PizzaSale.labelled(dish,ticket.receipt()) && KitchenTfc.fresh(KitchenReadiness.detached(l,dish)),
+                    "Проверьте свежесть блюда");
+            var plan=PizzaKeeping.plan(actor,point,destination,dish);
+            var changes=image.changes(box,lookup);
+            migrate(box);
+            busy=true;
+            try {
+                hold(box);
+                image.apply(box,changes,lookup);
+                cargo.put(DISH,dish);
+                var actual=plan.place(KitchenReadiness.detached(l,dish));
+                require(PizzaSale.labelled(actual,ticket.receipt()),"Сверьте ячейку с блюдом");
+                cargo=new PizzaCargo();
+                slot=destination;
+                packed=false;
+                work=KitchenOven.image(l,actual);
+                saveTo(box);
+            } catch (RuntimeException | LinkageError failure) {
+                if (PizzaSale.labelled(PizzaKeeping.onShelf(box,destination),ticket.receipt())) {
+                    cargo=new PizzaCargo();
+                    slot=destination;
+                    packed=false;
+                }
+                phase=Phase.HELD;
+                saveTo(box);
+                throw failure;
+            } finally { busy=false; }
         }
 
         void discard(ServerPlayer actor) {
             var l=actor.serverLevel();
             var box=PizzaTicket.nearby(actor,point);
-            require(!busy && point.owner().equals(actor.getUUID()) && active.get(point.store())==this
+            require(!busy && point.owner().equals(actor.getUUID()) && stored.get(ticket.receipt())==this
                     && expired(l,box),"Сверьте порчу пиццы и номер заказа");
             var folder=Restaurant.journal(l);
             RestaurantCounter.verify(folder.resolve(ticket.order()+"-0.sale"),null);

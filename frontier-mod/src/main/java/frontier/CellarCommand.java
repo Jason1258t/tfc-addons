@@ -98,6 +98,12 @@ public final class CellarCommand {
         }
     }
 
+    static void servingShelf(ServerPlayer actor,java.util.UUID town,BlockPos pos) {
+        var c=owner(actor,pos);
+        require(c.town().id().equals(town) && actor.distanceToSqr(pos.getCenter())<=36,DENIED);
+        access(c,Set.of(pos));
+    }
+
     private static Context owner(ServerPlayer actor,BlockPos pos) {
         var level=actor.serverLevel();
         var id=Territory.get(level).townAt(pos);

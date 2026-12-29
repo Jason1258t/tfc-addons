@@ -48,10 +48,12 @@ final class KitchenBook {
         var owner=c.actor();
         var level=c.level();
         try {
-            var pizza=PizzaOrders.get(level).at(point.store());
+            var pizzas=PizzaOrders.get(level);
+            int waiting=pizzas.waiting(point.store()).size();
+            String summary=waiting>0?"На хранении пицц · "+waiting:"";
+            var pizza=pizzas.at(point.store());
             if (pizza!=null && pizza.point.equals(point)) {
-                out.putString("OrderNote","Пицца с гаудой · "+pizza.status());
-                out.putBoolean("Ready",pizza.phase==PizzaOrders.Phase.READY);
+                out.putString("OrderNote","Пицца с гаудой · "+pizza.status()+(waiting>0?" · "+summary:""));
                 return;
             }
             var id=KitchenJob.activeOrder(owner,point.town(),point.store());
@@ -72,6 +74,7 @@ final class KitchenBook {
                 out.putString("OrderNote",pause);
                 return;
             }
+            if (waiting>0) out.putString("OrderNote",summary);
             if (!open) return;
             for (var b:KitchenJob.latest(level,owner.getUUID(),point.town(),c.core().getBlockPos())) {
                 if (b.reservation()==null || !sameCounter(c,point,b)) continue;
@@ -127,7 +130,7 @@ final class KitchenBook {
             require(offer!=null && offer.matches(point,q,now) && point.owner().equals(owner.getUUID())
                     && point.town().equals(town.id()) && missing(c,point),"Прилавок изменился. Обновите список");
             require(!KitchenPurchase.locked(level,point.cook()),"Сначала завершите закупку кухни");
-            require(!PizzaOrders.locked(level,point.cook(),point.store()),"Сначала завершите заказ пиццы");
+            require(!PizzaOrders.reserved(level,point.cook(),point.store()),"Сначала завершите заказ пиццы");
             DiningRoom.get(level).stop(town.id(),owner.getUUID(),point.cook(),point.store(),q.revision());
             KitchenPurchase.retire(level,point.store());
             revision=DiningRoom.revision(level);

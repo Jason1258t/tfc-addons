@@ -16,6 +16,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.StringTag;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.SimpleContainer;
@@ -79,6 +81,12 @@ public final class PizzaOrderChecks {
     static void write(Path file) throws Exception {
         var n=new CompoundTag();
         for (var phase:PizzaOrders.Phase.values()) n.put(phase.name(),seed(phase));
+        var shelf=seed(PizzaOrders.Phase.READY);
+        shelf.getList("Orders",10).getCompound(0).putInt("Slot",PizzaKeeping.CHEST);
+        n.put("Shelf",shelf);
+        var vessel=seed(PizzaOrders.Phase.READY);
+        vessel.getList("Orders",10).getCompound(0).putBoolean("Vessel",true);
+        n.put("Vessel",vessel);
         var chest=box();
         var dish=new ItemStack(pizza);
         PizzaSale.stamp(dish,ticket);
@@ -91,6 +99,161 @@ public final class PizzaOrderChecks {
         NbtIo.writeCompressed(n,file);
     }
 
+    static void storage(CompoundTag n,Path file) {
+        for (var key:List.of("Vessel","Shelf")) {
+            var root=n.getCompound(key);
+            var held=PizzaOrders.load(root,lookup);
+            var ready=held.find(ticket);
+            check(!held.quarantined() && held.byCook(cook)==null && held.waiting(store).size()==1);
+            check(ready.packed==key.equals("Vessel") && held.shelfOccupied(store.north())==key.equals("Shelf"));
+            check(root.equals(held.save(new CompoundTag(),lookup)));
+            var wrong=root.copy();
+            wrong.getList("Orders",10).getCompound(0).putInt("Slot",PizzaKeeping.LIMIT);
+            check(PizzaOrders.load(wrong,lookup).quarantined());
+        }
+        var invalid=n.getCompound("Shelf").copy();
+        invalid.getList("Orders",10).getCompound(0).putBoolean("Vessel",true);
+        check(PizzaOrders.load(invalid,lookup).quarantined());
+        var places=new java.util.HashSet<BlockPos>();
+        for (int i=PizzaKeeping.CHEST;i<PizzaKeeping.FRIDGE;i++) {
+            var pos=PizzaKeeping.shelf(store,i);
+            check(places.add(pos) && pos.distManhattan(store)==1);
+        }
+        reject(()->PizzaKeeping.shelf(store,26));
+        reject(()->PizzaKeeping.shelf(store,PizzaKeeping.LIMIT));
+        var dish=new ItemStack(pizza);
+        PizzaSale.stamp(dish,ticket);
+        var fridge=new ItemStackHandler(9);
+        var claimed=new java.util.HashMap<Integer,UUID>();
+        for (int i=0;i<36;i++) {
+            int key=PizzaKeeping.FRIDGE+i;
+            check(PizzaKeeping.inner(key)==i%9 && PizzaKeeping.shelf(store,key).equals(
+                    PizzaKeeping.shelf(store,PizzaKeeping.CHEST+i/9)));
+        }
+        check(PizzaKeeping.vacant(fridge,PizzaKeeping.FRIDGE,claimed)==PizzaKeeping.FRIDGE);
+        fridge.setStackInSlot(7,new ItemStack(Items.STONE));
+        check(PizzaKeeping.vacant(fridge,PizzaKeeping.FRIDGE,claimed)==-1);
+        fridge.setStackInSlot(7,ItemStack.EMPTY);
+        for (int i=0;i<9;i++) {
+            var t=new PizzaTicket(id(110+i),id(120+i),id(130+i),menu);
+            var pie=new ItemStack(pizza);
+            PizzaSale.stamp(pie,t);
+            fridge.setStackInSlot(i,pie);
+            claimed.put(PizzaKeeping.FRIDGE+i,t.receipt());
+            check(PizzaKeeping.vacant(fridge,PizzaKeeping.FRIDGE,claimed)==(i==8?-1:PizzaKeeping.FRIDGE+i+1));
+        }
+        fridge.setStackInSlot(3,ItemStack.EMPTY);
+        check(PizzaKeeping.vacant(fridge,PizzaKeeping.FRIDGE,claimed)==-1);
+        claimed.remove(PizzaKeeping.FRIDGE+3);
+        check(PizzaKeeping.vacant(fridge,PizzaKeeping.FRIDGE,claimed)==PizzaKeeping.FRIDGE+3);
+        var inv=new ItemStackHandler(4);
+        check(PizzaKeeping.pack(inv,dish.copy()) && PizzaSale.labelled(inv.getStackInSlot(0),receipt));
+        check(!PizzaKeeping.pack(inv,dish.copy()) && inv.getStackInSlot(0).getCount()==1);
+        var invalidSlot=new ItemStackHandler(4) {
+            @Override public boolean isItemValid(int slot,ItemStack item) { return false; }
+        };
+        check(!PizzaKeeping.pack(invalidSlot,dish.copy()) && invalidSlot.getStackInSlot(0).isEmpty());
+        var made=(CompoundTag)dish.save(lookup);
+        var food=new CompoundTag();
+        var traits=new ListTag();
+        traits.add(StringTag.valueOf("firmalife:oven_baked"));
+        food.put("traits",traits);
+        food.putLong("creation_date",1234);
+        made.getCompound("components").put("tfc:food",food);
+        var shelf=made.copy();
+        var adapted=shelf.getCompound("components").getCompound("tfc:food");
+        adapted.putLong("creation_date",1450);
+        check(PizzaKeeping.sameFood(made,shelf,java.util.Set.of()));
+        adapted.getList("traits",8).add(StringTag.valueOf("shelf"));
+        check(PizzaKeeping.sameFood(made,shelf,java.util.Set.of("shelf")));
+        check(!PizzaKeeping.sameFood(made,shelf,java.util.Set.of()));
+        adapted.getList("traits",8).remove(0);
+        check(!PizzaKeeping.sameFood(made,shelf,java.util.Set.of("shelf")));
+        check(traits.size()==1 && food.getLong("creation_date")==1234);
+        var box=box();
+        var bag=new SimpleContainer(36);
+        var till=new Port(box,box.getPersistentData(),box::setChanged);
+        var player=new Port(bag,new CompoundTag(),()->{});
+        var folder=file.resolveSibling(file.getFileName()+".shelf-sales");
+        var second=new PizzaTicket(id(90),id(91),id(92),menu);
+        var other=new ItemStack(pizza);
+        PizzaSale.stamp(other,second);
+        box.setItem(2,other);
+        class Sale {
+            void run() {
+                PizzaSale.pay(ticket,buyer,receipt,menu.price(),till,player,lookup,PizzaOrderChecks::coin,folder,
+                        stack->stack.is(pizza),()->check(PizzaSale.labelled(inv.extractItem(0,1,false),receipt)),
+                        image->inv.extractItem(0,1,true));
+            }
+        }
+        var sale=new Sale();
+        reject(sale::run);
+        check(inv.getStackInSlot(0).getCount()==1 && Files.notExists(folder));
+        bag.setItem(0,new ItemStack(Items.GOLD_NUGGET,menu.price()));
+        sale.run();
+        check(inv.getStackInSlot(0).isEmpty() && bag.countItem(pizza)==1 && box.countItem(Items.GOLD_NUGGET)==menu.price());
+        check(PizzaSale.labelled(box.getItem(2),second.receipt()));
+        inv.setStackInSlot(0,dish.copy());
+        bag.setItem(1,new ItemStack(Items.GOLD_NUGGET,menu.price()));
+        reject(sale::run);
+        check(inv.getStackInSlot(0).getCount()==1 && bag.countItem(pizza)==1 && bag.countItem(Items.GOLD_NUGGET)==menu.price());
+    }
+
+    static void multiple(CompoundTag n) {
+        var chest=box();
+        chest.loadCustomOnly(n.getCompound("Chest"),lookup);
+        var book=PizzaOrders.load(n.getCompound("READY"),lookup);
+        book.migrate(chest);
+        var data=chest.getPersistentData();
+        check(!data.contains(PizzaTicket.ACTIVE) && data.getCompound(PizzaOrders.STORED).size()==1);
+        check(book.consistent(chest) && book.find(ticket).onTray(chest));
+        var second=new PizzaTicket(id(50),id(51),id(52),menu);
+        var third=new PizzaTicket(id(60),id(61),id(62),menu);
+        var root=book.save(new CompoundTag(),lookup);
+        var orders=root.getList("Orders",10);
+        var next=seed(PizzaOrders.Phase.PICKUP).getList("Orders",10).getCompound(0);
+        next.put("Ticket",second.write());
+        orders.add(next);
+        data.put(PizzaTicket.ACTIVE,next.copy());
+        var cooking=PizzaOrders.load(root,lookup);
+        check(!cooking.quarantined() && cooking.byCook(cook)==cooking.find(second) && cooking.consistent(chest));
+        var run=cooking.find(second);
+        var dish=new ItemStack(pizza);
+        PizzaSale.stamp(dish,second);
+        chest.setItem(4,dish);
+        run.phase=PizzaOrders.Phase.READY;
+        run.slot=4;
+        run.work=(CompoundTag)dish.save(lookup);
+        run.saveTo(chest);
+        check(cooking.byCook(cook)==null && cooking.waiting(store).size()==2 && !data.contains(PizzaTicket.ACTIVE));
+        check(cooking.consistent(chest) && cooking.find(ticket).onTray(chest) && run.onTray(chest));
+        var pair=cooking.save(new CompoundTag(),lookup);
+        var damaged=pair.copy();
+        damaged.getList("Orders",10).getCompound(1).putInt("Slot",2);
+        check(PizzaOrders.load(damaged,lookup).quarantined());
+        var withThird=pair.copy();
+        next.put("Ticket",third.write());
+        withThird.getList("Orders",10).add(next);
+        data.put(PizzaTicket.ACTIVE,next.copy());
+        var restored=PizzaOrders.load(withThird,lookup);
+        check(restored.consistent(chest) && restored.find(third)==restored.byCook(cook));
+        var sameBuyer=withThird.copy();
+        sameBuyer.getList("Orders",10).getCompound(2).getCompound("Ticket").putUUID("Buyer",buyer);
+        check(PizzaOrders.load(sameBuyer,lookup).quarantined());
+        var missing=chest.removeItemNoUpdate(4);
+        check(!restored.find(second).onTray(chest) && restored.find(ticket).onTray(chest));
+        chest.setItem(4,missing);
+        restored.find(second).finish(chest);
+        check(restored.find(second)==null && restored.consistent(chest) && restored.find(ticket).onTray(chest));
+        check(restored.find(third).matches(chest) && data.getCompound(PizzaOrders.STORED).size()==1);
+        restored.find(ticket).finish(chest);
+        check(restored.consistent(chest) && !data.contains(PizzaOrders.STORED) && restored.find(third).matches(chest));
+        restored.find(third).finish(chest);
+        check(restored.consistent(chest) && !restored.owes(cook) && !data.contains(PizzaTicket.ACTIVE));
+        data.put(PizzaOrders.STORED,second.write());
+        check(!restored.consistent(chest));
+    }
+
     static void read(Path file) throws Exception {
         var n=NbtIo.readCompressed(file,NbtAccounter.unlimitedHeap());
         var chest=box();
@@ -99,12 +262,19 @@ public final class PizzaOrderChecks {
             var root=n.getCompound(phase.name());
             var book=PizzaOrders.load(root,lookup);
             check(!book.quarantined() && root.equals(book.save(new CompoundTag(),lookup)));
-            var r=book.byCook(cook);
+            var r=book.find(ticket);
+            if (phase==PizzaOrders.Phase.READY) {
+                check(r!=null && book.at(store)==null && book.byCook(cook)==null && book.owes(cook));
+                check(book.waiting(store).size()==1 && book.consistent(chest) && r.onTray(chest));
+                continue;
+            }
             check(r!=null && r.phase==phase && r.ticket.equals(ticket) && book.at(store)==r);
             check(r.matches(chest)==(phase==PizzaOrders.Phase.READY));
         }
         // A missing or swapped serving must be rejected before the non-empty stack codec or TFC clock.
-        var ready=PizzaOrders.load(n.getCompound("READY"),lookup).at(store);
+        storage(n,file);
+        multiple(n);
+        var ready=PizzaOrders.load(n.getCompound("READY"),lookup).find(ticket);
         var original=chest.removeItemNoUpdate(2);
         check(!ready.expired(null,chest));
         chest.setItem(2,new ItemStack(pizza));

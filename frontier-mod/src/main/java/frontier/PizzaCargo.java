@@ -145,8 +145,9 @@ final class PizzaCargo {
         throw new IllegalArgumentException("Освободите место для возврата посуды и остатков");
     }
 
-    record Delivery(int slot,ListTag stock) {}
-    Delivery deliver(FarmInventory box,int n,HolderLookup.Provider lookup) {
+    record Delivery(int slot,ListTag stock,boolean packed) {}
+    Delivery deliver(FarmInventory box,int n,ServerLevel level) {
+        var lookup=level.registryAccess();
         var left=new ArrayList<>(extras);
         if (has(GRATED)) left.add(get(GRATED));
         var stock=new ListTag();
@@ -158,7 +159,8 @@ final class PizzaCargo {
             stock.add(row);
         }
         for (var key:List.of(KNIFE,PEEL,OIL,WATER,LOG)) if (has(key)) deposit(box,n,get(key));
-        return new Delivery(deposit(box,n,get(DISH)),stock);
+        int packed=PizzaKeeping.vessel(box,n,get(DISH),level);
+        return new Delivery(packed>=0?packed:deposit(box,n,get(DISH)),stock,packed>=0);
     }
 
     CompoundTag write(HolderLookup.Provider lookup) {

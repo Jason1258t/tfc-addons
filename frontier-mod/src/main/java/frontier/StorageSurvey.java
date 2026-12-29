@@ -26,6 +26,11 @@ public final class StorageSurvey {
 
     static Optional<Device> describe(BlockState state) {
         var id=BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        // Optional equipment outside the base pack snapshot. Never infer cooling history from LIT.
+        if (PizzaKeeping.FRIDGE_ID.equals(id.toString()))
+            return Optional.of(new Device(id,"Пищевой холодильник","9 ячеек","Еда TFC",
+                    "При питании срок расходуется вчетверо медленнее","II · кухня",
+                    "Для заказов поставьте пустой холодильник вплотную к прилавку. Питание 120 В, 1 А. Выдача по чеку через меню кухни."));
         var type=StorageCatalog.find(id.toString());
         if (type==null) return Optional.empty();
         String kind=type.kind, hint=type.hint;

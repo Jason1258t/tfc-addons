@@ -23,7 +23,8 @@ public final class SupperCommand {
         if (!(event.getEntity() instanceof ServerPlayer owner) || !owner.isShiftKeyDown()
                 || event.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND
                 || !owner.getMainHandItem().isEmpty() || !owner.getOffhandItem().isEmpty()
-                || event.getUseBlock()==net.neoforged.neoforge.common.util.TriState.FALSE) return;
+                || event.getUseBlock()==net.neoforged.neoforge.common.util.TriState.FALSE
+                || !owner.canInteractWithBlock(event.getPos(),0)) return;
         var level=owner.serverLevel();
         var store=event.getPos();
         if (!level.hasChunkAt(store) || !(level.getBlockEntity(store) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)) return;
@@ -44,7 +45,7 @@ public final class SupperCommand {
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var root=Commands.literal("frontier-supper");
         var pizza=Commands.literal("pizza");
-        for (String action:new String[]{"post","hide","view","order","collect","cancel","discard"})
+        for (String action:new String[]{"post","hide","view","order","collect","cancel","discard","shelve","chill"})
             pizza.then(Commands.literal(action).then(Commands.argument("offer",UuidArgument.uuid()).executes(c->{
                 var actor=c.getSource().getPlayer();
                 if (actor==null) return 0;

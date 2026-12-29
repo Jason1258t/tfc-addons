@@ -109,6 +109,31 @@ final class KitchenVessel {
         return one;
     }
 
+    /** Only an empty, unmarked kitchen vessel can become a dedicated ready-meal slot.
+     * The caller works on a deep copy: even simulated food transfers can update TFC components. */
+    static boolean small(ItemStack vessel) {
+        return vessel.getCount()==1 && vessel.getItem().getClass().getName().equals(TFC+"items.VesselItem")
+                && vessel.is(FIRED);
+    }
+
+    static IItemHandler mealSlots(ItemStack vessel) {
+        if (!small(vessel)) return null;
+        try {
+            var api=Access.INSTANCE;
+            if (!api.plain(vessel,api.vessel) || !(api.get.invoke(null,vessel) instanceof IItemHandler inv)
+                    || inv.getSlots()!=4 || !(boolean)api.inventory.invoke(inv)) return null;
+            for (int i=1;i<4;i++) if (!inv.getStackInSlot(i).isEmpty()) return null;
+            return inv;
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
+            throw new IllegalStateException("Сверьте сосуд с готовым блюдом",unavailable);
+        }
+    }
+
+    static boolean preservedMeal(ItemStack item) {
+        try { return Access.INSTANCE.preserved(item); }
+        catch (ReflectiveOperationException e) { throw new IllegalStateException("Проверьте сохранность блюда",e); }
+    }
+
     /** Read raw values only to avoid TFC's in-place sanitize() on shared nested components, even on refusal. */
     private static final class Access {
         static final Access INSTANCE=load();

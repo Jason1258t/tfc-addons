@@ -121,6 +121,9 @@ public final class PizzaOrderT18 {
             }
         }
         var state=data.getCompound(ACTIVE);
+        var held=data.getCompound("FrontierPizzaStored");
+        if (state.isEmpty() && held.size()==1)
+            state=held.getCompound(held.getAllKeys().iterator().next());
         var ticket=state.getCompound("Ticket");
         require(ticket.hasUUID("Buyer") && GUEST.equals(ticket.getUUID("Buyer")),"buyer "+state);
         var cook=ticket.getCompound("Menu").getCompound("Point").getUUID("Cook");
@@ -157,7 +160,7 @@ public final class PizzaOrderT18 {
         guest.getInventory().setItem(0,item(SPUR).copyWithCount(price));
         claim=action(guest,"pizza collect");
         require(click(guest,claim)==1 && click(guest,claim)==0,"sale or replay");
-        require(!data.contains(ACTIVE) && count(SPUR)==price && count("firmalife:food/cooked_pizza")==0
+        require(!data.contains(ACTIVE) && !data.contains("FrontierPizzaStored") && count(SPUR)==price && count("firmalife:food/cooked_pizza")==0
                 && guest.getInventory().countItem(item("firmalife:food/cooked_pizza").getItem())==1
                 && guest.getInventory().countItem(item(SPUR).getItem())==0 && SettlementService.balance(context())==64
                 && ticket.getUUID("Receipt").equals(data.getCompound("FrontierLastPizza").getUUID("Receipt")),"receipt");

@@ -1,6 +1,8 @@
 package frontier;
 
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -12,8 +14,8 @@ import static frontier.Territory.require;
 
 /** One menu view per customer. Clicks carry no mutable coordinates, price or buyer supplied by the client. */
 final class PizzaMenu {
-    private static final WeakHashMap<ServerPlayer,Offer> OFFERS=new WeakHashMap<>();
-    private record Offer(UUID nonce,String world,long until,PizzaTicket.Menu menu,PizzaTicket ticket) {
+    private static final WeakHashMap<ServerPlayer,List<Offer>> OFFERS=new WeakHashMap<>();
+    private record Offer(UUID nonce,String world,long until,PizzaTicket.Menu menu,PizzaTicket ticket,int shelf,int fridge) {
         boolean valid(UUID id,String dimension,long now) {
             return nonce.equals(id) && world.equals(dimension) && now<until;
         }
@@ -29,7 +31,8 @@ final class PizzaMenu {
         var l=actor.serverLevel();
         var point=DiningRoom.registered(l,store);
         return point!=null && l.getBlockEntity(store) instanceof ChestBlockEntity box
-                && (box.getPersistentData().contains(PizzaTicket.SIGN) || box.getPersistentData().contains(PizzaTicket.ACTIVE));
+                && (box.getPersistentData().contains(PizzaTicket.SIGN) || box.getPersistentData().contains(PizzaTicket.ACTIVE)
+                    || box.getPersistentData().contains(PizzaOrders.STORED));
     }
 
     static Component page(ServerPlayer actor,BlockPos store) {
@@ -42,39 +45,62 @@ final class PizzaMenu {
         try {
             var box=PizzaTicket.nearby(actor,point);
             var data=box.getPersistentData();
-            var run=PizzaOrders.get(l).at(store);
+            var book=PizzaOrders.get(l);
+            var run=book.at(store);
+            var stored=book.waiting(store);
             boolean posted=data.contains(PizzaTicket.SIGN);
-            if (!posted && run==null && !owner) return Component.empty();
+            if (!posted && run==null && stored.isEmpty() && !owner) return Component.empty();
             var menu=run!=null?run.menu:posted?PizzaTicket.Menu.read(data.getCompound(PizzaTicket.SIGN))
-                    :PizzaTicket.discover(actor,point);
-            require(point.equals(menu.point()),"Сверьте именной прилавок");
-            var offer=new Offer(UUID.randomUUID(),l.dimension().location().toString(),l.getGameTime()+1200,
-                    menu,run==null?null:run.ticket);
-            OFFERS.put(actor,offer);
+                    :!stored.isEmpty()?stored.getFirst().menu:PizzaTicket.discover(actor,point);
+            require(point.equals(menu.point()) && book.consistent(box),"Сверьте именной прилавок и журнал заказов");
+            var offers=new ArrayList<Offer>();
+            String world=l.dimension().location().toString();
+            long until=l.getGameTime()+1200;
+            var offer=new Offer(UUID.randomUUID(),world,until,menu,run==null?null:run.ticket,-1,-1);
+            offers.add(offer);
             out.append(" · "+menu.price()+" spur за целую при получении");
-            if (run!=null) {
-                if (!owner && !run.ticket.buyer().equals(actor.getUUID())) return out.append(" · кухня занята");
-                require(run.matches(box),"Сверьте заказ на прилавке");
-                out.append("\n"+run.status());
-                boolean buyer=run.ticket.buyer().equals(actor.getUUID());
-                if (buyer) out.append(" · чек …"+run.ticket.receipt().toString().substring(28));
-                if (run.phase==PizzaOrders.Phase.READY && !run.onTray(box)) {
-                    out.append(" · проверьте блюдо и номер чека на прилавке");
-                } else if (run.expired(l,box)) {
+            boolean waiting=false;
+            int shelf=owner && !stored.isEmpty()?PizzaKeeping.available(actor,point,false):-1;
+            int fridge=owner && !stored.isEmpty()?PizzaKeeping.available(actor,point,true):-1;
+            for (var ready:stored) {
+                boolean buyer=ready.ticket.buyer().equals(actor.getUUID());
+                if (!owner && !buyer) continue;
+                waiting|=buyer;
+                var claim=new Offer(UUID.randomUUID(),world,until,ready.menu,ready.ticket,shelf,fridge);
+                offers.add(claim);
+                out.append("\nЧек …"+ready.ticket.receipt().toString().substring(28)+" · "+ready.location());
+                if (!ready.onTray(box)) out.append(" · сверьте блюдо и чек");
+                else if (ready.expired(l,box)) {
                     out.append(" · испортилась, оплаты нет");
-                    if (owner) out.append(button(offer,"Списать без оплаты","discard"));
-                } else if (buyer && run.phase==PizzaOrders.Phase.READY)
-                    out.append(button(offer,"Забрать за "+menu.price()+" spur","collect"));
-                if (run.phase==PizzaOrders.Phase.PICKUP) out.append(button(offer,"Отменить заказ","cancel"));
-                out.append(button(offer,"Обновить","view"));
+                    if (owner) out.append(button(claim,"Списать без оплаты","discard"));
+                } else {
+                    if (buyer) out.append(button(claim,"Забрать за "+ready.menu.price()+" spur","collect"));
+                    else out.append(" · ждёт покупателя");
+                    if (shelf>=0 && ready.slot<PizzaKeeping.CHEST)
+                        out.append(button(claim,"На полку "+PizzaKeeping.shelf(store,shelf).toShortString(),"shelve"));
+                    if (fridge>=0 && ready.slot<PizzaKeeping.CHEST)
+                        out.append(button(claim,"В "+PizzaKeeping.label(store,fridge),"chill"));
+                }
+            }
+            if (run!=null) {
+                boolean buyer=run.ticket.buyer().equals(actor.getUUID());
+                if (owner || buyer) {
+                    out.append("\n"+run.status());
+                    if (buyer) out.append(" · чек …"+run.ticket.receipt().toString().substring(28));
+                    if (run.phase==PizzaOrders.Phase.PICKUP) out.append(button(offer,"Отменить заказ","cancel"));
+                } else if (!waiting) out.append(" · кухня занята");
             } else if (posted) {
-                if (owner) out.append(button(offer,"Снять с меню","hide"));
-                if (KitchenJob.cooking(l,point.cook(),store)) return out.append(" · повар занят");
-                out.append(button(offer,"Заказать пиццу","order"));
-            } else {
+                if (owner && stored.isEmpty()) out.append(button(offer,"Снять с меню","hide"));
+                if (!waiting) {
+                    if (KitchenJob.cooking(l,point.cook(),store)) out.append(" · повар занят");
+                    else out.append(button(offer,"Заказать пиццу","order"));
+                }
+            } else if (stored.isEmpty()) {
                 out.append("\nЧаша "+menu.bowl().toShortString()+" · печь "+menu.top().below().toShortString());
                 out.append(button(offer,"Включить в меню для посетителей","post"));
             }
+            if (run!=null || !stored.isEmpty()) out.append(button(offer,"Обновить","view"));
+            OFFERS.put(actor,List.copyOf(offers));
             return out;
         } catch (IllegalStateException | IllegalArgumentException unavailable) {
             return out.append(" · "+(owner?unavailable.getMessage():"заказ временно недоступен"));
@@ -83,7 +109,8 @@ final class PizzaMenu {
 
     static Component act(ServerPlayer actor,UUID nonce,String action) {
         var l=actor.serverLevel();
-        var offer=OFFERS.get(actor);
+        var offer=OFFERS.getOrDefault(actor,List.of()).stream()
+                .filter(o->o.nonce().equals(nonce)).findFirst().orElse(null);
         require(offer!=null && offer.valid(nonce,l.dimension().location().toString(),l.getGameTime()),
                 "Обновите меню у прилавка");
         OFFERS.remove(actor);
@@ -92,11 +119,11 @@ final class PizzaMenu {
         var box=PizzaTicket.nearby(actor,point);
         var data=box.getPersistentData();
         var book=PizzaOrders.get(l);
-        var run=book.at(point.store());
+        var run=offer.ticket()==null?book.at(point.store()):book.find(offer.ticket());
         if (action.equals("view")) return page(actor,point.store());
         require(run==null?offer.ticket()==null:run.ticket.equals(offer.ticket()),"Заказ изменился. Обновите меню");
         if (action.equals("post") || action.equals("hide")) {
-            require(point.owner().equals(actor.getUUID()) && run==null && !data.contains(PizzaTicket.ACTIVE),
+            require(point.owner().equals(actor.getUUID()) && run==null && !PizzaOrders.reserved(l,point.cook(),point.store()),
                     "Изменить свободное меню может только владелец");
             if (action.equals("post")) {
                 require(!data.contains(PizzaTicket.SIGN) && menu.equals(PizzaTicket.discover(actor,point))
@@ -112,9 +139,13 @@ final class PizzaMenu {
             book.order(actor,menu);
         } else {
             require(run!=null,"Проверьте номер заказа");
+            if (action.equals("shelve") || action.equals("chill")) {
+                run.shelve(actor,action.equals("chill")?offer.fridge():offer.shelf());
+                return page(actor,point.store());
+            }
             if (action.equals("discard")) {
                 run.discard(actor);
-                return Component.literal("Пицца списана без оплаты. Испорченное блюдо осталось в сундуке.");
+                return Component.literal("Пицца списана без оплаты. Испорченное блюдо осталось в ячейке хранения.");
             }
             if (action.equals("collect")) {
                 run.collect(actor,offer.ticket().receipt(),menu.price());

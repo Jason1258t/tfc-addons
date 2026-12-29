@@ -33,18 +33,26 @@ final class PizzaSale {
     static void pay(PizzaTicket ticket,UUID buyer,UUID receipt,int price,Port store,int slot,Port customer,
                     HolderLookup.Provider lookup,ToIntFunction<ItemStack> denomination,Path folder,
                     java.util.function.Predicate<ItemStack> matches,Runnable begin) {
+        require(slot>=0 && slot<store.container().getContainerSize(),"Сверьте ячейку");
+        pay(ticket,buyer,receipt,price,store,customer,lookup,denomination,folder,matches,begin,
+                till->till.takeGoods(slot,1));
+    }
+
+    // Prepare the actual serving on a detached inventory. No live storage mutation before the sale fence.
+    static void pay(PizzaTicket ticket,UUID buyer,UUID receipt,int price,Port store,Port customer,
+                    HolderLookup.Provider lookup,ToIntFunction<ItemStack> denomination,Path folder,
+                    java.util.function.Predicate<ItemStack> matches,Runnable begin,
+                    java.util.function.Function<FarmInventory,ItemStack> take) {
         var box=store.container();
         var inventory=customer.container();
         require(ticket.buyer().equals(buyer) && ticket.receipt().equals(receipt) && ticket.menu().price()==price
-                && slot>=0 && slot<box.getContainerSize() && inventory.getContainerSize()>=36 && inventory!=box
+                && inventory.getContainerSize()>=36 && inventory!=box
                 && customer.data()!=store.data(),"Чек выдан другому покупателю или цена изменилась");
-        var stack=box.getItem(slot);
-        require(labelled(stack,receipt) && matches.test(stack),
-                "Сверьте свежесть, состав и номер блюда");
         var till=FarmInventory.copy(box,box.getContainerSize(),denomination);
         var bag=FarmInventory.copy(inventory,36,denomination);
         try {
-            var actual=till.takeGoods(slot,1);
+            var actual=take.apply(till);
+            require(labelled(actual,receipt) && matches.test(actual),"Сверьте свежесть, состав и номер блюда");
             bag.pay(0,till,0,price,true);
             bag.put(actual,0,36);
         } catch (FarmMarket.Refusal unavailable) {

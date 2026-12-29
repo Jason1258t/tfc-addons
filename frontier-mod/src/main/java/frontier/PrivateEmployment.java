@@ -75,8 +75,12 @@ public final class PrivateEmployment {
     }
 
     @SubscribeEvent public static void open(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel() instanceof ServerLevel level && foreign(level,event.getPos(),event.getEntity().getUUID()))
-            event.setCanceled(true);
+        if (event.getLevel() instanceof ServerLevel level && foreign(level,event.getPos(),event.getEntity().getUUID())) {
+            // LOWEST menu listeners never see an already cancelled chest interaction. Route only the
+            // empty-hand gesture through the usual checked menu, keeping the chest itself closed.
+            try { SupperCommand.inspect(event); }
+            finally { event.setCanceled(true); }
+        }
     }
 
     @SubscribeEvent public static void breakChest(BlockEvent.BreakEvent event) {

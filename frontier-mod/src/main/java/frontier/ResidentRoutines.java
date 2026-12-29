@@ -81,7 +81,6 @@ public final class ResidentRoutines {
    if (kitchen!=null && phase.activity()==Activity.FOOD && !kitchen.mealtime()) kitchen=null;
    var pizza=phase.activity()==Activity.WORK && v.role().equals("cook") && kitchen==null
            ?PizzaOrders.get(level).byCook(resident.npc()):null;
-   if(pizza!=null && pizza.phase==PizzaOrders.Phase.READY) pizza=null;
    var serviceFocus=service==null?null:service.target(level);
    if(service!=null && serviceFocus==null && !service.busy())service=null;
    Destination dest;
