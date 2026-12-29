@@ -117,11 +117,17 @@ frontier-t18-care-20261229-100219-ebef0553 a8c085f91d410719978cc5226e3838be3370c
     screenshots/scene-frontier-t18-care-forecast.png e3b6a75bf8be82b9252929eeb194bcdf842b557e5a69679a179b88330cf5ac48
     screenshots/scene-frontier-t18-care-inlet.png 2abc637332e42c48435d960f2de162b9eba26b96477cdd90060b893e622d9160
 
-frontier-w18-20261229-100554-e73af937 952e944de4d9bf404dda429b7d283c931e05edc9 addon_stand=pending
+frontier-w18-20261229-100554-e73af937 952e944de4d9bf404dda429b7d283c931e05edc9 addon_stand=accepted
   main a258df35be60a36988f8694d38cbf4e16bb0f1ef81ba1968e7f5ba04f443f8c1
   devtest 83243def8ea93e2c1936ef900b6894b1cf02ba5bb4f15d9d8da9b27d4d02b95c
-  20261229-100601-095a start from new no local result
-  20261229-100607-de45 resume from 20261229-100601-095a no local result
+  20261229-100601-095a start from new passed jars=verified 20261117-180033-6dff
+    rcon d39f10b3d52785e6347a1ae5813ff74be1ceec47972e6eb1277aa4821dbca466
+    FRONTIER W18 start
+    FRONTIER W18 PASS start shared=blocked stale=blocked reissue=blocked water=1000-975 planted=true dry=15 wet=35 ticks=264
+  20261229-100607-de45 resume from 20261229-100601-095a passed jars=verified 20261117-180033-6dff
+    rcon d6769b9a16bf4f5b1696fa62d9970698a25309930ee20c0996184c75114e70ad
+    FRONTIER W18 resume
+    FRONTIER W18 PASS resume replay=blocked water=975-950 stop=blocked ticks=270
 
 frontier-w18-pipe-20261229-101141-9bf5b9e4 a4ee24e6ce26d6c6000d4178abccac8de2ced82a addon_stand=pending
   main 527ff35fc5395f2079ec07e25eeb71185fc1fc80d81f697c1d24457e540f4a52
@@ -211,3 +217,19 @@ frontier-irrigation-build18-20261229-110518-5c894da0 13cd0ccf487c09658ba1edebee3
   main 94587579f9b50e64692eb225ab223bf977b66ed2eeaf76d46128068610287700
   devtest 4301fb60b3c3a9425cd698f80037a10adf300c1e098a5b9c48f2b8e815c5a4d7
   20261229-110546-f04c build from new no local result
+
+frontier-irrigation-delivery18-20261229-111348-7f4efd2e 2fd0ce304b49d60b528d04e8e51a83f150238cd4 addon_stand=pending
+  main 45ff7267cea194aeab9108cec04249e38774217222f4b93cd095ca0d7fbde0c9
+  devtest 7c9062278b4019475e65ca36fb37bdc62f027087f943c814dc5836c47cd43670
+  20261229-111358-59b2 delivery from new no local result
+
+frontier-irrigation-resume18-20261229-111359-2eb24d19 2fd0ce304b49d60b528d04e8e51a83f150238cd4 addon_stand=pending
+  main 45ff7267cea194aeab9108cec04249e38774217222f4b93cd095ca0d7fbde0c9
+  devtest 7c9062278b4019475e65ca36fb37bdc62f027087f943c814dc5836c47cd43670
+  20261229-111405-2cb0 carry from new no local result
+  20261229-111419-f803 resume from 20261229-111405-2cb0 no local result
+
+frontier-t18-layout-20261229-111420-a13c7aa2 2fd0ce304b49d60b528d04e8e51a83f150238cd4 addon_stand=pending
+  main 45ff7267cea194aeab9108cec04249e38774217222f4b93cd095ca0d7fbde0c9
+  devtest 7c9062278b4019475e65ca36fb37bdc62f027087f943c814dc5836c47cd43670
+  20261229-111429-14ad client from new no local result
