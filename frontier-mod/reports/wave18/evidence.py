@@ -94,8 +94,9 @@ def verify(name):
         elif step["step"] == "client":
             for shot in sorted(dest.rglob("*.png")):
                 print("   ", shot.relative_to(dest), sha(shot))
-    print()
 
 
-for run in RUNS:
+for index, run in enumerate(RUNS):
+    if index:
+        print()
     verify(run)

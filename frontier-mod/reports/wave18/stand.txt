@@ -34,10 +34,14 @@ frontier-f18-20261229-095003-a21b24f5 323b34b51b5a77edc9b93dd2833ed8cae984aa48 a
     FRONTIER F18 START resume
     FRONTIER F18 PASS resume persisted=both mixed=blocked split=isolated replacement=blocked reissued=new ticks=100
 
-frontier-t18-20261229-095122-63bde2a5 9a7e58b2b767c2c21418a35152a52b370c0e710b addon_stand=pending
+frontier-t18-20261229-095122-63bde2a5 9a7e58b2b767c2c21418a35152a52b370c0e710b addon_stand=accepted
   main 9ad32a37d751dc161a639a774d5d23ac9e63b7c4ba79840cd705bc986147b76a
   devtest 7b6916f66c86ed4e430fc656c01f0f1472cb678f5fde162c8fcdcdbcab003f13
-  20261229-095129-a4e5 client from new no local result
+  20261229-095129-a4e5 client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-t18-confirm.png 68b36175dd521360043998704ed344627e58f5d4ee082c2cf9661ca2c3078ba5
+    screenshots/scene-frontier-t18-dedicated.png 4d487ba12114ce038bc7521b4faf13196f902a2eb28499bccf3f26bd658eb273
+    screenshots/scene-frontier-t18-released.png d5351fe32a0cec56bf2bda7ce223573dc63a02f6edbed13dab2ede175cc25c3f
+    screenshots/scene-frontier-t18-shared.png dbba3d8072de198832bd529f7ab1d4899a062950260e61d45f3fadde4562fcfd
 
 frontier-k17-20261229-095224-6cd89b25 c5ee7b845fcd3ade0ac2b4a4d855b324efc10381 addon_stand=pending
   main 9504f524f1ebe1b035f92f73894db9f12f60b6306a9d700bc51fba3af8ea1439
@@ -108,4 +112,3 @@ frontier-f46-20261229-101429-585f6830 914a46b746001fd184b79bcf34a229218d2b3f52 a
   devtest d1b3350f6514ad19a7a7af98ad9dc003e626abadcce506280aee75dac052c072
   20261229-101436-473f carrot from new no local result
   20261229-101443-691b cabbage from new no local result
-
