@@ -806,10 +806,13 @@ frontier-cheese-service18-20261229-170246-3c1ef9b4 57af08f8e346e81999b214ec45ad0
     FRONTIER CHEESEWORKER18 ASSERTFAIL tick=7800 java.lang.AssertionError: timeout PLACE worker=(1611.9043653403446, 200.0, 1600.2125787160996) Routine schedule: WORK; food presence=UNCONFIGURED (availability only, no consumption); leisure=unconfigured
   20261229-170338-9b47 refill from 20261229-170314-bfc1 cancelled before launch, source failed
 
-frontier-cheese-priority18-20261229-170341-b8459b79 57af08f8e346e81999b214ec45ad0bb07058fd8e addon_stand=pending
+frontier-cheese-priority18-20261229-170341-b8459b79 57af08f8e346e81999b214ec45ad0bb07058fd8e addon_stand=accepted
   main 8fda9c5f6a90fc0df280178f2fff8689737d1e1776a9b4d4524528918b434b55
   devtest 990028ea975dbbeda686cb43d35ec28cbc63972682ba5e4dffcd1df4520d5711
-  20261229-170422-7e66 priority from new no local result
+  20261229-170422-7e66 priority from new passed jars=verified 20261117-180033-6dff
+    rcon 51bafa8090a9e631baad7561e325a72dae4280116b6c0bb99dd9b24b5efed92e
+    FRONTIER CHEESESERVICE18 START
+    FRONTIER CHEESESERVICE18 PASS fixture=2 kitchen=1 personal=1 priority=kitchen returned=1 blocked=lid stale=blocked replay=blocked paid=0 dates=kept ticks=639
 
 frontier-cheese-manual18-20261229-171331-9975b4ff 95aab7b7120d7d4b5bda022f2edcbf0231bedb70 addon_stand=pending
   main a2ca65c3079c06516453ef3049b06c872c993ac131e3dd3df07da29772b428e4
