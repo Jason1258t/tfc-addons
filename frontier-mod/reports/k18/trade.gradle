@@ -3,7 +3,8 @@ allprojects {
         def target = layout.buildDirectory.dir('k18/trade')
         tasks.register('compileTradeChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/k18/TradeChecks.java'),project.file('reports/k18/fixtures/FoodCapability.java'),project.file('reports/k18/fixtures/IFood.java'))
+            source(project.file('reports/k18/TradeChecks.java'),project.file('reports/k18/MixedTradeChecks.java'),
+                    project.file('reports/k18/fixtures/FoodCapability.java'),project.file('reports/k18/fixtures/IFood.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
         }
@@ -16,7 +17,7 @@ allprojects {
                 jvmArgs '-XX:ActiveProcessorCount=2'
                 classpath = files(target, sourceSets.main.runtimeClasspath)
                 mainClass = 'frontier.TradeChecks'
-                args(name == 'tradeSeed' ? 'seed' : 'reload', path.absolutePath)
+                args(name == 'tradeSeed' ? 'seed' : 'reload', path.absolutePath,project.file('reports/k18/fixtures/single').absolutePath)
             }
         }
     }

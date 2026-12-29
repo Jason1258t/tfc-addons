@@ -32,7 +32,7 @@ import static frontier.FarmMarket.Action.*;
 public final class TradeChecks {
     static int checks;
     static RegistryAccess lookup;
-    static Item coin,carrot;
+    static Item coin,carrot,cabbage;
     static DataComponentType<CompoundTag> food;
     static final UUID town=id(1),seller=id(2),lot=id(3);
     static final BlockPos work=new BlockPos(21,64,5),till=new BlockPos(6,64,6);
@@ -57,6 +57,7 @@ public final class TradeChecks {
         ((MappedRegistry<?>)components).unfreeze();
         coin=Registry.register(items,ResourceLocation.parse("numismatics:spur"),new Item(new Item.Properties()));
         carrot=Registry.register(items,ResourceLocation.parse(quote.item()),new Item(new Item.Properties()));
+        cabbage=Registry.register(items,ResourceLocation.parse("tfc:food/cabbage"),new Item(new Item.Properties()));
         food=Registry.register(components,ResourceLocation.parse("tfc:food"),
                 DataComponentType.<CompoundTag>builder().persistent(CompoundTag.CODEC.xmap(java.util.function.Function.identity(),
                         FoodCapability::sanitize)).build());
@@ -97,7 +98,7 @@ public final class TradeChecks {
         t.putString("Phase",phase);
         var copy=KitchenTrade.read(t,lookup);
         test(copy.actor().equals(w.actor()) && copy.order().equals(w.order()) && copy.point().equals(kitchen)
-                && copy.quote().equals(quote) && copy.save(lookup).equals(t));
+                && copy.quote().equals(w.quote()) && copy.save(lookup).equals(t));
         return copy;
     }
     static void seed(Path dir) throws Exception {
@@ -257,6 +258,7 @@ public final class TradeChecks {
     public static void main(String[] args) throws Exception {
         bootstrap();
         var dir=Path.of(args[1]);
-        if ("seed".equals(args[0])) {taxChange();seed(dir);} else resume(dir);
+        if ("seed".equals(args[0])) {taxChange();seed(dir);MixedTradeChecks.seed(dir.resolve("mixed"),Path.of(args[2]));}
+        else {MixedTradeChecks.resume(dir.resolve("mixed"));resume(dir);}
     }
 }
