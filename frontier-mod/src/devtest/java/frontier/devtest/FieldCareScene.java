@@ -169,7 +169,10 @@ public final class FieldCareScene {
             var workers=page().getList("Farmers",Tag.TAG_COMPOUND);
             var valves=workers.getCompound(0).getLongArray("Valves");
             scene.check("Свои сундук и вентиль",workers.size()==1 && workers.getCompound(0).getUUID("Id").equals(farmer)
-                    && workers.getCompound(0).getLong("Work")==farm.asLong() && valves.length==1 && valves[0]==valve.asLong());
+                    && workers.getCompound(0).getLong("Work")==farm.asLong() && valves.length==2
+                    && java.util.Arrays.stream(valves).anyMatch(v->v==valve.asLong())
+                    && java.util.Arrays.stream(valves).anyMatch(v->v==LandBook.DRY_FIELD.asLong()));
+            if (valves[0]!=valve.asLong()) click(79,"→");
             // Bring both ends together, try crossing them, reopen the interval and use both step sizes.
             for (int i=0;i<10;i++) click(102,"+10");
             click(102,"+1");click(124,"-1");
@@ -212,6 +215,8 @@ public final class FieldCareScene {
             press("field_carrot");
         },"FIELD_FORECAST");
         scene.client("Прогноз",()->scene.check("Вторая культура",page().getInt("Choice")==1 && button("field_map")!=null));
+        step(scene,"Ячмень",()->press("field_barley"),"FIELD_FORECAST");
+        scene.client("Три культуры",()->scene.check("Ячмень",page().getInt("Choice")==2 && button("field_map")!=null));
         scene.ticks(6).shot("forecast");
         step(scene,"Точка подачи",()->press("field_map"),"READ");
         scene.client("Вентиль на карте",()->scene.check("Карта",page().getLong("Center")==valve.asLong()
