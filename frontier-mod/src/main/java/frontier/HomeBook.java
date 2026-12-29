@@ -97,6 +97,13 @@ public final class HomeBook {
         }
     }
 
+    /** A road ends at the map marker B. A reserved plan always has priority over the current draft. */
+    static HomePlan project(HomeRequest q) {
+        var front=FACES.get(q.facing());
+        int road=q.view().road()?HomePlan.roadTo(q.a(),front,q.b()):HomePlan.MIN_ROAD;
+        return new HomePlan(q.a(),front,q.wood()==0?"oak":"birch",q.view().panes(),road);
+    }
+
     private static Offer site(Context c,HomeRequest q,CompoundTag out,long token,long expires) {
         var core=c.core().getBlockPos();
         var town=c.town().id();
@@ -104,12 +111,14 @@ public final class HomeBook {
         var parcel=land.at(q.a());
         var homes=land.homes(town,c.actor().getUUID());
         UUID id=parcel!=null && homes.containsKey(parcel.id())?parcel.id():null;
-        var plan=id==null?new HomePlan(q.a(),FACES.get(q.facing()),q.wood()==0?"oak":"birch",
-                q.view()==HomeRequest.View.PANES):homes.get(id);
+        var plan=id==null?project(q):homes.get(id);
         out.putLong("Corner",plan.corner().asLong());
         out.putInt("Facing",FACES.indexOf(plan.front()));
         out.putString("Wood",plan.wood());
         out.putBoolean("Panes",plan.panes());
+        out.putInt("Road",plan.road());
+        out.putLong("End",plan.end().asLong());
+        out.putInt("Total",plan.bill().values().stream().mapToInt(Integer::intValue).sum());
         out.putLong("Door",plan.door().asLong());
         out.putLong("Head",plan.head().asLong());
         out.putLong("Approach",plan.approach().asLong());
@@ -163,7 +172,7 @@ public final class HomeBook {
         var who=HomeResidence.occupant(c.town(),plan.head());
         if (who!=null) {
             out.putUUID("Occupant",who);
-            out.putString("Status","Здесь живёт "+describe(c,who)+". Прежняя койка освобождена");
+            out.putString("Status","Здесь живёт "+describe(c,who));
             return null;
         }
         if (c.town().homes().contains(plan.head().asLong()) && !c.town().freeHome(plan.head().asLong())) {
