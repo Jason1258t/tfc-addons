@@ -257,6 +257,38 @@ function compareFarms(){
 }
 compareFarms()
 
+function kitchenSales(){
+  const heading=all('#logistics h2').find(h=>h.textContent==='Заказ кухни у фермера')
+  heading.insertAdjacentHTML('afterend',`
+    <section class="widget" id="soup">
+      <small>Касса кухни · пробный расчёт в spur</small>
+      <p>В каждой варке две миски. Первую уже купили. Проверьте, как меняется выручка при разном спросе на вторую.</p>
+      <label>Варок за период <input type="range" min="1" max="6" value="1"><output></output></label>
+      <label>Продано вторых мисок <input type="range" min="0" max="1" value="1"><output></output></label>
+      <label>Налог фермера <input type="range" min="0" max="100" value="10"><output></output> %</label>
+      <div class="summary" aria-live="polite"></div>
+      <p>В примере хозяйство продаёт весь заказ по частям. У него нет иных расходов и переноса с прошлого периода. Для кухни ещё предстоит вычесть топливо, посуду, перевозку и оплату труда.</p>
+    </section>`)
+  const inputs=all('#soup input')
+  const labels=all('#soup output')
+  const [batches,extra,tax]=inputs
+  function update(){
+    extra.max=batches.value
+    if(+extra.value>+batches.value) extra.value=batches.value
+    inputs.forEach((v,i)=>labels[i].value=v.value)
+    const n=+batches.value, bowls=n+Number(extra.value), paid=9*n, received=6*bowls
+    const farm=farmPeriod({operator:'farmer',orders:[{id:'kitchen',amount:paid}],seeds:0,rate:+tax.value,
+      cash:{farmer:0,player:0,town:0,buyer:paid,seeds:0}})
+    const amounts=[['Овощи',paid],['Выручка',received],['Фермеру',farm.change.farmer],['В казну',farm.tax],['Кухне',received-paid]]
+    get('#soup .summary').innerHTML='<div class="amounts">'+amounts.map(([label,value])=>
+      '<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('')+'</div>'+
+      '<p>Морковь × '+2*n+', капуста × '+n+'. Продано '+bowls+' из '+2*n+' мисок. Дробный перенос налога — '+(farm.carry/100).toLocaleString('ru-RU')+' spur.</p>'
+  }
+  inputs.forEach(v=>v.oninput=update)
+  update()
+}
+kitchenSales()
+
 function hydrationExample(){
   const heading=all('#food h2').find(h=>h.textContent==='Влажность и подготовка поля')
   const soils=['Земля','Глина','Песок','Гравий']
