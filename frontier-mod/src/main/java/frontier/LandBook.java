@@ -96,9 +96,9 @@ public final class LandBook {
                 || !page.hasUUID("Farmer") || !page.contains("Valve",Tag.TAG_LONG) || !page.contains("Work",Tag.TAG_LONG)
                 || !careCoverage(page) || !page.contains("Bounds",Tag.TAG_INT)) return null;
         int bounds=page.getInt("Bounds");
-        if (bounds<0 || bounds/101>bounds%101) return null;
+        if (!FieldLayout.valid(page.getInt("Layout")) || bounds<0 || bounds/101>bounds%101) return null;
         return new Request(menu,Action.CARE_ASSIGN,BlockPos.of(page.getLong("Valve")),BlockPos.of(page.getLong("First")),
-                BlockPos.of(page.getLong("Last")),page.getUUID("Farmer"),page.getLong("Signature"),bounds);
+                BlockPos.of(page.getLong("Last")),page.getUUID("Farmer"),page.getLong("Signature"),FieldLayout.pack(page.getInt("Layout"),bounds));
     }
 
     public static final BlockPos DRY_FIELD=new BlockPos(0,-2048,0);
