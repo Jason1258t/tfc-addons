@@ -382,6 +382,24 @@ public final class HomeBuildChecks {
         check(row.getInt("Transit")==4 && row.getInt("Stock")==0 && row.getInt("Missing")==0,"signed delivery");
         var saved=ledger.save(new CompoundTag(),lookup);
         var loaded=CourierJob.load(saved,lookup);
+        // An external loss after pickup is different from cancelling an uncollected reservation.
+        var lost=CourierJob.load(saved.copy(),lookup);
+        var origin=read(WORK,save(source));
+        var empty=chest(DEST);
+        empty.data().putUUID(HomeRepair.KEY,order.id());
+        var spare=(ChestBlockEntity)empty.items();
+        var pending=lost.owned(OWNER,id);
+        denied(()->HomeDelivery.current(order,spare,lost));
+        denied(()->HomeRepair.inspect(order,spare,lost.occupied(DEST),pending.phase()));
+        lost.visit(pending,origin,empty,DEST);
+        check(pending.phase()==CourierJob.Phase.CARRYING && pending.view(OWNER).cargo().getCount()==4,"lost receipt delivered");
+        // Even a direct cancellation in the journal cannot prove that the old receiver never accepted the load.
+        lost.cancelOwned(OWNER,id);
+        for (int n=0;n<3;n++) lost.visit(pending,origin,empty,WORK);
+        denied(()->HomeRepair.inspect(order,spare,lost.occupied(DEST),pending.phase()));
+        check(pending.phase()==CourierJob.Phase.RETURNING && pending.view(OWNER).cargo().getCount()==4
+                && lost.occupied(DEST) && origin.items().countItem(glass)==2 && spare.isEmpty(),"unverified cargo moved");
+        System.out.println("PASS "+trip.item()+" missing receiver after reload: source=2 cargo=4 spare=0 returning held");
         var returning=CourierJob.load(saved.copy(),lookup);
         var backFrom=read(WORK,save(source));
         var backTo=read(DEST,save(dest));
