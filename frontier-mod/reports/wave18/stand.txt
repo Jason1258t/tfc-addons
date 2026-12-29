@@ -573,17 +573,29 @@ frontier-irrigation-delivery18-20261229-142621-8aa8fed4 ca66515b0047ec7e9ddcdbd4
     FRONTIER BUILD18 START delivery
     FRONTIER BUILD18 DELIVERY PASS paid=128 shipped=1+1 replay=blocked pipes=2 valve=1 till=1 hoe=1 trips=3 farmerWalk=25.17192597945418 ticks=1019
 
-frontier-irrigation-resume18-20261229-142632-72db4f57 ca66515b0047ec7e9ddcdbd4a106415e015b9c53 addon_stand=pending
+frontier-irrigation-resume18-20261229-142632-72db4f57 ca66515b0047ec7e9ddcdbd4a106415e015b9c53 addon_stand=accepted
   main a2c86835252a311b1f66ec0facc63c3f8877cbaae46dfe503546bc50592f966f
   devtest 53b373055168d77ac66c2a805bb895529c02054187d5955d491020adb8d73e45
-  20261229-142645-98a7 carry from new no local result
-  20261229-142652-7ebe resume from 20261229-142645-98a7 no local result
+  20261229-142645-98a7 carry from new passed jars=verified 20261117-180033-6dff
+    rcon d669b7ae1a3c3fd00db7f39e4cfaf2e62bdf91739d537127ff53f2ea446c3e08
+    FRONTIER BUILD18 START carry
+    FRONTIER BUILD18 CARRYING pipe=1 valve=0 trips=1 ticks=279
+  20261229-142652-7ebe resume from 20261229-142645-98a7 passed jars=verified 20261117-180033-6dff
+    rcon 8264c3d39bf1a3d6db16eb79fb9068b91e94823712d3d74a513ad08e12e1910d
+    FRONTIER BUILD18 START resume
+    FRONTIER BUILD18 RESUME PASS paid=128 shipped=1+1 replay=blocked pipes=2 valve=1 till=1 hoe=1 trips=3 farmerWalk=25.697255228178225 ticks=1855
 
-frontier-vat18-20261229-144021-8330259f a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=pending
+frontier-vat18-20261229-144021-8330259f a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=accepted
   main 7847368e531e6a5c15b2f2393ca06287dba9a91b04cd80e8142d7469beecb818
   devtest 3ae49789e153c6c38040545e3b630326a8255fda1e2453f1032b40d646fce211
-  20261229-144126-4cb1 book from new no local result
-  20261229-144142-12ec return from 20261229-144126-4cb1 no local result
+  20261229-144126-4cb1 book from new passed jars=verified 20261117-180033-6dff
+    rcon b7fb8e6e2157031b972be53b05256d7601e19b7b2e5ba85c738cd3cb8c062991
+    FRONTIER VAT18 RUNNING start
+    FRONTIER VAT18 PASS capacities=10,60,180,225 milk=3 full=blocked damaged=locked
+  20261229-144142-12ec return from 20261229-144126-4cb1 passed jars=verified 20261117-180033-6dff
+    rcon 5a2edb7285ea0388c1321503ea125af5eacb23059ae3f0e62390949a1819084a
+    FRONTIER VAT18 RUNNING resume
+    FRONTIER VAT18 PASS restored=4 repaired=true buckets=13 identity=changed
 
 frontier-herd-vat18-20261229-144144-294c1d49 a8feb5683534cf85cbcdc3c68a76e0de28820db2 addon_stand=pending
   main 7847368e531e6a5c15b2f2393ca06287dba9a91b04cd80e8142d7469beecb818
@@ -725,3 +737,8 @@ frontier-dairy-book18-20261229-172012-e1396dd1 7505fa0d0fbf39d2f8b34705b1f1401d0
   main 511c31d8b43f2b6e17221521457f6f6cea6dc2fd331ec59540e6712b8b3c9939
   devtest 2e8717f41523a84522bf12dee2cdf2de1dde3efa13e973e2ee0e23bb83500144
   20261229-172030-7266 book from new no local result
+
+frontier-pizza18-20261229-174223-352a0c07 a9c033c7bd828874139583c11e930004dd22f261 addon_stand=pending
+  main c39004968b2d82e932f95419fa95a7a8ae1b1eb66673f43d8846b4536b3f56b6
+  devtest e9e749f3eb279347feeff196674e3a61880e5da042b28fa02e9409a4bfb4a6c4
+  20261229-174321-1d61 bake from new no local result
