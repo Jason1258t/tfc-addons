@@ -75,7 +75,7 @@ final class HomeDiskChecks {
         return npcs;
     }
 
-    private static Vec3 location(Map<UUID,CompoundTag> npcs,UUID npc,BlockPos room) {
+    static Vec3 location(Map<UUID,CompoundTag> npcs,UUID npc,BlockPos room) {
         var n=npcs.get(npc);
         check(n!=null && n.getFloat("Health")>0 && n.getBoolean("PersistenceRequired"),"missing resident "+npc);
         var marker=new VisitorIdentity(npc,OWNER,"minecraft:overworld",CORE).marker();
