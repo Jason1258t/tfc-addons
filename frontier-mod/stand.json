@@ -230,11 +230,31 @@
          "expect":["FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-barley": {
+      "steps": [
+        {"name":"plain","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-barley-test plain","sleep 180","frontier-barley-test report"],
+         "expect":["FRONTIER BARLEY PASS plain"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"irrigated","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-barley-test irrigated","sleep 180","frontier-barley-test report"],
+         "expect":["FRONTIER BARLEY PASS irrigated"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-multi18": {
+      "steps": [
+        {"name":"start","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-multi18-test start","sleep 25","frontier-multi18-test report"],
+         "expect":["FRONTIER MULTI18 PASS start"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"start","save":true,
+         "cmd":["frontier-multi18-test resume","sleep 20","frontier-multi18-test report"],
+         "expect":["FRONTIER MULTI18 PASS resume"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-t17": {
       "steps": [
         {"name":"forecast","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-t17-test start","sleep 100","frontier-t17-test report"],
-         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T17 PASS crops=3 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-f17": {

@@ -28,19 +28,25 @@ final class FieldBook {
         Earthworks.visitSites(level,s->{
             var p=s.plot();
             if (s.farmer().equals(farmer.npc()) && p.owner().equals(field.owner()) && p.town().equals(field.town())
-                    && p.core().equals(c.core().getBlockPos())) sites.add(s);
+                    && p.core().equals(c.core().getBlockPos()) && Territory.columns(s.beds()).contains(pos)) sites.add(s);
         });
         if (sites.size()!=1) return "Для этого поля нет поручения по уходу";
         var site=sites.getFirst();
         if (!field.cells().containsAll(Territory.columns(site.beds())))
             return "Поручение фермера относится к другому полю";
         card.putInt("Beds",site.beds().size());
+        card.putUUID("CareOrder",site.order());
+        card.putBoolean("Dry",site.outlet()==null);
+        var access=FieldAccess.check(level,site.plot(),c.actor());
+        if (access!=null) {
+            var groups=new ArrayList<java.util.List<BlockPos>>();
+            Earthworks.visitSites(level,s->{if (s.farmer().equals(site.farmer())) groups.add(s.beds());});
+            card.putString("Load",FieldCapacity.quote(access.chest(),groups,java.util.List.of()).summary());
+        }
         var ledger=FieldLedger.get(level);
         var job=ledger.quarantined()?null:ledger.jobs.get(site.farmer());
         if (job!=null && job.plot.owner().equals(field.owner()) && job.plot.town().equals(field.town())
-                && job.plot.core().equals(site.plot().core()) && job.plot.work().equals(site.plot().work())
-                && job.plan.beds.size()==site.beds().size()
-                && job.plan.beds.stream().allMatch(b->site.beds().contains(b.plot.soil()))) {
+                && job.plot.core().equals(site.plot().core()) && job.plot.work().equals(site.plot().work())) {
             var bed=job.plan.beds.stream().filter(b->b.plot.soil().getX()==pos.getX()
                     && b.plot.soil().getZ()==pos.getZ()).findFirst().orElse(null);
             if (bed!=null) card.putString("Planting",planting(bed));
@@ -65,13 +71,14 @@ final class FieldBook {
     }
 
     static String planting(FieldLedger.Job bed) {
-        String crop=bed.crop==null?"":bed.crop==FieldCrop.CARROT?" · морковь":" · капуста";
+        String crop=bed.crop==null?"":" · "+bed.crop.label;
         String note=switch (bed.status) {
+            case "CAPACITY" -> "верните подходящую мотыгу в рабочий сундук";
             case "ACCESS" -> "проверьте доступ и рабочий сундук";
             case "UNAVAILABLE","UNLOADED" -> "проверьте загрузку фермы и присутствие владельца";
             case "UNREACHABLE" -> "нет прохода";
             case "NO_SPACE" -> "освободите место в сундуке";
-            case "NO_SEED" -> "нужны семена моркови или капусты";
+            case "NO_SEED" -> "нужны семена моркови, капусты или ячменя";
             case "CLIMATE" -> "культура не подходит для текущей погоды и влажности";
             case "HYDRATION" -> "проверьте влажность и подачу воды";
             case "SOIL","OCCUPIED" -> "проверьте пашню и место над ней";
@@ -111,15 +118,15 @@ final class FieldBook {
         require(c.actor().containerMenu instanceof FactoriaCoreMenu menu && menu.containerId==q.menu()
                 && menu.corePos().equals(c.core().getBlockPos()) && menu.stillValid(c.actor())
                 && SettlementService.hiringOpen(c.core()),"Откройте книгу действующей фактории");
-        require(q.first().equals(q.last()) && (q.choice()==0 || q.choice()==1),"Выберите одну точку и культуру");
+        require(q.first().equals(q.last()) && q.choice()>=0 && q.choice()<FieldCrop.values().length,"Выберите одну точку и культуру");
         var field=Territory.get(c.level()).at(q.first());
         require(owned(c,field) && field.id().equals(q.id()) && field.version()==q.revision(),
                 "Участок изменился. Снова осмотрите своё действующее поле");
         inspect(c,field,q.first(),out);
         String reason=out.getCompound("FieldCare").getString("Reason");
         require(reason.isEmpty(),reason);
-        var crop=q.choice()==0?FieldCrop.CABBAGE:FieldCrop.CARROT;
-        String forecast=Earthworks.forecast(c.actor(),c.core().getBlockPos(),field.operator(),crop);
+        var crop=FieldCrop.values()[q.choice()];
+        String forecast=Earthworks.forecast(c.actor(),c.core().getBlockPos(),field.operator(),crop,q.first());
         out.putUUID("Parcel",field.id());
         out.putLong("Version",field.version());
         out.putLong("Pos",q.first().asLong());

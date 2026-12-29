@@ -62,6 +62,26 @@ public final class OrderChecks {
         site.remove("End");
         var sparse=Earthworks.load(root);
         check(!sparse.quarantined() && sparse.save(new CompoundTag(),null).equals(root));
+        var dry=site.copy();
+        dry.putUUID("Order",UUID.randomUUID());
+        dry.remove("Outlet");
+        dry.putLong("First",b.asLong());
+        dry.putLongArray("Beds",new long[]{b.asLong(),b.east().asLong()});
+        sites.add(dry);
+        check(Earthworks.load(root).quarantined());
+        dry.putBoolean("Dry",true);
+        var pair=Earthworks.load(root);
+        check(!pair.quarantined() && pair.save(new CompoundTag(),null).equals(root));
+        var orderId=dry.getUUID("Order");
+        dry.putUUID("Order",site.getUUID("Order"));
+        check(Earthworks.load(root).quarantined());
+        dry.putUUID("Order",orderId);
+        dry.putLongArray("Beds",new long[]{b.asLong(),a.asLong()});
+        check(Earthworks.load(root).quarantined());
+        dry.putLongArray("Beds",new long[]{b.asLong()});
+        dry.putLong("Work",valve.asLong());
+        check(Earthworks.load(root).quarantined());
+        sites.remove(1);
         for (var bad:List.of(a,valve,a.above(),valve.north(5))) {
             site.putLongArray("Beds",new long[]{a.asLong(),bad.asLong()});
             var invalid=Earthworks.load(root);

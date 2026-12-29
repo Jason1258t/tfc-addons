@@ -43,19 +43,37 @@ frontier-t18-20261229-095122-63bde2a5 9a7e58b2b767c2c21418a35152a52b370c0e710b a
     screenshots/scene-frontier-t18-released.png d5351fe32a0cec56bf2bda7ce223573dc63a02f6edbed13dab2ede175cc25c3f
     screenshots/scene-frontier-t18-shared.png dbba3d8072de198832bd529f7ab1d4899a062950260e61d45f3fadde4562fcfd
 
-frontier-k17-20261229-095224-6cd89b25 c5ee7b845fcd3ade0ac2b4a4d855b324efc10381 addon_stand=pending
+frontier-k17-20261229-095224-6cd89b25 c5ee7b845fcd3ade0ac2b4a4d855b324efc10381 addon_stand=accepted
   main 9504f524f1ebe1b035f92f73894db9f12f60b6306a9d700bc51fba3af8ea1439
   devtest da36099e86b581e330be5db454f7fd1bf7ce858c799d4fad9b71ecb8095db919
-  20261229-095231-1851 send from new no local result
-  20261229-095237-277d receive from 20261229-095231-1851 no local result
-  20261229-095243-d997 expired from 20261229-095231-1851 no local result
-  20261229-095251-7e83 cook from 20261229-095237-277d no local result
+  20261229-095231-1851 send from new passed jars=verified 20261117-180033-6dff
+    rcon 2594d3925b52c59f0f751c18005fabc147545a9e1e9545c3792146420655ac6e
+    FRONTIER K17 send
+    FRONTIER K17 DELIVERED mode=send tick=299 date=7032907 source=1 pantry=3 kitchen=0 carrying=2 distance=22.160530734649566 directCounter=denied
+  20261229-095237-277d receive from 20261229-095231-1851 passed jars=verified 20261117-180033-6dff
+    rcon 55526e9cfcc4485ae8a9455839a68a323bc5205c98ecd20626b7e5bb1183c2a4
+    FRONTIER K17 receive
+    FRONTIER K17 RECEIVED mode=receive tick=155 date=7032907 source=1 pantry=1 kitchen=2 till=7 treasury=192 orders=0 replay=denied changed=denied full=denied book=true click=true
+  20261229-095243-d997 expired from 20261229-095231-1851 passed jars=verified 20261117-180033-6dff
+    rcon 7514879c96768aa3217f5a3efa4f05cbe6f95531dd4124057976ea5fa3d6ac4c
+    FRONTIER K17 expired
+    FRONTIER K17 EXPIRED mode=expired tick=155 date=7032907 end=7472907 now=7473163 rotten=true pantry=3 kitchen=0 orders=0
+  20261229-095251-7e83 cook from 20261229-095237-277d passed jars=verified 20261117-180033-6dff
+    rcon baec84d1a9106f9e9ee46fab2b08551c84f7ff9d495140d9a803936927c33b98
+    FRONTIER K17 cook
+    FRONTIER K17 PASS mode=cook tick=1935 date=7032907 source=1 pantry=1 kitchen=1 soup=1 pot=FRESH orders=1 till=7 treasury=192 replay=denied
 
-frontier-w18-sow-20261229-095517-0c232ab9 dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
+frontier-w18-sow-20261229-095517-0c232ab9 dc620d404500d185c9de885687d395274889f1c6 addon_stand=rejected
   main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
   devtest 34cbb8421c31da9dcb8fffa5cb3f55c586e74514f14d9366d056caf2ebf6cb40
-  20261229-095523-a308 prepare from new no local result
-  20261229-095529-47ca plant from 20261229-095523-a308 no local result
+  20261229-095523-a308 prepare from new passed jars=verified 20261117-180033-6dff
+    rcon 938f031493e29d58d14b21954d1d99d84c16a1e6717b7ed816519db87f523cc5
+    FRONTIER W18 prepare
+    FRONTIER W18 PASS prepare shared=blocked stale=blocked reissue=blocked water=1000-975 planted=false dry=15 wet=35 ticks=264
+  20261229-095529-47ca plant from 20261229-095523-a308 failed jars=verified 20261117-180033-6dff
+    rcon e08d669cada308bb462adf5eec0ac653e8bfad57019ebbcf26ebc57597f80ce4
+    FRONTIER W18 plant
+    FRONTIER W18 ASSERTFAIL plant tick=150 java.lang.AssertionError: replayed Прогноз для моркови · 1619, 199, 1608 · Дополнительно пригодных грядок · 1 · уже пригодны и сохранятся 0 · выиграют 1 · пострадают 0 · останутся непригодны 0 · вне зоны 0 · без расхода воды
 
 frontier-f18-pump-20261229-095530-9fa3402a dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
   main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
@@ -124,3 +142,8 @@ frontier-mixed18-20261229-102623-87421113 fc1f27f420da31b29e31573269600e2e50b5ef
   devtest 3b7abd16630f3f95a2157fb8b6b13a9a7595f7d7299aa3ad88059aba65e9d708
   20261229-102630-ba63 mixed from new no local result
   20261229-102638-b3bf farmer from new no local result
+
+frontier-t18-plant-20261229-103353-f800f795 1aca308dfc71c76813eb5fed1fd6cb28ef6b3f65 addon_stand=pending
+  main 110ac4abab51c49318249ef8a82cf87c953051634d9a74b68b5f3a8130d6d4b8
+  devtest e84f018e45bad8ff2b5c6fe4622788acd84c378738b6191049b70b34bf20d71a
+  20261229-103405-dd9b client from new no local result

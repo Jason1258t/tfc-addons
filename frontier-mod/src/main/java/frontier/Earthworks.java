@@ -54,9 +54,9 @@ public final class Earthworks extends SettlementData {
                 if (outlet!=null && beds.stream().noneMatch(b->b.distManhattan(outlet)<=4))
                     throw new IllegalArgumentException("Водозабор слишком далеко");
             } else {
-                if (end!=null || outlet==null || selected.isEmpty() || selected.size()>WaterPlan.LIMIT
+                if (end!=null || selected.isEmpty() || selected.size()>WaterPlan.LIMIT
                         || !p.soil().equals(selected.getFirst()) || new HashSet<>(selected).size()!=selected.size()
-                        || selected.stream().anyMatch(b->b.getY()!=outlet.getY() || !IrrigationForecast.reaches(outlet,b)))
+                        || selected.stream().anyMatch(b->b.getY()!=p.soil().getY() || outlet!=null && !IrrigationForecast.reaches(outlet,b)))
                     throw new IllegalArgumentException("Выберите от 1 до 36 разных грядок в пределах подачи");
                 beds=selected.stream().map(BlockPos::immutable).toList();
             }
@@ -96,8 +96,12 @@ public final class Earthworks extends SettlementData {
                 stop();
                 walk=new FieldLedger.Job(plot.at(p));
             }
-            if (walk.route.approach(l,walk,a.npc(),target)) return true;
+            if (walk.route.approach(l,walk,a.npc(),target)) {
+                stop();
+                return true;
+            }
             status=walk.status;
+            if (!"MOVING".equals(status)) stop();
             return false;
         }
         void advance(ServerPlayer owner) {
@@ -210,25 +214,34 @@ public final class Earthworks extends SettlementData {
         var p=new Plot(UUID.randomUUID(),t.id(),t.owner(),farmer,core.immutable(),BlockPos.of(person.work()),first.immutable(),false);
         var site=new Site(p,end,min,max,outlet==null?null:outlet.immutable(),selected);
         var a=site.access(owner);
-        if (selected!=null && (!l.getBlockState(outlet).is(Frontier.IRRIGATION_VALVE.get())
+        if (selected!=null && (outlet!=null && !l.getBlockState(outlet).is(Frontier.IRRIGATION_VALVE.get())
                 || site.beds.stream().anyMatch(pos->!kind(l.getBlockState(pos),"farmland"))))
             throw new IllegalArgumentException("Проверьте грядки и вентиль");
-        if (data.stepping || site.occupied(l) || data.sites.size()>=1024 && !data.sites.containsKey(farmer)
-                || data.sites.values().stream().anyMatch(s->!s.plot.farmer().equals(farmer) && !Collections.disjoint(s.area,site.area)))
-            throw new IllegalArgumentException("Участок или фермер заняты");
+        // A shared bed or outlet revises one instruction. Disjoint fields retain independent orders.
+        var matches=data.sites.values().stream().filter(s->!Collections.disjoint(s.area,site.area)).toList();
+        var previous=matches.isEmpty()?null:matches.getFirst();
+        if (data.stepping || site.occupied(l) || data.sites.size()>=1024 && previous==null
+                || matches.size()>1 || previous!=null && !previous.plot.farmer().equals(farmer))
+            throw new IllegalArgumentException("Участок занят. Проверьте пересечение полей и точку подачи");
+        var others=data.sites.values().stream().filter(o->o!=previous && o.plot.farmer().equals(farmer))
+                .map(o->o.beds).toList();
+        var load=FieldCapacity.quote(a.chest(),others,site.beds);
+        load.requireCare();
         var land=Territory.get(l);
         land.field(t.id(),t.owner(),farmer,site.beds,outlet,false);
         var s=survey(l,a.chest(),site.beds,min,max,outlet,selected!=null);
         if (apply) {
-            var previous=data.sites.get(farmer);
             if (previous!=null && land.field(t.id(),t.owner(),farmer,previous.beds,previous.outlet,false)==null)
                 throw new IllegalStateException("Сначала сверьте прежнее поручение по уходу");
             land.field(t.id(),t.owner(),farmer,site.beds,outlet,true);
-            var old=data.sites.put(farmer,site);
-            if (old!=null) old.stop();
+            if (previous!=null) {
+                data.sites.remove(previous.plot.order());
+                previous.stop();
+            }
+            data.sites.put(p.order(),site);
             data.changed();
         }
-        return s.summary();
+        return s.summary()+" · "+load.summary();
     }
 
     record Watering(SettlementService.Context context,UUID care,UUID field,UUID inlet,List<BlockPos> doses,Map<BlockPos,FieldCrop> plants) {}
@@ -259,11 +272,22 @@ public final class Earthworks extends SettlementData {
         return new Watering(ctx,s.plot.order(),field,p.id(),List.copyOf(doses),Map.copyOf(plants));
     }
 
+    private Site find(UUID farmer,BlockPos at) {
+        var matches=sites.values().stream().filter(s->s.plot.farmer().equals(farmer)
+                && (at==null || Territory.columns(s.beds).contains(at))).toList();
+        if (matches.size()>1) throw new IllegalArgumentException("Выберите конкретную грядку в книге");
+        return matches.isEmpty()?null:matches.getFirst();
+    }
+
     static String forecast(ServerPlayer owner,BlockPos core,UUID farmer,FieldCrop crop) {
+        return forecast(owner,core,farmer,crop,null);
+    }
+
+    static String forecast(ServerPlayer owner,BlockPos core,UUID farmer,FieldCrop crop,BlockPos at) {
         var level=owner.serverLevel();
         var data=book(level);
         data.mutable();
-        var site=data.sites.get(farmer);
+        var site=data.find(farmer,at);
         if (data.stepping || site==null || !site.plot.owner().equals(owner.getUUID()) || !site.plot.core().equals(core))
             throw new IllegalArgumentException("Нет такого поручения");
         site.access(owner);
@@ -276,13 +300,19 @@ public final class Earthworks extends SettlementData {
     }
 
     public static String status(ServerPlayer owner,BlockPos core,UUID farmer,boolean cancel) {
+        return status(owner,core,farmer,cancel,null,null);
+    }
+
+    static String status(ServerPlayer owner,BlockPos core,UUID farmer,boolean cancel,BlockPos at,UUID expected) {
         var data=book(owner.serverLevel());
         data.mutable();
-        var site=data.sites.get(farmer);
+        var site=data.find(farmer,at);
         if (data.stepping || site==null || !site.plot.owner().equals(owner.getUUID()) || !site.plot.core().equals(core))
             throw new IllegalArgumentException("Нет такого поручения");
         if (cancel) {
-            data.sites.remove(farmer);
+            if (expected!=null && !expected.equals(site.plot.order()) || site.occupied(owner.serverLevel()))
+                throw new IllegalArgumentException("Сначала завершите посев и сбор или проверьте поручение");
+            data.sites.remove(site.plot.order());
             site.stop();
             data.changed();
             return "Обслуживание прекращено";
@@ -309,14 +339,15 @@ public final class Earthworks extends SettlementData {
     static boolean allows(ServerLevel level,UUID farmer,BlockPos pos,int moisture) {
         var data=book(level);
         if (data.quarantined()) return false;
-        var s=data.sites.get(farmer);
-        return s==null || !s.beds.contains(pos) || WaterPlan.within(moisture,s.min,s.max);
+        return data.sites.values().stream().noneMatch(s->s.plot.farmer().equals(farmer)
+                && s.beds.contains(pos) && !WaterPlan.within(moisture,s.min,s.max));
     }
 
     static boolean blocks(ServerLevel l,UUID farmer,java.util.function.Predicate<BlockPos> inArea) {
         var data=book(l);
         return data.quarantined() || data.sites.values().stream().anyMatch(s->
-                s.plot.farmer().equals(farmer) ? !s.ready : s.area.stream().anyMatch(inArea));
+                s.plot.farmer().equals(farmer) ? s.walk!=null || !s.ready && s.area.stream().anyMatch(inArea)
+                        : s.area.stream().anyMatch(inArea));
     }
 
     static void visitSites(ServerLevel l,java.util.function.Consumer<LandReview.Site> visitor) {
@@ -339,6 +370,9 @@ public final class Earthworks extends SettlementData {
         var owner=l.players().stream().filter(o->s.plot.owner().equals(o.getUUID())).findFirst().orElse(null);
         if (owner==null || s.occupied(l)) { s.stop(); return; }
         if (s.ready && s.beds.stream().anyMatch(p -> !l.hasChunkAt(p) || !l.isEmptyBlock(p.above()))) return;
+        // A farmer can tend many sites, but only one movement goal may own the NPC.
+        if (data.sites.values().stream().anyMatch(other->other!=s && other.walk!=null
+                && other.plot.farmer().equals(s.plot.farmer()))) return;
         boolean before=s.ready;
         data.stepping=true;
         try {
@@ -366,6 +400,7 @@ public final class Earthworks extends SettlementData {
             if (site.end!=null) r.putLong("End",site.end.asLong());
             else r.putLongArray("Beds",site.beds.stream().mapToLong(BlockPos::asLong).toArray());
             if (site.outlet!=null) r.putLong("Outlet",site.outlet.asLong());
+            else if (site.end==null) r.putBoolean("Dry",true);
             r.putInt("Min",site.min); r.putInt("Max",site.max); r.putBoolean("Ready",site.ready);
             rows.add(r);
         }
@@ -384,14 +419,24 @@ public final class Earthworks extends SettlementData {
                 if (!r.contains("Min",3) || !r.contains("Max",3) || !r.contains("Ready",1))
                     throw new IllegalArgumentException("Missing bounds");
                 if (r.contains("Beds")==r.contains("End")) throw new IllegalArgumentException("Ambiguous plot");
+                if (r.contains("Dry")!= (r.contains("Beds") && !r.contains("Outlet"))
+                        || r.contains("Dry") && (!r.contains("Dry",1) || r.getByte("Dry")!=1))
+                    throw new IllegalArgumentException("Ambiguous outlet");
                 var points=r.getLongArray("Beds");
                 if (points.length>WaterPlan.LIMIT) throw new IllegalArgumentException("Too many beds");
                 var s=new Site(p,r.contains("End")?BlockPos.of(number(r,"End")):null,r.getInt("Min"),r.getInt("Max"),
                         r.contains("Outlet")?BlockPos.of(number(r,"Outlet")):null,
                         r.contains("Beds")?Arrays.stream(points).mapToObj(BlockPos::of).toList():null);
                 s.ready=r.getBoolean("Ready");
-                if (data.sites.values().stream().anyMatch(o -> !Collections.disjoint(o.area,s.area))
-                        || data.sites.putIfAbsent(p.farmer(),s)!=null) throw new IllegalArgumentException("Duplicate site");
+                int assigned=s.beds.size();
+                for (var other:data.sites.values()) if (other.plot.farmer().equals(p.farmer())) {
+                    if (!other.plot.work().equals(p.work()) || !other.plot.town().equals(p.town())
+                            || !other.plot.core().equals(p.core()) || !other.plot.owner().equals(p.owner()))
+                        throw new IllegalArgumentException("Inconsistent farmer");
+                    assigned+=other.beds.size();
+                }
+                if (assigned>FarmPlan.MAX_PLOTS || data.sites.values().stream().anyMatch(o -> !Collections.disjoint(o.area,s.area))
+                        || data.sites.putIfAbsent(p.order(),s)!=null) throw new IllegalArgumentException("Duplicate site");
             }
         } catch (RuntimeException bad) { data.quarantine(root,bad); }
         return data;

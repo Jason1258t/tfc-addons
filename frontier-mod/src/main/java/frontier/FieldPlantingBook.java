@@ -21,7 +21,8 @@ final class FieldPlantingBook {
     private FieldPlantingBook() {}
 
     private record Terms(Territory.Parcel field,LandReview.Site site,BlockPos selected,int cycles,
-                         List<BlockState> soil,int carrots,int cabbages,UUID prior) {}
+                         List<LandReview.Site> sites,List<Territory.Parcel> parcels,FieldCapacity.Quote load,
+                         List<BlockState> soil,int carrots,int cabbages,int barley,UUID prior) {}
     record Offer(long nonce,long expires,UUID order,Terms terms,WeakReference<Mob> farmer,
                  WeakReference<ChestBlockEntity> chest) {
         boolean matches(Request q,long now) {
@@ -60,22 +61,40 @@ final class FieldPlantingBook {
         Earthworks.visitSites(level,s->{
             var p=s.plot();
             if (s.farmer().equals(field.operator()) && p.owner().equals(field.owner()) && p.town().equals(field.town())
-                    && p.core().equals(menu.corePos()) && Territory.columns(s.beds()).contains(q.first())) sites.add(s);
+                    && p.core().equals(menu.corePos())) sites.add(s);
         });
-        require(sites.size()==1,"Выберите грядку с действующим уходом");
-        var site=sites.getFirst();
-        var beds=site.beds();
-        require(!beds.isEmpty() && beds.size()<=FarmPlan.MAX_PLOTS,"Для пешего посева нужно от 1 до 8 грядок в поручении по уходу");
-        require(field.id().equals(land.field(field.town(),field.owner(),site.farmer(),beds,site.outlet(),false)),CHANGED);
+        var selected=sites.stream().filter(s->Territory.columns(s.beds()).contains(q.first())).toList();
+        require(selected.size()==1,"Выберите грядку с действующим уходом");
+        var site=selected.getFirst();
+        var groups=new ArrayList<LandReview.Site>();
+        var parcels=new ArrayList<Territory.Parcel>();
+        var points=new ArrayList<BlockPos>();
+        for (var s:sites) {
+            require(s.plot().work().equals(site.plot().work()),CHANGED);
+            require(s.beds().stream().allMatch(level::hasChunkAt),"Загрузите все поля фермера");
+            // A planted field still gets water, but cannot be enrolled for a second sowing.
+            if (s.beds().stream().anyMatch(pos->!level.isEmptyBlock(pos.above()))) continue;
+            var id=land.field(field.town(),field.owner(),site.farmer(),s.beds(),s.outlet(),false);
+            require(id!=null && (s!=site || field.id().equals(id)),CHANGED);
+            groups.add(s);
+            parcels.add(land.at(s.beds().getFirst()));
+            points.addAll(s.beds());
+        }
+        require(groups.contains(site),"Для посева выберите пустое поле");
+        var beds=List.copyOf(points);
+        require(!beds.isEmpty() && beds.size()<=FarmPlan.MAX_PLOTS,"Проверьте размер полей фермера");
         var access=FieldAccess.check(level,site.plot(),c.actor());
         require(access!=null,"Проверьте фермера и его рабочий сундук");
+        var load=FieldCapacity.quote(access.chest(),groups.stream().map(LandReview.Site::beds).toList(),List.of());
+        load.require();
         var previous=FieldWork.view(level,site.farmer());
         var order=assign?offer.order():UUID.randomUUID();
         FieldWork.preview(c.actor(),menu.corePos(),site.farmer(),beds,q.choice(),order);
         int carrots=seeds(access.chest(),FieldCrop.CARROT);
         int cabbages=seeds(access.chest(),FieldCrop.CABBAGE);
-        var terms=new Terms(field,site,q.first(),q.choice(),beds.stream().map(level::getBlockState).toList(),
-                carrots,cabbages,previous==null?null:previous.order());
+        int barley=seeds(access.chest(),FieldCrop.BARLEY);
+        var terms=new Terms(field,site,q.first(),q.choice(),List.copyOf(groups),List.copyOf(parcels),load,
+                beds.stream().map(level::getBlockState).toList(),carrots,cabbages,barley,previous==null?null:previous.order());
         if (assign) {
             require(terms.equals(offer.terms) && offer.farmer.get()==access.npc() && offer.chest.get()==access.chest(),CHANGED);
             var plan=FieldWork.plan(c.actor(),menu.corePos(),site.farmer(),beds,q.choice(),false,order);
@@ -91,8 +110,11 @@ final class FieldPlantingBook {
         out.putLong("Work",site.plot().work().asLong());
         out.putInt("Beds",beds.size());
         out.putInt("Cycles",q.choice());
-        out.putString("Estimate","Грядок "+beds.size()+" · сборов с каждой "+q.choice()+" · всего "+(beds.size()*q.choice())
-                +". Семена в сундуке · морковь "+carrots+" · капуста "+cabbages+
+        out.putInt("Fields",groups.size());
+        var locations=groups.stream().map(s->s.beds().getFirst().toShortString()+" ("+s.beds().size()+")")
+                .collect(java.util.stream.Collectors.joining(" / "));
+        out.putString("Estimate","Пустых полей "+groups.size()+" · "+locations+". "+load.summary()+". Грядок "+beds.size()+" · сборов с каждой "+q.choice()+" · всего "+(beds.size()*q.choice())
+                +". Семена в сундуке · морковь "+carrots+" · капуста "+cabbages+" · ячмень "+barley+
                 ". Фермер выбирает культуру по климату и запасам. Урожай оставит в хозяйстве. Если семян не хватит, подождёт.");
     }
 }

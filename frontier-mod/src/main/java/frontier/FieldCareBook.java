@@ -57,7 +57,7 @@ final class FieldCareBook {
     }
 
     private static List<BlockPos> covered(Context c,Request q,Contour contour,BlockPos pos,List<LandReview.Site> pending) {
-        var cells=contour.tilled.stream().filter(p->IrrigationForecast.reaches(pos,p)).toList();
+        var cells=LandBook.DRY_FIELD.equals(pos)?contour.tilled:contour.tilled.stream().filter(p->IrrigationForecast.reaches(pos,p)).toList();
         require(!cells.isEmpty(),"Нужен вентиль в пределах четырёх блоков от пашни");
         require(cells.size()<=WaterPlan.LIMIT,"В зоне вентиля больше 36 грядок. Уменьшите контур A–B");
         var land=Territory.get(c.level());
@@ -80,7 +80,7 @@ final class FieldCareBook {
     }
 
     private static boolean serves(Context c,UUID farmer,BlockPos work,Outlet outlet) {
-        if (outlet.pos.above().distManhattan(work)>46) return false;
+        if (!LandBook.DRY_FIELD.equals(outlet.pos) && outlet.pos.above().distManhattan(work)>46) return false;
         var land=Territory.get(c.level());
         for (var p:outlet.beds) {
             var field=land.at(p);
@@ -113,19 +113,26 @@ final class FieldCareBook {
         return v;
     }
 
-    private static void choices(Context c,Request q,Contour contour,List<LandReview.Site> pending,CompoundTag out) {
+    private static void choices(Context c,Request q,Contour contour,List<LandReview.Site> pending,CompoundTag out,FieldLayout.Plan layout) {
         var options=new ArrayList<Outlet>();
         String refusal="Поставьте вентиль на высоте пашни в пределах четырёх блоков от грядки, в том числе по диагонали";
         var first=contour.cells.getFirst().offset(-4,0,-4);
         var last=contour.cells.getLast().offset(4,0,4);
         for (var p:BlockPos.betweenClosed(first,last)) {
-            if (valve(c,contour,p)==null) continue;
+            if (layout!=null && !p.equals(layout.valve()) || valve(c,contour,p)==null) continue;
             try {
                 options.add(new Outlet(p.immutable(),covered(c,q,contour,p,pending)));
             } catch (IllegalArgumentException unavailable) {
                 refusal=unavailable.getMessage();
             }
         }
+        try {
+            options.add(new Outlet(LandBook.DRY_FIELD,covered(c,q,contour,LandBook.DRY_FIELD,pending)));
+        } catch (IllegalArgumentException unavailable) {
+            refusal=unavailable.getMessage();
+        }
+        if (layout!=null) options.removeIf(o->!o.pos.equals(layout.valve())
+                || !layout.matches(o.beds.stream().mapToLong(BlockPos::asLong).toArray()));
         require(!options.isEmpty(),refusal);
         var farmers=new ListTag();
         for (var person:c.town().settlers()) {
@@ -142,20 +149,20 @@ final class FieldCareBook {
         out.put("Farmers",farmers);
     }
 
-    private static LandReview.Site previous(Context c,UUID farmer) {
+    private static LandReview.Site previous(Context c,UUID farmer,List<BlockPos> beds,BlockPos valve) {
         var prior=new ArrayList<LandReview.Site>(1);
         Earthworks.visitSites(c.level(),s->{
             if (!farmer.equals(s.farmer())) return;
             require(s.plot().owner().equals(c.actor().getUUID()) && s.plot().town().equals(c.town().id())
                     && s.plot().core().equals(c.core().getBlockPos()),"Проверьте прежний договор фермера");
-            prior.add(s);
+            if (valve.equals(s.outlet()) || !java.util.Collections.disjoint(beds,s.beds())) prior.add(s);
         });
         return prior.isEmpty()?null:prior.getFirst();
     }
 
     private static String plan(Context c,Request q,List<BlockPos> beds,boolean apply) {
         return Earthworks.plan(c.actor(),c.core().getBlockPos(),q.id(),beds,
-                q.choice()/101,q.choice()%101,q.center(),apply);
+                FieldLayout.bounds(q.choice())/101,FieldLayout.bounds(q.choice())%101,LandBook.DRY_FIELD.equals(q.center())?null:q.center(),apply);
     }
 
     static void page(Context c,Request q,CompoundTag out) {
@@ -165,36 +172,50 @@ final class FieldCareBook {
         menu.careOffer=null;
         require(menu.containerId==q.menu() && menu.corePos().equals(c.core().getBlockPos())
                 && menu.stillValid(c.actor()) && SettlementService.hiringOpen(c.core()),"Откройте книгу действующей фактории");
+        if (q.action()==CARE_STOP) {
+            var field=Territory.get(c.level()).at(q.first());
+            require(q.first().equals(q.last()) && q.choice()==0 && field!=null && field.kind()==Territory.Kind.FIELD
+                    && field.state()==Territory.State.ACTIVE && field.version()==q.revision()
+                    && field.owner().equals(c.actor().getUUID()) && field.town().equals(c.town().id()),CHANGED);
+            Earthworks.status(c.actor(),menu.corePos(),field.operator(),true,q.first(),q.id());
+            out.putUUID("CareOrder",q.id());
+            return;
+        }
         long now=c.level().getGameTime();
         if (q.action()==CARE_ASSIGN) require(offer!=null && offer.matches(q,now),CHANGED);
         var contour=contour(c,q);
+        var layout=FieldLayout.check(c,q);
+        int bounds=FieldLayout.bounds(q.choice());
+        out.putInt("Layout",FieldLayout.code(q.choice()));
         var pending=LandReview.pending(c.actor(),c.core().getBlockPos());
         out.putLong("First",q.first().asLong());
         out.putLong("Last",q.last().asLong());
         if (q.action()==CARE_LIST) {
-            choices(c,q,contour,pending,out);
+            choices(c,q,contour,pending,out,layout);
             return;
         }
         require(q.action()==CARE_ASSIGN || q.action()==CARE_QUOTE && q.revision()==0,CHANGED);
-        require(q.choice()>=0 && q.choice()/101<=q.choice()%101,"Выберите влажность от 0 до 100%");
-        var point=valve(c,contour,q.center());
-        require(point!=null,"Проверьте выбранный вентиль и доступ к нему");
+        require(q.choice()>=0 && bounds/101<=bounds%101,"Выберите влажность от 0 до 100%");
+        boolean dry=LandBook.DRY_FIELD.equals(q.center());
+        var point=dry?null:valve(c,contour,q.center());
+        require(dry || point!=null,"Проверьте выбранный вентиль и доступ к нему");
         var beds=covered(c,q,contour,q.center(),pending);
+        require(layout==null || layout.matches(beds.stream().mapToLong(BlockPos::asLong).toArray()),CHANGED);
         int outside=contour.tilled.size()-beds.size();
         var person=c.town().independent(q.id());
         require(person!=null,"Проверьте фермера и рабочий сундук");
         var work=BlockPos.of(person.work());
         var worker=access(c,q.id(),work,beds.getFirst());
         require(worker!=null && serves(c,q.id(),work,new Outlet(q.center(),beds)),"Проверьте фермера и рабочий сундук");
-        var prior=previous(c,q.id());
+        var prior=previous(c,q.id(),beds,q.center());
         var estimate=plan(c,q,beds,false);
         var l=c.level();
         var land=Territory.get(l);
         var surfaces=new ArrayList<BlockState>();
         for (var bed:beds) for (int dy=-1;dy<=1;dy++) surfaces.add(l.getBlockState(bed.above(dy)));
-        surfaces.add(point.getBlockState());
+        if (!dry) surfaces.add(point.getBlockState());
         var terms=new Terms(c.town().id(),c.actor().getUUID(),q.id(),worker.chest().getBlockPos(),q.first(),q.last(),
-                q.center(),q.choice(),beds,outside,prior,land.at(beds.getFirst()),land.at(q.center()),List.copyOf(surfaces),estimate);
+                q.center(),q.choice(),beds,outside,prior,land.at(beds.getFirst()),dry?null:land.at(q.center()),List.copyOf(surfaces),estimate);
         if (q.action()==CARE_ASSIGN) {
             require(terms.equals(offer.terms) && offer.valve.get()==point && offer.chest.get()==worker.chest()
                     && offer.farmer.get()==worker.npc(),CHANGED);
@@ -212,7 +233,7 @@ final class FieldCareBook {
         out.putLong("Valve",q.center().asLong());
         out.putLong("Work",worker.chest().getBlockPos().asLong());
         out.putUUID("Farmer",q.id());
-        out.putInt("Bounds",q.choice());
+        out.putInt("Bounds",bounds);
         out.putString("Estimate",estimate);
     }
 }

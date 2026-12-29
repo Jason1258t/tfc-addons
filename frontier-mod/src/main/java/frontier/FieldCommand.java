@@ -56,8 +56,8 @@ public final class FieldCommand {
         var farmer = UuidArgument.getUuid(c,"farmer");
         try {
             var text = switch (mode) {
-                case "cabbage","carrot" -> Earthworks.forecast(owner,core,farmer,
-                        mode.equals("cabbage")?FieldCrop.CABBAGE:FieldCrop.CARROT);
+                case "cabbage","carrot","barley" -> Earthworks.forecast(owner,core,farmer,
+                        FieldCrop.valueOf(mode.toUpperCase(java.util.Locale.ROOT)));
                 case "inspect","stop" -> Earthworks.status(owner,core,farmer,mode.equals("stop"));
                 default -> Earthworks.plan(owner,core,farmer,BlockPosArgument.getBlockPos(c,"soil"),
                         BlockPosArgument.getBlockPos(c,"end"),IntegerArgumentType.getInteger(c,"min"),

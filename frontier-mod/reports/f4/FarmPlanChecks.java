@@ -53,7 +53,8 @@ public final class FarmPlanChecks {
         var book = new FieldLedger(lookup);
         var square = FarmPlan.rectangle(B.south(), A);
         check(square.size() == 8 && square.getFirst().equals(A) && square.getLast().equals(B.south()), "rectangle");
-        refuse(() -> FarmPlan.rectangle(A, A.east(8)));
+        check(FarmPlan.rectangle(A, A.east(11).south(11)).size()==144,"full assignment");
+        refuse(() -> FarmPlan.rectangle(A, A.east(144)));
         refuse(() -> FarmPlan.rectangle(A, A.above()));
         refuse(() -> FarmPlan.rectangle(A, new BlockPos(Integer.MIN_VALUE,199,Integer.MIN_VALUE)));
         refuse(() -> book.accept(p, List.of(A,A), 2));
@@ -115,6 +116,20 @@ public final class FarmPlanChecks {
         check(!a.matches(stale) && a.matches(c.getPersistentData()), "same phase stale cycle");
         check(b.phase==Phase.GROW && b.cycle==1 && plan.growing(FieldCrop.CARROT)==1, "one bed unchanged");
         var root = new CompoundTag();
+        // Four independent 36-bed blocks, with an aisle between the blocks.
+        var large=new FieldLedger(lookup);
+        var soils=new java.util.ArrayList<BlockPos>();
+        for (int x=0;x<2;x++) for (int z=0;z<2;z++) {
+            var corner=A.east(8*x).south(8*z);
+            soils.addAll(FarmPlan.rectangle(corner,corner.east(5).south(5)));
+        }
+        var batch=large.accept(plot(OTHER,FARMER,A),soils,16);
+        var last=batch.plan.beds.getLast();
+        last.crop=FieldCrop.BARLEY;
+        var store=chest();
+        last.stamp(store,Phase.GROW);
+        root.put("WholeFarm",large.save(new CompoundTag(),lookup));
+        root.put("FarmChest",store.saveCustomOnly(lookup));
         root.put("Ledger", book.save(new CompoundTag(),lookup));
         root.put("Chest", c.saveCustomOnly(lookup));
         NbtIo.writeCompressed(root,path);
@@ -123,6 +138,15 @@ public final class FarmPlanChecks {
 
     static void reload(Path path) throws Exception {
         var root = NbtIo.readCompressed(path,NbtAccounter.unlimitedHeap());
+        var large=FieldLedger.load(root.getCompound("WholeFarm"),lookup);
+        var store=chest();
+        store.loadCustomOnly(root.getCompound("FarmChest"),lookup);
+        var batch=large.jobs.get(FARMER);
+        check(!large.quarantined() && batch.plan.beds.size()==144 && batch.plan.cycles==16
+                && batch.matches(store.getPersistentData()) && batch.plan.beds.getLast().crop==FieldCrop.BARLEY,
+                "whole farm after restart");
+        for (var job:batch.plan.beds) check(batch.plan.next()==job,"one turn per bed");
+        System.out.println("PASS 4 fields x 36, barley, 16 cycles, 144 turns and one matching chest after JVM restart");
         var tag = root.getCompound("Ledger");
         var book = FieldLedger.load(tag,lookup);
         var c = chest();
