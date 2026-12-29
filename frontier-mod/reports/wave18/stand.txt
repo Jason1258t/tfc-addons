@@ -249,20 +249,29 @@ frontier-t18-layout-20261229-104658-db1f36f0 b6964a72696ab47c335778e6eadcdc942af
     screenshots/scene-frontier-t18-layout-rotated.png 157d48d297367a89b05cb910af4e3a9d7bb08b36009bd116fadf9786c7ec223b
     screenshots/scene-frontier-t18-layout-stopped.png 9d84937b498c8425552ba87429f636e653a8c1b0ce0fb17d1ca89f302b57cacf
 
-frontier-t17-20261229-105204-6541eb91 cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=pending
+frontier-t17-20261229-105204-6541eb91 cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=accepted
   main 48bbd39eb46d17d78128154b3cdbdbc345ab64c0cc91776519ae5b6b38ab6266
   devtest 9132ad9dc1e544c8ea6ae4c6006dd4599fb0c2aef153fac5cf87f12ea71a8b64
-  20261229-105214-df7f forecast from new no local result
+  20261229-105214-df7f forecast from new passed jars=verified 20261117-180033-6dff
+    rcon c85ded6804f35a6b8cc02465372d5f3fd163a5652d59c5b64190981fb760e3a5
+    FRONTIER T17 START
+    FRONTIER T17 PASS crops=3 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate wet=8 pipe=verified ticks=200
 
-frontier-f18-pump-20261229-105215-bddefac8 cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=pending
+frontier-f18-pump-20261229-105215-bddefac8 cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=accepted
   main 48bbd39eb46d17d78128154b3cdbdbc345ab64c0cc91776519ae5b6b38ab6266
   devtest 9132ad9dc1e544c8ea6ae4c6006dd4599fb0c2aef153fac5cf87f12ea71a8b64
-  20261229-105223-99fa pump from new no local result
+  20261229-105223-99fa pump from new passed jars=verified 20261117-180033-6dff
+    rcon c497d51da8f0ba9291ffe93e09f4b1509dc258492c3291f4598f1aa6f987675d
+    FRONTIER F18P START
+    FRONTIER F18P PASS create=512 better=512 first=8/8 stalled=0 external=continued ticks=238
 
-frontier-barley-drill-20261229-105224-eb475c5c cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=pending
+frontier-barley-drill-20261229-105224-eb475c5c cd35c8a9b1300e1c17d0a91842e028ccf5165cba addon_stand=accepted
   main 48bbd39eb46d17d78128154b3cdbdbc345ab64c0cc91776519ae5b6b38ab6266
   devtest 9132ad9dc1e544c8ea6ae4c6006dd4599fb0c2aef153fac5cf87f12ea71a8b64
-  20261229-105237-fd6b drill from new no local result
+  20261229-105237-fd6b drill from new passed jars=verified 20261117-180033-6dff
+    rcon 01b4ed3f5d4d639442e27d7bc38bef5528d51dbace0842be6a583f46e54a6d71
+    FRONTIER BARLEY DRILL RUNNING
+    FRONTIER BARLEY DRILL PASS planted=6 harvested=6 drill=0 seeds=6 food=48 market=0 outside=0 duplicate=blocked ticks=1519
 
 frontier-grain18-20261229-105734-a048fda0 ed3270d08971ecb04a5a71e0ec463b6bce515cb2 addon_stand=pending
   main 5be0e5818b2f9c7b16debd854ea255a3f783db68d00e8f9b544f0387515d7a93
@@ -388,3 +397,19 @@ frontier-t18-layout-20261229-123721-f19f18df dd6f9249169ca7943e26f21962092b71d59
   main bba5d1072b77b2c1071409c4eaf2c8bbf1865540d5ac16f8f8f0c8397674576e
   devtest 917a076f2fe168c63853f201e3768dd34e7a99f59a087d06e8d0bf4ae429e018
   20261229-123728-6669 client from new no local result
+
+frontier-cheese18-20261229-125153-0cd8aca4 dbf2ccd6810c57c28c782693dbfee109a86d45c4 addon_stand=pending
+  main 08b693b4a2725acdf6b62bc8726b0f7eaee6bdd5ecebe1ab18591106aff2b3f4
+  devtest d3c2af030f950df3c126ac50f866dcee3337e4edb6a9e386ea65cd65c2a48519
+  20261229-125159-f9a1 sealed from new no local result
+  20261229-125205-4adf curds from 20261229-125159-f9a1 no local result
+
+frontier-dairy-staff18-20261229-125512-60e04521 7728b94e97aad8761734ba8c309a5513ade12966 addon_stand=pending
+  main 00158541221f64a3e3d15274465701e175bf1c99b219638c2fb9555df945e807
+  devtest 97a009b00520ccb63eab688c3986db9cbb1e439ed18e52ace55cbeb1a6b11a07
+  20261229-125518-28cf book from new no local result
+
+frontier-kitchen-harvest18-20261229-125519-866debfe 7728b94e97aad8761734ba8c309a5513ade12966 addon_stand=pending
+  main 00158541221f64a3e3d15274465701e175bf1c99b219638c2fb9555df945e807
+  devtest 97a009b00520ccb63eab688c3986db9cbb1e439ed18e52ace55cbeb1a6b11a07
+  20261229-125525-326b book from new no local result
