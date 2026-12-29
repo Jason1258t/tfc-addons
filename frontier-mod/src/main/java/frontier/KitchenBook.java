@@ -10,9 +10,9 @@ import static frontier.Territory.require;
 
 /** The book can retire a missing counter. Only a visit to a titled chest can open one. */
 final class KitchenBook {
-    record Offer(UUID seal,long revision,long expires) {
+    record Offer(UUID seal,long revision,long expires,LandBook.Action action) {
         boolean matches(DiningRoom.Counter point,LandBook.Request q,long now) {
-            return point!=null && q.action()==LandBook.Action.REMOVE_COUNTER && now<expires
+            return point!=null && q.action()==action && now<expires
                     && point.store().equals(q.first()) && point.seal().equals(seal)
                     && seal.equals(q.id()) && revision==q.revision();
         }
@@ -123,6 +123,17 @@ final class KitchenBook {
                 && menu.stillValid(owner) && town.owner().equals(owner.getUUID()),"Снова откройте книгу");
         long now=level.getGameTime();
         long revision=DiningRoom.revision(level);
+        if (q.action()==LandBook.Action.PANTRY_VISIT) {
+            var point=DiningRoom.registered(level,q.first());
+            require(offer!=null && offer.matches(point,q,now) && revision==offer.revision()
+                    && point.owner().equals(owner.getUUID()) && point.town().equals(town.id())
+                    && SettlementService.hiringOpen(c.core()) && DiningRoom.open(level,town.id(),point.cook(),point.store()),
+                    "Прилавок изменился. Обновите список");
+            KitchenPantry.select(owner,point);
+            out.putLong("Store",point.store().asLong());
+            out.putBoolean("Armed",true);
+            return;
+        }
         if (q.action()==LandBook.Action.REMOVE_COUNTER) {
             var point=DiningRoom.registered(level,q.first());
             require(offer!=null && offer.matches(point,q,now) && point.owner().equals(owner.getUUID())
@@ -182,13 +193,18 @@ final class KitchenBook {
             out.putString("Reason","Подойдите к прилавку, чтобы загрузить участок");
         } else if (missing(c,point)) {
             out.putString("Reason","Прежнего прилавка нет. Можно убрать запись. Принятые заказы сохранятся.");
-            menu.kitchenOffer=new Offer(point.seal(),revision,now+1200);
+            menu.kitchenOffer=new Offer(point.seal(),revision,now+1200,LandBook.Action.REMOVE_COUNTER);
             out.putUUID("Seal",point.seal());
             out.putLong("Version",revision);
         } else if (!DiningRoom.open(level,town.id(),point.cook(),store)) {
             out.putString("Reason","Проверьте повара и именной сундук. Приём заказов приостановлен.");
         } else {
             open=true;
+            if (SettlementService.hiringOpen(c.core())) {
+                menu.kitchenOffer=new Offer(point.seal(),revision,now+1200,LandBook.Action.PANTRY_VISIT);
+                out.putUUID("Visit",point.seal());
+                out.putLong("Version",revision);
+            }
             var state=KitchenReadiness.orders(owner,menu.corePos(),point.cook(),store);
             out.putBoolean("Ready",state.canPrepare() && state.route());
             out.putString("Reason",state.reason());

@@ -7,6 +7,16 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -156,6 +166,58 @@ public final class PantryK17Test {
         trace("source=1 pantry=3 kitchen=0 carrying=2 distance="+distance+" directCounter=denied");
     }
 
+    private static Component receipt;
+
+    private static CompoundTag page(LandBook.Request request,boolean success) throws Exception {
+        var method=Class.forName("frontier.LandLedger").getDeclaredMethod("page",
+                ServerPlayer.class,BlockPos.class,LandBook.Request.class);
+        method.setAccessible(true);
+        var reply=(CompoundTag)method.invoke(null,owner,CORE,request);
+        require(reply.getBoolean("Success")==success,"book "+request+" "+reply);
+        return reply;
+    }
+
+    private static PlayerInteractEvent.RightClickBlock click() {
+        var hit=new BlockHitResult(Vec3.atCenterOf(PANTRY),Direction.SOUTH,PANTRY,false);
+        return NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(owner,InteractionHand.MAIN_HAND,PANTRY,hit));
+    }
+
+    // Visit a distant counter. Only the server-generated chat link goes to the dispatcher.
+    private static String waybill() throws Exception {
+        near(CORE);
+        owner.containerMenu=new FactoriaCoreMenu(48,owner.getInventory(),CORE);
+        try {
+            var list=new LandBook.Request(48,LandBook.Action.KITCHENS,CORE,CORE,CORE,LandBook.NONE,0,0);
+            var view=page(list,true);
+            require(view.hasUUID("Visit") && view.getLong("Store")==TARGET.asLong(),"missing open counter "+view);
+            var visit=new LandBook.Request(48,LandBook.Action.PANTRY_VISIT,CORE,TARGET,CORE,
+                    view.getUUID("Visit"),view.getLong("Version"),0);
+            page(new LandBook.Request(48,LandBook.Action.PANTRY_VISIT,CORE,PANTRY,CORE,visit.id(),visit.revision(),0),false);
+            page(visit,false);
+            page(list,true);
+            require(page(visit,true).getBoolean("Armed"),"not armed");
+            page(visit,false);
+        } finally {
+            owner.containerMenu=owner.inventoryMenu;
+            near(TARGET.west());
+        }
+        receipt=null;
+        owner.setShiftKeyDown(true);
+        try {
+            var first=click();
+            require(first.isCanceled() && first.getCancellationResult()==InteractionResult.SUCCESS
+                    && receipt!=null && receipt.getString().contains("×2") && receipt.getString().contains(Long.toString(created))
+                    && receipt.getString().contains(PANTRY.toShortString()) && receipt.getString().contains(TARGET.toShortString()),
+                    "missing waybill "+receipt);
+            var command=receipt.getSiblings().stream().map(c->c.getStyle().getClickEvent())
+                    .filter(e->e!=null && e.getAction()==ClickEvent.Action.RUN_COMMAND).findFirst().orElseThrow().getValue();
+            require(command.startsWith("/frontier-kitchen receive ") && !click().isCanceled(),"reused selection");
+            audit(3,0);
+            idle(false);
+            return command.substring(1);
+        } finally { owner.setShiftKeyDown(false); }
+    }
+
     private static void receive() throws Exception {
         audit(3,0);
         idle(false);
@@ -178,24 +240,21 @@ public final class PantryK17Test {
         denied(PantryK17Test::inspect);
         for (int i=0;i<store.getContainerSize();i++) if (store.getItem(i).is(Items.STONE)) store.setItem(i,ItemStack.EMPTY);
         audit(3,0);
-        var offer=inspect();
-        require(offer.date()==created && offer.count()==2,"offer "+offer);
-        String cmd="frontier-kitchen receive "+coords(PANTRY)+" "+coords(TARGET)+" confirm "+offer.token();
-        require(level.getServer().getCommands().getDispatcher().execute(cmd,owner.createCommandSourceStack())==1,"confirmation");
-        denied(()->KitchenPantry.accept(owner,PANTRY,TARGET,offer.token()));
+        String cmd=waybill();
+        var dispatcher=level.getServer().getCommands().getDispatcher();
+        require(dispatcher.execute(cmd,owner.createCommandSourceStack())==1,"confirmation");
+        require(dispatcher.execute(cmd,owner.createCommandSourceStack())==0,"replay");
         denied(PantryK17Test::inspect);
         require(CourierJob.assign(owner,CORE,SHIPMENT,keeper,PANTRY,2).phase()==CourierJob.Phase.DONE,"replay");
         audit(1,2);
         idle(true);
         result="RECEIVED";
-        trace("source=1 pantry=1 kitchen=2 till=7 treasury=192 orders=0 replay=denied changed=denied full=denied");
+        trace("source=1 pantry=1 kitchen=2 till=7 treasury=192 orders=0 replay=denied changed=denied full=denied book=true click=true");
     }
-
-    private static String coords(BlockPos p) { return p.getX()+" "+p.getY()+" "+p.getZ(); }
 
     private static void expire() throws Exception {
         audit(3,0);
-        var offer=inspect();
+        String cmd=waybill();
         var food=Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
                 .getMethod("get",ItemStack.class).invoke(null,chest(PANTRY).getItem(0));
         long end=(long)Class.forName("net.dries007.tfc.common.component.food.IFood").getMethod("getRottenDate").invoke(food);
@@ -203,7 +262,8 @@ public final class PantryK17Test {
         var field=Class.forName("net.dries007.tfc.util.calendar.Calendar").getDeclaredField("playerTicks");
         field.setAccessible(true);
         field.setLong(calendar,end+256);
-        denied(()->KitchenPantry.accept(owner,PANTRY,TARGET,offer.token()));
+        require(level.getServer().getCommands().getDispatcher().execute(cmd,owner.createCommandSourceStack())==0,
+                "accepted expired link");
         denied(PantryK17Test::inspect);
         require((boolean)Class.forName("net.dries007.tfc.common.component.food.IFood").getMethod("isRotten").invoke(food)
                 && stock(PANTRY,FOOD)==3 && stock(SOURCE,FOOD)==1 && stock(TARGET,FOOD)==0
@@ -249,7 +309,10 @@ public final class PantryK17Test {
             if (++clock==1) for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,true);
             require(clock<(mode.equals("cook")?3500:1450),"timeout "+info);
             if (clock==90) {
-                owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
+                var profile=new GameProfile(OWNER,"FrontierBoss");
+                owner=mode.equals("receive") || mode.equals("expired") ? new FakePlayer(level,profile) {
+                    @Override public void sendSystemMessage(Component text) {receipt=text;}
+                } : FakePlayerFactory.get(level,profile);
                 level.players().add(owner);
                 calendar=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
                 near(TARGET.west());

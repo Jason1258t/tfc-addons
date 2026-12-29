@@ -2,6 +2,7 @@ package frontier.client;
 
 import frontier.FactoriaCoreMenu;
 import frontier.LandBook;
+import frontier.LandBook.Action;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -34,22 +35,20 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
     @Override protected void init() {
         x=(width-304)/2;y=(height-220)/2;
         confirm=false;
-        if (!waiting) request(false);
+        if (!waiting) request(Action.KITCHENS);
         else buttons();
     }
-    private void request(boolean retire) {
-        request(retire,false);
-    }
-    private void request(boolean retire,boolean mark) {
-        if (waiting || retire && (!confirm || !page.hasUUID("Seal"))) return;
+    private void request(Action action) {
+        boolean retire=action==Action.REMOVE_COUNTER, visit=action==Action.PANTRY_VISIT;
+        if (waiting || retire && (!confirm || !page.hasUUID("Seal")) || visit && !page.hasUUID("Visit")) return;
         var m=getMenu();
         var core=m.corePos();
         seen=m.landPage();
         waiting=true;confirm=false;timeout=false;ticks=0;
-        PacketDistributor.sendToServer(new LandBook.Request(m.containerId,
-                retire?LandBook.Action.REMOVE_COUNTER:mark?LandBook.Action.MARK_COUNTER:LandBook.Action.KITCHENS,core,
-                retire?BlockPos.of(page.getLong("Store")):core,core,
-                retire?page.getUUID("Seal"):LandBook.NONE,retire?page.getLong("Version"):0,index));
+        PacketDistributor.sendToServer(new LandBook.Request(m.containerId,action,core,
+                retire || visit?BlockPos.of(page.getLong("Store")):core,core,
+                retire || visit?page.getUUID(visit?"Visit":"Seal"):LandBook.NONE,
+                retire || visit?page.getLong("Version"):0,index));
         buttons();
     }
     @Override public void tick() {
@@ -57,11 +56,14 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         if (!waiting) return;
         var reply=getMenu().landPage();
         if (reply!=seen && reply!=null && ("KITCHENS".equals(reply.getString("Action"))
+                || "PANTRY_VISIT".equals(reply.getString("Action"))
                 || "REMOVE_COUNTER".equals(reply.getString("Action")) || "MARK_COUNTER".equals(reply.getString("Action")))) {
             page=reply;
             if (page.getBoolean("Success") && page.getBoolean("Armed")) {
                 minecraft.player.closeContainer();
-                minecraft.player.displayClientMessage(tr("kitchen_armed"),false);
+                minecraft.player.displayClientMessage(page.contains("Store") && "PANTRY_VISIT".equals(page.getString("Action"))
+                        ?Component.literal(BlockPos.of(page.getLong("Store")).toShortString()+" · ").append(tr("kitchen_visit_hint"))
+                        :tr("kitchen_armed"),false);
                 return;
             }
             index=page.getInt("Index");
@@ -78,19 +80,22 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         clearWidgets();
         button(7,6,48,tr("back"),this::onClose);
         if (waiting) return;
-        button(236,6,61,tr("refresh"),()->request(false));
+        button(236,6,61,tr("refresh"),()->request(Action.KITCHENS));
         if (timeout || !page.getBoolean("Success")) return;
         if (page.getInt("Count")>1) {
-            button(8,32,24,Component.literal("←"),()->{index--;request(false);});
-            button(272,32,24,Component.literal("→"),()->{index++;request(false);});
+            button(8,32,24,Component.literal("←"),()->{index--;request(Action.KITCHENS);});
+            button(272,32,24,Component.literal("→"),()->{index++;request(Action.KITCHENS);});
         }
         if (page.hasUUID("Seal")) {
             if (confirm) {
                 button(12,97,96,tr("kitchen_keep"),()->{confirm=false;buttons();});
-                button(114,97,178,tr("kitchen_confirm"),()->request(true));
+                button(114,97,178,tr("kitchen_confirm"),()->request(Action.REMOVE_COUNTER));
             } else button(12,97,280,tr("kitchen_retire"),()->{confirm=true;buttons();});
+        } else if (page.hasUUID("Visit")) {
+            button(12,97,138,tr("kitchen_visit"),()->request(Action.PANTRY_VISIT));
+            button(154,97,138,tr("kitchen_mark_short"),()->request(Action.MARK_COUNTER));
         } else if (page.getInt("Cooks")>0)
-            button(12,97,280,tr("kitchen_mark"),()->request(false,true));
+            button(12,97,280,tr("kitchen_mark"),()->request(Action.MARK_COUNTER));
         if (first>0) button(242,119,24,Component.literal("←"),()->{first-=PER_PAGE;buttons();});
         if (first+PER_PAGE<size()) button(270,119,24,Component.literal("→"),()->{first+=PER_PAGE;buttons();});
     }
