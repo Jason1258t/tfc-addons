@@ -96,8 +96,12 @@ public final class Earthworks extends SettlementData {
                 stop();
                 walk=new FieldLedger.Job(plot.at(p));
             }
-            if (walk.route.approach(l,walk,a.npc(),target)) return true;
+            if (walk.route.approach(l,walk,a.npc(),target)) {
+                stop();
+                return true;
+            }
             status=walk.status;
+            if (!"MOVING".equals(status)) stop();
             return false;
         }
         void advance(ServerPlayer owner) {
@@ -342,7 +346,8 @@ public final class Earthworks extends SettlementData {
     static boolean blocks(ServerLevel l,UUID farmer,java.util.function.Predicate<BlockPos> inArea) {
         var data=book(l);
         return data.quarantined() || data.sites.values().stream().anyMatch(s->
-                s.area.stream().anyMatch(inArea) && (!s.plot.farmer().equals(farmer) || !s.ready || s.walk!=null));
+                s.plot.farmer().equals(farmer) ? s.walk!=null || !s.ready && s.area.stream().anyMatch(inArea)
+                        : s.area.stream().anyMatch(inArea));
     }
 
     static void visitSites(ServerLevel l,java.util.function.Consumer<LandReview.Site> visitor) {
@@ -365,6 +370,9 @@ public final class Earthworks extends SettlementData {
         var owner=l.players().stream().filter(o->s.plot.owner().equals(o.getUUID())).findFirst().orElse(null);
         if (owner==null || s.occupied(l)) { s.stop(); return; }
         if (s.ready && s.beds.stream().anyMatch(p -> !l.hasChunkAt(p) || !l.isEmptyBlock(p.above()))) return;
+        // A farmer can tend many sites, but only one movement goal may own the NPC.
+        if (data.sites.values().stream().anyMatch(other->other!=s && other.walk!=null
+                && other.plot.farmer().equals(s.plot.farmer()))) return;
         boolean before=s.ready;
         data.stepping=true;
         try {
@@ -420,7 +428,14 @@ public final class Earthworks extends SettlementData {
                         r.contains("Outlet")?BlockPos.of(number(r,"Outlet")):null,
                         r.contains("Beds")?Arrays.stream(points).mapToObj(BlockPos::of).toList():null);
                 s.ready=r.getBoolean("Ready");
-                if (data.sites.values().stream().anyMatch(o -> !Collections.disjoint(o.area,s.area))
+                int assigned=s.beds.size();
+                for (var other:data.sites.values()) if (other.plot.farmer().equals(p.farmer())) {
+                    if (!other.plot.work().equals(p.work()) || !other.plot.town().equals(p.town())
+                            || !other.plot.core().equals(p.core()) || !other.plot.owner().equals(p.owner()))
+                        throw new IllegalArgumentException("Inconsistent farmer");
+                    assigned+=other.beds.size();
+                }
+                if (assigned>FarmPlan.MAX_PLOTS || data.sites.values().stream().anyMatch(o -> !Collections.disjoint(o.area,s.area))
                         || data.sites.putIfAbsent(p.order(),s)!=null) throw new IllegalArgumentException("Duplicate site");
             }
         } catch (RuntimeException bad) { data.quarantine(root,bad); }

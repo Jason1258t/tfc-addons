@@ -24,6 +24,7 @@ frontier-w18-sow-20261229-101410-bca70722
 frontier-f46-20261229-101429-585f6830
 frontier-k18-water-20261229-101807-2ef5be4a
 frontier-mixed18-20261229-102623-87421113
+frontier-t18-plant-20261229-103353-f800f795
 """.split()
 
 
@@ -71,6 +72,9 @@ def verify(name):
             print("no local result")
             continue
         result = read(dest / "result.json")
+        if status=="pending" and "tfcJob" not in result:
+            print("receipt still downloading")
+            continue
         check(result["tfcJob"] == job, job + " identity")
         print(result["verdict"], end=" ")
         if not (dest / "candidate-manifest.json").exists() and status != "accepted":
