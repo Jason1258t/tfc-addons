@@ -169,11 +169,17 @@ frontier-w18-sow-20261229-101410-bca70722 914a46b746001fd184b79bcf34a229218d2b3f
     FRONTIER W18 plant
     FRONTIER W18 PASS plant prewater=once crop=25 bare=0 water=975-950 field=kept ticks=330
 
-frontier-f46-20261229-101429-585f6830 914a46b746001fd184b79bcf34a229218d2b3f52 addon_stand=pending
+frontier-f46-20261229-101429-585f6830 914a46b746001fd184b79bcf34a229218d2b3f52 addon_stand=accepted
   main 60e70395e64b553becfc008bb70c0fd3f00d10715401246fc933699b7dc3b3ce
   devtest d1b3350f6514ad19a7a7af98ad9dc003e626abadcce506280aee75dac052c072
-  20261229-101436-473f carrot from new no local result
-  20261229-101443-691b cabbage from new no local result
+  20261229-101436-473f carrot from new passed jars=verified 20261117-180033-6dff
+    rcon 012d6454bb8c67ffb659026bea9ca9f2552bd8e463343f0eccb12b8d68f6bb23
+    FRONTIER F46 START day_carrot
+    FRONTIER F46 PASS day_carrot beds=9 doses=12 used=300 valve=0.01000204092512528 rain=0.010131375553707281 aqueduct=0.010233191462854544 dates=24004 player=28805 steps=16 pipe=0 edgeCost=0 trialTicks=410 month=30 ticks=659
+  20261229-101443-691b cabbage from new passed jars=verified 20261117-180033-6dff
+    rcon 80859e63925aa6b557fd94b94d199e747eb453c23471240c3579fdab0a881352
+    FRONTIER F46 START day_cabbage
+    FRONTIER F46 PASS day_cabbage beds=9 doses=12 used=300 valve=0.010002064829071363 rain=0.010094445819656054 aqueduct=0.010244690192242464 dates=24004 player=28805 steps=16 pipe=2 edgeCost=0 trialTicks=410 month=30 ticks=659
 
 frontier-k18-water-20261229-101807-2ef5be4a 58648c592f0a8c4d83baa81cf0d1621b930eb8ac addon_stand=pending
   main 2e1173a4fb07892f421b9af52984b889f609098da374031b0ced1ac0373d74dd
@@ -287,3 +293,19 @@ frontier-target-ui18-20261229-114634-058d8138 18f70b12a21762c1dbcf30accfe1681df9
   main ecdef50ee3e6d04e305ac74189466eeb6faf2384e9c3c468ba7c5a04fb39e2d5
   devtest 67aca2bea528d6e316cc425539e70e44d760211b95d8b24d326e7a0b50811f54
   20261229-114639-b6c7 client from new no local result
+
+frontier-kitchen-pair18-20261229-115538-5ecab1a6 ab3ac401ab7de181ad3956040a5a2bc8a777d603 addon_stand=pending
+  main 6c1d450e591805cab2b09524b34a2f8a7bfae93d25a6ee3b9ed952e029ae67f7
+  devtest c085eba229bd81137d9ee1df7decbcd378029697330f9d0c8dee837b16f994ab
+  20261229-115544-1ec9 pair from new no local result
+  20261229-115550-b96a resume from 20261229-115544-1ec9 no local result
+
+frontier-lots-ui18-20261229-115551-56fca48e ab3ac401ab7de181ad3956040a5a2bc8a777d603 addon_stand=pending
+  main 6c1d450e591805cab2b09524b34a2f8a7bfae93d25a6ee3b9ed952e029ae67f7
+  devtest c085eba229bd81137d9ee1df7decbcd378029697330f9d0c8dee837b16f994ab
+  20261229-115557-4f68 client from new no local result
+
+frontier-f46-base-20261229-115558-075c790f ab3ac401ab7de181ad3956040a5a2bc8a777d603 addon_stand=pending
+  main 6c1d450e591805cab2b09524b34a2f8a7bfae93d25a6ee3b9ed952e029ae67f7
+  devtest c085eba229bd81137d9ee1df7decbcd378029697330f9d0c8dee837b16f994ab
+  20261229-115603-51c2 baseline from new no local result
