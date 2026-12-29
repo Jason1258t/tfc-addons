@@ -184,8 +184,13 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.render(g,mx,my,dt);
         g.drawCenteredString(font,title,x+156,y+11,0xffffe8ba);
-        line(g,32,Component.literal("A  "+first.toShortString()));
-        line(g,43,Component.literal("B  "+last.toShortString()));
+        if (layout==null) {
+            line(g,32,Component.literal("A  "+first.toShortString()));
+            line(g,43,Component.literal("B  "+last.toShortString()));
+        } else {
+            line(g,32,Component.empty().append(FieldLayoutMap.name(layout.design())).append(" · A  "+layout.anchor().toShortString()));
+            line(g,43,tr("layout_size",last.getX()-first.getX()+1,last.getZ()-first.getZ()+1,layout.beds().size()));
+        }
         if (waiting!=null || problem!=null) {
             g.drawWordWrap(font,waiting!=null?tr("waiting"):problem,x+12,y+62,288,waiting!=null?INK:RED);
             return;
@@ -197,7 +202,7 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
             line(g,84,outlet);
             line(g,107,tr("care_low",range.low()));
             line(g,129,tr("care_high",range.high()));
-            g.drawWordWrap(font,tr("care_hint"),x+12,y+151,288,INK);
+            g.drawWordWrap(font,layout==null?tr("care_hint"):tr("layout_care"),x+12,y+151,288,INK);
             return;
         }
         line(g,56,tr("care_worker",work));
