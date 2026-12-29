@@ -64,7 +64,7 @@ public final class KitchenK18Scene {
                 .filter(b->b.visible && b.active && b.getMessage().getString().equals(label)).findFirst().orElse(null);
     }
 
-    private static void press(String key) {
+    static void press(String key) {
         var b=button(key);
         if (b==null || b.getMessage().getString().startsWith("frontier.land.")
                 || mc().font.width(b.getMessage())>b.getWidth()-6 || b.getX()<0 || b.getY()<0
@@ -92,7 +92,9 @@ public final class KitchenK18Scene {
         c.player().teleportTo(c.level(),pantry.getX()+1.5,pantry.getY(),pantry.getZ()+2.5,153.4f,25);
     }
 
-    private static void prepare(Scene.Ctx c) {
+    record Station(BlockPos book,BlockPos store,UUID cook,UUID keeper,ItemStack harvest) {}
+
+    static Station prepareKitchen(Scene.Ctx c) {
         // Align the K17 layout to two chunks on the cleared platform around this world's actual spawn.
         var base=new BlockPos((c.origin().getX()-8)&~15,c.origin().getY()+10,(c.origin().getZ()+4)&~15);
         book=base.offset(6,1,11);
@@ -127,6 +129,11 @@ public final class KitchenK18Scene {
             Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
                     .getMethod("setCreationDate",ItemStack.class,long.class).invoke(null,harvest,date);
         } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+        return new Station(book,store,cook,keeper,harvest);
+    }
+
+    private static void prepare(Scene.Ctx c) {
+        var harvest=prepareKitchen(c).harvest();
         chest(c,source).setItem(0,harvest);
         chest(c,pantry).setItem(0,harvest.copyWithCount(1));
     }
@@ -179,9 +186,9 @@ public final class KitchenK18Scene {
                 new BlockHitResult(Vec3.atCenterOf(book),Direction.NORTH,book,false)));
         scene.until("Книга доступна",200,()->mc().screen instanceof FactoriaCoreScreen s && s.getMenu().accessGranted());
         scene.client("Войти в кухню",()->press("kitchen"));
-        scene.until("Открытый прилавок",200,()->button("kitchen_visit")!=null && button("kitchen_mark_short")!=null);
+        scene.until("Открытый прилавок",200,()->button("farm_visit")!=null && button("kitchen_mark_short")!=null);
         scene.ticks(6).shot("counter");
-        scene.client("Выбрать прилавок",()->press("kitchen_visit"));
+        scene.client("Выбрать прилавок",()->press("farm_visit"));
         scene.until("Книга закрыта",200,()->mc().screen==null && mc().player.containerMenu==mc().player.inventoryMenu);
         scene.server("Подойти к двум сундукам",c->{audit(scene,c,false);approach(c);});
         scene.ticks(15).client("Осмотреть кладовую",KitchenK18Scene::inspect);
