@@ -66,6 +66,22 @@ public final class HomeBookChecks {
                 && !offer.matches(new HomeRequest(81,read.view(),read.a(),read.b().north(),0,0,0,SIGN,89),town,4)
                 && !offer.matches(new HomeRequest(81,read.view(),read.a().above(),read.b(),0,0,0,SIGN,89),town,4)
                 && !offer.matches(new HomeRequest(81,read.view(),read.a(),read.b(),0,0,1,SIGN,89),town,4),"scope");
+        var staff=new HomeRequest(81,HomeRequest.View.STAFF,plan.corner(),plan.head(),0,0,1,REVIEW,0);
+        var other=new HomeRequest(81,HomeRequest.View.STAFF,plan.corner(),plan.head(),0,0,0,REVIEW,0);
+        check(HomeStaff.profession(staff.index()).equals("artisan") && HomeStaff.profession(other.index()).equals("builder"),
+                "signed profession");
+        for (int bad:new int[]{-1,2,Integer.MAX_VALUE}) {
+            try { HomeStaff.profession(bad); throw new AssertionError("unlisted profession"); }
+            catch (IllegalArgumentException expected) {}
+        }
+        for (var action:java.util.List.of(OPEN,INVITE,HIRE,ADVANCE)) {
+            var hiring=new HomeBook.Offer(town,staff,94,500,action,null,null,null,null,null,null);
+            check(hiring.matches(staff.with(action,94),town,12)
+                    && !hiring.matches(other.with(action,94),town,12)
+                    && !hiring.matches(staff.with(action,94),town,500)
+                    && !hiring.matches(staff.with(CANCEL,94),town,12),"profession substitution "+action);
+        }
+        System.out.println("PASS builder and artisan signatures, invalid professions denied");
         var change=new HomeAssignment.Change(REASSIGN,2,new UUID(20,1),new UUID(20,2),new UUID(20,3),
                 null,11,56,"hammer");
         var selected=new HomeRequest(81,read.view(),read.a(),read.b(),0,0,1,REVIEW,0);
