@@ -132,6 +132,54 @@ public final class HomeResidenceProbe {
                 +" treasury="+SettlementService.balance(c)+" replay=true");
     }
 
+    /** Two inhabited houses before or after a restart. Construction receipts belong to the builder, not the tenant. */
+    public static void pair(ServerPlayer actor,BlockPos core,UUID first,UUID firstNpc,UUID second,UUID secondNpc) {
+        var c=SettlementService.context(actor,core,true);
+        var land=Territory.get(c.level());
+        var a=land.home(first);
+        var b=land.home(second);
+        var jobA=ownerAt(c,first,firstNpc);
+        var jobB=ownerAt(c,second,secondNpc);
+        check(!first.equals(second) && !firstNpc.equals(secondNpc) && !jobA.equals(jobB)
+                && !a.head().equals(b.head()) && !a.room().equals(b.room())
+                && c.town().vacancy(jobA).work()!=c.town().vacancy(jobB).work(),"two distinct households");
+        check(a.complete(c.level()) && b.complete(c.level()) && real(c,firstNpc,a)!=real(c,secondNpc,b),"two live residents");
+        var free=HomeResidence.freeBeds(c);
+        check(!free.contains(a.head()) && !free.contains(b.head()),"assigned bed listed as free");
+        var saved=image(c);
+        var roster=SettlementRoster.load(saved.getCompound("Roster").copy(),c.level().registryAccess());
+        var pay=SettlementPayroll.load(saved.getCompound("Payroll").copy(),c.level().registryAccess());
+        var town=roster.town(c.town().id());
+        check(!roster.quarantined() && !pay.quarantined() && town!=null && town.municipal(firstNpc,jobA)
+                && town.municipal(secondNpc,jobB),"NBT changed appointments");
+        for (var npc:java.util.List.of(firstNpc,secondNpc)) {
+            check(c.town().residence(npc).equals(town.residence(npc))
+                    && SettlementPayroll.get(c.level()).account(npc).equals(pay.account(npc)),"NBT changed resident "+npc);
+        }
+        var orders=land.save(new CompoundTag(),c.level().registryAccess());
+        var parcels=orders.getList("Parcels",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        var seen=new java.util.HashSet<UUID>();
+        for (int i=0;i<parcels.size();i++) {
+            var row=parcels.getCompound(i);
+            var id=row.getUUID("Id");
+            if (!id.equals(first) && !id.equals(second)) continue;
+            var order=row.getCompound("HomeOrder");
+            var total=land.home(id).bill().values().stream().mapToInt(Integer::intValue).sum();
+            check(seen.add(id) && order.getUUID("Order").equals(id) && order.getUUID("Town").equals(town.id())
+                    && order.getBoolean("Complete") && order.getInt("Done")==total && order.getInt("Total")==total,
+                    "invalid completed order "+id);
+        }
+        check(seen.size()==2,"missing construction receipt");
+        denied(c,first,secondNpc,"Койка уже занята");
+        denied(c,second,firstNpc,"Койка уже занята");
+        HomeResidence.move(actor,core,first,firstNpc);
+        HomeResidence.move(actor,core,second,secondNpc);
+        check(saved.equals(image(c)) && orders.equals(land.save(new CompoundTag(),c.level().registryAccess())),
+                "cross-claims or duplicate moves altered contracts or orders");
+        System.out.println("FRONTIER HOME18 pair houses="+first+","+second+" npc="+firstNpc+","+secondNpc
+                +" jobs="+jobA+","+jobB+" treasury="+saved.getLong("Treasury")+" nbt=true replay=true");
+    }
+
     /** Poll once per second after setting the stand clock. A saved observation alone never passes. */
     public static boolean arrived(ServerPlayer actor,BlockPos core,UUID booking,UUID npc,boolean home) {
         var c=SettlementService.context(actor,core,true);
