@@ -1,0 +1,133 @@
+package frontier;
+
+import frontier.HomeRequest.Action;
+import frontier.SettlementService.Context;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+import static frontier.HomeRequest.Action.*;
+import static frontier.Territory.require;
+
+/** The map picks physical anchors. The existing roster, payroll and applicant provide all identities. */
+final class HomeStaff {
+    private HomeStaff() {}
+
+    record Terms(Action action, BlockPos point, BlockPos head, BlockEntity anchor, BlockEntity pillow,
+                 Long treasury, BlockEntity cash, long funds, int wage, long required,
+                 SettlementRoster.Vacancy job, SettlementRoster.Resident person) {
+        void apply(Context c) {
+            switch (action) {
+                case TREASURY -> SettlementService.bindTreasury(c,point);
+                case BED -> SettlementService.registerHome(c,head);
+                case OPEN -> SettlementService.vacancy(c,"builder",head,point);
+                case INVITE -> SettlementService.invite(c,job.id());
+                case HIRE -> SettlementService.hire(c,person.npc());
+                case ADVANCE -> MunicipalAdvance.issue(c,person.npc(),wage);
+                default -> throw new IllegalStateException("Обновите условия найма");
+            }
+        }
+    }
+
+    private static void accessible(Context c,BlockPos pos) {
+        var l=c.level();
+        var land=Territory.get(l);
+        require(l.isInWorldBounds(pos) && l.getWorldBorder().isWithinBounds(pos) && l.hasChunkAt(pos)
+                && land.inside(c.town().id(),pos) && l.mayInteract(c.actor(),pos)
+                && CourierAccess.permitted(l,c.actor(),new BlockPos[]{pos}),
+                "Проверьте границы и право доступа · "+pos.toShortString());
+    }
+
+    private static BlockPos bed(Context c,BlockPos point,boolean registering) {
+        accessible(c,point);
+        var l=c.level();
+        require(l.getBlockState(point).getBlock() instanceof BedBlock,"Укажите точкой Б свободную кровать");
+        var head=SettlementService.bedHead(l,point);
+        var state=l.getBlockState(head);
+        var foot=head.relative(state.getValue(BedBlock.FACING).getOpposite());
+        accessible(c,head);
+        accessible(c,foot);
+        if (registering) {
+            var land=Territory.get(l);
+            require(land.at(head)==null && land.at(foot)==null && !c.roster().claimed(head.asLong())
+                    && !c.roster().claimed(foot.asLong()),"Для первой койки нужна свободная площадка. В новом доме используйте «Заселить»");
+        }
+        require(!state.getValue(BedBlock.OCCUPIED) && !l.getBlockState(foot).getValue(BedBlock.OCCUPIED),
+                "На кровати спят");
+        return head;
+    }
+
+    static Terms review(Context c,HomeRequest q,CompoundTag out) {
+        var t=c.town();
+        var l=c.level();
+        var a=q.a();
+        accessible(c,a);
+        int wage=SettlementRoles.get().dailyWageSpur;
+        var treasury=t.treasury();
+        var till=treasury==null?null:BlockPos.of(treasury);
+        if (till!=null) accessible(c,till);
+        long funds=SettlementService.balance(c);
+        out.putString("Funds",till==null?"Сначала укажите казну в точке А":
+                "Казна "+till.toShortString()+" · "+funds+" spur");
+        var job=t.vacancies().stream().filter(v->v.work()==a.asLong()).findFirst().orElse(null);
+        var r=job==null?null:c.roster().inhabitant(t,job.id());
+        long required=SettlementRoster.required(t.vacancies().size()+(job==null?1:0));
+        Action action;
+        BlockPos head=null;
+        if (l.getBlockState(a).getBlock() instanceof BedBlock) {
+            head=bed(c,a,false);
+            if (t.homes().contains(head.asLong())) {
+                out.putString("Status",t.freeHome(head.asLong())?"Койка свободна. Отметьте её точкой Б":"Койка закреплена");
+                return null;
+            }
+            bed(c,a,true);
+            action=BED;
+            out.putString("Status","Новая койка · "+head.toShortString());
+        } else {
+            require(l.getBlockState(a).is(Blocks.CHEST),"В точке А выберите одиночный сундук или кровать");
+            if (job==null && !a.equals(till)) TerritoryGuard.storage(c.actor(),t.id(),a,false);
+            else TerritoryGuard.warehouse(c.actor(),t,a);
+            if (treasury==null) {
+                require(!c.roster().claimed(a.asLong()),"Сундук уже занят");
+                action=TREASURY;
+                out.putString("Status","Назначьте отдельный сундук для выплат. Положите в него выручку от торговли");
+            } else if (a.equals(till)) {
+                out.putString("Status","Казна назначена. Выберите другой сундук для строителя");
+                return null;
+            } else if (job==null) {
+                require(!c.roster().claimed(a.asLong()),"Сундук уже занят");
+                head=bed(c,q.b(),false);
+                require(t.freeHome(head.asLong()),"Койка занята или ещё не внесена в книгу. Зарегистрируйте её через А");
+                require(funds>=required,"Для всех вакансий нужно "+required+" spur. Не хватает "+(required-funds));
+                action=OPEN;
+                out.putString("Status","Строитель · "+wage+" spur/день · койка "+head.toShortString());
+            } else {
+                require("builder".equals(job.role()),"Здесь работает другой специалист");
+                head=bed(c,BlockPos.of(job.bed()),false);
+                if (r==null) action=INVITE;
+                else if (r.phase()==SettlementRoster.Phase.INVITED) {
+                    require(l.getGameTime()-r.invitedAt()<SettlementRoles.get().applicantWaitTicks,
+                            "Срок приглашения истёк");
+                    action=HIRE;
+                } else {
+                    require(r.phase()==SettlementRoster.Phase.HIRED,"Дождитесь подтверждения прибытия или ухода");
+                    var pay=MunicipalAdvance.view(c,r.npc());
+                    out.putString("Status","Строитель "+r.npc().toString().substring(0,8)+" · аванс "+pay.advanced()
+                            +" · остаток первой ставки "+pay.remaining()+" spur");
+                    if (!pay.available()) return null;
+                    action=ADVANCE;
+                }
+                if (action!=ADVANCE) {
+                    require(funds>=required,"Пополните казну до "+required+" spur");
+                    out.putString("Status","Строитель · "+wage+" spur/день · "+
+                            (r==null?"ожидаем кандидата":"кандидат "+r.npc().toString().substring(0,8)));
+                }
+                if (r!=null) out.putUUID("Worker",r.npc());
+            }
+        }
+        return new Terms(action,a,head,l.getBlockEntity(a),head==null?null:l.getBlockEntity(head),
+                treasury,till==null?null:l.getBlockEntity(till),funds,wage,required,job,r);
+    }
+}
