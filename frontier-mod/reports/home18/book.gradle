@@ -4,7 +4,7 @@ allprojects {
         tasks.register('compileHomeBookChecks', JavaCompile) {
             dependsOn tasks.named('classes')
             source(project.file('reports/home18/HomeBookChecks.java'),project.file('reports/home18/HomeDiskChecks.java'))
-            source(fileTree("reports/home18") { include "Home*Disk.java" })
+            source(project.file("reports/home18/HomeRelayDisk.java"),project.file("reports/home18/HomeFreightDisk.java"))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
         }
