@@ -64,6 +64,7 @@ public final class MilkRun extends SettlementData {
         }
         var t=new Trip(UUID.randomUUID(),route,Phase.HELD);
         for (int i=0;i<route.count();i++) t.emptyTags.add(a.chest().getItem(SLOT+i).save(lookup));
+        if (route.team()!=null) t.cart=MilkCart.claim(c,t.id,route.team());
         workers.put(worker,t);
         setDirty();
         CheeseJob.stamp(a.tap(),MARK,t.id);
@@ -82,7 +83,7 @@ public final class MilkRun extends SettlementData {
             if (t.phase!=Phase.HAUL || t.cart.parked()) continue;
             try {
                 var c=t.context(l);
-                if (c==null) continue;
+                if (c==null || !t.haulIntact(l)) continue;
                 var npc=CheeseJob.employee(c,t.route.staff());
                 if (t.cart.advance(c,npc) || t.cart.held()) book.setDirty();
                 if (t.cart.held()) t.phase=Phase.HELD;
@@ -126,7 +127,11 @@ public final class MilkRun extends SettlementData {
         void cancel(Context c) {
             require(phase==Phase.PICKUP && c.town().owner().equals(route.staff().owner())
                     && c.town().id().equals(route.staff().town()),CHANGE);
-            // No items or team have been taken yet. A missing tap must not trap a reservation.
+            // The empty team is already hitched. Release only this booking, even if the tap is now missing.
+            if (cart!=null) {
+                require(cart.reserved() && cart.release(c.level()),"Проверьте стоянку и номер упряжки");
+                cart=null;
+            }
             phase=Phase.CANCELLED;
             setDirty();
         }
@@ -144,6 +149,20 @@ public final class MilkRun extends SettlementData {
         }
         private boolean stamped(CompoundTag tag) {return tag.hasUUID(MARK) && id.equals(tag.getUUID(MARK));}
 
+        // Check the receipts each tick without rescanning the entire vat or loading remote chunks.
+        private boolean haulIntact(ServerLevel l) {
+            var work=route.staff().work();
+            if (!l.hasChunkAt(work) || !l.hasChunkAt(route.source()) || !l.hasChunkAt(route.receiver())
+                    || !(l.getBlockEntity(work) instanceof ChestBlockEntity chest)
+                    || !(l.getBlockEntity(route.source()) instanceof MilkVat vat)) return false;
+            var end=l.getBlockEntity(route.receiver());
+            var stamp=chest.getPersistentData();
+            return stamped(stamp) && phase.name().equals(stamp.getString(STEP))
+                    && route.from().tap().equals(vat.identity()) && stamped(SownStrip.marker(vat))
+                    && end!=null && stamped(SownStrip.marker(end)) && milk(vat)==route.stock()-route.amount()
+                    && milk(end)==route.initial();
+        }
+
         private Access resolve(ServerLevel l) {
             if (phase==Phase.HELD || finished()) return null;
             try {
@@ -157,7 +176,7 @@ public final class MilkRun extends SettlementData {
                 if (phase==Phase.PICKUP) {
                     for (int i=0;i<route.count();i++)
                         require(emptyTags.get(i).equals(a.chest().getItem(SLOT+i).save(lookup)),CHANGE);
-                    if (route.team()!=null) require(route.team().equals(MilkCart.quote(c,route.source(),route.receiver(),route.count())),
+                    if (route.team()!=null) require(cart!=null && cart.ready(c),
                             "Верните выбранную упряжку к крану");
                 }
                 if (phase==Phase.DRAW) {
@@ -209,14 +228,6 @@ public final class MilkRun extends SettlementData {
             setDirty();
             switch (before) {
                 case PICKUP -> {
-                    if (route.team()!=null) {
-                        try {cart=MilkCart.claim(c,id,route.team());}
-                        catch (IllegalArgumentException | IllegalStateException unavailable) {
-                            phase=Phase.PICKUP;
-                            reason=unavailable.getMessage();
-                            return false;
-                        }
-                    }
                     for (int i=0;i<route.count();i++) {
                         var item=chest.removeItemNoUpdate(SLOT+i);
                         if (!item.isEmpty()) cargo.add(item);
@@ -285,7 +296,8 @@ public final class MilkRun extends SettlementData {
             var empties=rows(row,"Empty",route.count());
             require(empties.size()==route.count(),CHANGE);
             for (var tag:empties) {
-                require(MilkCarrier.empty(ItemStack.parse(lookup,tag).orElseThrow()),CHANGE);
+                var item=ItemStack.parse(lookup,tag).orElseThrow();
+                require(MilkCarrier.empty(item) && tag.equals(item.save(lookup)),CHANGE);
                 emptyTags.add(tag.copy());
             }
             for (var tag:rows(row,"Cargo",route.count())) {
@@ -307,7 +319,7 @@ public final class MilkRun extends SettlementData {
                 boolean carrying=phase==Phase.DRAW || phase==Phase.WALK || phase==Phase.RETURN;
                 require(cargo.size()==(carrying?route.count():0),CHANGE);
                 require(switch (phase) {
-                    case DRAW -> route.team()==null?cart==null:cart!=null && cart.reserved();
+                    case PICKUP, DRAW -> route.team()==null?cart==null:cart!=null && cart.reserved();
                     case WALK -> route.team()==null && cart==null;
                     case HAUL -> cart!=null && cart.loaded();
                     default -> cart==null;

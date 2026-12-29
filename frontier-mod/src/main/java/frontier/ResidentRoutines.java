@@ -85,6 +85,9 @@ public final class ResidentRoutines {
    if(dest.stand==null)state=dest.failure;
    else {
     target=dest.stand.asLong();if(old!=null&&old.target()!=null&&!old.target().equals(target))EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
+    // A moving escort target is a new leg. Failed requests for the same cell still use the normal retry budget.
+    if(milk!=null && milk.phase==MilkRun.Phase.HAUL && old!=null && !target.equals(old.target()))
+        retry=policy.retry(phase,null,now);
     var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,kitchen!=null || cheese!=null || milk!=null);
     if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);
      if(dairy!=null || kitchen!=null || cheese!=null || milk!=null){
