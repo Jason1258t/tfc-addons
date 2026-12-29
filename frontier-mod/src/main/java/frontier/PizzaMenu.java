@@ -58,7 +58,7 @@ final class PizzaMenu {
             long until=l.getGameTime()+1200;
             var mail=MailRoutes.get(l);
             var address=mail.quarantined()?null:mail.address(actor.getUUID(),point.town());
-            UUID destination=address!=null && address.free() && mail.incoming(address.seal)==null
+            UUID destination=mail.available(address,MailRoutes.Slot.ORDER)
                     && address.pos.getY()==store.getY()?address.seal:null;
             var offer=new Offer(UUID.randomUUID(),world,until,menu,run==null?null:run.ticket,-1,-1,destination);
             offers.add(offer);

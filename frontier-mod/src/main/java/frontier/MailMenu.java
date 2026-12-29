@@ -18,7 +18,7 @@ import static frontier.Territory.require;
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class MailMenu {
     private MailMenu() {}
-    private record Offer(UUID nonce,String world,long until,BlockPos pos,UUID seal,String action,UUID target,CompoundTag item) {}
+    private record Offer(UUID nonce,String world,long until,BlockPos pos,UUID seal,String action,UUID target,CompoundTag item,int page) {}
     private static final Map<ServerPlayer,List<Offer>> pages=new WeakHashMap<>();
     private static final String OLD="Обновите меню у своего ящика";
 
@@ -32,9 +32,12 @@ public final class MailMenu {
     }
 
     private static Component button(ServerPlayer a,MailboxBlock.Box box,String label,String action,UUID target,ItemStack item) {
+        return button(a,box,label,action,target,item,0);
+    }
+    private static Component button(ServerPlayer a,MailboxBlock.Box box,String label,String action,UUID target,ItemStack item,int page) {
         var l=a.serverLevel();
         var o=new Offer(UUID.randomUUID(),l.dimension().location().toString(),l.getGameTime()+1200,box.getBlockPos(),
-                box.seal,action,target,item==null?null:(CompoundTag)item.save(l.registryAccess()));
+                box.seal,action,target,item==null?null:(CompoundTag)item.save(l.registryAccess()),page);
         pages.get(a).add(o);
         return SupperMenu.click(label,"/frontier-mail "+o.nonce());
     }
@@ -45,7 +48,43 @@ public final class MailMenu {
                 && !s.has(DataComponents.CUSTOM_DATA) && s.getItem().canFitInsideContainerItems();
     }
 
-    static void open(ServerPlayer actor,BlockPos pos) {
+    private static final int PAGE=5;
+    private static void settings(ServerPlayer actor,MailboxBlock.Box box,MailRoutes book,Address own,int page) {
+        pages.put(actor,new ArrayList<>());
+        var text=Component.literal("Приём посылок · "+own.rules.mode().label+"\nЗаказы принимаются всегда. Запрет действует и на посылки в пути.\n");
+        for (var mode:MailRules.Mode.values()) {
+            if (mode!=own.rules.mode()) text.append(button(actor,box,mode.label,"mode_"+mode.name(),null,null,page));
+        }
+        var names=new LinkedHashMap<UUID,String>();
+        for (var a:book.boxes.values()) if (own!=a && own.town.equals(a.town)) names.put(a.owner,a.name);
+        own.rules.list(names);
+        int start=Math.min(page,Math.max(0,(names.size()-1)/PAGE))*PAGE;
+        int i=0;
+        for (var e:names.entrySet()) {
+            if (i++<start) continue;
+            if (i>start+PAGE) break;
+            var id=e.getKey();
+            var relation=own.rules.relation(id);
+            text.append("\n"+e.getValue()+(relation==MailRules.Relation.BLOCK?" · запрещён":
+                    relation==MailRules.Relation.TRUST?" · доверенный":""));
+            if (book.address(id,own.town)!=null) {
+                if (relation!=MailRules.Relation.TRUST)
+                    text.append(button(actor,box,"Доверять","trust",id,null,start/PAGE));
+                if (relation!=MailRules.Relation.BLOCK)
+                    text.append(button(actor,box,"В чёрный список","block",id,null,start/PAGE));
+            }
+            if (relation!=null) text.append(button(actor,box,"Сбросить","reset",id,null,start/PAGE));
+        }
+        text.append("\n");
+        if (start>0) text.append(button(actor,box,"Назад","settings",null,null,start/PAGE-1));
+        if (start+PAGE<names.size()) text.append(button(actor,box,"Дальше","settings",null,null,start/PAGE+1));
+        text.append(button(actor,box,"К ящику","view",null,null));
+        actor.displayClientMessage(text,false);
+    }
+
+    static void open(ServerPlayer actor,BlockPos pos) { open(actor,pos,0); }
+
+    private static void open(ServerPlayer actor,BlockPos pos,int page) {
         pages.put(actor,new ArrayList<>());
         try {
             var box=physical(actor,pos);
@@ -58,21 +97,27 @@ public final class MailMenu {
                         .append(button(actor,box,"Подключить ящик","register",null,null));
             } else {
                 require(own.pos.equals(pos) && own.owner.equals(actor.getUUID()),OLD);
-                var in=mail.incoming(own.seal);
+                var order=mail.incoming(own.seal,Slot.ORDER);
+                var parcel=mail.incoming(own.seal,Slot.PARCEL);
                 var out=mail.outgoing(own.seal);
                 if (!own.note.isBlank()) text.append("\n"+own.note);
+                text.append("\nЗаказ · ");
+                if (order!=null) {
+                    text.append(order.label()+" · резерв "+order.total()+" spur");
+                    if (order.phase==Phase.WAIT) text.append(button(actor,box,"Снять доставку, оставить самовывоз","cancel",order.id,null));
+                } else if (!own.inbox.isEmpty()) {
+                    text.append(own.inbox.getHoverName()).append(button(actor,box,"Забрать заказ","receive",own.received,own.inbox));
+                } else if (!own.refund.isEmpty()) {
+                    text.append(button(actor,box,"Вернуть монеты","refund",own.refundTicket.receipt(),null));
+                } else text.append("свободно");
                 if (own.lastSale!=null) text.append("\nПоследний чек · "+own.lastSale.receipt()
                         +" · "+own.lastSale.menu().price()+" + "+MailFunds.FEE+" spur");
-                if (in!=null) {
-                    text.append("\nВходящее · "+in.label());
-                    if (in.ticket!=null) {
-                        text.append(" · резерв "+in.total()+" spur");
-                        if (in.phase==Phase.WAIT) text.append(button(actor,box,"Снять доставку, оставить самовывоз","cancel",in.id,null));
-                    } else text.append(" · от "+mail.boxes.get(in.from).name);
-                }
-                if (!own.inbox.isEmpty()) text.append("\n").append(own.inbox.getHoverName()).append(" × "+own.inbox.getCount())
-                        .append(button(actor,box,"Получить","receive",own.received,own.inbox));
-                if (!own.refund.isEmpty()) text.append(button(actor,box,"Вернуть монеты","refund",own.refundTicket.receipt(),null));
+                text.append("\nПосылка · ");
+                if (parcel!=null) text.append(parcel.label()+" · от "+mail.boxes.get(parcel.from).name);
+                else if (!own.parcel.isEmpty()) text.append(own.parcel.getHoverName()).append(" × "+own.parcel.getCount())
+                        .append(button(actor,box,"Забрать посылку","parcel",own.parcelId,own.parcel));
+                else text.append("свободно");
+                text.append("\nПриём · "+own.rules.mode().label).append(button(actor,box,"Настроить","settings",null,null));
                 if (out!=null) {
                     text.append("\nИсходящее · "+mail.boxes.get(out.to).name+" · "+out.label());
                     if (out.phase==Phase.WAIT || out.phase==Phase.OUT)
@@ -87,16 +132,19 @@ public final class MailMenu {
                         text.append("\nОтправить ").append(item.getHoverName()).append(" × "+item.getCount()).append(" · вся стопка");
                         int count=0;
                         for (var dest:mail.boxes.values()) {
-                            if (!dest.town.equals(own.town) || dest==own || !dest.free() || mail.incoming(dest.seal)!=null
-                                    || dest.pos.getY()!=own.pos.getY()) continue;
-                            text.append(button(actor,box,dest.name,"send",dest.seal,item));
+                            if (!dest.town.equals(own.town) || dest==own || !mail.available(dest,Slot.PARCEL)
+                                    || !dest.rules.accepts(own.owner) || dest.pos.getY()!=own.pos.getY()) continue;
+                            if (count>=page*PAGE && count<(page+1)*PAGE)
+                                text.append(button(actor,box,dest.name,"send",dest.seal,item));
                             count++;
                         }
-                        if (count==0) text.append(" · нет свободных адресов на этой высоте");
+                        if (count==0) text.append(" · нет доступных адресов на этой высоте");
+                        if (page>0) text.append(button(actor,box,"Назад","view",null,null,page-1));
+                        if (count>(page+1)*PAGE) text.append(button(actor,box,"Дальше","view",null,null,page+1));
                     }
                 }
                 text.append(button(actor,box,"Обновить","view",null,null));
-                if (in==null && out==null && own.free() && own.returned.isEmpty())
+                if (order==null && parcel==null && out==null && own.free() && own.returned.isEmpty())
                     text.append(button(actor,box,"Отключить","remove",null,null));
             }
             actor.displayClientMessage(text,false);
@@ -127,10 +175,20 @@ public final class MailMenu {
         } else {
             require(own!=null && own.owner.equals(actor.getUUID()) && o.pos.equals(own.pos),OLD);
             switch (o.action) {
+                case "settings","mode_ALL","mode_TRUSTED","mode_ORDERS","block","trust","reset" -> {
+                    if (o.action.startsWith("mode_")) mail.mode(own,MailRules.Mode.valueOf(o.action.substring(5)));
+                    else if (!o.action.equals("settings")) mail.contact(own,o.target,switch (o.action) {
+                        case "trust" -> MailRules.Relation.TRUST;
+                        case "block" -> MailRules.Relation.BLOCK;
+                        default -> null;
+                    });
+                    settings(actor,box,mail,own,o.page);
+                    return;
+                }
                 case "send" -> {
                     var item=actor.getMainHandItem();
                     var dest=mail.boxes.get(o.target);
-                    mail.checkDestination(dest,own.pos);
+                    mail.checkDestination(dest,own.pos,Slot.PARCEL);
                     require(own.intact(l) && dest.intact(l) && own.town.equals(dest.town) && sendable(item)
                             && o.item.equals(item.save(l.registryAccess())),OLD);
                     var t=new Trip(UUID.randomUUID(),own.seal,dest.seal,null,List.of(),item.copy());
@@ -144,16 +202,17 @@ public final class MailMenu {
                     require(t!=null && (own.seal.equals(t.from) || t.ticket!=null && own.seal.equals(t.to) && t.phase==Phase.WAIT),OLD);
                     mail.cancel(t);
                 }
-                case "receive","return","refund" -> {
+                case "receive","parcel","return","refund" -> {
                     boolean refund=o.action.equals("refund"),back=o.action.equals("return");
-                    var item=back?own.returned:own.inbox;
+                    var slot=o.action.equals("parcel")?Slot.PARCEL:Slot.ORDER;
+                    var item=back?own.returned:own.contents(slot);
                     require(refund?!own.refund.isEmpty() && own.refundTicket.receipt().equals(o.target):!item.isEmpty() && o.item.equals(item.save(l.registryAccess()))
-                            && (back || Objects.equals(o.target,own.received)),OLD);
+                            && (back || Objects.equals(o.target,own.receipt(slot))),OLD);
                     var add=MailFunds.insert(actor.getInventory(),36,refund?own.refund:List.of(item),mail.lookup);
                     add.apply();
                     if (refund) { own.refund=List.of(); own.refundTicket=null; }
                     else if (back) own.returned=ItemStack.EMPTY;
-                    else own.inbox=ItemStack.EMPTY;
+                    else own.clear(slot);
                     own.note=refund?"Резерв возвращён":"Получено";
                     mail.changed();
                     actor.containerMenu.broadcastChanges();
@@ -163,7 +222,7 @@ public final class MailMenu {
                 default -> throw new IllegalArgumentException(OLD);
             }
         }
-        open(actor,o.pos);
+        open(actor,o.pos,o.page);
     }
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {

@@ -1,23 +1,25 @@
 allprojects {
     afterEvaluate {
+        def suites = [pizzaOrder:'PizzaOrderChecks',mail:'MailChecks',rescue:'RescueChecks',inbox:'InboxChecks']
         tasks.register('compilePizzaOrderChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/k18/PizzaOrderChecks.java'),project.file('reports/k18/MailChecks.java'),project.file('reports/k18/RescueChecks.java'))
+            source(suites.values().collect { project.file("reports/k18/${it}.java") })
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = layout.buildDirectory.dir('k18/pizzaOrder/classes')
         }
         def file = layout.buildDirectory.file('k18/pizzaOrder/pizzaOrder-' + UUID.randomUUID() + '.nbt').get().asFile
-        ['pizzaOrderSeed', 'pizzaOrderChecks','mailSeed','mailChecks','rescueSeed','rescueChecks'].each { name ->
-            tasks.register(name, JavaExec) {
-                dependsOn tasks.named('compilePizzaOrderChecks')
-                if (name == 'pizzaOrderChecks') dependsOn tasks.named('pizzaOrderSeed')
-                maxHeapSize = '384m'
-                jvmArgs '-XX:ActiveProcessorCount=2'
-                classpath = files(layout.buildDirectory.dir('k18/pizzaOrder/classes'), sourceSets.main.runtimeClasspath)
-                if (name=='mailChecks') dependsOn tasks.named('mailSeed')
-                if (name=='rescueChecks') dependsOn tasks.named('rescueSeed')
-                mainClass = name.startsWith('rescue')?'frontier.RescueChecks':name.startsWith('mail')?'frontier.MailChecks':'frontier.PizzaOrderChecks'
-                args(name.endsWith('Seed') ? 'seed' : 'reload', file.absolutePath+(name.startsWith('rescue')?'.rescue':name.startsWith('mail')?'.mail':''))
+        suites.each { prefix, entry ->
+            ['Seed','Checks'].each { stage ->
+                tasks.register(prefix+stage, JavaExec) {
+                    dependsOn tasks.named('compilePizzaOrderChecks')
+                    if (stage=='Checks') dependsOn tasks.named(prefix+'Seed')
+                    maxHeapSize = '384m'
+                    jvmArgs '-XX:ActiveProcessorCount=2'
+                    classpath = files(layout.buildDirectory.dir('k18/pizzaOrder/classes'), sourceSets.main.runtimeClasspath)
+                    mainClass = 'frontier.'+entry
+                    args(stage=='Seed'?'seed':'reload',file.absolutePath+(prefix=='pizzaOrder'?'':'.'+prefix))
+                    if (prefix=='inbox' && project.hasProperty('oldMail')) args(project.property('oldMail'))
+                }
             }
         }
     }

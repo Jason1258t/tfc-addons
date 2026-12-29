@@ -115,7 +115,7 @@ final class MailCourier {
         var start=t.source(book);
         var roster=SettlementRoster.get(l);
         var town=roster.town(dest.town);
-        require(!roster.quarantined() && town!=null && dest.free() && l.hasChunkAt(start)
+        require(!roster.quarantined() && town!=null && dest.free(t.slot()) && l.hasChunkAt(start)
                 && (src==null || src.intact(l)),"Проверьте отправителя и поселение");
         if (t.phase!=Phase.BACK) require(dest.intact(l),"Ждём загрузки ящика и сверки адреса");
         PizzaOrders.Run pizza=null;
@@ -210,7 +210,7 @@ final class MailCourier {
     }
 
     private static void deliver(ServerLevel l,MailRoutes book,Trip t,Address dest,MailFunds.Change hand,ServerPlayer actor) {
-        require(dest.free() && dest.intact(l) && !t.cargo.isEmpty() && t.phase==Phase.OUT,"Сверьте адрес и груз");
+        require(book.allowed(t) && dest.free(t.slot()) && dest.intact(l) && !t.cargo.isEmpty() && t.phase==Phase.OUT,"Сверьте адрес и груз");
         String note;
         if (t.ticket!=null) {
             require(PizzaSale.labelled(t.cargo,t.id) && KitchenTfc.fresh(KitchenReadiness.detached(l,t.cargo)),
@@ -226,7 +226,6 @@ final class MailCourier {
             receipt.putInt("Delivery",MailFunds.FEE);
             box.getPersistentData().put(PizzaSale.LAST,receipt);
             box.setChanged();
-            dest.lastSale=t.ticket;
             note="Пицца "+t.ticket.menu().price()+" spur, доставка "+MailFunds.FEE+" spur, чек "+t.id;
         } else note="Посылка от "+book.boxes.get(t.from).name+" · "+t.id;
         t.phase=Phase.HELD;
@@ -239,11 +238,18 @@ final class MailCourier {
     }
 
     static void handover(MailRoutes book,Trip t,Address dest,MailFunds.Change hand) {
-        require(book.trips.get(t.id)==t && book.boxes.get(t.to)==dest && dest.free()
+        require(book.trips.get(t.id)==t && book.boxes.get(t.to)==dest && dest.free(t.slot())
                 && t.phase==Phase.HELD && !t.cargo.isEmpty(),"Отправление уже выдано или адрес изменился");
-        if (hand==null) dest.inbox=t.cargo;
-        else hand.apply();
-        dest.received=t.id;
+        require(book.allowed(t),"Получатель закрыл приём");
+        if (hand!=null) hand.apply();
+        if (t.slot()==Slot.ORDER) {
+            if (hand==null) dest.inbox=t.cargo;
+            dest.received=t.id;
+            dest.lastSale=t.ticket;
+        } else if (hand==null) {
+            dest.parcel=t.cargo;
+            dest.parcelId=t.id;
+        }
         book.close(t);
     }
 }

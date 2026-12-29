@@ -52,7 +52,7 @@ public final class MailChecks {
         reject(()->b.register(address(1)));
         reject(()->b.register(new Address(id(77),buyer,point.town(),store.south(),"Alias")));
         reject(()->b.register(new Address(id(78),id(99),point.town(),dest.pos,"Alias")));
-        reject(()->b.checkDestination(dest,dest.pos.above()));
+        reject(()->b.checkDestination(dest,dest.pos.above(),Slot.ORDER));
         var customer=new SimpleContainer(36);
         var cash=new SimpleContainer(27);
         int total=menu.price()+MailFunds.FEE;
@@ -74,10 +74,10 @@ public final class MailChecks {
         b.add(t);
         check(b.owes(cook) && b.ordered(buyer) && b.assigned(receipt));
         reject(()->b.remove(dest));
-        reject(()->b.checkDestination(dest,store));
-        reject(()->b.add(new Trip(id(301),id(42),id(41),null,List.of(),new ItemStack(Items.PAPER))));
+        reject(()->b.checkDestination(dest,store,Slot.ORDER));
+        check(b.available(dest,Slot.PARCEL));
         var cancelled=reload(b);
-        cancelled.cancel(cancelled.incoming(dest.seal));
+        cancelled.cancel(cancelled.incoming(dest.seal,Slot.ORDER));
         var after=reload(cancelled);
         var failed=after.boxes.get(dest.seal);
         check(!after.assigned(receipt) && !after.ordered(buyer) && !failed.free());
@@ -108,7 +108,7 @@ public final class MailChecks {
         var t=b.trips.get(receipt);
         check(t.ticket.equals(ticket) && t.worker.equals(id(16)) && t.job.equals(id(17)) && t.total()==56
                 && t.phase==Phase.OUT && PizzaSale.labelled(t.cargo,receipt));
-        check(b.incoming(id(43)).cargo.getCount()==3 && b.outgoing(id(42)).id.equals(id(302)));
+        check(b.incoming(id(43),Slot.PARCEL).cargo.getCount()==3 && b.outgoing(id(42)).id.equals(id(302)));
         var bad=n.copy();
         bad.getList("Trips",10).getCompound(0).putUUID("To",id(42));
         damaged(bad);
@@ -163,7 +163,7 @@ public final class MailChecks {
         var done=reload(b);
         check(ticket.equals(done.boxes.get(t.to).lastSale));
         check(!done.owes(cook) && !done.ordered(buyer) && PizzaSale.labelled(done.boxes.get(t.to).inbox,receipt));
-        reject(()->done.checkDestination(done.boxes.get(t.to),store));
+        reject(()->done.checkDestination(done.boxes.get(t.to),store,Slot.ORDER));
         System.out.println("PASS Mail reload routes=25 wrongRecipient=blocked purse=56 full=blocked replay=blocked checks="+checks);
     }
     static void bootstrap() {
