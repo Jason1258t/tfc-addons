@@ -87,6 +87,30 @@ public final class BookChecks {
         }
         return seen;
     }
+    private static void hiring() {
+        var work=new BlockPos(145,60,51);
+        var roles=java.util.List.of(KeeperBook.Role.ANIMAL,KeeperBook.Role.CHEESE,KeeperBook.Role.COOK);
+        check(LandBook.Action.HARVEST_STOP.ordinal()==64 && LandBook.Action.DAIRY_LIST.ordinal()==65,
+                "existing land book action numbers");
+        for (var role:KeeperBook.Role.values()) {
+            int choice=Math.max(0,roles.indexOf(role));
+            var parcel=role==KeeperBook.Role.KEEPER?new UUID(2,8):LandBook.NONE;
+            for (var action:java.util.List.of(role.list(),role.open(),role.hire())) {
+                var request=new LandBook.Request(41,action,work,work,work,parcel,0,choice);
+                check(KeeperBook.Role.selected(request)==role,"recruitment role "+role);
+            }
+        }
+        for (int choice:new int[]{-1,0,1,2,3,Integer.MAX_VALUE}) {
+            for (var id:java.util.List.of(LandBook.NONE,new UUID(1,1))) {
+                var request=new LandBook.Request(41,LandBook.Action.DAIRY_HIRE,work,work,work,id,32,choice);
+                boolean valid=choice>=0 && choice<=2 && id.equals(LandBook.NONE);
+                try {KeeperBook.Role.selected(request);check(valid,"malformed hiring role");}
+                catch (IllegalArgumentException ex) {check(!valid,"valid hiring role");}
+            }
+        }
+        System.out.println("PASS municipal hiring roles, keeper request compatibility and legacy action numbers");
+    }
+
     private static void stopHarvest() {
         var soil=new BlockPos(57,62,1);
         var order=new UUID(18,9);
@@ -303,6 +327,7 @@ public final class BookChecks {
         tax();
         planting();
         stopHarvest();
+        hiring();
         var empty=new Territory(null);
         var id=new UUID(11,21);
         var p=new BlockPos(63,0,63);

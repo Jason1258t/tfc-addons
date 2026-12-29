@@ -19,7 +19,10 @@ import static frontier.LandBook.Action.*;
 /** Opening a vacancy and hiring its actual applicant require different signed offers. */
 final class KeeperScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823,BROWN=0xff684426;
-    private final WarehouseSupplyScreen parent;
+    private final MenuAccess<FactoriaCoreMenu> parent;
+    private final Runnable back;
+    private final String role;
+    private final int choice;
     private final BlockPos center,target;
     private final UUID parcel;
     private final int bin;
@@ -48,16 +51,36 @@ final class KeeperScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
     KeeperScreen(WarehouseSupplyScreen parent,BlockPos center,UUID parcel,int bin,BlockPos target) {
         super(tr("keeper_title",bin));
         this.parent=parent;
+        back=parent::resumeDelivery;
+        role="warehouse_keeper";
+        choice=0;
         this.center=center;
         this.parcel=parcel;
         this.bin=bin;
         this.target=target;
     }
+    KeeperScreen(LandBookScreen parent,BlockPos target,int choice) {
+        super(switch (choice) {
+            case 0 -> tr("staff_husbandry");
+            case 1 -> tr("staff_cheese");
+            case 2 -> tr("staff_cook");
+            default -> throw new IllegalArgumentException();
+        });
+        this.parent=parent;
+        back=()->parent.reinspectDevice(target);
+        role=switch (choice) {case 0 -> "husbandry";case 1 -> "cheesemaker";default -> "cook";};
+        this.choice=choice;
+        this.center=this.target=target;
+        parcel=LandBook.NONE;
+        bin=0;
+    }
+    private boolean warehouse() {return role.equals("warehouse_keeper");}
+
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
     @Override public boolean isPauseScreen() {return false;}
     @Override public void onClose() {
         if (confirm!=null) {confirm=null;buttons();}
-        else parent.resumeDelivery();
+        else back.run();
     }
     @Override protected void init() {
         x=(width-312)/2;y=(height-226)/2;
@@ -68,7 +91,7 @@ final class KeeperScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
 
     private Offer read(CompoundTag page) {
         if (!page.getBoolean("Success") || page.contains("Error")
-                || !page.hasUUID("Parcel") || !page.getUUID("Parcel").equals(parcel)
+                || (warehouse()?!page.hasUUID("Parcel") || !page.getUUID("Parcel").equals(parcel):!role.equals(page.getString("Role")))
                 || !page.contains("Pos",Tag.TAG_LONG) || page.getLong("Pos")!=target.asLong()
                 || !page.contains("Wage",Tag.TAG_INT) || page.getInt("Wage")<=0
                 || !page.contains("Treasury",Tag.TAG_LONG) || page.getLong("Treasury")< -1
@@ -88,12 +111,12 @@ final class KeeperScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
     }
 
     private Row row() {return offer==null || offer.rows.isEmpty()?null:offer.rows.get(index);}
-    private void refresh() {send(KEEPER_LIST,0);}
+    private void refresh() {send(warehouse()?KEEPER_LIST:DAIRY_STAFF,0);}
     private void send(LandBook.Action action,long signature) {
         if (waiting!=null) return;
         seen=getMenu().landPage();
         waiting=action;ticks=0;confirm=null;error=null;
-        PacketDistributor.sendToServer(new LandBook.Request(getMenu().containerId,action,center,target,target,parcel,signature,0));
+        PacketDistributor.sendToServer(new LandBook.Request(getMenu().containerId,action,center,target,target,parcel,signature,choice));
         buttons();
     }
     private void fail(Component message) {
@@ -136,7 +159,9 @@ final class KeeperScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         if (confirm==null && current(selected)) {confirm=selected;buttons();}
     }
     private void submit() {
-        if (current(confirm)) send(confirm.free()?KEEPER_OPEN:KEEPER_HIRE,confirm.signature);
+        if (!current(confirm)) return;
+        var action=warehouse()?(confirm.free()?KEEPER_OPEN:KEEPER_HIRE):(confirm.free()?DAIRY_OPEN:DAIRY_HIRE);
+        send(action,confirm.signature);
     }
     private void button(int left,int top,int width,Component caption,Runnable task) {
         addRenderableWidget(Button.builder(caption,b->task.run()).bounds(x+left,y+top,width,18).build());
@@ -172,16 +197,24 @@ final class KeeperScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
             case "FREE" -> tr("keeper_choice",index+1,offer.rows.size());
             case "WAITING" -> tr("keeper_waiting");
             case "INVITED" -> tr("keeper_invited");
-            case "HIRED" -> tr("keeper_hired");
+            case "HIRED" -> warehouse()?tr("keeper_hired"):tr("staff_hired");
             default -> tr("keeper_held");
         };
     }
     private Component hint(Row row) {
-        if (confirm!=null) return confirm.free()?tr("keeper_bind",bin):tr("keeper_sign",confirm.name,offer.wage);
+        if (confirm!=null) {
+            if (warehouse()) return confirm.free()?tr("keeper_bind",bin):tr("keeper_sign",confirm.name,offer.wage);
+            return confirm.free()?tr("staff_bind",title):tr("staff_sign",confirm.name,offer.wage);
+        }
         if (row==null) return tr("keeper_register");
         if (row.phase.equals("WAITING")) return tr("keeper_arrival");
         if (!row.reason.isBlank()) return Component.literal(row.reason);
-        if (row.phase.equals("HIRED")) return tr("keeper_work");
+        if (row.phase.equals("HIRED")) return switch(role) {
+            case "husbandry" -> tr("staff_to_dairy");
+            case "cheesemaker" -> tr("staff_work");
+            case "cook" -> tr("staff_to_kitchen");
+            default -> tr("keeper_work");
+        };
         if (!offer.funded()) return offer.treasury<0?tr("keeper_missing"):tr("keeper_short",offer.required-offer.treasury);
         if (!offer.allows(row)) return tr("keeper_changed");
         return row.free()?tr("keeper_explain"):tr("keeper_verify");
@@ -204,7 +237,7 @@ final class KeeperScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
             var row=row();
             var label=heading(row);
             g.drawString(font,label,x+156-font.width(label)/2,y+36,row==null || row.phase.equals("HELD")?RED:BROWN,false);
-            wrap(g,tr("keeper_target",target.toShortString()),57,1,INK,mx,my);
+            wrap(g,role.equals("cook")?tr("staff_pot",target.toShortString()):tr("keeper_target",target.toShortString()),57,1,INK,mx,my);
             if (row!=null) {
                 wrap(g,tr("keeper_bed",row.bed.toShortString()),69,1,INK,mx,my);
                 if (!row.name.isBlank()) wrap(g,tr("keeper_name",row.name),81,2,GREEN,mx,my);

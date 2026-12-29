@@ -29,7 +29,8 @@ final class LandLedger {
             boolean drill=q.action()==Action.DRILL_QUOTE || q.action()==Action.DRILL_ASSIGN;
             boolean planting=q.action()==Action.HARVEST_STOP || q.action()==Action.PLANT_QUOTE || q.action()==Action.PLANT_ASSIGN;
             boolean care=q.action()==Action.CARE_LIST || q.action()==Action.CARE_QUOTE || q.action()==Action.CARE_ASSIGN || q.action()==Action.CARE_STOP;
-            boolean keeper=q.action()==Action.KEEPER_LIST || q.action()==Action.KEEPER_OPEN || q.action()==Action.KEEPER_HIRE;
+            boolean keeper=q.action()==Action.KEEPER_LIST || q.action()==Action.KEEPER_OPEN || q.action()==Action.KEEPER_HIRE
+                    || q.action()==Action.DAIRY_STAFF || q.action()==Action.DAIRY_OPEN || q.action()==Action.DAIRY_HIRE;
             boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
             boolean network=irrigation || q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
@@ -197,6 +198,7 @@ final class LandLedger {
                 menu.purchaseOffer=null;
                 menu.taxOffer=null;
                 menu.targetOffer=null;
+                menu.keeperOffer=null;
             }
             out.remove("GalleryToken");out.remove("Gallery");out.putBoolean("Success",false);
             var reason=String.valueOf(ex.getMessage());
@@ -236,6 +238,7 @@ final class LandLedger {
         var land=Territory.get(c.level());
         return switch (q.action()) {
             case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
+                    DAIRY_LIST,DAIRY_QUOTE,DAIRY_ASSIGN,DAIRY_STAFF,DAIRY_OPEN,DAIRY_HIRE,
                     KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
                     SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN,CARE_STOP,PLANT_QUOTE,PLANT_ASSIGN,HARVEST_STOP,
                     DRILL_QUOTE,DRILL_ASSIGN,BUILD_QUOTE,BUILD_ASSIGN,BUILD_RETURN,FARM_LIST,FARM_QUOTE,FARM_BUY,FARM_CANCEL,FARM_TAX_VIEW,FARM_TAX_SET,FARM_TARGET_VIEW,FARM_TARGET_SET ->
@@ -247,6 +250,7 @@ final class LandLedger {
                 require(land.inside(c.town().id(),a),"Точка за границей");
                 var f=LandSurvey.get(c.level()).at(a);
                 var p=land.at(a);
+                if (f==null) KeeperBook.inspect(c,a,out);
                 device(c,a,f,p,out);
                 StorageNetworks.withdrawal(c,a,out);
                 // A legacy field may already be registered while its water point still needs review.
