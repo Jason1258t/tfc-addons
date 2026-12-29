@@ -24,14 +24,15 @@ import tfc.stand.scene.Scene;
 
 import static frontier.devtest.TankBookScene.*;
 
-/** The fixture supplies a farmer and two crops on separate beds. Only book actions may designate the field or inlet. */
+/** Two beds, one inlet. Use the same map clicks for mixed crops and for ordering work on empty soil. */
 @EventBusSubscriber(modid="frontier_devtest",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
 public final class FieldCareScene {
     private static BlockPos book,first,last,valve,farm;
     private static UUID farmer;
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent e) {
-        if (Scene.requested("frontier-t18-care")) e.enqueueWork(()->Scene.launch(FieldCareScene::start));
+        if (Scene.requested("frontier-t18-care")) e.enqueueWork(()->Scene.launch(()->start(false)));
+        if (Scene.requested("frontier-t18-plant")) e.enqueueWork(()->Scene.launch(()->start(true)));
     }
 
     private static void prepare(Scene.Ctx c) {
@@ -94,8 +95,50 @@ public final class FieldCareScene {
                 && care.getString("Irrigation").equals(page().getString("Message")));
     }
 
-    private static void start() {
-        var scene=new Scene("frontier-t18-care").area(25,19).gui(true);
+    private static void planting(Scene scene) {
+        scene.ticks(30).server("Дождаться осмотра фермером",c->scene.check("Поле готово",
+                Earthworks.status(c.player(),book,farmer,false).contains("Готово")));
+        step(scene,"Открыть поле",()->press("care_field"),"INSPECT");
+        scene.client("Поручение из осмотра",()->{
+            checkField(scene);
+            press("plant_title");
+            for (int i=1;i<16;i++) click(51,"+1");
+            for (int i=16;i>3;i--) click(51,"−1");
+        });
+        scene.ticks(6).shot("cycles");
+        step(scene,"Смета на три сбора",()->press("plant_quote"),"PLANT_QUOTE");
+        scene.client("Проверить смету",()->scene.check("Две грядки, три сбора с каждой",
+                page().getInt("Beds")==2 && page().getInt("Cycles")==3 && page().getLong("Work")==farm.asLong()
+                        && page().getLong("Pos")==first.asLong() && button("plant_sign")!=null));
+        scene.ticks(6).shot("cost");
+        step(scene,"Отказаться до подписи",()->press("back"),"INSPECT");
+        scene.server("Отказ не создаёт заказа",c->scene.check("Поручений нет",FieldWork.planView(c.level(),farmer)==null));
+        step(scene,"Открыть прогноз",()->press("field_title"),"FIELD_FORECAST");
+        step(scene,"Повторить смету из прогноза",()->{
+            press("plant_title");
+            click(51,"+1");click(51,"+1");
+            press("plant_quote");
+        },"PLANT_QUOTE");
+        step(scene,"Подписать посев",()->press("plant_sign"),"PLANT_ASSIGN");
+        scene.client("Заказ принят",()->scene.check("Кнопка возврата",page().hasUUID("Order")
+                && button("care_field")!=null && button("plant_sign")==null));
+        scene.ticks(6).shot("signed");
+        scene.server("Сверить план",c->{
+            var plan=FieldWork.planView(c.level(),farmer);
+            scene.check("Циклы и грядки",plan!=null && plan.cycles()==3 && plan.plots().size()==2
+                    && plan.plots().getFirst().soil().equals(first) && plan.plots().getLast().soil().equals(last)
+                    && Territory.get(c.level()).at(first.east())==null);
+        });
+        step(scene,"Вернуться на грядку",()->press("care_field"),"INSPECT");
+        scene.client("Статус заказа",()->{
+            checkField(scene);
+            scene.check("Этап первой грядки",page().getCompound("FieldCare").getString("Planting").contains("цикл 1 из 3"));
+        });
+        scene.ticks(6).shot("status");
+    }
+
+    private static void start(boolean order) {
+        var scene=new Scene(order?"frontier-t18-plant":"frontier-t18-care").area(25,19).gui(true);
         scene.server("Пост и согласие на переезд фермера",FieldCareScene::prepare);
         scene.ticks(120).server("Подготовить грядки на свободной земле",c->{
             scene.check("Фермер заселился",SettlementService.context(c.player(),book,true).town().independent(farmer)!=null);
@@ -106,9 +149,11 @@ public final class FieldCareScene {
             }
             c.set(first.south(2),Blocks.WATER.defaultBlockState());
             c.set(valve,Frontier.IRRIGATION_VALVE.get().defaultBlockState());
-            c.player().teleportTo(c.level(),first.getX()+1.5,first.getY()+1,first.getZ()-1.5,0,45);
-            sow(c,first,"carrot");
-            sow(c,last,"cabbage");
+            if (!order) {
+                c.player().teleportTo(c.level(),first.getX()+1.5,first.getY()+1,first.getZ()-1.5,0,45);
+                sow(c,first,"carrot");
+                sow(c,last,"cabbage");
+            }
             c.player().teleportTo(c.level(),book.getX()+.5,book.getY(),book.getZ()-4.5,0,10);
         });
         scene.ticks(12).server("Открыть книгу",c->c.level().getBlockState(book).useWithoutItem(c.level(),c.player(),
@@ -133,14 +178,15 @@ public final class FieldCareScene {
             click(102,"+10");click(102,"+1");
             click(124,"-10");click(124,"-1");
         });
-        scene.ticks(6).shot("choices");
+        if (!order) scene.ticks(6).shot("choices");
         step(scene,"Смета",()->press("care_quote"),"CARE_QUOTE");
         scene.client("Сверить выбор",()->scene.check("Влажность 11–89%",page().getInt("Bounds")==new LandBook.Moisture(11,89).pack()
                 && page().getLong("First")==first.west().asLong() && page().getLong("Last")==last.asLong()
                 && page().getInt("Gaps")==2 && page().getInt("Outside")==0
                 && java.util.Arrays.equals(page().getLongArray("CareBeds"),new long[]{first.asLong(),last.asLong()})
-                && !page().contains("Previous") && FieldT17.mixed(page().getString("Estimate")) && button("care_sign")!=null));
-        scene.ticks(6).shot("estimate");
+                && !page().contains("Previous") && (order || FieldT17.mixed(page().getString("Estimate")))
+                && button("care_sign")!=null));
+        if (!order) scene.ticks(6).shot("estimate");
         scene.server("Смета не занимает землю",c->{
             var land=Territory.get(c.level());
             scene.check("Участки свободны",land.at(first)==null && land.at(last)==null && land.at(valve)==null);
@@ -152,6 +198,11 @@ public final class FieldCareScene {
                     && land.at(first).operator().equals(farmer) && land.at(first).equals(land.at(last))
                     && land.at(valve).kind()==Territory.Kind.WATER && land.at(first.west())==null && land.at(first.east())==null);
         });
+        if (order) {
+            planting(scene);
+            scene.start();
+            return;
+        }
         step(scene,"Осмотреть поле",()->press("care_field"),"INSPECT");
         scene.client("Карточка поля",()->checkField(scene));
         scene.ticks(6).shot("field");
