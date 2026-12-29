@@ -1,0 +1,1 @@
+{"columns":["id","produced","sample","left","fluid"],"cases":[["H2",250,50,200,"destroy_extras:hydrogen"],["Cl2",250,50,200,"destroy_extras:chlorine"],["NaOH",500,0,500,"destroy:mixture"]]}
