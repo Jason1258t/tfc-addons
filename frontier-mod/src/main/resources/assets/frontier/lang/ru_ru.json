@@ -325,7 +325,7 @@
   "frontier.land.target_fresh": "Свежие овощи · морковь × %s · капуста × %s",
   "frontier.land.target_recipe": "На варку нужно 2 моркови и 1 кочан капусты",
   "frontier.land.target_current": "Период %s · варок %s · лимит %s spur",
-  "frontier.land.target_off": "Период %s · автоматические закупки выключены",
+  "frontier.land.target_off": "Период %s · план выключен · лимита нет",
   "frontier.land.target_money": "Потрачено %s spur · в пути %s spur",
   "frontier.land.target_batches": "Варок %s · морковь × %s · капуста × %s",
   "frontier.land.target_limit": "Лимит %s spur",
