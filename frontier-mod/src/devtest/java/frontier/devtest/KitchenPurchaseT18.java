@@ -32,7 +32,7 @@ import static frontier.devtest.SupplyTest.*;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class KitchenPurchaseT18 {
     private static final String LOG="FRONTIER PURCHASE18 ",WITNESS="FrontierPurchase18Witness";
-    private static final BlockPos STORE=TARGET.east(3),POT=STORE.north(4),WORK=BASE.offset(12,0,6),
+    static final BlockPos STORE=TARGET.east(3),POT=STORE.north(4),WORK=BASE.offset(12,0,6),
             HOUSE=BASE.offset(17,0,8);
     private static final int MENU=63;
     private static String mode,result;
@@ -67,7 +67,7 @@ public final class KitchenPurchaseT18 {
         })));
     }
 
-    private static void setup() throws Exception {
+    static UUID setup() throws Exception {
         var calendar=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
         calendar.getClass().getMethod("setCalendarTickRate",float.class).invoke(calendar,1f);
         calendar.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(calendar,true);
@@ -93,6 +93,7 @@ public final class KitchenPurchaseT18 {
         near(FARM);
         date=(long)calendar.getClass().getMethod("getTicks").invoke(calendar)-1200;
         require(date>=0,"date fixture");
+        return cook;
     }
 
     private static void stock() throws Exception {
@@ -184,10 +185,12 @@ public final class KitchenPurchaseT18 {
     }
 
     // Encode NBT only on a detached stack. TFC may sanitize nested food in place during save.
-    private static Tag image(int slot) {
+    private static Tag image(int slot) {return image(chest(STORE).getItem(slot));}
+
+    static Tag image(ItemStack stack) {
         var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),level.registryAccess(),ConnectionType.NEOFORGE);
         try {
-            ItemStack.STREAM_CODEC.encode(buf,chest(STORE).getItem(slot));
+            ItemStack.STREAM_CODEC.encode(buf,stack);
             return ItemStack.STREAM_CODEC.decode(buf).save(level.registryAccess());
         } finally {buf.release();}
     }
