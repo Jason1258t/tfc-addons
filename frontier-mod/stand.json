@@ -266,7 +266,7 @@
       "steps": [
         {"name":"delivery","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-irrigation-build18-test delivery","sleep 335","frontier-irrigation-build18-test report"],
-         "expect":["FRONTIER BUILD18 DELIVERY PASS paid=128 shipped=1+1 replay=blocked pipes=2 valve=1 till=1 hoe=1"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER BUILD18 DELIVERY PASS paid=128 shipped=1[+]1 replay=blocked pipes=2 valve=1 till=1 hoe=1"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-irrigation-resume18": {
@@ -276,7 +276,7 @@
          "expect":["FRONTIER BUILD18 CARRYING pipe=1 valve=0 trips=1"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"resume","kind":"server","world":"carry","save":true,
          "cmd":["frontier-irrigation-build18-test resume","sleep 285","frontier-irrigation-build18-test report"],
-         "expect":["FRONTIER BUILD18 RESUME PASS paid=128 shipped=1+1 replay=blocked pipes=2 valve=1 till=1 hoe=1"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER BUILD18 RESUME PASS paid=128 shipped=1[+]1 replay=blocked pipes=2 valve=1 till=1 hoe=1"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-surplus18": {
