@@ -499,6 +499,14 @@
          "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
       ]
     },
+    "frontier-gouda-menu18": {
+      "steps": [
+        {"name":"menu","kind":"server","levelType":"minecraft:flat",
+         "cmd":["frontier-gouda-menu18-test"],
+         "expect":["FRONTIER GOUDAMENU18 PASS aged=4 vintage=4 stale=blocked pizza=assembled oven=selected dough=4 sauce=3 soup=excluded"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-cheese-manual18": {
       "steps": [
         {"name":"manual","kind":"server","levelType":"minecraft:flat","save":true,
