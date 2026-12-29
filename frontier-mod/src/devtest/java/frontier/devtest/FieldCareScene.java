@@ -78,7 +78,9 @@ public final class FieldCareScene {
     private static void checkField(Scene scene) {
         var care=page().getCompound("FieldCare");
         scene.check("Обе грядки и вентиль",care.getInt("Beds")==2 && care.getLong("Pos")==first.asLong()
-                && care.getLong("Outlet")==valve.asLong() && button("field_title")!=null);
+                && care.getLong("Outlet")==valve.asLong() && button("field_title")!=null
+                && care.getString("Irrigation").equals("Автополив выключен")
+                && care.getString("Irrigation").equals(page().getString("Message")));
     }
 
     private static void start() {
