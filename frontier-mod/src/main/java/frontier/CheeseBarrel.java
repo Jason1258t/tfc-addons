@@ -3,7 +3,6 @@ package frontier;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -24,6 +23,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.neoforged.neoforge.items.IItemHandler;
 
 /** The caller owns the route, permissions and cargo. TFC owns the sealed inventory and the entire timer. */
@@ -114,16 +115,25 @@ final class CheeseBarrel {
                 && RENNET.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())) && stack.getComponentsPatch().isEmpty();
     }
 
-    // Ask the same TFC selector as getRecipe() about copies. Only its two read operations are allowed.
+    // KubeJS adds incompatible kjs$self() return types to two parents of BarrelInventory.
+    // Use a real detached, open barrel even for the cloth preview while the source is sealed.
     static boolean selected(ServerLevel level,Barrel barrel,ItemStack offered,Recipe<?> expected,ResourceLocation id)
             throws ReflectiveOperationException {
         var input = tfc("recipes.input.BarrelInventory");
-        var preview = Proxy.newProxyInstance(input.getClassLoader(),new Class<?>[]{input},(proxy,method,args) ->
-                switch (method.getName()) {
-                    case "getStackInSlot" -> (int)args[0]==SLOT ? offered.copy() : ItemStack.EMPTY;
-                    case "getFluidInTank" -> barrel.fluid.copy();
-                    default -> throw new UnsupportedOperationException(method.getName());
-                });
+        var original=barrel.entity();
+        var state=original.getBlockState();
+        if (!(state.getBlock().getStateDefinition().getProperty("sealed") instanceof BooleanProperty sealed)
+                || expected==null || offered.isEmpty() || barrel.fluid().isEmpty()) return false;
+        var isolated=original.getType().create(original.getBlockPos(),state.setValue(sealed,false));
+        if (isolated==null || isolated==original || isolated.hasLevel() || isolated.getClass()!=original.getClass()) return false;
+        var preview=DairyTfc.tank(isolated);
+        if (!input.isInstance(preview) || preview==barrel.items() || !(preview instanceof IItemHandler items)
+                || items.getSlots()!=3 || preview.getTanks()!=1 || !preview.getFluidInTank(0).isEmpty()) return false;
+        for (int i=0;i<3;i++) if (!items.getStackInSlot(i).isEmpty()) return false;
+        if (preview.fill(barrel.fluid().copy(),IFluidHandler.FluidAction.EXECUTE)!=barrel.fluid().getAmount()
+                || !items.insertItem(SLOT,offered.copy(),false).isEmpty()
+                || !ItemStack.matches(items.getStackInSlot(SLOT),offered)
+                || !FluidStack.matches(preview.getFluidInTank(0),barrel.fluid())) return false;
         var get = tfc("recipes.BarrelRecipe").getMethod("get",Level.class,Supplier.class,input);
         var types = tfc("recipes.TFCRecipeTypes");
         var match = (RecipeHolder<?>)get.invoke(null,level,types.getField("BARREL_SEALED").get(null),preview);
