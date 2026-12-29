@@ -104,10 +104,12 @@ public final class HomeBook {
         var parcel=land.at(q.a());
         var homes=land.homes(town,c.actor().getUUID());
         UUID id=parcel!=null && homes.containsKey(parcel.id())?parcel.id():null;
-        var plan=id==null?new HomePlan(q.a(),FACES.get(q.facing()),q.wood()==0?"oak":"birch"):homes.get(id);
+        var plan=id==null?new HomePlan(q.a(),FACES.get(q.facing()),q.wood()==0?"oak":"birch",
+                q.view()==HomeRequest.View.PANES):homes.get(id);
         out.putLong("Corner",plan.corner().asLong());
         out.putInt("Facing",FACES.indexOf(plan.front()));
         out.putString("Wood",plan.wood());
+        out.putBoolean("Panes",plan.panes());
         out.putLong("Door",plan.door().asLong());
         out.putLong("Head",plan.head().asLong());
         out.putLong("Approach",plan.approach().asLong());

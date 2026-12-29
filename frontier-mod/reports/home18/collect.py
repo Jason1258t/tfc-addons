@@ -1,25 +1,71 @@
-"""Collect only the existing, frozen jobs. No submissions or reruns."""
+"""Read-only collection of existing jobs. Never submit or repeat a test."""
 from pathlib import Path
 import json
+import os
 import subprocess
+import sys
 import time
 
 base = Path(__file__).resolve().parents[2]
-cache = Path.home() / ".cache/tfc-plans/addon-stand"
-for name in ["frontier-home18-journey-20261229-125532-2f5a3062", "frontier-home18-book-20261229-125548-7a99abf1"]:
-    folder = cache / name
+cache = Path.home() / ".cache/tfc-plans"
+original = ("f362a505ae1f03af4d37c27eb4e47c16981f86fb021e8b9707ee6cdbce8db013",
+            "d1b621afc703163907f4be568762964460a9c30cdfdd604189b288071979f2d6")
+glass = ("749097d7ef7ee9991e84b882ec0d282280b23806a5a0f4d020ca73818e42398d",
+         "a9c9490a4c70fed9a4e225f3c64cc2c1ff8221e1ff25b6a566912de250004f45")
+jobs = [
+    ("journey-20261229-125532-2f5a3062", original, "20261229-125551-0dff",
+     ["20261229-125540-0cc9", "20261229-125545-3a20", "20261229-125551-0dff"]),
+    ("book-20261229-125548-7a99abf1", original, "20261229-125554-19d4", []),
+    ("glass-20261229-142127-9423dae3", glass, "20261229-142149-99e5", ["20261229-142149-99e5"]),
+    ("windows-20261229-142200-a29a1d43", glass, "20261229-142207-6065", []),
+]
+
+def verify(worlds):
+    paths = [cache / "stand-queue" / job / "world" for job in worlds]
+    if not all((p / "data/frontier_territory.dat").is_file() for p in paths):
+        print("Saved world unavailable", worlds)
+        return False
+    env = os.environ.copy()
+    env["JAVA_HOME"] = str(Path.home() / ".gradle/local-tools/jdk21/Contents/Home")
+    run = subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
+                          "homeDiskChecks", "-PhomeWorlds=" + ",".join(map(str, paths))], cwd=base, env=env)
+    return run.returncode == 0
+
+def collect(name, hashes, job, worlds):
+    folder = cache / "addon-stand" / ("frontier-home18-" + name)
     candidate = json.loads((folder / "candidate.json").read_text())
-    job = candidate["job"]
-    assert job and candidate["main"]["sha256"] == "f362a505ae1f03af4d37c27eb4e47c16981f86fb021e8b9707ee6cdbce8db013"
-    assert candidate["devtest"]["sha256"] == "d1b621afc703163907f4be568762964460a9c30cdfdd604189b288071979f2d6"
-    for attempt in range(6):
-        if (folder / "verdict.json").exists():
+    if job != candidate["job"] or tuple(candidate[k]["sha256"] for k in ("main", "devtest")) != hashes:
+        raise ValueError("Unexpected job or candidate " + name)
+    verdict = folder / "verdict.json"
+    if "--check" in sys.argv:
+        print("Validated", job, "judged" if verdict.exists() else "pending")
+        return True
+    for _ in range(10):
+        if verdict.exists():
             break
         commands = subprocess.check_output(["ps", "-Ao", "command"], text=True).splitlines()
         if any("mcp-call.mjs tfc-pack addon_stand" in line and job in line for line in commands):
-            print("Already collecting", job, flush=True)
-            break
+            print("Already collecting", job)
+            return False
         print("Collecting", job, flush=True)
         subprocess.run(["bash", "reports/home18/run.sh", "judge", job], cwd=base)
-        if not (folder / "verdict.json").exists():
+        if not verdict.exists():
             time.sleep(120)
+    if not verdict.exists():
+        print("No verdict", job)
+        return False
+    passed = json.loads(verdict.read_text()).get("ok") is True
+    print("Stand", job, passed)
+    if worlds:
+        disk = verify(worlds)
+        print("Disk", job, disk)
+        return passed and disk
+    return passed
+
+chosen = jobs[2:] if "--glass" in sys.argv else jobs
+results = [collect(*entry) for entry in chosen]
+if "--glass" in sys.argv and "--check" not in sys.argv:
+    # The original collector predates disk verification. Reuse its downloads without polling those jobs.
+    if (cache / "stand-queue" / jobs[0][2] / "world/data/frontier_territory.dat").is_file():
+        results.append(verify(jobs[0][3]))
+sys.exit(0 if all(results) else 1)

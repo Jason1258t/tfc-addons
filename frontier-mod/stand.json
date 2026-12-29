@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-home18-windows": {"shots":["map","bill","rotated","panes","staff","blocked"],"timeout":1800},
     "frontier-home18-book": {"shots":["map","bill","rotated","staff","blocked"],"timeout":1800},
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
     "frontier-lots-ui18": {"shots":["first","second","quote","reserved"],"timeout":1800},
@@ -68,6 +69,13 @@
     }
   },
   "chains": {
+    "frontier-home18-glass": {
+      "steps": [
+        {"name":"windows","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-home18-test glass","sleep 740","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 GLAZED sold=7 earned=88 purchase=24 advance=64 till=0 panes=4 done=106 damage=106"],"failOn":["ASSERTFAIL"],"timeout":2100}
+      ]
+    },
     "frontier-home18-journey": {
       "steps": [
         {"name":"pause","kind":"server","levelType":"minecraft:flat","save":true,

@@ -31,7 +31,8 @@ public final class Home18 {
     private static final BlockPos SITE=BASE.offset(15,0,3), WORK=BASE.offset(12,0,3),
             PILLOW=BASE.offset(7,0,2), OLD=BASE.offset(7,0,4), BENCH=BASE.offset(11,0,0),
             TILL=BASE.offset(2,0,4);
-    private static final HomePlan PLAN=new HomePlan(SITE,Direction.NORTH,"oak");
+    private static HomePlan plan;
+    private static boolean glass() {return "glass".equals(mode);}
     private static final String HAMMER="tfc:metal/hammer/copper";
     private static final String PREFIX="FRONTIER HOME18 ";
     private static String mode,result="IDLE";
@@ -42,10 +43,11 @@ public final class Home18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-home18-test").requires(s->s.hasPermission(4));
-        for (String step:new String[]{"start","continue","reload"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"start","continue","reload","glass"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
             mode=step;result="RUNNING";
+            plan=new HomePlan(SITE,Direction.NORTH,"oak",glass());
             return 1;
         }));
         event.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
@@ -55,7 +57,7 @@ public final class Home18 {
     }
 
     private static HomeRequest review(BlockPos p,int index) {
-        return new HomeRequest(81,p.equals(SITE)?HomeRequest.View.SITE:HomeRequest.View.STAFF,
+        return new HomeRequest(81,p.equals(SITE)?(glass()?HomeRequest.View.PANES:HomeRequest.View.SITE):HomeRequest.View.STAFF,
                 p,PILLOW,0,0,index,REVIEW,0);
     }
     private static CompoundTag page(HomeRequest q) {
@@ -80,7 +82,7 @@ public final class Home18 {
                 .findFirst().orElseThrow().npc();
     }
 
-    private static void earn() throws Exception {
+    private static ItemStack earn() throws Exception {
         var core=context().core();
         long seed=CORE.asLong()^OWNER.getMostSignificantBits()^OWNER.getLeastSignificantBits();
         long time=level.getGameTime();
@@ -101,8 +103,10 @@ public final class Home18 {
         try {
             // Real results of five exchanges. Inputs are supplied by the existing MerchantMenu fixture.
             for (int slot:new int[]{0,0,1,2,2}) SalesD3.take(menu,merchant,owner,slot);
+            if (glass()) for (int n=0;n<2;n++) SalesD3.take(menu,merchant,owner,3);
         } finally {merchant.setTradingPlayer(null);}
         near(CORE);
+        if (glass()) return HomeGlassTrade.buy(TILL);
         var inv=owner.getInventory();
         int slot=0;
         for (int i=0;i<inv.getContainerSize();i++) if (!inv.getItem(i).isEmpty()) {
@@ -110,16 +114,18 @@ public final class Home18 {
         }
         require(inv.isEmpty() && core.turnover()==5 && core.soldCategories().size()==3
                 && SettlementService.balance(context())==64,"physical sale receipts "+core.soldCategories());
+        return ItemStack.EMPTY;
     }
 
-    private static void stock() {
+    private static void stock(ItemStack raw) {
         var box=chest(WORK);
         var tool=item(HAMMER);
-        tool.setDamageValue(tool.getMaxDamage()-2);
+        if (!glass()) tool.setDamageValue(tool.getMaxDamage()-2);
         box.setItem(0,tool);
         box.setItem(1,item("minecraft:glass"));
         int slot=2;
-        for (var entry:PLAN.bill().entrySet()) {
+        for (var entry:plan.bill().entrySet()) {
+            if (entry.getKey().equals("minecraft:glass_pane")) continue;
             int n=entry.getValue();
             if (entry.getKey().equals("minecraft:glass")) n--;
             var stack=item(entry.getKey());
@@ -129,13 +135,31 @@ public final class Home18 {
                 n-=count;
             }
         }
+        if (glass()) {
+            // Neither the supplier's casting nor a glass block is a usable pane.
+            box.setItem(slot,raw);
+            box.setItem(slot+1,item("minecraft:glass").copyWithCount(4));
+            var missing=page(review(SITE,0));
+            require(missing.getBoolean("Panes") && "REVIEW".equals(missing.getString("Next"))
+                    && missing.getList("Bill",10).stream().map(CompoundTag.class::cast)
+                    .anyMatch(t->t.getString("Item").equals("minecraft:glass_pane") && t.getInt("Missing")==4),
+                    "unprocessed or incorrect glazing "+missing);
+            var start=BASE.offset(24,0,2);
+            owner.setPos(Vec3.atBottomCenterOf(start.east(1).north()));
+            var panes=HomeGlassProbe.cut(owner,start,box.removeItemNoUpdate(slot));
+            near(CORE);
+            require(box.removeItemNoUpdate(slot+1).getCount()==4,"wrong stock consumed");
+            var last=panes.split(1);
+            box.setItem(slot++,panes);
+            raw=last;
+        }
         var shortage=page(review(SITE,0));
         require("REVIEW".equals(shortage.getString("Next")) && shortage.getList("Bill",10).stream()
-                .map(CompoundTag.class::cast).anyMatch(t->t.getString("Item").equals("minecraft:glass")
+                .map(CompoundTag.class::cast).anyMatch(t->t.getString("Item").equals(glass()?"minecraft:glass_pane":"minecraft:glass")
                         && t.getInt("Missing")==1),"deficit "+shortage);
         require(!HomeBook.page(owner,review(SITE,0).with(SIGN,shortage.getLong("Signature"))).getBoolean("Success")
                 && HomeBuild.progress(level,id)==-1,"unauthorized signature");
-        box.setItem(slot,item("minecraft:glass"));
+        box.setItem(slot,glass()?raw:item("minecraft:glass"));
         var stale=offer(review(SITE,0),SIGN);
         var removed=box.removeItemNoUpdate(slot);
         require(!HomeBook.page(owner,stale).getBoolean("Success") && HomeBuild.progress(level,id)==-1,"stale bill");
@@ -157,7 +181,7 @@ public final class Home18 {
         level.setBlock(PILLOW.east(),bed.setValue(BedBlock.PART,BedPart.HEAD),2);
         owner.containerMenu=new FactoriaCoreMenu(81,owner.getInventory(),CORE);
         act(TILL,TREASURY);
-        earn();
+        var raw=earn();
         act(PILLOW,HomeRequest.Action.BED);
         act(WORK,OPEN);
         act(WORK,INVITE);
@@ -165,6 +189,18 @@ public final class Home18 {
         builder=byWork(WORK);
         act(WORK,ADVANCE);
         require(SettlementService.balance(context())==0 && chest(TILL).isEmpty(),"advance must consume exact earnings");
+        if (glass()) {
+            var outside=SITE.offset(-1,2,1);
+            level.setBlock(outside,Blocks.STONE.defaultBlockState(),3);
+            var blocked=page(review(SITE,0));
+            require(blocked.getInt("Choices")>0 && !blocked.contains("Signature"),"extra pane connection");
+            level.setBlock(outside,Blocks.AIR.defaultBlockState(),3);
+            act(SITE,BOOK);
+            id=Territory.get(level).at(SITE).id();
+            require(plan.equals(Territory.get(level).home(id)),"glazing on deed");
+            stock(raw);
+            return;
+        }
         // Separate payroll reserve for an existing artisan and the following day.
         chest(TILL).setItem(0,item(SPUR).copyWithCount(64));
         chest(TILL).setItem(1,item(SPUR).copyWithCount(64));
@@ -178,17 +214,17 @@ public final class Home18 {
         require(page(foreign).getInt("Choices")>0 && land.at(foreign.a())==null,"foreign land");
         act(SITE,BOOK);
         id=land.at(SITE).id();
-        stock();
+        stock(raw);
     }
 
     private static void balances(int done,long till) {
         require(HomeBuild.progress(level,id)==done,"progress");
         var account=SettlementPayroll.get(level).account(builder);
         require(account.paidTotal()==64 && account.owed()==0 && SettlementService.balance(context())==till
-                && context().core().turnover()==5,"money "+account+" till="+SettlementService.balance(context()));
+                && context().core().turnover()==(glass()?8:5),"money "+account+" till="+SettlementService.balance(context()));
         var box=chest(WORK);
-        var steps=PLAN.steps();
-        for (var key:PLAN.bill().keySet()) {
+        var steps=plan.steps();
+        for (var key:plan.bill().keySet()) {
             int left=(int)steps.subList(done,steps.size()).stream().filter(s->s.item().equals(key)).count();
             if (key.equals("minecraft:glass")) left++;
             require(box.countItem(item(key).getItem())==left,"stock "+key+" expected "+left);
@@ -196,20 +232,20 @@ public final class Home18 {
         for (var step:steps.subList(0,done)) for (var part:step.parts())
             require(level.getBlockState(part.pos())==part.state(),"world "+part.pos());
         if (done==2) require(box.getItem(0).isEmpty(),"broken hammer");
-        else require(box.getItem(0).getDamageValue()==done-2,"tool damage "+box.getItem(0));
+        else require(box.getItem(0).getDamageValue()==done-(glass()?0:2),"tool damage "+box.getItem(0));
     }
 
     private static void begin() throws Exception {
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         level.players().add(owner);
         near(CORE);
-        if (mode.equals("start")) seed();
+        if (mode.equals("start") || glass()) seed();
         else {
             owner.containerMenu=new FactoriaCoreMenu(81,owner.getInventory(),CORE);
             id=Territory.get(level).at(SITE).id();
             builder=byWork(WORK);
             resident=byWork(BENCH);
-            require(PLAN.equals(Territory.get(level).home(id)),"wrong house");
+            require(plan.equals(Territory.get(level).home(id)),"wrong house");
             if (mode.equals("reload")) {
                 balances(106,64);
                 HomeResidenceProbe.assigned(owner,CORE,id,resident,builder);
@@ -242,7 +278,13 @@ public final class Home18 {
                 result="PAUSED sales=5 earned=64 paid=64 done=2 hammer=broken missing=1 stale=denied replay=denied id="+id;
                 return;
             }
-            if (done!=106 || !PLAN.complete(level) || Territory.get(level).parcel(id).state()!=Territory.State.ACTIVE) return;
+            if (done!=106 || !plan.complete(level) || Territory.get(level).parcel(id).state()!=Territory.State.ACTIVE) return;
+            if (glass()) {
+                balances(106,0);
+                require(distance>8 && chest(TILL).isEmpty(),"walk or treasury");
+                result="GLAZED sold=7 earned=88 purchase=24 advance=64 till=0 panes=4 done=106 damage=106 id="+id;
+                return;
+            }
             balances(106,128);
             require(distance>8,"builder did not walk");
             HomeResidenceProbe.refusals(owner,CORE,id,resident);
