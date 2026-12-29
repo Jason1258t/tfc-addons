@@ -460,8 +460,14 @@ public final class PizzaOrders extends SettlementData {
             } finally { busy=false; }
         }
 
-        boolean expired(ServerLevel l,ChestBlockEntity box) {
+        boolean onTray(ChestBlockEntity box) {
             if (phase!=Phase.READY || !matches(box)) return false;
+            var dish=box.getItem(slot);
+            return PizzaSale.labelled(dish,ticket.receipt()) && KitchenTfc.is(dish,KitchenPizza.COOKED);
+        }
+
+        boolean expired(ServerLevel l,ChestBlockEntity box) {
+            if (!onTray(box)) return false;
             var expected=ItemStack.parse(l.registryAccess(),work.copy()).orElse(ItemStack.EMPTY);
             var actual=KitchenReadiness.detached(l,box.getItem(slot));
             return KitchenTfc.rotten(expected,KitchenPizza.COOKED) && KitchenTfc.rotten(actual,KitchenPizza.COOKED)

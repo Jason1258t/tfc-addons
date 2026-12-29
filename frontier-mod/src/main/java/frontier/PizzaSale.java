@@ -24,6 +24,12 @@ final class PizzaSale {
         });
     }
 
+    static boolean labelled(ItemStack stack,UUID receipt) {
+        if (stack.getCount()!=1) return false;
+        var label=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        return label.hasUUID(ID) && receipt.equals(label.getUUID(ID));
+    }
+
     static void pay(PizzaTicket ticket,UUID buyer,UUID receipt,int price,Port store,int slot,Port customer,
                     HolderLookup.Provider lookup,ToIntFunction<ItemStack> denomination,Path folder,
                     java.util.function.Predicate<ItemStack> matches,Runnable begin) {
@@ -33,8 +39,7 @@ final class PizzaSale {
                 && slot>=0 && slot<box.getContainerSize() && inventory.getContainerSize()>=36 && inventory!=box
                 && customer.data()!=store.data(),"Чек выдан другому покупателю или цена изменилась");
         var stack=box.getItem(slot);
-        var label=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
-        require(stack.getCount()==1 && label.hasUUID(ID) && receipt.equals(label.getUUID(ID)) && matches.test(stack),
+        require(labelled(stack,receipt) && matches.test(stack),
                 "Сверьте свежесть, состав и номер блюда");
         var till=FarmInventory.copy(box,box.getContainerSize(),denomination);
         var bag=FarmInventory.copy(inventory,36,denomination);

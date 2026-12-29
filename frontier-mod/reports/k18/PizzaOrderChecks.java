@@ -103,6 +103,18 @@ public final class PizzaOrderChecks {
             check(r!=null && r.phase==phase && r.ticket.equals(ticket) && book.at(store)==r);
             check(r.matches(chest)==(phase==PizzaOrders.Phase.READY));
         }
+        // A missing or swapped serving must be rejected before the non-empty stack codec or TFC clock.
+        var ready=PizzaOrders.load(n.getCompound("READY"),lookup).at(store);
+        var original=chest.removeItemNoUpdate(2);
+        check(!ready.expired(null,chest));
+        chest.setItem(2,new ItemStack(pizza));
+        check(!ready.expired(null,chest));
+        var other=new PizzaTicket(id(10),buyer,id(11),menu);
+        PizzaSale.stamp(chest.getItem(2),other);
+        check(!ready.expired(null,chest));
+        chest.setItem(2,original.copyWithCount(2));
+        check(!ready.expired(null,chest));
+        chest.setItem(2,original);
         for (String key:List.of("Buyer","Menu","Order","Receipt")) {
             var broken=n.getCompound("READY").copy();
             broken.getList("Orders",10).getCompound(0).getCompound("Ticket").remove(key);

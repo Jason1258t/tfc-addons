@@ -58,7 +58,9 @@ final class PizzaMenu {
                 out.append("\n"+run.status());
                 boolean buyer=run.ticket.buyer().equals(actor.getUUID());
                 if (buyer) out.append(" · чек …"+run.ticket.receipt().toString().substring(28));
-                if (run.expired(l,box)) {
+                if (run.phase==PizzaOrders.Phase.READY && !run.onTray(box)) {
+                    out.append(" · проверьте блюдо и номер чека на прилавке");
+                } else if (run.expired(l,box)) {
                     out.append(" · испортилась, оплаты нет");
                     if (owner) out.append(button(offer,"Списать без оплаты","discard"));
                 } else if (buyer && run.phase==PizzaOrders.Phase.READY)
