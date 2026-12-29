@@ -2,6 +2,7 @@ package frontier.devtest;
 
 import java.lang.reflect.Method;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -10,6 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -138,6 +141,47 @@ public final class CheeseT18 {
                 "timer "+n+" "+barrel(n).saveWithoutMetadata(level.registryAccess()));
     }
 
+    // Only on a rejected preview. Revisit each guard without swallowing the original adapter error.
+    private void explain(int n,ItemStack stack) {
+        try {
+            var p=pos(n);
+            var held=stack.copyWithCount(portions(n));
+            var slot=items(n);
+            System.out.println(prefix+"ingredient="+stack+" patch="+stack.getComponentsPatch()+" max="+stack.getMaxStackSize()
+                    +" rennet="+api("rennet",ItemStack.class).invoke(null,stack));
+            var physical=api("inspect",ServerLevel.class,BlockPos.class,boolean.class).invoke(null,level,p,false);
+            var expected=api("recipe",ServerLevel.class).invoke(null,level);
+            var key=id("firmalife:barrel_sealed/curdled_milk");
+            System.out.println(prefix+"physical="+(physical!=null)+" recipe="+(expected!=null)
+                    +" required="+required.invoke(null,level,p)+" valid="+slot.isItemValid(2,held)
+                    +" simulatedRemainder="+slot.insertItem(2,held.copy(),true));
+            try {
+                if (physical!=null) System.out.println(prefix+"production selector="+api("selected",ServerLevel.class,
+                        physical.getClass(),ItemStack.class,Recipe.class,ResourceLocation.class).invoke(null,level,physical,held,expected,key));
+            } catch (Exception | LinkageError failure) {
+                failure.printStackTrace();
+            }
+            // Independent selector control on a new, unplaced TFC block entity. No live slot or world write.
+            var be=barrel(n);
+            var isolated=be.getType().create(p,be.getBlockState());
+            check(isolated!=null && isolated!=be && !isolated.hasLevel(),"isolated barrel");
+            var copy=(IFluidHandler)read(isolated,"getInventory");
+            check(copy!=slot,"isolated inventory");
+            int filled=copy.fill(tank(n).getFluidInTank(0).copy(),IFluidHandler.FluidAction.EXECUTE);
+            var rest=((IItemHandler)copy).insertItem(2,held.copy(),false);
+            System.out.println(prefix+"isolated fill="+filled+" rest="+rest);
+            var type=Class.forName("net.dries007.tfc.common.recipes.input.BarrelInventory");
+            var get=Class.forName("net.dries007.tfc.common.recipes.BarrelRecipe").getMethod("get",Level.class,Supplier.class,type);
+            var types=Class.forName("net.dries007.tfc.common.recipes.TFCRecipeTypes");
+            for (String name:new String[]{"BARREL_SEALED","BARREL_INSTANT","BARREL_INSTANT_FLUID"}) {
+                var selected=(RecipeHolder<?>)get.invoke(null,level,types.getField(name).get(null),copy);
+                System.out.println(prefix+"isolated "+name+"="+(selected==null?"none":selected.id()+" same="+(selected.value()==expected)));
+            }
+        } catch (Exception | LinkageError | AssertionError failure) {
+            failure.printStackTrace();
+        }
+    }
+
     private void seed() throws Exception {
         sealed=now();
         for (int n=1;n<=barrels;n++) {
@@ -156,8 +200,16 @@ public final class CheeseT18 {
             var wrong=item("rennet",3-amount);
             check(!(boolean)ready.invoke(null,level,p,item("cheesecloth",amount))
                     && !(boolean)start.invoke(null,level,p,order(n),wrong) && wrong.getCount()==3-amount,"wrong cargo");
-            check((boolean)ready.invoke(null,level,p,cargo) && (boolean)ready.invoke(null,level,p,item("rennet",3))
-                    && before.equals(barrel(n).saveWithoutMetadata(level.registryAccess())) && cargo.getCount()==amount,"preview "+n);
+            boolean exact=(boolean)ready.invoke(null,level,p,cargo);
+            boolean stock=(boolean)ready.invoke(null,level,p,item("rennet",3));
+            var after=barrel(n).saveWithoutMetadata(level.registryAccess());
+            if (!exact || !stock || !before.equals(after) || cargo.getCount()!=amount) {
+                System.out.println(prefix+"preview "+n+" before="+before+" after="+after);
+                explain(n,cargo);
+                explain(n,item("rennet",3));
+                throw new AssertionError("preview "+n+" exact="+exact+" stock="+stock
+                        +" stable="+before.equals(after)+" left="+cargo.getCount());
+            }
             check((boolean)start.invoke(null,level,p,order(n),cargo) && cargo.isEmpty(),"start "+n);
             waiting(n);
         }
