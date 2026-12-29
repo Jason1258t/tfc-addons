@@ -322,7 +322,7 @@ final class KitchenPurchase extends SettlementData {
         var plan=b.checked(point,a.store());
         require(b.balance(point,c.level().getGameTime()/24000L).available(plan)>=quote.total(),KitchenTarget.OVER);
         require(shift(c.level()),"Закажите закупку в рабочую смену");
-        require(farm(c,quote) && quote.equals(KitchenTrade.quote(c.level(),point,quote.farmer(),quote.count())),CHANGED);
+        require(farm(c,quote) && quote.equals(KitchenTrade.quote(c.level(),point,quote.farmer(),quote.lot(),quote.count())),CHANGED);
         KitchenTrade.funds(a.store(),quote);
         budget(c,point,quote,a.store());
         String problem="Наймите муниципального кладовщика";
