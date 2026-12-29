@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "frontier:block/milk_vat",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "frontier:block/milk_vat",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "frontier:block/milk_vat",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "frontier:block/milk_vat",
+      "y": 270
+    }
+  }
+}
