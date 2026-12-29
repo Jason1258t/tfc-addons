@@ -43,7 +43,7 @@ public final class IrrigationBuild extends SettlementData {
     private boolean stepping;
 
     record Bid(UUID worker,UUID job,BlockPos chest,String summary,int pipes,int valves,
-               ChestBlockEntity source,UUID prior) {}
+               ChestBlockEntity source,UUID prior,IrrigationSupply supply) {}
 
     static final class Run {
         final UUID town,owner;
@@ -51,7 +51,9 @@ public final class IrrigationBuild extends SettlementData {
         final Call call;
         final int original;
         IrrigationSite site;
-        String stopped="";
+        IrrigationSupply supply=IrrigationSupply.EMPTY;
+        int shipped;
+        String stopped="",note="";
         boolean installing;
         // A restart always sends the builder back to the chest. No virtual items to reconstruct.
         BlockPos entrance,goal;
@@ -73,9 +75,34 @@ public final class IrrigationBuild extends SettlementData {
         }
 
         boolean active() { return stopped.isEmpty() && site.missing()!=0; }
+        boolean waiting() { return active() && shipped<supply.trips().size(); }
+        UUID delivery() { return waiting()?supply.order(call.id(),shipped):null; }
+
+        void verify(CourierJob.View view) {
+            require(waiting() && !installing && site.missing()==original && delivery().equals(view.order())
+                    && view.receiver().equals(chest),"Проверьте адрес и номер доставки строителю");
+            var trip=supply.trips().get(shipped);
+            require(trip.keeper().equals(view.worker()) && trip.from().equals(view.source()) && trip.count()==view.count(),
+                    "Проверьте склад, кладовщика и размер партии");
+        }
+
+        void accept(CourierJob.View view) {
+            verify(view);
+            require(view.phase()==CourierJob.Phase.DONE && view.cargo().isEmpty(),"Проверьте накладную строителя");
+            shipped++;
+            note="";
+        }
+        void checkBalance(int pipes,int valves) {
+            var remaining=new IrrigationSupply(supply.trips().subList(shipped,supply.trips().size()));
+            require(Math.max(0,site.pipes()-pipes)==remaining.pipes() && Math.max(0,site.valves()-valves)==remaining.valves(),
+                    "Остатки у строителя изменились. Обновите смету монтажа");
+        }
+
         String report() {
             int total=Integer.bitCount(original),done=total-Integer.bitCount(site.missing());
             if (!stopped.isEmpty()) return "Монтаж остановлен · "+done+"/"+total+". "+stopped;
+            if (waiting()) return "Снабжение монтажа · "+shipped+"/"+supply.trips().size()+
+                    (note.isBlank()?" · ждём кладовщика":" · "+note);
             if (site.missing()==0) return "Поливная линия готова · "+total+"/"+total+" · "+site.anchor().toShortString();
             return "Монтаж полива · "+done+"/"+total+" · "+(site.next()==0?"вентиль ":"труба ")+site.pos(site.next()).toShortString();
         }
@@ -96,6 +123,11 @@ public final class IrrigationBuild extends SettlementData {
             t.putInt("Original",original);
             t.putInt("Missing",site.missing());
             t.putBoolean("Installing",installing);
+            // Old local-stock orders keep their exact original chest receipt.
+            if (!supply.empty()) {
+                t.put("Supply",supply.save());
+                t.putInt("Shipped",shipped);
+            }
             return t;
         }
 
@@ -105,7 +137,7 @@ public final class IrrigationBuild extends SettlementData {
         }
 
         void installed() {
-            require(active() && installing,"Нет операции монтажа");
+            require(active() && !waiting() && installing,"Нет операции монтажа");
             site=new IrrigationSite(site.code(),site.anchor(),site.tank(),site.grant(),site.missing()&~(1<<site.next()));
             installing=false;
             entrance=goal=null;
@@ -128,6 +160,16 @@ public final class IrrigationBuild extends SettlementData {
                     BlockPos.of(number(t,"Chest")),call,site,t.getInt("Original"));
             r.stopped=t.getString("Stopped");
             r.installing=t.getBoolean("Installing");
+            if (t.contains("Supply")) {
+                r.supply=IrrigationSupply.read(t.getCompound("Supply"));
+                r.shipped=t.getInt("Shipped");
+                require(!r.supply.empty() && r.shipped>=0 && r.shipped<=r.supply.trips().size()
+                        && (r.shipped==r.supply.trips().size() || !r.installing && site.missing()==r.original)
+                        && r.supply.pipes()<=Integer.bitCount(r.original>>>1) && r.supply.valves()<=(r.original&1)
+                        && r.supply.trips().stream().noneMatch(trip->trip.from().equals(r.chest)
+                        || trip.keeper().equals(call.worker()) || trip.job().equals(call.job())),
+                        "Повреждён маршрут снабжения");
+            }
             require(t.equals(r.save()) && r.stopped.length()<=384 && (!r.installing || site.missing()!=0),
                     "Повреждена запись монтажа");
             if (r.installing) r.stopped="Сверьте незавершённую установку и остаток в сундуке";
@@ -146,13 +188,38 @@ public final class IrrigationBuild extends SettlementData {
         return b.quarantined() || run!=null && run.active();
     }
 
+    private static Run visible(Context c) {
+        if (!c.town().owner().equals(c.actor().getUUID())) return null;
+        var b=book(c.level());
+        if (b.quarantined()) return null;
+        return b.jobs.values().stream().filter(r->r.town.equals(c.town().id()) && r.owner.equals(c.actor().getUUID())
+                && r.core.equals(c.core().getBlockPos())).max(Comparator.comparing(Run::waiting).thenComparing(Run::active)
+                .thenComparingLong(r->r.waiting()?-r.call.start():r.call.start())).orElse(null);
+    }
+
     public static String status(Context c) {
         if (!c.town().owner().equals(c.actor().getUUID())) return "";
-        var b=book(c.level());
-        if (b.quarantined()) return "Монтаж остановлен. Нужна сверка журнала";
-        return b.jobs.values().stream().filter(r->r.town.equals(c.town().id()) && r.owner.equals(c.actor().getUUID())
-                && r.core.equals(c.core().getBlockPos())).max(Comparator.comparing(Run::active).thenComparingLong(r->r.call.start()))
-                .map(Run::report).orElse("");
+        if (book(c.level()).quarantined()) return "Монтаж остановлен. Нужна сверка журнала";
+        var r=visible(c);
+        return r==null?"":r.report();
+    }
+
+    static UUID delivery(Context c) {
+        var r=visible(c);
+        return r==null?null:r.delivery();
+    }
+
+    static BlockPos deliveryAnchor(Context c) {
+        var r=visible(c);
+        return r!=null && r.waiting()?r.site.anchor():null;
+    }
+
+    public static CourierJob.View shipment(Context c) {
+        var r=visible(c);
+        if (r==null || !r.waiting()) return null;
+        var view=r.supply.status(c,r.call,r.shipped);
+        r.verify(view);
+        return view;
     }
 
     /** Reserve installed sockets too. A second order may not rely on an unfinished shared line. */
@@ -184,18 +251,22 @@ public final class IrrigationBuild extends SettlementData {
         return n;
     }
 
-    private static Bid materials(Context c,IrrigationSite site,Call call) {
+    private static Bid materials(Context c,IrrigationSite site,Call call,boolean request) {
         var pos=BlockPos.of(c.town().vacancy(call.job()).work());
         var chest=source(c,pos);
+        require(!CourierJob.book(c.level()).occupied(pos),"Дождитесь завершения доставки в сундук строителя");
         int pipes=count(chest,Frontier.PIPE_ITEM.get()),valves=count(chest,Frontier.VALVE_ITEM.get());
-        String summary="С 3-й ячейки. Трубы "+site.pipes()+" из "+pipes+", вентиль "+site.valves()+" из "+valves+". Смена оплачена.";
-        require(pipes>=site.pipes() && valves>=site.valves(),"Не хватает деталей в сундуке "+pos.toShortString()+". "+summary);
+        int needPipes=Math.max(0,site.pipes()-pipes),needValves=Math.max(0,site.valves()-valves);
+        String summary="С 3-й ячейки доступно труб "+pipes+", вентилей "+valves+". Смена оплачена.";
+        var supply=request?IrrigationSupply.quote(c,call,chest,needPipes,needValves):IrrigationSupply.EMPTY;
+        require(supply.pipes()==needPipes && supply.valves()==needValves,
+                "Не хватает деталей в сундуке "+pos.toShortString()+". "+summary);
         var data=chest.getPersistentData();
         var last=data.getCompound(STAMP);
         require(!data.contains(STAMP) || last.hasUUID("Order") && !last.getBoolean("Installing"),
                 "Сверьте незавершённую установку в рабочем сундуке");
         return new Bid(call.worker(),call.job(),pos,summary,pipes,valves,chest,
-                last.hasUUID("Order")?last.getUUID("Order"):LandBook.NONE);
+                last.hasUUID("Order")?last.getUUID("Order"):LandBook.NONE,supply);
     }
 
     static Bid quote(Context c,IrrigationSite site) {
@@ -205,7 +276,12 @@ public final class IrrigationBuild extends SettlementData {
         var line=sockets(site);
         require(b.jobs.values().stream().noneMatch(r->r.active() && !java.util.Collections.disjoint(line,sockets(r.site))),
                 "Линию уже собирает строитель");
-        return WarehouseVisit.select(c,UUID.randomUUID(),call->materials(c,site,call));
+        // An equipped builder has priority over an unnecessary shipment.
+        var id=UUID.randomUUID();
+        try { return WarehouseVisit.select(c,id,call->materials(c,site,call,false)); }
+        catch (IllegalStateException unavailable) {
+            return WarehouseVisit.select(c,id,call->materials(c,site,call,true));
+        }
     }
 
     static void send(Context c,IrrigationSite site,Bid expected) {
@@ -215,9 +291,73 @@ public final class IrrigationBuild extends SettlementData {
         require(SettlementService.checkEvidence(c.level(),c.town(),false),"Проверьте казну и ведомость");
         var call=new Call(UUID.randomUUID(),bid.worker(),bid.job(),c.level().getGameTime());
         var run=new Run(c.town().id(),c.actor().getUUID(),c.core().getBlockPos(),bid.chest(),call,site,site.missing());
+        require(!pending(c.level(),call.worker()) && b.jobs.values().stream().noneMatch(r->r.active() && r.chest.equals(bid.chest())),
+                "Рабочий сундук уже занят монтажом");
+        run.supply=bid.supply();
         run.stamp(bid.source());
         b.jobs.put(call.worker(),run);
         b.changed();
+        if (run.waiting()) {
+            try { run.supply.dispatch(c,call,bid.source(),0); }
+            catch (RuntimeException failure) {
+                if (b.failed(c.level(),run,failure)) throw new IllegalStateException(run.stopped);
+            }
+        }
+    }
+
+    private void receive(Context c,Run r) {
+        var box=source(c,r.chest);
+        require(box.getPersistentData().getCompound(STAMP).equals(r.proof()),"Изменилась квитанция рабочего сундука");
+        var view=r.supply.status(c,r.call,r.shipped);
+        r.verify(view);
+        if (view.phase()==CourierJob.Phase.CANCELLED) {
+            int pipes=Math.max(0,r.site.pipes()-count(box,Frontier.PIPE_ITEM.get()));
+            int valves=Math.max(0,r.site.valves()-count(box,Frontier.VALVE_ITEM.get()));
+            throw new IllegalStateException("Доставка отменена. Ещё нужно труб "+pipes+", вентилей "+valves+". Обновите смету");
+        }
+        if (view.phase()!=CourierJob.Phase.DONE) {
+            r.note=switch (view.phase()) {
+                case RESERVED -> "кладовщик идёт за деталями";
+                case CARRYING -> "кладовщик несёт детали";
+                case RETURNING -> "кладовщик возвращает детали";
+                default -> "нужна сверка груза";
+            };
+            if (view.reason()!=null && !view.reason().isBlank()) r.note+=" · "+view.reason();
+            return;
+        }
+        r.accept(view);
+        changed();
+        r.stamp(box);
+        r.checkBalance(count(box,Frontier.PIPE_ITEM.get()),count(box,Frontier.VALVE_ITEM.get()));
+        if (r.waiting()) {
+            require(r.site.equals(IrrigationSite.inspect(c,r.site.code(),r.site.anchor())),CHANGED);
+            r.supply.dispatch(c,r.call,box,r.shipped);
+        }
+    }
+
+    /** Dispatch can fail after reserving a real shipment. Keep its worker and address until the ledger closes it. */
+    private boolean failed(ServerLevel l,Run r,RuntimeException denied) {
+        String reason=denied.getMessage();
+        if (!(denied instanceof IllegalStateException || denied instanceof IllegalArgumentException) || reason==null || reason.isBlank())
+            reason="Проверьте рабочий сундук и место установки";
+        reason=reason.substring(0,Math.min(384,reason.length()));
+        if (r.waiting()) {
+            try {
+                var order=CourierJob.book(l).owned(r.owner,r.delivery());
+                if (order.pending() || order.phase()==CourierJob.Phase.DONE) {
+                    r.note=reason;
+                    return false;
+                }
+            } catch (IllegalStateException unavailable) {
+                r.note="Нужна сверка журнала доставки";
+                return false;
+            } catch (IllegalArgumentException notReserved) {
+                // No owned receipt: never dispatch this trip again without fresh approval.
+            }
+        }
+        r.stopped=reason;
+        changed();
+        return true;
     }
 
     private static BlockPos stand(Context c,Mob mob,BlockPos target,boolean work) {
@@ -282,7 +422,7 @@ public final class IrrigationBuild extends SettlementData {
         var l=c.level();
         require(!Territory.get(l).inspecting(r.call.worker()) && !LandDevelopment.pending(l,r.call.worker())
                 && !CourierJob.pending(l,r.call.worker()),"Строитель занят");
-        var bid=materials(c,r.site,r.call);
+        var bid=materials(c,r.site,r.call,false);
         require(r.chest.equals(bid.chest()) && bid.source().getPersistentData().getCompound(STAMP).equals(r.proof()),
                 "Рабочий сундук или его квитанция изменились");
         var pos=r.site.pos(r.site.next());
@@ -308,6 +448,13 @@ public final class IrrigationBuild extends SettlementData {
         var owner=l.players().stream().filter(p->p.getUUID().equals(r.owner)).findFirst().orElse(null);
         var mob=l.getEntity(r.call.worker()) instanceof Mob m?m:null;
         try {
+            if (r.waiting()) {
+                if (owner==null) return;
+                var c=WarehousePlan.access(owner,r.core);
+                require(c.town().id().equals(r.town),"Проверьте факторию");
+                receive(c,r);
+                return;
+            }
             if (owner==null || mob==null) {
                 r.call.route().stop(mob);
                 r.entrance=r.goal=null;
@@ -321,11 +468,7 @@ public final class IrrigationBuild extends SettlementData {
             step(c,r,WarehouseVisit.employee(c,r.call));
             if (r.active()) return;
         } catch (RuntimeException denied) {
-            String reason=denied.getMessage();
-            if (!(denied instanceof IllegalStateException || denied instanceof IllegalArgumentException) || reason==null || reason.isBlank())
-                reason="Проверьте рабочий сундук и место установки";
-            r.stopped=reason.substring(0,Math.min(384,reason.length()));
-            changed();
+            if (!failed(l,r,denied)) return;
         }
         r.call.route().stop(mob);
         if (owner!=null) owner.displayClientMessage(Component.literal(r.report()),false);
