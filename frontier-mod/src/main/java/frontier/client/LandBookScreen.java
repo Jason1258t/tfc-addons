@@ -27,7 +27,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     private final FactoriaCoreMenu menu;
     private int x,y,tab,staff,use,facing;
     private CompoundTag view=new CompoundTag(), seen, selection=new CompoundTag(), quote;
-    private BlockPos center,a,b;
+    private BlockPos center,a,b,nextBed;
     private record FieldOrigin(BlockPos center,BlockPos a,BlockPos b) {}
     private FieldOrigin fieldOrigin;
     private FieldLayoutMap layout;
@@ -72,6 +72,13 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         if (!waiting && !returningFromDevice) request(tab==3 && selection.contains("Warehouse")?PLAN:READ);
         returningFromDevice=false;
     }
+    void pickWorkplace(BlockPos bed) {
+        resetSelection();
+        tab=3;
+        center=a=b=nextBed=bed;
+        minecraft.setScreen(this);
+    }
+
     void resumeDevice(boolean requested) {
         // A network acknowledgement contains no map. Preserve the current draft and require
         // another inspection before offering a second change.
@@ -113,7 +120,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 return true;
             }
             fieldOrigin=null;
-            if (key==1) b=p; else a=p;
+            if (key==1) {b=p;nextBed=null;} else a=p;
             confirm=null;quote=null;message="";failed=false;
             if (!selection.hasUUID("Finding") || tab!=1) selection=new CompoundTag();
             buttons();return true;
@@ -560,6 +567,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                     g.fill(px,py,px+6,py+6,0xffa83321);
                     g.fill(px+2,py+1,px+4,py+5,-1);
                 }
+                if (tab==3 && b!=null && p.equals(b)) g.fill(px+1,py+2,px+5,py+6,0xff88e5fc);
                 if (tab==3 && a!=null && p.atY(0).equals(a.atY(0))) g.fill(px,py,px+6,py+2,0xffffda4b);
                 continue;
             }
@@ -623,7 +631,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             int area=view.getInt("Area"),limit=view.getInt("Limit"),reserved=view.getInt("Reserved");
             print(g,tr("area",area,limit,reserved),51,INK);
             print(g,tab==4?tr("yard"):Component.literal("A  "+a.toShortString()),63,INK);
-            print(g,tab==4?tr("built",selection.getInt("Built")):tab==3?tr("warehouse"):Component.literal("B  "+b.toShortString()),74,INK);
+            print(g,tab==4?tr("built",selection.getInt("Built")):Component.literal("B  "+b.toShortString()),74,INK);
             long count=(1L+Math.abs(a.getX()-b.getX()))*(1L+Math.abs(a.getZ()-b.getZ()));
             print(g,tab>=3?tr("floor",center.getY()):tr("selected",count,center.getY()),85,0xff655537);
             if (tab==3 && selection.contains("Warehouse")) {
@@ -658,7 +666,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             text=Component.literal(view.getString("Status")).append(" · ").append(
                     view.getBoolean("PerCorner")?tr("old_bonus"):tr("full_bonus"));
         if (!waiting && a!=null && message.isEmpty() && view.getInt("Area")==0) text=tr("first_hint");
-        if (!waiting && message.isEmpty() && tab==3) text=tr("plan_hint");
+        if (!waiting && message.isEmpty() && tab==3) text=nextBed!=null && nextBed.equals(b)
+                ?Component.translatable("frontier.home.new_worker"):tr("plan_hint");
         if (!waiting && message.isEmpty() && view.getInt("Area")>0 && !view.getBoolean("Working")) text=tr("finish_post");
         if (layout!=null && !waiting && !failed) text=layout.plan.dry()?tr("layout_dry_hint"):tr("layout_hint");
         var lines=font.split(text,293);
