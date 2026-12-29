@@ -1,8 +1,12 @@
 # Дом и заселение · первый выпуск
 
-## Действующая сводка · 29 декабря, 23:58 МСК
+## Действующая сводка · 30 декабря, 00:24 МСК
 
 [Координатор HOME18](codex://threads/01a2c2db-49bb-7ef3-9f69-f61354396c18) · /Users/ivan/vscodeProjects/Frontier-home18 · feat/frontier-home18. Иван ответил Б по освобождению дома с настилом и А по согласию самостоятельного фермера и частного кладовщика. Оба вопроса задал и закрыл HOME18. [Правила книги](admission-decree.md). Общий координатор включил 4cf740a8fa2fee342e7dcb8d1bcded70dcd86835 в e2dcc9f18236917f4b2cc092f9a3475720cd004d, GDD и матрица e0a2433e0ab18ef0775937df96c0b3b948699fef. В main и на сервер пакета ничего не публиковалось.
+
+**Новые независимые задачи Forge.** По поручению Ивана согласованы с оператором в HOME18-OWNER.md и переданы ему [два задания](WORKER-02.md) 66638e4f. Оператор ведёт выдачу, HOME18 принимает данные. Это не повтор tMMSOVKVBHN73QS2FYLR4UUGE74. Подготовлены локальные проверки 12 решений о пути и 8 расчётов для найма. build/worker-controls.log подтвердил только границы формата на локальных данных. После получения оригинала и SHA-256 по квитанции ./gradlew --offline --max-workers=1 -I reports/home18/book.gradle homeWorkerChecks -Pdelivery=consent -Poriginal=ПУТЬ -Psha=SHA256 либо -Pdelivery=reserve. Подмена исходника и ручная доставка не допускаются.
+
+**ADMIT** 20261229-170842-f8ed также отменён до запуска. Сверены снимок, паспорт пяти JAR и хеши 84 файлов копии 20261229-142149-99e5. Screen home18-saved-admit, продолжение 20261229-212326-df84.
 
 **Интеграция** 07e020701920ed667b25465f83e47fdd3608a285 вошёл в 4c61279461513780fc79f3a5395b4f42f8346b8d, матрица f2dc002cae0d03d86ff0c3544034491d9cff5251. После игровой интеграции 546792bd только devtest и отчёты.
 
@@ -14,7 +18,7 @@
 
 | Этап | ID | Где смотреть в build/ |
 |---|---|---|
-| Восстановление сундука, односторонний проход, прямое приглашение | 20261229-204511-cc7d, 20261229-204722-ea6a, 20261229-170842-f8ed | saved-restore-stand.log, saved-access-stand.log, admit-resume.log |
+| Восстановление сундука, односторонний проход, прямое приглашение | 20261229-204511-cc7d, 20261229-204722-ea6a, 20261229-212326-df84 | saved-restore-stand.log, saved-access-stand.log, saved-admit-stand.log |
 | Книга найма и указ | 20261229-173940-2fbb, 20261229-174829-a5e0 | enlist-stand.log, decree-stand.log |
 | Две копии PAIR | 20261229-184451-42fe, 20261229-184508-6c66 | reload-link.log, consent-link.log |
 | Исправленный MOVE | 20261229-193054-08a6 | move-layout-stand.log |
@@ -42,7 +46,7 @@
 
 **Связь восстановлена, оба ID получены.** Результат PAIR не повторять. После временного отказа stand-queue runtime в 21:37 (до передачи данных и команды add по stand-queue-remote.mjs:158) сверены stand_jobs и SHA исходников сборки. Обе .offline.request побайтно совпадают с текущими .request. Две независимые копии PAIR. 20261229-184451-42fe reload на 4d362216, 20261229-184508-6c66 consent на ff1fd56f, места 41 и 42 при постановке. С 21:39 screen home18-link, build/home18-recover-2128.py, build/{home18,reload,consent}-link.log. До 03:30 МСК одно возобновление сорванных соединением сборщиков без смены ID. При восстановлении сначала screen -ls, ps, .request, .submit, .preflight, .id, .wait в build/home18-yard-*. Не дублировать. Из frontier-mod python3 -Bu reports/home18/yard.py reload build/home18-yard-4d3622164231e6c25701f6288d3d9d713a9c583b либо consent build/home18-yard-ff1fd56ff698f4ef3028308dd8073f2c18954c0d только после завершения сборщика без квитанции. Отметка result.json может появиться раньше самого мира, сборщик теперь требует обе области, уровень, журнал и перепись. Самостоятельно действуют прежние сборщики screen home18-2035, home18-enlist, home18-decree. Текущие ID см. выше. Сохранены JAR, доказательства и миры, свободно 97 ГиБ.
 
-**Forge остановлен с блокером.** tMMSOVKVBHN73QS2FYLR4UUGE74 failed rev 20. Оператор восстановил результат fr-20261229-18-a-issue-17 после обрыва. Пятая попытка aNQZ6MOFHT5ESDP34MDSDPCAVON, contractor_failed без записи, пакета, доставки или ордера. Профиль возвращён на rev 3 text frontier-mod/drafts/README.md в 21:42:56 по [RUN](/Users/ivan/.local/share/forge-spirits/frontier-1229-18/RUN-FRONTIER-18.md). Work 0a81b391de2eec61c169096d7ded8740e160d48e, pending 0. Локальный сборщик home18-proof завершён, в proof.git нет результата. Без finish и шестой попытки. Самостоятельная локальная проверка подмен сохранений пройдена ранее, генерация и доставка Forge не приняты. DAIRY18 не запускалась.
+**Первый заказ Forge остановлен с блокером.** tMMSOVKVBHN73QS2FYLR4UUGE74 failed rev 20. Оператор восстановил результат fr-20261229-18-a-issue-17 после обрыва. Пятая попытка aNQZ6MOFHT5ESDP34MDSDPCAVON, contractor_failed без записи, пакета, доставки или ордера. Профиль возвращён на rev 3 text frontier-mod/drafts/README.md в 21:42:56 по [RUN](/Users/ivan/.local/share/forge-spirits/frontier-1229-18/RUN-FRONTIER-18.md). Work 0a81b391de2eec61c169096d7ded8740e160d48e, pending 0. Локальный сборщик home18-proof завершён, в proof.git нет результата. Без finish и шестой попытки. Самостоятельная локальная проверка подмен сохранений пройдена ранее, генерация и доставка Forge не приняты. DAIRY18 не запускалась.
 
 ## Приёмка · 29 декабря, 21:23 МСК
 

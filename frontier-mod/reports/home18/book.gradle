@@ -15,7 +15,7 @@ allprojects {
         }
         tasks.register('compileHomeBookChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/home18/HomeReloadFaults.java'))
+            source(project.file('reports/home18/HomeReloadFaults.java'),project.file('reports/home18/HomeWorkerChecks.java'))
             source(project.file('reports/home18/HomeBookChecks.java'),project.file('reports/home18/HomeDiskChecks.java'))
             source(project.file("reports/home18/HomeRelayDisk.java"),project.file("reports/home18/HomeFreightDisk.java"))
             classpath = sourceSets.main.runtimeClasspath
@@ -38,6 +38,13 @@ allprojects {
             if (project.hasProperty("homeFaults")) systemProperty "homeFaults", project.file(project.property("homeFaults")).absolutePath
             if (project.hasProperty("homeWorlds")) args project.property("homeWorlds").split(',').toList()
             else if (project.hasProperty("yardData")) args 'yard',file(project.property("yardData")).parent
+        }
+        tasks.register('homeWorkerChecks', JavaExec) {
+            dependsOn tasks.named('compileHomeBookChecks')
+            maxHeapSize = "256m"
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.HomeWorkerChecks'
+            if (project.hasProperty("delivery")) args project.property("delivery"), project.property("original"), project.property("sha")
         }
         tasks.register('homeBookChecks', JavaExec) {
             dependsOn tasks.named('compileHomeBookChecks')
