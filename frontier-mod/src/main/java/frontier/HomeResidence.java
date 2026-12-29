@@ -27,6 +27,20 @@ public final class HomeResidence {
         return town.residents().stream().filter(r->r.phase()==SettlementRoster.Phase.HIRED).toList();
     }
 
+    /** Read-only hints for a builder vacancy. Never infer availability from a missing occupant. */
+    public static List<BlockPos> freeBeds(SettlementService.Context c) {
+        if (c.roster().quarantined() || c.roster().town(c.town().id())!=c.town()
+                || c.actor().serverLevel()!=c.level() || !c.actor().isAlive() || c.actor().isSpectator()
+                || !c.actor().mayBuild() || !c.actor().getUUID().equals(c.town().owner())) return List.of();
+        return c.town().homes().stream().filter(c.town()::freeHome).map(BlockPos::of).filter(head->{
+            try {
+                return HomeStaff.freeBed(c,head).equals(head);
+            } catch (IllegalArgumentException|IllegalStateException unavailable) {
+                return false;
+            }
+        }).sorted().toList();
+    }
+
     /** A vacancy can hold a bed without having an occupant. Consult freeHome before allocating it. */
     public static @Nullable UUID occupant(SettlementRoster.Town town,BlockPos head) {
         for (var person:town.residences()) if (person.bed()==head.asLong()) return person.npc();
@@ -63,8 +77,15 @@ public final class HomeResidence {
         var head=SettlementService.bedHead(level,plan.head());
         require(head.equals(plan.head()) && plan.room().equals(ResidentRoutines.adjacent(level,head)),
                 "Освободите место у изголовья · "+head.toShortString());
-        require(!level.getBlockState(head).getValue(BedBlock.OCCUPIED),"На койке сейчас спят");
+        require(!sleeping(level,head),"На койке сейчас спят");
         return plan;
+    }
+
+    /** Called with an intact loaded bed after bedHead verified both halves. */
+    static boolean sleeping(ServerLevel level,BlockPos head) {
+        var pillow=level.getBlockState(head);
+        var foot=head.relative(pillow.getValue(BedBlock.FACING).getOpposite());
+        return pillow.getValue(BedBlock.OCCUPIED) || level.getBlockState(foot).getValue(BedBlock.OCCUPIED);
     }
 
     private static boolean open(ServerLevel level,HomePlan plan) {
@@ -81,7 +102,7 @@ public final class HomeResidence {
         var plan=land.home(id);
         return land.parcel(id).state()==Territory.State.ACTIVE && plan.head().equals(head)
                 && plan.room().equals(stand) && level.hasChunkAt(plan.door()) && level.hasChunkAt(plan.entry())
-                && open(level,plan) && !level.getBlockState(head).getValue(BedBlock.OCCUPIED);
+                && open(level,plan) && !sleeping(level,head);
     }
 
     /** The caller supplies identities, never a trusted location or a client-side availability flag. */
