@@ -19,7 +19,7 @@ final class HomeDiskChecks {
             BIRCH=new HomePlan(BASE.offset(30,0,9),Direction.SOUTH,"birch",true,4);
     private static final BlockPos FIRST=BASE.offset(22,0,3), SECOND=BASE.offset(22,0,5),
             OLD_HEAD=BASE.offset(21,0,4), COOK_HEAD=BASE.offset(21,0,7);
-    private static final UUID D4=UUID.fromString("ca67372d-1a5b-493c-a52c-93a06082cdb8"),
+    private static final UUID OWNER=new UUID(5,1), D4=UUID.fromString("ca67372d-1a5b-493c-a52c-93a06082cdb8"),
             YARD=UUID.fromString("1835673a-9ebf-4699-9451-2ef7319963f6"),
             COOK=UUID.fromString("285b48f3-47c5-49b4-967b-25fc0f7e61fc"),
             COOK_JOB=UUID.fromString("0578cd59-a677-4eac-b7cc-1d817058708c");
@@ -78,6 +78,8 @@ final class HomeDiskChecks {
     private static Vec3 location(Map<UUID,CompoundTag> npcs,UUID npc,BlockPos room) {
         var n=npcs.get(npc);
         check(n!=null && n.getFloat("Health")>0 && n.getBoolean("PersistenceRequired"),"missing resident "+npc);
+        var marker=new VisitorIdentity(npc,OWNER,"minecraft:overworld",CORE).marker();
+        check(marker.toString().equals(n.getString("CustomIdentifier")),"foreign NPC "+npc);
         var home=n.getCompound("Navigation").getCompound("Home");
         check(room.equals(new BlockPos(home.getInt("X"),home.getInt("Y"),home.getInt("Z"))),"wrong NPC home "+home);
         var pos=n.getList("Pos",Tag.TAG_DOUBLE);
@@ -263,12 +265,16 @@ final class HomeDiskChecks {
     private void continuity(Territory land,SettlementJournal journal,SettlementRoster.Town town,
                             Map<UUID,CompoundTag> npcs,long turnover,long day) throws Exception {
         var core=blockEntity(CORE,"frontier:factoria_core");
-        check(town.id().equals(D4) && town.owner().equals(new UUID(5,1)) && YARD.equals(land.yard(CORE))
+        check(town.id().equals(D4) && town.owner().equals(OWNER) && YARD.equals(land.yard(CORE))
                 && land.parcel(YARD).cells().size()==1521 && land.parcel(YARD).state()==Territory.State.ACTIVE
                 && land.parcel(YARD).town().equals(D4) && land.parcel(YARD).owner().equals(town.owner())
                 && core.getUUID("Owner").equals(town.owner()) && core.getLong("PostAnchor")==BASE.offset(4,0,12).asLong()
                 && core.getString("PostFront").equals("south") && town.treasury()==TILL.asLong(),"D4 title or core");
         check(core.getLong("Turnover")==turnover,"D4 expected "+turnover+" trades, saw "+core.getLong("Turnover"));
+        var level=NbtIo.readCompressed(world.resolve("level.dat"),NbtAccounter.create(32L<<20)).getCompound("Data");
+        var phase=ResidentRoutinePolicy.get().phase(level.getLong("DayTime"));
+        check(phase.day()==day && phase.activity()==(turnover==2?ResidentRoutinePolicy.Activity.WORK:ResidentRoutinePolicy.Activity.REST),
+                "unexpected calendar "+phase);
         var cook=town.residence(COOK);
         var pay=journal.book.account(COOK);
         check(town.municipal(COOK,COOK_JOB) && cook.profession().equals("cook") && cook.bed()==COOK_HEAD.asLong()
@@ -350,18 +356,24 @@ final class HomeDiskChecks {
                 && pay.owed()==0 && pay.unpaidTotal()==0 && pay.status()==SettlementPayroll.Status.OPEN,
                 "builder advance "+pay);
         var pos=location(npcs,npc,plan.room());
-        if (!loaded) {
-            var observation=routines.observation(npc);
-            var offset=BlockPos.containing(pos).subtract(plan.door());
-            var inward=plan.front().getOpposite();
-            int depth=offset.getX()*inward.getStepX()+offset.getZ()*inward.getStepZ();
-            check(observation!=null && observation.state()==ResidentRoutinePolicy.State.ARRIVED
-                    && observation.phase().activity()==ResidentRoutinePolicy.Activity.REST
-                    && observation.core()==CORE.asLong() && observation.owner().equals(town.owner())
-                    && Objects.equals(observation.target(),plan.room().asLong()) && depth>=1 && depth<=3 && offset.getY()==0
-                    && pos.distanceToSqr(Vec3.atBottomCenterOf(plan.room()))<=2.25,"evening position "+pos+" "+observation);
-        }
-        System.out.println("PASS "+plan.wood()+" tenant="+npc+" at="+pos+" day="+pay.settledDay()+" paid="+pay.paidTotal());
+        var observation=routines.observation(npc);
+        check(observation!=null && observation.phase().activity()==ResidentRoutinePolicy.Activity.REST
+                && observation.phase().day()==pay.settledDay() && observation.core()==CORE.asLong()
+                && observation.owner().equals(town.owner()),"evening routine "+observation);
+        // HomeYard18 removes the last player and releases chunks after both live ARRIVED checks.
+        // Another routine tick may persist an idle status. Still require both entities in their rooms.
+        var offset=BlockPos.containing(pos).subtract(plan.door());
+        var inward=plan.front().getOpposite();
+        int depth=offset.getX()*inward.getStepX()+offset.getZ()*inward.getStepZ();
+        boolean expected=switch(observation.state()) {
+            case ARRIVED -> Objects.equals(observation.target(),plan.room().asLong());
+            case NO_PLAYER,UNLOADED -> observation.target()==null;
+            default -> false;
+        };
+        check(expected && depth>=1 && depth<=3 && offset.getY()==0
+                && pos.distanceToSqr(Vec3.atBottomCenterOf(plan.room()))<=2.25,"evening position "+pos+" "+observation);
+        System.out.println("PASS "+plan.wood()+" tenant="+npc+" at="+pos+" day="+pay.settledDay()+" paid="+pay.paidTotal()
+                +" savedRoutine="+observation.state());
         return npc;
     }
 
