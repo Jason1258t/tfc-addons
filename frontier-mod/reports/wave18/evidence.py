@@ -58,6 +58,8 @@ frontier-t18-layout-20261229-123721-f19f18df
 frontier-cheese18-20261229-125153-0cd8aca4
 frontier-dairy-staff18-20261229-125512-60e04521
 frontier-kitchen-harvest18-20261229-125519-866debfe
+frontier-curd18-20261229-130217-7431579f
+frontier-cheese-worker18-20261229-130230-4e8f7332
 """.split()
 
 

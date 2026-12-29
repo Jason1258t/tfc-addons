@@ -273,10 +273,13 @@ frontier-barley-drill-20261229-105224-eb475c5c cd35c8a9b1300e1c17d0a91842e028ccf
     FRONTIER BARLEY DRILL RUNNING
     FRONTIER BARLEY DRILL PASS planted=6 harvested=6 drill=0 seeds=6 food=48 market=0 outside=0 duplicate=blocked ticks=1519
 
-frontier-grain18-20261229-105734-a048fda0 ed3270d08971ecb04a5a71e0ec463b6bce515cb2 addon_stand=pending
+frontier-grain18-20261229-105734-a048fda0 ed3270d08971ecb04a5a71e0ec463b6bce515cb2 addon_stand=rejected
   main 5be0e5818b2f9c7b16debd854ea255a3f783db68d00e8f9b544f0387515d7a93
   devtest 53929ba1e02337b59fc256667b38d7c18725120f6616a61a06440d1adb6dbce2
-  20261229-105743-5557 policy from new no local result
+  20261229-105743-5557 policy from new failed jars=verified 20261117-180033-6dff
+    rcon 67ba5d5312e7fd60e39c3472ab33dc343e0a287e37a9b73d4a08acfb0902947b
+    FRONTIER GRAIN18 START
+    FRONTIER GRAIN18 ASSERTFAIL ticks=119 java.lang.AssertionError: no shared TFC climate for barley and cabbage near BlockPos{x=1619, y=199, z=1604} tick=9655200 ticks=119
 
 frontier-drill-book18-20261229-105918-3624157c 7cd70bac853db0dd56e74572b9efdb46b7d033a0 addon_stand=pending
   main 71989f6d4f47efbf808ee6c922fc3340c6e847c3830d1d59b47b52dac0a2563a
@@ -413,3 +416,14 @@ frontier-kitchen-harvest18-20261229-125519-866debfe 7728b94e97aad8761734ba8c309a
   main 00158541221f64a3e3d15274465701e175bf1c99b219638c2fb9555df945e807
   devtest 97a009b00520ccb63eab688c3986db9cbb1e439ed18e52ace55cbeb1a6b11a07
   20261229-125525-326b book from new no local result
+
+frontier-curd18-20261229-130217-7431579f 24f2e71c658882afe6e780b8c2b4287026bfd748 addon_stand=pending
+  main 97ebcf82900a5c8238bfc637b9dcf9b89dfef8a5b580201bb040cbb9b0931679
+  devtest 4804246704dfc6c9d784ffacd447818e2482366de30b944067ae999876d126b3
+  20261229-130223-8a2b cloth from new no local result
+  20261229-130229-043e return from 20261229-130223-8a2b no local result
+
+frontier-cheese-worker18-20261229-130230-4e8f7332 24f2e71c658882afe6e780b8c2b4287026bfd748 addon_stand=pending
+  main 97ebcf82900a5c8238bfc637b9dcf9b89dfef8a5b580201bb040cbb9b0931679
+  devtest 4804246704dfc6c9d784ffacd447818e2482366de30b944067ae999876d126b3
+  20261229-130235-0ca1 book from new no local result
