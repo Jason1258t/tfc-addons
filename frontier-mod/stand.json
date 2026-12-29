@@ -115,12 +115,12 @@
         {"name":"receive","kind":"server","world":"send","save":true,
          "cmd":["frontier-k17-test receive","sleep 24","frontier-k17-test report"],
          "expect":["FRONTIER K17 RECEIVED"],"failOn":["ASSERTFAIL"],"timeout":1800},
-        {"name":"cook","kind":"server","world":"receive","save":true,
-         "cmd":["frontier-k17-test cook","sleep 205","frontier-k17-test report"],
-         "expect":["FRONTIER K17 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"expired","kind":"server","world":"send","save":true,
          "cmd":["frontier-k17-test expired","sleep 24","frontier-k17-test report"],
-         "expect":["FRONTIER K17 EXPIRED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER K17 EXPIRED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"cook","kind":"server","world":"receive","save":true,
+         "cmd":["frontier-k17-test cook","sleep 205","frontier-k17-test report"],
+         "expect":["FRONTIER K17 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-w18": {
