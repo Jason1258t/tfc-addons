@@ -107,9 +107,9 @@ public final class StorageNetworks {
     }
 
     /** Only a non-null id authorizes automation. Never cache this decision between operations. */
-    record Irrigation(UUID id,String reason,boolean conflict) {}
+    public record Irrigation(UUID id,String reason,boolean conflict) {}
 
-    static Irrigation irrigation(Context c,BlockPos port) {
+    public static Irrigation irrigation(Context c,BlockPos port) {
         try {
             var n=Network.resolve(c,port);
             if (n==null || !tank(n.root.block())) return new Irrigation(null,"Проверьте бак за вентилем и доступ к нему",false);
