@@ -1,6 +1,7 @@
 {
   "scenes": {
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
+    "frontier-lots-ui18": {"shots":["first","second","quote","reserved"],"timeout":1800},
     "frontier-target-ui18": {"shots":["empty","stock","review","active","stop","off"],"timeout":1800},
     "frontier-purchase-ui18": {"shots":["offer","quote","tax","next"],"timeout":1800},
     "frontier-t18-layout": {"shots":["lane","installation","layout","rotated","dry","prepared","assigned","stopped"],"timeout":1800},
@@ -269,6 +270,16 @@
         {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-surplus18-test start","sleep 180","frontier-surplus18-test report"],
          "expect":["FRONTIER SURPLUS18 PASS changed=blocked replay=blocked crops=1 seeds=1 reserve=2 price=3 sold=1 default=1000 next=500 taxReplay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-kitchen-pair18": {
+      "steps": [
+        {"name":"pair","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-kitchen-purchase18-test pair","sleep 260","frontier-kitchen-purchase18-test report"],
+         "expect":["FRONTIER PURCHASE18 PAIR SAVED lots=2 trips=1"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"resume","kind":"server","world":"pair","save":true,
+         "cmd":["frontier-kitchen-purchase18-test pair-resume","sleep 245","frontier-kitchen-purchase18-test report"],
+         "expect":["FRONTIER PURCHASE18 PAIR PASS lots=2 trips=2 carrots=2 cabbages=1 paid=9 extra=0"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-kitchen-auto18": {
