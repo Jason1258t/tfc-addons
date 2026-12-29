@@ -30,9 +30,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import static frontier.devtest.IrrigationW17.*;
 import static frontier.devtest.SupplyTest.*;
@@ -50,7 +52,8 @@ public final class SeasonF46 {
     private static Object range;
     private static Method checkBoth,rain,waterCost,temperature;
     private static IntegerProperty age;
-    private static int maxAge,prepared,stock,doses,steps;
+    private static int maxAge,prepared,stock,doses,steps,pipes,trailing,trialStart;
+    private static BlockPos source;
     private static long planted,initialPlayer,end,previousPlayer,previousCalendar,waitingFor;
     private static boolean season;
 
@@ -62,6 +65,8 @@ public final class SeasonF46 {
                 mode=action;
                 season=mode.startsWith("season_");
                 crop=mode.substring(mode.indexOf('_')+1);
+                pipes=mode.equals("day_carrot")?0:2;
+                source=TANK.south(pipes);
                 result="RUNNING";
                 c.getSource().sendSuccess(()->Component.literal(PREFIX+"START "+mode),false);
                 return 1;
@@ -159,7 +164,7 @@ public final class SeasonF46 {
         long lastDose=-1,lastGrowth;
         float peak;
         boolean dead;
-        int valid,intervals;
+        int valid,intervals,paidDoses;
 
         Bed(String lane,BlockPos soil) throws Exception {
             this.lane=lane;
@@ -194,7 +199,8 @@ public final class SeasonF46 {
         void balance(long t) throws Exception {
             var farm=level.getBlockEntity(soil);
             require(farm!=null && level.getBlockState(soil.below()).is(Blocks.GRAVEL),"lost plot "+soil);
-            var starts=farm.getPersistentData().getCompound("FrontierWater").getLongArray("Starts");
+            var current=farm.getPersistentData().getCompound("FrontierWater");
+            var starts=current.getLongArray("Starts");
             if (starts.length==0) {
                 require(lastDose<0,"lost water history "+soil);
                 return;
@@ -202,10 +208,15 @@ public final class SeasonF46 {
             require(lane.equals("valve") && starts.length<=16,"water credited to "+lane);
             long start=starts[starts.length-1];
             if (start==lastDose) return;
-            require(start<=t && (lastDose<0 || start-lastDose>=6000),"duplicate dose "+soil);
+            var saved=farm.saveWithoutMetadata(level.registryAccess()).getCompound("FrontierWater");
+            require(current.equals(saved) && starts.length==Math.min(paidDoses+1,16)
+                    && (lastDose<0 || starts[starts.length-2]==lastDose),"lost saved water history "+soil+" "+saved);
+            require(start>=planted && start<=t && (lastDose<0 || start-lastDose>=6000),"duplicate dose "+soil);
             require(FieldMoisture.paid(level,soil,start) && FieldMoisture.paid(level,soil,start+5999)
                     && !FieldMoisture.paid(level,soil,start+6000),"wrong paid window");
             lastDose=start;
+            paidDoses++;
+            if (start>=end) trailing++;
             doses++;
         }
 
@@ -277,9 +288,17 @@ public final class SeasonF46 {
         }
         level.setBlockAndUpdate(SOURCE_WATER,Blocks.WATER.defaultBlockState());
         require(cost(CHANNEL)==5,"uncontained inlet");
-        for (var p:new BlockPos[]{OUT,TANK}) level.setBlock(p.below(),Blocks.STONE.defaultBlockState(),2);
-        level.setBlockAndUpdate(TANK,block("create:fluid_tank").defaultBlockState());
+        for (int i=0;i<=pipes+1;i++) level.setBlock(OUT.south(i).below(),Blocks.STONE.defaultBlockState(),2);
+        for (int i=1;i<=pipes;i++) level.setBlockAndUpdate(OUT.south(i),
+                Frontier.IRRIGATION_PIPE.get().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_AXIS,Direction.Axis.Z));
+        level.setBlockAndUpdate(source,block("create:fluid_tank").defaultBlockState());
         level.setBlockAndUpdate(OUT,Frontier.IRRIGATION_VALVE.get().defaultBlockState());
+    }
+
+    private static IFluidHandler supply() {
+        var fluid=level.getCapability(Capabilities.FluidHandler.BLOCK,source,Direction.NORTH);
+        require(fluid!=null,"missing tank port at "+source);
+        return fluid;
     }
 
     private static void startTrial() throws Exception {
@@ -297,9 +316,9 @@ public final class SeasonF46 {
         require(plan.contains("вентиль"),plan);
         near(FARM);
         book.scan();
-        book.connect(TANK);
-        book.designate(TANK,TANK);
-        stock=tank().fill(new FluidStack(Fluids.WATER,14000),EXECUTE);
+        book.connect(source);
+        book.designate(source,source);
+        stock=supply().fill(new FluidStack(Fluids.WATER,14000),EXECUTE);
         require(stock>=1000,"short fill "+stock);
         var field=Territory.get(level).at(SOIL);
         for (int choice=0;choice<2;choice++) {
@@ -309,6 +328,7 @@ public final class SeasonF46 {
         }
         planted=now();
         initialPlayer=clock.player();
+        trialStart=ticks;
         end=planted+24000L*(season?clock.days*3:1);
         for (var bed:plots) bed.sow();
         owner.setItemInHand(InteractionHand.MAIN_HAND,item("tfc:seeds/"+crop));
@@ -316,9 +336,10 @@ public final class SeasonF46 {
         owner.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
         require(owner.gameMode.useItemOn(owner,level,ItemStack.EMPTY,InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(OUT),Direction.UP,OUT,false)).consumesAction(),"empty hand");
-        require(valve().contains("IrrigationOrder"),"missing order");
+        var order=valve().getCompound("IrrigationOrder");
+        require(order.hasUUID("Port") && order.getInt("Pipes")==pipes,"missing order or mismatched pipe "+order);
         near(FARM);
-        trace("planted="+planted+" end="+end+" range="+range+" ownerMinimum="+minimum+" initial="+stock);
+        trace("planted="+planted+" end="+end+" range="+range+" ownerMinimum="+minimum+" initial="+stock+" pipe="+pipes+" maxSpend="+(300*((end-planted)/24000)));
     }
 
     private static CompoundTag valve() {
@@ -336,23 +357,26 @@ public final class SeasonF46 {
             if (bed.lastDose>=0 && bed.lastDose+6000>t) delta=Math.min(delta,bed.lastDose+6000-t-30);
         }
         var residual=FluidStack.parseOptional(level.registryAccess(),valve().getCompound("Water"));
-        int remaining=tank().drain(20000,SIMULATE).getAmount();
+        int remaining=supply().getFluidInTank(0).getAmount();
         require(remaining+residual.getAmount()+25*doses==stock,"balance "+remaining+"+"+residual+" doses="+doses+" input="+stock);
         if (daily) trace("days="+(t-planted)/24000+" doses="+doses+" tank="+remaining+" total="+stock);
         if (t>=end) {
             double wet=peak("valve"), rainPeak=peak("rain"), aqua=peak("aqueduct");
             for (var bed:plots) trace("end="+bed.lane+" "+bed.soil.toShortString()+" peak="+bed.peak
-                    +" dead="+bed.dead+" suitable="+bed.valid+"/"+bed.intervals);
+                    +" dead="+bed.dead+" doses="+bed.paidDoses+" suitable="+bed.valid+"/"+bed.intervals);
             require(steps>=12 && wet>0 && aqua>0 && doses>=3 && p>initialPlayer+1000,"inconclusive steps="+steps
                     +" valve="+wet+" rain="+rainPeak+" aqueduct="+aqua+" doses="+doses);
-            if (!season) require(plots.stream().noneMatch(b->b.dead || b.peak<=0),"failed daily growth");
+            require(trailing<=3 && doses-trailing<=12*((end-planted)/24000),"budget exceeded "+doses);
+            if (!season) require(plots.stream().noneMatch(b->b.dead || b.peak<=0
+                    || b.lane.equals("valve") && b.paidDoses<2),"failed daily growth or renewal");
             require(Territory.get(level).at(SOIL).kind()==Territory.Kind.FIELD,"field lost");
             result="PASS "+mode+" beds=9 doses="+doses+" used="+(25*doses)+" valve="+wet+" rain="+rainPeak
-                    +" aqueduct="+aqua+" dates="+(t-planted)+" player="+(p-initialPlayer)+" steps="+steps;
+                    +" aqueduct="+aqua+" dates="+(t-planted)+" player="+(p-initialPlayer)+" steps="+steps
+                    +" pipe="+pipes+" edgeCost="+(25*trailing)+" trialTicks="+(ticks-trialStart)+" month="+clock.days;
             return;
         }
         if (remaining<300) {
-            int added=tank().fill(new FluidStack(Fluids.WATER,7000),EXECUTE);
+            int added=supply().fill(new FluidStack(Fluids.WATER,7000),EXECUTE);
             require(added>0,"tank refill");
             stock+=added;
             trace("refill="+added+" date="+t+" total="+stock);
@@ -372,7 +396,7 @@ public final class SeasonF46 {
 
     private static void step() throws Exception {
         if (ticks==1) {
-            book=new NetworkBookF16(level,TANK);
+            book=new NetworkBookF16(level,source);
             book.force();
         }
         if (ticks<90) return;
@@ -399,7 +423,7 @@ public final class SeasonF46 {
             startTrial();
             return;
         }
-        if (level.getGameTime()%20==0) observe();
+        if (ticks-trialStart>=20 && level.getGameTime()%20==0) observe();
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post e) {
