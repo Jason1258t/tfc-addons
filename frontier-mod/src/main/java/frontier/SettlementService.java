@@ -354,6 +354,9 @@ public final class SettlementService {
         SettlementPayroll.get(c.level).wallet(npc).lunches().requireDismissal();
         if (LandDevelopment.pending(c.level,npc)) throw new IllegalStateException("Землемер ещё выполняет заказ");
         if (WarehouseVisit.pending(c.level,npc)) throw new IllegalStateException("Строитель ещё принимает склад");
+        if (c.town.vacancy(r.vacancy()).role().equals("cheesemaker")
+                && (CheeseJob.get(c.level).quarantined() || CheeseJob.active(c.level,npc)!=null))
+            throw new IllegalStateException("Дождитесь приёмки партии сыроваром.");
         if (c.town.vacancy(r.vacancy()).role().equals("husbandry")
                 && (DairyJob.get(c.level).quarantined() || DairyJob.active(c.level,npc)!=null))
             throw new IllegalStateException("Дождитесь возврата ведра животноводом.");

@@ -67,13 +67,14 @@ public final class ResidentRoutines {
   else {
    var v=town.vacancy(resident.vacancy());
    var dairy=phase.activity()==Activity.WORK&&v.role().equals("husbandry")?DairyJob.active(level,resident.npc()):null;
+   var cheese=phase.activity()==Activity.WORK&&v.role().equals("cheesemaker")?CheeseJob.active(level,resident.npc()):null;
    var kitchen=(phase.activity()==Activity.WORK || phase.activity()==Activity.FOOD) && v.role().equals("cook")
            ?KitchenJob.active(level,resident.npc()):null;
    if (kitchen!=null && phase.activity()==Activity.FOOD && !kitchen.mealtime()) kitchen=null;
    Destination dest;
-   if(dairy==null && kitchen==null)dest=destination(level,core,v,places,phase,food);
+   if(dairy==null && kitchen==null && cheese==null)dest=destination(level,core,v,places,phase,food);
    else {
-    var focus=dairy!=null?dairy.target(level):kitchen.target(level);
+    var focus=dairy!=null?dairy.target(level):cheese!=null?cheese.target(level):kitchen.target(level);
     dest=focus==null?new Destination(null,null,State.PAUSED):new Destination(adjacent(level,focus),focus,State.UNREACHABLE);
    }
    if(dest.stand==null)state=dest.failure;
@@ -81,8 +82,8 @@ public final class ResidentRoutines {
     target=dest.stand.asLong();if(old!=null&&old.target()!=null&&!old.target().equals(target))EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
     var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,kitchen!=null);
     if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);
-     if(dairy!=null || kitchen!=null){
-      boolean advanced=dairy!=null?dairy.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);
+     if(dairy!=null || kitchen!=null || cheese!=null){
+      boolean advanced=dairy!=null?dairy.arrive(level,dest.focus):cheese!=null?cheese.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);
       if(advanced)retry=policy.retry(phase,null,now);
       else state=State.PAUSED;
      }
