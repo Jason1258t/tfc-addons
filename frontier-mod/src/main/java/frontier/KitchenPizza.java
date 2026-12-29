@@ -18,10 +18,17 @@ final class KitchenPizza {
 
     record Batch(ItemStack raw,ItemStack leftover,ItemStack knife,CompoundTag source,float threshold,int duration) {}
 
+    // Firmalife MixingBowlRecipe explicitly sets its result to TFC non-decaying (-3).
+    // Only the pizza base can use this exception. Never manufacture a new creation date.
+    static boolean usable(ServerLevel level,ItemStack copy) {
+        return KitchenTfc.fresh(copy) || is(copy,FOOD+"pizza_dough")
+                && CourierFood.date(copy.save(level.registryAccess()))==-3;
+    }
+
     private static ItemStack unit(ServerLevel level,ItemStack stack,String id) {
         if (!is(stack,id) || stack.getCount()!=1) throw new IllegalArgumentException(id);
         var copy=KitchenReadiness.detached(level,stack);
-        if (!KitchenTfc.fresh(copy)) throw new IllegalArgumentException("Проверьте свежесть продуктов");
+        if (CourierFood.sealed(stack) || !usable(level,copy)) throw new IllegalArgumentException("Проверьте свежесть продуктов");
         return copy;
     }
 
@@ -62,6 +69,22 @@ final class KitchenPizza {
         var tool=KitchenReadiness.detached(level,knife);
         var cut=craft(level,"shredded_cheese",List.of(tool,cheese));
         var grated=cut.result();
+        return finish(level,dough,topping,grated,cut.tool(),source);
+    }
+
+    static Batch reuse(ServerLevel level,ItemStack base,ItemStack sauce,ItemStack saved,CompoundTag source)
+            throws ReflectiveOperationException {
+        if (!level.getServer().isSameThread() || !is(saved,GRATED) || saved.getCount()>3 || CourierFood.sealed(saved)
+                || !CheeseSlice.quality(source,null,Long.MAX_VALUE))
+            throw new IllegalArgumentException("Проверьте остаток тёртой гауды");
+        var grated=KitchenReadiness.detached(level,saved);
+        if (!KitchenTfc.fresh(grated)) throw new IllegalArgumentException("Тёртая гауда испортилась");
+        return finish(level,unit(level,base,FOOD+"pizza_dough"),unit(level,sauce,FOOD+"tomato_sauce"),
+                grated,ItemStack.EMPTY,source.copy());
+    }
+
+    private static Batch finish(ServerLevel level,ItemStack dough,ItemStack topping,ItemStack grated,
+                                ItemStack tool,CompoundTag source) throws ReflectiveOperationException {
         var raw=craft(level,"raw_pizza",List.of(dough,KitchenReadiness.detached(level,grated).copyWithCount(1),topping)).result();
         var recipe=level.getRecipeManager().byKey(ResourceLocation.parse("firmalife:oven/cook_pizza")).orElseThrow();
         var selected=Class.forName(RECIPES+"OvenRecipe").getMethod("getRecipe",ItemStack.class).invoke(null,raw);
@@ -70,6 +93,6 @@ final class KitchenPizza {
         int duration=(int)DairyTfc.read(selected,"getDuration");
         if (duration<=0 || duration>=Integer.MAX_VALUE-1 || !(threshold>0) || !Float.isFinite(threshold)) throw new IllegalStateException("Проверьте нагрев");
         grated.shrink(1);
-        return new Batch(raw,grated,cut.tool(),source,threshold,duration);
+        return new Batch(raw,grated,tool,source,threshold,duration);
     }
 }

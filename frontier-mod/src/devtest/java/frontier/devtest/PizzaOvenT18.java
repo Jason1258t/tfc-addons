@@ -74,8 +74,8 @@ public final class PizzaOvenT18 {
         oak=item("tfc:wood/log/oak");
         order=KitchenOven.start(level,TOP,UUID.randomUUID(),base,sauce,slice,tool);
         require(base.isEmpty() && sauce.isEmpty() && slice.isEmpty() && tool.isEmpty()
-                && order.knife().getDamageValue()==1 && order.leftover().getCount()==3
-                && order.leftover().is(item(FOOD+"shredded_cheese").getItem()),"cargo "+order);
+                && order.knife().getDamageValue()==1 && order.remaining()==3
+                && order.leftoverImage().getString("id").equals(FOOD+"shredded_cheese"),"cargo "+order);
         var cold=order.oven().inspect(oak);
         require(cold.step()==KitchenOven.Step.INSULATE && cold.burn()==0,"uninsulated "+cold);
         try {
@@ -83,7 +83,7 @@ public final class PizzaOvenT18 {
             throw new AssertionError("wasted fuel");
         } catch (IllegalStateException expected) { require(oak.getCount()==1,"oak lost"); }
         level.setBlock(TOP.west(),Blocks.BRICKS.defaultBlockState(),3);
-        System.out.println(LOG+"order "+order.source()+" leftover="+order.leftover().save(level.registryAccess()));
+        System.out.println(LOG+"order "+order.source()+" leftover="+order.leftoverImage());
     }
 
     private void tick(ServerLevel level) throws Exception {

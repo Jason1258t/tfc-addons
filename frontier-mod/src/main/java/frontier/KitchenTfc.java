@@ -68,6 +68,7 @@ final class KitchenTfc {
     enum Fire { ADD, QUEUED, HOT }
 
     static boolean ready(BlockEntity pot,boolean local) {
+        if (KitchenPrep.busy(pot)) return false;
         var inv=(IItemHandler)DairyTfc.read(pot,"getInventory");
         if (inv.getSlots()!=9 || DairyTfc.read(pot,"getOutput")!=null || boil(pot)>0) return false;
         for (int i=4;i<9;i++) if (!inv.getStackInSlot(i).isEmpty()) return false;
@@ -231,11 +232,13 @@ final class KitchenTfc {
     }
 
     private static boolean usableFuel(BlockEntity pot,ItemStack log) {
+        var holder=pot.getLevel().getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElse(null);
+        return holder!=null && holder.value().getClass().getName().equals(TFC+"recipes.SoupPotRecipe")
+                && heats(holder.value(),log);
+    }
+
+    static boolean heats(Object recipe,ItemStack log) {
         try {
-            var level=pot.getLevel();
-            var holder=level.getRecipeManager().byKey(ResourceLocation.parse("tfc:pot/soup_3")).orElse(null);
-            if (holder==null || !holder.value().getClass().getName().equals(TFC+"recipes.SoupPotRecipe")) return false;
-            var recipe=holder.value();
             var fuel=Class.forName("net.dries007.tfc.util.data.Fuel").getMethod("get",ItemStack.class).invoke(null,log);
             return fuel!=null && (int)DairyTfc.read(fuel,"duration")>0
                     && (boolean)recipe.getClass().getMethod("isHotEnough",float.class).invoke(recipe,DairyTfc.read(fuel,"temperature"));
@@ -281,6 +284,10 @@ final class KitchenTfc {
         if (lit(pot)) return true;
         var inv = (IItemHandler) DairyTfc.read(pot,"getInventory");
         if (!is(inv.getStackInSlot(0),INPUTS.get(3)) || !usableFuel(pot,inv.getStackInSlot(0))) return false;
+        return ignite(pot);
+    }
+
+    static boolean ignite(BlockEntity pot) {
         try {
             return (boolean)pot.getClass().getMethod("light",BlockState.class).invoke(pot,pot.getBlockState())
                     && lit(pot);

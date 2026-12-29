@@ -46,7 +46,7 @@ public final class KitchenOven {
     private final float threshold;
     private final CompoundTag raw;
     private ItemStack observed;
-    private boolean closed;
+    private boolean closed,served;
     private final int duration;
     private long readyTick=Long.MIN_VALUE;
     private ItemStack finished;
@@ -58,7 +58,35 @@ public final class KitchenOven {
                 && Float.isFinite(temperature) && temperature>=threshold;
     }
 
-    public record Order(KitchenOven oven,ItemStack leftover,ItemStack knife,CompoundTag source) {}
+    public static final class Order {
+        private final KitchenOven oven;
+        private final ItemStack leftover,knife;
+        private final CompoundTag source;
+        private Order(KitchenOven oven,KitchenPizza.Batch batch) {
+            this.oven=oven;
+            leftover=batch.leftover();
+            knife=batch.knife();
+            source=batch.source();
+        }
+        public KitchenOven oven() { return oven; }
+        public ItemStack knife() { return knife; }
+        public CompoundTag source() { return source.copy(); }
+        public int remaining() { return leftover.getCount(); }
+        public CompoundTag leftoverImage() {
+            return leftover.isEmpty()?new CompoundTag():oven.image(leftover);
+        }
+        /** Consume the previous reserve once. The existing knife stays with its original holder. */
+        public Order next(UUID id,ItemStack base,ItemStack sauce) throws ReflectiveOperationException {
+            check(oven.served && !oven.order.equals(id) && !leftover.isEmpty());
+            var batch=KitchenPizza.reuse(oven.level,base,sauce,leftover,source);
+            var next=new KitchenOven(oven.level,oven.pos,id,batch);
+            next.load(batch.raw());
+            base.shrink(1);
+            sauce.shrink(1);
+            leftover.setCount(0);
+            return new Order(next,batch);
+        }
+    }
 
     /** Exact units in the cook's private cargo. No live chest or exposed menu slots. */
     public static Order start(ServerLevel level,BlockPos pos,UUID order,ItemStack base,ItemStack sauce,
@@ -70,13 +98,13 @@ public final class KitchenOven {
         sauce.shrink(1);
         portion.shrink(1);
         knife.shrink(1);
-        return new Order(oven,batch.leftover(),batch.knife(),batch.source());
+        return new Order(oven,batch);
     }
 
     private KitchenOven(ServerLevel level,BlockPos pos,UUID order,KitchenPizza.Batch batch) {
         this.level=level;
         this.pos=pos.immutable();
-        this.order=order;
+        this.order=java.util.Objects.requireNonNull(order);
         threshold=batch.threshold();
         duration=batch.duration();
         raw=image(batch.raw());
@@ -235,6 +263,7 @@ public final class KitchenOven {
             for (int i=0;i<4;i++) check(tray.getStackInSlot(i).isEmpty());
             top.getPersistentData().remove(MARK);
             top.setChanged();
+            served=true;
             return goods.getFirst();
         } catch (RuntimeException | LinkageError e) { throw new Dispute(goods,e); }
     }

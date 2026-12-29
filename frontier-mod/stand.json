@@ -499,6 +499,14 @@
          "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
       ]
     },
+    "frontier-prep18": {
+      "steps": [
+        {"name":"prep","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-prep18-test start","sleep 235","frontier-prep18-test report"],
+         "expect":["FRONTIER PREP18 PASS dough=4 sauce=3 water=100 oil=100 spoon=blocked occupied=blocked replay=blocked logs=[12]"],
+         "failOn":["ASSERTFAIL","FRONTIER PREP18 FAIL"],"timeout":1800}
+      ]
+    },
     "frontier-pizza18": {
       "steps": [
         {"name":"bake","kind":"server","levelType":"minecraft:flat","save":true,
