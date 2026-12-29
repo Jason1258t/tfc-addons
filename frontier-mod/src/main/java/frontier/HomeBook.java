@@ -290,6 +290,11 @@ public final class HomeBook {
         out.putInt("Choices",choices.size());
         out.putInt("Selected",index);
         out.putUUID("Candidate",person.npc());
+        try { HomeResidence.review(c,id,person.npc()); }
+        catch (IllegalStateException|IllegalArgumentException blocked) {
+            out.putString("Status",describe(c,person.npc())+" · "+blocked.getMessage());
+            return null;
+        }
         out.putString("Status",describe(c,person.npc())+" · освободит койку "+BlockPos.of(job.bed()).toShortString());
         return new Offer(town,q,token,expires,MOVE,null,plan,id,null,person,job);
     }
