@@ -345,7 +345,7 @@ public final class HomeBookScene {
             if (!EasyNpcBridge.availability().available()) throw new AssertionError("Easy NPC "+EasyNpcBridge.availability());
             StandCalendar.set(c.level(),2000);
             var core=(frontier.FactoriaCoreBlockEntity)c.level().getBlockEntity(book);
-            var setup=frontier.HomeMoveLayout.at(book,core.postLayout());
+            var setup=HomeMoveLayout.at(book,core.postLayout());
             till=setup.till();
             oldBed=setup.pillow();
             work=setup.first();
