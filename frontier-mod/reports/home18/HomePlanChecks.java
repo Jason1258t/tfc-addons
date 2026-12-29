@@ -1,5 +1,11 @@
 package frontier;
 
+import com.google.gson.Gson;
+import frontier.materials.BlockPalette;
+import frontier.materials.Materials;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -9,8 +15,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.IronBarsBlock;
 
-/** No game bootstrap. Tests geometry, item accounting and the territory file, not live block placement. */
+/** Offline. Vanilla block states and matrix resources, no running world or TFC block placements. */
 public final class HomePlanChecks {
     private static final UUID town=new UUID(18,1),owner=new UUID(18,2),guest=new UUID(18,3);
     private static final BlockPos corner=new BlockPos(10,80,10);
@@ -34,21 +43,37 @@ public final class HomePlanChecks {
         check(cells.size()==189,"reserved volume");
         String w=plan.wood();
         check(plan.bill().equals(Map.of("tfc:wood/planks/"+w,69,"tfc:wood/planks/"+w+"_stairs",23,
-            "tfc:wood/log/"+w,8,"tfc:wood/door/"+w,1,"minecraft:white_bed",1,"minecraft:glass",4)),"bill");
+            "tfc:wood/log/"+w,8,"tfc:wood/door/"+w,1,"minecraft:white_bed",1,plan.panes()?"minecraft:glass_pane":"minecraft:glass",4)),"bill");
         var installed=new HashSet<BlockPos>();
         var pieces=plan.drawing();
         check(pieces.size()==106 && pieces.getLast().pos().equals(plan.door()),"order size");
+        var windows=new ArrayList<Integer>();
         for (var piece:pieces) {
             var p=piece.pos();
             var support=p.relative(piece.face().getOpposite());
             check(installed.contains(support) || support.getY()==corner.getY()-1 && cells.contains(support),"missing support "+piece);
             check(cells.contains(p) && installed.add(p),"placement");
+            if (piece.item().startsWith("minecraft:glass")) {
+                windows.add(pieces.indexOf(piece));
+                if (plan.panes()) {
+                    var state=BlockPalette.state(new Materials.State(piece.item(),piece.properties(),null));
+                    check(!state.getValue(IronBarsBlock.WATERLOGGED),"dry window");
+                    for (var side:Direction.Plane.HORIZONTAL) {
+                        var neighbour=p.relative(side);
+                        boolean expected=side.getAxis()==plan.front().getAxis();
+                        check(installed.contains(neighbour)==expected,"both jambs before each pane");
+                        check(piece.properties().get(side.getSerializedName()).equals(Boolean.toString(expected)),"pane rotation");
+                        check(cells.contains(neighbour) || !expected,"no external jamb");
+                    }
+                }
+            }
             if (piece.item().equals("minecraft:white_bed")) {
                 check(piece.properties().get("facing").equals(plan.front().getOpposite().getSerializedName())
                         && p.relative(plan.front().getOpposite()).equals(plan.head()) && installed.contains(plan.head().below())
                         && installed.add(plan.head()),"head");
             }
         }
+        check(windows.equals(plan.panes()?List.of(61,62,63,64):List.of(55,56,59,60)),"saved window step indexes");
         check(installed.add(plan.door().above()) && installed.size()==108,"paired pieces");
         check(plan.approach().relative(plan.front().getOpposite(),4).above().equals(plan.door())
                 && plan.entry().equals(plan.door().relative(plan.front())),"road orientation");
@@ -82,6 +107,12 @@ public final class HomePlanChecks {
     }
 
     private static void plot(HomePlan plan) {
+        var tag=new CompoundTag();
+        tag.putString("Drawing",plan.panes()?"frontier:home/cottage_panes_v1":"frontier:home/cottage_v1");
+        tag.putLong("Corner",corner.asLong());
+        tag.putString("Front",plan.front().name());
+        tag.putString("Wood",plan.wood());
+        check(tag.equals(plan.save()),"drawing save contract");
         var conflict=founded();
         denied(()->conflict.reserveHome(guest,guest,plan));
         conflict.field(town,owner,guest,List.of(plan.approach().below()),null,true);
@@ -105,12 +136,17 @@ public final class HomePlanChecks {
             var invalid=new HomeBuild.Order(town,owner,job.core,job.chest,job.call,new HomeSupply(List.of(over)),106);
             denied(()->land.homeOrder(id,invalid));
         }
+        if (plan.panes()) {
+            var blocks=new HomeSupply.Trip(new UUID(18,5),new UUID(18,6),corner.west(8),new UUID(18,7),3,"minecraft:glass",4,4);
+            denied(()->land.homeOrder(id,new HomeBuild.Order(town,owner,job.core,job.chest,job.call,new HomeSupply(List.of(blocks)),106)));
+        }
         land.homeOrder(id,job);
         denied(()->land.homeOrder(id,job));
         denied(()->land.cancelHome(id,owner));
-        job.done=51;
+        job.done=plan.panes()?62:56; // Reload immediately after the first window.
         var active=reload(land);
-        check(active.homeOrder(id).done()==51 && active.home(id).equals(plan),"partial progress");
+        check(active.homeOrder(id).done()==job.done && active.home(id).equals(plan)
+                && active.home(id).drawing().equals(plan.drawing()),"partial progress");
         denied(()->active.acceptHome(id,owner));
         active.homeOrder(id).done=106;
         denied(()->active.acceptHome(id,guest));
@@ -128,15 +164,46 @@ public final class HomePlanChecks {
         }
     }
 
-    public static void main(String[] args) {
+    private static void materials() throws Exception {
+        try (var in=new InputStreamReader(HomePlanChecks.class.getResourceAsStream(
+                "/data/frontier/materials/matrix.json"),StandardCharsets.UTF_8)) {
+            var groups=new Gson().fromJson(in,Materials.Group[].class);
+            var matrix=new Materials(List.of(groups),(tag,id)->true);
+            for (var shape:List.of("glass","glass_pane")) {
+                var group=matrix.group("minecraft:"+shape);
+                check(group.shape().equals(shape) && group.roles().contains("window")
+                        && group.tag().equals("frontier:building/"+shape),"matrix group");
+            }
+        }
+        var pane=(IronBarsBlock)Blocks.GLASS_PANE;
+        for (var block:List.of(Blocks.AIR,Blocks.OAK_LOG,Blocks.BIRCH_PLANKS,Blocks.GLASS_PANE,Blocks.IRON_BARS)) {
+            var state=block.defaultBlockState();
+            boolean sturdy=state.isFaceSturdy(EmptyBlockGetter.INSTANCE,corner,Direction.NORTH);
+            check(pane.attachsTo(state,sturdy)==(block!=Blocks.AIR),"vanilla pane connections");
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
+        net.minecraft.server.Bootstrap.bootStrap();
+        materials();
         denied(()->new HomePlan(corner,Direction.UP,"oak"));
         denied(()->new HomePlan(corner,Direction.NORTH,"../oak"));
         for (var d:Direction.Plane.HORIZONTAL) {
-            shape(new HomePlan(corner,d,"oak"));
-            var plan=new HomePlan(corner,d,"birch");
-            shape(plan);
-            plot(plan);
+            for (var wood:List.of("oak","birch")) {
+                var legacy=new HomePlan(corner,d,wood);
+                var panels=new HomePlan(corner,d,wood,true);
+                check(legacy.equals(new HomePlan(corner,d,wood,false)) && !legacy.equals(panels),"legacy constructor");
+                check(legacy.layout().equals(panels.layout()),"same land volume");
+                shape(legacy);
+                shape(panels);
+                if (wood.equals("birch")) {
+                    plot(legacy);
+                    plot(panels);
+                }
+            }
         }
-        System.out.println("FRONTIER HOME18 PLAN PASS checks="+assertions+" directions=4 woods=2 steps=106");
+        System.out.println("FRONTIER HOME18 PLAN PASS checks="+assertions+" directions=4 woods=2 glazing=2 steps=106");
     }
 }
