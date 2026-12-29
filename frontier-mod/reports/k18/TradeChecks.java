@@ -229,9 +229,34 @@ public final class TradeChecks {
         System.out.println("PASS model decay fresh -> -4, conflicting clock held, cancel and recall, prior receipts unchanged");
     }
 
+    static void taxChange() {
+        var policy=new CompoundTag();
+        var book=new FarmBook(seller,Restaurant::denomination);
+        var farm=chest(work);
+        farm.setItem(0,new ItemStack(carrot,6));
+        var treasury=new FarmInventory(27,Restaurant::denomination);
+        var kitchen=new net.minecraft.world.SimpleContainer(36);
+        kitchen.setItem(0,new ItemStack(coin,18));
+        var buyer=FarmInventory.copy(kitchen,36,Restaurant::denomination);
+        var terms=FreeFarmCounter.TERMS;
+        var old=FarmTax.read(policy,0);
+        book.advance(new Request(lot,seller,STOCK,null,0,0,-1),null,0,old.current(),terms,
+                FarmInventory.copy(farm,27,Restaurant::denomination));
+        old.schedule(policy,500);
+        book.advance(new Request(id(40),seller,BUY,lot,4,3,-1),id(41),0,FarmTax.read(policy,0).current(),terms,buyer);
+        test(book.view().revenue()==12 && book.tax().spur()==1 && book.tax().carry()==2000);
+        var next=FarmTax.read(policy.copy(),1);
+        var receipt=book.advance(new Request(book.closeId(),seller,CLOSE,null,0,0,-1),null,1,next.current(),terms,treasury);
+        test(receipt.taxDue()==1 && treasury.balance(0)==1 && book.view().balance()==11 && book.view().rateBps()==500);
+        book.advance(new Request(id(42),seller,BUY,lot,2,3,-1),id(41),1,next.current(),terms,buyer);
+        test(book.tax().spur()==0 && book.tax().carry()==5000 && book.view().balance()==17);
+        test(buyer.balance(0)==0 && buyer.get(0).getCount()+buyer.get(1).getCount()==6);
+        System.out.println("PASS F2 tax 10% -> 5%, sales 12+6, till 0, farm 17, treasury 1, carry 5000");
+    }
+
     public static void main(String[] args) throws Exception {
         bootstrap();
         var dir=Path.of(args[1]);
-        if ("seed".equals(args[0])) seed(dir); else resume(dir);
+        if ("seed".equals(args[0])) {taxChange();seed(dir);} else resume(dir);
     }
 }

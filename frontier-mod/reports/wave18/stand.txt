@@ -129,18 +129,33 @@ frontier-w18-20261229-100554-e73af937 952e944de4d9bf404dda429b7d283c931e05edc9 a
     FRONTIER W18 resume
     FRONTIER W18 PASS resume replay=blocked water=975-950 stop=blocked ticks=270
 
-frontier-w18-pipe-20261229-101141-9bf5b9e4 a4ee24e6ce26d6c6000d4178abccac8de2ced82a addon_stand=pending
+frontier-w18-pipe-20261229-101141-9bf5b9e4 a4ee24e6ce26d6c6000d4178abccac8de2ced82a addon_stand=accepted
   main 527ff35fc5395f2079ec07e25eeb71185fc1fc80d81f697c1d24457e540f4a52
   devtest abb2341ad402f13ab3014e55b114a45beb3f27f27bf5f8328146452dcede2378
-  20261229-101149-7a6b pipe from new no local result
+  20261229-101149-7a6b pipe from new passed jars=verified 20261117-180033-6dff
+    rcon b14e9ca3b6a9d3cd92068e539dd1b922b47b5953a7730dbdccca2a7d7fa9307b
+    FRONTIER W18 pipe
+    FRONTIER W18 PASS pipe recipes=2 placed=2 rotated=blocked gap=blocked beds=2 path=free control=dry water=1000-950 ticks=309
 
-frontier-k18-fire-20261229-101250-03e0d22c 9f2eae209146c82af9aee731eeafe6f22ec9c2f6 addon_stand=pending
+frontier-k18-fire-20261229-101250-03e0d22c 9f2eae209146c82af9aee731eeafe6f22ec9c2f6 addon_stand=accepted
   main 527ff35fc5395f2079ec07e25eeb71185fc1fc80d81f697c1d24457e540f4a52
   devtest 822a9a46741b198c9de14147a5cfb2fc55236a0f9195b855ab4bb8990bc5d24f
-  20261229-101258-5888 cold from new no local result
-  20261229-101322-54f7 relit from 20261229-101258-5888 no local result
-  20261229-101351-f6b4 guard from 20261229-101322-54f7 no local result
-  20261229-101358-84c9 finish from 20261229-101322-54f7 no local result
+  20261229-101258-5888 cold from new passed jars=verified 20261117-180033-6dff
+    rcon 84388c22b21f9328fd574c5dab5ca8f3d30d5bf4c2c6578d2cc360b6a8610d0e
+    FRONTIER K15 cold
+    FRONTIER K15 COLD mode=cold tick=278 bothLit=false orders=2 wallet=6 paid=0
+  20261229-101322-54f7 relit from 20261229-101258-5888 passed jars=verified 20261117-180033-6dff
+    rcon 1d62d310f3070bf48665049aa9be911e1df7de6e4d8da467e2c70381eed8b6a1
+    FRONTIER K15 cold-resume
+    FRONTIER K15 RELIT mode=cold-resume tick=1135 firstAutomatic=1 advanced=true cooled=true B=waiting wallet=6 paid=0
+  20261229-101351-f6b4 guard from 20261229-101322-54f7 passed jars=verified 20261117-180033-6dff
+    rcon 3053520600ea121eae64b052715e02c5a0d170e1ab7fad565206e9ec5fa8b1e1
+    FRONTIER K15 cold-limit
+    FRONTIER K15 REFUSED mode=cold-limit tick=620 secondAutomatic=1 progress=false remaining=2 carrots=2 cabbage=1 B=waiting wallet=6 paid=0
+  20261229-101358-84c9 finish from 20261229-101322-54f7 passed jars=verified 20261117-180033-6dff
+    rcon 0e2ec20ad1c1f3d8eae4193e550b74eec77a605dc93615df374e4eb7e91e497c
+    FRONTIER K15 cold-finish
+    FRONTIER K15 RECOVERED mode=cold-finish tick=2145 secondAutomatic=1 remaining=2 carrots=2 cabbage=1 B=waiting wallet=0 till=6 bowl=1 pot=FRESH eating=32
 
 frontier-w18-sow-20261229-101410-bca70722 914a46b746001fd184b79bcf34a229218d2b3f52 addon_stand=pending
   main 60e70395e64b553becfc008bb70c0fd3f00d10715401246fc933699b7dc3b3ce
@@ -233,3 +248,25 @@ frontier-t18-layout-20261229-111420-a13c7aa2 2fd0ce304b49d60b528d04e8e51a83f1502
   main 45ff7267cea194aeab9108cec04249e38774217222f4b93cd095ca0d7fbde0c9
   devtest 7c9062278b4019475e65ca36fb37bdc62f027087f943c814dc5836c47cd43670
   20261229-111429-14ad client from new no local result
+
+frontier-surplus18-20261229-112659-35790661 6e37e41b84a12766353765ccf90f2d2c6a024abc addon_stand=pending
+  main 966e7ff586b6c67cbb4e506d1aa455e371f6f01dc51436e3d7558bcb42b2f16a
+  devtest 29b82bb100db3c2ea469917570a94ffd7ac763fec945c5ce5557a16ebad13d51
+  20261229-112711-9137 book from new no local result
+
+frontier-kitchen-purchase18-20261229-112711-99c66b7b 6e37e41b84a12766353765ccf90f2d2c6a024abc addon_stand=pending
+  main 966e7ff586b6c67cbb4e506d1aa455e371f6f01dc51436e3d7558bcb42b2f16a
+  devtest 29b82bb100db3c2ea469917570a94ffd7ac763fec945c5ce5557a16ebad13d51
+  20261229-112717-b8e9 book from new no local result
+
+frontier-kitchen-purchase-resume18-20261229-112843-e8cb563f 95859801911ba932c2c1b6fc158ae8a892802fdf addon_stand=pending
+  main 966e7ff586b6c67cbb4e506d1aa455e371f6f01dc51436e3d7558bcb42b2f16a
+  devtest ca77f46ed8048450c57314d2c8c281b71dd321832ef1256f0a215edc64edc45f
+  20261229-112849-6794 fund from new no local result
+  20261229-112855-9019 resume from 20261229-112849-6794 no local result
+  20261229-112900-4ecf expire from 20261229-112849-6794 no local result
+
+frontier-purchase-ui18-20261229-113053-053a3de3 68b76685a28ae814551e8f9d36266de9e9a892d5 addon_stand=pending
+  main 966e7ff586b6c67cbb4e506d1aa455e371f6f01dc51436e3d7558bcb42b2f16a
+  devtest 775c8d4f2e4a68c3bae3a088f3b05e6d44a5cf0b5eec5771616de614749ee59f
+  20261229-113058-f97d client from new no local result

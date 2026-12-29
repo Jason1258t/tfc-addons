@@ -39,11 +39,11 @@ public final class KitchenPurchaseT18 {
     private static Vec3 lastPos;
     private static double distance;
     private static int steps;
-    private static boolean stocked,withCoins,cancelling,refunded,bought,full;
+    private static boolean stocked,withCoins,cancelling,refunded,bought,full,expired;
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-kitchen-purchase18-test").requires(src->src.hasPermission(4));
-        for (String action:new String[]{"start","fund","resume"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"start","fund","resume","expire"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=action;
             result="RUNNING";
@@ -58,6 +58,8 @@ public final class KitchenPurchaseT18 {
 
     private static void setup() throws Exception {
         var calendar=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        calendar.getClass().getMethod("setCalendarTickRate",float.class).invoke(calendar,1f);
+        calendar.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(calendar,true);
         calendar.getClass().getMethod("skipForwardBy",long.class).invoke(calendar,24000L);
         start();
         var c=context();
@@ -210,11 +212,91 @@ public final class KitchenPurchaseT18 {
         status("Идёт к фермеру",true);
     }
 
+    private static Object component(ItemStack stack) throws Exception {
+        require(stack.is(item(FOOD).getItem()),"wrong product "+stack);
+        return Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
+                .getMethod("get",ItemStack.class).invoke(null,stack);
+    }
+
+    private static void rotten(ItemStack stack) throws Exception {
+        var food=component(stack);
+        var type=Class.forName("net.dries007.tfc.common.component.food.IFood");
+        require((boolean)type.getMethod("isRotten").invoke(food)
+                && (long)type.getMethod("getCreationDate").invoke(food)==-4L,"not rotten "+stack);
+    }
+
+    private static void expire(CompoundTag receipt) throws Exception {
+        require(!receipt.getBoolean("Bought") && food()==0,"unexpected sale "+receipt);
+        if (!expired) {
+            require(receipt.getBoolean("Funded") && receipt.getBoolean("Reserved"),"lost reservation");
+            if (lastPos.distanceToSqr(Vec3.atCenterOf(STORE))<49) return;
+            check(2,0,0,6);
+            var stack=FarmMarket.view(level,farmer).stock();
+            require(FreightL4Test.creation(stack.copyWithCount(1))==date,"date changed before expiry");
+            var product=component(stack);
+            long end=(long)Class.forName("net.dries007.tfc.common.component.food.IFood")
+                    .getMethod("getRottenDate").invoke(product);
+            var calendar=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+            var type=calendar.getClass();
+            long now=(long)type.getMethod("getTicks").invoke(calendar);
+            require(end>now && end-now<100000000L,"bad expiry "+end+" at "+now);
+            // ServerCalendar.skipForwardBy adds delta/rate player ticks. Advance food time
+            // while moving the payroll clock by only one tick of the same working day.
+            long day=level.getDayTime();
+            type.getMethod("setCalendarTickRate",float.class).invoke(calendar,1f/(end-now+256L));
+            try { type.getMethod("skipForwardBy",long.class).invoke(calendar,1L); }
+            finally { type.getMethod("setCalendarTickRate",float.class).invoke(calendar,0f); }
+            long after=(long)type.getMethod("getTicks").invoke(calendar);
+            require(after>end && level.getDayTime()==day+1 && day/24000==(day+1)/24000,"wrong clock "+after);
+            var current=FarmMarket.view(level,farmer);
+            rotten(current.stock());
+            check(2,0,0,6);
+            System.out.println(LOG+"expired in transit order="+order+" oldDate="+date+" deadline="+end
+                    +" now="+after+" reserved="+current.reserved()+" keeper="+lastPos);
+            expired=true;
+            return;
+        }
+        if (!cancelling) {
+            if (!receipt.getBoolean("Cancelled")) return;
+            require(receipt.getBoolean("Funded") && !receipt.getBoolean("Reserved") && till()==6,
+                    "automatic release lost coins "+receipt);
+            status("Возвращает деньги",false);
+            cancelling=true;
+            reset();
+        }
+        if (!refunded && receipt.getBoolean("Delivered")) {
+            arrived(STORE,4);
+            require(!receipt.getBoolean("Funded") && receipt.getBoolean("Cancelled") && till()==12,
+                    "cash not returned "+receipt);
+            refunded=true;
+        }
+        if (!refunded || ticks%20!=0) return;
+        var market=FarmMarket.view(level,farmer);
+        require(market.reserved()==0 && market.revenue()==0 && market.balance()==0,"paid expired "+market);
+        if (market.lot()!=null) return; // Normal FreeFarmCounter.tick must perform RECALL itself.
+        var farm=chest(FARM);
+        require(market.stock().isEmpty() && market.free()==0 && farm.getItem(0).isEmpty()
+                && farm.getItem(1).isEmpty() && farm.countItem(item(FOOD).getItem())==4,"missing recall "+market);
+        for (int i=2;i<farm.getContainerSize();i++) if (!farm.getItem(i).isEmpty()) rotten(farm.getItem(i));
+        page(FARM_CANCEL,order,0,0,false);
+        page(FARM_BUY,farmer,signature,2,false);
+        var card=list();
+        var payroll=SettlementPayroll.get(level);
+        require(!card.hasUUID("Order") && card.getList("Offers",Tag.TAG_COMPOUND).isEmpty()
+                && card.getString("Status").startsWith("Отменено") && !CourierJob.pending(level,worker)
+                && till()==12 && food()==0 && chest(WORK).isEmpty() && SettlementService.balance(context())==64
+                && payroll.account(worker).paidTotal()==64 && payroll.account(cook).paidTotal()==64
+                && owner.getInventory().countItem(item(SPUR).getItem())==0
+                && owner.getInventory().countItem(item(FOOD).getItem())==0,"wrong expired outcome "+card);
+        result="EXPIRE PASS reserved=0 paid=0 refund=6 recalled=4 replay=blocked order="+order+" date="+date;
+    }
+
     private static void observe() throws Exception {
         walk();
         var receipt=stamp();
         require(order.equals(receipt.getUUID("Order")) && worker.equals(receipt.getUUID("Worker"))
                 && !receipt.getBoolean("Changing"),"torn purchase "+receipt);
+        if (mode.equals("expire")) {expire(receipt);return;}
         if (!withCoins) {
             if (!receipt.getBoolean("Funded")) return;
             arrived(STORE,refunded?0:5);
@@ -296,7 +378,7 @@ public final class KitchenPurchaseT18 {
             }
             if (ticks<90) return;
             if (ticks==90) {
-                if (mode.equals("resume")) resume(); else setup();
+                if (mode.equals("resume") || mode.equals("expire")) resume(); else setup();
             }
             if (ticks<130 && order==null) return;
             require(ticks<800 || context().town().independent(farmer)!=null,"farmer settlement timed out");

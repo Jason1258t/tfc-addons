@@ -145,10 +145,10 @@ tr,figure,.widget{break-inside:avoid}h1,h2,h3{break-after:avoid}
 #shift p{margin:8px 0}.controls{margin-top:16px;display:flex;flex-wrap:wrap;row-gap:8px}
 @media(max-width:640px){.amounts{grid-template-columns:1fr 1fr}.amounts div:last-child{grid-column:span 2}.amounts div{padding:8px}}
 #farm .controls{gap:7px;margin:10px 0 16px}
-#farm label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;margin-top:8px}
-#farm input{accent-color:var(--teal);flex:1;min-width:80px}
-#farm output{font-weight:bold;min-width:20px;text-align:right}
-#farm p{margin:6px 0}
+:is(#farm,#soup) label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;margin-top:8px}
+:is(#farm,#soup) input{accent-color:var(--teal);flex:1;min-width:80px}
+:is(#farm,#soup) output{font-weight:bold;min-width:20px;text-align:right}
+:is(#farm,#soup) p{margin:6px 0}
 .moisture-controls{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:12px 0;font-size:14px}
 .moisture-controls label{min-width:0}
 .moisture-controls input{width:100%;display:block;accent-color:var(--teal);margin:4px 0}
