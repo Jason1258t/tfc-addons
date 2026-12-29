@@ -90,8 +90,7 @@ record IrrigationSite(int code,BlockPos anchor,BlockPos tank,UUID grant,int miss
                 "Участок занят или защищён · "+p.toShortString());
         LandReview.protect(l,protectedArea,null);
         for (var p:plan.beds()) {
-            var soil=l.getBlockState(p);
-            require((FieldGround.dirt(soil) || FieldGround.kind(soil,"grass") || FieldGround.kind(soil,"farmland"))
+            require(plan.ready(l,FieldLayout.Part.BED,p)
                     && l.isEmptyBlock(p.above()) && l.isEmptyBlock(p.above(2)) && FieldGround.solid(l,p.below()),
                     "Нужна свободная земля TFC · "+p.toShortString());
         }
