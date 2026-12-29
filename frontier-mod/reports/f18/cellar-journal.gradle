@@ -11,6 +11,8 @@ allprojects {
             destinationDirectory = target
         }
         tasks.register('cellarJournalChecks', JavaExec) {
+            group = 'verification'
+            description = 'Check cellar and portion journals, spoiled goods and all 12,500 dispatch decisions.'
             dependsOn tasks.named('compileCellarJournalChecks')
             maxHeapSize = '384m'
             jvmArgs '-XX:ActiveProcessorCount=2'
