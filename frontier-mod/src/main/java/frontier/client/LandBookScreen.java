@@ -67,8 +67,18 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
     void resumeDevice(boolean requested) {
         // A network acknowledgement contains no map. Preserve the current draft and require
         // another inspection before offering a second change.
-        if (requested) seen=menu.landPage();
+        if (requested) {
+            seen=menu.landPage();
+            selection=selection.copy();
+            selection.remove("Device");
+        }
         returningFromDevice=true;
+        minecraft.setScreen(this);
+    }
+    void reinspectDevice(BlockPos pos) {
+        // INSPECT may have moved A to a surveyed corner. Reopen this exact section.
+        a=pos;
+        resumeInspection();
         minecraft.setScreen(this);
     }
     private boolean hasDevice() {
@@ -191,14 +201,19 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         }
         // An ESC during a forecast may leave its reply ahead of the map reinspection.
         if (result!=null && FIELD_FORECAST.name().equals(result.getString("Action"))) {seen=result;return;}
-        seen=result;waiting=false;
+        seen=result;
         if (result!=null && (CONNECT_NETWORK.name().equals(result.getString("Action"))
-                || DISCONNECT_NETWORK.name().equals(result.getString("Action")))) {
+                || DISCONNECT_NETWORK.name().equals(result.getString("Action"))
+                || SET_IRRIGATION.name().equals(result.getString("Action"))
+                || CLEAR_IRRIGATION.name().equals(result.getString("Action")))) {
+            // A late device reply must not fulfill a new map request.
+            if (waiting) return;
             failed=result.contains("Error");
             message=result.getString(failed?"Error":"Message");
             buttons();
             return;
         }
+        waiting=false;
         if (gallery) {gallery=false;resetSelection();}
         if (result==null) return;
         failed=result.contains("Error");
