@@ -374,6 +374,13 @@
          "expect":["FRONTIER CURD18 PASS collected=2[+]4 whey=2000[+]4000 date=true restored=true spoiled=held"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-cheese-worker18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese-worker18-test start","sleep 180","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS worker=1 stale=blocked replay=blocked milk=4000 rennet=2 cloth=4 whey=4000 curds=4 dated=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
