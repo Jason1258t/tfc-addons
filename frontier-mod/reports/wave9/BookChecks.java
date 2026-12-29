@@ -87,6 +87,105 @@ public final class BookChecks {
         }
         return seen;
     }
+    private static void stopHarvest() {
+        var soil=new BlockPos(57,62,1);
+        var order=new UUID(18,9);
+        var care=new UUID(18,10);
+        var field=new Territory.Parcel(new UUID(18,1),new UUID(18,2),new UUID(18,3),new UUID(18,4),
+                Territory.Kind.FIELD,Territory.columns(java.util.List.of(soil,soil.east())),1,Territory.State.ACTIVE,null,null,null);
+        var inspect=new CompoundTag();
+        inspect.putString("Action","INSPECT");
+        inspect.putBoolean("Success",true);
+        inspect.putBoolean("Field",true);
+        inspect.putUUID("Parcel",field.id());
+        inspect.putLong("Version",field.version());
+        var card=new CompoundTag();
+        inspect.put("FieldCare",card);
+        card.putBoolean("Dry",true);
+        card.putUUID("CareOrder",care);
+        card.putUUID("HarvestOrder",order);
+        card.putLong("HarvestSoil",soil.asLong());
+        card.putLong("HarvestDue",77000L);
+        card.putInt("Harvests",3);
+        card.putString("Finish","");
+        card.putBoolean("CanStop",true);
+        card.putLong("HarvestSignature",-99L);
+        var action=LandBook.Action.HARVEST_STOP;
+        var q=new LandBook.Request(19,action,BlockPos.ZERO,soil,soil,order,-99L,0);
+        var offer=new FieldBook.HarvestOffer(field,care,order,soil,-99L,2410);
+        for (var point:java.util.List.of(soil,soil.above(),soil.below(),soil.east(),soil.above(2))) {
+            card.putLong("Pos",point.asLong());
+            check(q.equals(LandBook.stopHarvest(19,BlockPos.ZERO,inspect))==(soil.distManhattan(point)<=1 && point.getX()==soil.getX()),
+                    "harvest inspection "+point);
+        }
+        card.putLong("Pos",soil.asLong());
+        for (var key:java.util.List.of("Pos","CareOrder","HarvestOrder","HarvestSoil","HarvestDue","Finish","CanStop","HarvestSignature")) {
+            var broken=inspect.copy();
+            broken.getCompound("FieldCare").remove(key);
+            check(LandBook.stopHarvest(19,BlockPos.ZERO,broken)==null,"missing "+key);
+        }
+        for (var first:java.util.List.of(soil,soil.east()))
+            for (var last:java.util.List.of(soil,soil.east()))
+                for (var id:java.util.List.of(order,care))
+                    for (int choice=0;choice<=1;choice++)
+                        for (long nonce:new long[]{-99,0,1}) {
+                            var request=new LandBook.Request(19,action,BlockPos.ZERO,first,last,id,nonce,choice);
+                            check(offer.matches(request,2409,field,card)==q.equals(request),"harvest tampering "+request);
+                        }
+        card.putLong("HarvestDue",89000L);
+        check(offer.matches(q,2409,field,card),"revised forecast must not void a harvest stop");
+        check(!offer.matches(q,2410,field,card) && !offer.matches(q,0,field.change(field.state(),null,null,null),card),
+                "expired or changed land");
+        for (String key:java.util.List.of("HarvestOrder","CareOrder","HarvestDue","HarvestSoil","CanStop")) {
+            var changed=card.copy();
+            if (changed.hasUUID(key)) changed.putUUID(key,field.id());
+            else changed.putLong(key,0);
+            check(!offer.matches(q,2409,field,changed),"different job "+key);
+        }
+        var receipt=new CompoundTag();
+        receipt.putString("Action",action.name());
+        receipt.putBoolean("Success",true);
+        receipt.putUUID("Order",order);
+        receipt.putLong("Pos",soil.asLong());
+        check(LandBook.harvestStopped(q,receipt),"valid harvest receipt");
+        receipt.putUUID("Order",care);
+        check(!LandBook.harvestStopped(q,receipt),"receipt from another job");
+        receipt.putUUID("Order",order);
+        receipt.putLong("Pos",soil.east().asLong());
+        check(!LandBook.harvestStopped(q,receipt),"receipt from another bed");
+        var plot=new FieldAccess.Plot(order,field.town(),field.owner(),field.operator(),BlockPos.ZERO,soil.west(),soil,false);
+        var bed=FarmPlan.create(plot,java.util.List.of(soil),3).beds.getFirst();
+        check(!bed.canStop() && FieldBook.planting(bed).contains("цикл 1 из 3"),"ordinary planting");
+        bed.forecast="Прогноз погоды на поле";
+        bed.status="WEATHER";
+        check(FieldBook.planting(bed).contains("ждёт подходящей погоды") && FieldBook.planting(bed).contains(bed.forecast),
+                "forecast before planting");
+        bed.status="FORECAST";
+        check(FieldBook.planting(bed).contains("недоступен"),"missing weather model");
+        bed.status="READY";
+        bed.harvestDue=77000;
+        bed.harvests=3;
+        for (var crop:java.util.List.of(FieldCrop.TOMATO,FieldCrop.PUMPKIN)) {
+            bed.crop=crop;
+            bed.phase=FieldLedger.Phase.GROW;
+            bed.finish="";
+            var active=FieldBook.planting(bed);
+            check(bed.canStop() && active.contains(crop.label) && active.contains("доставок 3")
+                    && active.contains("по погоде") && active.contains(bed.forecast) && !active.contains("цикл"),"repeating crop");
+            bed.phase=FieldLedger.Phase.RETURN;
+            bed.finish="STOPPED";
+            check(!bed.canStop() && FieldBook.planting(bed).contains("возвращается"),"delivery after stop");
+            bed.phase=FieldLedger.Phase.DONE;
+            for (var finish:java.util.Map.of("STOPPED","остановлен","DEAD","погибло","LOST","утрачено","WEATHER","не хватит").entrySet()) {
+                bed.finish=finish.getKey();
+                card.putString("Finish",bed.finish);
+                check(LandBook.stopHarvest(19,BlockPos.ZERO,inspect)==null
+                        && FieldBook.planting(bed).contains(finish.getValue()),"finished "+finish);
+            }
+        }
+        System.out.println("PASS harvest stop bounds, single bed and order, 48 requests, stale land, delivery, forecast change and both repeating crops");
+    }
+
     private static void planting() {
         var field=new CompoundTag();
         var care=new CompoundTag();
@@ -203,6 +302,7 @@ public final class BookChecks {
     public static void main(String[] args) throws Exception {
         tax();
         planting();
+        stopHarvest();
         var empty=new Territory(null);
         var id=new UUID(11,21);
         var p=new BlockPos(63,0,63);

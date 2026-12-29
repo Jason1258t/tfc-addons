@@ -17,7 +17,7 @@ final class FieldBook {
                 && field.town().equals(c.town().id()) && field.owner().equals(c.actor().getUUID());
     }
 
-    private static String review(Context c,Parcel field,BlockPos pos,CompoundTag card) {
+    private static String review(Context c,Parcel field,BlockPos pos,CompoundTag card,boolean inspect) {
         var level=c.level();
         if (!level.hasChunkAt(pos) || !level.mayInteract(c.actor(),pos)
                 || !CourierAccess.permitted(level,c.actor(),new BlockPos[]{pos}))
@@ -39,10 +39,10 @@ final class FieldBook {
         card.putUUID("CareOrder",site.order());
         card.putBoolean("Dry",site.outlet()==null);
         card.putInt("Layout",site.layout());
-        if (site.layout()>=33) {
+        if (inspect && site.layout()>=33) {
             card.putLong("DrillStart",FieldLayout.restore(site.layout(),site.beds()).drillStart().asLong());
         }
-        var access=FieldAccess.check(level,site.plot(),c.actor());
+        var access=inspect?FieldAccess.check(level,site.plot(),c.actor()):null;
         if (access!=null) {
             var groups=new ArrayList<java.util.List<BlockPos>>();
             Earthworks.visitSites(level,s->{if (s.farmer().equals(site.farmer())) groups.add(s.beds());});
@@ -61,18 +61,24 @@ final class FieldBook {
             card.putBoolean("PreferGrain",job.plan.preferGrain);
             var bed=job.plan.beds.stream().filter(b->b.plot.soil().getX()==pos.getX()
                     && b.plot.soil().getZ()==pos.getZ() && site.beds().contains(b.plot.soil())).findFirst().orElse(null);
-            if (bed!=null && bed.seasonEnd>0) {
-                card.putUUID("HarvestOrder",bed.plot.order());
-                card.putLong("HarvestSoil",bed.plot.soil().asLong());
-                card.putLong("SeasonEnd",bed.seasonEnd);
-                card.putInt("Harvests",bed.harvests);
-                card.putString("Finish",bed.finish);
-                card.putBoolean("CanStop",bed.canStop());
+            if (bed!=null) {
+                if (bed.harvestDue>0) {
+                    card.putUUID("HarvestOrder",bed.plot.order());
+                    card.putLong("HarvestSoil",bed.plot.soil().asLong());
+                    card.putLong("HarvestDue",bed.harvestDue);
+                    card.putInt("Harvests",bed.harvests);
+                    card.putString("Finish",bed.finish);
+                    card.putBoolean("CanStop",bed.canStop());
+                }
+                if (inspect) {
+                    card.putString("Forecast",bed.forecast);
+                    card.putString("Planting",planting(bed)
+                            +(job.plan.surplus?" · продажа излишков моркови и капусты":"")
+                            +(FieldLayout.grain(site.layout())?(job.plan.preferGrain?" · сначала злаки":" · свободный выбор"):""));
+                }
             }
-            if (bed!=null) card.putString("Planting",planting(bed)
-                    +(job.plan.surplus?" · продажа излишков моркови и капусты":"")
-                    +(FieldLayout.grain(site.layout())?(job.plan.preferGrain?" · сначала злаки":" · свободный выбор"):""));
         }
+        if (!inspect) return "";
         var outlet=site.outlet();
         if (outlet==null) return "В поручении не отмечена точка подачи воды";
         var npc=level.getEntity(farmer.npc());
@@ -93,13 +99,14 @@ final class FieldBook {
     }
 
     /** Multiple beds can share the same order. Pin the soil, field revision and care instruction as well. */
-    record HarvestOffer(Parcel field,UUID care,UUID order,BlockPos soil,long seasonEnd,long nonce,long expires) {
+    record HarvestOffer(Parcel field,UUID care,UUID order,BlockPos soil,long nonce,long expires) {
         boolean matches(LandBook.Request q,long now,Parcel current,CompoundTag card) {
-            return q.action()==LandBook.Action.HARVEST_STOP && q.choice()==0 && now<=expires && q.revision()==nonce
+            return q.action()==LandBook.Action.HARVEST_STOP && q.choice()==0 && nonce!=0 && now<expires && q.revision()==nonce
                     && order.equals(q.id()) && soil.equals(q.first()) && soil.equals(q.last()) && field.equals(current)
-                    && card.getBoolean("CanStop") && care.equals(card.getUUID("CareOrder"))
+                    && card.getBoolean("CanStop") && card.hasUUID("CareOrder") && care.equals(card.getUUID("CareOrder"))
+                    && card.hasUUID("HarvestOrder") && card.contains("HarvestSoil")
                     && order.equals(card.getUUID("HarvestOrder")) && soil.asLong()==card.getLong("HarvestSoil")
-                    && seasonEnd==card.getLong("SeasonEnd");
+                    && card.getLong("HarvestDue")>0;
         }
     }
 
@@ -109,7 +116,7 @@ final class FieldBook {
                 || menu.containerId!=q.menu() || !menu.corePos().equals(c.core().getBlockPos()) || !menu.stillValid(c.actor())) return;
         long nonce=UUID.randomUUID().getLeastSignificantBits();
         menu.harvestOffer=new HarvestOffer(field,card.getUUID("CareOrder"),card.getUUID("HarvestOrder"),
-                BlockPos.of(card.getLong("HarvestSoil")),card.getLong("SeasonEnd"),nonce,c.level().getGameTime()+1200);
+                BlockPos.of(card.getLong("HarvestSoil")),nonce,c.level().getGameTime()+1200);
         card.putLong("HarvestSignature",nonce);
     }
 
@@ -125,7 +132,8 @@ final class FieldBook {
         require(owned(c,field) && offer.field().equals(field),changed);
         var card=new CompoundTag();
         // A missing water outlet does not prevent stopping a harvest, including on dry fields.
-        review(c,field,offer.soil(),card);
+        String denied=review(c,field,offer.soil(),card,false);
+        require(denied.isEmpty(),denied);
         require(offer.matches(q,c.level().getGameTime(),field,card),changed);
         require(FieldWork.stopHarvest(c.actor(),menu.corePos(),field.operator(),offer.order(),offer.soil()),
                 "Проверьте поручение, доступ фермера и рабочий сундук");
@@ -148,6 +156,8 @@ final class FieldBook {
                     :"для томата нужен свободный и доступный второй блок над пашней";
             case "NO_FRUIT_SPACE" -> "для тыквы оставьте сбоку свободную почву. Проверьте все стороны, соседние грядки и границы поселения";
             case "WAIT_FRUIT" -> "ждёт плод тыквы рядом с растением";
+            case "FORECAST" -> "расчёт погоды и срока созревания пока недоступен";
+            case "WEATHER" -> "ждёт подходящей погоды на весь срок созревания";
             case "CLIMATE" -> "культура не подходит для текущей погоды и влажности";
             case "HYDRATION" -> "проверьте влажность и подачу воды";
             case "SOIL","OCCUPIED" -> "проверьте пашню и место над ней";
@@ -166,18 +176,19 @@ final class FieldBook {
                 case HELD -> "нужна сверка";
             };
         };
-        if (bed.seasonEnd>0) {
+        String forecast=bed.forecast.isBlank()?"":"\n"+bed.forecast;
+        if (bed.harvestDue>0) {
             String state=switch (bed.finish) {
                 case "STOPPED" -> "сбор остановлен владельцем";
-                case "EXPIRED" -> "сезон посадки завершён";
+                case "WEATHER" -> "для следующего урожая не хватит подходящей погоды";
                 case "DEAD" -> "растение погибло";
                 case "LOST" -> "растение утрачено";
-                default -> "сбор до конца сезона посадки TFC";
+                default -> "повторный сбор по погоде";
             };
             return "Грядка"+crop+" · доставок "+bed.harvests+" · "+state
-                    +(bed.phase==FieldLedger.Phase.DONE?"":" · "+note);
+                    +(bed.phase==FieldLedger.Phase.DONE?"":" · "+note)+forecast;
         }
-        return "Грядка · цикл "+bed.cycle+" из "+bed.plan.cycles+crop+" · "+note;
+        return "Грядка · цикл "+bed.cycle+" из "+bed.plan.cycles+crop+" · "+note+forecast;
     }
 
     static void inspect(Context c,Parcel field,BlockPos pos,CompoundTag out) {
@@ -186,7 +197,7 @@ final class FieldBook {
         card.putLong("Pos",pos.asLong());
         card.putInt("Beds",0);
         try {
-            card.putString("Reason",review(c,field,pos,card));
+            card.putString("Reason",review(c,field,pos,card,true));
         } catch (IllegalArgumentException|IllegalStateException unavailable) {
             // An unavailable maintenance ledger must not prevent ordinary land inspection.
             card.putString("Reason","Сначала сверьте поручение по уходу за полем");

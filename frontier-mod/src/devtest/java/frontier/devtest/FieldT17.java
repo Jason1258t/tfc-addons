@@ -425,7 +425,10 @@ public final class FieldT17 {
         var recurring=book.page(quote,true);
         var note=recurring.getString("Estimate");
         require(note.contains("томат 1") && note.contains("тыква 1") && note.contains("с ячейки 3 · 1")
-                && note.contains("последнего сбора"),"repeating crops missing from quote "+note);
+                && note.contains("последнего сбора") && note.contains("сборов с грядки 16 (1–16)")
+                && note.contains("срок созревания с прогнозом погоды") && note.contains("пока растение живо")
+                && note.contains("остановить сбор на отдельной грядке") && note.contains("Уже собранное фермер доставит")
+                && !note.contains("сезон"),"repeating crops missing from quote "+note);
         farm.setItem(4,net.minecraft.world.item.ItemStack.EMPTY);
         book.page(LandBook.plantApproval(quote,recurring),false);
         for (int i:new int[]{1,3}) {
