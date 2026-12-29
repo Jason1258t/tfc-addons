@@ -73,8 +73,8 @@ final class HomeFreightDisk {
         var row=orders.getCompound(0);
         UUID id=order.supply.order(order.id(),0);
         var manifest=trip.manifest(order.id(),order.origin.worker(),order.origin.job()).write();
-        boolean carrying=mode.equals("carry"),cancel=mode.equals("cancel");
-        String expected=carrying?"CARRYING":cancel?"CANCELLED":"DONE";
+        boolean carrying=mode.equals("carry"),cancel=mode.equals("cancel"),loss=mode.equals("loss");
+        String expected=carrying?"CARRYING":cancel || loss?"CANCELLED":"DONE";
         check(row.getUUID("Order").equals(id) && row.getUUID("Town").equals(order.town)
                 && row.getUUID("Owner").equals(OWNER) && row.getUUID("Founder").equals(OWNER)
                 && row.getLong("Core")==CORE.asLong() && row.getLong("Source")==BIN.asLong()
@@ -83,6 +83,13 @@ final class HomeFreightDisk {
                 && expected.equals(row.getString("Phase")) && row.getInt("Count")==4
                 && manifest.equals(row.getCompound("Irrigation")) && !row.contains("Reserved") && !row.contains("Supply")
                 && !row.contains("Freight") && row.contains("Cargo")==carrying,"courier ledger "+row);
+        if (loss) {
+            check(row.contains("HomeLoss",Tag.TAG_BYTE) && row.getByte("HomeLoss")==1 && order.waiting()
+                    && !row.contains("Manifest") && !row.contains("ReturnedRotten"),"missing loss marker "+row);
+            var repaired=disk.chest(WORK).getCompound("NeoForgeData");
+            check(repaired.size()==1 && repaired.getCompound(HomeBuild.STAMP).equals(order.save()),
+                    "old receiving stamp or missing restored order "+repaired);
+        }
         if (carrying) {
             var cargo=row.getCompound("Cargo");
             check(cargo.getString("id").equals(PANE) && cargo.getInt("count")==4
@@ -104,7 +111,8 @@ final class HomeFreightDisk {
             check(stamp.getUUID("Order").equals(id) && stamp.getString("Step").equals(pickup?"Taken":"Open")
                     && stamp.getCompound("Irrigation").equals(manifest),"checkpoint "+stamp);
             var actual=pickup?from:to;
-            if (carrying || pickup!=cancel) check(actual.equals(stamp),"unchanged endpoint "+actual);
+            if (loss && !pickup) check(actual.isEmpty(),"delivery into a lost chest "+actual);
+            else if (carrying || pickup!=cancel) check(actual.equals(stamp),"unchanged endpoint "+actual);
             else check(actual.getUUID("Order").equals(id) && actual.getString("Step").equals(cancel?"Returned":"Delivered")
                     && !actual.contains("Irrigation"),"closed endpoint "+actual);
         }
@@ -159,9 +167,9 @@ final class HomeFreightDisk {
     }
 
     public static void main(String[] args) throws Exception {
-        check(args.length==2 && Set.of("carry","receive","cancel").contains(args[0]),"carry|receive|cancel world/data");
+        check(args.length==2 && Set.of("carry","receive","cancel","loss").contains(args[0]),"carry|receive|cancel|loss world/data");
         String mode=args[0];
-        boolean carrying=mode.equals("carry");
+        boolean carrying=mode.equals("carry"),initial=carrying || mode.equals("loss");
         var data=Path.of(args[1]).toAbsolutePath();
         var disk=new HomeDiskChecks(data.getParent());
         var raw=read(data,"territory");
@@ -180,8 +188,8 @@ final class HomeFreightDisk {
         var order=land.homeOrder(parcel.id());
         check(land.homeOrders().size()==1 && PLAN.equals(land.home(order.id())) && parcel.state()==Territory.State.RESERVED
                 && order.town.equals(town.id()) && order.owner.equals(OWNER) && order.core.equals(CORE) && order.chest.equals(WORK)
-                && !order.installing && !order.complete && order.paused!=carrying && order.revision==(carrying?0:2)
-                && order.total==106 && order.done==(carrying?0:1) && order.shipped==order.done
+                && !order.installing && !order.complete && order.paused!=initial && order.revision==(initial?0:2)
+                && order.total==106 && order.done==(initial?0:1) && order.shipped==order.done
                 && order.supply.trips().size()==1 && order.call.job().equals(order.origin.job()),"home contract");
         var trip=order.supply.trips().getFirst();
         var canopy=land.at(BIN);
@@ -197,6 +205,6 @@ final class HomeFreightDisk {
         stock(disk,order);
         wages(disk,journal,town,order,trip);
         System.out.println("PASS freight "+mode+" order="+order.id()+" trip="+order.supply.order(order.id(),0)
-                +" cargo="+(carrying?4:0)+" stock="+(carrying?0:4)+" done="+order.done+" paid="+journal.book.paidTotal(CORE.asLong()));
+                +" cargo="+(carrying?4:0)+" stock="+(initial?0:4)+" done="+order.done+" paid="+journal.book.paidTotal(CORE.asLong()));
     }
 }
