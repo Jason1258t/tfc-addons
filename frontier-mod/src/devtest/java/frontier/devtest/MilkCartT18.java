@@ -57,6 +57,8 @@ public final class MilkCartT18 {
     private static boolean byBook;
     private static LandBook.Request quote,recall;
     private static UUID order,parking;
+    private static CompoundTag released;
+    private static LandBook.Request oldCancel;
     private static Vec3 lastHorse;
     private static List<Tag> emptyRack;
     private static int rounds,unloadedAt;
@@ -238,6 +240,12 @@ public final class MilkCartT18 {
         if (rounds==0) {
             require(!HorseTeam.attached(rig.horse(),cart()) && !cart().getPersistentData().contains("FrontierMilkRack"),
                     "cancel retained new harness");
+            // setPulling(null) detaches immediately. NiftyWorld drops the reverse link on its tick.
+            // A second player click is a new request. Keep the stale signature and test it again.
+            released=candidate;
+            oldCancel=cancel;
+            System.out.println(LOG+"detached tick="+clock+" order="+candidate.getUUID("Order"));
+            return;
         } else {
             require(!parking.equals(candidate.getUUID("Order")),"cancel used parking id");
             var after=list();
@@ -245,6 +253,10 @@ public final class MilkCartT18 {
                     "cancelled rebooking "+after);
             parked(after);
         }
+        rebook(candidate,cancel);
+    }
+
+    private static void rebook(CompoundTag candidate,LandBook.Request cancel) throws Exception {
         var page=assign();
         order=page.getUUID("Order");
         recall=LandBook.milkCancel(quote.menu(),CORE,worker,page);
@@ -417,7 +429,17 @@ public final class MilkCartT18 {
         if (cart().distanceToSqr(lastAxle)>.0001) axleSteps++;
         lastWorker=actor.position();
         lastAxle=cart().position();
-        if (byBook) {monitor();return;}
+        if (byBook) {
+            if (released!=null) {
+                require(!HorseTeam.attached(rig.horse(),cart()) && MilkCart.barrelCount(cart())==0
+                        && amount(TAP)==60000 && amount(TARGET)==0,"changed while detached");
+                System.out.println(LOG+"rebook tick="+clock);
+                rebook(released,oldCancel);
+                released=null;
+                oldCancel=null;
+            } else monitor();
+            return;
+        }
         if (clock%160==0)
             System.out.println(LOG+"tick="+clock+" stage="+stage+" npc="+lastWorker+" cart="+lastAxle+" "+motion+" "+call(trip,"reason"));
         switch(stage) {
