@@ -205,6 +205,34 @@ def resume_pause(root, step):
                     "homeDiskChecks", "-PhomeWorlds=" + worlds], cwd=base, check=True)
 
 
+def loss(root, carry):
+    # The existing controller owns stand_wait, receive and cancel. Consume its local copy, never resubmit carry.
+    parent = (carry / "carry.id").read_text().strip()
+    if parent != "20261229-160245-308c" or carry == root or checksum(carry) != json.loads((carry / "sha256.json").read_text()):
+        raise SystemExit("Unexpected carry parent")
+    folder = cache / parent
+    print("Waiting for local carry evidence", parent, flush=True)
+    for _ in range(1440):
+        if (folder / "result.json").exists():
+            if json.loads((folder / "result.json").read_text())["verdict"] != "passed":
+                raise SystemExit("Inspect carry " + parent)
+            if (folder / "world/data/frontier_courier.dat").exists() and (folder / "latest.log").exists():
+                break
+        time.sleep(60)
+    else:
+        raise SystemExit("Check local carry collector and resume with the same directories")
+    world = collect(root, "carry", parent, "freight")
+    prior = verify_step(root, "freight", "carry", parent, world, None)
+    job = submit(root, "loss", parent, "freight")
+    request = json.loads((root / "loss.request").read_text())
+    if request.get("worldJob") != parent or request.get("after") != parent or request["commands"] != ["frontier-home18-freight loss"]:
+        raise SystemExit("Wrong loss world or phase")
+    result = verify_step(root, "freight", "loss", job, collect(root, "loss", job, "freight"), prior)
+    expected = dict(phase="CANCELLED", source="0", cargo="0", stock="0", missing="4", done="0", paid="128", till="128")
+    if any(result[key] != value for key, value in expected.items()):
+        raise SystemExit("Wrong material or cash balance for loss")
+
+
 def follow(root, route, previous=None):
     # Both freight branches start at exactly the same saved CARRYING state.
     if route == "freight":
@@ -250,6 +278,8 @@ if __name__ == "__main__":
         freeze()
     elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access"):
         resume_pause(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
+    elif len(sys.argv) == 4 and sys.argv[1] == "loss":
+        loss(Path(sys.argv[2]).resolve(strict=True), Path(sys.argv[3]).resolve(strict=True))
     elif len(sys.argv) == 4 and sys.argv[1] == "continue-freight":
         follow(Path(sys.argv[2]).resolve(strict=True), "freight", Path(sys.argv[3]).resolve(strict=True))
     elif len(sys.argv) == 3 and sys.argv[1] in routes:
@@ -257,4 +287,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|relay|freight build/home18-yard-<sha> | yard.py continue-freight NEW CARRY")
+        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")

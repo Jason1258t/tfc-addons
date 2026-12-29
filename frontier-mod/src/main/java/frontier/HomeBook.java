@@ -105,9 +105,14 @@ public final class HomeBook {
                 require(q.index()==0 && r!=null && r.waiting() && !r.installing,CHANGED);
                 if (old.repair()!=null) {
                     var repair=HomeRepair.review(c,r);
-                    require(repair.reservation()!=null && repair.equals(old.repair()),CHANGED);
-                    CourierJob.cancel(c.actor(),repair.reservation());
+                    require(repair.phase()==CourierJob.Phase.RESERVED && repair.shipment()!=null && repair.equals(old.repair()),CHANGED);
+                    CourierJob.cancel(c.actor(),repair.shipment());
                 } else HomeDelivery.cancel(c,r,old.recall());
+            }
+            case WRITE_OFF -> {
+                var r=land.homeOrder(old.id());
+                require(q.index()==0 && r!=null && old.repair()!=null && old.repair().loss(),CHANGED);
+                HomeRepair.writeOff(r,CourierJob.book(c.level()),old.repair(),HomeRepair.review(c,r));
             }
             case RESTORE -> {
                 var r=land.homeOrder(old.id());
@@ -263,9 +268,16 @@ public final class HomeBook {
                     var repair=HomeRepair.review(c,order);
                     require(selected==null,"Вернитесь к текущему строителю для восстановления сундука");
                     HomeDelivery.remaining(order,plan,box,repair.phase(),bill);
-                    if (repair.reservation()!=null) {
-                        out.putUUID("ShipmentId",repair.reservation());
+                    if (repair.shipment()!=null) {
+                        out.putUUID("ShipmentId",repair.shipment());
                         out.putString("ShipmentPhase",repair.phase().name());
+                        if (repair.loss()) {
+                            var trip=order.supply.trips().get(order.shipped);
+                            out.putInt("ShipmentCount",trip.count());
+                            out.putString("ShipmentItem",trip.item());
+                            out.putString("Status","Квитанция утрачена. Списание без возврата. Затем подтвердите восстановление сундука");
+                            return new Offer(town,q,token,expires,WRITE_OFF,null,plan,id,null,null,null,null,null,repair);
+                        }
                         out.putString("Status","Груз ещё на складе. Отзовите бронь, затем восстановите сундук");
                         return new Offer(town,q,token,expires,RECALL,null,plan,id,null,null,null,null,null,repair);
                     }

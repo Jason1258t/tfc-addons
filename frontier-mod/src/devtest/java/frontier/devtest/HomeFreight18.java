@@ -10,17 +10,24 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.storage.ServerLevelData;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import static frontier.CourierJob.Phase.*;
@@ -28,7 +35,7 @@ import static frontier.HomeRequest.Action.*;
 import static frontier.devtest.Home18.*;
 import static frontier.devtest.SupplyTest.*;
 
-/** Disposable overworld. Start carry once, then run receive and cancel on separate copies after a clean stop. */
+/** Disposable overworld. Start carry once, then run receive, cancel and loss on separate copies after a clean stop. */
 @EventBusSubscriber(modid="frontier_devtest")
 public final class HomeFreight18 {
     private static final String LOG="FRONTIER HOME18 FREIGHT ", WITNESS="FrontierFreight18Witness";
@@ -47,7 +54,7 @@ public final class HomeFreight18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-home18-freight").requires(s->s.hasPermission(4));
-        for (String step:new String[]{"carry","receive","cancel"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"carry","receive","cancel","loss"}) cmd.then(Commands.literal(step).executes(c->{
             if (!result.equals("IDLE")) return 0;
             level=c.getSource().getServer().overworld();
             mode=step;
@@ -459,6 +466,119 @@ public final class HomeFreight18 {
         next();
     }
 
+    private static BlockEvent.EntityPlaceEvent replacement;
+    private static SimpleContainer saved;
+    private static SettlementPayroll.Snapshot originalPay;
+
+    @SubscribeEvent(priority=EventPriority.HIGHEST,receiveCanceled=true)
+    public static void observeReplacement(BlockEvent.EntityPlaceEvent event) {
+        if ("loss".equals(mode) && result.equals("RUNNING") && event.getLevel()==level && event.getEntity()==owner
+                && WORK.equals(event.getPos())) replacement=event;
+    }
+
+    private static void replaceReceiver() {
+        var old=chest(WORK);
+        saved=new SimpleContainer(old.getContainerSize());
+        var area=new AABB(WORK).inflate(2);
+        require(owner.getInventory().isEmpty() && owner.gameMode.getGameModeForPlayer()==GameType.SURVIVAL
+                && owner.mayBuild() && !owner.getAbilities().instabuild && level.getEntitiesOfClass(ItemEntity.class,area).isEmpty(),
+                "survival and clear surroundings required");
+        near(WORK);
+        for (int i=0;i<old.getContainerSize();i++) saved.setItem(i,old.removeItemNoUpdate(i));
+        require(old.isEmpty() && saved.countItem(Items.GLASS_PANE)==0
+                && level.setBlock(WORK,Blocks.AIR.defaultBlockState(),3) && level.isEmptyBlock(WORK)
+                && old.isRemoved() && level.getBlockEntity(WORK)==null,"receiver still present");
+        var hand=InteractionHand.MAIN_HAND;
+        owner.setItemInHand(hand,new ItemStack(Items.CHEST));
+        var hit=new BlockHitResult(Vec3.atBottomCenterOf(WORK),Direction.UP,WORK.below(),false);
+        var use=owner.gameMode.useItemOn(owner,level,owner.getMainHandItem(),hand,hit);
+        require(use.consumesAction() && replacement!=null && !replacement.isCanceled()
+                && replacement.getBlockSnapshot().getState().isAir() && replacement.getPlacedBlock().is(Blocks.CHEST)
+                && chest(WORK)!=old && owner.getInventory().isEmpty() && level.getEntitiesOfClass(ItemEntity.class,area).isEmpty(),
+                "replacement not placed "+use+" event="+replacement);
+        near(CORE);
+    }
+
+    private static void lostShipment(boolean closed,boolean restored) {
+        var v=CourierJob.status(owner,trip);
+        require(trip.equals(v.order()) && keeper.equals(v.worker()) && BIN.equals(v.source()) && WORK.equals(v.receiver())
+                && v.count()==4 && v.phase()==(closed?CANCELLED:CARRYING) && CourierJob.pending(level,keeper)!=closed
+                && (closed?v.cargo().isEmpty() && v.reason().contains("без возврата"):
+                        ItemStack.matches(v.cargo(),new ItemStack(Items.GLASS_PANE,4))),"lost load "+v);
+        var witness=chest(RECORD).getPersistentData().getCompound(WITNESS);
+        var data=chest(WORK).getPersistentData();
+        require(chest(BIN).countItem(Items.GLASS_PANE)==0 && chest(BIN).getItem(SLOT).isEmpty() && chest(BIN.east(2)).isEmpty()
+                && ItemStack.matches(chest(BIN).getItem(0),new ItemStack(Items.PAPER,3))
+                && receipt(BIN).equals(witness.getCompound("From")) && !data.contains("FrontierCourier")
+                && chest(WORK).countItem(Items.GLASS_PANE)==0 && owner.getInventory().countItem(Items.GLASS_PANE)==0
+                && saved.countItem(Items.GLASS_PANE)==0,"shipment was returned or delivered");
+        if (restored) require(data.size()==1 && build().equals(witness.getCompound("Receipt")),"changed order "+data);
+        else require(data.size()==1 && id.equals(data.getUUID("FrontierHomeReplacement")) && chest(WORK).isEmpty(),
+                "implicit restoration "+data);
+        require(HomeBuild.progress(level,id)==0 && PLAN.equals(Territory.get(level).home(id))
+                && Territory.get(level).parcel(id).state()==Territory.State.RESERVED
+                && originalPay.equals(SettlementPayroll.get(level).snapshot(CORE.asLong(),OWNER)),"changed plan or wages");
+        retired();
+        money(false);
+    }
+
+    private static HomeRequest lossOffer() {
+        var card=page(house(0));
+        require(id.equals(card.getUUID("Booking")) && builder.equals(card.getUUID("Current")) && card.getInt("Done")==0
+                && trip.equals(card.getUUID("ShipmentId")) && card.getString("ShipmentPhase").equals("CARRYING")
+                && card.getInt("ShipmentCount")==4 && PANE.equals(card.getString("ShipmentItem"))
+                && "WRITE_OFF".equals(card.getString("Next")) && card.getLong("Signature")!=0,"loss offer "+card);
+        return house(0).with(WRITE_OFF,card.getLong("Signature"));
+    }
+
+    private static void loss() {
+        switch(stage) {
+            case 0 -> {
+                restore();
+                originalPay=SettlementPayroll.get(level).snapshot(CORE.asLong(),OWNER);
+                stale=recall(CARRYING);
+                replaceReceiver();
+                require(!HomeBook.page(owner,stale).getBoolean("Success"),"recall with a missing receipt");
+                lostShipment(false,false);
+                var quote=lossOffer();
+                require(!HomeBook.page(owner,quote.with(RESTORE,quote.signature())).getBoolean("Success"),
+                        "restored before write-off");
+                lostShipment(false,false);
+            }
+            case 1 -> {
+                if (clock-since<45) return;
+                lostShipment(false,false);
+                accept(lossOffer());
+                lostShipment(true,false);
+            }
+            case 2 -> {
+                if (clock-since<45) return;
+                lostShipment(true,false);
+                var q=offer(house(0),RESTORE);
+                require(!HomeBook.page(owner,q.with(WRITE_OFF,q.signature())).getBoolean("Success"),"second write-off");
+                accept(offer(house(0),RESTORE));
+                require(chest(WORK).isEmpty(),"restoration minted materials");
+                lostShipment(true,true);
+                for (int i=0;i<saved.getContainerSize();i++) chest(WORK).setItem(i,saved.removeItemNoUpdate(i));
+                require(saved.isEmpty(),"retained stock");
+                checkStock(0,0,0);
+            }
+            default -> {
+                if (clock-since<60) return;
+                lostShipment(true,true);
+                checkStock(0,0,0);
+                var card=page(house(0));
+                bill(card,0,0,4);
+                require(builder.equals(card.getUUID("Current")) && card.getString("ShipmentPhase").equals("CANCELLED")
+                        && !card.contains("Signature") && !HomeBook.page(owner,signed).getBoolean("Success"),
+                        "unexpected repeat "+card);
+                finish("LOSS","phase=CANCELLED source=0 cargo=0 stock=0 missing=4 done=0 paid=128 till=128");
+                return;
+            }
+        }
+        next();
+    }
+
     private static void finish(String branch,String state) {
         result=branch+" PASS "+state+" reason=NO_HOME id="+id+" trip="+trip+" builder="+builder
                 +" keeper="+keeper+" canopy="+canopy+" walked="+distance+" steps="+steps;
@@ -484,7 +604,9 @@ public final class HomeFreight18 {
             if (clock%150==0) System.out.println(LOG+mode+" stage="+stage+" tick="+clock
                     +(id==null?"":" "+HomeBuild.status(context(),id))+(trip==null?"":" "+CourierJob.status(owner,trip)));
             require(clock-since<1350 && clock<3200,"timeout "+mode);
-            if (mode.equals("carry")) carry(); else resume(mode.equals("cancel"));
+            if (mode.equals("carry")) carry();
+            else if (mode.equals("loss")) loss();
+            else resume(mode.equals("cancel"));
             if (result.equals("RUNNING")) return;
         } catch (Throwable failure) {
             result=mode+" ASSERTFAIL stage="+stage+" tick="+clock+" "+failure;

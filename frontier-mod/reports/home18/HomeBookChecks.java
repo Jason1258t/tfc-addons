@@ -24,7 +24,7 @@ public final class HomeBookChecks {
         var town=new UUID(18,99);
         var plan=new HomePlan(new BlockPos(-102,79,63),Direction.NORTH,"oak");
         check(HomeRequest.View.SITE.ordinal()==0 && HomeRequest.View.STAFF.ordinal()==1,"legacy views");
-        check(ADVANCE.ordinal()==10 && PAUSE.ordinal()==11 && RESUME.ordinal()==12 && REASSIGN.ordinal()==13 && RECALL.ordinal()==14 && RESTORE.ordinal()==15,
+        check(ADVANCE.ordinal()==10 && PAUSE.ordinal()==11 && RESUME.ordinal()==12 && REASSIGN.ordinal()==13 && RECALL.ordinal()==14 && RESTORE.ordinal()==15 && WRITE_OFF.ordinal()==16,
                 "append-only crew controls");
         int count=0;
         try {
@@ -81,12 +81,19 @@ public final class HomeBookChecks {
                 && !recall.matches(read.with(PAUSE,91),town,12) && !offer.matches(read.with(RECALL,89),town,12),
                 "recall limited to reviewed shipment");
         var repair=new HomeBook.Offer(town,read,92,500,RESTORE,null,plan,new UUID(21,2),null,null,null,null,null,
-                new HomeRepair.Offer(null,new CompoundTag(),null,null));
+                new HomeRepair.Offer(null,new CompoundTag(),null,null,null));
         check(repair.matches(read.with(RESTORE,92),town,12)
                 && !repair.matches(selected.with(RESTORE,92),town,12) && !repair.matches(read.with(RESTORE,92),town,500)
                 && !repair.matches(read.with(CANCEL,92),town,12) && !repair.matches(read.with(RECALL,92),town,12)
                 && !repair.matches(read.with(RESUME,92),town,12) && !recall.matches(read.with(RESTORE,91),town,12),
                 "restore bound to offer, owner and current worker");
+        var writeOff=new HomeBook.Offer(town,read,93,500,WRITE_OFF,null,plan,new UUID(21,2),null,null,null,null,null,
+                new HomeRepair.Offer(null,new CompoundTag(),CourierJob.Phase.CARRYING,new UUID(22,1),null));
+        check(writeOff.matches(read.with(WRITE_OFF,93),town,12)
+                && !writeOff.matches(selected.with(WRITE_OFF,93),town,12) && !writeOff.matches(read.with(WRITE_OFF,93),town,500)
+                && !writeOff.matches(read.with(RESTORE,93),town,12) && !writeOff.matches(read.with(RECALL,93),town,12)
+                && !writeOff.matches(read.with(CANCEL,93),town,12) && !repair.matches(read.with(WRITE_OFF,92),town,12)
+                && !recall.matches(read.with(WRITE_OFF,91),town,12),"separate loss confirmation");
         for (String lang:new String[]{"ru_ru","en_us"}) {
             var entries=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/frontier/lang/"+lang+".json"))).getAsJsonObject();
             for (var action:HomeRequest.Action.values()) if (action!=REVIEW) {

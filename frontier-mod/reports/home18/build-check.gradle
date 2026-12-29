@@ -3,6 +3,7 @@ allprojects {
         tasks.register('compileHomeBuildChecks', JavaCompile) {
             dependsOn tasks.named('classes')
             source(project.file('reports/l1/CourierChecks.java'),project.file('reports/home18/HomeBuildChecks.java'))
+            source(project.file('reports/home18/HomeRemainingChecks.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = layout.buildDirectory.dir('home18/build-check')
         }
