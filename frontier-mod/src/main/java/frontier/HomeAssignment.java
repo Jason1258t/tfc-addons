@@ -96,11 +96,7 @@ final class HomeAssignment {
     }
 
     static ChestBlockEntity stock(Context c,Order order) {
-        var town=c.town();
-        var job=town.vacancy(order.origin.job());
-        require(order.town.equals(town.id()) && order.core.asLong()==town.core() && order.owner.equals(c.actor().getUUID())
-                && job!=null && "builder".equals(job.role()) && "minecraft:chest".equals(job.workBlock())
-                && job.work()==order.chest.asLong(),"Проверьте исходное рабочее место стройки");
+        HomeRepair.owner(order,c.town(),c.actor().getUUID());
         var stock=HomeBuild.source(c,order.chest);
         verifyReceipt(order,stock.getPersistentData());
         return stock;

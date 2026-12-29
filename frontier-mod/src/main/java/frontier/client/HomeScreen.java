@@ -111,8 +111,8 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private Button button(int left,int top,int width,Component text,Runnable run) {
         return addRenderableWidget(Button.builder(text,b->run.run()).bounds(x+left,y+top,width,17).build());
     }
-    private void action(Action action,int left,int width) {
-        button(left,204,width,tr(action==Action.OPEN?"open_job":action.name().toLowerCase(Locale.ROOT)),()->{confirm=action;buttons();});
+    private Button action(Action action,int left,int width) {
+        return button(left,204,width,tr(action==Action.OPEN?"open_job":action.name().toLowerCase(Locale.ROOT)),()->{confirm=action;buttons();});
     }
     private void road(int distance,boolean useMarker) {
         pinned=useMarker;
@@ -121,9 +121,17 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         select(site,draft.facing(),draft.wood(),0);
     }
 
+    private boolean restoring() {
+        return Action.RESTORE.name().equals(page.getString("Next"));
+    }
+
+    private Component restoreHint() {
+        return tr("restore_help",BlockPos.of(page.getLong("Work")).toShortString());
+    }
+
     private boolean builders() {
         return draft.view()!=View.STAFF && page.hasUUID("Booking") && !page.getBoolean("Complete")
-                && page.getInt("Builders")>0;
+                && (page.getInt("Builders")>0 || restoring());
     }
 
     private String workerLabel(String field,boolean detail) {
@@ -188,6 +196,12 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             }).setTooltip(Tooltip.create(tr("new_bed")));
         }
         if (!page.getBoolean("Success")) return;
+        if (restoring()) {
+            if (builders() && draft.index()==0 && page.getInt("BuilderIndex")==0 && page.hasUUID("Current")
+                    && page.contains("Work") && page.getLong("Signature")!=0)
+                action(Action.RESTORE,167,137).setTooltip(Tooltip.create(restoreHint()));
+            return;
+        }
         if (page.hasUUID("Occupant") && free.length>0)
             button(147,204,157,tr("next_worker"),()->parent.pickWorkplace(BlockPos.of(free[0])))
                     .setTooltip(Tooltip.create(tr("new_bed")));
@@ -258,18 +272,23 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         var store=page.contains("Work")?tr("store",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools");
         line(g,choice,8,128,143,active && page.contains("Durability") && page.getInt("Durability")==0?RED:GREEN,mx,my);
         line(g,current,157,129,145,paused?RED:INK,mx,my);
-        line(g,store,157,144,145,INK,mx,my);
-        if (confirm!=null && page.contains("BuilderWork"))
-            line(g,tr("workplace",BlockPos.of(page.getLong("BuilderWork")).toShortString()),8,145,143,INK,mx,my);
-        if (mx>=x+8 && mx<x+303 && my>=y+125 && my<y+159 && (my<y+142 || mx>=x+156 || confirm!=null))
-            hover=builderHint();
+        // The replacement must go at the original store, even if a different builder took over.
+        if (restoring()) line(g,tr("restore_at",BlockPos.of(page.getLong("Work")).toShortString()),8,145,295,INK,mx,my);
+        else {
+            line(g,store,157,144,145,INK,mx,my);
+            if (confirm!=null && page.contains("BuilderWork"))
+                line(g,tr("workplace",BlockPos.of(page.getLong("BuilderWork")).toShortString()),8,145,143,INK,mx,my);
+        }
+        if (mx>=x+8 && mx<x+303 && my>=y+125 && my<y+159 && (restoring() || my<y+142 || mx>=x+156 || confirm!=null))
+            hover=restoring()?restoreHint():builderHint();
         if (mx>=x+8 && mx<x+151 && my>=y+58 && my<y+123)
             hover=tr("road_size",road).copy().append("\n").append(tr("end",BlockPos.of(page.getLong("End")).toShortString()))
                     .append("\n").append(tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString()));
     }
 
-    @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        renderBackground(g,mx,my,delta);
+    // Screen.render applies the background blur before its widgets. Draw the paper after that blur.
+    @Override public void renderBackground(GuiGraphics g,int mx,int my,float delta) {
+        super.renderBackground(g,mx,my,delta);
         hover=null;
         g.fill(x,y,x+312,y+230,0xff573d2d);
         g.fill(x+3,y+22,x+309,y+227,0xffeadbb5);
@@ -333,6 +352,9 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         for (int i=0;i<Math.min(lines.size(),3);i++)
             g.drawString(font,lines.get(i),x+12,y+168+i*10,error?RED:INK,false);
         if (lines.size()>3 && my>=y+164 && my<=y+200) hover=status;
+    }
+
+    @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         super.render(g,mx,my,delta);
         if (hover!=null) g.renderTooltip(font,font.split(hover,225),mx,my);
     }

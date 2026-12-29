@@ -88,7 +88,13 @@ public final class SettlementService {
     private static void verifyRecruitment(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Vacancy v,
                                           @Nullable ServerPlayer actor) {
         var work=BlockPos.of(v.work());
-        if ("builder".equals(v.role())) HomeResidence.recruitment(level,town,v,actor);
+        if ("builder".equals(v.role())) {
+            HomeResidence.recruitment(level,town,v,actor);
+            if (CourierJob.book(level).occupied(work)) {
+                HomeReceiving.recruit(level,town,v,actor);
+                return;
+            }
+        }
         if (!checkAssignment(level,work,"warehouse_keeper".equals(v.role()))) return;
         // Automatic applicants may be triggered by a passer-by. Only the owner can prove access.
         if (actor==null) actor=level.getServer().getPlayerList().getPlayer(town.owner());

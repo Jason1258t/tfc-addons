@@ -58,6 +58,11 @@ public final class TerritoryGuard {
 
     static void check(ServerLevel level,Collection<BlockPos> cells,Territory.Parcel existing,LandReview review,
                       YardLand.Permit yard) {
+        check(level,cells,existing,review,yard,null);
+    }
+
+    private static void check(ServerLevel level,Collection<BlockPos> cells,Territory.Parcel existing,LandReview review,
+                              YardLand.Permit yard,HomeBuild.Order repair) {
         var survey=LandSurvey.get(level);
         var roster=SettlementRoster.get(level);
         var stalls=MarketStallRegistry.get(level);
@@ -70,7 +75,8 @@ public final class TerritoryGuard {
             if (f!=null && review==null && (yard==null || yard.found.get(p)!=f))
                 throw new IllegalArgumentException("Обнаруженный объект · "+p.toShortString()+" · "+f.describe());
             if (stalls.claimAt(p)!=null || roster.claimed(p.asLong())
-                    && !(review!=null && review.warehouseAt(p)) && !storeAnchor(level,existing,p))
+                    && !(review!=null && review.warehouseAt(p)) && !storeAnchor(level,existing,p)
+                    && !(repair!=null && repair.chest.equals(p)))
                 throw new IllegalArgumentException("Занятая точка поселения · "+p.toShortString());
             if (zones.protectedAt(p))
                 throw new IllegalArgumentException("Проход рынка · "+p.toShortString());
@@ -153,11 +159,15 @@ public final class TerritoryGuard {
 
     /** Validate storage placement, including the supporting block and access above the lid. */
     public static void placement(ServerPlayer actor,BlockPos pos) {
+        placement(actor,pos,null);
+    }
+
+    private static void placement(ServerPlayer actor,BlockPos pos,HomeBuild.Order repair) {
         var l=actor.serverLevel();
         var land=Territory.get(l);
         var cells=List.of(pos.below(),pos,pos.above());
         require(l.hasChunkAt(pos),"Участок не загружен");
-        check(l,cells,null,null);
+        check(l,cells,null,null,null,repair);
         var building=land.at(pos);
         if (building!=null && building.kind()==Kind.BUILDING && building.cells().containsAll(cells)
                 && (YardLand.repair(actor,pos,building) || LandFoundation.fixture(actor,pos,building))) return;
@@ -224,7 +234,18 @@ public final class TerritoryGuard {
         try {
             if (event instanceof BlockEvent.EntityMultiPlaceEvent multi) {
                 for (var snapshot:multi.getReplacedBlockSnapshots()) placed(actor,snapshot.getPos());
-            } else placed(actor,event.getPos());
+            } else {
+                var pos=event.getPos();
+                var level=actor.serverLevel();
+                var repair=level.getBlockState(pos).is(Blocks.CHEST) && event.getBlockSnapshot().getState().isAir()
+                        ?HomeRepair.active(Territory.get(level),pos):null;
+                if (repair==null) placed(actor,pos);
+                else {
+                    // Only the exact origin vacancy is allowed to overlap this one fresh placement.
+                    placement(actor,pos,repair);
+                    HomeRepair.placed(actor,repair);
+                }
+            }
         } catch (IllegalStateException|IllegalArgumentException denied) {
             event.setCanceled(true);
             // CommonHooks restores the stack before EntityPlaceEvent. The server sees

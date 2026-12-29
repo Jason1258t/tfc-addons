@@ -557,6 +557,15 @@ public final class HomeBuild {
         }
     }
 
+    @SubscribeEvent public static void breaking(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !event.getState().is(net.minecraft.world.level.block.Blocks.CHEST)
+                || !(level.getBlockEntity(event.getPos()) instanceof ChestBlockEntity chest)) return;
+        if (HomeRepair.protectedChest(Territory.get(level),event.getPos(),chest.getPersistentData())) {
+            event.setCanceled(true);
+            event.getPlayer().displayClientMessage(Component.literal("Рабочий сундук защищён до сдачи дома"),true);
+        }
+    }
+
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel l) || l.getGameTime()%5!=0) return;
         var land=Territory.get(l);

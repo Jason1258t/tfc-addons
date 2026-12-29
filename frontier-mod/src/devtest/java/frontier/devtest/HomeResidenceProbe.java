@@ -2,6 +2,9 @@ package frontier.devtest;
 
 import frontier.EasyNpcBridge;
 import frontier.HomePlan;
+import frontier.HomeRequest;
+import frontier.HomeBook;
+import net.minecraft.world.level.block.DoorBlock;
 import frontier.HomeResidence;
 import frontier.ResidentRoutineData;
 import frontier.ResidentRoutinePolicy;
@@ -75,6 +78,47 @@ public final class HomeResidenceProbe {
         obstruct(c,booking,npc,plan.head(),c.level().getBlockState(plan.head()).setValue(BedBlock.OCCUPIED,true),
                 "На койке сейчас спят");
         check(plan.complete(c.level()),"fixture not restored");
+    }
+
+    /** Both barriers appear after the owner has read an otherwise valid move offer. */
+    static void changedRoute(ServerPlayer actor,BlockPos core,UUID booking,HomeRequest draft,BlockPos work) {
+        var c=SettlementService.context(actor,core,true);
+        var plan=Territory.get(c.level()).home(booking);
+        var l=c.level();
+        var barrier=new java.util.LinkedHashMap<BlockPos,BlockState>();
+        for (var p:java.util.List.of(plan.door(),plan.door().above()))
+            barrier.put(p,l.getBlockState(p).setValue(DoorBlock.OPEN,false));
+        changed(c,draft,barrier,"Откройте дверь и освободите вход");
+        barrier.clear();
+        // A two-block drop from the outer step. All four cells adjacent to the bench stay clear.
+        for (int x=-2;x<=2;x++) for (int z=-2;z<=2;z++) if (Math.max(Math.abs(x),Math.abs(z))==2)
+            for (int y=0;y<2;y++) barrier.put(work.offset(x,y,z),Blocks.STONE.defaultBlockState());
+        for (int z=-2;z<=2;z++) barrier.put(work.offset(3,0,z),Blocks.STONE.defaultBlockState());
+        for (var p:barrier.keySet()) check(l.isEmptyBlock(p),"obstruction fixture occupied "+p);
+        changed(c,draft,barrier,"Нет обратного пути от работы до койки");
+        check(plan.complete(l),"changed room");
+        System.out.println("FRONTIER HOME18 ACCESS PASS closed=denied outbound=clear return=denied stale=denied");
+    }
+
+    private static void changed(SettlementService.Context c,HomeRequest draft,
+                                java.util.Map<BlockPos,BlockState> barrier,String reason) {
+        var l=c.level();
+        var initial=image(c);
+        var old=Home18.offer(draft,HomeRequest.Action.MOVE);
+        var restore=new java.util.LinkedHashMap<BlockPos,BlockState>();
+        try {
+            barrier.forEach((p,state)->{
+                restore.put(p,l.getBlockState(p));
+                check(l.setBlock(p,state,Block.UPDATE_CLIENTS),"barrier "+p);
+            });
+            var rejected=HomeBook.page(c.actor(),old);
+            check(!rejected.getBoolean("Success") && rejected.getString("Error").startsWith(reason),"wrong denial "+rejected);
+            var view=Home18.page(draft);
+            check(!view.contains("Signature") && view.getString("Status").contains(reason),"blocked card "+view);
+        } finally {
+            restore.forEach((p,state)->l.setBlock(p,state,Block.UPDATE_CLIENTS));
+        }
+        check(!HomeBook.page(c.actor(),old).getBoolean("Success") && initial.equals(image(c)),"stale move or changed ledger");
     }
 
     private static UUID ownerAt(SettlementService.Context c,UUID booking,UUID npc) {

@@ -140,13 +140,85 @@ public final class HomeBuildChecks {
         var next=resumed.homeOrder(id);
         check(next.done()==2 && next.worker().equals(BUILDER) && !next.waiting() && !next.complete()
                 && next.save().equals(r.save()) && image.equals(resumed.save(new CompoundTag(),lookup)),"order reload");
+        check(HomeRepair.protectedChest(resumed,DEST,new CompoundTag())
+                && !HomeRepair.protectedChest(resumed,DEST.north(),new CompoundTag()),"protected address");
+        var paused=HomeAssignment.pause(next,true);
+        resumed.replaceHomeOrder(next,paused);
+        check(HomeRepair.protectedChest(resumed,DEST,new CompoundTag()),"manual pause protects original chest");
+        restore(HomeBuild.Order.load(paused.save()));
+        var spare=chest(DEST);
+        spare.data().putUUID(HomeRepair.KEY,id);
+        var fresh=(ChestBlockEntity)spare.items();
+        var prior=HomeRepair.inspect(paused,fresh,false,null);
+        var handed=HomeAssignment.reassign(paused,id(71),id(72),110);
+        var successor=HomeBuild.Order.load(HomeAssignment.reassign(handed,id(73),id(72),120).save());
+        var current=HomeRepair.inspect(successor,fresh,false,null);
+        denied(()->HomeRepair.restore(successor,prior,current));
+        check(spare.data().hasUUID(HomeRepair.KEY) && !spare.data().contains(HomeBuild.STAMP),"stale proof consumed replacement");
+        HomeRepair.restore(successor,current,HomeRepair.inspect(successor,fresh,false,null));
+        HomeAssignment.verifyReceipt(successor,spare.data());
+        check(successor.origin.save().equals(call.save()) && successor.chest.equals(DEST) && successor.done()==2
+                && successor.worker().equals(id(73)) && successor.call.job().equals(id(72))
+                && successor.shipped==1 && successor.revision==3 && !successor.paused && fresh.isEmpty(),
+                "restored a former assignment or a second load");
+        System.out.println("PASS restored original chest after two handovers, former signature denied, manifest retained");
+        resumed.replaceHomeOrder(paused,HomeAssignment.pause(paused,false));
+        next=resumed.homeOrder(id);
         next.done=106;
         denied(()->resumed.acceptHome(id,OTHER));
         resumed.acceptHome(id,OWNER);
         denied(()->resumed.acceptHome(id,OWNER));
         var finished=Territory.load(null,resumed.save(new CompoundTag(),lookup));
+        check(!HomeRepair.protectedChest(finished,DEST,new CompoundTag()),"finished chest released");
         check(finished.homeOrder(id).complete() && finished.parcel(id).state()==Territory.State.ACTIVE,"title accepted once");
         System.out.println("PASS order: duplicate/foreign/cancel/incomplete refused, progress 2/106 roundtrip, simulated completion 106/106");
+    }
+
+    static void restore(HomeBuild.Order r) {
+        var before=r.save();
+        var original=chest(r.chest);
+        var box=(ChestBlockEntity)original.items();
+        denied(()->HomeRepair.inspect(r,box,false,null)); // Missing receipt alone proves nothing.
+        original.data().putUUID(HomeRepair.KEY,OTHER);
+        denied(()->HomeRepair.inspect(r,box,false,null));
+        original.data().putUUID(HomeRepair.KEY,r.id());
+        original.data().put(HomeBuild.STAMP,before.copy());
+        denied(()->HomeRepair.inspect(r,box,false,null));
+        original.data().remove(HomeBuild.STAMP);
+        original.data().putUUID(CourierOrder.KEY,OTHER);
+        denied(()->HomeRepair.inspect(r,box,false,null));
+        original.data().remove(CourierOrder.KEY);
+        denied(()->HomeRepair.inspect(r,box,true,null));
+        for (var phase:CourierJob.Phase.values()) if (phase!=CourierJob.Phase.CANCELLED)
+            denied(()->HomeRepair.inspect(r,box,false,phase));
+        var unpacked=read(r.chest,save(original));
+        var replacement=(ChestBlockEntity)unpacked.items();
+        var wrong=(ChestBlockEntity)read(r.chest.east(),save(original)).items();
+        denied(()->HomeRepair.inspect(r,wrong,false,null));
+        var first=HomeRepair.inspect(r,box,false,null);
+        var review=HomeRepair.inspect(r,replacement,false,null);
+        denied(()->HomeRepair.restore(r,first,review)); // same NBT, different live chest
+        denied(()->HomeRepair.restore(r,review,HomeRepair.inspect(r,replacement,false,CourierJob.Phase.CANCELLED)));
+        replacement.setItem(1,new ItemStack(Items.GLASS));
+        denied(()->HomeRepair.restore(r,review,review));
+        check(replacement.getItem(1).is(Items.GLASS),"must not empty a replacement");
+        replacement.removeItemNoUpdate(1);
+        r.installing=true;
+        denied(()->HomeRepair.inspect(r,replacement,false,null));
+        r.installing=false;
+        r.done++;
+        denied(()->HomeRepair.restore(r,review,HomeRepair.inspect(r,replacement,false,null)));
+        r.done--;
+        check(before.equals(r.save()) && !unpacked.data().contains(HomeBuild.STAMP),"failed restore wrote receipt");
+        r.entrance=WORK;
+        r.goal=DEST;
+        HomeRepair.restore(r,review,HomeRepair.inspect(r,replacement,false,null));
+        denied(()->HomeRepair.restore(r,review,review));
+        var after=read(r.chest,save(unpacked));
+        HomeAssignment.verifyReceipt(r,after.data());
+        check(after.items().isEmpty() && after.data().size()==1 && before.equals(r.save()) && r.paused
+                && r.entrance==null && r.goal==null && r.done==2,"no stock, debit, reassignment, lost pause or movement");
+        System.out.println("PASS restored empty same-site chest, unchanged paused order at 2/106, conflicts and replay refused");
     }
 
     static void secondHome() {
@@ -310,6 +382,24 @@ public final class HomeBuildChecks {
         check(row.getInt("Transit")==4 && row.getInt("Stock")==0 && row.getInt("Missing")==0,"signed delivery");
         var saved=ledger.save(new CompoundTag(),lookup);
         var loaded=CourierJob.load(saved,lookup);
+        // An external loss after pickup is different from cancelling an uncollected reservation.
+        var lost=CourierJob.load(saved.copy(),lookup);
+        var origin=read(WORK,save(source));
+        var empty=chest(DEST);
+        empty.data().putUUID(HomeRepair.KEY,order.id());
+        var spare=(ChestBlockEntity)empty.items();
+        var pending=lost.owned(OWNER,id);
+        denied(()->HomeDelivery.current(order,spare,lost));
+        denied(()->HomeRepair.inspect(order,spare,lost.occupied(DEST),pending.phase()));
+        lost.visit(pending,origin,empty,DEST);
+        check(pending.phase()==CourierJob.Phase.CARRYING && pending.view(OWNER).cargo().getCount()==4,"lost receipt delivered");
+        // Even a direct cancellation in the journal cannot prove that the old receiver never accepted the load.
+        lost.cancelOwned(OWNER,id);
+        for (int n=0;n<3;n++) lost.visit(pending,origin,empty,WORK);
+        denied(()->HomeRepair.inspect(order,spare,lost.occupied(DEST),pending.phase()));
+        check(pending.phase()==CourierJob.Phase.RETURNING && pending.view(OWNER).cargo().getCount()==4
+                && lost.occupied(DEST) && origin.items().countItem(glass)==2 && spare.isEmpty(),"unverified cargo moved");
+        System.out.println("PASS "+trip.item()+" missing receiver after reload: source=2 cargo=4 spare=0 returning held");
         var returning=CourierJob.load(saved.copy(),lookup);
         var backFrom=read(WORK,save(source));
         var backTo=read(DEST,save(dest));

@@ -62,6 +62,20 @@ def collect(name, hashes, job, worlds):
         return passed and disk
     return passed
 
+if "--clear" in sys.argv:
+    clear = ("book-20261229-163631-9907a51f",
+             ("90a741d6141dbfec209b46737c7720801d38c54cd3fdc4234fb1a56596ca807b",
+              "4daaa266936b8a33939e9e3d66c9c9e268947faa41125bb814ddc20891f293c0"),
+             "20261229-163643-0915", [])
+    if not collect(*clear):
+        sys.exit(1)
+    if "--check" not in sys.argv:
+        java = Path.home() / ".gradle/local-tools/jdk21/Contents/Home/bin/java"
+        evidence = cache / "addon-stand" / ("frontier-home18-" + clear[0]) / "evidence"
+        subprocess.run([java, "-Djava.awt.headless=true", "reports/home18/HomeBookFrames.java", evidence],
+                       cwd=base, check=True)
+    sys.exit(0)
+
 if "--move" in sys.argv:
     move = ("move-20261229-160024-23439e21",
             ("1ccab1a1d12ca577671b28b5db1383ba7a7b449ce2b24b27c854a61f6b40447d",

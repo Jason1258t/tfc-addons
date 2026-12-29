@@ -513,7 +513,7 @@ final class HomeDiskChecks {
                             UUID artisan,SettlementResidency.Contract lease) implements Reading {}
 
     private Reading verify(String mode) throws Exception {
-        boolean panes=mode.equals("glass"),pause=mode.equals("pause");
+        boolean panes=mode.equals("glass"),restore=mode.equals("restore"),pause=mode.equals("pause") || restore;
         var data=world.resolve("data");
         var raw=HomeBookChecks.read(data,"territory");
         String dim=raw.getString("Dimension");
@@ -542,12 +542,16 @@ final class HomeDiskChecks {
         check(parcel!=null && plan.equals(land.home(parcel.id())) && parcel.cells().size()==189
                 && parcel.state()==(pause?Territory.State.RESERVED:Territory.State.ACTIVE),"wrong title");
         var order=land.homeOrder(parcel.id());
-        int done=pause?2:106;
+        int done=restore?3:pause?2:106;
         check(order!=null && !order.installing && order.done()==done && order.complete()==!pause
                 && order.chest.equals(WORK) && town.treasury()==TILL.asLong(),"order");
         var box=chest(WORK);
         check(box.getCompound("NeoForgeData").getCompound(HomeBuild.STAMP).equals(order.save()),"receipt");
-        if (pause) {
+        if (restore) {
+            check(order.paused && order.revision==3 && order.origin.save().equals(order.call.save())
+                    && box.getCompound("NeoForgeData").size()==1 && !order.waiting()
+                    && HomeRepair.protectedChest(land,WORK,box.getCompound("NeoForgeData")),"restored receipt");
+        } else if (pause) {
             var original=box.getCompound("NeoForgeData");
             HomeAssignment.verifyReceipt(order,original);
             var contents=box.getList("Items",Tag.TAG_COMPOUND).copy();
@@ -592,14 +596,14 @@ final class HomeDiskChecks {
             int slot=s.getByte("Slot");
             if (slot==0) {
                 check(!tool && s.getString("id").equals("tfc:metal/hammer/copper") && s.getInt("count")==1
-                        && s.getCompound("components").getInt("minecraft:damage")== (panes?106:104),"hammer");
+                        && s.getCompound("components").getInt("minecraft:damage")== (restore?1:panes?106:104),"hammer");
                 tool=true;
             } else {
                 if (slot==1) control=s.getString("id").equals("minecraft:glass") && s.getInt("count")==1;
                 actual.merge(s.getString("id"),s.getInt("count"),Integer::sum);
             }
         }
-        check(control && tool!=pause && actual.equals(left),"stock "+actual+" expected "+left);
+        check(control && tool==(!pause || restore) && actual.equals(left),"stock "+actual+" expected "+left);
         int till=coins(TILL);
         var pay=journal.book.account(order.worker());
         check(pay.paidTotal()==64 && pay.owed()==0 && till==(panes?0:pause?128:64)
@@ -637,6 +641,13 @@ final class HomeDiskChecks {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length==3 && args[0].equals("restore")) {
+            var before=new HomeDiskChecks(Path.of(args[1])).verify("pause");
+            var after=new HomeDiskChecks(Path.of(args[2])).verify("restore");
+            check(before.equals(after),"changed identity after work chest restoration");
+            System.out.println("PASS restored work chest, same assignment and contracts, only third plank and hammer use debited");
+            return;
+        }
         if(args.length==2 && (Set.of("yard","shift","pause","move","reload").contains(args[0]))) {
             new HomeDiskChecks(Path.of(args[1])).verify(args[0]);
             return;

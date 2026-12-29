@@ -80,8 +80,9 @@ public final class HomeResidence {
 
     private static Mob workplace(ServerLevel level,HomePlan plan,BlockPos work,EasyNpcBridge.Handle found) {
         var stand=ResidentRoutines.adjacent(level,work);
-        if (stand==null || !(EasyNpcBridge.entity(found) instanceof Mob mob) || !commute(level,mob,plan,stand))
-            throw new IllegalArgumentException("Нет пути от койки до работы и обратно · "+work.toShortString());
+        if (stand==null || !(EasyNpcBridge.entity(found) instanceof Mob mob))
+            throw new IllegalArgumentException("Освободите место у работы · "+work.toShortString());
+        commute(level,mob,plan,stand);
         return mob;
     }
 
@@ -193,14 +194,17 @@ public final class HomeResidence {
     }
 
     /** Probe both directions with the real mob's abilities, without taking over its active navigation. */
-    private static boolean commute(ServerLevel level,Mob mob,HomePlan plan,BlockPos work) {
+    private static void commute(ServerLevel level,Mob mob,HomePlan plan,BlockPos work) {
         var room=plan.room();
         int distance=ResidentRoutinePolicy.get().maxRouteDistance;
         if (!(mob.getNavigation() instanceof GroundPathNavigation ground)
-                || room.distSqr(work)>distance*distance) return false;
+                || room.distSqr(work)>distance*distance)
+            throw new IllegalArgumentException("Проверьте расстояние и доступ к работе · "+work.toShortString());
         var region=region(level,room,work);
-        return allowed(level,path(region,mob,room,work,distance),plan.door(),null,ground.canPassDoors())
-                && allowed(level,path(region,mob,work,room,distance),plan.door(),null,ground.canPassDoors());
+        require(allowed(level,path(region,mob,room,work,distance),plan.door(),null,ground.canPassDoors()),
+                "Нет пути от койки до работы · "+work.toShortString());
+        require(allowed(level,path(region,mob,work,room,distance),plan.door(),null,ground.canPassDoors()),
+                "Нет обратного пути от работы до койки · "+work.toShortString());
     }
 
     private static PathNavigationRegion region(ServerLevel level,BlockPos start,BlockPos end) {
