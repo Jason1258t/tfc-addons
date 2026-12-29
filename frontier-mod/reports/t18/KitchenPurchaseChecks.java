@@ -2,6 +2,10 @@ package frontier;
 
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.List;
+import java.lang.ref.WeakReference;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
@@ -65,6 +69,66 @@ public final class KitchenPurchaseChecks {
         var t=image(rows);
         var b=KitchenPurchase.load(t.copy(),RegistryAccess.EMPTY);
         test(b.quarantined() && !b.isDirty() && save(b).equals(t),"unsafe or overwritten record "+t);
+    }
+
+    private static void noSelection(List<KitchenTrade.Quote> rows,UUID selection,int count) {
+        try {
+            KitchenOrderBook.select(rows,selection,count);
+            throw new AssertionError("ambiguous or unavailable purchase "+selection);
+        } catch (IllegalArgumentException expected) {checked++;}
+    }
+
+    private static LandBook.Request sign(DiningRoom.Counter point,UUID selection) {
+        return new LandBook.Request(1,LandBook.Action.FARM_BUY,SITE,SITE,point.pot(),selection,100,2);
+    }
+
+    private static void lotChecks() {
+        var farmer=id(16);
+        var work=SITE.west(17);
+        var cabbage=new KitchenTrade.Quote(farmer,work,id(17),"tfc:food/cabbage",17000,4,3);
+        var carrot=new KitchenTrade.Quote(farmer,work,id(18),"tfc:food/carrot",19000,2,3);
+        var rows=List.of(cabbage,carrot);
+        var list=KitchenOrderBook.list(rows);
+        test(list.size()==2,"one visible offer per lot");
+        for (int i=0;i<rows.size();i++) {
+            var row=rows.get(i);
+            var view=list.getCompound(i);
+            test(view.getInt("Available")==row.count() && view.getInt("Count")==1
+                    && view.getUUID("Lot").equals(row.lot()) && view.getUUID("Farmer").equals(farmer)
+                    && view.getString("Item").equals(row.item()) && view.getLong("Date")==row.date(),"lot card");
+            test(KitchenOrderBook.select(rows,row.lot(),2).equals(row),"select by lot");
+            test(KitchenOrderBook.select(rows.reversed(),row.lot(),2).equals(row),"order independent");
+            test(KitchenOrderBook.select(List.of(row),farmer,1).equals(row),"legacy single lot");
+        }
+        noSelection(rows,farmer,1);
+        noSelection(rows,farmer,4);
+        noSelection(rows,carrot.lot(),3);
+        noSelection(rows,carrot.lot(),0);
+        noSelection(rows,id(111),1);
+        noSelection(List.of(cabbage),carrot.lot(),1);
+        var other=new KitchenTrade.Quote(id(91),work.north(),carrot.lot(),carrot.item(),19000,1,3);
+        noSelection(List.of(cabbage,carrot,other),carrot.lot(),2);
+        var alias=new KitchenTrade.Quote(carrot.lot(),work.north(),id(92),carrot.item(),19000,1,3);
+        noSelection(List.of(carrot,alias),carrot.lot(),1);
+
+        var point=DiningRoom.Counter.read(row(80,0,false).getCompound("Counter"));
+        var chest=Blocks.CHEST.defaultBlockState();
+        var till=new ChestBlockEntity(SITE,chest);
+        var source=new ChestBlockEntity(work,chest);
+        var keeper=id(32);
+        var substitute=new KitchenTrade.Quote(farmer,work,cabbage.lot(),cabbage.item(),cabbage.date(),2,3);
+        for (var selection:List.of(farmer,carrot.lot())) {
+            var offer=new KitchenOrderBook.Offer(100,1200,point,selection,carrot,keeper,
+                    new WeakReference<>(till),new WeakReference<>(source));
+            var yes=sign(point,selection);
+            test(offer.matches(yes,1199,point,carrot,keeper,till,source),"quote signed");
+            var swapped=selection.equals(farmer)?carrot.lot():farmer;
+            test(!offer.matches(sign(point,swapped),1199,point,carrot,keeper,till,source),"changed selector");
+            test(!offer.matches(sign(point,cabbage.lot()),1199,point,substitute,keeper,till,source),"changed crop");
+            test(!offer.matches(yes,1199,point,substitute,keeper,till,source),"same cost, wrong lot");
+            test(!offer.matches(yes,1200,point,carrot,keeper,till,source),"expired quote");
+            test(!offer.matches(yes,1199,point,carrot,keeper,till,new ChestBlockEntity(work,chest)),"replaced farm");
+        }
     }
 
     private static void targetChecks(Path path) throws Exception {
@@ -157,6 +221,7 @@ public final class KitchenPurchaseChecks {
         var missing=first.copy();missing.getCompound("Wallet").putString("Phase","FUNDED");deny(missing);
         var wrong=first.copy();wrong.getCompound("Wallet").putUUID("Order",id(37));deny(wrong);
         targetChecks(path);
+        lotChecks();
         System.out.println("FRONTIER PURCHASE18 NBT PASS checks="+checked);
     }
 }

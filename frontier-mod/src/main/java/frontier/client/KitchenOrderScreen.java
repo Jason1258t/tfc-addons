@@ -49,7 +49,7 @@ final class KitchenOrderScreen extends Screen implements MenuAccess<FactoriaCore
     private void send(LandBook.Action action) {
         if (waiting!=null) return;
         if (action!=FARM_LIST && getMenu().landPage()!=seen) {fail(tr("farm_changed"));return;}
-        var id=action==FARM_LIST?LandBook.NONE:action==FARM_CANCEL?list.getUUID("Order"):row().getUUID("Farmer");
+        var id=action==FARM_LIST?LandBook.NONE:action==FARM_CANCEL?list.getUUID("Order"):row().getUUID("Lot");
         waiting=new LandBook.Request(getMenu().containerId,action,store,store,pot,id,
                 action==FARM_BUY?review.getLong("Signature"):0,action==FARM_LIST || action==FARM_CANCEL?0:count);
         ticks=0;problem=null;review=null;cancelling=false;
