@@ -25,11 +25,11 @@ final class HomeDiskChecks {
             COOK_JOB=UUID.fromString("0578cd59-a677-4eac-b7cc-1d817058708c");
     private final Path world;
     private final Map<Long,CompoundTag> chunks=new HashMap<>();
-    private HomeDiskChecks(Path world){this.world=world;}
+    HomeDiskChecks(Path world){this.world=world;}
 
     static void check(boolean ok,String message) {if(!ok) throw new AssertionError(message);}
 
-    private CompoundTag chunk(BlockPos p) throws Exception {
+    CompoundTag chunk(BlockPos p) throws Exception {
         int x=p.getX()>>4,z=p.getZ()>>4;
         long key=BlockPos.asLong(x,0,z);
         if (chunks.containsKey(key)) return chunks.get(key);
@@ -58,7 +58,7 @@ final class HomeDiskChecks {
     }
 
     /** The yard and both approaches are in these four chunks. Entity regions are separate from block palettes. */
-    private Map<UUID,CompoundTag> entities() throws Exception {
+    Map<UUID,CompoundTag> entities() throws Exception {
         var npcs=new HashMap<UUID,CompoundTag>();
         for(int x=100;x<=101;x++) for(int z=99;z<=100;z++) {
             var chunk=region("entities",x,z);
@@ -87,7 +87,7 @@ final class HomeDiskChecks {
         return new Vec3(pos.getDouble(0),pos.getDouble(1),pos.getDouble(2));
     }
 
-    private CompoundTag state(BlockPos p) throws Exception {
+    CompoundTag state(BlockPos p) throws Exception {
         for(var elem:chunk(p).getList("sections",Tag.TAG_COMPOUND)) {
             var section=(CompoundTag)elem;
             if (section.getByte("Y")!=(p.getY()>>4)) continue;
@@ -105,7 +105,7 @@ final class HomeDiskChecks {
         throw new AssertionError("section "+p);
     }
 
-    private CompoundTag blockEntity(BlockPos p,String id) throws Exception {
+    CompoundTag blockEntity(BlockPos p,String id) throws Exception {
         check(state(p).getString("Name").equals(id),"block "+p+" "+id);
         for (var elem:chunk(p).getList("block_entities",Tag.TAG_COMPOUND)) {
             var t=(CompoundTag)elem;
@@ -115,11 +115,11 @@ final class HomeDiskChecks {
         throw new AssertionError("missing "+id+" "+p);
     }
 
-    private CompoundTag chest(BlockPos p) throws Exception {
+    CompoundTag chest(BlockPos p) throws Exception {
         return blockEntity(p,"minecraft:chest");
     }
 
-    private int coins(BlockPos p) throws Exception {
+    int coins(BlockPos p) throws Exception {
         int value=0;
         for(var tag:chest(p).getList("Items",Tag.TAG_COMPOUND)) {
             var s=(CompoundTag)tag;
@@ -130,7 +130,7 @@ final class HomeDiskChecks {
         return value;
     }
 
-    private boolean air(BlockPos p) throws Exception { return state(p).getString("Name").equals("minecraft:air"); }
+    boolean air(BlockPos p) throws Exception { return state(p).getString("Name").equals("minecraft:air"); }
 
     private static void collision(Territory land,SettlementRoster.Town town,HomePlan plan,UUID conflict) {
         try {
@@ -287,7 +287,7 @@ final class HomeDiskChecks {
         location(npcs,COOK,COOK_HEAD.north());
     }
 
-    private void expect(BlockPos p,String name,Map<String,String> properties) throws Exception {
+    void expect(BlockPos p,String name,Map<String,String> properties) throws Exception {
         var block=state(p);
         check(block.getString("Name").equals(name),"expected "+name+" at "+p+" saw "+block);
         for (var entry:properties.entrySet())
@@ -295,14 +295,14 @@ final class HomeDiskChecks {
                     "expected "+entry+" at "+p+" saw "+block);
     }
 
-    private void bed(BlockPos head) throws Exception {
+    void bed(BlockPos head) throws Exception {
         var bed=state(head).getString("Name");
         check(bed.endsWith("_bed"),"bed missing "+head);
         expect(head,bed,Map.of("part","head","facing","east"));
         expect(head.west(),bed,Map.of("part","foot","facing","east"));
     }
 
-    private static void hammer(CompoundTag box,int damage) {
+    static void hammer(CompoundTag box,int damage) {
         var stock=box.getList("Items",Tag.TAG_COMPOUND);
         var hammer=stock.getCompound(0);
         check(stock.size()==1 && hammer.contains("Slot",Tag.TAG_BYTE) && hammer.getByte("Slot")==0
@@ -377,11 +377,11 @@ final class HomeDiskChecks {
         return npc;
     }
 
-    private record Pair(CompoundTag oak,CompoundTag birch,UUID otherJob,Set<SettlementResidency.Person> residents,
+    record Pair(CompoundTag oak,CompoundTag birch,UUID otherJob,Set<SettlementResidency.Person> residents,
                         long firstPaidRev,long secondPaidRev)
             implements Reading {}
 
-    private Pair pair(Territory land,SettlementJournal journal,SettlementRoster.Town town,boolean loaded) throws Exception {
+    Pair pair(Territory land,SettlementJournal journal,SettlementRoster.Town town,boolean loaded) throws Exception {
         var npcs=entities();
         continuity(land,journal,town,npcs,17,loaded?405:404);
         var oak=finished(land,town,OAK,115);
@@ -414,7 +414,7 @@ final class HomeDiskChecks {
                 journal.book.account(first).lastPaidRev(),journal.book.account(second).lastPaidRev());
     }
 
-    private void untouched(BlockPos at,HomePlan plan) throws Exception {
+    void untouched(BlockPos at,HomePlan plan) throws Exception {
         var box=chest(at);
         check(!box.getCompound("NeoForgeData").contains(HomeBuild.STAMP),"second chest claimed");
         var items=new HashMap<String,Integer>();
