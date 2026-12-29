@@ -60,6 +60,10 @@ final class MilkCartChecks {
         return new MilkCart.Plan(OWNER,TAP,RECEIVER,HORSE,CART,Direction.NORTH,count);
     }
     static void lane() {
+        for (var hand:net.minecraft.world.InteractionHand.values())
+            for (int mask=0;mask<4;mask++)
+                test(MilkCart.pickup(hand,(mask&1)!=0,(mask&2)!=0)
+                        ==(hand==net.minecraft.world.InteractionHand.MAIN_HAND && mask==3));
         for (var destination:List.of(TAP,TAP.north(3),TAP.east(33),TAP.east(7).above(),TAP.east(7).north()))
             reject(()->new MilkCart.Plan(OWNER,TAP,destination,HORSE,CART,Direction.NORTH,1));
         for (int count:List.of(-1,0,4)) reject(()->plan(count));
