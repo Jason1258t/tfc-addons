@@ -21,7 +21,7 @@ final class LandLedger {
         try {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
-            boolean build=q.action()==Action.BUILD_QUOTE || q.action()==Action.BUILD_ASSIGN;
+            boolean build=q.action()==Action.BUILD_QUOTE || q.action()==Action.BUILD_ASSIGN || q.action()==Action.BUILD_RETURN;
             boolean drill=q.action()==Action.DRILL_QUOTE || q.action()==Action.DRILL_ASSIGN;
             boolean planting=q.action()==Action.PLANT_QUOTE || q.action()==Action.PLANT_ASSIGN;
             boolean care=q.action()==Action.CARE_LIST || q.action()==Action.CARE_QUOTE || q.action()==Action.CARE_ASSIGN || q.action()==Action.CARE_STOP;
@@ -79,7 +79,22 @@ final class LandLedger {
             if (q.action()==Action.FOUND) c=LandFoundation.context(player,core);
             var town=c.town().id();
             out.putBoolean("Working",working);
-            if (working && q.action()==Action.READ) out.putString("BuildStatus",IrrigationBuild.status(c));
+            if (working && q.action()==Action.READ) {
+                out.putString("BuildStatus",IrrigationBuild.status(c));
+                var delivery=IrrigationBuild.delivery(c);
+                if (delivery!=null) {
+                    try {
+                        var v=CourierJob.status(player,delivery);
+                        if (v.phase()==CourierJob.Phase.RESERVED || v.phase()==CourierJob.Phase.CARRYING) {
+                            out.putUUID("BuildDelivery",delivery);
+                            out.putLong("BuildAnchor",IrrigationBuild.deliveryAnchor(c).asLong());
+                            out.putInt("BuildPhase",v.phase().ordinal());
+                        }
+                    } catch (IllegalArgumentException|IllegalStateException unavailable) {
+                        out.putString("BuildStatus","Для монтажа нужна сверка доставки");
+                    }
+                }
+            }
             out.putBoolean("Success",true);
             out.putString("Message",message);
             out.putInt("Area",land.area(town));
@@ -207,7 +222,7 @@ final class LandLedger {
             case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
                     KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
                     SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN,CARE_STOP,PLANT_QUOTE,PLANT_ASSIGN,
-                    DRILL_QUOTE,DRILL_ASSIGN,BUILD_QUOTE,BUILD_ASSIGN ->
+                    DRILL_QUOTE,DRILL_ASSIGN,BUILD_QUOTE,BUILD_ASSIGN,BUILD_RETURN ->
                     throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);

@@ -33,6 +33,7 @@ frontier-f18-pump-20261229-105215-bddefac8
 frontier-barley-drill-20261229-105224-eb475c5c
 frontier-grain18-20261229-105734-a048fda0
 frontier-drill-book18-20261229-105918-3624157c
+frontier-irrigation-build18-20261229-110518-5c894da0
 """.split()
 
 

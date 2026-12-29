@@ -27,6 +27,17 @@ final class IrrigationBook {
                 && menu.stillValid(c.actor()) && SettlementService.hiringOpen(c.core()),"Откройте книгу действующей фактории");
         var l=c.level();
         var now=l.getGameTime();
+        if (q.action()==BUILD_RETURN) {
+            require(q.id().equals(IrrigationBuild.delivery(c)) && q.center().equals(IrrigationBuild.deliveryAnchor(c))
+                    && q.first().equals(q.center()) && q.last().equals(q.center()) && q.choice()==0,CHANGED);
+            var view=CourierJob.status(c.actor(),q.id());
+            require((view.phase()==CourierJob.Phase.RESERVED || view.phase()==CourierJob.Phase.CARRYING)
+                    && q.revision()==view.phase().ordinal(),CHANGED);
+            var result=CourierJob.cancel(c.actor(),q.id());
+            out.putString("Message",result.phase()==CourierJob.Phase.RETURNING?
+                    "Кладовщик возвращает детали на склад. Монтаж остановлен":"Бронь снята. Монтаж остановлен");
+            return;
+        }
         var plan=FieldLayout.place(q.choice(),q.center());
         boolean send=q.action()==BUILD_ASSIGN;
         require(send?offer!=null && now<offer.expires && q.equals(offer.approval)
@@ -48,6 +59,9 @@ final class IrrigationBook {
             out.putLong("Signature",nonce);
         }
         out.putUUID("Worker",bid.worker());
+        out.putInt("Trips",bid.supply().trips().size());
+        out.putInt("PipesDelivery",bid.supply().pipes());
+        out.putInt("ValvesDelivery",bid.supply().valves());
         out.putInt("PipesAvailable",bid.pipes());
         out.putInt("ValvesAvailable",bid.valves());
         out.putInt("Layout",site.code());
@@ -57,6 +71,6 @@ final class IrrigationBook {
         out.putString("Estimate","От бака "+site.tank().toShortString()+" к вентилю "+site.anchor().toShortString()
                 +"\nТрубы × "+site.pipes()+" · вентиль × "+site.valves()
                 +" · уже на месте "+(site.anchor().distManhattan(site.tank())-Integer.bitCount(site.missing()))
-                +"\nРабочий сундук "+bid.chest().toShortString()+"\n"+bid.summary());
+                +"\nРабочий сундук "+bid.chest().toShortString()+"\n"+bid.summary()+bid.supply().summary());
     }
 }

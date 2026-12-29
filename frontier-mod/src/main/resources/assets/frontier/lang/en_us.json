@@ -439,7 +439,10 @@
   "frontier.land.build_title": "Irrigation works",
   "frontier.land.build_quote": "Check cost",
   "frontier.land.build_sign": "Call builder",
-  "frontier.land.build_hint": "Dedicate a tank. Leave a straight open trench at field height with firm support and access for up to 16 pipes and a valve.\nPlace the fittings in the paid builder’s work chest starting in the third slot. Existing connections are retained.",
+  "frontier.land.build_hint": "Dedicate a tank. Leave a straight open trench at field height with firm support and access for up to 16 pipes and a valve.\nThe estimate uses the builder’s stock from the third slot, then orders the shortfall from a connected store.",
   "frontier.land.build_charge": "Installation is covered by the daily wage. Each placement consumes one fitting. If interrupted, request a new quote for the remaining work.",
-  "frontier.land.build_sent": "Builder called. Refresh the map and open Install to check progress. Assign the farmer when the line is complete."
+  "frontier.land.build_sent": "Builder called. Refresh the map and open Install to check progress. Assign the farmer when the line is complete.",
+  "frontier.land.build_ship": "Deliver and install",
+  "frontier.land.build_recall": "Recall delivery",
+  "frontier.land.build_recall_hint": "Recall stops installation. The keeper releases the reservation or returns the load to its original slot. Delivered fittings stay with the builder. Refresh the map if the stage has changed."
 }

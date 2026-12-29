@@ -107,10 +107,15 @@ frontier-t17-20261229-100028-ed129db3 dc27f3cb163c1111a6d433782ea4d884020e44f2 a
     FRONTIER T17 START
     FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked ticks=119
 
-frontier-t18-care-20261229-100219-ebef0553 a8c085f91d410719978cc5226e3838be3370c281 addon_stand=pending
+frontier-t18-care-20261229-100219-ebef0553 a8c085f91d410719978cc5226e3838be3370c281 addon_stand=accepted
   main 0380bd194621e26bfed319aad876b9ff15ea2062f727c478e9826a373fb20bd5
   devtest e769fa5b384261cc7c5247097dd0ce86d08e715e2b969cb90de236f6b644d53e
-  20261229-100225-7da1 client from new no local result
+  20261229-100225-7da1 client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-t18-care-choices.png 3d648daaad4bd2353330e946068ffc4db88d858e50f452fa060c986b91493920
+    screenshots/scene-frontier-t18-care-estimate.png 6d4d7930331eb3e36387b21a23936a82a842d25e901d8e29caa939a8bfa5b508
+    screenshots/scene-frontier-t18-care-field.png 56c75d40b0aea058627f9cdf8023146f406b3ed04bda10ea71f8252478bbedac
+    screenshots/scene-frontier-t18-care-forecast.png e3b6a75bf8be82b9252929eeb194bcdf842b557e5a69679a179b88330cf5ac48
+    screenshots/scene-frontier-t18-care-inlet.png 2abc637332e42c48435d960f2de162b9eba26b96477cdd90060b893e622d9160
 
 frontier-w18-20261229-100554-e73af937 952e944de4d9bf404dda429b7d283c931e05edc9 addon_stand=pending
   main a258df35be60a36988f8694d38cbf4e16bb0f1ef81ba1968e7f5ba04f443f8c1
@@ -196,3 +201,13 @@ frontier-grain18-20261229-105734-a048fda0 ed3270d08971ecb04a5a71e0ec463b6bce515c
   main 5be0e5818b2f9c7b16debd854ea255a3f783db68d00e8f9b544f0387515d7a93
   devtest 53929ba1e02337b59fc256667b38d7c18725120f6616a61a06440d1adb6dbce2
   20261229-105743-5557 policy from new no local result
+
+frontier-drill-book18-20261229-105918-3624157c 7cd70bac853db0dd56e74572b9efdb46b7d033a0 addon_stand=pending
+  main 71989f6d4f47efbf808ee6c922fc3340c6e847c3830d1d59b47b52dac0a2563a
+  devtest 1f1dc1f87d6e6446359e6779ead02327e9829cbf5ef37e91a62bb42f92b13098
+  20261229-105928-0b59 book from new no local result
+
+frontier-irrigation-build18-20261229-110518-5c894da0 13cd0ccf487c09658ba1edebee32d1194511452a addon_stand=pending
+  main 94587579f9b50e64692eb225ab223bf977b66ed2eeaf76d46128068610287700
+  devtest 4301fb60b3c3a9425cd698f80037a10adf300c1e098a5b9c48f2b8e815c5a4d7
+  20261229-110546-f04c build from new no local result

@@ -230,7 +230,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 || CARE_LIST.name().equals(result.getString("Action")) || CARE_QUOTE.name().equals(result.getString("Action"))
                 || CARE_ASSIGN.name().equals(result.getString("Action")) || PLANT_QUOTE.name().equals(result.getString("Action"))
                 || DRILL_QUOTE.name().equals(result.getString("Action")) || DRILL_ASSIGN.name().equals(result.getString("Action"))
-                || BUILD_QUOTE.name().equals(result.getString("Action")) || BUILD_ASSIGN.name().equals(result.getString("Action"))
+                || BUILD_RETURN.name().equals(result.getString("Action")) || BUILD_QUOTE.name().equals(result.getString("Action")) || BUILD_ASSIGN.name().equals(result.getString("Action"))
                 || PLANT_ASSIGN.name().equals(result.getString("Action")))) {seen=result;return;}
         seen=result;
         if (result!=null && (CONNECT_NETWORK.name().equals(result.getString("Action"))
@@ -334,7 +334,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             preview(next,FieldLayout.restore(next,plan.beds()).anchor());
         });
         if (!plan.dry()) btn(164,178,68,tr("build_open"),
-                ()->minecraft.setScreen(new IrrigationScreen(this,plan,view.getString("BuildStatus"))))
+                ()->minecraft.setScreen(new IrrigationScreen(this,plan,view)))
                 .active=!waiting && view.getLong("Center")==center.asLong() && view.getBoolean("Working");
         btn(plan.dry()?164:235,178,plan.dry()?139:68,tr(plan.dry()?"layout_check":"layout_farmer"),()->minecraft.setScreen(new FieldCareScreen(this,a,b,plan)))
                 .active=!waiting && view.getLong("Center")==center.asLong() && view.getBoolean("Working");

@@ -28,7 +28,7 @@ public final class LandBook {
         CONNECT_BIN, DISCONNECT_BIN, DELIVERY_LIST, DELIVERY_SEND, DELIVERY_CANCEL,
         KEEPER_LIST, KEEPER_OPEN, KEEPER_HIRE, CONNECT_NETWORK, DISCONNECT_NETWORK, FIELD_FORECAST,
         SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN, PLANT_QUOTE, PLANT_ASSIGN, CARE_STOP,
-        DRILL_QUOTE, DRILL_ASSIGN, BUILD_QUOTE, BUILD_ASSIGN
+        DRILL_QUOTE, DRILL_ASSIGN, BUILD_QUOTE, BUILD_ASSIGN, BUILD_RETURN
     }
     private LandBook() {}
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */
@@ -197,8 +197,7 @@ public final class LandBook {
                 || page.getLong("Anchor")!=quote.center().asLong() || page.getString("Estimate").isBlank()
                 || NONE.equals(page.getUUID("Worker")) || !page.contains("PipesAvailable",Tag.TAG_INT)
                 || !page.contains("ValvesAvailable",Tag.TAG_INT)
-                || page.getInt("PipesAvailable")<Integer.bitCount(page.getInt("Missing")>>>1)
-                || page.getInt("ValvesAvailable")<(page.getInt("Missing")&1)
+                || !validSupplies(page)
                 || !FieldLayout.valid(quote.choice()) || quote.choice()==0) return false;
         var plan=FieldLayout.place(quote.choice(),quote.center());
         var tank=BlockPos.of(page.getLong("Tank"));
@@ -208,6 +207,17 @@ public final class LandBook {
                 && page.getInt("Missing")>0 && page.getInt("Missing")>>>distance==0
                 && (assigned?Action.BUILD_ASSIGN.name().equals(page.getString("Action")) && !page.contains("Signature")
                 :Action.BUILD_QUOTE.name().equals(page.getString("Action")) && page.getLong("Signature")!=0);
+    }
+
+    private static boolean validSupplies(CompoundTag page) {
+        for (String key:List.of("Trips","PipesDelivery","ValvesDelivery"))
+            if (!page.contains(key,Tag.TAG_INT)) return false;
+        int available=page.getInt("PipesAvailable"),valves=page.getInt("ValvesAvailable");
+        int pipes=Math.max(0,Integer.bitCount(page.getInt("Missing")>>>1)-available);
+        int valve=Math.max(0,(page.getInt("Missing")&1)-valves);
+        int trips=page.getInt("Trips");
+        return available>=0 && valves>=0 && pipes==page.getInt("PipesDelivery") && valve==page.getInt("ValvesDelivery")
+                && trips>=(pipes>0?1:0)+valve && trips<=pipes+valve;
     }
 
     public static Request buildApproval(Request quote,CompoundTag page) {
