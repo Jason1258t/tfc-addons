@@ -179,6 +179,7 @@ final class FieldLedger extends SettlementData {
         var list = new ListTag();
         for (var job : jobs.values()) {
             var t = writeJob(job);
+            if (job.plan.preferGrain) t.putBoolean("PreferGrain",true);
             if (job.plan.grouped()) {
                 t.putInt("Cycles", job.plan.cycles);
                 if (job.plan.drilled) t.putBoolean("Drilled", true);
@@ -264,12 +265,17 @@ final class FieldLedger extends SettlementData {
                     if (!t.contains("Cycles", Tag.TAG_INT)) throw new IllegalArgumentException("missing cycles");
                     for (var entry : rows(t, "OtherBeds", (drilled ? SownStrip.MAX_BEDS : FarmPlan.MAX_PLOTS) - 1)) {
                         var child = (CompoundTag) entry;
-                        if (child.contains("Cycles") || child.contains("OtherBeds") || child.contains("Drilled"))
+                        if (child.contains("Cycles") || child.contains("OtherBeds") || child.contains("Drilled") || child.contains("PreferGrain"))
                             throw new IllegalArgumentException("nested field plan");
                         beds.add(readJob(child, lookup, true));
                     }
                 } else if (t.contains("OtherBeds")) throw new IllegalArgumentException("missing plan header");
                 var plan = new FarmPlan(beds, grouped ? t.getInt("Cycles") : 1, drilled);
+                if (t.contains("PreferGrain")) {
+                    if (drilled || !t.contains("PreferGrain",Tag.TAG_BYTE) || t.getByte("PreferGrain")!=1)
+                        throw new IllegalArgumentException("Invalid farmer policy");
+                    plan.preferGrain=true;
+                }
                 if (grouped != plan.grouped() || !ids.add(job.plot.order())
                         || book.jobs.put(job.plot.farmer(), job) != null)
                     throw new IllegalArgumentException("invalid field plan");

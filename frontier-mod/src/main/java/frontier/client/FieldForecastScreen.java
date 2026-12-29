@@ -104,9 +104,10 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
         clearWidgets();
         button(7,6,49,tr("back"),this::onClose,true);
         button(245,6,60,tr("refresh"),()->request(choice),!waiting);
-        button(10,58,82,tr("field_cabbage"),()->request(0),!waiting && choice!=0);
-        button(96,58,82,tr("field_carrot"),()->request(1),!waiting && choice!=1);
-        button(182,58,120,tr("field_map"),()->{
+        button(10,58,58,tr("field_cabbage"),()->request(0),!waiting && choice!=0);
+        button(70,58,58,tr("field_carrot"),()->request(1),!waiting && choice!=1);
+        button(130,58,58,tr("field_barley"),()->request(2),!waiting && choice!=2);
+        button(190,58,112,tr("field_map"),()->{
             if (canLocate()) parent.showFieldOutlet(BlockPos.of(care.getLong("Outlet")));
         },canLocate());
         button(10,177,292,tr("plant_title"),()->{

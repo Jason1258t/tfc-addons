@@ -162,7 +162,7 @@ final class FieldCareBook {
 
     private static String plan(Context c,Request q,List<BlockPos> beds,boolean apply) {
         return Earthworks.plan(c.actor(),c.core().getBlockPos(),q.id(),beds,
-                FieldLayout.bounds(q.choice())/101,FieldLayout.bounds(q.choice())%101,LandBook.DRY_FIELD.equals(q.center())?null:q.center(),apply);
+                FieldLayout.bounds(q.choice())/101,FieldLayout.bounds(q.choice())%101,LandBook.DRY_FIELD.equals(q.center())?null:q.center(),apply,FieldLayout.code(q.choice()));
     }
 
     static void page(Context c,Request q,CompoundTag out) {

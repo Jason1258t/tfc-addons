@@ -105,6 +105,10 @@ enum FieldCrop {
     }
 
     // One score per crop, only in memory. Negative scores exclude absent seeds and unsuitable climates.
+    static FieldCrop choose(boolean grainFirst,int[] stock) {
+        return grainFirst && stock[BARLEY.ordinal()]>=0 ? BARLEY : choose(stock);
+    }
+
     static FieldCrop choose(int... stock) {
         FieldCrop best=null;
         for (var crop:values()) {

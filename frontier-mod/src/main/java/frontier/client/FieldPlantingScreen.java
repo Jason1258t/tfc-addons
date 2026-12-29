@@ -15,18 +15,18 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import static frontier.LandBook.Action.PLANT_ASSIGN;
 
-/** The player chooses only the number of harvests. The current field and its grower stay linked. */
+/** One planting order sets the harvest count and optional grain preference. The current field and its grower stay linked. */
 final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823,LINES=8;
     private final LandBookScreen parent;
     private final BlockPos center,pos;
     private final CompoundTag field;
-    private final int beds;
     private int x,y,cycles=1,ticks,page;
     private LandBook.Request preview,waiting;
     private CompoundTag seen,review;
     private Component problem;
-    private boolean assigned;
+    private boolean assigned,preferGrain;
+    private final boolean grainField;
     private List<FormattedCharSequence> lines;
 
     private static Component tr(String name,Object... args) {
@@ -40,7 +40,8 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         this.field=seen=field;
         var care=field.getCompound("FieldCare");
         pos=BlockPos.of(care.getLong("Pos"));
-        beds=care.getInt("Beds");
+        grainField=care.getBoolean("GrainField");
+        preferGrain=grainField && care.getBoolean("PreferGrain");
     }
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
     @Override public boolean isPauseScreen() {return false;}
@@ -80,7 +81,8 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
             problem=tr("timeout");
         } else if (result.contains("Error")) problem=Component.literal(result.getString("Error"));
         else if (!LandBook.plantResult(preview,result,signing)
-                || signing && (review==null || result.getLong("Work")!=review.getLong("Work")
+                || result.getInt("Fields")<1 || result.getInt("Fields")>result.getInt("Beds")
+                || signing && (review==null || result.getInt("Fields")!=review.getInt("Fields") || result.getLong("Work")!=review.getLong("Work")
                         || result.getInt("Beds")!=review.getInt("Beds"))) problem=tr("field_changed");
         else assigned=signing;
         seen=result;waiting=null;
@@ -95,12 +97,14 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
     private Component body() {
         if (waiting!=null) return tr("waiting");
         if (problem!=null) return problem;
-        if (assigned) return tr("plant_done",review.getInt("Beds"),cycles);
+        if (assigned) return tr("plant_done",review.getInt("Fields"),review.getInt("Beds"),cycles);
         if (review!=null) return Component.literal(review.getString("Estimate"));
         String status=field.getCompound("FieldCare").getString("Planting");
-        var hint=beds>LandBook.PLANT_BEDS?tr("plant_limit",beds,LandBook.PLANT_BEDS)
-                :tr("plant_hint",LandBook.PLANT_BEDS,LandBook.PLANT_CYCLES);
-        return status.isBlank()?hint:Component.literal(status+"\n").append(hint);
+        String load=field.getCompound("FieldCare").getString("Load");
+        var text=Component.empty();
+        if (!status.isBlank()) text.append(status+"\n");
+        if (!load.isBlank()) text.append(load+"\n");
+        return text.append(tr("plant_hint",LandBook.PLANT_CYCLES));
     }
 
     private void buttons() {
@@ -113,7 +117,7 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
             button(216,175,86,tr("device_next"),()->{page++;buttons();},(page+1)*LINES<lines.size());
         }
         if (waiting!=null) return;
-        if (assigned || beds>LandBook.PLANT_BEDS) {
+        if (assigned) {
             button(10,202,292,tr("care_field"),this::onClose,true);
         } else if (review!=null || problem!=null) {
             button(10,202,95,tr("advance_edit"),()->{review=null;problem=null;page=0;buttons();},true);
@@ -122,8 +126,10 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         } else {
             button(12,51,43,Component.literal("−1"),()->{cycles--;buttons();},cycles>1);
             button(257,51,43,Component.literal("+1"),()->{cycles++;buttons();},cycles<LandBook.PLANT_CYCLES);
-            button(10,202,292,tr("plant_quote"),()->{
-                preview=LandBook.plantQuote(getMenu().containerId,center,field,cycles);
+            if (grainField) button(10,202,150,tr(preferGrain?"plant_prefer":"plant_free"),
+                    ()->{preferGrain=!preferGrain;buttons();},true);
+            button(grainField?165:10,202,grainField?137:292,tr("plant_quote"),()->{
+                preview=LandBook.plantQuote(getMenu().containerId,center,field,cycles,preferGrain);
                 send(preview);
             },true);
         }
@@ -143,7 +149,7 @@ final class FieldPlantingScreen extends Screen implements MenuAccess<FactoriaCor
         if (review!=null) {
             var work=BlockPos.of(review.getLong("Work"));
             g.drawString(font,tr("care_worker",work.toShortString()),x+12,y+55,INK,false);
-        } else if (beds<=LandBook.PLANT_BEDS) {
+        } else {
             var value=tr("plant_cycles",cycles);
             g.drawString(font,value,x+156-font.width(value)/2,y+56,INK,false);
         }

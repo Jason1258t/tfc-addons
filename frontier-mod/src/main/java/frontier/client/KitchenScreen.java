@@ -135,8 +135,9 @@ final class KitchenScreen extends Screen implements MenuAccess<FactoriaCoreMenu>
         var step=stage();
         boolean current=!step.getString().isBlank();
         var note=Component.literal(page.getString(page.contains("OrderNote")?"OrderNote":"Reason"));
+        String compact=addresses.getString().replace(", ",",").replace("  ·  "," · ");
         var shortAddress=font.width(addresses)<=280?addresses.getString()
-                :font.plainSubstrByWidth(addresses.getString(),268)+"…";
+                :font.width(compact)<=280?compact:font.plainSubstrByWidth(compact,268)+"…";
         g.drawString(font,shortAddress,x+12,y+52,INK,false);
         boolean held=page.getString("OrderStage").equals("HELD");
         if (current) wrap(g,step,63,1,held?RED:GREEN);

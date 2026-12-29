@@ -18,7 +18,8 @@ import static frontier.Territory.require;
 
 /** One explicit decision by the proprietor. Coordinates and beneficiaries come from live records. */
 public final class LandReview {
-    public record Site(Plot plot,List<BlockPos> beds,BlockPos outlet) {
+    public record Site(Plot plot,List<BlockPos> beds,BlockPos outlet,int layout) {
+        public Site(Plot plot,List<BlockPos> beds,BlockPos outlet) { this(plot,beds,outlet,0); }
         public Site { beds=List.copyOf(beds); }
         public UUID farmer() { return plot.farmer(); }
         public UUID order() { return plot.order(); }
