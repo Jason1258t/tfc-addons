@@ -39,6 +39,36 @@ public final class OrderChecks {
         var a=valve.east();
         var b=a.south();
         var both=List.of(a,b);
+        var root=new CompoundTag();
+        root.putInt("Schema",1);
+        root.putBoolean("Quarantined",false);
+        var sites=new net.minecraft.nbt.ListTag();
+        root.put("Sites",sites);
+        var site=new CompoundTag();
+        sites.add(site);
+        for (String key:List.of("Order","Farmer","Town","Owner")) site.putUUID(key,UUID.randomUUID());
+        site.putLong("Core",valve.north(6).asLong());
+        site.putLong("Work",valve.north(5).above().asLong());
+        site.putLong("Outlet",valve.asLong());
+        site.putLong("First",a.asLong());
+        site.putLong("End",b.asLong());
+        site.putInt("Min",10);
+        site.putInt("Max",90);
+        site.putBoolean("Ready",false);
+        var old=Earthworks.load(root);
+        check(!old.quarantined() && old.save(new CompoundTag(),null).equals(root));
+        site.putLongArray("Beds",new long[]{a.asLong(),valve.north(4).east(4).asLong()});
+        check(Earthworks.load(root).quarantined());
+        site.remove("End");
+        var sparse=Earthworks.load(root);
+        check(!sparse.quarantined() && sparse.save(new CompoundTag(),null).equals(root));
+        for (var bad:List.of(a,valve,a.above(),valve.north(5))) {
+            site.putLongArray("Beds",new long[]{a.asLong(),bad.asLong()});
+            var invalid=Earthworks.load(root);
+            check(invalid.quarantined() && invalid.save(new CompoundTag(),null).equals(root));
+        }
+        site.putLongArray("Beds",new long[]{});
+        check(Earthworks.load(root).quarantined());
         var actor=UUID.randomUUID();
         var care=UUID.randomUUID();
         var field=UUID.randomUUID();
