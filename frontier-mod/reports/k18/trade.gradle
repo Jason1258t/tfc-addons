@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k18/trade')
+        tasks.register('compileTradeChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k18/TradeChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        def path = layout.buildDirectory.dir('k18/order-' + UUID.randomUUID()).get().asFile
+        ['tradeSeed', 'tradeChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileTradeChecks')
+                if (name == 'tradeChecks') dependsOn tasks.named('tradeSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.TradeChecks'
+                args(name == 'tradeSeed' ? 'seed' : 'reload', path.absolutePath)
+            }
+        }
+    }
+}
