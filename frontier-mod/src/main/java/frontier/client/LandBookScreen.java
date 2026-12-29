@@ -206,7 +206,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         // ESC can leave a field reply ahead of the map reinspection.
         if (result!=null && (FIELD_FORECAST.name().equals(result.getString("Action"))
                 || CARE_LIST.name().equals(result.getString("Action")) || CARE_QUOTE.name().equals(result.getString("Action"))
-                || CARE_ASSIGN.name().equals(result.getString("Action")))) {seen=result;return;}
+                || CARE_ASSIGN.name().equals(result.getString("Action")) || PLANT_QUOTE.name().equals(result.getString("Action"))
+                || PLANT_ASSIGN.name().equals(result.getString("Action")))) {seen=result;return;}
         seen=result;
         if (result!=null && (CONNECT_NETWORK.name().equals(result.getString("Action"))
                 || DISCONNECT_NETWORK.name().equals(result.getString("Action"))
@@ -240,6 +241,8 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 message=(failed?tr("field_changed"):tr("field_mapped",center.toShortString())).getString();
             } else if (result.getString("Action").equals("INSPECT")) {
                 selection=result;tab=1;fieldPage=0;
+                var work=selection.getCompound("FieldCare").getString("Planting");
+                if (!work.isBlank()) message=work+"\n"+message;
                 if (selection.hasUUID("Finding")) {
                     a=BlockPos.of(selection.getLong("First"));b=BlockPos.of(selection.getLong("Last"));
                     use=selection.getInt("Use");
@@ -364,16 +367,22 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
                 } else {
                     act(1,"demolish",DEMOLISH,true);
                     if (selection==menu.landPage() && selection.hasUUID("Parcel")
-                            && selection.contains("FieldCare",Tag.TAG_COMPOUND))
+                            && selection.contains("FieldCare",Tag.TAG_COMPOUND)) {
                         btn(164,134,139,tr("field_title"),()->{
                             if (selection!=menu.landPage()) return;
                             confirm=null;
                             minecraft.setScreen(new FieldForecastScreen(this,center,selection));
                         });
+                        btn(164,153,139,tr("plant_title"),()->{
+                            if (selection!=menu.landPage()) return;
+                            confirm=null;
+                            minecraft.setScreen(new FieldPlantingScreen(this,center,selection));
+                        });
+                    }
                     if (fieldNotice()) {
                         int pages=(font.split(Component.literal(message),293).size()+1)/2;
                         fieldPage=Math.min(fieldPage,pages-1);
-                        if (pages>1) btn(164,153,139,tr("device_page",fieldPage+1,pages).append(" →"),()->{
+                        if (pages>1) btn(164,172,139,tr("device_page",fieldPage+1,pages).append(" →"),()->{
                             fieldPage=(fieldPage+1)%pages;
                             buttons();
                         });
@@ -554,7 +563,7 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
             } else if (tab==2) print(g,Component.literal(BlockPos.of(worker().getLong("Work")).toShortString()),159,INK);
             if (tab==2 && !view.hasUUID("Project") && quote==null && worker().hasUUID("Id"))
                 print(g,tr("earned",worker().getInt("Earned")),170,INK);
-            int freeTop=hasDevice()?171:tab==0 && view.getBoolean("Working") && area>0?190:184;
+            int freeTop=hasDevice()?171:(fieldNotice() || tab==0 && view.getBoolean("Working") && area>0)?190:184;
             if (tab<3 || !selection.contains("Issue")) print(g,tr("free",Math.max(0,limit-area-reserved)),freeTop,INK);
         }
         var p=pos(mx,my);
