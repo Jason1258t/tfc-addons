@@ -68,6 +68,13 @@ final class NetworkBookF16 {
         return page(q,true);
     }
 
+    String fieldStatus(BlockPos pos) throws Exception {
+        var reply=inspect(pos);
+        var status=reply.getCompound("FieldCare").getString("Irrigation");
+        if (status.isBlank() || !status.equals(reply.getString("Message"))) throw new AssertionError("field status "+reply);
+        return status;
+    }
+
     void removedAndRevoked(BlockPos pos) throws Exception {
         if (!level.isEmptyBlock(pos) || level.getBlockEntity(pos)!=null || inspect(pos).contains("Device"))
             throw new AssertionError("device or permission survived removal and withdrawal "+pos);

@@ -43,6 +43,14 @@ final class FieldBook {
                 || !CourierAccess.permitted(level,c.actor(),new BlockPos[]{outlet}))
             return "Проверьте доступ к точке подачи воды";
         card.putLong("Outlet",outlet.asLong());
+        // Read the existing instruction only. No forecast, consent, stop timer or pump action on inspection.
+        var inlet=Territory.get(level).at(outlet);
+        if (inlet!=null && inlet.kind()==Territory.Kind.WATER && inlet.state()==Territory.State.ACTIVE
+                && inlet.town().equals(field.town()) && inlet.owner().equals(field.owner())) {
+            var status=level.getBlockEntity(outlet) instanceof IrrigationValve valve && !valve.isRemoved()
+                    ?valve.status(c.actor(),site.order()):"Автополив недоступен · на водозаборе нет вентиля";
+            card.putString("Irrigation",status);
+        }
         return "";
     }
 

@@ -105,7 +105,8 @@ public final class FieldT17 {
         approval=LandBook.careApproval(quote.menu(),review);
         book.page(approval,true);
         book.page(approval,false);
-        require(inspect(SOIL).getLong("Outlet")==OUT.asLong(),"assignment missing from field");
+        require(inspect(SOIL).getLong("Outlet")==OUT.asLong()
+                && book.fieldStatus(SOIL).equals("Автополив выключен"),"assignment missing from field");
         review=book.page(quote,true);
         require(review.getLong("Previous")==SOIL.asLong(),"no replacement warning");
         approval=LandBook.careApproval(quote.menu(),review);
@@ -124,6 +125,16 @@ public final class FieldT17 {
         var refused=book.page(new LandBook.Request(quote.menu(),CARE_LIST,found,found,found,LandBook.NONE,0,0),false);
         require(survey!=null && survey==LandSurvey.get(level).at(found)
                 && refused.getString("Error").contains("Находка"),"survey protection "+refused);
+
+        var mark=new LandBook.Request(quote.menu(),INSPECT,found,found,found,LandBook.NONE,0,0);
+        var finding=book.page(mark,true);
+        require(finding.hasUUID("Finding") && !finding.hasUUID("OldOrder"),"unexpected legacy field");
+        book.page(new LandBook.Request(quote.menu(),REVISE,found,found,found,finding.getUUID("Finding"),
+                finding.getLong("Version"),LandSurvey.Use.FIELD.ordinal()),true);
+        require(LandSurvey.get(level).at(found).reviewed(),"outline not reviewed");
+        book.page(new LandBook.Request(quote.menu(),CARE_LIST,found,found,found,LandBook.NONE,0,0),false);
+        require(Territory.get(level).at(found)==null && !book.page(mark,true).hasUUID("OldOrder"),
+                "review granted rights without a previous order");
 
         var fresh=SOIL.south(3).east();
         plot(fresh);
