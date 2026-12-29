@@ -15,14 +15,23 @@ import static frontier.Territory.require;
 final class HomeStaff {
     private HomeStaff() {}
 
-    record Terms(Action action, BlockPos point, BlockPos head, BlockEntity anchor, BlockEntity pillow,
+    // Only these professions use a standalone municipal work chest here.
+    static String profession(int index) {
+        return switch (index) {
+            case 0 -> "builder";
+            case 1 -> "artisan";
+            default -> throw new IllegalArgumentException("Выберите профессию");
+        };
+    }
+
+    record Terms(Action action, String role, BlockPos point, BlockPos head, BlockEntity anchor, BlockEntity pillow,
                  Long treasury, BlockEntity cash, long funds, int wage, long required,
                  SettlementRoster.Vacancy job, SettlementRoster.Resident person) {
         void apply(Context c) {
             switch (action) {
                 case TREASURY -> SettlementService.bindTreasury(c,point);
                 case BED -> SettlementService.registerHome(c,head);
-                case OPEN -> SettlementService.vacancy(c,"builder",head,point);
+                case OPEN -> SettlementService.vacancy(c,role,head,point);
                 case INVITE -> SettlementService.invite(c,job.id());
                 case HIRE -> SettlementService.hire(c,person.npc());
                 case ADVANCE -> MunicipalAdvance.issue(c,person.npc(),wage);
@@ -51,8 +60,12 @@ final class HomeStaff {
         accessible(c,foot);
         if (registering) {
             var land=Territory.get(l);
-            require(land.at(head)==null && land.at(foot)==null && !c.roster().claimed(head.asLong())
-                    && !c.roster().claimed(foot.asLong()),"Для первой койки нужна свободная площадка. В новом доме используйте «Заселить»");
+            require(!c.roster().claimed(head.asLong()) && !c.roster().claimed(foot.asLong()),"Место уже занято");
+            if (land.at(head)!=null || land.at(foot)!=null) {
+                var id=HomeResidence.booking(l,head);
+                require(id!=null && id.equals(HomeResidence.booking(l,foot)),"Выберите свободную площадку или койку сданного дома");
+                HomeResidence.validateBed(c,head);
+            }
         }
         require(!state.getValue(BedBlock.OCCUPIED) && !l.getBlockState(foot).getValue(BedBlock.OCCUPIED),
                 "На кровати спят");
@@ -81,11 +94,35 @@ final class HomeStaff {
                 "Место приезда на чужом участке · "+at.toShortString());
     }
 
+    static SettlementRoster.Vacancy unfilled(SettlementRoster roster,SettlementRoster.Town town,BlockPos a) {
+        return town.vacancies().stream().filter(v->v.work()==a.asLong() && "minecraft:chest".equals(v.workBlock())
+                && ("builder".equals(v.role()) || "artisan".equals(v.role())) && roster.inhabitant(town,v.id())==null)
+                .findFirst().orElse(null);
+    }
+
+    /** Closing an empty job releases the reservation only. No NPC, money, storage or land changes. */
+    static SettlementRoster.Vacancy withdrawal(Context c,HomeRequest q,CompoundTag out) {
+        accessible(c,q.a());
+        var job=unfilled(c.roster(),c.town(),q.a());
+        require(q.index()==0 && job!=null,"Вакансия уже занята или закрыта");
+        var head=BlockPos.of(job.bed());
+        accessible(c,head);
+        require(!CourierJob.book(c.level()).occupied(q.a()),"Сначала завершите доставку или верните груз");
+        if ("builder".equals(job.role()))
+            HomeBuild.checkVacancyRelease(Territory.get(c.level()),c.town().id(),job.id());
+        out.putString("Role",job.role());
+        out.putLong("JobBed",job.bed());
+        out.putString("Status",SettlementRoles.get().labels().get(job.role())+" · освободится койка "+head.toShortString());
+        return job;
+    }
+
     static Terms review(Context c,HomeRequest q,CompoundTag out) {
         var t=c.town();
         var l=c.level();
         var a=q.a();
         accessible(c,a);
+        // An unavailable bed or insufficient funds can block an invitation without blocking withdrawal.
+        if (unfilled(c.roster(),t,a)!=null) out.putBoolean("Vacant",true);
         int wage=SettlementRoles.get().dailyWageSpur;
         var treasury=t.treasury();
         var till=treasury==null?null:BlockPos.of(treasury);
@@ -96,6 +133,7 @@ final class HomeStaff {
         var job=t.vacancies().stream().filter(v->v.work()==a.asLong()).findFirst().orElse(null);
         var r=job==null?null:c.roster().inhabitant(t,job.id());
         long required=SettlementRoster.required(t.vacancies().size()+(job==null?1:0));
+        String role=profession(q.index());
         Action action;
         BlockPos head=null;
         if (l.getBlockState(a).getBlock() instanceof BedBlock) {
@@ -116,16 +154,20 @@ final class HomeStaff {
                 action=TREASURY;
                 out.putString("Status","Назначьте отдельный сундук для выплат. Положите в него выручку от торговли");
             } else if (a.equals(till)) {
-                out.putString("Status","Казна назначена. Выберите другой сундук для строителя");
+                out.putString("Status","Казна назначена. Выберите другой рабочий сундук");
                 return null;
             } else if (job==null) {
                 require(!c.roster().claimed(a.asLong()),"Сундук уже занят");
+                out.putBoolean("ChooseRole",true);
+                out.putString("Role",role);
                 head=freeBed(c,q.b());
                 require(funds>=required,"Для всех вакансий нужно "+required+" spur. Не хватает "+(required-funds));
                 action=OPEN;
-                out.putString("Status","Строитель · "+wage+" spur/день · койка "+head.toShortString());
+                out.putString("Status",SettlementRoles.get().labels().get(role)+" · "+wage+" spur/день · койка "+head.toShortString());
             } else {
-                require("builder".equals(job.role()),"Здесь работает другой специалист");
+                role=job.role();
+                require("builder".equals(role) || "artisan".equals(role),"Здесь работает другой специалист");
+                out.putString("Role",role);
                 head=bed(c,BlockPos.of(job.bed()),false);
                 require(head.asLong()==job.bed(),"Восстановите прежнее направление койки");
                 if (r==null) {
@@ -140,20 +182,20 @@ final class HomeStaff {
                 } else {
                     require(r.phase()==SettlementRoster.Phase.HIRED,"Дождитесь подтверждения прибытия или ухода");
                     var pay=MunicipalAdvance.view(c,r.npc());
-                    out.putString("Status","Строитель "+r.npc().toString().substring(0,8)+" · аванс "+pay.advanced()
+                    out.putString("Status",SettlementRoles.get().labels().get(role)+" "+r.npc().toString().substring(0,8)+" · аванс "+pay.advanced()
                             +" · остаток первой ставки "+pay.remaining()+" spur");
                     if (!pay.available()) return null;
                     action=ADVANCE;
                 }
                 if (action!=ADVANCE) {
                     require(funds>=required,"Пополните казну до "+required+" spur");
-                    out.putString("Status","Строитель · "+wage+" spur/день · "+
+                    out.putString("Status",SettlementRoles.get().labels().get(role)+" · "+wage+" spur/день · "+
                             (r==null?"ожидаем кандидата":"кандидат "+r.npc().toString().substring(0,8)));
                 }
                 if (r!=null) out.putUUID("Worker",r.npc());
             }
         }
-        return new Terms(action,a,head,l.getBlockEntity(a),head==null?null:l.getBlockEntity(head),
+        return new Terms(action,role,a,head,l.getBlockEntity(a),head==null?null:l.getBlockEntity(head),
                 treasury,till==null?null:l.getBlockEntity(till),funds,wage,required,job,r);
     }
 }

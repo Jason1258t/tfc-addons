@@ -92,10 +92,10 @@ def submit(root, step, source, route=None):
             args.update(timeout=1400, commands=[command], untilTimeout=900,
                         untilLog="FRONTIER HOME18 " + route.upper() + " (" + step.upper() + " PASS|.*ASSERTFAIL)",
                         note=command + " " + root.name[-40:-28])
-        if step == "admit":
-            args.update(timeout=650, commands=["frontier-home18-test admit"],
-                        untilLog="FRONTIER HOME18 (ADMIT PASS|ASSERTFAIL)", untilTimeout=200,
-                        note="frontier-home18-admit " + root.name[-40:-28])
+        if step in ("admit", "enlist", "decree"):
+            args.update(timeout=650, commands=["frontier-home18-test " + step],
+                        untilLog="FRONTIER HOME18 (" + step.upper() + " PASS|ASSERTFAIL)", untilTimeout=200,
+                        note="frontier-home18-" + step + " " + root.name[-40:-28])
         if step == "access":
             args.update(timeout=1050, commands=["frontier-home18-test continue"],
                         untilLog="FRONTIER HOME18 (MOVED|ASSERTFAIL)", untilTimeout=800,
@@ -144,6 +144,10 @@ def collect(root, step, job, route=None):
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
     if step == "shift":
         marker = "FRONTIER HOME18 SHIFT PASS done=106 paid=192 till=64 pausedAt=1 resumedAt=1 manualAt=2 autoAt=3 reason=NO_HOME"
+    if step == "decree":
+        marker = "FRONTIER HOME18 DECREE PASS active=denied stale=denied replay=denied retained=2 paid=64 till=128"
+    if step == "enlist":
+        marker = "FRONTIER HOME18 ENLIST PASS door=denied swap=denied replay=denied hired=artisan paid=0 till=128"
     if step == "admit":
         marker = "FRONTIER HOME18 ADMIT PASS invite=denied hire=denied hired=1 paid=0 till=128"
     if step == "access":
@@ -203,7 +207,7 @@ def verify_step(root, route, step, job, world, prior):
 
 
 def resume_build(root, step):
-    source = glazed if step == "admit" else pause
+    source = glazed if step in ("admit", "enlist") else pause
     original = cache / source
     if json.loads((original / "result.json").read_text())["verdict"] != "passed" or not (original / "world/level.dat").is_file():
         raise SystemExit("Missing build world " + source)
@@ -284,7 +288,7 @@ def follow(root, route, previous=None):
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
-    elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access", "admit"):
+    elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access", "admit", "enlist", "decree"):
         resume_build(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 4 and sys.argv[1] == "loss":
         loss(Path(sys.argv[2]).resolve(strict=True), Path(sys.argv[3]).resolve(strict=True))
@@ -295,4 +299,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|admit|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")
+        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")

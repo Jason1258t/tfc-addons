@@ -284,11 +284,18 @@ public final class HomeBuildChecks {
         var changed=(ChestBlockEntity)read(DEST,prior.copy()).items();
         changed.getPersistentData().getCompound(HomeBuild.STAMP).putUUID("Job",job2);
         denied(()->HomeBuild.previous(finished,TOWN,OWNER,CORE,changed));
+        denied(()->HomeRelease.erase(original,changed.getPersistentData()));
+        check(HomeRelease.erase(original,work.getPersistentData()),"current receipt");
+        var freed=(ChestBlockEntity)read(DEST,prior.copy()).items();
+        freed.getPersistentData().remove(HomeBuild.STAMP);
+        check(HomeBuild.previous(finished,TOWN,OWNER,CORE,freed).equals(LandBook.NONE),"stock free after decree");
 
         var next=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(second,BUILDER,JOB,202),empty,133);
         finished.homeOrder(second,next);
         next.done=56;
         next.stamp(work);
+        check(!HomeRelease.erase(original,work.getPersistentData()),"second receipt must survive");
+        denied(()->HomeRelease.erase(next,new CompoundTag()));
         var active=Territory.load(null,finished.save(new CompoundTag(),lookup));
         var current=(ChestBlockEntity)read(DEST,save(new CourierOrder.Port(work))).items();
         check(active.home(second).equals(longer) && active.homeOrder(first).complete()
@@ -483,7 +490,9 @@ public final class HomeBuildChecks {
         var ledger=new CourierJob(lookup);
         denied(()->ledger.reserve(id,B,3,source,dest,null,null,manifest));
         denied(()->ledger.reserve(OTHER,B,4,source,dest,null,null,manifest));
+        HomeRelease.stopped(order,ledger);
         ledger.reserve(id,B,4,source,dest,null,null,manifest);
+        denied(()->HomeRelease.stopped(order,ledger));
         var box=(ChestBlockEntity)dest.items();
         var reserved=HomeDelivery.recall(HomeDelivery.current(order,box,ledger),box);
         check(reserved!=null && reserved.id().equals(id) && reserved.phase()==CourierJob.Phase.RESERVED,"reserved offer");
@@ -500,6 +509,7 @@ public final class HomeBuildChecks {
         source.items().setItem(3,new ItemStack(glass,6));
         ledger.visit(ledger.owned(OWNER,id),source,dest,WORK);
         check(ledger.owned(OWNER,id).phase()==CourierJob.Phase.CARRYING && source.items().countItem(glass)==2,"pickup");
+        denied(()->HomeRelease.stopped(order,ledger));
         var carrying=HomeDelivery.recall(HomeDelivery.current(order,box,ledger),box);
         check(carrying!=null && !carrying.equals(reserved),"pickup invalidates reserved offer");
         var plan=new HomePlan(CORE,Direction.NORTH,"oak",panes);
@@ -526,6 +536,7 @@ public final class HomeBuildChecks {
         check(pending.phase()==CourierJob.Phase.CARRYING && pending.view(OWNER).cargo().getCount()==4,"lost receipt delivered");
         // Even a direct cancellation in the journal cannot prove that the old receiver never accepted the load.
         lost.cancelOwned(OWNER,id);
+        denied(()->HomeRelease.stopped(order,lost));
         for (int n=0;n<3;n++) lost.visit(pending,origin,empty,WORK);
         denied(()->HomeRepair.inspect(order,spare,lost.occupied(DEST),pending.phase()));
         check(pending.phase()==CourierJob.Phase.RETURNING && pending.view(OWNER).cargo().getCount()==4
@@ -548,6 +559,8 @@ public final class HomeBuildChecks {
                 && backFrom.items().getItem(3).is(glass) && backFrom.items().getItem(3).getCount()==6
                 && backTo.items().countItem(glass)==0 && backTo.data().getCompound(HomeBuild.STAMP).equals(order.save()),
                 "cancel returned material exactly once, no change of employer");
+        HomeRelease.stopped(order,returning);
+        System.out.println("PASS decree denied during reservation, transit and return, allowed after return");
         System.out.println("PASS "+trip.item()+" return 6→2+4→6+0, reloaded return bound to job, keeper and manifest");
         var a=read(WORK,save(source));
         var b=read(DEST,save(dest));

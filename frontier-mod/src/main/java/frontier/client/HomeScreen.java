@@ -88,7 +88,14 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                 page.putString("Error",current.getString("Error"));
             } else page=current;
             waiting=null;
-            if (reset) select(draft.view(),draft.facing(),draft.wood(),0);
+            if (reset) {
+                var next=switch (draft.view()) {
+                    case WITHDRAW -> View.STAFF;
+                    case RELEASE -> site;
+                    default -> draft.view();
+                };
+                select(next,draft.facing(),draft.wood(),0);
+            }
             else buttons();
         } else if (++age>120) {
             waiting=null;
@@ -102,7 +109,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private void select(View view,int facing,int wood,int index) {
         choosingBuilder=index!=0 && view!=View.STAFF && builders();
         BlockPos second=marker;
-        if (view==View.STAFF) second=bed;
+        if (view==View.STAFF || view==View.WITHDRAW) second=bed;
         else if (view.road() && !pinned)
             second=WarehousePlan.at(draft.a(),FACES.get(facing),2,0,-length);
         draft=new HomeRequest(draft.menu(),view,draft.a(),second,facing,wood,index,Action.REVIEW,0);
@@ -177,19 +184,22 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         clearWidgets();
         if (waiting!=null) return;
         if (confirm!=null) {
-            // A double-click on the write-off button must never sign the loss.
-            boolean loss=confirm==Action.WRITE_OFF;
-            button(loss?134:8,204,loss?170:120,tr("undo"),()->{confirm=null;buttons();});
-            button(loss?8:134,204,loss?120:170,Component.translatable("frontier.land.confirm"),()->{
+            // Keep confirmation outside the original button for destructive actions.
+            boolean separate=confirm==Action.WRITE_OFF || confirm==Action.CLOSE_JOB || confirm==Action.RELEASE_HOME;
+            button(separate?134:8,204,separate?170:120,tr("undo"),()->{confirm=null;buttons();});
+            button(separate?8:134,204,separate?120:170,Component.translatable("frontier.land.confirm"),()->{
                 if (seen!=getMenu().landPage()) send(draft);
                 else send(draft.with(confirm,page.getLong("Signature")));
             });
             return;
         }
-        button(8,26,79,tr("site"),()->select(site,draft.facing(),draft.wood(),0));
+        if (page.getBoolean("SignedHome"))
+            button(8,26,79,tr("decree"),()->select(View.RELEASE,draft.facing(),draft.wood(),0))
+                    .setTooltip(Tooltip.create(tr("decree_help")));
+        else button(8,26,79,tr("site"),()->select(site,draft.facing(),draft.wood(),0));
         button(90,26,98,tr("staff"),()->select(View.STAFF,draft.facing(),draft.wood(),0));
         button(191,26,113,Component.translatable("frontier.land.refresh"),()->send(draft));
-        if (draft.view()!=View.STAFF && !page.hasUUID("Booking")) {
+        if (draft.view()!=View.STAFF && draft.view()!=View.WITHDRAW && draft.view()!=View.RELEASE && !page.hasUUID("Booking")) {
             int n=page.contains("Road")?page.getInt("Road"):length;
             button(8,124,19,tr("shorter"),()->road(n-1,false)).active=n>HomePlan.MIN_ROAD;
             button(29,124,101,tr(pinned?"road_auto":"road_mark"),()->road(n,!pinned))
@@ -206,13 +216,21 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         }
         button(8,204,62,Component.translatable("frontier.land.back"),this::onClose);
         var free=page.getLongArray("FreeBeds");
+        if (draft.view()==View.STAFF && page.getBoolean("Vacant"))
+            button(8,111,144,tr("withdraw"),()->select(View.WITHDRAW,draft.facing(),draft.wood(),0));
+        if (draft.view()==View.STAFF && page.getBoolean("ChooseRole")) {
+            boolean artisan="artisan".equals(page.getString("Role"));
+            button(8,111,144,tr(artisan?"role_artisan":"role_builder"),
+                    ()->select(View.STAFF,draft.facing(),draft.wood(),artisan?0:1))
+                    .setTooltip(Tooltip.create(tr("switch_role")));
+        }
         if (free.length>0 && draft.view()==View.STAFF) {
             int index=-1;
             for (int i=0;i<free.length;i++) if (free[i]==bed.asLong()) index=i;
             int next=(index+1)%free.length;
             button(157,111,146,tr("free_bed",next+1,free.length),()->{
                 bed=BlockPos.of(free[next]);
-                select(View.STAFF,draft.facing(),draft.wood(),0);
+                select(View.STAFF,draft.facing(),draft.wood(),draft.index());
             }).setTooltip(Tooltip.create(tr("new_bed")));
         }
         if (!page.getBoolean("Success")) return;
@@ -323,12 +341,16 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             g.drawCenteredString(font,Component.translatable("frontier.land.waiting"),x+156,y+100,INK);
             return;
         }
-        boolean staff=draft.view()==View.STAFF;
+        boolean staff=draft.view()==View.STAFF || draft.view()==View.WITHDRAW;
         var point=page.contains("Corner")?BlockPos.of(page.getLong("Corner")):draft.a();
         line(g,Component.literal("A  "+point.toShortString()),9,47,145,INK,mx,my);
-        if (staff) {
+        if (draft.view()==View.WITHDRAW) {
+            if (page.contains("JobBed"))
+                line(g,tr("bed_at",BlockPos.of(page.getLong("JobBed")).toShortString()),157,47,145,INK,mx,my);
+            g.drawWordWrap(font,tr("withdraw_help"),x+10,y+60,291,INK);
+        } else if (staff) {
             line(g,Component.literal("Б  "+draft.b().toShortString()),157,47,145,INK,mx,my);
-            g.drawWordWrap(font,tr("instructions"),x+10,y+60,291,INK);
+            g.drawWordWrap(font,tr("artisan".equals(page.getString("Role"))?"artisan_help":"instructions"),x+10,y+60,291,INK);
             g.drawWordWrap(font,Component.literal(page.getString("Funds")),x+10,y+135,291,GREEN);
         } else if (page.contains("Corner")) {
             drawing(g);
@@ -369,7 +391,9 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         g.fill(x+7,y+164,x+305,y+200,0xffdac79e);
         boolean error=page.contains("Error");
         var status=confirm==null?Component.literal(page.getString(error?"Error":"Status")):
-                tr("confirm_"+confirm.name().toLowerCase(Locale.ROOT));
+                tr("confirm_"+confirm.name().toLowerCase(Locale.ROOT)
+                        +("artisan".equals(page.getString("Role")) && (confirm==Action.OPEN || confirm==Action.HIRE)?"_artisan":""));
+        if (confirm==Action.RELEASE_HOME && !page.getBoolean("Complete")) status=tr("confirm_stop_home");
         if (confirm==null && !error && "BOOK".equals(page.getString("Next"))) {
             var title=tr("site_total",page.getInt("Total"),page.getInt("Road"));
             status=page.getBoolean("Panes")?title.copy().append(" ").append(tr("cut")):title;

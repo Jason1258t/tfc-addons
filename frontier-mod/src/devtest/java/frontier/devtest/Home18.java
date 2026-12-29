@@ -32,7 +32,8 @@ public final class Home18 {
             PILLOW=BASE.offset(7,0,2), OLD=BASE.offset(7,0,4), BENCH=BASE.offset(11,0,0),
             TILL=BASE.offset(2,0,4);
     private static HomePlan plan;
-    private static boolean glass() {return "glass".equals(mode) || "admit".equals(mode);}
+    private static boolean admission() {return "admit".equals(mode) || "enlist".equals(mode);}
+    private static boolean glass() {return "glass".equals(mode) || admission();}
     private static final String HAMMER="tfc:metal/hammer/copper";
     private static final String PREFIX="FRONTIER HOME18 ";
     private static String mode,result="IDLE";
@@ -43,7 +44,7 @@ public final class Home18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-home18-test").requires(s->s.hasPermission(4));
-        for (String step:new String[]{"start","continue","reload","glass","admit"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"start","continue","reload","glass","admit","enlist","decree"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
             mode=step;result="RUNNING";
@@ -253,6 +254,10 @@ public final class Home18 {
         require(plan.equals(Territory.get(level).home(id)) && chest(TILL).isEmpty(),"wrong glass world");
         // Separate fixture funds for two vacancies. No advance to the new hire.
         for (int i=0;i<2;i++) chest(TILL).setItem(i,item(SPUR).copyWithCount(64));
+        if (mode.equals("enlist")) {
+            enlist(c);
+            return;
+        }
         SettlementService.registerHome(c,plan.head());
         var job=SettlementService.vacancy(c,"artisan",plan.head(),BENCH);
         HomeResidenceProbe.closedRoom(c,plan,()->SettlementService.invite(c,job.id()));
@@ -269,11 +274,74 @@ public final class Home18 {
         result="ADMIT PASS invite=denied hire=denied hired=1 paid=0 till=128 id="+id+" npc="+resident;
     }
 
+    // Distinct from admit: only the signed book may change the roster. The work chest is a fixture.
+    private static void enlist(SettlementService.Context c) {
+        require(level.getBlockState(BENCH).is(Blocks.CRAFTING_TABLE),"wrong work fixture");
+        level.setBlock(BENCH,Blocks.CHEST.defaultBlockState(),3);
+        var register=offer(review(plan.head(),0),HomeRequest.Action.BED);
+        HomeResidenceProbe.closedRoom(c,plan,()->{
+            var response=HomeBook.page(owner,register);
+            require(!response.getBoolean("Success"),"registered behind a closed door");
+            throw new IllegalArgumentException(response.getString("Error"));
+        });
+        require(!c.town().homes().contains(plan.head().asLong()),"refused bed leaked into roster");
+        act(plan.head(),HomeRequest.Action.BED);
+        var artisan=new HomeRequest(81,HomeRequest.View.STAFF,BENCH,plan.head(),0,0,1,REVIEW,0);
+        var automatic=new HomeRequest(81,HomeRequest.View.STAFF,BENCH,plan.head(),0,0,0,REVIEW,0);
+        var signed=offer(artisan,OPEN);
+        require(!HomeBook.page(owner,automatic.with(OPEN,signed.signature())).getBoolean("Success")
+                && !HomeBook.page(owner,signed).getBoolean("Success")
+                && c.town().vacancies().size()==1 && c.town().freeHome(plan.head().asLong()),"swapped role or replay");
+        accept(offer(artisan,OPEN));
+        for (var action:new HomeRequest.Action[]{INVITE,HIRE}) {
+            var next=page(automatic);
+            require(next.getString("Role").equals("artisan") && !next.getBoolean("ChooseRole")
+                    && next.getString("Next").equals(action.name()) && next.getLong("Signature")!=0,"job changed "+next);
+            accept(automatic.with(action,next.getLong("Signature")));
+        }
+        resident=byWork(BENCH);
+        var room=page(review(SITE,0));
+        require(resident.equals(room.getUUID("Occupant")) && c.town().residence(resident).profession().equals("artisan")
+                && c.town().residences().size()==2 && !c.town().freeHome(plan.head().asLong())
+                && SettlementPayroll.get(level).account(resident).paidTotal()==0 && chest(BENCH).isEmpty(),"wrong hire");
+        balances(106,128);
+        result="ENLIST PASS door=denied swap=denied replay=denied hired=artisan paid=0 till=128 id="+id+" npc="+resident;
+    }
+
+    private static void decree() {
+        var request=new HomeRequest(81,HomeRequest.View.RELEASE,SITE,PILLOW,0,0,0,REVIEW,0);
+        balances(2,128);
+        var original=chest(WORK).saveCustomOnly(level.registryAccess());
+        var contract=context().town().residence(builder).contract();
+        var blocked=HomeBook.page(owner,request);
+        require(!blocked.getBoolean("Success") && blocked.getString("Error").contains("пауз"),"live order "+blocked);
+        act(SITE,PAUSE);
+        var stale=offer(request,RELEASE_HOME);
+        require(level.isEmptyBlock(plan.room()),"room fixture");
+        level.setBlock(plan.room(),Blocks.STONE.defaultBlockState(),3);
+        require(!HomeBook.page(owner,stale).getBoolean("Success"),"changed plot");
+        level.setBlock(plan.room(),Blocks.AIR.defaultBlockState(),3);
+        balances(2,128);
+        accept(offer(request,RELEASE_HOME));
+        var land=Territory.get(level);
+        require(land.at(SITE)==null && land.at(plan.end())==null && land.at(plan.approach())==null
+                && land.home(id)==null && HomeBuild.progress(level,id)==-1,"title retained");
+        var stock=chest(WORK);
+        require(!stock.getPersistentData().contains("FrontierHomeBuild")
+                && original.get("Items").equals(stock.saveCustomOnly(level.registryAccess()).get("Items")),"stock changed");
+        require(contract.equals(context().town().residence(builder).contract()) && SettlementService.balance(context())==128
+                && SettlementPayroll.get(level).account(builder).paidTotal()==64,"payroll changed");
+        for (var step:plan.steps().subList(0,2)) for (var part:step.parts())
+            require(level.getBlockState(part.pos())==part.state(),"automatic demolition");
+        require(!page(review(SITE,0)).contains("Signature"),"uncleared plot reopened");
+        result="DECREE PASS active=denied stale=denied replay=denied retained=2 paid=64 till=128 id="+id;
+    }
+
     private static void begin() throws Exception {
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         level.players().add(owner);
         near(CORE);
-        if (mode.equals("admit")) {
+        if (admission()) {
             owner.containerMenu=new FactoriaCoreMenu(81,owner.getInventory(),CORE);
             admit();
             return;
@@ -285,6 +353,10 @@ public final class Home18 {
             builder=byWork(WORK);
             resident=byWork(BENCH);
             require(plan.equals(Territory.get(level).home(id)),"wrong house");
+            if (mode.equals("decree")) {
+                decree();
+                return;
+            }
             if (mode.equals("reload")) {
                 balances(106,64);
                 HomeResidenceProbe.assigned(owner,CORE,id,resident,builder);
