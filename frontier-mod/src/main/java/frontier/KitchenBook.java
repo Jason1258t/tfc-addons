@@ -122,6 +122,7 @@ final class KitchenBook {
                     && point.town().equals(town.id()) && missing(c,point),"Прилавок изменился. Обновите список");
             require(!KitchenPurchase.locked(level,point.cook()),"Сначала завершите закупку кухни");
             DiningRoom.get(level).stop(town.id(),owner.getUUID(),point.cook(),point.store(),q.revision());
+            KitchenPurchase.retire(level,point.store());
             revision=DiningRoom.revision(level);
             out.putBoolean("Retired",true);
         }

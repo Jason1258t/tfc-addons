@@ -22,7 +22,8 @@ final class LandLedger {
             var c=LandFoundation.context(player,core);
             require(player.getUUID().equals(c.town().owner()) && player.mayBuild() && player.isAlive(),"Нужен владелец поселения");
             boolean tax=q.action()==Action.FARM_TAX_VIEW || q.action()==Action.FARM_TAX_SET;
-            boolean purchase=q.action()==Action.FARM_LIST || q.action()==Action.FARM_QUOTE
+            boolean purchase=q.action()==Action.FARM_TARGET_VIEW || q.action()==Action.FARM_TARGET_SET
+                    || q.action()==Action.FARM_LIST || q.action()==Action.FARM_QUOTE
                     || q.action()==Action.FARM_BUY || q.action()==Action.FARM_CANCEL;
             boolean build=q.action()==Action.BUILD_QUOTE || q.action()==Action.BUILD_ASSIGN || q.action()==Action.BUILD_RETURN;
             boolean drill=q.action()==Action.DRILL_QUOTE || q.action()==Action.DRILL_ASSIGN;
@@ -33,6 +34,7 @@ final class LandLedger {
             boolean network=irrigation || q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
                 if (q.action()!=Action.FARM_TAX_SET) menu.taxOffer=null;
+                if (q.action()!=Action.FARM_TARGET_SET) menu.targetOffer=null;
                 if (q.action()!=Action.FARM_BUY) menu.purchaseOffer=null;
                 if (purchase) menu.kitchenOffer=null;
                 if (q.action()!=Action.BUILD_ASSIGN) menu.buildOffer=null;
@@ -191,6 +193,7 @@ final class LandLedger {
                 menu.buildOffer=null;
                 menu.purchaseOffer=null;
                 menu.taxOffer=null;
+                menu.targetOffer=null;
             }
             out.remove("GalleryToken");out.remove("Gallery");out.putBoolean("Success",false);
             var reason=String.valueOf(ex.getMessage());
