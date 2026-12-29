@@ -78,7 +78,9 @@ public final class SupplyTest {
         trace("plot moisture="+h+" temperature="+t);
     }
 
-    static void start() throws Exception {
+    static void start() throws Exception { start(true); }
+
+    static void start(boolean explicitRate) throws Exception {
         StandCalendar.set(level,STEP==null?1200:3000);
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         near(FARM);
@@ -102,7 +104,7 @@ public final class SupplyTest {
         level.setBlock(FARM,Blocks.CHEST.defaultBlockState(),3);
         level.setBlock(TARGET,Blocks.CHEST.defaultBlockState(),3);
         SettlementService.bindTreasury(context(),CITY);
-        FreeFarmCounter.rate(owner,CORE,1000);
+        if (explicitRate) FreeFarmCounter.rate(owner,CORE,1000);
         farmer=SettlementService.approveFarm(context(),HOME,FARM);
         trace("consent farmer="+farmer+" city=0");
     }
