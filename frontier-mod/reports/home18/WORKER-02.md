@@ -41,3 +41,28 @@
 ## Приёмка
 
 Сверить ID, work, оригинальные байты и SHA-256 каждой доставки. Через HomeWorkerChecks сравнить 12 ответов с проверкой физической доступности и HomeRelocation.accepts, восемь пар с SettlementRoster.required при ставке первого выпуска. Результат является независимым контрольным набором, не серверной приёмкой и не закрытием карточки проверок перезапуска.
+
+
+## Принятые оригиналы · 30 декабря 00:39 МСК
+
+Оба результата без LF. Содержимое исходных файлов проверено побайтно по proof.git в каталоге оператора. На каждый коммит один добавленный файл, совпали родитель, дерево, оба ордера approved и завершённая попытка. Сравнение с игровыми правилами выполнено на 1891e703, JDK 21. Результаты build/home18-delivery-check.log, build/forge-consent.log и build/forge-reserve.log. Это контрольные данные для локальных проверок. Старая попытка передачи подмен сохранений не закрыта.
+
+### [home18-consent.json](home18-consent.json)
+
+- [C.json](/Users/ivan/.local/share/forge-spirits/frontier-1229-18/proofs/C.json), задача tM6A4BYYKEMP7HKYIKXCUTIPWOK, попытка aEPO3IFDS3UCJOGSX2NEP3OVXGM.
+- d711441a3f1aa0417c41ce8326e235d89c6f6238 → d2a7f3f46ab3dcedd04ccbee300c498d5616f5d4. Ордера ship-4d0ebbd11c78122efddac70b12afb994c8fc604a, verify-4d0ebbd11c78122efddac70b12afb994c8fc604a.
+- SHA-256 ad6b5dbad8db23ea006ab54475b8bf1a7a3a42f5259dbc74a52fc7770cde5a75, 14 байт. Совпали 12 ответов.
+
+```sh
+./gradlew --offline --max-workers=1 -I reports/home18/book.gradle homeWorkerChecks -Pdelivery=consent -Poriginal="$PWD/reports/home18/home18-consent.json" -Psha=ad6b5dbad8db23ea006ab54475b8bf1a7a3a42f5259dbc74a52fc7770cde5a75
+```
+
+### [home18-reserve.json](home18-reserve.json)
+
+- [R.json](/Users/ivan/.local/share/forge-spirits/frontier-1229-18/proofs/R.json), задача tWUIW745EDNVBBABZKOBRYFZLPL, попытка aDOFUCXRKIPAEJOE5N2K2LLKN63.
+- d2a7f3f46ab3dcedd04ccbee300c498d5616f5d4 → 1271ce53585c5b8fd9eeb6a162e754d57d619be4. Ордера ship-252760a8f099d0e8f493667a89d1833fbed1eee6, verify-252760a8f099d0e8f493667a89d1833fbed1eee6.
+- SHA-256 6873c546c3604e52703ec348d24bf848f24b9d9a6d76d394f75966ba8eec1eb0, 67 байт. Совпали 8 пар сумм.
+
+```sh
+./gradlew --offline --max-workers=1 -I reports/home18/book.gradle homeWorkerChecks -Pdelivery=reserve -Poriginal="$PWD/reports/home18/home18-reserve.json" -Psha=6873c546c3604e52703ec348d24bf848f24b9d9a6d76d394f75966ba8eec1eb0
+```
