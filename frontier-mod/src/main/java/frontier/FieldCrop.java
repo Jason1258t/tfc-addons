@@ -2,6 +2,7 @@ package frontier;
 
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.ToLongFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -125,10 +126,59 @@ enum FieldCrop {
         return free >= (chest.getItem(1).isEmpty() ? 1 : 2);
     }
 
-    /** Plan on detached stacks. Use F2's before/after checks for the single server-thread commit. */
+    private static final int PRIVATE_RESERVE=2, LOT_LIMIT=6;
+
+    // Reading a creation date can update a shared TFC component. Inspect only a detached stream copy.
+    private static long freshDate(ServerLevel level,ItemStack stack) {
+        if (stack.isEmpty() || stack.getCount()>stack.getMaxStackSize()) return -1;
+        for (var entry:stack.getComponentsPatch().entrySet()) {
+            var key=BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(entry.getKey());
+            if (key==null || !key.toString().equals("tfc:food") || entry.getValue().isEmpty()) return -1;
+        }
+        try {
+            var sample=KitchenReadiness.detached(level,stack);
+            return CourierFood.inspect(sample,CourierFood.NONE)==CourierFood.State.FRESH
+                    ? CourierFood.date(sample.save(level.registryAccess())) : -1;
+        } catch (RuntimeException | LinkageError unsupported) {
+            return -1;
+        }
+    }
+
+    boolean deposit(ServerLevel level,Container chest,List<ItemStack> cargo,boolean market,boolean surplus) {
+        return deposit(chest,level.registryAccess(),cargo,market && marketable,this::seed,this::food,
+                surplus && market && marketable ? stack->freshDate(level,stack) : null);
+    }
+
     static boolean deposit(Container chest, HolderLookup.Provider lookup, List<ItemStack> cargo, boolean market,
                            Predicate<ItemStack> seed, Predicate<ItemStack> food) {
-        var image = FarmInventory.copy(chest, chest.getContainerSize(), ignored -> -1);
+        return deposit(chest,lookup,cargo,market,seed,food,null);
+    }
+
+    // TFC's component equality can itself change a spoiled stack. Only compare matching fresh batches.
+    private static void store(FarmInventory image,int size,ItemStack rest,long date,ToLongFunction<ItemStack> fresh) {
+        if (date>=0) for (int i=2;i<size && !rest.isEmpty();i++) {
+            var old=image.get(i);
+            if (!old.is(rest.getItem()) || old.getCount()>=old.getMaxStackSize() || fresh.applyAsLong(old)!=date
+                    || !ItemStack.isSameItemSameComponents(old,rest)) continue;
+            image.put(rest.split(Math.min(rest.getCount(),old.getMaxStackSize()-old.getCount())),i,i+1);
+        }
+        for (int i=2;i<size && !rest.isEmpty();i++) if (image.get(i).isEmpty()) image.put(rest,i,i+1);
+        if (!rest.isEmpty()) throw FarmMarket.fail("NO_SPACE");
+    }
+
+    /** Plan on detached stacks. Use F2's before/after checks for the single server-thread commit.
+     * A non-null date reader selects the book's surplus policy. The legacy market command still offers one. */
+    static boolean deposit(Container chest, HolderLookup.Provider lookup, List<ItemStack> cargo, boolean market,
+                           Predicate<ItemStack> seed, Predicate<ItemStack> food,ToLongFunction<ItemStack> fresh) {
+        int size=chest.getContainerSize();
+        var image = FarmInventory.copy(chest, size, ignored -> -1);
+        boolean offer=market && image.get(0).isEmpty();
+        int keep=PRIVATE_RESERVE;
+        long lot=-1;
+        if (offer && fresh!=null) for (int i=2;i<size && keep>0;i++) {
+            var old=image.get(i);
+            if (food.test(old) && fresh.applyAsLong(old)>=0) keep=Math.max(0,keep-old.getCount());
+        }
         try {
             for (var item : cargo) {
                 var rest = item.copy();
@@ -137,10 +187,25 @@ enum FieldCrop {
                     int space = reserve.isEmpty() ? rest.getMaxStackSize()
                             : ItemStack.isSameItemSameComponents(reserve, rest) ? reserve.getMaxStackSize() - reserve.getCount() : 0;
                     if (space > 0) image.put(rest.split(Math.min(space, rest.getCount())), 1, 2);
-                } else if (market && food.test(rest) && image.get(0).isEmpty()) {
-                    image.put(rest.split(1), 0, 1);
+                } else if (market && food.test(rest)) {
+                    if (fresh!=null) {
+                        long date=fresh.applyAsLong(rest);
+                        if (offer && date>=0) {
+                            var current=image.get(0);
+                            int room=Math.min(LOT_LIMIT,rest.getMaxStackSize())-current.getCount();
+                            int sell=Math.min(room,rest.getCount()-keep);
+                            keep=Math.max(0,keep-rest.getCount());
+                            if (sell>0 && (current.isEmpty() || date==lot && ItemStack.isSameItemSameComponents(current,rest))) {
+                                image.put(rest.split(sell),0,1);
+                                lot=date;
+                            }
+                        }
+                        store(image,size,rest,date,fresh);
+                        continue;
+                    }
+                    if (image.get(0).isEmpty()) image.put(rest.split(1), 0, 1);
                 }
-                if (!rest.isEmpty()) image.put(rest, 2, chest.getContainerSize());
+                if (!rest.isEmpty()) image.put(rest, 2, size);
             }
         } catch (FarmMarket.Refusal full) {
             return false;
