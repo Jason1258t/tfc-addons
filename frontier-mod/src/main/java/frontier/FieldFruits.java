@@ -96,6 +96,26 @@ final class FieldFruits {
         return true;
     }
 
+    static String rootLoss(ServerLevel level, Job j) {
+        var p = j.plot;
+        var pos = p.plant();
+        var state = level.getBlockState(pos);
+        var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        if (id.toString().equals("tfc:dead_crop/" + j.crop.id)) return "DEAD";
+        if (!id.toString().equals("tfc:crop/" + j.crop.id) || !j.samePlant(level)) return "LOST";
+        var marker = SownStrip.marker(level.getBlockEntity(pos));
+        boolean owned = j.crop == FieldCrop.PUMPKIN
+                ? PumpkinFruit.matches(marker.getCompound("FrontierPumpkinStem"), p, level.dimension().location())
+                : tomatoMatches(marker,p);
+        return owned ? null : "LOST";
+    }
+
+    private static boolean tomatoMatches(CompoundTag marker,Plot p) {
+        return marker.hasUUID("FrontierTomato") && marker.getUUID("FrontierTomato").equals(p.order())
+                && marker.contains("FrontierTomatoRoot",net.minecraft.nbt.Tag.TAG_LONG)
+                && marker.getLong("FrontierTomatoRoot")==p.plant().asLong();
+    }
+
     static void pick(ServerLevel l,Job j,FieldAccess a,ServerPlayer owner) throws ReflectiveOperationException {
         var p=j.plot;
         var pos=p.plant();
@@ -103,9 +123,7 @@ final class FieldFruits {
         var plant=l.getBlockEntity(pos);
         if (plant==null) {j.status="CROP_MISSING";return;}
         var marker=SownStrip.marker(plant);
-        if (!marker.hasUUID("FrontierTomato") || !marker.getUUID("FrontierTomato").equals(p.order())
-                || !marker.contains("FrontierTomatoRoot",net.minecraft.nbt.Tag.TAG_LONG)
-                || marker.getLong("FrontierTomatoRoot")!=pos.asLong()) {
+        if (!tomatoMatches(marker,p)) {
             FieldWork.hold(j);
             j.status="CROP_MISSING";
             return;

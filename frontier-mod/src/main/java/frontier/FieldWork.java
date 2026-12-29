@@ -61,7 +61,30 @@ public final class FieldWork {
         return plan(owner, core, farmer, List.of(soil), 1, market, order).plots().getFirst();
     }
 
-    /** Number of complete harvests per bed. A seed return or a weather pause is not a harvest. */
+    static boolean stopHarvest(ServerPlayer owner,BlockPos core,UUID farmer,UUID order,BlockPos soil) {
+        var level = owner.serverLevel();
+        var book = FieldLedger.get(level);
+        if (book.busy || book.quarantined()) return false;
+        var first = book.jobs.get(farmer);
+        if (first == null || !first.plot.core().equals(core) || !first.plot.order().equals(order)
+                || !first.plot.owner().equals(owner.getUUID())) return false;
+        var j = first.plan.beds.stream().filter(b -> b.plot.soil().equals(soil)).findFirst().orElse(null);
+        if (j == null || !j.canStop()) return false;
+        book.busy = true;
+        try {
+            var a = FieldAccess.check(level,j.plot,owner);
+            if (a == null || !j.matches(a.chest().getPersistentData())) return false;
+            TerritoryGuard.active(j.plot,level);
+            j.finishSeason(a.chest(),"STOPPED");
+            book.setDirty();
+            if (j.phase == Phase.DONE) j.route.stop();
+            return true;
+        } finally {
+            book.busy = false;
+        }
+    }
+
+    /** Annual harvest limit per bed. A living repeat crop instead runs until its planting season ends. */
     public static PlanView plan(ServerPlayer owner, BlockPos core, UUID farmer, List<BlockPos> soils,
                                 int cycles, boolean market, UUID order) {
         if (soils.isEmpty() || soils.size() > FarmPlan.MAX_PLOTS || cycles < 1 || cycles > FarmPlan.MAX_CYCLES)
@@ -191,6 +214,16 @@ public final class FieldWork {
         if (a == null || !j.matches(a.chest().getPersistentData())) { j.status = "ACCESS"; return; }
         TerritoryGuard.active(p,level);
         var chest = a.chest();
+        if (j.canStop()) {
+            long now = HarvestSeason.now();
+            if (now < 0 && !FarmPlan.carrying(j)) { j.status = "UNAVAILABLE"; return; }
+            String reason = now >= j.seasonEnd ? "EXPIRED" : FieldFruits.rootLoss(level,j);
+            if (reason != null) {
+                j.finishSeason(chest,reason);
+                FieldLedger.get(level).setDirty();
+                if (j.phase == Phase.DONE) return;
+            }
+        }
         if (j.phase == Phase.PICKUP) {
             if (j.route.approach(level, j, a.npc(), p.plant())) pickup(level, j, a);
             return;
@@ -332,6 +365,8 @@ public final class FieldWork {
         if (actor == null) { j.status = "ACCESS"; return; }
         var pos = j.plot.soil();
         var hand = InteractionHand.MAIN_HAND;
+        long end = j.crop.repeating() ? HarvestSeason.end(level,j.plot.plant()) : 0;
+        if (j.crop.repeating() && end == 0) { pause(j,a,"UNAVAILABLE"); return; }
         var before = j.cargo.getFirst().copy();
         hold(j);
         actor.setItemInHand(hand, j.cargo.removeFirst());
@@ -347,6 +382,7 @@ public final class FieldWork {
             if (!j.cargo.isEmpty()) return;
             if (j.crop==FieldCrop.PUMPKIN && !PumpkinFruit.markStem(level,j.plot)) return;
             j.age = stage.age();
+            j.seasonEnd = end;
             j.stamp(a.chest(), Phase.GROW);
         } else if (level.getBlockState(pos.above()).isAir() && j.cargo.size() == (j.crop==FieldCrop.TOMATO?2:1)
                 && ItemStack.matches(before,j.cargo.getLast())) {

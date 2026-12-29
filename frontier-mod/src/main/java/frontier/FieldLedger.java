@@ -29,6 +29,30 @@ final class FieldLedger extends SettlementData {
         final Plot plot;
         FarmPlan plan;
         int cycle = 1;
+        // A season starts at this planting. Prior annual harvests still count as cycle - 1.
+        long seasonEnd;
+        int harvests;
+        String finish = "";
+
+        boolean canStop() {
+            return seasonEnd > 0 && finish.isEmpty() && (phase == Phase.GROW || phase == Phase.HARVEST
+                    || phase == Phase.PICKUP || phase == Phase.RETURN);
+        }
+
+        void finishSeason(ChestBlockEntity chest, String reason) {
+            if (!canStop()) throw new IllegalStateException("Нет действующего сезонного сбора");
+            finish = reason;
+            // Keep the drop receipt or physical cargo until the farmer has delivered it.
+            stamp(chest, phase == Phase.PICKUP || phase == Phase.RETURN ? phase : Phase.DONE);
+        }
+
+        int completed() {
+            return seasonEnd > 0 ? cycle - 1 + harvests : cycle - (phase == Phase.DONE ? 0 : 1);
+        }
+
+        String receipt() {
+            return phase.name() + (seasonEnd == 0 ? "" : ":" + crop.name() + ":" + seasonEnd + ":" + harvests + ":" + finish);
+        }
         final List<ItemStack> cargo = new ArrayList<>();
         final List<Drop> drops = new ArrayList<>();
         private java.lang.ref.WeakReference<net.minecraft.world.level.chunk.LevelChunk> chunk;
@@ -66,6 +90,13 @@ final class FieldLedger extends SettlementData {
         }
 
         Phase deposited() {
+            if (seasonEnd > 0) {
+                harvests++;
+                if (!finish.isEmpty()) return Phase.DONE;
+                seeds=food=0;
+                age=-1;
+                return Phase.GROW;
+            }
             if (cycle == plan.cycles) return Phase.DONE;
             cycle++;
             if (crop!=null && crop.repeating()) {
@@ -85,6 +116,7 @@ final class FieldLedger extends SettlementData {
         void stamp(ChestBlockEntity chest, Phase next) {
             phase = next;
             status = next == Phase.SKIPPED ? "CROP_MISSING" : next.name();
+            if (next == Phase.DONE && !finish.isEmpty()) status = finish;
             var data = chest.getPersistentData();
             data.putUUID("FrontierFieldOrder", plot.order());
             data.putString("FrontierFieldStep", plan.receipt());
@@ -176,6 +208,11 @@ final class FieldLedger extends SettlementData {
             }
             t.put("Drops", drops);
         }
+        if (job.seasonEnd > 0) {
+            t.putLong("SeasonEnd",job.seasonEnd);
+            t.putInt("Harvests",job.harvests);
+            t.putString("Finish",job.finish);
+        }
         if (job.plan.grouped()) t.putInt("Cycle", job.cycle);
         return t;
     }
@@ -213,6 +250,21 @@ final class FieldLedger extends SettlementData {
         job.phase = Phase.valueOf(t.getString("Phase"));
         job.status = t.getString("Status");
         if (t.contains("Crop")) job.crop = FieldCrop.valueOf(t.getString("Crop"));
+        if (t.contains("SeasonEnd") || t.contains("Harvests") || t.contains("Finish")) {
+            job.seasonEnd = number(t,"SeasonEnd");
+            job.harvests = t.getInt("Harvests");
+            job.finish = t.getString("Finish");
+            if (job.seasonEnd <= 0 || !t.contains("Harvests",Tag.TAG_INT) || job.harvests < 0
+                    || job.harvests > Integer.MAX_VALUE / FarmPlan.MAX_PLOTS - FarmPlan.MAX_CYCLES
+                    || !t.contains("Finish",Tag.TAG_STRING) || job.crop == null || !job.crop.repeating()
+                    || !switch (job.phase) {
+                        case GROW, HARVEST -> job.finish.isEmpty();
+                        case PICKUP, RETURN, HELD -> Set.of("","STOPPED","EXPIRED","DEAD","LOST").contains(job.finish);
+                        case DONE -> Set.of("STOPPED","EXPIRED","DEAD","LOST").contains(job.finish)
+                                && job.finish.equals(job.status);
+                        default -> false;
+                    }) throw new IllegalArgumentException("Invalid seasonal harvest");
+        }
         job.hydration = t.getInt("Hydration");
         job.temperature = t.getFloat("Temperature");
         job.age = t.getInt("Age");

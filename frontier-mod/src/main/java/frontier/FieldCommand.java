@@ -97,8 +97,8 @@ public final class FieldCommand {
                         grouped ? IntegerArgumentType.getInteger(c, "cycles") : 1, mode.endsWith("market"), order);
             }
             var skipped = plan.plots().stream().filter(v -> "SKIPPED".equals(v.phase())).count();
-            source.sendSuccess(() -> Component.literal("Собрано " + plan.completed() + " из "
-                    + plan.plots().size() * plan.cycles() + " урожаев · пропущено " + skipped + " · " + plan.order()), false);
+            source.sendSuccess(() -> Component.literal("Сдано урожаев " + plan.completed()
+                    + " · грядок " + plan.plots().size() + " · пропущено " + skipped + " · " + plan.order()), false);
             for (var v : plan.plots())
                 source.sendSuccess(() -> Component.literal("Грядка " + v.soil().toShortString() + " · " + v.phase()
                         + " / " + v.status() + " · " + v.crop() + " · влажность " + v.hydration()

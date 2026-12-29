@@ -53,7 +53,8 @@ final class FarmPlan {
         int occupied = 0;
         for (var j : beds) {
             if (!j.plot.equals(first.at(j.plot.soil())) || !seen.add(j.plot.soil()) || j.cycle < 1
-                    || j.cycle > cycles || j.phase == Phase.DONE && j.cycle != cycles)
+                    || j.cycle > cycles || drilled && j.seasonEnd != 0
+                    || j.seasonEnd == 0 && j.phase == Phase.DONE && j.cycle != cycles)
                 throw new IllegalArgumentException("Несовместимые грядки или номер цикла");
             if (carrying(j) && ++occupied > 1)
                 throw new IllegalArgumentException("Фермер уже несёт груз");
@@ -71,7 +72,7 @@ final class FarmPlan {
     boolean grouped() { return beds.size() > 1 || cycles > 1; }
 
     FieldWork.PlanView view() {
-        int completed = beds.stream().mapToInt(j -> j.cycle - (j.phase == Phase.DONE ? 0 : 1)).sum();
+        int completed = beds.stream().mapToInt(Job::completed).sum();
         return new FieldWork.PlanView(beds.getFirst().plot.order(), cycles, completed, done(),
                 beds.stream().map(Job::view).toList());
     }
@@ -79,9 +80,9 @@ final class FarmPlan {
     // One receipt covers every bed. A late crop receipt must not authorize the same phase of the next cycle.
     String receipt() {
         String policy=(surplus?"S/":"")+(preferGrain?"G/":"");
-        if (!grouped()) return policy+beds.getFirst().phase.name();
+        if (!grouped()) return policy+beds.getFirst().receipt();
         var phases = new StringJoiner("/");
-        for (var j : beds) phases.add(j.cycle + "." + j.phase.name());
+        for (var j : beds) phases.add(j.cycle + "." + j.receipt());
         return policy+(drilled?"F5/":"")+phases;
     }
 
