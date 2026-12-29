@@ -119,3 +119,21 @@ side = "BOTH"''')
     }
 }
 tasks.named('check') { dependsOn verifyPair }
+
+// Автономные проверки без запуска NeoForge и внешних зависимостей.
+def checkMetallurgy = tasks.register('checkMetallurgy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'tfc.destroy.extras.metallurgy.BatchRulesCheck'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    def recipes = file('src/main/resources/data/destroy_extras/recipe/metallurgy')
+    inputs.dir(recipes)
+    doFirst {
+        def priority = { id -> new groovy.json.JsonSlurper().parse(new File(recipes, id + '.json')).priority }
+        assert priority('cement_copper') > priority('electrowin_copper')
+        assert priority('precipitate_nickel') > priority('electrowin_nickel')
+        assert priority('bayer_precipitation_seeded') > priority('bayer_precipitation')
+        assert priority('red_mud_washing') == priority('stabilize_red_mud')
+    }
+}
+tasks.named('check') { dependsOn checkMetallurgy }

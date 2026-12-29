@@ -75,9 +75,9 @@ for metal, fluid_id in (("copper", "tfc:metal/copper"), ("nickel", "tfc:metal/ni
     cation = {"copper": "copper_ii", "nickel": "nickel_ion", "zinc": "zinc_ion"}[metal]
     recipe(f"electrowin_{metal}", [], [salt(cation, "sulfate")], [], [
         {"id": fluid_id, "amount": 5}, fluid("dilute_sulfuric_acid", acid, 200)], time=300, voltage=600, current=8)
-recipe("cement_copper", ["immersiveengineering:dust_iron"], [salt("copper_ii", "sulfate")], [f"{NS}:cement_copper"], [fluid("iron_sulfate", solutions["iron"], 200)], time=200, voltage=240, current=2)
+recipe("cement_copper", ["immersiveengineering:dust_iron"], [salt("copper_ii", "sulfate")], [f"{NS}:cement_copper"], [fluid("iron_sulfate", solutions["iron"], 200)], time=200, voltage=240, current=2, priority=1)
 sulfide = fluid("sulfide_reagent", [("sodium_ion", 2), ("sulfide", 1), ("water", 4)], 50)
-recipe("precipitate_nickel", [], [salt("nickel_ion", "sulfate"), molecule("sulfide", 50)], [f"{NS}:nickel_sulfide"], [fluid("dilute_sulfuric_acid", acid, 200)], time=200, voltage=240, current=2)
+recipe("precipitate_nickel", [], [salt("nickel_ion", "sulfate"), molecule("sulfide", 50)], [f"{NS}:nickel_sulfide"], [fluid("dilute_sulfuric_acid", acid, 200)], time=200, voltage=240, current=2, priority=1)
 recipe("dissolve_nickel_sulfide", [f"{NS}:nickel_sulfide"], [salt("proton", "sulfate")], [], [fluid("nickel_sulfate", solutions["nickel"]), sulfide], time=200, voltage=240, current=4)
 aluminate = fluid("sodium_aluminate", naoh)
 recipe("bayer_digest", ["tfc_ie_addon:powder/bauxite"], [salt("sodium_ion", "hydroxide")], [f"{NS}:red_mud"], [aluminate], time=300, voltage=240, current=6, requires_mod="tfc_ie_addon")
@@ -128,8 +128,8 @@ statuses = {"idle": ("Ожидание исходных материалов", "
 for status, (r, e) in statuses.items():
     ru[f"status.{NS}.metallurgy.{status}"] = r
     en[f"status.{NS}.metallurgy.{status}"] = e
-ru.update({f"goggles.{NS}.metallurgy.status": "Состояние: %s", f"goggles.{NS}.metallurgy.power": "Питание: %s В / %s А", f"destroy_extras.recipe.metallurgy": "Химическая металлургия"})
-en.update({f"goggles.{NS}.metallurgy.status": "Status: %s", f"goggles.{NS}.metallurgy.power": "Power: %s V / %s A", f"destroy_extras.recipe.metallurgy": "Chemical metallurgy"})
+ru.update({f"goggles.{NS}.metallurgy.status": "Состояние: %s", f"goggles.{NS}.metallurgy.power": "Номинал: %s В / %s А", f"destroy_extras.recipe.metallurgy": "Химическая металлургия"})
+en.update({f"goggles.{NS}.metallurgy.status": "Status: %s", f"goggles.{NS}.metallurgy.power": "Rating: %s V / %s A", f"destroy_extras.recipe.metallurgy": "Chemical metallurgy"})
 fluids = {"copper_sulfate": ("Раствор сульфата меди", "Copper sulfate solution"), "nickel_sulfate": ("Раствор сульфата никеля", "Nickel sulfate solution"), "zinc_sulfate": ("Раствор сульфата цинка", "Zinc sulfate solution"), "iron_sulfate": ("Раствор сульфата железа", "Iron sulfate solution"), "dilute_sulfuric_acid": ("Разбавленная серная кислота", "Dilute sulfuric acid"), "sodium_aluminate": ("Алюминатный раствор", "Sodium aluminate solution"), "recovered_sodium_hydroxide": ("Возвратный раствор NaOH", "Recovered sodium hydroxide"), "sulfur_dioxide": ("Диоксид серы", "Sulfur dioxide"), "carbon_dioxide": ("Диоксид углерода", "Carbon dioxide"), "regenerated_ferric_chloride": ("Регенерированный FeCl₃", "Regenerated ferric chloride"), "copper_chloride": ("Медьсодержащий раствор", "Copper-bearing solution"), "sulfide_reagent": ("Сульфидный реагент", "Sulfide reagent"), "spent_etchant": ("Отработанный травильный раствор", "Spent etchant"), "chlorine": ("Хлор", "Chlorine"), "aqua_regia": ("Царская водка", "Aqua regia")}
 for key, (r, e) in fluids.items():
     ru[f"destroy_extras.fluid.{key}"] = r
