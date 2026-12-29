@@ -468,6 +468,9 @@ public final class KitchenJob extends SettlementData {
         if (!(level.getEntity(b.cook()) instanceof net.minecraft.world.entity.Mob npc)
                 || !npc.isAlive() || npc.isRemoved() || npc.isPassenger() || !EasyNpcBridge.availability().available())
             return "Повар недоступен. Проверьте его и загрузку участка";
+        if (CourierJob.active(level,b.cook()) || LandDevelopment.pending(level,b.cook())
+                || WarehouseVisit.pending(level,b.cook()) || MunicipalLunch.pending(level,b.cook()))
+            return "Повар занят. Заказ сохранён";
         var access=KitchenAccess.check(level,b,owner,true);
         if (access==null) return "Проверьте договор повара и доступ к кухне";
         if (!run.witness.matches(level,access) || !job.matches(access.store().getPersistentData(),b,run.phase))
@@ -477,6 +480,8 @@ public final class KitchenJob extends SettlementData {
                 && !(b.single() && phase.activity()==ResidentRoutinePolicy.Activity.FOOD))
             return b.single()?"Повар продолжит в рабочее время или в обед":"Повар продолжит в рабочее время";
         var focus=run.focus();
+        if (run.fuel.store() && ResidentRoutines.adjacent(level,b.pot())==null)
+            return "Освободите подход к котелку";
         if (ResidentRoutines.adjacent(level,focus)==null)
             return focus.equals(b.store())?"Освободите подход к сундуку":"Освободите подход к котелку";
         var observation=ResidentRoutineData.get(level).observation(b.cook());
