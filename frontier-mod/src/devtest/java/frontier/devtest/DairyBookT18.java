@@ -5,6 +5,13 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -33,14 +40,22 @@ public final class DairyBookT18 {
     private static final UUID[] vacancies=new UUID[3],hired=new UUID[3];
     private static NetworkBookF16 book;
     private static String result;
-    private static boolean allHired;
+    private static final BlockPos COW=BASE.offset(25,0,4), BARREL=BASE.offset(14,0,11);
+    private static boolean allHired,milking;
+    private static Entity cow,npc;
+    private static ItemStack original;
+    private static UUID order;
+    private static Vec3 last;
+    private static double distance;
+    private static DairyJob.Phase previous;
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-dairy-book18-test").requires(src->src.hasPermission(4));
-        cmd.then(Commands.literal("staff").executes(c->{
+        for (String mode:new String[]{"staff","start"}) cmd.then(Commands.literal(mode).executes(c->{
             if (result!=null || ticks!=0) return 0;
+            milking=mode.equals("start");
             result="RUNNING";
-            c.getSource().sendSuccess(()->Component.literal(LOG+"START staff"),false);
+            c.getSource().sendSuccess(()->Component.literal(LOG+"START "+mode),false);
             return 1;
         }));
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
@@ -135,6 +150,157 @@ public final class DairyBookT18 {
         return true;
     }
 
+    private static Object read(Object object,String method) throws Exception {
+        return object.getClass().getMethod(method).invoke(object);
+    }
+    private static void set(String name,Class<?> type,Object value) throws Exception {
+        cow.getClass().getMethod(name,type).invoke(cow,value);
+    }
+
+    /** The herd-access fixture lives here. Never release the milk job by modifying its binding or receipts. */
+    private static void prepareCowAccess() throws Exception {
+        var clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        clock.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(clock,true);
+        long now=(long)read(clock,"getTicks");
+        cow=BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse("tfc:cow")).orElseThrow().create(level);
+        cow.setPos(Vec3.atBottomCenterOf(COW));
+        ((Mob)cow).setNoAi(true);
+        ((Mob)cow).setPersistenceRequired();
+        require(level.addFreshEntity(cow),"cow spawn");
+        Class<?> gender=read(cow,"getGender").getClass();
+        set("setGender",gender,gender.getField("FEMALE").get(null));
+        set("setOldTick",long.class,-1L);
+        set("setBirthTick",long.class,now-10000000);
+        set("setProducedTick",long.class,now-24000);
+        set("setFamiliarity",float.class,0.3f);
+        require((boolean)read(cow,"isReadyForAnimalProduct"),"TFC cow not ready");
+    }
+
+    private static int milk() throws Exception {
+        var tank=(IFluidHandler)read(level.getBlockEntity(BARREL),"getInventory");
+        var fluid=tank.getFluidInTank(0);
+        require(fluid.isEmpty() || BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString().equals("minecraft:milk"),
+                "unexpected liquid "+fluid);
+        return fluid.getAmount();
+    }
+    private static void bucket(ItemStack bucket,boolean filled) {
+        require(bucket.getCount()==1 && bucket.is(original.getItem()) && bucket.getHoverName().equals(original.getHoverName()),
+                "wrong bucket "+bucket);
+        var tank=bucket.getCapability(Capabilities.FluidHandler.ITEM);
+        require(tank!=null && tank.getTanks()==1,"bucket tank");
+        var fluid=tank.getFluidInTank(0);
+        require(filled?fluid.getAmount()==1000 && BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString().equals("minecraft:milk")
+                :fluid.isEmpty(),"bucket content "+fluid);
+    }
+    private static CompoundTag list() throws Exception {
+        var result=book.page(LandBook.dairyList(MENU,CORE),true);
+        require(result.getString("Phase").equals(DairyJob.get(level).phase().name())
+                && !result.getString("Status").isBlank(),"status "+result);
+        return result;
+    }
+    private static CompoundTag selection(CompoundTag data,String key,long pos) {
+        for (var entry:data.getList(key,Tag.TAG_COMPOUND)) {
+            var row=(CompoundTag)entry;
+            if (row.getLong(key.equals("Workers")?"Work":"Pos")==pos) return row;
+        }
+        throw new AssertionError("unlisted "+key+" "+data);
+    }
+    private static void blockedDismissal() {
+        try {
+            SettlementService.dismiss(context(),hired[0]);
+            throw new AssertionError("active dairy worker dismissed");
+        } catch (IllegalStateException denied) {
+            require(denied.getMessage().contains("ведра") && context().town().municipal(hired[0],vacancies[0]),
+                    "unexpected dismissal refusal "+denied);
+        }
+    }
+    private static void assign() throws Exception {
+        prepareCowAccess();
+        level.setBlock(BARREL,BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:wood/barrel/oak"))
+                .orElseThrow().defaultBlockState(),3);
+        require(milk()==0 && DairyJob.get(level).phase()==DairyJob.Phase.FREE,"nonempty dairy");
+        require(!selection(list(),"Workers",WORK.asLong()).getString("Reason").isBlank(),"missing bucket ignored");
+        original=item("tfc:wooden_bucket");
+        original.set(DataComponents.CUSTOM_NAME,Component.literal("T18-32"));
+        chest(WORK).setItem(0,original.copy());
+        var available=list();
+        var person=selection(available,"Workers",WORK.asLong());
+        var animal=selection(available,"Animals",COW.asLong());
+        var barrel=selection(available,"Barrels",BARREL.asLong());
+        require(person.getUUID("Id").equals(hired[0]) && person.getString("Reason").isBlank()
+                && animal.getUUID("Id").equals(cow.getUUID()) && animal.getString("Reason").isBlank()
+                && barrel.getInt("Milk")==0 && barrel.getString("Reason").isBlank(),"eligibility "+available);
+        var quote=LandBook.dairyQuote(MENU,CORE,WORK,cow.getUUID(),BARREL);
+        var stale=LandBook.dairyApproval(quote,book.page(quote,true));
+        chest(WORK).setItem(0,item("tfc:wooden_bucket"));
+        book.page(stale,false);
+        chest(WORK).setItem(0,original.copy());
+        book.page(stale,false);
+        var tampered=LandBook.dairyApproval(quote,book.page(quote,true));
+        book.page(new LandBook.Request(MENU,DAIRY_ASSIGN,CORE,WORK,BARREL,hired[0],tampered.revision(),0),false);
+        book.page(tampered,false);
+        var cost=book.page(quote,true);
+        require(LandBook.dairyResult(quote,cost,false) && cost.getInt("Milk")==0 && cost.getUUID("Worker").equals(hired[0])
+                && cost.getString("Estimate").contains("1000") && DairyJob.get(level).phase()==DairyJob.Phase.FREE
+                && ItemStack.matches(chest(WORK).getItem(0),original) && milk()==0
+                && (int)read(cow,"getUses")==0,"preview changed world "+cost);
+        var sign=LandBook.dairyApproval(quote,cost);
+        var receipt=book.page(sign,true);
+        require(LandBook.dairyResult(quote,receipt,true),"assignment "+receipt);
+        order=receipt.getUUID("Order");
+        book.page(sign,false);
+        book.page(quote,false);
+        blockedDismissal();
+        npc=level.getEntity(hired[0]);
+        last=npc.position();
+        require(DairyJob.get(level).phase()==DairyJob.Phase.PICKUP && ItemStack.matches(chest(WORK).getItem(0),original)
+                && milk()==0 && order.equals(list().getUUID("Order")),"early transfer");
+        System.out.println(LOG+"signed bucketSwap=blocked animalSwap=blocked replay=blocked dismissal=blocked");
+    }
+    private static void observe() throws Exception {
+        var job=DairyJob.get(level);
+        require(level.getEntity(hired[0])==npc && level.getEntity(cow.getUUID())==cow && job.worker().equals(hired[0])
+                && job.animal().equals(cow.getUUID()),"endpoint replaced");
+        distance+=npc.position().distanceTo(last);
+        last=npc.position();
+        var phase=job.phase();
+        if (phase==previous) return;
+        var status=list();
+        require(order.equals(status.getUUID("Order")),"order changed "+status);
+        System.out.println(LOG+"phase="+phase+" status="+status.getString("Status")+" npc="+last);
+        var slot=chest(WORK).getItem(0);
+        switch (phase) {
+            case PICKUP -> require(previous==null && job.cargo().isEmpty() && ItemStack.matches(slot,original),"pickup");
+            case MILK -> {
+                require(previous==DairyJob.Phase.PICKUP && slot.isEmpty() && milk()==0 && (int)read(cow,"getUses")==0
+                        && last.distanceToSqr(Vec3.atCenterOf(WORK))<=9,"bucket pickup");
+                bucket(job.cargo(),false);
+                blockedDismissal();
+            }
+            case POUR -> {
+                require(previous==DairyJob.Phase.MILK && slot.isEmpty() && milk()==0 && (int)read(cow,"getUses")==1
+                        && npc.distanceToSqr(cow)<9,"cow visit");
+                bucket(job.cargo(),true);
+                blockedDismissal();
+            }
+            case RETURN -> {
+                require(previous==DairyJob.Phase.POUR && slot.isEmpty() && milk()==1000
+                        && last.distanceToSqr(Vec3.atCenterOf(BARREL))<=9,"barrel visit");
+                bucket(job.cargo(),false);
+                blockedDismissal();
+            }
+            case DONE -> {
+                require(previous==DairyJob.Phase.RETURN && job.cargo().isEmpty() && milk()==1000 && (int)read(cow,"getUses")==1
+                        && last.distanceToSqr(Vec3.atCenterOf(WORK))<=9 && distance>10
+                        && !selection(status,"Animals",COW.asLong()).getString("Reason").isBlank(),"delivery "+status);
+                bucket(slot,false);
+                result="PASS staff=3 signature=blocked replay=blocked dismissal=blocked bucket=returned milk=1000 uses=1 walk="+distance;
+            }
+            default -> throw new AssertionError("unexpected dairy phase "+phase);
+        }
+        previous=phase;
+    }
+
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (!"RUNNING".equals(result)) return;
         level=event.getServer().overworld();
@@ -145,12 +311,14 @@ public final class DairyBookT18 {
             }
             if (ticks<90) return;
             if (ticks==90) setup();
-            require(ticks<2000,"timeout");
+            require(ticks<(milking?3200:2000),"timeout "+previous);
             if (!allHired) {
                 if (ticks%10!=0 || !hire()) return;
                 allHired=true;
-                result="PASS staff=3 signature=blocked replay=blocked cash=192";
+                if (milking) assign();
+                else result="PASS staff=3 signature=blocked replay=blocked cash=192";
             }
+            if (milking) observe();
         } catch (Throwable problem) {
             problem.printStackTrace();
             result="FAIL "+problem;
