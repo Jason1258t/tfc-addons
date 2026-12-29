@@ -3,6 +3,7 @@ package frontier;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -68,7 +69,74 @@ public final class DrillChecks {
         var beds=SownStrip.soils(lane);
         if (!plan.beds().containsAll(beds) || !plan.dry() && lane.covers(plan.valve())
                 || plan.pipes().stream().anyMatch(lane::covers)) return false;
-        return plan.beds().stream().noneMatch(p->lane.covers(p) && !beds.contains(p));
+        for (int row=-3;row<=lane.length()+3;row++) for (int x=-2;x<=2;x++) {
+            var p=lane.soil(x,row);
+            if (!beds.contains(p) && !plan.paths().contains(p)) return false;
+        }
+        return true;
+    }
+
+    private static void savedSite(FieldLayout.Plan plan) {
+        var site=new CompoundTag();
+        site.putUUID("Order",ORDER);
+        site.putUUID("Farmer",FARMER);
+        site.putUUID("Owner",SowingChecks.id(2));
+        site.putUUID("Town",SowingChecks.id(1));
+        site.putLong("Core",CORE.asLong());
+        site.putLong("Work",WORK.asLong());
+        // FieldCareBook enumerates the contour from the northwest even on a northbound pass.
+        var beds=BlockPos.betweenClosedStream(plan.first(),plan.last()).filter(plan.beds()::contains)
+                .map(BlockPos::immutable).toList();
+        check(FieldLayout.restore(plan.code(),beds).equals(plan),"restore from map order");
+        site.putLong("First",beds.getFirst().asLong());
+        site.putLongArray("Beds",beds.stream().mapToLong(BlockPos::asLong).toArray());
+        site.putInt("Layout",plan.code());
+        if (plan.dry()) site.putBoolean("Dry",true);
+        else site.putLong("Outlet",plan.valve().asLong());
+        site.putInt("Min",10);
+        site.putInt("Max",70);
+        site.putBoolean("Ready",true);
+        var root=new CompoundTag();
+        root.putInt("Schema",1);
+        root.putBoolean("Quarantined",false);
+        var sites=new ListTag();
+        sites.add(site);
+        root.put("Sites",sites);
+        var loaded=Earthworks.load(root.copy());
+        check(!loaded.quarantined() && loaded.save(new CompoundTag(),lookup).equals(root),"site "+plan.code());
+        if (plan.code()!=33) return;
+        for (int id:new int[]{34,35,37}) {
+            site.putInt("Layout",id);
+            var held=Earthworks.load(root.copy());
+            check(held.quarantined() && held.save(new CompoundTag(),lookup).equals(root),"inconsistent site "+id);
+        }
+    }
+
+    private static void corridor(FieldLayout.Plan plan) {
+        var dir=plan.heading();
+        var start=plan.drillStart();
+        var lane=SowingChecks.lane(3,start,dir,2);
+        check(fits(plan,lane) && plan.beds().equals(SownStrip.soils(lane)),"drill mask order");
+        check(plan.paths().stream().filter(lane::covers).count()==39,"all margins");
+        var work=start.above();
+        check(plan.serves(WORK) && !plan.serves(start) && !plan.serves(work.above()),"chest height");
+        check(plan.serves(work.west(39)) && !plan.serves(work.west(40))
+                && plan.serves(work.relative(dir,41)) && !plan.serves(work.relative(dir,42))
+                && plan.serves(work.relative(dir,-39)) && !plan.serves(work.relative(dir,-40)),"corner reach");
+        check(SowingLane.inRange(start,work.east(43)) && !SowingLane.inRange(start,work.east(44)),"hitch radius");
+        check(!fits(plan,SowingChecks.lane(3,lane.soil(0,1),dir.getOpposite(),2)),"reverse overrun");
+        check(!fits(plan,SowingChecks.lane(3,start,dir,3)),"extra row");
+        if (plan.dry()) {
+            check(plan.paths().size()==39 && plan.anchor().equals(lane.soil(0,2)),"dry corridor");
+        } else {
+            var rear=dir==Direction.SOUTH?Direction.EAST:Direction.WEST;
+            check(plan.valve().equals(start.relative(rear,3)) && plan.facing()==rear.getOpposite()
+                    && plan.pipes().equals(List.of(start.relative(rear,4))),"side valve");
+            for (int pipes=1;pipes<=16;pipes++) {
+                var tank=plan.valve().relative(rear,pipes+1);
+                check(!lane.covers(tank) && (tank.getX()<plan.first().getX() || tank.getX()>plan.last().getX()),"external tank");
+            }
+        }
     }
 
     private static void footprints() {
@@ -76,6 +144,9 @@ public final class DrillChecks {
             int rectangles=0,clear=0;
             for (int turns=0;turns<4;turns++) for (boolean dry:List.of(true,false)) {
                 var layout=FieldLayout.place(FieldLayout.code(design,turns,dry),FIRST);
+                if (layout.turns()!=turns) continue;
+                savedSite(layout);
+                if (design==FieldLayout.Design.DRILL) corridor(layout);
                 for (var start:layout.beds()) for (var dir:List.of(Direction.NORTH,Direction.SOUTH))
                     for (int rows=2;rows<=12;rows++) {
                         var lane=SowingChecks.lane(3,start,dir,rows);
@@ -84,6 +155,7 @@ public final class DrillChecks {
                         if (fits(layout,lane)) clear++;
                     }
             }
+            check(clear==(design==FieldLayout.Design.DRILL?4:0),"clear approaches "+design);
             System.out.println("Layout "+design+" rectangles="+rectangles+" clearApproaches="+clear);
         }
     }
