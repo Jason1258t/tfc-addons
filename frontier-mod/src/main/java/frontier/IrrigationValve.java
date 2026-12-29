@@ -22,7 +22,10 @@ import static frontier.Territory.require;
 public final class IrrigationValve extends BlockEntity {
     private final IrrigationIntake intake=new IrrigationIntake(1000);
     private record Quote(UUID actor,FieldCrop crop,Direction side,NetworkLedger.Grant grant,long revision,
-                         List<BlockPos> beds,int before,UUID care,UUID field,UUID inlet,UUID dedication) {
+                         List<BlockPos> beds,List<BlockPos> plants,int before,UUID care,UUID field,UUID inlet,UUID dedication) {
+        Quote balance(int amount) {
+            return new Quote(actor,crop,side,grant,revision,beds,plants,amount,care,field,inlet,dedication);
+        }
         int cost() {return beds.size()*FieldMoisture.DOSE;}
         int missing() {return Math.max(0,cost()-before);}
     }
@@ -91,7 +94,8 @@ public final class IrrigationValve extends BlockEntity {
                     plan.field(),plan.inlet(),side(),assignment.id(),port.getPersistentData()),
                     "Бак или поле изменились. Остановите полив и дайте новое поручение");
         }
-        return new Quote(actor.getUUID(),crop,side(),grant,ledger.revision(),plan.doses(),intake.amount(),
+        var beds=automatic?order.eligible(plan.doses(),plan.plants()):plan.doses();
+        return new Quote(actor.getUUID(),crop,side(),grant,ledger.revision(),beds,plan.plants(),intake.amount(),
                 plan.care(),plan.field(),plan.inlet(),assignment.id());
     }
 
@@ -121,7 +125,8 @@ public final class IrrigationValve extends BlockEntity {
                     +" мБ. Повторите семенами для разовой подачи";
             if (order!=null) return manual+". "+status(actor,q.care())+". Для остановки нажмите дважды пустой рукой";
             return manual+(q.dedication()==null?". Для автополива выделите бак в книге"
-                    :". Пустой рукой за 15 секунд — поручить фермеру автополив ("+label(crop)+", по 25 мБ на грядку)");
+                    :". Пустой рукой за 15 секунд — поручить фермеру автополив ("+label(crop)+", по "+FieldMoisture.DOSE+" мБ на грядку). "
+                    +(q.plants().isEmpty()?"До посева одна подача, затем только под культуру":"Только под выбранную культуру"));
         } catch (IllegalArgumentException|IllegalStateException bad) {
             return problem(bad);
         } catch (ReflectiveOperationException|LinkageError incompatible) {
@@ -161,7 +166,7 @@ public final class IrrigationValve extends BlockEntity {
                 port.setChanged();
             }
             order=new IrrigationOrder(q.actor(),q.care(),q.field(),q.inlet(),q.crop(),q.side(),q.dedication(),
-                    data.getUUID(IrrigationOrder.PORT_KEY),pos);
+                    data.getUUID(IrrigationOrder.PORT_KEY),pos,q.plants().isEmpty());
             lastCost=0;
             progress="Ожидается проверка поля";
             setChanged();
@@ -182,10 +187,19 @@ public final class IrrigationValve extends BlockEntity {
         running=true;
         try {
             var q=quote(owner,order.crop(),true);
-            if (q.beds().isEmpty()) {progress="Нет грядок для полезной подачи";return;}
+            if (order.beforeSowing() && !q.plants().isEmpty()) {
+                order=order.plantedOnly();
+                setChanged();
+            }
+            if (q.beds().isEmpty()) {
+                progress=q.plants().isEmpty() && !order.beforeSowing()?"Ждём посева · пустую пашню не поливаем"
+                        :"Сейчас вода не улучшит условия";
+                return;
+            }
             require(q.missing()==0 || intake.simulate(l,getBlockPos(),q.side(),q.missing())==q.missing(),
                     "Проверьте запас пресной воды · нужно из бака "+q.missing()+" мБ");
             water(owner,q,true);
+            order=order.plantedOnly();
             lastCost=q.cost();
             progress="Полито грядок "+q.beds().size();
             setChanged();
@@ -194,12 +208,6 @@ public final class IrrigationValve extends BlockEntity {
         } catch (ReflectiveOperationException|LinkageError incompatible) {
             progress="Нет доступа к календарю TFC";
         } finally {running=false;}
-    }
-
-    private Quote quoteAfterTransfer(ServerPlayer actor,Quote previous) {
-        var q=quote(actor,previous.crop(),true);
-        return new Quote(q.actor(),q.crop(),q.side(),q.grant(),q.revision(),q.beds(),previous.before(),
-                q.care(),q.field(),q.inlet(),q.dedication());
     }
 
     private String water(ServerPlayer actor,Quote quote,boolean automatic) throws ReflectiveOperationException {
@@ -225,7 +233,7 @@ public final class IrrigationValve extends BlockEntity {
                 "Грядки или разрешение изменились");
         // A capability callback can change the world. In that case retain the received water
         // in the valve, without crediting a dose or accepting a different source.
-        if (automatic) require(quote.equals(quoteAfterTransfer(actor,quote)),"Условия полива изменились");
+        if (automatic) require(quote.balance(intake.amount()).equals(quote(actor,quote.crop(),true)),"Условия полива изменились");
         require(intake.spend(cost),"Проверьте запас вентиля");
         setChanged();
         for (var d:apply) {
