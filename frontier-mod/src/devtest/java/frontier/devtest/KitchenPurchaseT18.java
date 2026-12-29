@@ -2,12 +2,14 @@ package frontier.devtest;
 
 import com.mojang.authlib.GameProfile;
 import frontier.*;
+import io.netty.buffer.Unpooled;
 import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
@@ -20,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import static frontier.LandBook.Action.*;
 import static frontier.devtest.SupplyTest.*;
@@ -40,10 +43,15 @@ public final class KitchenPurchaseT18 {
     private static double distance;
     private static int steps;
     private static boolean stocked,withCoins,cancelling,refunded,bought,full,expired;
+    private static UUID pausedOrder;
+    private static Tag loose,vessel;
+    private static int pausedUntil,settled;
+
+    private static boolean auto() {return mode.startsWith("auto");}
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-kitchen-purchase18-test").requires(src->src.hasPermission(4));
-        for (String action:new String[]{"start","fund","resume","expire"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"start","fund","resume","expire","auto","auto-resume"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=action;
             result="RUNNING";
@@ -52,7 +60,8 @@ public final class KitchenPurchaseT18 {
         }));
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
             c.getSource().sendSuccess(()->Component.literal(LOG+result+" ticks="+ticks),false);
-            return result!=null && (result.startsWith("FUNDED") || result.contains("PASS reserved="))?1:0;
+            return result!=null && (result.startsWith("FUNDED") || result.contains("PASS reserved=")
+                    || result.startsWith("AUTO FUNDED") || result.startsWith("AUTO PASS"))?1:0;
         })));
     }
 
@@ -93,8 +102,19 @@ public final class KitchenPurchaseT18 {
         MunicipalAdvance.issue(context(),worker,64);
         chest(STORE).setItem(20,item(SPUR).copyWithCount(12));
         var vegetables=item(FOOD).copyWithCount(4);
-        Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
-                .getMethod("setCreationDate",ItemStack.class,long.class).invoke(null,vegetables,date);
+        var setDate=Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
+                .getMethod("setCreationDate",ItemStack.class,long.class);
+        setDate.invoke(null,vegetables,date);
+        if (auto()) {
+            var carrots=item("tfc:food/carrot").copyWithCount(4);
+            var pair=item("tfc:food/carrot").copyWithCount(2);
+            setDate.invoke(null,carrots,date);
+            setDate.invoke(null,pair,date-100);
+            chest(STORE).setItem(18,carrots);
+            chest(STORE).setItem(19,KitchenVesselF7.pack(pair));
+            loose=image(18);
+            vessel=image(19);
+        }
         require(FreightL4Test.creation(vegetables.copyWithCount(1))==date,"wrong date on offer");
         chest(FARM).setItem(0,vegetables);
         stocked=true;
@@ -128,7 +148,7 @@ public final class KitchenPurchaseT18 {
         System.out.println(LOG+"order="+order+" "+card.getString("Status")+" npc="+lastPos+" steps="+steps+" distance="+distance);
     }
 
-    private static void sign() throws Exception {
+    private static void listing() throws Exception {
         var offers=list().getList("Offers",Tag.TAG_COMPOUND);
         var row=offers.getCompound(0);
         require(offers.size()==1 && row.getUUID("Farmer").equals(farmer) && row.getLong("Work")==FARM.asLong()
@@ -136,6 +156,10 @@ public final class KitchenPurchaseT18 {
                 "farm listing "+offers);
         lot=row.getUUID("Lot");
         check(0,0,0,12);
+    }
+
+    private static void sign() throws Exception {
+        listing();
         var preview=page(FARM_QUOTE,farmer,0,2,true);
         var quote=preview.getCompound("Quote");
         signature=preview.getLong("Signature");
@@ -151,6 +175,110 @@ public final class KitchenPurchaseT18 {
         check(2,0,0,12);
         reset();
         status("Бронь",true);
+    }
+
+    private static CompoundTag target() throws Exception {
+        return page(FARM_TARGET_VIEW,LandBook.NONE,0,0,true);
+    }
+
+    // Encode NBT only on a detached stack. TFC may sanitize nested food in place during save.
+    private static Tag image(int slot) {
+        var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),level.registryAccess(),ConnectionType.NEOFORGE);
+        try {
+            ItemStack.STREAM_CODEC.encode(buf,chest(STORE).getItem(slot));
+            return ItemStack.STREAM_CODEC.decode(buf).save(level.registryAccess());
+        } finally {buf.release();}
+    }
+
+    private static void policy(CompoundTag card,boolean enabled,boolean paused,int spent,int reserved,int delivered) {
+        require(loose.equals(image(18)) && vessel.equals(image(19)),"stock or vessel changed");
+        boolean view=card.getString("Action").equals(FARM_TARGET_VIEW.name());
+        require(card.getLong("Store")==STORE.asLong() && card.getLong("Pot")==POT.asLong()
+                && (view?card.getLong("Signature")!=0:!card.contains("Signature"))
+                && card.contains("Period",Tag.TAG_LONG) && card.getLong("Period")==level.getGameTime()/24000L
+                && card.contains("Batches",Tag.TAG_INT) && card.getInt("Batches")==(enabled?3:0)
+                && card.contains("Limit",Tag.TAG_INT) && card.getInt("Limit")==(enabled?6:0)
+                && card.contains("Paused",Tag.TAG_BYTE) && card.getBoolean("Paused")==paused
+                && card.contains("Spent",Tag.TAG_LONG) && card.getLong("Spent")==spent
+                && card.contains("Reserved",Tag.TAG_LONG) && card.getLong("Reserved")==reserved
+                && card.getInt("Carrots")==6 && card.contains("Cabbages",Tag.TAG_INT)
+                && card.getInt("Cabbages")==delivered && card.contains("Status",Tag.TAG_STRING),
+                "target "+card);
+        System.out.println(LOG+"target="+card);
+    }
+
+    private static void configure(CompoundTag view,boolean enabled,int spent,int reserved,int delivered) throws Exception {
+        signature=view.getLong("Signature");
+        int choice=enabled?LandBook.targetChoice(3,6):LandBook.targetChoice(0,0);
+        var receipt=page(FARM_TARGET_SET,LandBook.NONE,signature,choice,true);
+        policy(receipt,enabled,false,spent,reserved,delivered);
+        page(FARM_TARGET_SET,LandBook.NONE,signature,choice,false);
+        policy(target(),enabled,false,spent,reserved,delivered);
+    }
+
+    // Only the target is signed. Both reservations must originate from the server's automatic checks.
+    private static void automatic() throws Exception {
+        if (lot==null) {
+            listing();
+            var view=target();
+            policy(view,false,false,0,0,0);
+            configure(view,true,0,0,0);
+            require(!stamp().hasUUID("Order") && !CourierJob.pending(level,worker),"purchase during signature");
+            return;
+        }
+        var receipt=stamp();
+        if (pausedUntil!=0) {
+            require(pausedOrder.equals(receipt.getUUID("Order")) && receipt.getBoolean("Cancelled")
+                    && !CourierJob.pending(level,worker),"extra purchase during pause "+receipt);
+            if (ticks<pausedUntil) return;
+            check(0,0,0,12);
+            var view=target();
+            policy(view,true,true,0,0,0);
+            configure(view,true,0,0,0);
+            pausedUntil=0;
+            return;
+        }
+        if (!receipt.hasUUID("Order") || receipt.getUUID("Order").equals(pausedOrder)) return;
+        order=receipt.getUUID("Order");
+        var quote=receipt.getCompound("Quote");
+        require(receipt.getInt("Target")==3 && receipt.getUUID("Worker").equals(worker)
+                && receipt.getBoolean("Reserved") && !receipt.getBoolean("Funded")
+                && quote.getUUID("Farmer").equals(farmer) && quote.getUUID("Lot").equals(lot)
+                && quote.getInt("Count")==2 && quote.getLong("Unit")==3 && quote.getLong("Date")==date
+                && FOOD.equals(quote.getString("Item")),"automatic reservation "+receipt);
+        check(2,0,0,12);
+        reset();
+        status("Бронь",true);
+        policy(target(),true,false,0,6,0);
+        if (pausedOrder!=null) return;
+        page(FARM_CANCEL,order,0,0,true);
+        page(FARM_CANCEL,order,0,0,false);
+        check(0,0,0,12);
+        policy(target(),true,true,0,0,0);
+        pausedOrder=order;
+        pausedUntil=ticks+210;
+        order=null;
+    }
+
+    private static void noExtraTrip() throws Exception {
+        var receipt=stamp();
+        require(order.equals(receipt.getUUID("Order")) && receipt.getBoolean("Delivered")
+                && !CourierJob.pending(level,worker),"extra trip "+receipt);
+        if (ticks-settled<210) return;
+        check(0,6,2,6);
+        var view=target();
+        policy(view,true,false,6,0,2);
+        // Same lot, money, farmer and keeper. The same one-cabbage quote must work with the limit off.
+        var refused=page(FARM_QUOTE,farmer,0,1,false);
+        require(view.getString("Status").contains("лимита") && refused.getString("Error").contains("лимита"),
+                "manual quote failed for a different reason "+refused);
+        configure(target(),false,6,0,2);
+        var control=page(FARM_QUOTE,farmer,0,1,true).getCompound("Quote");
+        require(control.getUUID("Lot").equals(lot) && control.getInt("Count")==1
+                && !list().hasUUID("Order"),"manual control "+control);
+        check(0,6,2,6);
+        result="AUTO PASS paid=6 delivered=2 limit=blocked manual=blocked stop=ok replay=blocked extra=0"
+                +" pause=210 watch=210 carrots=4+2 order="+order+" date="+date;
     }
 
     private static void reset() {
@@ -175,7 +303,7 @@ public final class KitchenPurchaseT18 {
                 "missing walk to "+at+" npc="+lastPos+" distance="+distance+" steps="+steps);
     }
 
-    // Only the expected identifiers live on this unrelated control chest, never money or goods.
+    // Only identifying data and serialized comparison images live on this unrelated control chest.
     private static void checkpoint() {
         var t=new CompoundTag();
         t.putUUID("Order",order);
@@ -185,9 +313,15 @@ public final class KitchenPurchaseT18 {
         t.putUUID("Lot",lot);
         t.putLong("Signature",signature);
         t.putLong("Date",date);
+        if (auto()) {
+            t.putUUID("PausedOrder",pausedOrder);
+            t.put("Loose",loose);
+            t.put("Vessel",vessel);
+        }
         chest(TARGET).getPersistentData().put(WITNESS,t);
         chest(TARGET).setChanged();
-        result="FUNDED reserved=2 inTransit=6 order="+order;
+        result=auto()?"AUTO FUNDED reserved=2 inTransit=6 limit=6 pause=210 order="+order
+                :"FUNDED reserved=2 inTransit=6 order="+order;
     }
 
     private static void resume() throws Exception {
@@ -206,7 +340,18 @@ public final class KitchenPurchaseT18 {
         check(2,0,0,6);
         require(stamp().getUUID("Order").equals(order) && stamp().getBoolean("Funded"),"lost purse");
         level.players().add(owner);
-        page(FARM_BUY,farmer,signature,2,false);
+        require(t.hasUUID("PausedOrder")==auto(),"wrong saved kitchen mode");
+        if (auto()) {
+            require(!order.equals(t.getUUID("PausedOrder")),"cancelled order resumed");
+            loose=t.getCompound("Loose");
+            vessel=t.getCompound("Vessel");
+            page(FARM_TARGET_SET,LandBook.NONE,signature,LandBook.targetChoice(3,6),false);
+            var view=target();
+            policy(view,true,false,0,6,0);
+            page(FARM_TARGET_SET,LandBook.NONE,view.getLong("Signature"),LandBook.targetChoice(3,5),false);
+            configure(target(),false,0,6,0);
+            check(2,0,0,6);
+        } else page(FARM_BUY,farmer,signature,2,false);
         reset();
         withCoins=stocked=true;
         status("Идёт к фермеру",true);
@@ -304,7 +449,8 @@ public final class KitchenPurchaseT18 {
             status("Идёт к фермеру",true);
             withCoins=true;
             reset();
-            if (mode.equals("fund")) checkpoint();
+            if (auto()) policy(target(),true,false,0,6,0);
+            if (mode.equals("fund") || auto()) checkpoint();
             return;
         }
         if (mode.equals("start") && !refunded) {
@@ -332,6 +478,11 @@ public final class KitchenPurchaseT18 {
             arrived(FARM,8);
             check(0,6,0,6);
             status("Везёт покупку",false);
+            if (auto()) {
+                require(receipt.getInt("Target")==3 && receipt.contains("PaidPeriod",Tag.TAG_LONG)
+                        && receipt.getLong("PaidPeriod")==level.getGameTime()/24000L,"purchase period "+receipt);
+                policy(target(),false,false,6,0,0);
+            }
             page(FARM_CANCEL,order,0,0,false);
             bought=true;
             if (mode.equals("start")) {
@@ -364,6 +515,13 @@ public final class KitchenPurchaseT18 {
         require(!card.hasUUID("Order") && card.getString("Status").startsWith("Доставлено") && !CourierJob.pending(level,worker)
                 && goods.getCount()==2 && FreightL4Test.creation(goods.copyWithCount(1))==date,"wrong receipt "+card);
         check(0,6,2,6);
+        if (auto()) {
+            var view=target();
+            policy(view,false,false,6,0,2);
+            configure(view,true,6,0,2);
+            settled=ticks;
+            return;
+        }
         result=(refunded?"PASS reserved=2 paid=6 delivered=2 refund=6":"RESUME PASS reserved=2 paid=6 delivered=2")
                 +" replay=blocked order="+order+" date="+date;
     }
@@ -378,7 +536,7 @@ public final class KitchenPurchaseT18 {
             }
             if (ticks<90) return;
             if (ticks==90) {
-                if (mode.equals("resume") || mode.equals("expire")) resume(); else setup();
+                if (mode.equals("resume") || mode.equals("expire") || mode.equals("auto-resume")) resume(); else setup();
             }
             if (ticks<130 && order==null) return;
             require(ticks<800 || context().town().independent(farmer)!=null,"farmer settlement timed out");
@@ -390,8 +548,9 @@ public final class KitchenPurchaseT18 {
                     require(ticks<800,"farmer did not offer surplus");
                     return;
                 }
-                sign();
-            } else observe();
+                if (auto()) automatic(); else sign();
+            } else if (settled!=0) noExtraTrip();
+            else observe();
             if ("RUNNING".equals(result)) return;
         } catch (Throwable ex) {
             result="ASSERTFAIL ticks="+ticks+" "+ex;
