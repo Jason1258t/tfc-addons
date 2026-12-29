@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -105,6 +106,27 @@ public final class MilkVat extends BlockEntity {
 
     private boolean accepts(FluidStack fluid) {
         return valid(fluid) && (milk.isEmpty() || FluidStack.isSameFluidSameComponents(milk,fluid));
+    }
+
+    /** Commit only a verified one-barrel transition on the same thread that checked the job. */
+    boolean exchange(ItemStack cargo,ItemStack next,int delta) {
+        if (!(level instanceof ServerLevel world) || !world.getServer().isSameThread() || !MilkCarrier.portion(Math.abs(delta))
+                || DairyJob.occupied(world,worldPosition) || capacity()==0) return false;
+        FluidStack after;
+        if (delta<0) {
+            if (!MilkCarrier.empty(cargo) || !MilkCarrier.loaded(next,-delta) || milk.getAmount()<-delta
+                    || DairyTfc.Milk.contents(milk)!=DairyTfc.Milk.COW.ordinal()) return false;
+            after=milk.getAmount()==-delta?FluidStack.EMPTY:milk.copyWithAmount(milk.getAmount()+delta);
+        } else {
+            if (delta!=MilkCarrier.FULL || !MilkCarrier.loaded(cargo,delta) || !MilkCarrier.empty(next)) return false;
+            var input=cargo.getCapability(Capabilities.FluidHandler.ITEM).getFluidInTank(0);
+            if (!accepts(input) || milk.getAmount()+delta>capacity()) return false;
+            after=input.copyWithAmount(milk.getAmount()+delta);
+        }
+        cargo.applyComponents(next.getComponentsPatch());
+        milk=after;
+        setChanged();
+        return true;
     }
 
     /** Deliberately never registered as a block capability. Even a direct reference cannot change reserves. */
