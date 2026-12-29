@@ -69,6 +69,14 @@ public final class OrderChecks {
         }
         site.putLongArray("Beds",new long[]{});
         check(Earthworks.load(root).quarantined());
+        for (var seed:FieldCrop.values()) {
+            check(IrrigationForecast.target(seed,null,true)==seed);
+            check(IrrigationForecast.target(seed,null,false)==seed);
+            for (var planted:FieldCrop.values()) {
+                check(IrrigationForecast.target(seed,planted,true)==planted);
+                check(IrrigationForecast.target(seed,planted,false)==(seed==planted?seed:null));
+            }
+        }
         var actor=UUID.randomUUID();
         var care=UUID.randomUUID();
         var field=UUID.randomUUID();

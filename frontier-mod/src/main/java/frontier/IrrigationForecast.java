@@ -1,6 +1,7 @@
 package frontier;
 
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -23,11 +24,25 @@ final class IrrigationForecast {
     }
 
     static String describe(ServerLevel level,List<BlockPos> beds,BlockPos outlet,int min,int max,FieldCrop crop) {
-        return assess(level,beds,outlet,min,max,crop,null);
+        return assess(level,beds,outlet,min,max,crop,null,null,false);
+    }
+
+    // The seed identifies a one-off watering or the pre-sowing forecast. A standing
+    // order always follows the physical crop, independently on each occupied bed.
+    static FieldCrop target(FieldCrop seed,FieldCrop planted,boolean automatic) {
+        if (planted==null) return seed;
+        return automatic || planted==seed ? planted : null;
+    }
+
+    private static FieldCrop planted(ServerLevel level,BlockPos bed) throws ReflectiveOperationException {
+        var pos=bed.above();
+        if (level.isEmptyBlock(pos)) return null;
+        for (var candidate:FieldCrop.values()) if (candidate.stage(level,pos)!=null) return candidate;
+        throw new IllegalArgumentException("Проверьте культуру на грядке "+bed.toShortString());
     }
 
     static String assess(ServerLevel level,List<BlockPos> beds,BlockPos outlet,int min,int max,FieldCrop crop,
-                         List<BlockPos> doses) {
+                         List<BlockPos> doses,Map<BlockPos,FieldCrop> plants,boolean automatic) {
         if (outlet==null) throw new IllegalArgumentException("Для сравнения нужна отмеченная точка подачи воды");
         int[] counts=new int[Change.values().length];
         BlockPos risk=null;
@@ -38,19 +53,21 @@ final class IrrigationForecast {
             long now=FieldMoisture.now();
             for (var p:beds) {
                 if (!reaches(outlet,p)) { counts[Change.OUTSIDE.ordinal()]++; continue; }
-                if (doses!=null && !level.isEmptyBlock(p.above()) && crop.stage(level,p.above())==null)
-                    throw new IllegalArgumentException("Проверьте культуру на грядке "+p.toShortString());
+                var actual=plants==null?null:planted(level,p);
+                if (actual!=null) plants.put(p,actual);
+                var target=target(crop,actual,automatic);
                 var w=FieldCrop.measure(level,p);
                 if (w==null || !level.getFluidState(p.above()).isEmpty())
                     throw new IllegalArgumentException("Нужна незатопленная пашня "+p.toShortString());
+                if (target==null) continue;
                 var layer=FieldGround.layer(level.getBlockState(p.below()));
                 boolean supplied=(boolean)wet.invoke(null,level,p) || FieldMoisture.paid(level,p,now);
                 var cell=new WaterPlan.Cell((int)rain.invoke(null,level,p),layer,supplied,true,false);
                 if (cell.actual()!=w.hydration()) throw new IllegalStateException("Изменилась модель TFC");
                 int fed=cell.moisture(layer,true);
-                boolean before=WaterPlan.within(w.hydration(),min,max) && crop.suitable(level,p,w);
+                boolean before=WaterPlan.within(w.hydration(),min,max) && target.suitable(level,p,w);
                 boolean after=WaterPlan.within(fed,min,max)
-                        && crop.suitable(level,p,new FieldCrop.Weather(fed,w.temperature()));
+                        && target.suitable(level,p,new FieldCrop.Weather(fed,w.temperature()));
                 var change=classify(true,before,after);
                 counts[change.ordinal()]++;
                 if (doses!=null && change==Change.BENEFIT) doses.add(p);

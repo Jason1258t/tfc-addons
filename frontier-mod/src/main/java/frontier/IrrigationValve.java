@@ -3,6 +3,7 @@ package frontier;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,7 +23,7 @@ import static frontier.Territory.require;
 public final class IrrigationValve extends BlockEntity {
     private final IrrigationIntake intake=new IrrigationIntake(1000);
     private record Quote(UUID actor,FieldCrop crop,Direction side,BlockPos tail,NetworkLedger.Grant grant,long revision,
-                         List<BlockPos> beds,List<BlockPos> plants,int before,UUID care,UUID field,UUID inlet,UUID dedication) {
+                         List<BlockPos> beds,Map<BlockPos,FieldCrop> plants,int before,UUID care,UUID field,UUID inlet,UUID dedication) {
         Quote balance(int amount) {
             return new Quote(actor,crop,side,tail,grant,revision,beds,plants,amount,care,field,inlet,dedication);
         }
@@ -67,7 +68,8 @@ public final class IrrigationValve extends BlockEntity {
     String status(ServerPlayer actor,UUID care) {
         if (order==null || !order.owner().equals(actor.getUUID())) return "Автополив выключен";
         String note=order.care().equals(care)?progress:"Уход изменился. Остановите прежнее поручение у вентиля";
-        return "Автополив · "+label(order.crop())+" · "+note+" · последняя подача "+lastCost+" мБ";
+        String mode=order.beforeSowing()?"до посева · "+label(order.crop()):"по культурам на грядках";
+        return "Автополив · "+mode+" · "+note+" · последняя подача "+lastCost+" мБ";
     }
 
     private Direction side() {
@@ -100,7 +102,7 @@ public final class IrrigationValve extends BlockEntity {
         require(l==level && !isRemoved() && l.hasChunkAt(pos) && l.getBlockEntity(pos)==this
                 && actor.isAlive() && actor.mayBuild() && !actor.isSpectator()
                 && (automatic || actor.canInteractWithBlock(pos,1)),"Подойдите к вентилю своего поля");
-        var plan=Earthworks.watering(actor,pos,crop);
+        var plan=Earthworks.watering(actor,pos,crop,automatic);
         // Observe planting even while the supply is disconnected. Harvest must not
         // reopen the pre-sowing window when the original supply returns.
         if (automatic && order.beforeSowing() && !plan.plants().isEmpty()) {
@@ -123,7 +125,7 @@ public final class IrrigationValve extends BlockEntity {
                     plan.field(),plan.inlet(),side(),assignment.id(),port.getPersistentData()),
                     "Бак или поле изменились. Остановите полив и дайте новое поручение");
         }
-        var beds=automatic?order.eligible(plan.doses(),plan.plants()):plan.doses();
+        var beds=automatic?order.eligible(plan.doses(),plan.plants().keySet()):plan.doses();
         return new Quote(actor.getUUID(),crop,side(),tail,grant,ledger.revision(),beds,plan.plants(),intake.amount(),
                 plan.care(),plan.field(),plan.inlet(),assignment.id());
     }
@@ -153,11 +155,13 @@ public final class IrrigationValve extends BlockEntity {
                     :!available?"Проверьте подачу пресной воды. Нужно из бака "+q.missing()+" мБ"
                     :"Грядок к поливу "+q.beds().size()+" · расход "+q.cost()+" мБ · из бака "+q.missing()
                     +" мБ. Повторите семенами для разовой подачи";
-            manual+=" · бак "+port.getBlockPos().toShortString()+" · секций трубы "+getBlockPos().distManhattan(q.tail());
+            manual+=" · бак "+q.tail().relative(q.side()).toShortString()+" · секций трубы "+getBlockPos().distManhattan(q.tail());
             if (order!=null) return manual+". "+status(actor,q.care())+". Для остановки нажмите дважды пустой рукой";
-            return manual+(q.dedication()==null?". Для автополива выделите бак в книге"
-                    :". Пустой рукой за 15 секунд — поручить фермеру автополив ("+label(crop)+", по "+FieldMoisture.DOSE+" мБ на грядку). "
-                    +(q.plants().isEmpty()?"До посева одна подача, затем только под культуру":"Только под выбранную культуру"));
+            if (q.dedication()==null) return manual+". Для автополива выделите бак в книге";
+            return manual+". Пустой рукой за 15 секунд — поручить фермеру автополив. "
+                    +(q.plants().isEmpty()?"До посева одна подача под "+(crop==FieldCrop.CARROT?"морковь":"капусту")+". ":"")
+                    +"Затем по "+FieldMoisture.DOSE+" мБ на нуждающуюся грядку с морковью или капустой. "
+                    +"При смене культуры полив подстроится";
         } catch (IllegalArgumentException|IllegalStateException bad) {
             return problem(bad);
         } catch (ReflectiveOperationException|LinkageError incompatible) {
@@ -201,7 +205,7 @@ public final class IrrigationValve extends BlockEntity {
             lastCost=0;
             progress="Ожидается проверка поля";
             setChanged();
-            return "Фермеру поручен автополив · "+label(q.crop())+". Остановить — дважды пустой рукой";
+            return "Фермеру поручен автополив по фактическим посевам. Остановить — дважды пустой рукой";
         } catch (IllegalArgumentException|IllegalStateException bad) {
             return problem(bad);
         } finally { running=false; }
@@ -228,7 +232,9 @@ public final class IrrigationValve extends BlockEntity {
             water(owner,q,true);
             order=order.plantedOnly();
             lastCost=q.cost();
-            progress="Полито грядок "+q.beds().size();
+            long carrots=q.beds().stream().filter(p->q.plants().get(p)==FieldCrop.CARROT).count();
+            progress=q.plants().isEmpty()?"Предпосевная подача выполнена":"Полито · морковь "+carrots
+                    +" · капуста "+(q.beds().size()-carrots);
             setChanged();
         } catch (IllegalArgumentException|IllegalStateException bad) {
             progress=problem(bad);

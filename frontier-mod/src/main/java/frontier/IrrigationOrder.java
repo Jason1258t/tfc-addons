@@ -18,7 +18,7 @@ record IrrigationOrder(UUID owner, UUID care, UUID field, UUID inlet, FieldCrop 
         return beforeSowing?new IrrigationOrder(owner,care,field,inlet,crop,side,dedication,port,valve,pipes,false):this;
     }
 
-    List<BlockPos> eligible(List<BlockPos> beneficial,List<BlockPos> plants) {
+    List<BlockPos> eligible(List<BlockPos> beneficial,java.util.Collection<BlockPos> plants) {
         if (beforeSowing && plants.isEmpty()) return beneficial;
         return beneficial.stream().filter(plants::contains).toList();
     }
