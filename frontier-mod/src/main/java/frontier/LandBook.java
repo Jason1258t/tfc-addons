@@ -38,6 +38,51 @@ public final class LandBook {
     }
     private LandBook() {}
 
+    /** Receivers for one cheese batch take two or four buckets. Vats also take full transport barrels. */
+    public static int milkChoice(int amount,boolean cart) {
+        return switch (amount) {
+            case 2000 -> cart?2:0;
+            case 4000 -> cart?3:1;
+            case 10000 -> cart?5:4;
+            case 20000 -> cart?6:-1;
+            case 30000 -> cart?7:-1;
+            default -> -1;
+        };
+    }
+
+    public static Request milkList(int menu,BlockPos core,UUID worker) {
+        return NONE.equals(worker)?null:new Request(menu,Action.MILK_LIST,core,core,core,worker,0,0);
+    }
+
+    public static Request milkQuote(int menu,BlockPos core,UUID worker,BlockPos source,BlockPos receiver,
+                                    int amount,boolean cart) {
+        int choice=milkChoice(amount,cart);
+        if (choice<0 || NONE.equals(worker) || source.equals(receiver) || core.equals(source) || core.equals(receiver))
+            return null;
+        return new Request(menu,Action.MILK_QUOTE,core,source,receiver,worker,0,choice);
+    }
+
+    public static boolean milkResult(Request quote,CompoundTag page,boolean assigned) {
+        if (quote==null || !page.getBoolean("Success") || page.contains("Error") || !page.hasUUID("Worker")
+                || !page.contains("Source",Tag.TAG_LONG) || !page.contains("Receiver",Tag.TAG_LONG)
+                || !page.contains("Amount",Tag.TAG_INT) || !page.contains("Cart",Tag.TAG_BYTE)
+                || (page.getByte("Cart")!=0 && page.getByte("Cart")!=1) || page.getString("Estimate").isBlank()
+                || !quote.equals(milkQuote(quote.menu(),quote.center(),page.getUUID("Worker"),
+                        BlockPos.of(page.getLong("Source")),BlockPos.of(page.getLong("Receiver")),
+                        page.getInt("Amount"),page.getBoolean("Cart")))) return false;
+        return assigned?Action.MILK_ASSIGN.name().equals(page.getString("Action")) && !page.contains("Signature")
+                && page.hasUUID("Order") && !NONE.equals(page.getUUID("Order"))
+                && !page.getString("Phase").isBlank() && !page.getString("Status").isBlank()
+                :Action.MILK_QUOTE.name().equals(page.getString("Action")) && !page.contains("Order")
+                && page.contains("Signature",Tag.TAG_LONG) && page.getLong("Signature")!=0;
+    }
+
+    public static Request milkApproval(Request quote,CompoundTag page) {
+        if (!milkResult(quote,page,false)) return null;
+        return new Request(quote.menu(),Action.MILK_ASSIGN,quote.center(),quote.first(),quote.last(),quote.id(),
+                page.getLong("Signature"),quote.choice());
+    }
+
     /** A and B are inclusive positions at hoof height. Preserve their order through the signature. */
     public static boolean penBounds(BlockPos first,BlockPos last) {
         return first.getY()==last.getY() && Math.abs((long)first.getX()-last.getX())<16
