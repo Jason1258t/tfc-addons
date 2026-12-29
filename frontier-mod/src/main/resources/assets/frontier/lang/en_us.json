@@ -571,6 +571,7 @@
   "frontier.land.farm_quote": "Check price and delivery",
   "frontier.land.farm_till": "Kitchen till · %s",
   "frontier.land.farm_recall": "Release the lot? The keeper returns the coins. Paid orders are final. Cancelling an automatic trip pauses buying until you resume it in Stock.",
+  "frontier.land.farm_away": "A farmer is away from the stall. Refresh the offers when the farmer returns within six blocks of the work chest. The remaining goods stay in stock.",
   "frontier.land.farm_empty": "No fresh lots. Check the farm tax, surplus and market access. The farmer offers goods at the farm chest.",
   "frontier.land.farm_carrot": "Carrots",
   "frontier.land.farm_cabbage": "Cabbage",

@@ -18,14 +18,17 @@ allprojects {
             args project.findProperty('standQueue') ?: (System.getProperty('user.home') + '/.cache/tfc-plans/stand-queue')
         }
         def path = layout.buildDirectory.dir('k18/order-' + UUID.randomUUID()).get().asFile
-        tasks.register('farmClosingChecks', JavaExec) {
-            dependsOn tasks.named('compileTradeChecks')
-            maxHeapSize = '384m'
-            jvmArgs '-XX:ActiveProcessorCount=2'
-            classpath = files(target, sourceSets.main.runtimeClasspath)
-            mainClass = 'frontier.FarmClosingChecks'
-            args(project.findProperty('standQueue') ?: (System.getProperty('user.home') + '/.cache/tfc-plans/stand-queue'),
-                    new File(path,'closing').absolutePath)
+        ['farmClosingChecks','farmPairListingChecks'].each { checkName ->
+            tasks.register(checkName, JavaExec) {
+                dependsOn tasks.named('compileTradeChecks')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.FarmClosingChecks'
+                args(project.findProperty('standQueue') ?: (System.getProperty('user.home') + '/.cache/tfc-plans/stand-queue'),
+                        new File(path,checkName).absolutePath)
+                if (checkName=='farmPairListingChecks') args 'pair'
+            }
         }
         ['tradeSeed', 'tradeChecks'].each { name ->
             tasks.register(name, JavaExec) {

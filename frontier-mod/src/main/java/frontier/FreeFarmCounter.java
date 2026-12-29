@@ -94,7 +94,15 @@ public final class FreeFarmCounter {
         return candidate!=null && candidate.work().equals(work);
     }
 
-    // Only the scheduled return may look up a distant owner. All transactions still require site().
+    static boolean away(double squared) { return !(squared<=36); }
+
+    // Only report absence, never the stock, address or an executable quote.
+    static boolean away(ServerLevel level,UUID npc) {
+        var site=inspect(level,null,npc,false);
+        return site!=null && away(site.farmer().distanceToSqr(Vec3.atCenterOf(site.work())));
+    }
+
+    // All transactions still require the seller to be present at site().
     private static @Nullable Site inspect(ServerLevel level,@Nullable ServerPlayer buyer,UUID npc,boolean present) {
         var roster=SettlementRoster.get(level);
         var town=roster.townOf(npc);
@@ -114,7 +122,7 @@ public final class FreeFarmCounter {
         if (buyer!=null && (buyer.level()!=level || !buyer.isAlive() || buyer.isSpectator()
                 || buyer.distanceToSqr(Vec3.atCenterOf(work))>36 || !level.mayInteract(buyer,work))) return null;
         var entity=level.getEntity(npc);
-        if (entity==null || !entity.isAlive() || entity.isRemoved() || present && entity.distanceToSqr(Vec3.atCenterOf(work))>36
+        if (entity==null || !entity.isAlive() || entity.isRemoved() || present && away(entity.distanceToSqr(Vec3.atCenterOf(work)))
                 || !unclaimed(level,core,work,entity.blockPosition())) return null;
         var found=EasyNpcBridge.find(npc,level);
         var identity=new VisitorIdentity(npc,town.owner(),level.dimension().location().toString(),core);
@@ -185,7 +193,7 @@ public final class FreeFarmCounter {
 
     static Turn turn(List<FarmMarket.View> rows,long period,double distanceSquared) {
         boolean due=!rows.isEmpty() && rows.getFirst().period()<period;
-        if (distanceSquared<=36) return due?Turn.CLOSE:Turn.TRADE;
+        if (!away(distanceSquared)) return due?Turn.CLOSE:Turn.TRADE;
         return due?Turn.APPROACH:Turn.WAIT;
     }
 

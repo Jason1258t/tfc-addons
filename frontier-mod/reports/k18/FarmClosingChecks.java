@@ -51,7 +51,8 @@ final class FarmClosingChecks {
 
     public static void main(String[] args) throws Exception {
         bootstrap();
-        var world=Path.of(args[0],"20261229-125525-326b/world");
+        boolean pair=args.length>2 && args[2].equals("pair");
+        var world=Path.of(args[0],pair?"20261229-144640-7dd9/world":"20261229-125525-326b/world");
         Path file;
         try (var files=Files.list(world.resolve("data"))) {
             var ledgers=files.filter(p->p.getFileName().toString().startsWith("frontier_farm_")).toList();
@@ -75,6 +76,18 @@ final class FarmClosingChecks {
         long tick=NbtIo.readCompressed(world.resolve("level.dat"),NbtAccounter.create(16<<20)).getCompound("Data").getLong("Time");
         long period=tick/24000;
         var rows=market.rows(source);
+        if (pair) {
+            test(rows.size()==2 && period==0 && distance>36);
+            for (var v:rows) test(v.balance()==9 && v.period()==period && v.reserved()==0 && v.free()==3);
+            test(FreeFarmCounter.away(distance) && FreeFarmCounter.turn(rows,period,distance)==WAIT);
+            test(FreeFarmCounter.away(Double.NaN));
+            test(!FreeFarmCounter.away(36) && FreeFarmCounter.away(36.0001)
+                    && FreeFarmCounter.turn(rows,period,36)==TRADE);
+            test(root.getList("History",10).size()==6 && Arrays.equals(Files.readAllBytes(file),original));
+            System.out.println("PASS PAIR18 failed-save distance="+Math.sqrt(distance)
+                    +" absent=true lots=3+3 balance=9 reserved=0 period=0 checks="+checks);
+            return;
+        }
         var old=rows.getFirst();
         test(old.period()==1 && period==2 && old.balance()==12 && old.reserved()==0 && old.free()==2 && distance>36);
         test(till.container().countItem(coin)==64 && root.getList("History",10).size()==3);

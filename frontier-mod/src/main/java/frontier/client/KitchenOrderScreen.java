@@ -138,7 +138,7 @@ final class KitchenOrderScreen extends Screen implements MenuAccess<FactoriaCore
         if (list.hasUUID("Order") || size()==0) {
             wrap(g,Component.literal(status),76,5,GREEN);
             if (cancelling) wrap(g,tr("farm_recall"),136,5,RED);
-            else if (!list.hasUUID("Order")) wrap(g,tr("farm_empty"),131,7,INK);
+            else if (!list.hasUUID("Order")) wrap(g,list.getBoolean("FarmerAway")?tr("farm_away"):tr("farm_empty"),131,7,INK);
             return;
         }
         if (!status.isBlank()) g.drawString(font,font.plainSubstrByWidth(status,277),x+12,y+55,GREEN,false);
