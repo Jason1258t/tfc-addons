@@ -311,6 +311,7 @@ final class KitchenPurchase extends SettlementData {
     }
 
     static UUID select(Context c,Counter point,Quote quote) {
+        require(!PizzaOrders.locked(c.level(),point.cook(),point.store()),"Дождитесь выдачи пиццы");
         var b=get(c.level());
         b.mutable();
         require(!b.busy && b.orders.size()<LIMIT && b.workers.size()<OPEN,"Журнал закупок занят или заполнен");

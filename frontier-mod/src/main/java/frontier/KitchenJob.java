@@ -299,7 +299,7 @@ public final class KitchenJob extends SettlementData {
     static boolean free(ServerLevel level,KitchenAccess a,Binding kitchen) {
         var job=get(level);
         if (job.remainingOrders()==0) throw new IllegalStateException(FULL);
-        if (job.occupied(kitchen)) return false;
+        if (job.occupied(kitchen) || PizzaOrders.locked(level,kitchen.cook(),kitchen.store())) return false;
         job.replaceable(level,a);
         job.validatePrevious(a.store().getPersistentData(),a.store().getBlockPos(),kitchen.owner());
         return true;
@@ -564,7 +564,7 @@ public final class KitchenJob extends SettlementData {
         var reserve=job.pots.at(pot,store);
         var b=new Binding(order,town.id(),owner.getUUID(),cook,role.id(),core,pot,store,local,seats,
                 reserve==null ? null : reserve.order());
-        if (job.occupied(b)) throw new IllegalArgumentException("Повар, рабочее место или прилавок уже заняты");
+        if (job.occupied(b) || PizzaOrders.locked(level,cook,store)) throw new IllegalArgumentException("Повар, рабочее место или прилавок уже заняты");
         var a=KitchenAccess.check(level,b,owner);
         if (a==null) throw new IllegalArgumentException(local
                 ? "Нужны повар и свой именной сундук без договора или брони. Установите его через private-place"
@@ -665,10 +665,16 @@ public final class KitchenJob extends SettlementData {
 
     static boolean pending(ServerLevel level, UUID npc) {
         var job=get(level);
-        return job.quarantined() || job.cooks.containsKey(npc) || job.pots.pending(npc);
+        var pizza=PizzaOrders.get(level);
+        return job.quarantined() || job.cooks.containsKey(npc) || job.pots.pending(npc)
+                || pizza.quarantined() || pizza.byCook(npc)!=null;
     }
 
     static boolean cooking(ServerLevel level,UUID cook,BlockPos store) {
+        return soupActive(level,cook,store) || PizzaOrders.locked(level,cook,store);
+    }
+
+    static boolean soupActive(ServerLevel level,UUID cook,BlockPos store) {
         var job=get(level);
         job.available();
         return job.cooks.containsKey(cook) || job.stations.containsKey(store);

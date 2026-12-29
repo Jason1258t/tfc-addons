@@ -18,7 +18,7 @@ import static frontier.Territory.require;
 final class SupperMenu {
     private SupperMenu() {}
 
-    private static Component click(String name,String cmd) {
+    static Component click(String name,String cmd) {
         return Component.literal(" ["+name+"]").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
                 .withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,cmd)));
     }
@@ -130,6 +130,8 @@ final class SupperMenu {
                 "Подойдите к своему прилавку");
         if (!(level.getBlockEntity(store) instanceof ChestBlockEntity chest))
             throw new IllegalArgumentException("Выберите именной сундук");
+        if (PizzaMenu.visible(owner,store) && !DiningRoom.registered(level,store).owner().equals(owner.getUUID()))
+            return PizzaMenu.page(owner,store);
         var marker=chest.getPersistentData().getCompound(PrivateEmployment.KEY);
         var roster=SettlementRoster.get(level);
         var town=marker.hasUUID("Town")?roster.town(marker.getUUID("Town")):null;
@@ -146,6 +148,9 @@ final class SupperMenu {
         for (var claim:MealClaims.town(owner,town.id()))
             if (claim.store().equals(store)) out.append("\n"+MealRefund.describe(level,claim));
         if (registered!=null && registered.town().equals(town.id())) {
+            var pizza=PizzaMenu.page(owner,store);
+            if (!pizza.getString().isBlank()) out.append("\n").append(pizza);
+            if (PizzaOrders.get(level).at(store)!=null) return out;
             boolean open=DiningRoom.open(level,town.id(),registered.cook(),store);
             out.append(open?"\nЗаказы жителей принимаются":"\nПроверьте назначение повара");
             out.append(click("Закрыть для жителей","/frontier-supper close "+town.id()+" "
@@ -191,6 +196,11 @@ final class SupperMenu {
             if (source!=null && !source.equals(shown)) out.append(pot(owner,source));
             var kitchen=KitchenReadiness.orders(owner,core,r.npc(),store);
             if (!kitchen.canPrepare() || !kitchen.route()) {
+                // A pizzeria can open without first stocking soup ingredients or ceramic bowls.
+                if (registered==null && kitchen.store()!=null && kitchen.store().equals(store))
+                    out.append("\nКотелок · "+BlockPos.of(v.work()).toShortString())
+                            .append(click("Открыть для жителей","/frontier-supper open "+town.id()+" "
+                                    +r.npc()+" "+coords(store)+" "+DiningRoom.revision(level)));
                 if (kitchen.store()!=null || problem==null) problem=kitchen.reason();
                 continue;
             }

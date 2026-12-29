@@ -102,12 +102,18 @@ public final class KitchenOven {
     }
 
     private KitchenOven(ServerLevel level,BlockPos pos,UUID order,KitchenPizza.Batch batch) {
+        this(level,pos,order,batch.threshold(),batch.duration(),image(level,batch.raw()));
+    }
+
+    private KitchenOven(ServerLevel level,BlockPos pos,UUID order,float threshold,int duration,CompoundTag raw) {
         this.level=level;
         this.pos=pos.immutable();
         this.order=java.util.Objects.requireNonNull(order);
-        threshold=batch.threshold();
-        duration=batch.duration();
-        raw=image(batch.raw());
+        check(Float.isFinite(threshold) && threshold>0 && duration>0 && duration<Integer.MAX_VALUE-1
+                && raw.getString("id").equals(KitchenPizza.RAW));
+        this.threshold=threshold;
+        this.duration=duration;
+        this.raw=raw;
         check(loaded());
         top=level.getBlockEntity(pos);
         bottom=level.getBlockEntity(pos.below());
@@ -140,10 +146,51 @@ public final class KitchenOven {
         return true;
     }
 
-    private CompoundTag image(ItemStack stack) {
+    private CompoundTag image(ItemStack stack) { return image(level,stack); }
+
+    static CompoundTag image(ServerLevel level,ItemStack stack) {
         var tag=(CompoundTag)KitchenReadiness.detached(level,stack).save(level.registryAccess());
         tag.getCompound("components").remove("tfc:heat");
         return tag;
+    }
+
+    static KitchenOven begin(ServerLevel level,BlockPos pos,UUID order,KitchenPizza.Batch batch) {
+        var oven=new KitchenOven(level,pos,order,batch);
+        oven.load(batch.raw());
+        return oven;
+    }
+
+    CompoundTag snapshot() {
+        var tag=new CompoundTag();
+        tag.put("Raw",raw.copy());
+        tag.putFloat("Threshold",threshold);
+        tag.putInt("Duration",duration);
+        tag.putLong("ReadyTick",readyTick);
+        if (result!=null) tag.put("Observed",result.copy());
+        return tag;
+    }
+
+    static KitchenOven resume(ServerLevel level,BlockPos pos,UUID order,CompoundTag tag) {
+        var oven=new KitchenOven(level,pos,order,tag.getFloat("Threshold"),tag.getInt("Duration"),
+                tag.getCompound("Raw").copy());
+        check(oven.claimed());
+        oven.readyTick=SettlementData.number(tag,"ReadyTick");
+        var item=oven.tray.getStackInSlot(0);
+        check(item.getCount()==1);
+        oven.observed=item;
+        if (tag.contains("Observed")) {
+            oven.result=tag.getCompound("Observed").copy();
+            check(oven.baked(KitchenReadiness.detached(level,item)) && oven.result.equals(oven.image(item)));
+            oven.finished=item;
+        } else check(oven.raw.equals(oven.image(item)) || level.getGameTime()==oven.readyTick+1
+                && oven.baked(KitchenReadiness.detached(level,item)));
+        check(tag.equals(oven.snapshot()));
+        return oven;
+    }
+
+    boolean attached() {
+        return !closed && loaded() && !top.isRemoved() && !bottom.isRemoved()
+                && level.getBlockEntity(pos)==top && level.getBlockEntity(pos.below())==bottom;
     }
 
     private boolean claimed() {
@@ -174,6 +221,28 @@ public final class KitchenOven {
     private static float temperature(ItemStack stack) throws ReflectiveOperationException {
         return (float)Class.forName("net.dries007.tfc.common.component.heat.HeatCapability")
                 .getMethod("getTemperature",ItemStack.class).invoke(null,stack);
+    }
+
+    boolean needsFuelSample() {
+        return bottom.saveCustomOnly(level.registryAccess()).getInt("burnTicks")==0;
+    }
+
+    boolean observeTransition() throws ReflectiveOperationException {
+        if (finished!=null || !available() || !claimed()) return false;
+        int[] ticks=top.saveCustomOnly(level.registryAccess()).getIntArray("cookTicks");
+        if (ticks.length!=4) return false;
+        if (ticks[0]==duration+1) {
+            var item=tray.getStackInSlot(0);
+            if (item!=observed || item.getCount()!=1 || !image(item).equals(raw)
+                    || temperature(KitchenReadiness.detached(level,item))<threshold) return false;
+            readyTick=level.getGameTime();
+            return true;
+        }
+        if (readyTick>=0 && level.getGameTime()==readyTick+1) {
+            inspect(ItemStack.EMPTY);
+            return finished!=null;
+        }
+        return false;
     }
 
     public Reading inspect(ItemStack log) throws ReflectiveOperationException {

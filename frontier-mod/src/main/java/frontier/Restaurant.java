@@ -36,7 +36,7 @@ public final class Restaurant {
         return KitchenTfc.is(stack,KitchenTfc.BOWL) && stack.getComponentsPatch().isEmpty();
     }
 
-    private static Port customer(ServerPlayer actor) {
+    static Port customer(ServerPlayer actor) {
         var tag=actor.getPersistentData();
         var key=Player.PERSISTED_NBT_TAG;
         if (tag.contains(key) && !tag.contains(key,Tag.TAG_COMPOUND))

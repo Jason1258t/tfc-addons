@@ -232,7 +232,7 @@ final class RestaurantCounter {
         return "OK";
     }
 
-    private static void verify(Path file,String signature) {
+    static void verify(Path file,String signature) {
         try {
             if (signature==null && Files.notExists(file,java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
             if (signature!=null && Files.isRegularFile(file,java.nio.file.LinkOption.NOFOLLOW_LINKS)
@@ -444,7 +444,7 @@ final class RestaurantCounter {
         return "OK";
     }
 
-    private static void claim(Path folder, UUID meal, int index, UUID buyer, UUID id, String action) {
+    static void claim(Path folder, UUID meal, int index, UUID buyer, UUID id, String action) {
         try {
             Files.createDirectories(folder);
             String filename=meal+"-"+index+action;

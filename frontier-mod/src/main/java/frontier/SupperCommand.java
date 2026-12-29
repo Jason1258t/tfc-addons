@@ -28,8 +28,10 @@ public final class SupperCommand {
         var store=event.getPos();
         if (!level.hasChunkAt(store) || !(level.getBlockEntity(store) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)) return;
         var title=chest.getPersistentData().getCompound(PrivateEmployment.KEY);
-        if (!title.hasUUID("Town") || !PrivateEmployment.marker(title.getUUID("Town"),owner.getUUID(),store.asLong()).equals(title)) return;
+        if (!title.hasUUID("Town")) return;
+        boolean proprietor=PrivateEmployment.marker(title.getUUID("Town"),owner.getUUID(),store.asLong()).equals(title);
         try {
+            if (!proprietor && !PizzaMenu.visible(owner,store)) return;
             var text=SupperMenu.at(owner,store);
             owner.sendSystemMessage(text);
         } catch (IllegalArgumentException|IllegalStateException denied) {
@@ -41,6 +43,21 @@ public final class SupperCommand {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var root=Commands.literal("frontier-supper");
+        var pizza=Commands.literal("pizza");
+        for (String action:new String[]{"post","hide","view","order","collect","cancel","discard"})
+            pizza.then(Commands.literal(action).then(Commands.argument("offer",UuidArgument.uuid()).executes(c->{
+                var actor=c.getSource().getPlayer();
+                if (actor==null) return 0;
+                try {
+                    var text=PizzaMenu.act(actor,UuidArgument.getUuid(c,"offer"),action);
+                    c.getSource().sendSuccess(()->text,false);
+                    return 1;
+                } catch (IllegalArgumentException | IllegalStateException refused) {
+                    c.getSource().sendFailure(Component.literal("Кухня · "+refused.getMessage()));
+                    return 0;
+                }
+            })));
+        root.then(pizza);
         root.then(Commands.literal("menu").executes(c->{
             var actor=c.getSource().getPlayer();
             if (actor==null) return 0;

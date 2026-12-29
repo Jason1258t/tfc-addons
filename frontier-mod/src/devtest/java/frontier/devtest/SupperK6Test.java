@@ -87,6 +87,15 @@ public final class SupperK6Test {
     static UUID kitchen() throws Exception {
         ColdStorageProbe.log(level);
         KitchenVesselF7.check(level);
+        station();
+        var pantry=chest(TARGET);
+        pantry.setItem(0,KitchenVesselF7.pack(item(FOOD),item(CARROT).copyWithCount(2)));
+        pantry.setItem(2,item("tfc:wood/log/oak"));
+        pantry.setItem(3,item(BOWL));
+        return cook;
+    }
+
+    static UUID station() throws Exception {
         for (var p:BlockPos.betweenClosed(BASE.offset(0,-1,-3),BASE.offset(31,-1,15)))
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
         near(FARM);
@@ -109,10 +118,6 @@ public final class SupperK6Test {
         var job=SettlementService.vacancy(c,"cook",HOUSE,POT);
         cook=SettlementService.invite(c,job.id());
         SettlementService.hire(c,cook);
-        var pantry=chest(TARGET);
-        pantry.setItem(0,KitchenVesselF7.pack(item(FOOD),item(CARROT).copyWithCount(2)));
-        pantry.setItem(2,item("tfc:wood/log/oak"));
-        pantry.setItem(3,item(BOWL));
         return cook;
     }
 
@@ -142,10 +147,14 @@ public final class SupperK6Test {
 
     // Verify the exact server-generated chat commands, without simulating a client click.
     static java.util.List<String> menuActions() throws Exception {
+        return menuActions(owner);
+    }
+
+    static java.util.List<String> menuActions(net.minecraft.server.level.ServerPlayer actor) throws Exception {
         var method=Class.forName("frontier.SupperMenu").getDeclaredMethod("at",
                 net.minecraft.server.level.ServerPlayer.class,BlockPos.class);
         method.setAccessible(true);
-        var menu=(net.minecraft.network.chat.Component)method.invoke(null,owner,TARGET);
+        var menu=(net.minecraft.network.chat.Component)method.invoke(null,actor,TARGET);
         var commands=new java.util.ArrayList<String>();
         menu.visit((style,part)->{
             var click=style.getClickEvent();

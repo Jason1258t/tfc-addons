@@ -67,14 +67,14 @@ public final class KitchenPrep {
     private int lastFuel=-1;
     private boolean closed;
 
-    private KitchenPrep(ServerLevel level,BlockEntity device,Part part,UUID order) {
+    private KitchenPrep(ServerLevel level,BlockEntity device,Part part,UUID order,boolean resume) {
         this.level=level;
         this.device=device;
         this.part=part;
         this.order=order;
         String type=part==Part.BASE?"com.eerussianguy.firmalife.common.blockentities.MixingBowlBlockEntity"
                 :"net.dries007.tfc.common.blockentities.PotBlockEntity";
-        check(device!=null && type.equals(device.getClass().getName()) && order!=null && !busy(device));
+        check(device!=null && type.equals(device.getClass().getName()) && order!=null && (resume ? current() : !busy(device)));
         items=(IItemHandler)DairyTfc.read(device,"getInventory");
         tank=(IFluidHandler)items;
         check(items.getSlots()==part.first+5 && tank.getTanks()==1);
@@ -109,10 +109,10 @@ public final class KitchenPrep {
                                     List<ItemStack> cargo,ItemStack container) throws ReflectiveOperationException {
         check(level.getServer().isSameThread() && CheeseBarrel.chunk(level,at)!=null
                 && level.getWorldBorder().isWithinBounds(at) && cook.level()==level && cook.isAlive()
-                && cook.distanceToSqr(at.getCenter())<=9 && !KitchenJob.cooking(level,cook.getUUID(),at));
+                && cook.distanceToSqr(at.getCenter())<=9 && !KitchenJob.soupActive(level,cook.getUUID(),at));
         var actor=DairyTfc.adapter(level,cook);
         check(actor.mayBuild() && level.mayInteract(actor,at));
-        var job=new KitchenPrep(level,level.getBlockEntity(at),part,order);
+        var job=new KitchenPrep(level,level.getBlockEntity(at),part,order,false);
         job.load(actor,cargo,container);
         return job;
     }
@@ -166,6 +166,32 @@ public final class KitchenPrep {
         device.setChanged();
         check(selected(items));
         if (part==Part.BASE) check((boolean)device.getClass().getMethod("startMixing",Player.class).invoke(device,actor));
+    }
+
+    CompoundTag snapshot() {
+        var tag=new CompoundTag();
+        tag.putString("Part",part.name());
+        tag.putInt("Volume",volume);
+        tag.putInt("LastFuel",lastFuel);
+        tag.putString("Fluid",net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(liquid.getFluid()).toString());
+        var list=new net.minecraft.nbt.ListTag();
+        inputs.forEach(n->list.add(n.copy()));
+        tag.put("Inputs",list);
+        return tag;
+    }
+
+    // Only resume a marked batch. Never refill the device or infer an output from the snapshot.
+    static KitchenPrep resume(ServerLevel level,BlockPos at,Part part,UUID order,CompoundTag tag) {
+        var job=new KitchenPrep(level,level.getBlockEntity(at),part,order,true);
+        job.volume=tag.getInt("Volume");
+        job.lastFuel=tag.getInt("LastFuel");
+        check(job.volume>=100 && job.volume<=1000 && job.lastFuel>=-1);
+        var fluid=net.minecraft.core.registries.BuiltInRegistries.FLUID.getOptional(
+                ResourceLocation.parse(tag.getString("Fluid"))).orElseThrow();
+        job.liquid=new FluidStack(fluid,job.volume);
+        for (var n:SettlementData.rows(tag,"Inputs",3)) job.inputs.add(((CompoundTag)n).copy());
+        check(job.inputs.size()==3 && tag.equals(job.snapshot()));
+        return job;
     }
 
     private boolean current() {

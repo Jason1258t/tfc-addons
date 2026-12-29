@@ -58,7 +58,7 @@ public final class PizzaPrepT18 {
         })));
     }
 
-    private static ItemStack bucket(String id) {
+    static ItemStack bucket(String id) {
         var bucket=item("tfc:wooden_bucket");
         var fluid=BuiltInRegistries.FLUID.getOptional(ResourceLocation.parse(id)).orElseThrow();
         var cap=bucket.getCapability(Capabilities.FluidHandler.ITEM);

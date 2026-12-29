@@ -106,7 +106,9 @@ public final class DiningRoom extends SettlementData {
         var data=chest.getPersistentData();
         if (!start) {
             require(!KitchenPurchase.locked(level,cook),"Сначала завершите закупку кухни");
+            require(!PizzaOrders.locked(level,cook,store),"Сначала завершите заказ пиццы");
             rooms.stop(town,t.owner(),cook,store,expected);
+            data.remove(PizzaTicket.SIGN);
             KitchenPurchase.retire(level,store);
             data.remove(KitchenTarget.KEY);
             data.remove(KEY);

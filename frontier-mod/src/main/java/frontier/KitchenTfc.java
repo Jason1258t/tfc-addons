@@ -51,7 +51,11 @@ final class KitchenTfc {
 
     /** Call only on a detached stack. TFC sanitizes an expired creation date to -4 in place. */
     static boolean rottenSoup(ItemStack stack) {
-        if (stack.getCount()!=1 || !is(stack,SOUP)) return false;
+        return rotten(stack,SOUP);
+    }
+
+    static boolean rotten(ItemStack stack,String dish) {
+        if (stack.getCount()!=1 || !is(stack,dish)) return false;
         try {
             var api=Class.forName(TFC+"component.food.FoodCapability");
             var food=api.getMethod("get",ItemStack.class).invoke(null,stack);

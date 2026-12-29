@@ -499,6 +499,18 @@
          "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
       ]
     },
+    "frontier-pizza-order18": {
+      "steps": [
+        {"name":"pickup","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-pizza-order18-test start","sleep 78","frontier-pizza-order18-test report"],
+         "expect":["FRONTIER PIZZAORDER18 SAVED pickup=1 paid=0 guest=bound"],
+         "failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"serve","kind":"server","world":"pickup","save":true,
+         "cmd":["frontier-pizza-order18-test resume","sleep 405","frontier-pizza-order18-test report"],
+         "expect":["FRONTIER PIZZAORDER18 PASS sold=1 rest=3/2/3 reload=true replay=blocked paid=48 moves="],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-prep18": {
       "steps": [
         {"name":"prep","kind":"server","levelType":"minecraft:flat","save":true,
