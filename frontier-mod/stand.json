@@ -364,6 +364,16 @@
          "expect":["FRONTIER DAIRYBOOK18 PASS staff=3 signature=blocked replay=blocked cash=192"],"failOn":["FRONTIER DAIRYBOOK18 FAIL"],"timeout":1800}
       ]
     },
+    "frontier-curd18": {
+      "steps": [
+        {"name":"cloth","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-curd18-test start","sleep 12","frontier-curd18-test report"],
+         "expect":["FRONTIER CURD18 PASS cloth=2[+]4[+]2 sealed=true"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"return","kind":"server","world":"cloth","save":true,
+         "cmd":["frontier-curd18-test resume","sleep 15","frontier-curd18-test report"],
+         "expect":["FRONTIER CURD18 PASS collected=2[+]4 whey=2000[+]4000 date=true restored=true spoiled=held"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
