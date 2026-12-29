@@ -7,6 +7,7 @@ import java.lang.ref.WeakReference;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +37,8 @@ public final class StorageNetworks {
     }
 
     private static boolean iron(String block) {return principal(block) && block.startsWith("better_fluids:");}
+
+    static boolean tank(String block) {return block.equals("create:fluid_tank") || iron(block);}
 
     static CompoundTag origin(String dimension,BlockPos pos,UUID actor,UUID seal) {
         var n=new CompoundTag();
@@ -88,12 +91,44 @@ public final class StorageNetworks {
 
     record Offer(Grant grant,BlockPos selected,long revision,long nonce,long expires,boolean enable,
                  WeakReference<BlockEntity> observed) {
-        boolean matches(LandBook.Request q,UUID town,UUID actor,long now) {
+        private boolean current(LandBook.Request q,UUID town,UUID actor,long now) {
             return grant.belongs(town,actor) && q.id().equals(town) && selected.equals(q.first())
                     && grant.anchor().equals(q.last()) && nonce!=0 && q.revision()==nonce && q.choice()==0
-                    && now<expires && q.action()==(enable?LandBook.Action.CONNECT_NETWORK:LandBook.Action.DISCONNECT_NETWORK);
+                    && now<expires;
+        }
+        boolean matches(LandBook.Request q,UUID town,UUID actor,long now) {
+            return current(q,town,actor,now)
+                    && q.action()==(enable?LandBook.Action.CONNECT_NETWORK:LandBook.Action.DISCONNECT_NETWORK);
+        }
+        boolean irrigationMatches(LandBook.Request q,UUID town,UUID actor,long now) {
+            return !enable && tank(grant.block()) && observed.get()!=null && current(q,town,actor,now)
+                    && q.action()==(grant.irrigation()==null?LandBook.Action.SET_IRRIGATION:LandBook.Action.CLEAR_IRRIGATION);
         }
     }
+
+    /** Only a non-null id authorizes automation. Never cache this decision between operations. */
+    record Irrigation(UUID id,String reason,boolean conflict) {}
+
+    static Irrigation irrigation(Context c,BlockPos port) {
+        try {
+            var n=Network.resolve(c,port);
+            if (n==null || !tank(n.root.block())) return new Irrigation(null,"Проверьте бак за вентилем и доступ к нему",false);
+            var ledger=NetworkLedger.get(c.level());
+            if (n.conflict(ledger)) return new Irrigation(null,CONFLICT,true);
+            var g=n.active(c,ledger);
+            if (g==null) return new Irrigation(null,"Подключите бак в книге земель",false);
+            if (g.irrigation()==null) return new Irrigation(null,SHARED,false);
+            if (!n.accessible(c)) return new Irrigation(null,INCOMPLETE,false);
+            return new Irrigation(g.irrigation(),DEDICATED,false);
+        } catch (IllegalArgumentException|IllegalStateException bad) {
+            return new Irrigation(null,"Не удалось проверить разрешение на бак",false);
+        }
+    }
+
+    private static final String CONFLICT="В баке несколько разрешений. Разделите баки";
+    private static final String SHARED="Общий бак. Выделите для полива отдельный бак";
+    private static final String DEDICATED="Бак выделен для полива";
+    private static final String INCOMPLETE="Проверьте загрузку и доступ ко всем секциям бака";
 
     // A snapshot contains only identity and topology. Changes in membership are deliberately
     // absent from both the offer and the persistent authority.
@@ -126,6 +161,37 @@ public final class StorageNetworks {
             return be!=null && !be.isRemoved() && proves(g,l.dimension().location().toString(),
                     BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).toString(),
                     be.getPersistentData().getCompound(KEY));
+        }
+
+        // A second anchor can belong to another town, be inaccessible or have lost its
+        // signature. It still vetoes automatic draw. Do not select a winner by iteration order.
+        boolean conflict(NetworkLedger ledger) {
+            boolean found=false;
+            for (var pos:sections) if (ledger.at(pos)!=null) {
+                if (found) return true;
+                found=true;
+            }
+            return false;
+        }
+
+        boolean accessible(Context c) {
+            if (!c.town().owner().equals(c.actor().getUUID()) || !c.actor().isAlive()
+                    || c.actor().isSpectator() || !c.actor().mayBuild() || c.actor().serverLevel()!=c.level()) return false;
+            for (var pos:sections) if (!permitted(c,pos)) return false;
+            if (!iron(root.block())) return true;
+            // Better Fluids has no declared volume. Its walk skips unloaded neighbors.
+            // A partial component cannot establish the absence of another grant.
+            var level=c.level();
+            var directions=Direction.values();
+            for (var pos:sections) for (var direction:directions) {
+                var next=pos.relative(direction);
+                if (sections.contains(next) || !level.isInWorldBounds(next)) continue;
+                var chunk=level.getChunkSource().getChunkNow(next.getX()>>4,next.getZ()>>4);
+                if (chunk==null) return false;
+                var block=BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(next).getBlock()).toString();
+                if (iron(block) && StorageController.port(level,next).isEmpty()) return false;
+            }
+            return true;
         }
 
         Grant active(Context c,NetworkLedger ledger) {
@@ -204,7 +270,18 @@ public final class StorageNetworks {
                     observed=root.entity();
                     enable=true;
                     card.putString("Access","Сеть отключена");
-                } else card.putString("Access","Подключена вся сеть, включая новые секции");
+                } else {
+                    card.putString("Access","Подключена вся сеть, включая новые секции");
+                    if (tank(root.block())) {
+                        boolean dedicated=grant.irrigation()!=null;
+                        boolean conflict=network.conflict(ledger);
+                        boolean available=!conflict && network.accessible(c);
+                        card.putBoolean("Dedicated",dedicated);
+                        card.putBoolean("CanDesignate",dedicated || available);
+                        card.putString("Irrigation",conflict?CONFLICT:!available?INCOMPLETE:dedicated?DEDICATED:SHARED);
+                        if (dedicated || available) observed=root.entity();
+                    }
+                }
             } else {
                 card.putString("Access","Нет подтверждённой связи с доступным контроллером");
                 return;
@@ -215,14 +292,37 @@ public final class StorageNetworks {
         }
     }
 
-    static void apply(Context c,LandBook.Request q,CompoundTag out) {
+    private static Offer consume(Context c,LandBook.Request q,boolean irrigation) {
         require(c.actor().containerMenu instanceof FactoriaCoreMenu,"Откройте книгу");
         var menu=(FactoriaCoreMenu)c.actor().containerMenu;
         var offer=menu.networkOffer;
         menu.networkOffer=null;
         require(menu.stillValid(c.actor()) && menu.containerId==q.menu() && menu.corePos().asLong()==c.town().core()
-                && offer!=null && offer.matches(q,c.town().id(),c.actor().getUUID(),c.level().getGameTime()),
+                && offer!=null && (irrigation?
+                offer.irrigationMatches(q,c.town().id(),c.actor().getUUID(),c.level().getGameTime()):
+                offer.matches(q,c.town().id(),c.actor().getUUID(),c.level().getGameTime())),
                 "Снова осмотрите сеть");
+        return offer;
+    }
+
+    static void applyIrrigation(Context c,LandBook.Request q,CompoundTag out) {
+        var offer=consume(c,q,true);
+        var ledger=NetworkLedger.get(c.level());
+        var network=Network.resolve(c,offer.selected);
+        require(network!=null && network.includes(c,offer.grant) && network.root.entity()==offer.observed.get(),
+                "Бак или доступ изменились. Снова осмотрите сеть");
+        boolean dedicate=q.action()==LandBook.Action.SET_IRRIGATION;
+        if (dedicate) {
+            require(!network.conflict(ledger),CONFLICT);
+            require(network.accessible(c) && SettlementService.hiringOpen(c.core()),INCOMPLETE);
+        }
+        ledger.designate(offer.grant,offer.revision,dedicate);
+        out.putLong("Anchor",offer.grant.anchor().asLong());
+        out.putString("Message",dedicate?"Бак выделен. Поручите полив у вентиля":"Назначение снято. Бак снова общий");
+    }
+
+    static void apply(Context c,LandBook.Request q,CompoundTag out) {
+        var offer=consume(c,q,false);
         var ledger=NetworkLedger.get(c.level());
         if (offer.enable) {
             var network=Network.resolve(c,offer.selected);
