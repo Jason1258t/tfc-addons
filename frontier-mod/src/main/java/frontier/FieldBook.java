@@ -3,6 +3,7 @@ package frontier;
 import frontier.SettlementService.Context;
 import frontier.Territory.Parcel;
 import java.util.ArrayList;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import static frontier.Territory.require;
@@ -59,7 +60,15 @@ final class FieldBook {
             card.putBoolean("Surplus",job.plan.surplus);
             card.putBoolean("PreferGrain",job.plan.preferGrain);
             var bed=job.plan.beds.stream().filter(b->b.plot.soil().getX()==pos.getX()
-                    && b.plot.soil().getZ()==pos.getZ()).findFirst().orElse(null);
+                    && b.plot.soil().getZ()==pos.getZ() && site.beds().contains(b.plot.soil())).findFirst().orElse(null);
+            if (bed!=null && bed.seasonEnd>0) {
+                card.putUUID("HarvestOrder",bed.plot.order());
+                card.putLong("HarvestSoil",bed.plot.soil().asLong());
+                card.putLong("SeasonEnd",bed.seasonEnd);
+                card.putInt("Harvests",bed.harvests);
+                card.putString("Finish",bed.finish);
+                card.putBoolean("CanStop",bed.canStop());
+            }
             if (bed!=null) card.putString("Planting",planting(bed)
                     +(job.plan.surplus?" · продажа излишков моркови и капусты":"")
                     +(FieldLayout.grain(site.layout())?(job.plan.preferGrain?" · сначала злаки":" · свободный выбор"):""));
@@ -81,6 +90,47 @@ final class FieldBook {
             card.putString("Irrigation",status);
         }
         return "";
+    }
+
+    /** Multiple beds can share the same order. Pin the soil, field revision and care instruction as well. */
+    record HarvestOffer(Parcel field,UUID care,UUID order,BlockPos soil,long seasonEnd,long nonce,long expires) {
+        boolean matches(LandBook.Request q,long now,Parcel current,CompoundTag card) {
+            return q.action()==LandBook.Action.HARVEST_STOP && q.choice()==0 && now<=expires && q.revision()==nonce
+                    && order.equals(q.id()) && soil.equals(q.first()) && soil.equals(q.last()) && field.equals(current)
+                    && card.getBoolean("CanStop") && care.equals(card.getUUID("CareOrder"))
+                    && order.equals(card.getUUID("HarvestOrder")) && soil.asLong()==card.getLong("HarvestSoil")
+                    && seasonEnd==card.getLong("SeasonEnd");
+        }
+    }
+
+    static void offer(Context c,Parcel field,LandBook.Request q,CompoundTag out) {
+        var card=out.getCompound("FieldCare");
+        if (!card.getBoolean("CanStop") || !(c.actor().containerMenu instanceof FactoriaCoreMenu menu)
+                || menu.containerId!=q.menu() || !menu.corePos().equals(c.core().getBlockPos()) || !menu.stillValid(c.actor())) return;
+        long nonce=UUID.randomUUID().getLeastSignificantBits();
+        menu.harvestOffer=new HarvestOffer(field,card.getUUID("CareOrder"),card.getUUID("HarvestOrder"),
+                BlockPos.of(card.getLong("HarvestSoil")),card.getLong("SeasonEnd"),nonce,c.level().getGameTime()+1200);
+        card.putLong("HarvestSignature",nonce);
+    }
+
+    static void stop(Context c,LandBook.Request q,CompoundTag out) {
+        require(c.actor().containerMenu instanceof FactoriaCoreMenu,"Откройте книгу фактории");
+        var menu=(FactoriaCoreMenu)c.actor().containerMenu;
+        var offer=menu.harvestOffer;
+        menu.harvestOffer=null;
+        String changed="Сбор или грядка изменились. Снова осмотрите поле";
+        require(offer!=null && menu.containerId==q.menu() && menu.corePos().equals(c.core().getBlockPos())
+                && menu.stillValid(c.actor()) && SettlementService.hiringOpen(c.core()),changed);
+        var field=Territory.get(c.level()).at(offer.soil());
+        require(owned(c,field) && offer.field().equals(field),changed);
+        var card=new CompoundTag();
+        // A missing water outlet does not prevent stopping a harvest, including on dry fields.
+        review(c,field,offer.soil(),card);
+        require(offer.matches(q,c.level().getGameTime(),field,card),changed);
+        require(FieldWork.stopHarvest(c.actor(),menu.corePos(),field.operator(),offer.order(),offer.soil()),
+                "Проверьте поручение, доступ фермера и рабочий сундук");
+        out.putUUID("Order",offer.order());
+        out.putLong("Pos",offer.soil().asLong());
     }
 
     static String planting(FieldLedger.Job bed) {
@@ -116,6 +166,17 @@ final class FieldBook {
                 case HELD -> "нужна сверка";
             };
         };
+        if (bed.seasonEnd>0) {
+            String state=switch (bed.finish) {
+                case "STOPPED" -> "сбор остановлен владельцем";
+                case "EXPIRED" -> "сезон посадки завершён";
+                case "DEAD" -> "растение погибло";
+                case "LOST" -> "растение утрачено";
+                default -> "сбор до конца сезона посадки TFC";
+            };
+            return "Грядка"+crop+" · доставок "+bed.harvests+" · "+state
+                    +(bed.phase==FieldLedger.Phase.DONE?"":" · "+note);
+        }
         return "Грядка · цикл "+bed.cycle+" из "+bed.plan.cycles+crop+" · "+note;
     }
 
