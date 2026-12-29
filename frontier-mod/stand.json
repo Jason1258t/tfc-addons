@@ -172,7 +172,7 @@
       "steps": [
         {"name":"forecast","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-t17-test start","sleep 100","frontier-t17-test report"],
-         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-f17": {
