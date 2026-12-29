@@ -1,6 +1,8 @@
 package frontier;
 
 import java.util.UUID;
+import frontier.SettlementService.Context;
+import static frontier.Territory.require;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +22,60 @@ import net.neoforged.fml.ModList;
 record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity barrel) {
     record Binding(UUID order, UUID town, UUID owner, BlockPos core, UUID vacancy, UUID worker,
                    BlockPos work, UUID animal, BlockPos receiver) {}
+
+    static boolean site(Context c, BlockPos p) {
+        var l = c.level();
+        var land = Territory.get(l);
+        if (!c.town().owner().equals(c.actor().getUUID()) || !c.actor().isAlive() || c.actor().isSpectator()
+                || !c.actor().mayBuild() || c.actor().level()!=l || !l.isInWorldBounds(p)
+                || !l.getWorldBorder().isWithinBounds(p) || !p.closerThan(BlockPos.of(c.town().core()),64)
+                || !l.hasChunkAt(p) || !l.mayInteract(c.actor(),p) || !land.inside(c.town().id(),p)) return false;
+        for (var cell : new BlockPos[]{p.below(),p,p.above()}) {
+            var title = land.at(cell);
+            if (title!=null && (!title.town().equals(c.town().id()) || !title.owner().equals(c.town().owner())
+                    || !title.operator().equals(c.town().owner()) || title.kind()!=Territory.Kind.BUILDING
+                    || title.state()!=Territory.State.ACTIVE) || SowingJob.reserved(l,cell)
+                    || MarketStallRegistry.get(l).claimAt(cell)!=null || MarketZoneRegistry.get(l).protectedAt(cell)) return false;
+        }
+        return true;
+    }
+
+    private static boolean dedicated(Context c, BlockPos p) {
+        var routines = ResidentRoutineData.get(c.level());
+        if (routines.quarantined() || CourierJob.book(c.level()).occupied(p) || WarehouseSupply.at(c.level(),p)!=null)
+            return false;
+        for (var town : c.roster().towns()) {
+            var places = routines.places(town.core(),town.owner());
+            if (places.food()!=null && places.food().pos()==p.asLong()
+                    || places.leisure()!=null && places.leisure().pos()==p.asLong()) return false;
+        }
+        return true;
+    }
+
+    static ChestBlockEntity station(Context c, BlockPos p) {
+        require(site(c,p) && dedicated(c,p) && permissions(c.level(),c.actor(),null,null,p),
+                "Выберите свободный рабочий сундук на доступной земле поселения");
+        if (c.roster().claimed(p.asLong())) require(c.town().vacancies().stream().anyMatch(v->v.work()==p.asLong()
+                && ("husbandry".equals(v.role()) || "cheesemaker".equals(v.role()))),"Сундук уже занят");
+        var chest = SettlementService.farmChest(c.level(),p,c.actor());
+        var tag = chest.getPersistentData();
+        require(!PrivateEmployment.marked(chest) && !tag.contains(SettlementImmigration.OWNER)
+                && !tag.contains("FrontierFarmWork") && !tag.contains("FrontierFieldOrder"),
+                "Сундук принадлежит другому хозяйству");
+        return chest;
+    }
+
+    static boolean receiver(Context c, BlockPos p) {
+        return site(c,p) && !c.roster().claimed(p.asLong()) && dedicated(c,p)
+                && permissions(c.level(),c.actor(),null,null,p)
+                && c.level().getBlockEntity(p)!=null && BuiltInRegistries.BLOCK.getKey(c.level().getBlockState(p).getBlock())
+                        .toString().equals("tfc:wood/barrel/oak");
+    }
+
+    static boolean visible(Context c, Entity cow) {
+        return DairyTfc.cow(cow) && cow.level()==c.level() && c.level().getEntity(cow.getUUID())==cow
+                && site(c,cow.blockPosition()) && permissions(c.level(),c.actor(),null,cow);
+    }
 
     static boolean permitted(ServerLevel level, Binding b) {
         var roster = SettlementRoster.get(level);
@@ -65,12 +121,12 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
         var barrel = level.getBlockEntity(b.receiver);
         if (barrel == null || !BuiltInRegistries.BLOCK.getKey(barrel.getBlockState().getBlock()).toString()
                 .equals("tfc:wood/barrel/oak")) return null;
-        if (!allowed(level, owner, npc, cow, b)) return null;
+        if (!permissions(level, owner, npc, cow, b.work, b.receiver)) return null;
         return new DairyAccess(npc, cow, chest, barrel);
     }
 
     // A team claim requires both its actual owner and independent FTB approval for the adapter.
-    private static boolean allowed(ServerLevel level, ServerPlayer owner, Entity npc, Entity cow, Binding b) {
+    static boolean permissions(ServerLevel level, ServerPlayer owner, Entity npc, Entity cow, BlockPos... blocks) {
         if (!ModList.get().isLoaded("ftbchunks")) return true;
         try {
             String prefix = "dev.ftb.mods.ftbchunks.api.";
@@ -83,8 +139,10 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
             var policy = Class.forName(prefix+"Protection");
             var denied = managerType.getMethod("shouldPreventInteraction", Entity.class, InteractionHand.class,
                     BlockPos.class, policy, Entity.class);
-            var adapter = DairyTfc.adapter(level, npc);
-            for (var pos : new BlockPos[]{b.work, b.receiver, cow.blockPosition(), npc.blockPosition()}) {
+            var positions = new java.util.ArrayList<>(java.util.List.of(blocks));
+            if (cow!=null) positions.add(cow.blockPosition());
+            if (npc!=null) positions.add(npc.blockPosition());
+            for (var pos : positions) {
                 Object claim = managerType.getMethod("getChunk", key).invoke(manager,
                         key.getConstructor(Level.class, BlockPos.class).newInstance(level, pos));
                 if (claim != null) {
@@ -94,12 +152,12 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
                     if (!owner.getUUID().equals(id)) return false;
                 }
             }
-            for (var actor : new ServerPlayer[]{owner, adapter}) {
-                if ((boolean) denied.invoke(manager, actor, InteractionHand.MAIN_HAND, b.work,
-                        policy.getField("INTERACT_BLOCK").get(null), null)
-                        || (boolean) denied.invoke(manager, actor, InteractionHand.MAIN_HAND, b.receiver,
-                        policy.getField("INTERACT_BLOCK").get(null), null)
-                        || (boolean) denied.invoke(manager, actor, InteractionHand.MAIN_HAND, cow.blockPosition(),
+            var actors = npc==null ? new ServerPlayer[]{owner}
+                    : new ServerPlayer[]{owner,DairyTfc.adapter(level,npc)};
+            for (var actor : actors) {
+                for (var pos : blocks) if ((boolean) denied.invoke(manager,actor,InteractionHand.MAIN_HAND,pos,
+                        policy.getField("INTERACT_BLOCK").get(null),null)) return false;
+                if (cow!=null && (boolean) denied.invoke(manager, actor, InteractionHand.MAIN_HAND, cow.blockPosition(),
                         policy.getField("INTERACT_ENTITY").get(null), cow)) return false;
             }
             return true;
