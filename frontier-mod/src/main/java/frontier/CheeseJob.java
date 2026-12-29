@@ -142,7 +142,8 @@ final class CheeseJob extends SettlementData {
         final UUID id;
         final Plan plan;
         private Phase phase;
-        private boolean withCloth;
+        private boolean withCloth,spoiled;
+        private long created=CourierFood.NONE;
         private ItemStack cargo=ItemStack.EMPTY;
         private Batch(UUID id,Plan plan,Phase phase) {
             require(!LandBook.NONE.equals(id),"Нужен номер партии");
@@ -154,6 +155,7 @@ final class CheeseJob extends SettlementData {
         String status(Context c) {
             var point=plan.receiver.toShortString();
             if (phase==Phase.HELD) return "Сверьте расход и содержимое бочки "+point+". Повтор остановлен";
+            if (phase==Phase.DONE && spoiled) return "Сгустки испортились при перевозке. Уберите их из третьей ячейки";
             if (phase==Phase.DONE && withCloth) return "Доставлено сгустков в третью ячейку × "+2*plan.count
                     +". В бочке "+point+" осталось "+2000*plan.count+" мБ сыворотки";
             if (phase==Phase.DONE) return "Свёрнутое молоко в бочке "+point+" · "+2000*plan.count+" мБ";
@@ -281,11 +283,17 @@ final class CheeseJob extends SettlementData {
                 case CURDS -> {
                     cargo=CheeseCurd.collect(l,pos,id);
                     if (cargo.getCount()!=2*plan.count || !CheeseCurd.collected(l,pos,id)) return false;
+                    var image=KitchenReadiness.detached(l,cargo);
+                    created=CourierFood.date(image.save(l.registryAccess()));
+                    if (created<0 || CourierFood.inspect(image,created)!=CourierFood.State.FRESH) return false;
                     mark(a.source,Phase.DELIVER);
                     phase=Phase.DELIVER;
                 }
                 case DELIVER -> {
                     if (!a.source.getItem(2).isEmpty()) return false;
+                    var freshness=CourierFood.inspect(KitchenReadiness.detached(l,cargo),created);
+                    if (freshness!=CourierFood.State.FRESH && freshness!=CourierFood.State.SPOILED) return false;
+                    spoiled=freshness==CourierFood.State.SPOILED;
                     try { a.source.setItem(2,cargo); }
                     finally { if (ItemStack.matches(cargo,a.source.getItem(2))) cargo=ItemStack.EMPTY; }
                     if (!cargo.isEmpty()) return false;
@@ -314,6 +322,8 @@ final class CheeseJob extends SettlementData {
             tag.putInt("Count",p.count);
             tag.putBoolean("WithCloth",b.withCloth);
             tag.putString("Phase",b.phase.name());
+            if (b.created>=0) tag.putLong("Created",b.created);
+            if (b.spoiled) tag.putBoolean("Spoiled",true);
             if (!b.cargo.isEmpty()) tag.put("Cargo",b.cargo.save(lookup));
             rows.add(tag);
         }
@@ -321,7 +331,7 @@ final class CheeseJob extends SettlementData {
         return root;
     }
 
-    private static CheeseJob load(CompoundTag root,HolderLookup.Provider lookup) {
+    static CheeseJob load(CompoundTag root,HolderLookup.Provider lookup) {
         var book=new CheeseJob(lookup);
         try {
             header(root);
@@ -338,13 +348,25 @@ final class CheeseJob extends SettlementData {
                 b.withCloth=row.getBoolean("WithCloth");
                 if (!b.withCloth) require(phase!=Phase.FINISH && phase!=Phase.CLOTH && phase!=Phase.CURDS
                         && phase!=Phase.DELIVER,"Расход ткани не согласован");
-                if (row.contains("Cargo")) b.cargo=ItemStack.parse(lookup,row.get("Cargo")).orElseThrow();
+                if (row.contains("Created")) {
+                    b.created=number(row,"Created");
+                    require(b.created>=0 && b.withCloth && (phase==Phase.DELIVER || phase==Phase.DONE || phase==Phase.HELD),
+                            "Неожиданная дата партии");
+                }
+                b.spoiled=row.getBoolean("Spoiled");
+                require(!b.spoiled || b.created>=0 && (phase==Phase.DONE || phase==Phase.HELD),"Неверная запись порчи");
+                if (row.contains("Cargo")) {
+                    b.cargo=ItemStack.parse(lookup,row.get("Cargo").copy()).orElseThrow();
+                    require(CourierFood.validImage(row.get("Cargo"),b.cargo,lookup),"Изменённый груз");
+                }
                 if (phase==Phase.SEAL) require(b.cargo.getCount()==p.count && b.cargo.getComponentsPatch().isEmpty()
                         && BuiltInRegistries.ITEM.getKey(b.cargo.getItem()).toString().equals("firmalife:rennet"),"Сычуг");
                 else if (phase==Phase.CLOTH) require(b.cargo.getCount()==2*p.count && cloth(b.cargo,2*p.count),"Ткань");
-                else if (phase==Phase.DELIVER) require(b.cargo.getCount()==2*p.count && BuiltInRegistries.ITEM.getKey(
+                else if (phase==Phase.DELIVER) require(b.created>=0 && b.cargo.getCount()==2*p.count && BuiltInRegistries.ITEM.getKey(
                         b.cargo.getItem()).toString().equals("firmalife:food/milk_curd"),"Сгустки");
                 else require(phase==Phase.HELD || b.cargo.isEmpty(),"Лишний груз");
+                require(!p.worker.equals(LandBook.NONE) && !p.vacancy.equals(LandBook.NONE)
+                        && !p.town.equals(LandBook.NONE) && !p.owner.equals(LandBook.NONE),"Пустая привязка");
                 require(ids.add(b.id) && book.workers.putIfAbsent(p.worker,b)==null
                         && (phase==Phase.DONE || barrels.add(p.receiver)),"Повтор заказа");
             }
