@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('home18/plan')
+        tasks.register('compileHomePlanChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/home18/HomePlanChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('homePlanChecks', JavaExec) {
+            dependsOn tasks.named('compileHomePlanChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.HomePlanChecks'
+        }
+    }
+}
