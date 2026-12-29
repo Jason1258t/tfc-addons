@@ -3,7 +3,7 @@ allprojects {
         def target = layout.buildDirectory.dir('t18/cellar')
         tasks.register('compileCellarPageChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/t18/CellarPageChecks.java'))
+            source(project.file('reports/t18/CellarPageChecks.java'), project.file('reports/t18/PortionPageChecks.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
         }

@@ -26,6 +26,7 @@ screen += (root / "java/frontier/client/FarmTaxScreen.java").read_text()
 screen += (root / "java/frontier/client/CheeseScreen.java").read_text()
 screen += (root / "java/frontier/client/CellarScreen.java").read_text()
 screen += (root / "java/frontier/client/MilkRunScreen.java").read_text()
+screen += (root / "java/frontier/client/PortionScreen.java").read_text()
 names = set(re.findall(r'(?:tr\(|act\(\d+,)"(\w+)"', screen))
 for crop in ("cabbage","carrot","barley","tomato","pumpkin"):
     assert "field_"+crop in names, f"Forecast button missing for {crop}"

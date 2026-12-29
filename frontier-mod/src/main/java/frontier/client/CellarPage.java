@@ -25,7 +25,7 @@ record CellarPage(UUID worker,BlockPos work,UUID order,BlockPos floor,String pha
 
     private static boolean matches(CompoundTag p,LandBook.Action action,UUID worker,BlockPos work) {
         return action.name().equals(p.getString("Action")) && p.getBoolean("Success") && !p.contains("Error")
-                && p.contains("Cellar",Tag.TAG_BYTE) && p.getByte("Cellar")==1 && !p.contains("Barrels")
+                && p.contains("Cellar",Tag.TAG_BYTE) && p.getByte("Cellar")==1 && !p.contains("Barrels") && !p.contains("Service")
                 && p.hasUUID("Worker") && worker.equals(p.getUUID("Worker")) && !worker.equals(LandBook.NONE)
                 && p.contains("Work",Tag.TAG_LONG) && work.asLong()==p.getLong("Work");
     }
@@ -52,7 +52,7 @@ record CellarPage(UUID worker,BlockPos work,UUID order,BlockPos floor,String pha
     }
 
     boolean follows(CellarPage old) {
-        return old==null || old.order==null || old.order.equals(order) && old.floor.equals(floor);
+        return old==null || old.order==null || order==null || old.order.equals(order) && old.floor.equals(floor);
     }
 
     boolean ready() {return order==null && status.isBlank();}
