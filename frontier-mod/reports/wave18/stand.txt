@@ -769,16 +769,25 @@ frontier-milk-cart-book18-20261229-163608-85e16530 139a787443c3658d915db9b3e5e8c
     FRONTIER MILKCART18 BOOK
     FRONTIER MILKCART18 FAIL ASSERTFAIL tick=90 stage=0 worker=(1603.5, 200.0, 1603.5) cart=(1614.5, 200.0, 1604.5) java.lang.AssertionError: Request[menu=48, action=MILK_QUOTE, center=BlockPos{x=1606, y=201, z=1611}, first=BlockPos{x=1614, y=200, z=1607}, last=BlockPos{x=1625, y=200, z=1607}, id=47d4c2f0-363d-4c2a-a102-be725890bb30, revision=0, choice=7] Поставьте одну свободную лошадь и пустую грузовую повозку на полосе у крана
 
-frontier-cellar18-20261229-164009-fe52f2ab 4f87f72c6a76acdfcfc4711367075d726b2937b1 addon_stand=pending
+frontier-cellar18-20261229-164009-fe52f2ab 4f87f72c6a76acdfcfc4711367075d726b2937b1 addon_stand=accepted
   main d314115ffe07881223f9ce258a1b68ab109aa8905fc2ba6a8bbe0ad41f6d390c
   devtest 8b822f561f565930deab28ba7f3e6bd8728c75158452b23102d5076d8949cf96
-  20261229-164016-02fe aged from new no local result
+  20261229-164016-02fe aged from new passed jars=verified 20261117-180033-6dff
+    rcon 4bb96949a036089b3110c11bea34a63761f8c39d48eed33f6132d851013eb339
+    FRONTIER CELLAR18 RUNNING accelerated=true
+    FRONTIER CELLAR18 PASS door=open aged=696000 slices=4 knifeDamage=0 wheel=gone salt=250 accelerated=true
 
-frontier-curd18-20261229-164324-6074a679 341a1fae2607339b0beb62b9564acaae28b6e8db addon_stand=pending
+frontier-curd18-20261229-164324-6074a679 341a1fae2607339b0beb62b9564acaae28b6e8db addon_stand=accepted
   main 4518f3ab063970f28de1073ac5668b879de0bdf4ce198f99e093a3a068be72ce
   devtest f8324f156247c5b052940443ea943e817c67c823fb2a8f1937e155e9cbc85ef7
-  20261229-164331-e1c2 cloth from new no local result
-  20261229-164338-02e0 return from 20261229-164331-e1c2 no local result
+  20261229-164331-e1c2 cloth from new passed jars=verified 20261117-180033-6dff
+    rcon 3dfdfed9b9dedadc0564be6f03c92bb764ea04c9a443b6dab2b93aecb5fdd8f3
+    FRONTIER CURD18 RUNNING start
+    FRONTIER CURD18 PASS cloth=2+4+2 sealed=true tick=7014108
+  20261229-164338-02e0 return from 20261229-164331-e1c2 passed jars=verified 20261117-180033-6dff
+    rcon 70a7653593f69939589ea9fe50c14014ba48598b3ec41a001c676a5e42a7e41b
+    FRONTIER CURD18 RUNNING resume
+    FRONTIER CURD18 PASS collected=2+4 whey=2000+4000 date=true restored=true spoiled=held
 
 frontier-cellar-book18-20261229-164339-53815a80 341a1fae2607339b0beb62b9564acaae28b6e8db addon_stand=pending
   main 4518f3ab063970f28de1073ac5668b879de0bdf4ce198f99e093a3a068be72ce
