@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k18/cellar')
+        tasks.register('compileCellarChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k18/CellarChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('cellarChecks', JavaExec) {
+            dependsOn tasks.named('compileCellarChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass='frontier.CellarChecks'
+            args project.file('research/food/evidence/observations.txt').absolutePath
+        }
+    }
+}
