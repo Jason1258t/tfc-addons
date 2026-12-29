@@ -269,6 +269,13 @@
          "expect":["FRONTIER SURPLUS18 PASS changed=blocked replay=blocked crops=1 seeds=1 reserve=2 price=3 sold=1 default=1000 next=500 taxReplay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-kitchen-purchase18": {
+      "steps": [
+        {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-kitchen-purchase18-test start","sleep 295","frontier-kitchen-purchase18-test report"],
+         "expect":["FRONTIER PURCHASE18 PASS reserved=2 paid=6 delivered=2 refund=6 replay=blocked"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-grain18": {
       "steps": [
         {"name":"policy","kind":"server","levelType":"minecraft:flat","save":true,
