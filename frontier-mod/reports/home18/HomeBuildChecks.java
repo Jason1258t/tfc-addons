@@ -146,6 +146,22 @@ public final class HomeBuildChecks {
         resumed.replaceHomeOrder(next,paused);
         check(HomeRepair.protectedChest(resumed,DEST,new CompoundTag()),"manual pause protects original chest");
         restore(HomeBuild.Order.load(paused.save()));
+        var spare=chest(DEST);
+        spare.data().putUUID(HomeRepair.KEY,id);
+        var fresh=(ChestBlockEntity)spare.items();
+        var prior=HomeRepair.inspect(paused,fresh,false,null);
+        var handed=HomeAssignment.reassign(paused,id(71),id(72),110);
+        var successor=HomeBuild.Order.load(HomeAssignment.reassign(handed,id(73),id(72),120).save());
+        var current=HomeRepair.inspect(successor,fresh,false,null);
+        denied(()->HomeRepair.restore(successor,prior,current));
+        check(spare.data().hasUUID(HomeRepair.KEY) && !spare.data().contains(HomeBuild.STAMP),"stale proof consumed replacement");
+        HomeRepair.restore(successor,current,HomeRepair.inspect(successor,fresh,false,null));
+        HomeAssignment.verifyReceipt(successor,spare.data());
+        check(successor.origin.save().equals(call.save()) && successor.chest.equals(DEST) && successor.done()==2
+                && successor.worker().equals(id(73)) && successor.call.job().equals(id(72))
+                && successor.shipped==1 && successor.revision==3 && !successor.paused && fresh.isEmpty(),
+                "restored a former assignment or a second load");
+        System.out.println("PASS restored original chest after two handovers, former signature denied, manifest retained");
         resumed.replaceHomeOrder(paused,HomeAssignment.pause(paused,false));
         next=resumed.homeOrder(id);
         next.done=106;
