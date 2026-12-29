@@ -74,7 +74,7 @@ public final class StorageNetworks {
         return g.block().equals(block) && origin(dimension,g.anchor(),g.owner(),g.seal()).equals(stamp);
     }
 
-    private static boolean permitted(Context c,BlockPos pos) {
+    static boolean permitted(Context c,BlockPos pos) {
         return accessibleLand(c,pos) && CourierAccess.permitted(c.level(),c.actor(),new BlockPos[]{pos});
     }
 

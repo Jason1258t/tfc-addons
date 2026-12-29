@@ -14,10 +14,61 @@ public final class OrderChecks {
     }
 
     public static void main(String[] args) {
+        var data=new CompoundTag();
+        var record=new CompoundTag();
+        record.putString("Dimension","minecraft:overworld");
+        record.putLong("Pos",12345L);
+        record.putLongArray("Starts",new long[]{1200,7200});
+        data.put(FieldMoisture.KEY,record);
+        data.putInt("other",7);
+        var disk=new CompoundTag();
+        disk.putLong("waterTick",987L);
+        FieldMoisture.writeHistory(data,disk);
+        check(!disk.contains("other") && disk.getLong("waterTick")==987L);
+        data.remove(FieldMoisture.KEY);
+        FieldMoisture.readHistory(disk,data);
+        check(data.getCompound(FieldMoisture.KEY).equals(record) && data.getInt("other")==7);
+        disk.getCompound(FieldMoisture.KEY).putLongArray("Starts",new long[]{1200,1201});
+        check(data.getCompound(FieldMoisture.KEY).equals(record));
+        FieldMoisture.readHistory(disk,data);
+        check(!data.contains(FieldMoisture.KEY));
+        data.put(FieldMoisture.KEY,record);
+        FieldMoisture.readHistory(new CompoundTag(),data);
+        check(!data.contains(FieldMoisture.KEY));
         var valve=new BlockPos(-105,70,42);
         var a=valve.east();
         var b=a.south();
         var both=List.of(a,b);
+        var root=new CompoundTag();
+        root.putInt("Schema",1);
+        root.putBoolean("Quarantined",false);
+        var sites=new net.minecraft.nbt.ListTag();
+        root.put("Sites",sites);
+        var site=new CompoundTag();
+        sites.add(site);
+        for (String key:List.of("Order","Farmer","Town","Owner")) site.putUUID(key,UUID.randomUUID());
+        site.putLong("Core",valve.north(6).asLong());
+        site.putLong("Work",valve.north(5).above().asLong());
+        site.putLong("Outlet",valve.asLong());
+        site.putLong("First",a.asLong());
+        site.putLong("End",b.asLong());
+        site.putInt("Min",10);
+        site.putInt("Max",90);
+        site.putBoolean("Ready",false);
+        var old=Earthworks.load(root);
+        check(!old.quarantined() && old.save(new CompoundTag(),null).equals(root));
+        site.putLongArray("Beds",new long[]{a.asLong(),valve.north(4).east(4).asLong()});
+        check(Earthworks.load(root).quarantined());
+        site.remove("End");
+        var sparse=Earthworks.load(root);
+        check(!sparse.quarantined() && sparse.save(new CompoundTag(),null).equals(root));
+        for (var bad:List.of(a,valve,a.above(),valve.north(5))) {
+            site.putLongArray("Beds",new long[]{a.asLong(),bad.asLong()});
+            var invalid=Earthworks.load(root);
+            check(invalid.quarantined() && invalid.save(new CompoundTag(),null).equals(root));
+        }
+        site.putLongArray("Beds",new long[]{});
+        check(Earthworks.load(root).quarantined());
         var actor=UUID.randomUUID();
         var care=UUID.randomUUID();
         var field=UUID.randomUUID();
@@ -27,7 +78,17 @@ public final class OrderChecks {
         var source=new CompoundTag();
         source.putUUID(IrrigationOrder.PORT_KEY,port);
         for (var crop:FieldCrop.values()) for (var side:Direction.Plane.HORIZONTAL) {
-            var order=new IrrigationOrder(actor,care,field,water,crop,side,id,port,valve,true);
+            var order=new IrrigationOrder(actor,care,field,water,crop,side,id,port,valve,0,true);
+            for (int length=1;length<=16;length++) {
+                var extended=new IrrigationOrder(actor,care,field,water,crop,side,id,port,valve,length,true);
+                check(extended.equals(IrrigationOrder.read(extended.save(),valve)));
+                check(extended.plantedOnly().pipes()==length);
+            }
+            for (int length:new int[]{-1,0,17}) {
+                var bad=order.save();
+                bad.putInt("Pipes",length);
+                check(IrrigationOrder.read(bad,valve)==null);
+            }
             var n=order.save();
             check(order.equals(IrrigationOrder.read(n.copy(),valve)));
             check(IrrigationOrder.read(n,a)==null);

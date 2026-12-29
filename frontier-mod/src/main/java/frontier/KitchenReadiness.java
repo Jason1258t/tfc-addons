@@ -134,12 +134,13 @@ public final class KitchenReadiness {
                 return "Дождитесь возврата миски работником";
             boolean refill=KitchenJob.refill(level,b,a);
             if (refill && count==2) return "Сначала разлейте оставшуюся порцию по отдельному заказу";
-            if (!refill && !KitchenTfc.ready(a.pot())) return "Подготовьте пустой потушенный котелок с ведром воды";
+            if (!refill && !KitchenTfc.ready(a.pot(),true)) return "Освободите котелок и проверьте воду и топливо";
             int size=a.store().getContainerSize();
             var copy=pantryCopy(level,a.store());
             var image=FarmInventory.copy(copy,size,ignored->-1);
+            var heat=refill?KitchenTfc.Fire.ADD:KitchenTfc.fire(a.pot(),level);
             var basket=KitchenJob.basket(image,size,true,count,refill,(s,id)->KitchenTfc.is(s,id)
-                    && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(s)));
+                    && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(s)),heat);
             if (!basket.missing().isEmpty()) {
                 var missing=new ArrayList<>(basket.missing());
                 if (count==2 && !missing.contains(KitchenTfc.BOWL)) {
@@ -150,10 +151,12 @@ public final class KitchenReadiness {
                 }
                 return shortage(missing);
             }
+            var water=refill?KitchenWater.FULL:KitchenWater.take(a.pot(),image,size);
             int space=0;
             for (int i=0;i<size;i++) if (image.get(i).isEmpty()) space++;
-            if (space<count) return "Освободите место для мисок";
-            return refill || KitchenTfc.recipe(level,a.pot(),basket.items()) ? null : "Проверьте рецепт TFC и котелок";
+            if (space<count+(water.carried()?1:0)) return "Освободите место для посуды";
+            return refill || KitchenTfc.recipe(level,a.pot(),basket.items(),water,heat,true) ? null
+                    : "Проверьте рецепт TFC, топливо и защиту котелка от дождя";
         } catch (IllegalStateException|IllegalArgumentException issue) {
             return issue.getMessage()==null ? "Сверьте кухню и квитанции" : issue.getMessage();
         }

@@ -1,6 +1,7 @@
 {
   "scenes": {
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
+    "frontier-t18-care": {"shots":["choices","estimate","field","forecast","inlet"],"timeout":1800},
     "frontier-t18": {"shots":["shared","confirm","dedicated","released"],"timeout":1800},
     "frontier-canopy": {"shots":["map","bill","obstruction"],"timeout":1800},
     "frontier-canopy-layout": {"shots":["map_small","bill_small","map_wide","bill_wide"],"timeout":1800},
@@ -124,6 +125,56 @@
          "expect":["FRONTIER K17 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-w18-pipe": {
+      "steps": [
+        {"name":"pipe","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-w18-test pipe","sleep 40","frontier-w18-test report"],
+         "expect":["FRONTIER W18 PASS pipe recipes=2 placed=2 rotated=blocked gap=blocked beds=2 path=free control=dry water=1000-950"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-k18-water": {
+      "steps": [
+        {"name":"water","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-k15-test water","sleep 35","frontier-k15-test report"],
+         "expect":["FRONTIER K15 WATER mode=water","missing=refused salt=refused short=refused changed=refused A=LOAD B=COOK bucketA=1000 bucketB=400 logs=1,1"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"supplied","kind":"server","world":"water","save":true,
+         "cmd":["frontier-k15-test water-resume","sleep 155","frontier-k15-test report"],
+         "expect":["FRONTIER K15 SUPPLIED mode=water-resume","restored=2 waterA=1000 waterB=600 returnedA=0 returnedB=400 logs=1,1 till=6,6 bowls=1,1"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-k18-fire": {
+      "steps": [
+        {"name":"cold","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-k15-test cold","sleep 35","frontier-k15-test report"],
+         "expect":["FRONTIER K15 COLD mode=cold"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"relit","kind":"server","world":"cold","save":true,
+         "cmd":["frontier-k15-test cold-resume","sleep 80","frontier-k15-test report"],
+         "expect":["FRONTIER K15 RELIT mode=cold-resume","firstAutomatic=1 advanced=true cooled=true B=waiting wallet=6 paid=0"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"guard","kind":"server","world":"relit","save":true,
+         "cmd":["frontier-k15-test cold-limit","sleep 65","frontier-k15-test report"],
+         "expect":["FRONTIER K15 REFUSED mode=cold-limit","secondAutomatic=1 progress=false remaining=2 carrots=2 cabbage=1 B=waiting wallet=6 paid=0"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"finish","kind":"server","world":"relit","save":true,
+         "cmd":["frontier-k15-test cold-finish","sleep 150","frontier-k15-test report"],
+         "expect":["FRONTIER K15 RECOVERED mode=cold-finish","secondAutomatic=1 remaining=2 carrots=2 cabbage=1 B=waiting wallet=0 till=6 bowl=1 pot=FRESH"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f46": {
+      "steps": [
+        {"name":"carrot","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f46-test day_carrot","sleep 90","frontier-f46-test report"],
+         "expect":["FRONTIER F46 PASS day_carrot"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"cabbage","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f46-test day_cabbage","sleep 90","frontier-f46-test report"],
+         "expect":["FRONTIER F46 PASS day_cabbage"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f46-base": {
+      "steps": [
+        {"name":"baseline","kind":"server","levelType":"tfc:overworld","save":true,
+         "cmd":["frontier-f46-test baseline","sleep 20","frontier-f46-test report"],
+         "expect":["FRONTIER F46 PASS baseline"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-w18-sow": {
       "steps": [
         {"name":"prepare","kind":"server","levelType":"minecraft:flat","save":true,
@@ -172,7 +223,7 @@
       "steps": [
         {"name":"forecast","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-t17-test start","sleep 100","frontier-t17-test report"],
-         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T17 PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-f17": {

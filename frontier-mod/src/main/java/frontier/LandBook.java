@@ -1,5 +1,6 @@
 package frontier;
 
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -54,9 +55,38 @@ public final class LandBook {
                 card.getLong("Signature"),0);
     }
     /** Two inclusive percentages in the existing choice field. */
-    public static int careBounds(int low,int high) {
-        if (low<0 || high>100 || low>high) throw new IllegalArgumentException("Проверьте границы влажности");
-        return low*101+high;
+    public record Moisture(int low,int high) {
+        public static final List<Integer> STEPS=List.of(-10,-1,1,10);
+        public Moisture {
+            if (low<0 || high>100 || low>high) throw new IllegalArgumentException("Проверьте границы влажности");
+        }
+        public Moisture move(boolean minimum,int by) {
+            return minimum?new Moisture(Math.clamp((long)low+by,0,high),high)
+                    :new Moisture(low,Math.clamp((long)high+by,low,100));
+        }
+        public int pack() {return low*101+high;}
+    }
+
+    /** A and B bound the search. Only the exact beds listed in the estimate are part of the order. */
+    public static boolean careCoverage(CompoundTag page) {
+        if (!page.contains("First",Tag.TAG_LONG) || !page.contains("Last",Tag.TAG_LONG)
+                || !page.contains("Gaps",Tag.TAG_INT) || !page.contains("Outside",Tag.TAG_INT)) return false;
+        var a=BlockPos.of(page.getLong("First"));
+        var b=BlockPos.of(page.getLong("Last"));
+        int dx=Math.abs(a.getX()-b.getX()),dz=Math.abs(a.getZ()-b.getZ());
+        if (dx>8 || dz>8 || a.getY()!=b.getY()) return false;
+        var beds=page.getLongArray("CareBeds");
+        int gaps=page.getInt("Gaps"),outside=page.getInt("Outside");
+        if (beds.length==0 || beds.length>WaterPlan.LIMIT || gaps<0 || outside<0
+                || (long)gaps+outside+beds.length!=(dx+1)*(dz+1)) return false;
+        var seen=new java.util.HashSet<Long>();
+        for (long value:beds) {
+            var bed=BlockPos.of(value);
+            if (!seen.add(value) || bed.getY()!=a.getY()
+                    || bed.getX()<Math.min(a.getX(),b.getX()) || bed.getX()>Math.max(a.getX(),b.getX())
+                    || bed.getZ()<Math.min(a.getZ(),b.getZ()) || bed.getZ()>Math.max(a.getZ(),b.getZ())) return false;
+        }
+        return true;
     }
 
     /** Sign only a complete estimate returned on this page. The offer itself stays on the server. */
@@ -64,8 +94,7 @@ public final class LandBook {
         if (!page.getBoolean("Success") || !Action.CARE_QUOTE.name().equals(page.getString("Action"))
                 || page.contains("Error") || page.getLong("Signature")==0 || page.getString("Estimate").isBlank()
                 || !page.hasUUID("Farmer") || !page.contains("Valve",Tag.TAG_LONG) || !page.contains("Work",Tag.TAG_LONG)
-                || !page.contains("First",Tag.TAG_LONG) || !page.contains("Last",Tag.TAG_LONG)
-                || !page.contains("Bounds",Tag.TAG_INT)) return null;
+                || !careCoverage(page) || !page.contains("Bounds",Tag.TAG_INT)) return null;
         int bounds=page.getInt("Bounds");
         if (bounds<0 || bounds/101>bounds%101) return null;
         return new Request(menu,Action.CARE_ASSIGN,BlockPos.of(page.getLong("Valve")),BlockPos.of(page.getLong("First")),

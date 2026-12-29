@@ -234,8 +234,10 @@ final class LandLedger {
                     out.putBoolean("Field",p.kind()==Territory.Kind.FIELD);
                     FieldBook.inspect(c,p,a,out);
                     if (out.contains("FieldCare")) {
-                        var reason=out.getCompound("FieldCare").getString("Reason");
-                        yield reason.isEmpty()?"Поле · доступен прогноз полива":reason;
+                        var care=out.getCompound("FieldCare");
+                        var reason=care.getString("Reason");
+                        if (!reason.isEmpty()) yield reason;
+                        yield care.contains("Irrigation")?care.getString("Irrigation"):"Поле · доступен прогноз полива";
                     }
                     yield p.kind().label+" · "+p.cells().size()+" · "+p.owner().toString().substring(0,8);
                 }

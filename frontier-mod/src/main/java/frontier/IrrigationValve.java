@@ -21,10 +21,10 @@ import static frontier.Territory.require;
 /** The player selects a crop with its seed. A second use confirms the same eligible beds and source. */
 public final class IrrigationValve extends BlockEntity {
     private final IrrigationIntake intake=new IrrigationIntake(1000);
-    private record Quote(UUID actor,FieldCrop crop,Direction side,NetworkLedger.Grant grant,long revision,
+    private record Quote(UUID actor,FieldCrop crop,Direction side,BlockPos tail,NetworkLedger.Grant grant,long revision,
                          List<BlockPos> beds,List<BlockPos> plants,int before,UUID care,UUID field,UUID inlet,UUID dedication) {
         Quote balance(int amount) {
-            return new Quote(actor,crop,side,grant,revision,beds,plants,amount,care,field,inlet,dedication);
+            return new Quote(actor,crop,side,tail,grant,revision,beds,plants,amount,care,field,inlet,dedication);
         }
         int cost() {return beds.size()*FieldMoisture.DOSE;}
         int missing() {return Math.max(0,cost()-before);}
@@ -36,6 +36,8 @@ public final class IrrigationValve extends BlockEntity {
     private String progress="Ожидается проверка поля";
     private record Dose(BlockEntity soil,CompoundTag stamp) {}
     private Quote preview;
+    // An empty tank still allows a standing order, but it never offers a manual withdrawal.
+    private boolean manualOffered;
     private long expires;
     private boolean running;
     public IrrigationValve(BlockPos pos,BlockState state) {
@@ -72,6 +74,26 @@ public final class IrrigationValve extends BlockEntity {
         return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
     }
 
+    // A valve can still be mounted on the tank. Otherwise walk back along a straight
+    // line, checking every section before looking up any fluid capability.
+    private BlockPos tail(SettlementService.Context ctx) {
+        var l=ctx.level();
+        var axis=side().getAxis();
+        var tail=getBlockPos();
+        for (int length=0; ; length++) {
+            var next=tail.relative(side());
+            require(l.getChunkSource().getChunkNow(next.getX()>>4,next.getZ()>>4)!=null,
+                    "Участок трубы или бак не загружен");
+            var state=l.getBlockState(next);
+            if (!state.is(Frontier.IRRIGATION_PIPE.get())) return tail;
+            require(length<IrrigationOrder.MAX_PIPES,"До бака должно быть не больше 16 секций трубы");
+            require(state.getValue(BlockStateProperties.HORIZONTAL_AXIS)==axis,
+                    "Разверните трубу вдоль линии у "+next.toShortString());
+            require(StorageNetworks.permitted(ctx,next),"Нет доступа к трубе у "+next.toShortString());
+            tail=next;
+        }
+    }
+
     private Quote quote(ServerPlayer actor,FieldCrop crop,boolean automatic) {
         var l=actor.serverLevel();
         var pos=getBlockPos();
@@ -79,23 +101,30 @@ public final class IrrigationValve extends BlockEntity {
                 && actor.isAlive() && actor.mayBuild() && !actor.isSpectator()
                 && (automatic || actor.canInteractWithBlock(pos,1)),"Подойдите к вентилю своего поля");
         var plan=Earthworks.watering(actor,pos,crop);
+        // Observe planting even while the supply is disconnected. Harvest must not
+        // reopen the pre-sowing window when the original supply returns.
+        if (automatic && order.beforeSowing() && !plan.plants().isEmpty()) {
+            order=order.plantedOnly();
+            setChanged();
+        }
         var ctx=plan.context();
-        var source=pos.relative(side());
+        var tail=tail(ctx);
+        var source=tail.relative(side());
         var network=StorageNetworks.Network.resolve(ctx,source);
         var ledger=NetworkLedger.get(l);
         var grant=network==null?null:network.active(ctx,ledger);
         require(grant!=null && (grant.block().equals("create:fluid_tank") || grant.block().startsWith("better_fluids:")),
-                "Проверьте бак за вентилем и разрешение в книге");
+                "Проверьте линию до бака, соединение у "+source.toShortString()+" и разрешение в книге");
         var assignment=StorageNetworks.irrigation(ctx,network,ledger);
         if (automatic) {
             require(assignment.id()!=null,assignment.reason());
             var port=l.getBlockEntity(source);
-            require(order!=null && port!=null && !port.isRemoved() && order.matches(actor.getUUID(),plan.care(),
+            require(order!=null && order.pipes()==pos.distManhattan(tail) && port!=null && !port.isRemoved() && order.matches(actor.getUUID(),plan.care(),
                     plan.field(),plan.inlet(),side(),assignment.id(),port.getPersistentData()),
                     "Бак или поле изменились. Остановите полив и дайте новое поручение");
         }
         var beds=automatic?order.eligible(plan.doses(),plan.plants()):plan.doses();
-        return new Quote(actor.getUUID(),crop,side(),grant,ledger.revision(),beds,plan.plants(),intake.amount(),
+        return new Quote(actor.getUUID(),crop,side(),tail,grant,ledger.revision(),beds,plan.plants(),intake.amount(),
                 plan.care(),plan.field(),plan.inlet(),assignment.id());
     }
 
@@ -112,17 +141,19 @@ public final class IrrigationValve extends BlockEntity {
         try {
             var l=actor.serverLevel();
             var q=quote(actor,crop,false);
-            var port=l.getBlockEntity(getBlockPos().relative(q.side()));
-            boolean available=q.missing()==0 || intake.simulate(l,getBlockPos(),q.side(),q.missing())==q.missing();
-            if (q.equals(previous) && observed.get()==port && l.getGameTime()<expires && !q.beds().isEmpty() && available)
+            var port=l.getBlockEntity(q.tail().relative(q.side()));
+            boolean available=q.missing()==0 || intake.simulate(l,q.tail(),q.side(),q.missing())==q.missing();
+            if (manualOffered && q.equals(previous) && observed.get()==port && l.getGameTime()<expires && !q.beds().isEmpty() && available)
                 return water(actor,q,false);
             preview=q;
+            manualOffered=available && !q.beds().isEmpty();
             observed=new WeakReference<>(port);
             expires=l.getGameTime()+300;
             String manual=q.beds().isEmpty()?"Сейчас полив не нужен · 0 мБ"
                     :!available?"Проверьте подачу пресной воды. Нужно из бака "+q.missing()+" мБ"
                     :"Грядок к поливу "+q.beds().size()+" · расход "+q.cost()+" мБ · из бака "+q.missing()
                     +" мБ. Повторите семенами для разовой подачи";
+            manual+=" · бак "+port.getBlockPos().toShortString()+" · секций трубы "+getBlockPos().distManhattan(q.tail());
             if (order!=null) return manual+". "+status(actor,q.care())+". Для остановки нажмите дважды пустой рукой";
             return manual+(q.dedication()==null?". Для автополива выделите бак в книге"
                     :". Пустой рукой за 15 секунд — поручить фермеру автополив ("+label(crop)+", по "+FieldMoisture.DOSE+" мБ на грядку). "
@@ -158,7 +189,7 @@ public final class IrrigationValve extends BlockEntity {
         try {
             require(q.dedication()!=null,"Сначала выделите отдельный бак для полива в книге");
             require(q.equals(quote(actor,q.crop(),false)),"Снова проверьте поле и бак с семенами");
-            var port=l.getBlockEntity(pos.relative(q.side()));
+            var port=l.getBlockEntity(q.tail().relative(q.side()));
             require(port!=null && port==observed.get() && !port.isRemoved(),"Проверьте подключение бака");
             var data=port.getPersistentData();
             if (!data.hasUUID(IrrigationOrder.PORT_KEY)) {
@@ -166,7 +197,7 @@ public final class IrrigationValve extends BlockEntity {
                 port.setChanged();
             }
             order=new IrrigationOrder(q.actor(),q.care(),q.field(),q.inlet(),q.crop(),q.side(),q.dedication(),
-                    data.getUUID(IrrigationOrder.PORT_KEY),pos,q.plants().isEmpty());
+                    data.getUUID(IrrigationOrder.PORT_KEY),pos,pos.distManhattan(q.tail()),q.plants().isEmpty());
             lastCost=0;
             progress="Ожидается проверка поля";
             setChanged();
@@ -187,16 +218,12 @@ public final class IrrigationValve extends BlockEntity {
         running=true;
         try {
             var q=quote(owner,order.crop(),true);
-            if (order.beforeSowing() && !q.plants().isEmpty()) {
-                order=order.plantedOnly();
-                setChanged();
-            }
             if (q.beds().isEmpty()) {
                 progress=q.plants().isEmpty() && !order.beforeSowing()?"Ждём посева · пустую пашню не поливаем"
                         :"Сейчас вода не улучшит условия";
                 return;
             }
-            require(q.missing()==0 || intake.simulate(l,getBlockPos(),q.side(),q.missing())==q.missing(),
+            require(q.missing()==0 || intake.simulate(l,q.tail(),q.side(),q.missing())==q.missing(),
                     "Проверьте запас пресной воды · нужно из бака "+q.missing()+" мБ");
             water(owner,q,true);
             order=order.plantedOnly();
@@ -207,6 +234,11 @@ public final class IrrigationValve extends BlockEntity {
             progress=problem(bad);
         } catch (ReflectiveOperationException|LinkageError incompatible) {
             progress="Нет доступа к календарю TFC";
+        } catch (RuntimeException failure) {
+            String message="Сбой подачи. Проверьте подключение бака";
+            if (!message.equals(progress))
+                org.slf4j.LoggerFactory.getLogger(IrrigationValve.class).warn("Valve at {}", getBlockPos(), failure);
+            progress=message;
         } finally {running=false;}
     }
 
@@ -224,7 +256,7 @@ public final class IrrigationValve extends BlockEntity {
             apply.add(new Dose(soil,FieldMoisture.prepare(soil,tick)));
         }
         if (missing>0) {
-            int got=intake.receive(l,pos,side,missing);
+            int got=intake.receive(l,quote.tail(),side,missing);
             if (got>0) setChanged();
             require(got==missing,"Подача прервалась. В вентиле сохранено "+intake.amount()+" мБ");
         }
@@ -233,7 +265,7 @@ public final class IrrigationValve extends BlockEntity {
                 "Грядки или разрешение изменились");
         // A capability callback can change the world. In that case retain the received water
         // in the valve, without crediting a dose or accepting a different source.
-        if (automatic) require(quote.balance(intake.amount()).equals(quote(actor,quote.crop(),true)),"Условия полива изменились");
+        require(quote.balance(intake.amount()).equals(quote(actor,quote.crop(),automatic)),"Условия полива изменились");
         require(intake.spend(cost),"Проверьте запас вентиля");
         setChanged();
         for (var d:apply) {

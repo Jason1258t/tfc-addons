@@ -4,6 +4,7 @@
   "package": "frontier.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "FarmlandMoistureMixin"
+    "FarmlandMoistureMixin",
+    "FarmlandHistoryMixin"
   ]
 }

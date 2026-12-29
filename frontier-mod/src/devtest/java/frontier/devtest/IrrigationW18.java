@@ -32,7 +32,7 @@ public final class IrrigationW18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-w18-test").requires(src->src.hasPermission(4));
-        for (String step:new String[]{"start","resume","prepare","plant"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"start","resume","prepare","plant","pipe"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=step;
             c.getSource().sendSuccess(()->Component.literal("FRONTIER W18 "+mode),false);
@@ -60,8 +60,11 @@ public final class IrrigationW18 {
     private static String forecast() throws Exception {
         near(FARM);
         var field=Territory.get(level).at(SOIL);
-        return book.page(new LandBook.Request(owner.containerMenu.containerId,LandBook.Action.FIELD_FORECAST,
+        String status=book.fieldStatus(SOIL);
+        String forecast=book.page(new LandBook.Request(owner.containerMenu.containerId,LandBook.Action.FIELD_FORECAST,
                 SOIL,SOIL,SOIL,field.id(),field.version(),1),true).getString("Forecast");
+        require(forecast.endsWith(status),"status differs "+status+" / "+forecast);
+        return forecast;
     }
     private static void open() {
         near(FARM);
@@ -118,6 +121,8 @@ public final class IrrigationW18 {
                 && status.contains("25 мБ"),"dose "+remaining()+" "+status);
         require(!level.getBlockEntity(OUT).saveWithoutMetadata(level.registryAccess()).getCompound("IrrigationOrder")
                 .getBoolean("BeforeSowing"),"first cycle not closed");
+        var saved=level.getBlockEntity(SOIL).saveWithoutMetadata(level.registryAccess());
+        require(saved.getCompound("FrontierWater").getLongArray("Starts").length==1,"missing history on disk "+saved);
         result="PASS "+mode+" shared=blocked stale=blocked reissue=blocked water=1000-975 planted="
                 +!level.isEmptyBlock(SOIL.above())+" dry="+dry+" wet="+wet;
     }
@@ -131,7 +136,7 @@ public final class IrrigationW18 {
         }
         if (elapsed==60) {
             var starts=level.getBlockEntity(SOIL).getPersistentData().getCompound("FrontierWater").getLongArray("Starts");
-            require(starts.length==1 && remaining()==975 && forecast().contains("25 мБ"),"replayed "+forecast());
+            require(starts.length==1 && remaining()==975 && forecast().contains("25 мБ"),"replayed water="+remaining()+" starts="+java.util.Arrays.toString(starts)+" "+forecast());
             require(hydration(SOIL,starts[0])==hydration(CONTROL,starts[0])+20,"lost hydration");
             StandCalendar.set(level,7200);
             require(now()>=starts[0]+6000,"calendar");
@@ -177,8 +182,14 @@ public final class IrrigationW18 {
             else {
                 if (ticks==90) start();
                 if (context().town().independent(farmer)==null) return;
-                if (ready==0) prepare();
-                if (ticks>=ready) fresh(ticks-ready);
+                if (mode.equals("pipe")) {
+                    if (ready==0) PipeW18.prepareLine();
+                    if (ticks==ready) open();
+                    if (ticks>=ready) result=PipeW18.run(ticks-ready,book);
+                } else {
+                    if (ready==0) prepare();
+                    if (ticks>=ready) fresh(ticks-ready);
+                }
             }
             if (result==null) return;
         } catch (Throwable ex) {

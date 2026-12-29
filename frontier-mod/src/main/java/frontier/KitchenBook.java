@@ -43,26 +43,6 @@ final class KitchenBook {
                 && b.cook().equals(point.cook()) && b.vacancy().equals(point.vacancy()) && b.pot().equals(point.pot());
     }
 
-    private static String pause(SettlementService.Context c,KitchenAccess.Binding b,KitchenJob.View job) {
-        var phase=ResidentRoutinePolicy.get().phase(c.level().getDayTime());
-        if (job.phase().equals("HELD")) return job.reason();
-        if (KitchenAccess.check(c.level(),b,c.actor(),true)==null)
-            return "Проверьте повара, котелок и доступ к именной кухне";
-        if (phase.activity()!=ResidentRoutinePolicy.Activity.WORK
-                && !(b.single() && phase.activity()==ResidentRoutinePolicy.Activity.FOOD))
-            return b.single()?"Повар продолжит в рабочее время или в обед":"Повар продолжит в рабочее время";
-        var focus=job.phase().equals("PICKUP") || job.phase().equals("RETURN")?b.store():b.pot();
-        if (ResidentRoutines.adjacent(c.level(),focus)==null)
-            return focus.equals(b.store())?"Освободите подход к сундуку":"Освободите подход к котелку";
-        var observation=ResidentRoutineData.get(c.level()).observation(b.cook());
-        if (observation!=null && observation.core()==c.town().core() && observation.owner().equals(b.owner())
-                && phase.equals(observation.phase()) && observation.target()!=null
-                && BlockPos.of(observation.target()).distManhattan(focus)==1
-                && observation.state()==ResidentRoutinePolicy.State.UNREACHABLE)
-            return "Повар не может пройти. Проверьте двери и проходы";
-        return job.reason().equals("Идёт варка")?"":job.reason();
-    }
-
     // Only the phase and the counter's own work are public. No customer, receipt or wallet on the wire.
     private static void order(SettlementService.Context c,DiningRoom.Counter point,boolean open,CompoundTag out) {
         var owner=c.actor();
@@ -79,9 +59,11 @@ final class KitchenBook {
                     if (stage.equals("PICKUP")) stage="BOWL";
                     else if (stage.equals("LOAD")) stage="REFILL";
                 }
-                out.putString("OrderStage",stage);
+                // Don't say "повар несёт" while the cook or route is unavailable.
+                String pause=open ? KitchenJob.pause(owner,id) : out.getString("Reason");
+                if (pause.isBlank() || stage.equals("HELD")) out.putString("OrderStage",stage);
                 out.putInt("OrderCount",b.count());
-                if (open) out.putString("OrderNote",pause(c,b,job));
+                out.putString("OrderNote",pause);
                 return;
             }
             if (!open) return;

@@ -44,6 +44,8 @@ final class SupperMenu {
             case "CANCELLED" -> "заказ отменён";
             default -> "проверьте заказ и кассу";
         };
+        var pause=KitchenJob.pause(owner,order);
+        if (!pause.isBlank()) message=pause;
         var text=Component.literal("Работник "+employee.toString().substring(0,8)+" · "+message);
         if (!phase.equals("DONE") && !phase.equals("CANCELLED"))
             text.append(click("Проверить","/frontier-supper track "+order+" "+employee));
@@ -87,6 +89,8 @@ final class SupperMenu {
                 return out;
             }
         }
+        var pause=KitchenJob.pause(owner,order);
+        if (!pause.isBlank()) out.append("\n"+pause);
         if (view.phase().equals("PICKUP")) out.append(click("Отменить","/frontier-supper cancel "+order));
         if (!view.phase().equals("DONE"))
             return out.append(click("Проверить заказ","/frontier-supper status "+order));

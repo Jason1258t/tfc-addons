@@ -39,19 +39,28 @@ public final class Earthworks extends SettlementData {
         FieldLedger.Job walk;
         boolean ready;
         String status="Осмотр";
-        Site(Plot p,BlockPos end,int min,int max,BlockPos outlet) {
+        Site(Plot p,BlockPos end,int min,int max,BlockPos outlet,List<BlockPos> selected) {
             plot=p;
             this.end=end;
             this.min=min;
             this.max=max;
             this.outlet=outlet;
-            long width=1+Math.abs((long)p.soil().getX()-end.getX());
-            long depth=1+Math.abs((long)p.soil().getZ()-end.getZ());
-            if (p.soil().getY()!=end.getY() || width*depth>WaterPlan.LIMIT)
-                throw new IllegalArgumentException("Для подготовки нужно 1–36 клеток на одной высоте");
-            beds=BlockPos.betweenClosedStream(p.soil(),end).map(BlockPos::immutable).toList();
-            if (min<0 || max>100 || min>max || outlet!=null && (outlet.getY()!=end.getY() || beds.contains(outlet)
-                    || beds.stream().noneMatch(b->b.distManhattan(outlet)<=4)))
+            if (selected==null) {
+                long width=1+Math.abs((long)p.soil().getX()-end.getX());
+                long depth=1+Math.abs((long)p.soil().getZ()-end.getZ());
+                if (p.soil().getY()!=end.getY() || width>WaterPlan.LIMIT || width*depth>WaterPlan.LIMIT)
+                    throw new IllegalArgumentException("Для подготовки нужно 1–36 клеток на одной высоте");
+                beds=BlockPos.betweenClosedStream(p.soil(),end).map(BlockPos::immutable).toList();
+                if (outlet!=null && beds.stream().noneMatch(b->b.distManhattan(outlet)<=4))
+                    throw new IllegalArgumentException("Водозабор слишком далеко");
+            } else {
+                if (end!=null || outlet==null || selected.isEmpty() || selected.size()>WaterPlan.LIMIT
+                        || !p.soil().equals(selected.getFirst()) || new HashSet<>(selected).size()!=selected.size()
+                        || selected.stream().anyMatch(b->b.getY()!=outlet.getY() || !IrrigationForecast.reaches(outlet,b)))
+                    throw new IllegalArgumentException("Выберите от 1 до 36 разных грядок в пределах подачи");
+                beds=selected.stream().map(BlockPos::immutable).toList();
+            }
+            if (min<0 || max>100 || min>max || outlet!=null && (outlet.getY()!=p.soil().getY() || beds.contains(outlet)))
                 throw new IllegalArgumentException("Нужны границы 0–100 и водозабор рядом с полем на той же высоте");
             area=new ArrayList<>(beds);
             if (outlet!=null) area.add(outlet);
@@ -97,9 +106,10 @@ public final class Earthworks extends SettlementData {
                 throw new IllegalStateException("Нужно повторно сверить границы поля");
             var a=access(owner);
             var chest=a.chest();
-            var s=survey(l,chest,beds,min,max,outlet);
+            var s=survey(l,chest,beds,min,max,outlet,end==null);
             status=s.summary();
-            if (s.pending()>0) { stop(); return; }
+            // The whole map selection waits for harvest. No walking, cutting or replacing a neighbour's layer.
+            if (s.crop()!=null || s.pending()>0) { stop(); return; }
             var plan=s.plan();
             for (var p:beds) {
                 if (!l.isEmptyBlock(p.above())) {
@@ -179,6 +189,18 @@ public final class Earthworks extends SettlementData {
 
     public static String plan(ServerPlayer owner,BlockPos core,UUID farmer,BlockPos first,BlockPos end,
                               int min,int max,BlockPos outlet,boolean apply) {
+        return plan(owner,core,farmer,first,end.immutable(),min,max,outlet,apply,null);
+    }
+
+    /** Map selection keeps paths, the pipe and any other non-farmland cells out of the title. */
+    public static String plan(ServerPlayer owner,BlockPos core,UUID farmer,List<BlockPos> beds,
+                              int min,int max,BlockPos outlet,boolean apply) {
+        if (beds.isEmpty()) throw new IllegalArgumentException("В зоне подачи нет грядок");
+        return plan(owner,core,farmer,beds.getFirst(),null,min,max,outlet,apply,beds);
+    }
+
+    private static String plan(ServerPlayer owner,BlockPos core,UUID farmer,BlockPos first,BlockPos end,
+                               int min,int max,BlockPos outlet,boolean apply,List<BlockPos> selected) {
         var l=owner.serverLevel();
         var data=book(l);
         data.mutable();
@@ -186,14 +208,17 @@ public final class Earthworks extends SettlementData {
         var person=t.independent(farmer);
         if (person==null || !t.owner().equals(owner.getUUID())) throw new IllegalArgumentException("Нужен свой фермер");
         var p=new Plot(UUID.randomUUID(),t.id(),t.owner(),farmer,core.immutable(),BlockPos.of(person.work()),first.immutable(),false);
-        var site=new Site(p,end.immutable(),min,max,outlet==null?null:outlet.immutable());
+        var site=new Site(p,end,min,max,outlet==null?null:outlet.immutable(),selected);
         var a=site.access(owner);
+        if (selected!=null && (!l.getBlockState(outlet).is(Frontier.IRRIGATION_VALVE.get())
+                || site.beds.stream().anyMatch(pos->!kind(l.getBlockState(pos),"farmland"))))
+            throw new IllegalArgumentException("Проверьте грядки и вентиль");
         if (data.stepping || site.occupied(l) || data.sites.size()>=1024 && !data.sites.containsKey(farmer)
                 || data.sites.values().stream().anyMatch(s->!s.plot.farmer().equals(farmer) && !Collections.disjoint(s.area,site.area)))
             throw new IllegalArgumentException("Участок или фермер заняты");
         var land=Territory.get(l);
         land.field(t.id(),t.owner(),farmer,site.beds,outlet,false);
-        var s=survey(l,a.chest(),site.beds,min,max,outlet);
+        var s=survey(l,a.chest(),site.beds,min,max,outlet,selected!=null);
         if (apply) {
             var previous=data.sites.get(farmer);
             if (previous!=null && land.field(t.id(),t.owner(),farmer,previous.beds,previous.outlet,false)==null)
@@ -338,7 +363,9 @@ public final class Earthworks extends SettlementData {
             r.putUUID("Order",p.order()); r.putUUID("Farmer",p.farmer());
             r.putUUID("Owner",p.owner()); r.putUUID("Town",p.town());
             r.putLong("Core",p.core().asLong()); r.putLong("Work",p.work().asLong());
-            r.putLong("First",p.soil().asLong()); r.putLong("End",site.end.asLong());
+            r.putLong("First",p.soil().asLong());
+            if (site.end!=null) r.putLong("End",site.end.asLong());
+            else r.putLongArray("Beds",site.beds.stream().mapToLong(BlockPos::asLong).toArray());
             if (site.outlet!=null) r.putLong("Outlet",site.outlet.asLong());
             r.putInt("Min",site.min); r.putInt("Max",site.max); r.putBoolean("Ready",site.ready);
             rows.add(r);
@@ -357,8 +384,12 @@ public final class Earthworks extends SettlementData {
                         BlockPos.of(number(r,"Core")),BlockPos.of(number(r,"Work")),BlockPos.of(number(r,"First")),false);
                 if (!r.contains("Min",3) || !r.contains("Max",3) || !r.contains("Ready",1))
                     throw new IllegalArgumentException("Missing bounds");
-                var s=new Site(p,BlockPos.of(number(r,"End")),r.getInt("Min"),r.getInt("Max"),
-                        r.contains("Outlet")?BlockPos.of(number(r,"Outlet")):null);
+                if (r.contains("Beds")==r.contains("End")) throw new IllegalArgumentException("Ambiguous plot");
+                var points=r.getLongArray("Beds");
+                if (points.length>WaterPlan.LIMIT) throw new IllegalArgumentException("Too many beds");
+                var s=new Site(p,r.contains("End")?BlockPos.of(number(r,"End")):null,r.getInt("Min"),r.getInt("Max"),
+                        r.contains("Outlet")?BlockPos.of(number(r,"Outlet")):null,
+                        r.contains("Beds")?Arrays.stream(points).mapToObj(BlockPos::of).toList():null);
                 s.ready=r.getBoolean("Ready");
                 if (data.sites.values().stream().anyMatch(o -> !Collections.disjoint(o.area,s.area))
                         || data.sites.putIfAbsent(p.farmer(),s)!=null) throw new IllegalArgumentException("Duplicate site");

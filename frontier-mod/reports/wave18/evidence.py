@@ -1,0 +1,104 @@
+"""Read-only cross-check of frozen addon_stand jobs against locally returned stand receipts."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+
+CACHE = Path.home() / ".cache/tfc-plans"
+RUNS = """
+frontier-k15-20261229-094737-5699268e
+frontier-w18-20261229-094951-fb722a42
+frontier-f18-20261229-095003-a21b24f5
+frontier-t18-20261229-095122-63bde2a5
+frontier-k17-20261229-095224-6cd89b25
+frontier-w18-sow-20261229-095517-0c232ab9
+frontier-f18-pump-20261229-095530-9fa3402a
+frontier-k18-20261229-095542-41ee9c4b
+frontier-w17-20261229-095548-ad1c7c0d
+frontier-t17-20261229-100028-ed129db3
+frontier-t18-care-20261229-100219-ebef0553
+frontier-w18-20261229-100554-e73af937
+frontier-w18-pipe-20261229-101141-9bf5b9e4
+frontier-k18-fire-20261229-101250-03e0d22c
+frontier-w18-sow-20261229-101410-bca70722
+frontier-f46-20261229-101429-585f6830
+frontier-k18-water-20261229-101807-2ef5be4a
+""".split()
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def verify(name):
+    folder = CACHE / "addon-stand" / name
+    candidate = read(folder / "candidate.json")
+    commit = candidate["git"]["commit"]
+    check(candidate["git"]["dirty"] == 0, name + " dirty source")
+    subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], check=True)
+    verdict = read(folder / "verdict.json") if (folder / "verdict.json").exists() else None
+    status = "pending" if verdict is None else "accepted" if verdict["ok"] else "rejected"
+    print(name, commit, "addon_stand=" + status)
+    jars = {}
+    for kind in ("main", "devtest"):
+        jar = candidate[kind]
+        digest = sha(folder / jar["file"])
+        check(digest == jar["sha256"], name + " frozen " + kind)
+        if verdict and kind in verdict:
+            check(verdict[kind]["sha256"] == digest, name + " verdict " + kind)
+        jars["mods/" + jar["file"]] = digest
+        print(" ", kind, digest)
+    jobs = candidate.get("jobs") or [dict(job=candidate["job"], step="client")]
+    by_name = {step["step"]: step["job"] for step in jobs}
+    for spec, step in zip(candidate.get("steps") or [{}], jobs, strict=True):
+        job = step["job"]
+        source = step.get("worldJob")
+        check(source == by_name.get(spec.get("world")), job + " unexpected world")
+        dest = CACHE / "stand-queue" / job
+        print(" ", job, step["step"], "from", source or "new", end=" ")
+        if not (dest / "result.json").exists():
+            check(status != "accepted", job + " missing receipt")
+            print("no local result")
+            continue
+        result = read(dest / "result.json")
+        check(result["tfcJob"] == job, job + " identity")
+        print(result["verdict"], end=" ")
+        if not (dest / "candidate-manifest.json").exists() and status != "accepted":
+            print("no manifest")
+            continue
+        files = {f["path"]: f["sha256"] for f in read(dest / "candidate-manifest.json")["files"]}
+        check(jars.items() <= files.items(), job + " installed jar mismatch")
+        inputs = read(dest / "run-inputs.json")
+        args = inputs["args"]
+        actual = args[args.index("--world-job") + 1] if "--world-job" in args else None
+        check(actual == source, job + " loaded different world")
+        print("jars=verified", inputs["snapshot"]["id"])
+        if status == "accepted":
+            check(result["verdict"] == "passed", job + " failed process")
+            if spec.get("save"):
+                check((dest / "world/level.dat").is_file(), job + " missing world")
+        rcon = dest / "rcon.txt"
+        if rcon.exists():
+            print("    rcon", sha(rcon))
+            for line in rcon.read_text().splitlines():
+                if line.startswith("FRONTIER ") and " report" not in line:
+                    print("   ", line[:600])
+        elif step["step"] == "client":
+            for shot in sorted(dest.rglob("*.png")):
+                print("   ", shot.relative_to(dest), sha(shot))
+
+
+if __name__ == "__main__":
+    for index, run in enumerate(RUNS):
+        if index:
+            print()
+        verify(run)

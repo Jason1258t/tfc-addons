@@ -1,0 +1,120 @@
+frontier-k15-20261229-094737-5699268e cdf9feadbfa6cf6109d908fce848ba97e10b6d46 addon_stand=accepted
+  main b8673b88e5c2865c5016157c15f6d6eba2628c0db2a5d0a0f7df5e455f68e0e5
+  devtest 1054a8993ab1a2a579f10c74e248b5db80e83db79613c46ee4739c2dcd710726
+  20261229-094744-22d4 cook from new passed jars=verified 20261117-180033-6dff
+    rcon 0e9b6d9024ec68033cb99f9d76fab2d579b76526cc7d40be3b549c4fa731dfb7
+    FRONTIER K15 start
+    FRONTIER K15 COOKING mode=start tick=1050 bothLit=true overlap=752 cookA=6571ccc9-576c-4944-be87-578170f04cf1 cookB=55299b48-ad09-4c49-8599-d5ad30733f70 walkA=12.789020336788647 walkB=17.175343035244772 treasury=186 wallet=6
+  20261229-094750-906b resume from 20261229-094744-22d4 passed jars=verified 20261117-180033-6dff
+    rcon 694f4983b57b6afb81487437c1dbe659551cba031fb0b9dad980bb621ab301e2
+    FRONTIER K15 resume
+    FRONTIER K15 PASS mode=resume tick=1111 restored=2 sameTown=true treasury=186 wallet=0 tillA=6 tillB=12 bowlA=1 bowlB=0 potA=FRESH potB=USED eating=32 receipt=5a749488-90d4-4658-8b76-892072f809e7 playerMeals=2 replay=stable
+
+frontier-w18-20261229-094951-fb722a42 323b34b51b5a77edc9b93dd2833ed8cae984aa48 addon_stand=rejected
+  main 7c4ca3d899c03a0749018243ce73426c71b8656dc56e13f22501063264003b35
+  devtest 94a7b154c8beac95f558f31611846f252253e5d8b9b215f2c547d2b9077943aa
+  20261229-094957-d241 start from new passed jars=verified 20261117-180033-6dff
+    rcon d39f10b3d52785e6347a1ae5813ff74be1ceec47972e6eb1277aa4821dbca466
+    FRONTIER W18 start
+    FRONTIER W18 PASS start shared=blocked stale=blocked reissue=blocked water=1000-975 planted=true dry=15 wet=35 ticks=264
+  20261229-095002-e819 resume from 20261229-094957-d241 failed jars=verified 20261117-180033-6dff
+    rcon 89fcaeaef56ae606da32d49af946f36cef2c8308028e98ba0dc35fa00c1e772d
+    FRONTIER W18 resume
+    FRONTIER W18 ASSERTFAIL resume tick=150 java.lang.AssertionError: replayed Прогноз для моркови · 1619, 199, 1608 · Подача не улучшит условия · уже пригодны и сохранятся 1 · выиграют 0 · пострадают 0 · останутся непригодны 0 · вне зоны 0 · без расхода воды
+
+frontier-f18-20261229-095003-a21b24f5 323b34b51b5a77edc9b93dd2833ed8cae984aa48 addon_stand=accepted
+  main 7c4ca3d899c03a0749018243ce73426c71b8656dc56e13f22501063264003b35
+  devtest 94a7b154c8beac95f558f31611846f252253e5d8b9b215f2c547d2b9077943aa
+  20261229-095010-6791 start from new passed jars=verified 20261117-180033-6dff
+    rcon 2cc6c8e6474fc8741cffaaa6da068ee1075db91c1515636d98ea68ba91b8c107
+    FRONTIER F18 START start
+    FRONTIER F18 PASS start create=1-2-3 iron=joined-cut-conflict stale=blocked water=1000 ticks=120
+  20261229-095015-d262 resume from 20261229-095010-6791 passed jars=verified 20261117-180033-6dff
+    rcon 6241a2feb19caa52ac7193718edf740be051c09a705c56b7c6c488da892003a4
+    FRONTIER F18 START resume
+    FRONTIER F18 PASS resume persisted=both mixed=blocked split=isolated replacement=blocked reissued=new ticks=100
+
+frontier-t18-20261229-095122-63bde2a5 9a7e58b2b767c2c21418a35152a52b370c0e710b addon_stand=accepted
+  main 9ad32a37d751dc161a639a774d5d23ac9e63b7c4ba79840cd705bc986147b76a
+  devtest 7b6916f66c86ed4e430fc656c01f0f1472cb678f5fde162c8fcdcdbcab003f13
+  20261229-095129-a4e5 client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-t18-confirm.png 68b36175dd521360043998704ed344627e58f5d4ee082c2cf9661ca2c3078ba5
+    screenshots/scene-frontier-t18-dedicated.png 4d487ba12114ce038bc7521b4faf13196f902a2eb28499bccf3f26bd658eb273
+    screenshots/scene-frontier-t18-released.png d5351fe32a0cec56bf2bda7ce223573dc63a02f6edbed13dab2ede175cc25c3f
+    screenshots/scene-frontier-t18-shared.png dbba3d8072de198832bd529f7ab1d4899a062950260e61d45f3fadde4562fcfd
+
+frontier-k17-20261229-095224-6cd89b25 c5ee7b845fcd3ade0ac2b4a4d855b324efc10381 addon_stand=pending
+  main 9504f524f1ebe1b035f92f73894db9f12f60b6306a9d700bc51fba3af8ea1439
+  devtest da36099e86b581e330be5db454f7fd1bf7ce858c799d4fad9b71ecb8095db919
+  20261229-095231-1851 send from new no local result
+  20261229-095237-277d receive from 20261229-095231-1851 no local result
+  20261229-095243-d997 expired from 20261229-095231-1851 no local result
+  20261229-095251-7e83 cook from 20261229-095237-277d no local result
+
+frontier-w18-sow-20261229-095517-0c232ab9 dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
+  main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
+  devtest 34cbb8421c31da9dcb8fffa5cb3f55c586e74514f14d9366d056caf2ebf6cb40
+  20261229-095523-a308 prepare from new no local result
+  20261229-095529-47ca plant from 20261229-095523-a308 no local result
+
+frontier-f18-pump-20261229-095530-9fa3402a dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
+  main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
+  devtest 34cbb8421c31da9dcb8fffa5cb3f55c586e74514f14d9366d056caf2ebf6cb40
+  20261229-095541-c782 pump from new no local result
+
+frontier-k18-20261229-095542-41ee9c4b dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
+  main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
+  devtest 34cbb8421c31da9dcb8fffa5cb3f55c586e74514f14d9366d056caf2ebf6cb40
+  20261229-095547-23b9 client from new no local result
+
+frontier-w17-20261229-095548-ad1c7c0d dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
+  main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
+  devtest 34cbb8421c31da9dcb8fffa5cb3f55c586e74514f14d9366d056caf2ebf6cb40
+  20261229-095557-c954 water from new no local result
+
+frontier-t17-20261229-100028-ed129db3 dc27f3cb163c1111a6d433782ea4d884020e44f2 addon_stand=pending
+  main 8a51b70ceff3f035d2f8c2eefe21a7ade790084aa4f13ffac9859bd9499f23f9
+  devtest d8f5593b6c5955ecf9bbd23585031b5d6d93fa6ab6ae1ab518c2621f6ceebabc
+  20261229-100035-1405 forecast from new no local result
+
+frontier-t18-care-20261229-100219-ebef0553 a8c085f91d410719978cc5226e3838be3370c281 addon_stand=pending
+  main 0380bd194621e26bfed319aad876b9ff15ea2062f727c478e9826a373fb20bd5
+  devtest e769fa5b384261cc7c5247097dd0ce86d08e715e2b969cb90de236f6b644d53e
+  20261229-100225-7da1 client from new no local result
+
+frontier-w18-20261229-100554-e73af937 952e944de4d9bf404dda429b7d283c931e05edc9 addon_stand=pending
+  main a258df35be60a36988f8694d38cbf4e16bb0f1ef81ba1968e7f5ba04f443f8c1
+  devtest 83243def8ea93e2c1936ef900b6894b1cf02ba5bb4f15d9d8da9b27d4d02b95c
+  20261229-100601-095a start from new no local result
+  20261229-100607-de45 resume from 20261229-100601-095a no local result
+
+frontier-w18-pipe-20261229-101141-9bf5b9e4 a4ee24e6ce26d6c6000d4178abccac8de2ced82a addon_stand=pending
+  main 527ff35fc5395f2079ec07e25eeb71185fc1fc80d81f697c1d24457e540f4a52
+  devtest abb2341ad402f13ab3014e55b114a45beb3f27f27bf5f8328146452dcede2378
+  20261229-101149-7a6b pipe from new no local result
+
+frontier-k18-fire-20261229-101250-03e0d22c 9f2eae209146c82af9aee731eeafe6f22ec9c2f6 addon_stand=pending
+  main 527ff35fc5395f2079ec07e25eeb71185fc1fc80d81f697c1d24457e540f4a52
+  devtest 822a9a46741b198c9de14147a5cfb2fc55236a0f9195b855ab4bb8990bc5d24f
+  20261229-101258-5888 cold from new no local result
+  20261229-101322-54f7 relit from 20261229-101258-5888 no local result
+  20261229-101351-f6b4 guard from 20261229-101322-54f7 no local result
+  20261229-101358-84c9 finish from 20261229-101322-54f7 no local result
+
+frontier-w18-sow-20261229-101410-bca70722 914a46b746001fd184b79bcf34a229218d2b3f52 addon_stand=pending
+  main 60e70395e64b553becfc008bb70c0fd3f00d10715401246fc933699b7dc3b3ce
+  devtest d1b3350f6514ad19a7a7af98ad9dc003e626abadcce506280aee75dac052c072
+  20261229-101419-761a prepare from new no local result
+  20261229-101427-2780 plant from 20261229-101419-761a no local result
+
+frontier-f46-20261229-101429-585f6830 914a46b746001fd184b79bcf34a229218d2b3f52 addon_stand=pending
+  main 60e70395e64b553becfc008bb70c0fd3f00d10715401246fc933699b7dc3b3ce
+  devtest d1b3350f6514ad19a7a7af98ad9dc003e626abadcce506280aee75dac052c072
+  20261229-101436-473f carrot from new no local result
+  20261229-101443-691b cabbage from new no local result
+
+frontier-k18-water-20261229-101807-2ef5be4a 58648c592f0a8c4d83baa81cf0d1621b930eb8ac addon_stand=pending
+  main 2e1173a4fb07892f421b9af52984b889f609098da374031b0ced1ac0373d74dd
+  devtest ddd01929c5b6e5e09c3e6afa9e4a6985d6307f08a1c077e5466462dfa0d5aca9
+  20261229-101813-b277 water from new no local result
+  20261229-101818-d0ee supplied from 20261229-101813-b277 no local result
