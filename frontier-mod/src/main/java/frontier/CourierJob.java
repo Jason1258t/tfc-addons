@@ -39,13 +39,13 @@ public final class CourierJob extends SettlementData {
     public static boolean active(ServerLevel level, UUID worker) {
         var job = book(level);
         var order = job.open.get(worker);
-        return !job.quarantined() && order != null
+        return KitchenPurchase.walking(level,worker) || !job.quarantined() && order != null
                 && order.onDuty(ResidentRoutinePolicy.get().phase(level.getDayTime()).activity());
     }
 
     public static boolean pending(ServerLevel level, UUID worker) {
         var job = book(level);
-        return job.quarantined() || job.open.containsKey(worker);
+        return job.quarantined() || job.open.containsKey(worker) || KitchenPurchase.pending(level,worker);
     }
 
     boolean occupied(BlockPos pos) {

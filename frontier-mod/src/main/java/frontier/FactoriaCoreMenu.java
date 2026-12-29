@@ -22,6 +22,7 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
     private int requests;
     AdvanceBook.Offer advanceOffer;
     KitchenBook.Offer kitchenOffer;
+    KitchenOrderBook.Offer purchaseOffer;
     WarehouseAgreement.Offer warehouseOffer;
     WarehouseSupply.Offer supplyOffer;
     DeliveryBook.Offer deliveryOffer;

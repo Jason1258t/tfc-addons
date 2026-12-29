@@ -105,6 +105,7 @@ public final class DiningRoom extends SettlementData {
             throw new IllegalArgumentException("Проверьте именной сундук");
         var data=chest.getPersistentData();
         if (!start) {
+            require(!KitchenPurchase.locked(level,cook),"Сначала завершите закупку кухни");
             rooms.stop(town,t.owner(),cook,store,expected);
             data.remove(KEY);
         } else {
