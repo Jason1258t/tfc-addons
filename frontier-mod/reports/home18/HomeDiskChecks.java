@@ -377,11 +377,11 @@ final class HomeDiskChecks {
         return npc;
     }
 
-    record Pair(CompoundTag oak,CompoundTag birch,UUID otherJob,Set<SettlementResidency.Person> residents,
+    private record Pair(CompoundTag oak,CompoundTag birch,UUID otherJob,Set<SettlementResidency.Person> residents,
                         long firstPaidRev,long secondPaidRev)
             implements Reading {}
 
-    Pair pair(Territory land,SettlementJournal journal,SettlementRoster.Town town,boolean loaded) throws Exception {
+    private Pair pair(Territory land,SettlementJournal journal,SettlementRoster.Town town,boolean loaded) throws Exception {
         var npcs=entities();
         continuity(land,journal,town,npcs,17,loaded?405:404);
         var oak=finished(land,town,OAK,115);
@@ -497,6 +497,17 @@ final class HomeDiskChecks {
                 +" spare="+spare+" signer="+original.worker()+" NO_HOME="+gone.npc()+" successor="+current.worker());
     }
 
+    private void assignedBed(Map<UUID,CompoundTag> npcs,SettlementRoster.Town town,UUID worker,BlockPos head) throws Exception {
+        bed(head);
+        check(worker.equals(HomeResidence.occupant(town,head)) && !town.freeHome(head.asLong()),"bed assignment "+worker);
+        var entity=npcs.get(worker);
+        check(entity!=null,"missing NPC "+worker);
+        var home=entity.getCompound("Navigation").getCompound("Home");
+        var at=new BlockPos(home.getInt("X"),home.getInt("Y"),home.getInt("Z"));
+        check(at.getY()==head.getY() && at.distManhattan(head)==1,"invalid old home "+home);
+        location(npcs,worker,at);
+    }
+
     private interface Reading {}
     private record Identity(UUID town,UUID parcel,UUID builder,UUID job,SettlementResidency.Contract contract,
                             UUID artisan,SettlementResidency.Contract lease) implements Reading {}
@@ -574,7 +585,30 @@ final class HomeDiskChecks {
                 && town.municipal(order.worker(),order.call.job()),"wage or cash");
         var artisan=town.residences().stream().filter(r->r.work()==BASE.offset(11,0,0).asLong()).findFirst().orElse(null);
         check((artisan==null)==panes,"artisan");
-        if (!panes) check(artisan.bed()==(pause?BASE.offset(8,0,4):plan.head()).asLong(),"resident bed");
+        var npcs=entities();
+        assignedBed(npcs,town,order.worker(),BASE.offset(8,0,2));
+        var core=blockEntity(CORE,"frontier:factoria_core");
+        check(core.getLong("Turnover")== (panes?8:5) && OWNER.equals(core.getUUID("Owner")),"trades or owner");
+        var proof=TreasuryReceipts.read(chunk(TILL).getCompound("neoforge:attachments")
+                .getCompound("frontier:payroll_receipt"),CORE.asLong());
+        check(proof!=null && proof.equals(journal.evidence(town).save().getCompound("Proof"))
+                && proof.getLong("Treasury")==TILL.asLong()
+                && journal.book.compatible(CORE.asLong(),SettlementPayroll.readSnapshot(proof)),"cash journal");
+        if (!panes) {
+            var old=BASE.offset(8,0,4);
+            check(artisan.bed()==(pause?old:plan.head()).asLong(),"resident bed");
+            if (pause) assignedBed(npcs,town,artisan.npc(),old);
+            else {
+                bed(old);
+                check(town.freeHome(old.asLong()) && artisan.npc().equals(HomeResidence.occupant(town,plan.head()))
+                        && !town.freeHome(plan.head().asLong()),"old bed not released");
+                var pos=location(npcs,artisan.npc(),plan.room());
+                var offset=BlockPos.containing(pos).subtract(plan.door());
+                check(offset.getZ()>=1 && offset.getZ()<=3 && offset.getY()==0
+                        && pos.distanceToSqr(Vec3.atBottomCenterOf(plan.room()))<=2.25,"resident outside room "+pos);
+                System.out.println("PASS "+mode+" artisan at "+pos+", previous bed available");
+            }
+        }
         var id=new Identity(town.id(),parcel.id(),order.worker(),order.call.job(),town.residence(order.worker()).contract(),
                 panes?null:artisan.npc(),panes?null:artisan.contract());
         System.out.println("PASS "+mode+" done="+done+" till="+till+" materials="+actual+" "+id);
@@ -582,7 +616,7 @@ final class HomeDiskChecks {
     }
 
     public static void main(String[] args) throws Exception {
-        if(args.length==2 && (args[0].equals("yard") || args[0].equals("shift"))) {
+        if(args.length==2 && (Set.of("yard","shift","pause","move","reload").contains(args[0]))) {
             new HomeDiskChecks(Path.of(args[1])).verify(args[0]);
             return;
         }
