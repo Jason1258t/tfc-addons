@@ -58,6 +58,8 @@ public final class KitchenPurchaseT18 {
 
     private static void setup() throws Exception {
         var calendar=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        calendar.getClass().getMethod("setCalendarTickRate",float.class).invoke(calendar,1f);
+        calendar.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(calendar,true);
         calendar.getClass().getMethod("skipForwardBy",long.class).invoke(calendar,24000L);
         start();
         var c=context();
