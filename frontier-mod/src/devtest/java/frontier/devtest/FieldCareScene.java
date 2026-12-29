@@ -119,7 +119,7 @@ public final class FieldCareScene {
         });
         scene.ticks(6).shot("choices");
         step(scene,"Смета",()->press("care_quote"),"CARE_QUOTE");
-        scene.client("Сверить выбор",()->scene.check("Влажность 11–89%",page().getInt("Bounds")==LandBook.careBounds(11,89)
+        scene.client("Сверить выбор",()->scene.check("Влажность 11–89%",page().getInt("Bounds")==new LandBook.Moisture(11,89).pack()
                 && page().getLong("First")==first.asLong() && page().getLong("Last")==last.asLong()
                 && !page().contains("Previous") && !page().getString("Estimate").isBlank() && button("care_sign")!=null));
         scene.ticks(6).shot("estimate");
