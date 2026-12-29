@@ -59,6 +59,28 @@ final class HomeStaff {
         return head;
     }
 
+    /** Same checks for the hint, the vacancy preview and final confirmation. */
+    static BlockPos freeBed(Context c,BlockPos point) {
+        var head=bed(c,point,false);
+        require(c.town().freeHome(head.asLong()),"Койка занята или ещё не внесена в книгу. Зарегистрируйте её через А");
+        HomeResidence.validateBed(c,head);
+        arrival(c,head);
+        return head;
+    }
+
+    private static void arrival(Context c,BlockPos head) {
+        BlockPos at;
+        try {
+            at=SettlementService.access(c.level(),head);
+        } catch (IllegalArgumentException blocked) {
+            throw new IllegalArgumentException("Освободите место для приезда у койки · "+head.toShortString());
+        }
+        accessible(c,at);
+        var parcel=Territory.get(c.level()).at(at);
+        require(parcel==null || parcel.town().equals(c.town().id()) && parcel.owner().equals(c.actor().getUUID()),
+                "Место приезда на чужом участке · "+at.toShortString());
+    }
+
     static Terms review(Context c,HomeRequest q,CompoundTag out) {
         var t=c.town();
         var l=c.level();
@@ -98,16 +120,20 @@ final class HomeStaff {
                 return null;
             } else if (job==null) {
                 require(!c.roster().claimed(a.asLong()),"Сундук уже занят");
-                head=bed(c,q.b(),false);
-                require(t.freeHome(head.asLong()),"Койка занята или ещё не внесена в книгу. Зарегистрируйте её через А");
+                head=freeBed(c,q.b());
                 require(funds>=required,"Для всех вакансий нужно "+required+" spur. Не хватает "+(required-funds));
                 action=OPEN;
                 out.putString("Status","Строитель · "+wage+" spur/день · койка "+head.toShortString());
             } else {
                 require("builder".equals(job.role()),"Здесь работает другой специалист");
                 head=bed(c,BlockPos.of(job.bed()),false);
-                if (r==null) action=INVITE;
-                else if (r.phase()==SettlementRoster.Phase.INVITED) {
+                require(head.asLong()==job.bed(),"Восстановите прежнее направление койки");
+                if (r==null) {
+                    HomeResidence.validateBed(c,head);
+                    arrival(c,head);
+                    action=INVITE;
+                } else if (r.phase()==SettlementRoster.Phase.INVITED) {
+                    HomeResidence.validateBed(c,head);
                     require(l.getGameTime()-r.invitedAt()<SettlementRoles.get().applicantWaitTicks,
                             "Срок приглашения истёк");
                     action=HIRE;
