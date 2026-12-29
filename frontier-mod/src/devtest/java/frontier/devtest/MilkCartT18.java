@@ -9,6 +9,7 @@ import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -20,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -54,8 +56,11 @@ public final class MilkCartT18 {
     private static List<Tag> manifests;
     private static boolean byBook;
     private static LandBook.Request quote,recall;
-    private static UUID order;
-    private static final List<String> PHASES=List.of("PICKUP","DRAW","HAUL","RETURN","DONE");
+    private static UUID order,parking;
+    private static Vec3 lastHorse;
+    private static List<Tag> emptyRack;
+    private static int rounds,unloadedAt;
+    private static final List<String> PHASES=List.of("PICKUP","DRAW","HAUL","BACK","DONE");
     private static int completed;
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
@@ -134,7 +139,7 @@ public final class MilkCartT18 {
         owner.setPos(Vec3.atBottomCenterOf(TAP.north(2)));
         var hit=new BlockHitResult(Vec3.atCenterOf(TAP).add(0,0,-.5),Direction.NORTH,TAP,false);
         var bucket=item("tfc:wooden_bucket");
-        for (int i=0;i<30;i++) {
+        for (int i=0;i<(byBook?60:30);i++) {
             require(bucket.getCapability(Capabilities.FluidHandler.ITEM).fill(new FluidStack(milk,1000),EXECUTE)==1000,"bucket "+i);
             owner.setItemInHand(InteractionHand.MAIN_HAND,bucket);
             require(owner.gameMode.useItemOn(owner,level,bucket,InteractionHand.MAIN_HAND,hit).consumesAction()
@@ -154,6 +159,7 @@ public final class MilkCartT18 {
         lastWorker=level.getEntity(worker).position();
         lastAxle=cart().position();
         if (byBook) {
+            lastHorse=rig.horse().position();
             level.players().add(owner);
             sign();
             return;
@@ -174,8 +180,15 @@ public final class MilkCartT18 {
         System.out.println(LOG+"hired="+worker+" cart="+cart().getUUID()+" foreign=blocked source="+amount(TAP));
     }
 
+    private static CompoundTag reply(LandBook.Request request) throws Exception {
+        var page=book.page(request,true);
+        if (rounds>0) require(page.hasUUID("Parking") && parking.equals(page.getUUID("Parking")),
+                "lost rack identity in "+page);
+        return page;
+    }
+
     private static CompoundTag list() throws Exception {
-        return book.page(LandBook.milkList(owner.containerMenu.containerId,CORE,worker),true);
+        return reply(LandBook.milkList(owner.containerMenu.containerId,CORE,worker));
     }
 
     private static boolean listed(CompoundTag page,String key,BlockPos p,int milk) {
@@ -188,23 +201,23 @@ public final class MilkCartT18 {
     }
 
     private static LandBook.Request review() throws Exception {
-        var offer=LandBook.milkApproval(quote,book.page(quote,true));
+        var offer=LandBook.milkApproval(quote,reply(quote));
         require(offer!=null && offer.choice()==7,"signed offer");
         return offer;
     }
 
     private static CompoundTag assign() throws Exception {
         var approve=review();
-        var page=book.page(approve,true);
+        var page=reply(approve);
         require(LandBook.milkResult(quote,page,true) && page.getString("Phase").equals("PICKUP")
-                && HorseTeam.attached(rig.horse(),cart()) && MilkCart.barrelCount(cart())==0,"assignment "+page);
+                && HorseTeam.attached(rig.horse(),cart()) && MilkCart.barrelCount(cart())==(rounds==0?0:3),"assignment "+page);
         book.page(approve,false);
         return page;
     }
 
     private static void sign() throws Exception {
         var first=list();
-        require(first.getString("Phase").equals("FREE") && listed(first,"Sources",TAP,30000)
+        require(first.getString("Phase").equals("FREE") && listed(first,"Sources",TAP,60000)
                 && listed(first,"Receivers",TARGET,0),"missing taps "+first);
         int menu=owner.containerMenu.containerId;
         quote=LandBook.milkQuote(menu,CORE,worker,TAP,TARGET,30000,true);
@@ -214,24 +227,90 @@ public final class MilkCartT18 {
         book.page(stale,false);
         require(!HorseTeam.attached(rig.horse(),cart()) && inventory.removeItemNoUpdate(1).is(Items.STICK),"foreign stack");
         book.page(stale,false);
-        var firstTrip=assign();
-        var cancel=LandBook.milkCancel(menu,CORE,worker,firstTrip);
-        require(cancel!=null && LandBook.milkCancelled(cancel,worker,book.page(cancel,true))
-                && !HorseTeam.attached(rig.horse(),cart()) && !cart().getPersistentData().contains("FrontierMilkRack"),
-                "cancel failed");
+        dispatch();
+    }
+
+    private static void dispatch() throws Exception {
+        var candidate=assign();
+        var cancel=LandBook.milkCancel(quote.menu(),CORE,worker,candidate);
+        require(cancel!=null && LandBook.milkCancelled(cancel,worker,reply(cancel)),"cancel failed");
         book.page(cancel,false);
+        if (rounds==0) {
+            require(!HorseTeam.attached(rig.horse(),cart()) && !cart().getPersistentData().contains("FrontierMilkRack"),
+                    "cancel retained new harness");
+        } else {
+            require(!parking.equals(candidate.getUUID("Order")),"cancel used parking id");
+            var after=list();
+            require(after.getString("Phase").equals("CANCELLED") && amount(TAP)==30000 && amount(TARGET)==30000,
+                    "cancelled rebooking "+after);
+            parked(after);
+        }
         var page=assign();
         order=page.getUUID("Order");
-        recall=LandBook.milkCancel(menu,CORE,worker,page);
-        require(recall!=null && !order.equals(firstTrip.getUUID("Order")),"reused order");
+        recall=LandBook.milkCancel(quote.menu(),CORE,worker,page);
+        require(recall!=null && !order.equals(candidate.getUUID("Order")) && !order.equals(parking),"reused order");
+        if (rounds==0) parking=order;
         book.page(cancel,false);
         book.page(quote,false);
+        stage=steps=axleSteps=completed=0;
+        manifests=null;
         monitor();
+    }
+
+    private static CompoundTag seal(Tag item) {
+        return ((CompoundTag)item).getCompound("components").getCompound("tfc:barrel");
+    }
+
+    // TFC stamps each fill. Draining preserves that stamp and the three empty barrels must
+    // survive the return, a cancelled rebooking and the next pickup without a chest refill.
+    private static void rack(boolean full) throws Exception {
+        var rack=cart().getPersistentData().getCompound("FrontierMilkRack");
+        var items=rack.getList("Items",Tag.TAG_COMPOUND);
+        require(HorseTeam.attached(rig.horse(),cart()) && parking.equals(rack.getUUID("Order"))
+                && rig.horse().getUUID().equals(rack.getUUID("Horse")) && cart().getUUID().equals(rack.getUUID("Cart"))
+                && MilkCart.barrelCount(cart())==3 && items.size()==3,"wrong rack "+rack);
+        if (rounds>0 && stage>=2) require(rack.getInt("Cycle")>0,"missing second fill "+rack);
+        var previous=full?manifests:emptyRack;
+        if (previous!=null) {
+            require(previous.equals(items),"cargo changed "+items);
+            return;
+        }
+        for (int i=0;i<3;i++) {
+            var stack=ItemStack.parse(level.registryAccess(),items.getCompound(i).copy()).orElseThrow();
+            var component=seal(items.get(i));
+            require(component.contains("sealedTick",Tag.TAG_LONG) && component.getLong("sealedTick")>=0
+                    && (full ? (boolean)call(carrier,"loaded",stack,10000)
+                             : (boolean)call(carrier,"empty",stack)
+                                && component.getLong("sealedTick")==seal(manifests.get(i)).getLong("sealedTick")),
+                    "wrong barrel "+i+" "+component);
+        }
+        if (full) {
+            manifests=items.stream().map(Tag::copy).toList();
+            emptyRack=null;
+        } else emptyRack=items.stream().map(Tag::copy).toList();
+    }
+
+    private static void parked(CompoundTag page) throws Exception {
+        rack(false);
+        require(chest(STATION).isEmpty() && cart().distanceToSqr(Vec3.atBottomCenterOf(FreightL3Test.DOCK))<1
+                && rig.horse().distanceToSqr(Vec3.atBottomCenterOf(FreightL3Test.DOCK.east(2)))<1,"missing team at tap");
+        for (var entry:page.getList("Sources",Tag.TAG_COMPOUND)) {
+            var row=(CompoundTag)entry;
+            if (row.getLong("Pos")!=TAP.asLong()) continue;
+            require(row.getInt("Parked")==3 && parking.equals(row.getUUID("Parking"))
+                    && row.getLong("Destination")==TARGET.asLong() && row.getBoolean("Vat")
+                    && row.getInt("Capacity")==60000 && row.contains("Milk",Tag.TAG_INT)
+                    && row.getInt("Milk")==amount(TAP),"parking "+row);
+            return;
+        }
+        throw new AssertionError("parking not listed "+page);
     }
 
     // Only read the book and observe actual endpoints and entities. All movement and transfers
     // in this mode belong to ResidentRoutines and MilkRun on the normal server clock.
     private static void monitor() throws Exception {
+        require(rig.horse().isAlive() && rig.horse().distanceToSqr(lastHorse)<4,"horse jumped");
+        lastHorse=rig.horse().position();
         var page=list();
         var current=page.getString("Phase");
         int index=PHASES.indexOf(current);
@@ -242,39 +321,42 @@ public final class MilkCartT18 {
             System.out.println(LOG+"book tick="+clock+" order="+order+" phase="+current+" status="+page.getString("Status")
                     +" worker="+lastWorker+" cart="+lastAxle+" "+ResidentRoutines.status(context()));
         if (index==1 && stage==0) book.page(recall,false);
+        if (index==3 && stage==2) {
+            require(axleSteps>40 && cart().distanceToSqr(Vec3.atBottomCenterOf(TARGET.north(3)))<1
+                    && lastWorker.distanceToSqr(Vec3.atCenterOf(TARGET))<=9,"unload away from receiver");
+            unloadedAt=axleSteps;
+        }
         stage=index;
         var station=chest(STATION);
         var stamp=station.getPersistentData();
         require(order.equals(stamp.getUUID("FrontierMilkRun")) && current.equals(stamp.getString("FrontierMilkStep")),
                 "station receipt");
         require((stage==0)==(LandBook.milkCancel(quote.menu(),CORE,worker,page)!=null),"recall availability");
-        require(amount(TAP)==(stage<2?30000:0) && amount(TARGET)==(stage>=3?30000:0)
-                && MilkCart.barrelCount(cart())==(stage==2?3:0)
-                && HorseTeam.attached(rig.horse(),cart())==(stage<3),"milk or team at "+current);
-        if (stage==2) {
-            var rack=cart().getPersistentData().getCompound("FrontierMilkRack");
-            var items=rack.getList("Items",Tag.TAG_COMPOUND);
-            if (manifests==null) manifests=items.stream().map(Tag::copy).toList();
-            require(order.equals(rack.getUUID("Order")) && manifests.equals(items),"cargo changed");
+        for (var p:List.of(TAP,TARGET)) {
+            var receipt=level.getBlockEntity(p).components().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+            require(order.equals(receipt.getUUID("FrontierMilkRun")),"stale receipt "+p);
         }
-        for (int i=4;i<7;i++) {
-            var barrel=station.getItem(i);
-            require(stage==0 || stage==4 ? (boolean)call(carrier,"empty",barrel):barrel.isEmpty(),"barrel "+i+" at "+current);
-            if (stage==4) {
-                var old=((CompoundTag)manifests.get(i-4)).getCompound("components").getCompound("tfc:barrel");
-                var now=((CompoundTag)barrel.save(level.registryAccess())).getCompound("components").getCompound("tfc:barrel");
-                require(old.getCompound("fluid").getInt("amount")==10000 && now.contains("sealedTick",Tag.TAG_LONG)
-                        && now.getLong("sealedTick")==old.getLong("sealedTick"),"unused replacement "+i);
-            }
+        int delivered=30000*rounds;
+        require(amount(TAP)==60000-delivered-(stage>=2?30000:0) && amount(TARGET)==delivered+(stage>=3?30000:0)
+                && HorseTeam.attached(rig.horse(),cart()),"milk or team at "+current);
+        if (stage>=2 || rounds>0) rack(stage==2);
+        else require(MilkCart.barrelCount(cart())==0,"premature load");
+        if (stage==0 && rounds==0) {
+            for (int i=4;i<7;i++) require((boolean)call(carrier,"empty",station.getItem(i)),"initial barrel "+i);
+        } else require(station.isEmpty(),"unexpected chest transfer "+current);
+        if (stage!=4) return;
+        parked(page);
+        if (++completed<24) return;
+        require(steps>10 && axleSteps-unloadedAt>40 && SettlementService.balance(context())==128
+                && SettlementPayroll.get(level).account(worker).paidTotal()==64,"travel, return or wages");
+        if (rounds==0) {
+            require(listed(page,"Receivers",TARGET,30000),"missing receiver "+page);
+            rounds++;
+            dispatch();
+            return;
         }
-        if (stage!=4 || ++completed<24) return;
-        require(steps>10 && axleSteps>40 && !cart().getPersistentData().contains("FrontierMilkRack")
-                && cart().distanceToSqr(Vec3.atBottomCenterOf(TARGET.north(3)))<1
-                && station.countItem(item("tfc:wood/barrel/oak").getItem())==3
-                && SettlementService.balance(context())==128 && SettlementPayroll.get(level).account(worker).paidTotal()==64,
-                "travel, return or wages");
-        result="PASS book=verified barrels=3 milk=30000 cargo=rack inventory=empty stale=blocked replay=blocked returned=3"
-                +" tick="+clock+" walked="+steps+" axle="+axleSteps+" cancel=released";
+        result="PASS book=verified trips=2 barrels=3 milk=60000 cargo=rack inventory=empty stale=blocked replay=blocked"
+                +" returned=3 reused=3 dock=tap tick="+clock+" walked="+steps+" axle="+axleSteps+" cancel=released,retained";
     }
 
     private static boolean approach(Entity actor,BlockPos p) {
@@ -369,7 +451,7 @@ public final class MilkCartT18 {
         }
         try {
             if (++clock<90) return;
-            if (clock>=2400) throw new AssertionError("timeout "+(byBook?list():motion+" "+call(trip,"reason")));
+            if (clock>=(byBook?5400:2400)) throw new AssertionError("timeout "+(byBook?list():motion+" "+call(trip,"reason")));
             if (clock==90) setup(); else move();
             if (result.equals("RUNNING")) return;
         } catch (Throwable failure) {
