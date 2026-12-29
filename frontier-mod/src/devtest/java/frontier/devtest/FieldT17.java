@@ -79,7 +79,7 @@ public final class FieldT17 {
         require(people.size()==1 && farmer.equals(people.getCompound(0).getUUID("Id"))
                 && people.getCompound(0).getLong("Work")==FARM.asLong()
                 && valves.length==1 && valves[0]==OUT.asLong(),"field choices "+choices);
-        int bounds=LandBook.careBounds(0,100);
+        int bounds=new LandBook.Moisture(0,100).pack();
         var quote=careRequest(CARE_QUOTE,SOIL,BlockPos.of(valves[0]),people.getCompound(0).getUUID("Id"),bounds);
         book.page(careRequest(CARE_QUOTE,SOIL,OUT,LandBook.NONE,bounds),false);
         book.page(careRequest(CARE_QUOTE,SOIL,OUT.west(),farmer,bounds),false);

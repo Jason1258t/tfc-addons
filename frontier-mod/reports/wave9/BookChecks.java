@@ -2,6 +2,8 @@ package frontier;
 
 import io.netty.buffer.Unpooled;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
@@ -66,6 +68,25 @@ public final class BookChecks {
         }
         System.out.println("PASS archived T2 v1 -> v2 reload x3, original NPC, 512 blocks, 4 held, no new income");
     }
+    private static HashSet<LandBook.Moisture> reachable() {
+        var seen=new HashSet<LandBook.Moisture>();
+        var next=new ArrayDeque<LandBook.Moisture>();
+        next.add(new LandBook.Moisture(0,100));
+        while (!next.isEmpty()) {
+            var range=next.remove();
+            if (!seen.add(range)) continue;
+            for (int by:LandBook.Moisture.STEPS) {
+                var min=range.move(true,by);
+                var max=range.move(false,by);
+                check(min.high()==range.high() && max.low()==range.low()
+                        && min.low()==Math.min(range.high(),Math.max(0,range.low()+by))
+                        && max.high()==Math.max(range.low(),Math.min(100,range.high()+by)),"moisture buttons");
+                next.add(min);
+                next.add(max);
+            }
+        }
+        return seen;
+    }
     public static void main(String[] args) throws Exception {
         var empty=new Territory(null);
         var id=new UUID(11,21);
@@ -100,8 +121,11 @@ public final class BookChecks {
             care.putLong("Work",p.above().asLong());
             care.putString("Estimate","Готово");
             care.putLong("Signature",-121L);
+            var reachable=reachable();
             for (int low=0;low<=100;low++) for (int high=low;high<=100;high++) {
-                int bounds=LandBook.careBounds(low,high);
+                var range=new LandBook.Moisture(low,high);
+                check(reachable.contains(range),"unreachable range "+range);
+                int bounds=range.pack();
                 care.putInt("Bounds",bounds);
                 var sign=LandBook.careApproval(14,care);
                 check(sign!=null && sign.choice()/101==low && sign.choice()%101==high
@@ -117,7 +141,7 @@ public final class BookChecks {
                 care.putInt("Bounds",invalid);
                 check(LandBook.careApproval(14,care)==null,"invalid field bounds "+invalid);
             }
-            System.out.println("PASS field review 5151 valid hydration ranges, incomplete and invalid approvals blocked");
+            System.out.println("PASS field review 5151 reachable hydration ranges, incomplete and invalid approvals blocked");
             var card=new CompoundTag();
             card.putLong("Pos",a.asLong());
             card.putLong("Anchor",b.asLong());

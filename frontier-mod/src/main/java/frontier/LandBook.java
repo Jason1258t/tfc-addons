@@ -1,5 +1,6 @@
 package frontier;
 
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -54,9 +55,16 @@ public final class LandBook {
                 card.getLong("Signature"),0);
     }
     /** Two inclusive percentages in the existing choice field. */
-    public static int careBounds(int low,int high) {
-        if (low<0 || high>100 || low>high) throw new IllegalArgumentException("Проверьте границы влажности");
-        return low*101+high;
+    public record Moisture(int low,int high) {
+        public static final List<Integer> STEPS=List.of(-10,-1,1,10);
+        public Moisture {
+            if (low<0 || high>100 || low>high) throw new IllegalArgumentException("Проверьте границы влажности");
+        }
+        public Moisture move(boolean minimum,int by) {
+            return minimum?new Moisture(Math.clamp((long)low+by,0,high),high)
+                    :new Moisture(low,Math.clamp((long)high+by,low,100));
+        }
+        public int pack() {return low*101+high;}
     }
 
     /** Sign only a complete estimate returned on this page. The offer itself stays on the server. */

@@ -20,7 +20,8 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823;
     private final LandBookScreen parent;
     private final BlockPos first,last;
-    private int x,y,farmer,valve,low,high=100,ticks;
+    private int x,y,farmer,valve,ticks;
+    private LandBook.Moisture range=new LandBook.Moisture(0,100);
     private ListTag people=new ListTag();
     private long[] valves={};
     private CompoundTag seen,review;
@@ -55,7 +56,7 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     private CompoundTag person() {return people.getCompound(farmer);}
     private void quote() {
         request(new LandBook.Request(getMenu().containerId,CARE_QUOTE,BlockPos.of(valves[valve]),first,last,
-                person().getUUID("Id"),0,LandBook.careBounds(low,high)));
+                person().getUUID("Id"),0,range.pack()));
     }
     private void sign() {
         if (review==null || review!=getMenu().landPage() || assigned) return;
@@ -111,12 +112,9 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     }
     private void adjust(int top,boolean minimum) {
         int left=10;
-        for (int by:new int[]{-10,-1,1,10}) {
+        for (int by:LandBook.Moisture.STEPS) {
             if (by==1) left=228;
-            button(left,top,36,Component.literal(by>0?"+"+by:String.valueOf(by)),()->{
-                if (minimum) low=Math.clamp(low+by,0,high);
-                else high=Math.clamp(high+by,low,100);
-            });
+            button(left,top,36,Component.literal(by>0?"+"+by:String.valueOf(by)),()->range=range.move(minimum,by));
             left+=38;
         }
     }
@@ -165,14 +163,14 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
         if (review==null) {
             line(g,62,tr("care_worker",work));
             line(g,84,tr("care_valve",outlet));
-            line(g,107,tr("care_low",low));
-            line(g,129,tr("care_high",high));
+            line(g,107,tr("care_low",range.low()));
+            line(g,129,tr("care_high",range.high()));
             g.drawWordWrap(font,tr("care_hint"),x+12,y+151,288,INK);
             return;
         }
         line(g,56,tr("care_worker",work));
         line(g,67,tr("care_valve",outlet));
-        line(g,78,tr("care_range",low,high));
+        line(g,78,tr("care_range",range.low(),range.high()));
         if (assigned) {
             g.drawWordWrap(font,tr("care_done"),x+12,y+100,288,GREEN);
             return;
