@@ -47,7 +47,9 @@ public final class HomeBuild {
     static final class Order {
         final UUID town,owner;
         final BlockPos core,chest;
-        final Call call;
+        final Call call,origin;
+        final long revision;
+        final boolean paused;
         final HomeSupply supply;
         final int total;
         int shipped,done;
@@ -59,6 +61,20 @@ public final class HomeBuild {
         List<HomePlan.Step> drawing;
 
         Order(UUID town,UUID owner,BlockPos core,BlockPos chest,Call call,HomeSupply supply,int total) {
+            this(town,owner,core,chest,call,supply,total,call,0,false);
+        }
+
+        Order(UUID town,UUID owner,BlockPos core,BlockPos chest,Call call,HomeSupply supply,int total,
+              Call origin,long revision,boolean paused) {
+            this.origin=origin;
+            this.revision=revision;
+            this.paused=paused;
+            require(revision>=0 && origin.id().equals(call.id()) && origin.start()<=call.start()
+                    && (revision!=0 || origin==call && !paused)
+                    && !owner.equals(origin.worker()) && !origin.worker().equals(LandBook.NONE)
+                    && !origin.job().equals(LandBook.NONE)
+                    && supply.trips().stream().noneMatch(t->t.keeper().equals(origin.worker()) || t.job().equals(origin.job())),
+                    "Проверьте исходную подпись строителя");
             this.town=town;
             this.owner=owner;
             this.core=core.immutable();
@@ -95,19 +111,27 @@ public final class HomeBuild {
             t.putInt("Total",total);
             t.putBoolean("Installing",installing);
             t.putBoolean("Complete",complete);
+            if (revision>0) {
+                t.putLong("Revision",revision);
+                t.put("Origin",origin.save());
+                t.putBoolean("Paused",paused);
+            }
             return t;
         }
 
         static Order load(CompoundTag t) {
             var call=new Call(t.getUUID("Order"),t.getUUID("Worker"),t.getUUID("Job"),SettlementData.number(t,"Start"));
+            long revision=t.contains("Revision")?SettlementData.number(t,"Revision"):0;
+            var origin=revision>0?Call.load(t.getCompound("Origin")):call;
             var r=new Order(t.getUUID("Town"),t.getUUID("Owner"),BlockPos.of(SettlementData.number(t,"Core")),
-                    BlockPos.of(SettlementData.number(t,"Chest")),call,HomeSupply.read(t.getCompound("Supply")),t.getInt("Total"));
+                    BlockPos.of(SettlementData.number(t,"Chest")),call,HomeSupply.read(t.getCompound("Supply")),t.getInt("Total"),origin,revision,t.getBoolean("Paused"));
             r.shipped=t.getInt("Shipped");
             r.done=t.getInt("Done");
             r.installing=t.getBoolean("Installing");
             r.complete=t.getBoolean("Complete");
             require(t.equals(r.save()) && r.done>=0 && r.done<=r.total && r.shipped>=0 && r.shipped<=r.supply.trips().size()
                     && (!r.waiting() || r.done==0 && !r.installing)
+                    && (!r.paused || !r.complete && !r.installing) && (revision==0 || !r.waiting())
                     && (!r.complete || r.done==r.total) && (!r.installing || r.done<r.total),
                     "Повреждена запись о строительстве дома");
             return r;

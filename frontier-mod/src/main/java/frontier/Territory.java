@@ -412,14 +412,34 @@ public final class Territory extends SettlementData {
                 && o.complete()==(p.state==State.ACTIVE)
                 && o.total==plan.bill().values().stream().mapToInt(Integer::intValue).sum(),
                 "Подпись или смета дома расходится с участком");
-        require(o.complete() || homeOrders.values().stream().noneMatch(r->!r.complete()
-                && (r.worker().equals(o.worker()) || r.chest.equals(o.chest) || r.call.job().equals(o.call.job()))),
-                "Строитель, вакансия или рабочий сундук уже заняты на другом доме");
+        checkHomeCrew(o);
         var remaining=new HashMap<>(plan.bill());
         for (var trip:o.supply.trips())
             require(remaining.merge(trip.item(),-trip.count(),Integer::sum)>=0,
                     "Поставка превышает смету дома · "+trip.item());
         homeOrders.put(id,o);
+        changed();
+    }
+
+    void checkHomeCrew(HomeBuild.Order o) {
+        require(o.complete() || homeOrders.values().stream().noneMatch(r->!r.complete() && !r.id().equals(o.id())
+                && (r.worker().equals(o.worker()) || r.chest.equals(o.chest)
+                || r.call.job().equals(o.call.job()) || r.origin.job().equals(o.call.job())
+                || r.call.job().equals(o.origin.job()) || r.origin.job().equals(o.origin.job()))),
+                "Строитель, вакансия или рабочий сундук уже заняты на другом доме");
+    }
+
+    /** Replace a checked assignment without ever dropping its reservation or allowing a second signer. */
+    void replaceHomeOrder(HomeBuild.Order old,HomeBuild.Order next) {
+        require(homeOrder(old.id())==old && !old.complete() && !old.waiting() && !old.installing
+                && !next.complete() && !next.installing && next.revision>0 && next.revision==old.revision+1
+                && old.id().equals(next.id()) && old.town.equals(next.town) && old.owner.equals(next.owner)
+                && old.core.equals(next.core) && old.chest.equals(next.chest) && old.origin.save().equals(next.origin.save())
+                && old.total==next.total && old.done==next.done && old.shipped==next.shipped && old.supply.equals(next.supply)
+                && (old.worker().equals(next.worker()) ? old.paused!=next.paused && old.call.save().equals(next.call.save())
+                        : !next.paused && old.call.start()<=next.call.start()),"Обновите поручение строителя");
+        checkHomeCrew(next);
+        homeOrders.put(next.id(),next);
         changed();
     }
 
@@ -435,7 +455,7 @@ public final class Territory extends SettlementData {
     void acceptHome(UUID id,UUID owner) {
         var p=parcel(id);
         var order=homeOrder(id);
-        require(order!=null && !order.complete() && !order.installing && order.done()==order.total
+        require(order!=null && !order.complete() && !order.installing && !order.paused && order.done()==order.total
                 && p.owner.equals(owner) && p.state==State.RESERVED,"Дом ещё не готов или уже сдан");
         check(p.town,p.cells,id);
         order.complete=true;
