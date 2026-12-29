@@ -93,6 +93,7 @@ public final class FieldLayoutChecks {
         }
     }
     public static void main(String[] args) {
+        frontier.client.FieldLayoutMapChecks.verify();
         var anchor=new BlockPos(-1245,93,-287);
         int[] beds={1,8,24,36,6},areas={9,15,63,81,63};
         var legacy=java.util.List.of("BED","GARDEN","GRAIN","INDUSTRIAL");
