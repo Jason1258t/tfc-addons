@@ -206,13 +206,19 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         }
         button(8,204,62,Component.translatable("frontier.land.back"),this::onClose);
         var free=page.getLongArray("FreeBeds");
+        if (draft.view()==View.STAFF && page.getBoolean("ChooseRole")) {
+            boolean artisan="artisan".equals(page.getString("Role"));
+            button(8,111,144,tr(artisan?"role_artisan":"role_builder"),
+                    ()->select(View.STAFF,draft.facing(),draft.wood(),artisan?0:1))
+                    .setTooltip(Tooltip.create(tr("switch_role")));
+        }
         if (free.length>0 && draft.view()==View.STAFF) {
             int index=-1;
             for (int i=0;i<free.length;i++) if (free[i]==bed.asLong()) index=i;
             int next=(index+1)%free.length;
             button(157,111,146,tr("free_bed",next+1,free.length),()->{
                 bed=BlockPos.of(free[next]);
-                select(View.STAFF,draft.facing(),draft.wood(),0);
+                select(View.STAFF,draft.facing(),draft.wood(),draft.index());
             }).setTooltip(Tooltip.create(tr("new_bed")));
         }
         if (!page.getBoolean("Success")) return;
@@ -328,7 +334,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         line(g,Component.literal("A  "+point.toShortString()),9,47,145,INK,mx,my);
         if (staff) {
             line(g,Component.literal("Б  "+draft.b().toShortString()),157,47,145,INK,mx,my);
-            g.drawWordWrap(font,tr("instructions"),x+10,y+60,291,INK);
+            g.drawWordWrap(font,tr("artisan".equals(page.getString("Role"))?"artisan_help":"instructions"),x+10,y+60,291,INK);
             g.drawWordWrap(font,Component.literal(page.getString("Funds")),x+10,y+135,291,GREEN);
         } else if (page.contains("Corner")) {
             drawing(g);
@@ -369,7 +375,8 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         g.fill(x+7,y+164,x+305,y+200,0xffdac79e);
         boolean error=page.contains("Error");
         var status=confirm==null?Component.literal(page.getString(error?"Error":"Status")):
-                tr("confirm_"+confirm.name().toLowerCase(Locale.ROOT));
+                tr("confirm_"+confirm.name().toLowerCase(Locale.ROOT)
+                        +("artisan".equals(page.getString("Role")) && (confirm==Action.OPEN || confirm==Action.HIRE)?"_artisan":""));
         if (confirm==null && !error && "BOOK".equals(page.getString("Next"))) {
             var title=tr("site_total",page.getInt("Total"),page.getInt("Road"));
             status=page.getBoolean("Panes")?title.copy().append(" ").append(tr("cut")):title;

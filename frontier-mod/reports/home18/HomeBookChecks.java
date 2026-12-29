@@ -112,6 +112,9 @@ public final class HomeBookChecks {
                 && !recall.matches(read.with(WRITE_OFF,91),town,12),"separate loss confirmation");
         for (String lang:new String[]{"ru_ru","en_us"}) {
             var entries=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/frontier/lang/"+lang+".json"))).getAsJsonObject();
+            for (var key:java.util.List.of("role_builder","role_artisan","switch_role","artisan_help",
+                    "confirm_open_artisan","confirm_hire_artisan"))
+                check(entries.has("frontier.home."+key),lang+key);
             for (var action:HomeRequest.Action.values()) if (action!=REVIEW) {
                 var key=action.name().toLowerCase(java.util.Locale.ROOT);
                 check(entries.has("frontier.home."+(action==OPEN?"open_job":key)) && entries.has("frontier.home.confirm_"+key),lang+key);
