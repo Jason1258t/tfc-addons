@@ -403,10 +403,14 @@ frontier-kitchen-pair18-20261229-115538-5ecab1a6 ab3ac401ab7de181ad3956040a5a2bc
     FRONTIER PURCHASE18 ASSERTFAIL ticks=1379 java.lang.AssertionError: trip changed {Bought:0b,Cancel:1b,Cancelled:1b,Changing:0b,Core:441453925150921L,Counter:{Cook:[I;1342200001,-158252662,-1864203442,-635811120],Owner:[I;0,5,0,1],Pot:447501239070920L,Seal:[I;1486006397,1393377362,-1113528925,-1387175419],Store:447501239087304L,Town:[I;1078072821,923813225,-1977564159,-1392159969],Vacancy:[I;-1072830582,1094206057,-1162686392,1272958650]},Delivered:1b,Funded:0b,Job:[I;965641419,-1839838170,-1446682764,-1596683924],Order:[I;-634024895,-833927721,-1420830956,379840124],Quote:{Count:2,Date:7033507
   20261229-115550-b96a resume from 20261229-115544-1ec9 cancelled before launch, source failed
 
-frontier-lots-ui18-20261229-115551-56fca48e ab3ac401ab7de181ad3956040a5a2bc8a777d603 addon_stand=pending
+frontier-lots-ui18-20261229-115551-56fca48e ab3ac401ab7de181ad3956040a5a2bc8a777d603 addon_stand=accepted
   main 6c1d450e591805cab2b09524b34a2f8a7bfae93d25a6ee3b9ed952e029ae67f7
   devtest c085eba229bd81137d9ee1df7decbcd378029697330f9d0c8dee837b16f994ab
-  20261229-115557-4f68 client from new no local result
+  20261229-115557-4f68 client from new passed jars=verified 20261117-180033-6dff
+    screenshots/scene-frontier-lots-ui18-first.png 9a8efd40f846a26706f51413d4d34d5f0876a922fc67b6ecb17a5c05a230f472
+    screenshots/scene-frontier-lots-ui18-quote.png a14f546bee4a5f1a72bc41f1c1c7a91aa00140d1d328b19987508631c0c8c6b0
+    screenshots/scene-frontier-lots-ui18-reserved.png 8ae3d1bb7a08df4b0b7125ca17d6b84db23703f9a55b45fc61630fbeca9e91ba
+    screenshots/scene-frontier-lots-ui18-second.png fc730b7fb6fd087b5f3798aa7e6644a55b301e4ccbecfccff33a158618c3cc8b
 
 frontier-f46-base-20261229-115558-075c790f ab3ac401ab7de181ad3956040a5a2bc8a777d603 addon_stand=pending
   main 6c1d450e591805cab2b09524b34a2f8a7bfae93d25a6ee3b9ed952e029ae67f7
