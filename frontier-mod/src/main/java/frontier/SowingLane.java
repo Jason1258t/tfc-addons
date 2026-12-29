@@ -12,6 +12,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /** First cell is the centre soil at the hitch. Never give a live drill access to an unverified turn. */
@@ -31,12 +32,30 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
         if (!supports(crop))
             throw new IllegalArgumentException("Положите семена капусты или ячменя в первую ячейку сеялки");
         if (heading==null || heading.getAxis()!=Direction.Axis.Z || length<2 || length>12
-                || first.getY()+1!=work.getY() || first.distManhattan(work)>44 || farmer.equals(horse)
+                || !inRange(first,work) || farmer.equals(horse)
                 || farmer.equals(drill) || horse.equals(drill))
             throw new IllegalArgumentException("Нужна прямая полоса на север или юг длиной 2–12 блоков");
         core=core.immutable();
         work=work.immutable();
         first=first.immutable();
+    }
+
+    static boolean inRange(BlockPos first,BlockPos work) {
+        return first.getY()+1==work.getY() && first.distManhattan(work)<=44;
+    }
+    static boolean headroom(Level level,BlockPos p) {
+        return level.isInWorldBounds(p.above(3)) && level.isEmptyBlock(p.above(2)) && level.isEmptyBlock(p.above(3));
+    }
+    static void checkMargin(ServerLevel level,UUID town,BlockPos p) {
+        var land=Territory.get(level);
+        if (!land.inside(town,p)) throw new IllegalArgumentException("Выезд за границу · "+p.toShortString());
+        for (int y=0;y<=3;y++) {
+            var q=p.above(y);
+            var parcel=land.at(q);
+            if (parcel!=null && (parcel.kind()!=Territory.Kind.ROAD || parcel.state()!=Territory.State.ACTIVE)
+                    || LandSurvey.get(level).at(q)!=null)
+                throw new IllegalArgumentException("Проезд занят · "+q.toShortString());
+        }
     }
 
     int total() { return length*3; }
@@ -46,16 +65,7 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
         for (int row=-3;row<=length+3;row++) for (int x=-2;x<=2;x++) {
             var p=soil(x,row);
             if (row>=0 && row<length && Math.abs(x)<2) beds.add(p);
-            else {
-                if (!land.inside(town,p)) throw new IllegalArgumentException("Выезд за границу · "+p.toShortString());
-                for (int y=0;y<=3;y++) {
-                    var q=p.above(y);
-                    var parcel=land.at(q);
-                    if (parcel!=null && (parcel.kind()!=Territory.Kind.ROAD || parcel.state()!=Territory.State.ACTIVE)
-                            || LandSurvey.get(level).at(q)!=null)
-                        throw new IllegalArgumentException("Проезд занят · "+q.toShortString());
-                }
-            }
+            else checkMargin(level,town,p);
         }
         return land.field(town,owner,farmer,beds,null,apply);
     }
@@ -133,7 +143,7 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
             var p=soil(x,row);
             var plant=p.above();
             if (!l.mayInteract(actor,p) || !l.mayInteract(actor,plant)) return new Survey(0,"ACCESS");
-            if (!l.getBlockState(plant.above()).isAir() || !l.getBlockState(plant.above(2)).isAir())
+            if (!headroom(l,p))
                 return new Survey(0,"OBSTACLE");
             var state=l.getBlockState(plant);
             if (Math.abs(x)==2 || row<0 || row>=length) {
