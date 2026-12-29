@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import static frontier.Territory.require;
@@ -35,7 +36,25 @@ final class HomeSite {
         return state==expected;
     }
 
-    static Preview inspect(Context c,HomePlan plan,UUID id,int done) {
+    // These four neighbouring cells are outside the title. Do not edit them or load their chunks.
+    private static void windows(ServerLevel level,HomePlan plan,List<HomePlan.Step> steps,WarehouseSite site) {
+        var right=plan.front().getClockWise();
+        for (var step:steps) {
+            var pane=step.parts().getFirst();
+            if (!(pane.state().getBlock() instanceof IronBarsBlock bars)) continue;
+            var outside=pane.pos().get(right.getAxis())==plan.corner().get(right.getAxis())?right.getOpposite():right;
+            var q=pane.pos().relative(outside);
+            if (level.getChunkSource().getChunkNow(q.getX()>>4,q.getZ()>>4)==null) {
+                site.add(pane.pos(),"Не загружена клетка за окном · "+q.toShortString(),null);
+                continue;
+            }
+            var neighbour=level.getBlockState(q);
+            if (bars.attachsTo(neighbour,neighbour.isFaceSturdy(level,q,outside.getOpposite())))
+                site.add(pane.pos(),"Панель соединится с соседним блоком · "+q.toShortString(),null);
+        }
+    }
+
+    static Preview inspect(Context c,HomePlan plan,UUID id,int done,boolean cancelling) {
         var cells=plan.layout();
         var site=WarehouseSite.claims(c,cells,id);
         var l=c.level();
@@ -53,10 +72,12 @@ final class HomeSite {
             if (!matches(l,plan,p,target,false)) {
                 var reason=p.getY()<plan.corner().getY()?"Нужна сухая сплошная опора":
                         target==null?"Освободите место":p.equals(plan.door()) || p.equals(plan.door().above())
-                        ?"Откройте и проверьте дверь":"Проверьте установленный блок и его направление";
+                        ?"Откройте и проверьте дверь":target.getBlock() instanceof IronBarsBlock
+                        ?"Проверьте панель и её соединения":"Проверьте установленный блок и его направление";
                 site.add(p,reason+" · "+BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock()),null);
             }
         }
+        if (plan.panes() && !cancelling && site.report(cells).clear()) windows(l,plan,steps,site);
         // The back of an eave or stair may touch a different building outside our title.
         // Query the actual dry stair shape before taking the item. Never ticket an adjacent chunk.
         if (done<steps.size() && site.report(cells).clear()) {
