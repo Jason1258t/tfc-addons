@@ -7,7 +7,6 @@ import frontier.FarmMarket.Request;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -23,7 +22,6 @@ import org.jetbrains.annotations.Nullable;
 /** Seeds and dated field produce. Slot zero is the farmer's explicit surplus input, other slots are private. */
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class FreeFarmCounter {
-    private static final String TAX = "FrontierIndependentTaxBps";
     static final Terms TERMS = new Terms(0,0,6,3);
     private FreeFarmCounter() {}
     public record Offer(UUID lot, ItemStack item, int available, long price) {}
@@ -36,8 +34,7 @@ public final class FreeFarmCounter {
         if (!owner.getUUID().equals(c.core().owner()))
             throw new IllegalArgumentException("Ставку устанавливает владелец фактории.");
         var data=c.core().getPersistentData();
-        if (data.contains(TAX)) throw new IllegalArgumentException("Ставка для этого поста уже задана.");
-        data.putInt(TAX,bps);
+        FarmTax.read(data,c.level().getGameTime()/24000L).schedule(data,bps);
         c.core().setChanged();
     }
 
@@ -99,7 +96,10 @@ public final class FreeFarmCounter {
                 || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
                 || !town.owner().equals(be.owner()) || !SettlementService.hiringOpen(be)) return null;
         var data=be.getPersistentData();
-        if (!data.contains(TAX,Tag.TAG_INT) || data.getInt(TAX)<0 || data.getInt(TAX)>10000) return null;
+        long period=level.getGameTime()/24000L;
+        int bps;
+        try {bps=FarmTax.read(data,period).current();}
+        catch (IllegalArgumentException | IllegalStateException damaged) {return null;}
         if (buyer!=null && (buyer.level()!=level || !buyer.isAlive() || buyer.isSpectator()
                 || buyer.distanceToSqr(Vec3.atCenterOf(work))>36 || !level.mayInteract(buyer,work))) return null;
         var entity=level.getEntity(npc);
@@ -116,7 +116,7 @@ public final class FreeFarmCounter {
             return null;
         }
         var cash=town.treasury()==null ? null : BlockPos.of(town.treasury());
-        return new Site(town.id(),entity,work,cash,level.getGameTime()/24000L,data.getInt(TAX),TERMS);
+        return new Site(town.id(),entity,work,cash,period,bps,TERMS);
     }
 
     private static @Nullable Site authorize(ServerLevel level,@Nullable ServerPlayer player,Request q) {

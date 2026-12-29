@@ -27,7 +27,7 @@ public final class FreeFarmCommands {
                 .executes(c -> run(c, player -> {
                     int percent=IntegerArgumentType.getInteger(c,"percent");
                     FreeFarmCounter.rate(player,BlockPosArgument.getBlockPos(c,"core"),percent*100);
-                    return Component.literal("Ставка для самостоятельных хозяйств установлена в размере "+percent+" %.");
+                    return Component.literal("Ставка хозяйств со следующего расчётного периода составит "+percent+" %.");
                 })))))
             .then(Commands.literal("offer").then(Commands.argument("farmer",UuidArgument.uuid())
                 .executes(c -> run(c, player -> quote(player,UuidArgument.getUuid(c,"farmer"))))))
