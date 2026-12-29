@@ -2,6 +2,7 @@ package frontier.client;
 
 import frontier.FactoriaCoreMenu;
 import frontier.HomeRequest;
+import frontier.HomePlan;
 import frontier.HomeRequest.Action;
 import frontier.HomeRequest.View;
 import frontier.WarehousePlan;
@@ -28,6 +29,10 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private final LandBookScreen parent;
     private HomeRequest draft,waiting;
     private View site=View.SITE;
+    private final BlockPos marker;
+    private BlockPos bed;
+    private boolean pinned;
+    private int length=HomePlan.MIN_ROAD;
     private CompoundTag seen,page=new CompoundTag();
     private Action confirm;
     private int x,y,age;
@@ -39,7 +44,8 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     HomeScreen(LandBookScreen parent,BlockPos a,BlockPos b,int facing) {
         super(tr("title"));
         this.parent=parent;
-        draft=new HomeRequest(getMenu().containerId,View.SITE,a,b,facing,0,0,Action.REVIEW,0);
+        marker=bed=b==null?a:b;
+        draft=new HomeRequest(getMenu().containerId,View.SITE,a,marker,facing,0,0,Action.REVIEW,0);
     }
     @Override public FactoriaCoreMenu getMenu(){return parent.getMenu();}
     @Override public boolean isPauseScreen(){return false;}
@@ -81,7 +87,11 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     }
 
     private void select(View view,int facing,int wood,int index) {
-        draft=new HomeRequest(draft.menu(),view,draft.a(),draft.b(),facing,wood,index,Action.REVIEW,0);
+        BlockPos second=marker;
+        if (view==View.STAFF) second=bed;
+        else if (view.road() && !pinned)
+            second=WarehousePlan.at(draft.a(),FACES.get(facing),2,0,-length);
+        draft=new HomeRequest(draft.menu(),view,draft.a(),second,facing,wood,index,Action.REVIEW,0);
         send(draft);
     }
     private Button button(int left,int top,int width,Component text,Runnable run) {
@@ -90,6 +100,13 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private void action(Action action,int left,int width) {
         button(left,204,width,tr(action==Action.OPEN?"open_job":action.name().toLowerCase(Locale.ROOT)),()->{confirm=action;buttons();});
     }
+    private void road(int distance,boolean useMarker) {
+        pinned=useMarker;
+        length=distance;
+        site=View.project(site.panes(),pinned || length!=HomePlan.MIN_ROAD);
+        select(site,draft.facing(),draft.wood(),0);
+    }
+
     private void buttons() {
         clearWidgets();
         if (waiting!=null) return;
@@ -105,17 +122,35 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         button(90,26,98,tr("staff"),()->select(View.STAFF,draft.facing(),draft.wood(),0));
         button(191,26,113,Component.translatable("frontier.land.refresh"),()->send(draft));
         if (draft.view()!=View.STAFF && !page.hasUUID("Booking")) {
-            button(156,144,148,tr(site==View.PANES?"panes":"blocks"),()->{
-                site=site==View.PANES?View.SITE:View.PANES;
+            int n=page.contains("Road")?page.getInt("Road"):length;
+            button(8,124,19,tr("shorter"),()->road(n-1,false)).active=n>HomePlan.MIN_ROAD;
+            button(29,124,101,tr(pinned?"road_auto":"road_mark"),()->road(n,!pinned))
+                    .setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("road_hint")));
+            button(132,124,19,tr("longer"),()->road(n+1,false)).active=n<HomePlan.MAX_ROAD;
+            button(156,144,148,tr(site.panes()?"panes":"blocks"),()->{
+                site=View.project(!site.panes(),site.road());
                 select(site,draft.facing(),draft.wood(),0);
-            }).setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr(site==View.PANES?"panes_help":"blocks_help")));
+            }).setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr(site.panes()?"panes_help":"blocks_help")));
             button(8,144,72,tr("turn",List.of("↑","→","↓","←").get(draft.facing())),
                     ()->select(site,(draft.facing()+1)%4,draft.wood(),0));
             button(82,144,69,tr(draft.wood()==0?"oak":"birch"),
                     ()->select(site,draft.facing(),1-draft.wood(),0));
         }
         button(8,204,62,Component.translatable("frontier.land.back"),this::onClose);
+        var free=page.getLongArray("FreeBeds");
+        if (free.length>0 && draft.view()==View.STAFF) {
+            int index=-1;
+            for (int i=0;i<free.length;i++) if (free[i]==bed.asLong()) index=i;
+            int next=(index+1)%free.length;
+            button(157,111,146,tr("free_bed",next+1,free.length),()->{
+                bed=BlockPos.of(free[next]);
+                select(View.STAFF,draft.facing(),draft.wood(),0);
+            }).setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("new_bed")));
+        }
         if (!page.getBoolean("Success")) return;
+        if (page.hasUUID("Occupant") && free.length>0)
+            button(147,204,157,tr("next_worker"),()->parent.pickWorkplace(BlockPos.of(free[0])))
+                    .setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("new_bed")));
         if (page.getInt("Choices")>1)
             button(73,204,70,tr("next",page.getInt("Selected")+1,page.getInt("Choices")),
                     ()->select(draft.view(),draft.facing(),draft.wood(),page.getInt("Selected")+1));
@@ -137,16 +172,21 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private void drawing(GuiGraphics g) {
         var origin=BlockPos.of(page.getLong("Corner"));
         var front=FACES.get(page.getInt("Facing"));
+        int road=page.getInt("Road");
+        int span=road+6;
+        int tile=Math.min(9,(front.getAxis()==Direction.Axis.Z?62:136)/span);
         var middle=WarehousePlan.at(origin,front,2,0,0);
+        int dx=front.getStepX()*(road-3),dz=front.getStepZ()*(road-3);
         var conflicts=new HashSet<Long>();
         for (long cell:page.getLongArray("Conflicts")) conflicts.add(BlockPos.of(cell).atY(0).asLong());
-        for (int d=-4;d<=4;d++) for (int i=0;i<5;i++) {
-            if (d<0 && (i==0 || i==4) || d==-4 && i!=2) continue;
+        for (int d=-road-1;d<=4;d++) for (int i=0;i<5;i++) {
+            if (d<0 && (i==0 || i==4) || d==-road-1 && i!=2) continue;
             var p=WarehousePlan.at(origin,front,i,0,d);
-            int left=x+72+9*(p.getX()-middle.getX()),top=y+95+9*(p.getZ()-middle.getZ());
-            int color=d<0?0xffba8644:i==2 && d==0?GREEN:i==1 && (d==2 || d==3)?0xff557999:
+            int left=x+79+tile*(p.getX()-middle.getX())-tile*(dx+1)/2;
+            int top=y+89+tile*(p.getZ()-middle.getZ())-tile*(dz+1)/2;
+            int color=d==-road-1?GREEN:d==-road?0xff87542e:d<0?0xffba8644:i==2 && d==0?GREEN:i==1 && (d==2 || d==3)?0xff557999:
                     i==0 || i==4 || d==0 || d==4?0xff66452d:0xffe6c286;
-            g.fill(left,top,left+8,top+8,conflicts.contains(p.atY(0).asLong())?RED:color);
+            g.fill(left,top,left+tile-1,top+tile-1,conflicts.contains(p.atY(0).asLong())?RED:color);
         }
     }
 
@@ -165,7 +205,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         line(g,Component.literal("A  "+point.toShortString()),9,47,145,INK,mx,my);
         if (staff) {
             line(g,Component.literal("Б  "+draft.b().toShortString()),157,47,145,INK,mx,my);
-            g.drawWordWrap(font,tr("instructions"),x+10,y+65,291,INK);
+            g.drawWordWrap(font,tr("instructions"),x+10,y+60,291,INK);
             g.drawWordWrap(font,Component.literal(page.getString("Funds")),x+10,y+135,291,GREEN);
         } else if (page.contains("Corner")) {
             drawing(g);
@@ -184,16 +224,25 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                 top+=11;
             }
             line(g,tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString()),157,129,145,INK,mx,my);
-            if (page.hasUUID("Booking")) line(g,page.contains("Work")?tr("chest",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools"),
-                    157,142,145,INK,mx,my);
-            if (page.hasUUID("Booking")) line(g,tr("road"),8,146,143,INK,mx,my);
-        } else g.drawWordWrap(font,tr("place"),x+10,y+75,290,INK);
+            int road=page.getInt("Road");
+            if (page.hasUUID("Booking")) {
+                var place=page.contains("JobSite")?tr("workplace",BlockPos.of(page.getLong("JobSite")).toShortString()):
+                        page.contains("Work")?tr("chest",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools");
+                line(g,place,157,144,145,INK,mx,my);
+                line(g,tr("end",BlockPos.of(page.getLong("End")).toShortString()),8,128,143,INK,mx,my);
+                line(g,tr("road_size",road),8,145,143,INK,mx,my);
+            } else if (mx>=x+8 && mx<x+151 && my>=y+58 && my<y+123) {
+                hover=tr("road_size",road).copy().append("\n").append(tr("end",BlockPos.of(page.getLong("End")).toShortString()));
+            }
+        } else g.drawWordWrap(font,pinned?tr("road_hint"):tr("place"),x+10,y+65,290,INK);
         g.fill(x+7,y+164,x+305,y+200,0xffdac79e);
         boolean error=page.contains("Error");
         var status=confirm==null?Component.literal(page.getString(error?"Error":"Status")):
                 tr("confirm_"+confirm.name().toLowerCase(Locale.ROOT));
-        if (confirm==null && !error && page.getBoolean("Panes") && "BOOK".equals(page.getString("Next")))
-            status=tr("pane_site",tr("cut"));
+        if (confirm==null && !error && "BOOK".equals(page.getString("Next"))) {
+            var title=tr("site_total",page.getInt("Total"),page.getInt("Road"));
+            status=page.getBoolean("Panes")?title.copy().append(" ").append(tr("cut")):title;
+        }
         var lines=font.split(status,288);
         for (int i=0;i<Math.min(lines.size(),3);i++)
             g.drawString(font,lines.get(i),x+12,y+168+i*10,error?RED:INK,false);
