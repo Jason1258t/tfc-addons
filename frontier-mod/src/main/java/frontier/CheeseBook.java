@@ -23,11 +23,11 @@ final class CheeseBook {
     private CheeseBook() {}
 
     record Offer(long nonce,long expires,CheeseJob.Plan plan,WeakReference<Entity> worker,
-                 WeakReference<BlockEntity> source,WeakReference<BlockEntity> barrel,ItemStack stock) {
+                 WeakReference<BlockEntity> source,WeakReference<BlockEntity> barrel,ItemStack stock,ItemStack cloth) {
         boolean matches(long now,Request q,CheeseJob.Plan current,CheeseJob.Access a) {
             return nonce!=0 && q.revision()==nonce && now<expires && plan.equals(current)
                     && worker.get()==a.npc() && source.get()==a.source() && barrel.get()==a.barrel()
-                    && ItemStack.matches(stock,a.source().getItem(0));
+                    && ItemStack.matches(stock,a.source().getItem(0)) && ItemStack.matches(cloth,a.source().getItem(1));
         }
     }
 
@@ -60,7 +60,9 @@ final class CheeseBook {
             int count=CheeseBarrel.required(l,pos);
             String issue=DairyJob.occupied(l,pos) || CheeseJob.occupied(l,pos)?"Завершите прежнее поручение у бочки":
                     count==0?"Поставьте открытую дубовую бочку вертикально. Оставьте только 2 000 или 4 000 мБ молока":
-                    !CheeseBarrel.ready(l,pos,chest.getItem(0))?"Нужен сычуг × "+count+" в первой ячейке. Проверьте рецепт":"";
+                    !CheeseBarrel.ready(l,pos,chest.getItem(0))?"Нужен сычуг × "+count+" в первой ячейке. Проверьте рецепт":
+                    !CheeseJob.cloth(chest.getItem(1),2*count)?"Нужна сырная ткань × "+2*count+" во второй ячейке":
+                    !chest.getItem(2).isEmpty()?"Освободите третью ячейку для сгустков":"";
             row.putString("Reason",issue);
             row.putInt("Count",count);
             rows.add(row);
@@ -104,10 +106,12 @@ final class CheeseBook {
             long nonce;
             do nonce=UUID.randomUUID().getLeastSignificantBits(); while (nonce==0);
             menu.cheeseOffer=new Offer(nonce,now+1200,p,new WeakReference<>(a.npc()),new WeakReference<>(a.source()),
-                    new WeakReference<>(a.barrel()),a.source().getItem(0).copy());
+                    new WeakReference<>(a.barrel()),a.source().getItem(0).copy(),a.source().getItem(1).copy());
             out.putLong("Signature",nonce);
             out.putString("Estimate","Взять сычуг × "+p.count()+" из первой ячейки рабочего сундука. "
-                    +"Запечатать "+(2000*p.count())+" мБ молока. Выдержать в бочке свыше 4 000 тиков TFC.");
+                    +"Запечатать "+(2000*p.count())+" мБ молока на 4 000 тиков TFC. "
+                    +"Затем взять сырную ткань × "+2*p.count()+" из второй ячейки и выдержать ещё 1 000 тиков. "
+                    +"В третью ячейку поступят сгустки × "+2*p.count()+". В бочке останется "+2000*p.count()+" мБ сыворотки.");
         }
     }
 }

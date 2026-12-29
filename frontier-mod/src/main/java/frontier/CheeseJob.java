@@ -25,7 +25,7 @@ import static frontier.Territory.require;
 
 /** One signed batch per cheesemaker. The barrel, not the employment clock, processes the milk. */
 final class CheeseJob extends SettlementData {
-    enum Phase { PICKUP, SEAL, WAIT, DONE, HELD }
+    enum Phase { PICKUP, SEAL, WAIT, FINISH, CLOTH, CURDS, DELIVER, DONE, HELD }
     record Plan(UUID town, UUID owner, BlockPos core, UUID worker, UUID vacancy, BlockPos work,
                 BlockPos receiver, int count) {
         Plan {
@@ -75,7 +75,7 @@ final class CheeseJob extends SettlementData {
         require(town.id().equals(p.town) && town.owner().equals(p.owner) && town.core()==p.core.asLong()
                 && SettlementService.hiringOpen(c.core()) && staff!=null && staff.missingSince()==-1
                 && town.municipal(p.worker,p.vacancy) && job!=null && "cheesemaker".equals(job.role())
-                && job.work()==p.work.asLong() && job.workBlock().equals("minecraft:chest")
+                && SettlementService.available(l,job) && job.work()==p.work.asLong() && job.workBlock().equals("minecraft:chest")
                 && !payroll.quarantined() && !payroll.held(town.core()) && pay!=null && pay.core()==town.core()
                 && pay.status()==SettlementPayroll.Status.OPEN && pay.reason()==SettlementPayroll.Reason.NONE,
                 "Проверьте наём, жильё и оплату сыровара");
@@ -90,6 +90,12 @@ final class CheeseJob extends SettlementData {
         require(DairyAccess.receiver(c,p.receiver) && !DairyJob.occupied(l,p.receiver)
                 && DairyAccess.permissions(l,c.actor(),npc,null,p.work,p.receiver),"Бочка занята или закрыта для сыровара");
         return new Access(npc,chest,l.getBlockEntity(p.receiver));
+    }
+
+    static boolean cloth(ItemStack stack,int needed) {
+        return !stack.isEmpty() && stack.getCount()>=needed && stack.getCount()<=stack.getMaxStackSize()
+                && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals("firmalife:cheesecloth")
+                && stack.getComponentsPatch().isEmpty();
     }
 
     static Plan quote(Context c,UUID worker,BlockPos receiver) {
@@ -107,6 +113,8 @@ final class CheeseJob extends SettlementData {
         var a=access(c,p);
         require(CheeseBarrel.ready(l,receiver,a.source.getItem(0)),
                 "В первую ячейку сыровара положите сычуг × "+p.count+". Проверьте рецепт и бочку");
+        require(cloth(a.source.getItem(1),2*p.count),"Для второй выдержки положите сырную ткань × "+2*p.count+" во вторую ячейку");
+        require(a.source.getItem(2).isEmpty(),"Освободите третью ячейку под сгустки");
         return p;
     }
 
@@ -117,6 +125,7 @@ final class CheeseJob extends SettlementData {
         book.workers.values().removeIf(b->b.phase==Phase.DONE && c.roster().townOf(b.plan.worker)==null);
         require(book.workers.size()<LIMIT || book.workers.containsKey(p.worker),"Журнал сыроварни заполнен");
         var b=book.new Batch(UUID.randomUUID(),p,Phase.HELD);
+        b.withCloth=true;
         book.workers.put(p.worker,b);
         book.setDirty();
         b.mark(a.source,Phase.PICKUP);
@@ -133,6 +142,7 @@ final class CheeseJob extends SettlementData {
         final UUID id;
         final Plan plan;
         private Phase phase;
+        private boolean withCloth;
         private ItemStack cargo=ItemStack.EMPTY;
         private Batch(UUID id,Plan plan,Phase phase) {
             require(!LandBook.NONE.equals(id),"Нужен номер партии");
@@ -144,7 +154,17 @@ final class CheeseJob extends SettlementData {
         String status(Context c) {
             var point=plan.receiver.toShortString();
             if (phase==Phase.HELD) return "Сверьте расход и содержимое бочки "+point+". Повтор остановлен";
+            if (phase==Phase.DONE && withCloth) return "Доставлено сгустков в третью ячейку × "+2*plan.count
+                    +". В бочке "+point+" осталось "+2000*plan.count+" мБ сыворотки";
             if (phase==Phase.DONE) return "Свёрнутое молоко в бочке "+point+" · "+2000*plan.count+" мБ";
+            if (phase==Phase.FINISH || phase==Phase.CURDS || phase==Phase.DELIVER) {
+                try {
+                    var chest=DairyAccess.station(c,plan.work);
+                    if (!chest.getItem(2).isEmpty()) return "Освободите третью ячейку для сгустков";
+                    if (phase==Phase.FINISH && !cloth(chest.getItem(1),2*plan.count))
+                        return "Верните сырную ткань × "+2*plan.count+" во вторую ячейку";
+                } catch (IllegalStateException|IllegalArgumentException denied) {return "Проверьте рабочий сундук сыровара";}
+            }
             if (resolve(c.level())==null) return "Проверьте доступ, расходники и метки партии у бочки "+point;
             if (phase==Phase.WAIT) return switch (CheeseBarrel.stage(c.level(),plan.receiver,id)) {
                 case WAITING -> "Свёртывание в бочке "+point+". Дождитесь окончания выдержки";
@@ -154,6 +174,14 @@ final class CheeseJob extends SettlementData {
             return switch (phase) {
                 case PICKUP -> "Сыровар возьмёт сычуг × "+plan.count+" в рабочее время";
                 case SEAL -> "Сыровар несёт сычуг к бочке "+point;
+                case FINISH -> "Свёртывание завершено. Сыровар идёт за тканью";
+                case CLOTH -> "Сыровар несёт ткань к бочке "+point;
+                case CURDS -> switch (CheeseCurd.stage(c.level(),plan.receiver,id)) {
+                    case WAITING -> "Вторая выдержка в бочке "+point;
+                    case DONE -> "Сгустки готовы. Сыровар заберёт их в рабочее время";
+                    default -> "Проверьте свежесть сгустков и состояние бочки "+point;
+                };
+                case DELIVER -> "Сыровар несёт сгустки к рабочему сундуку";
                 default -> "Проверьте сыроварню";
             };
         }
@@ -178,20 +206,33 @@ final class CheeseJob extends SettlementData {
             if (!chest.hasUUID(MARK) || !id.equals(chest.getUUID(MARK)) || !phase.name().equals(chest.getString(STEP))
                     || !barrel.hasUUID(MARK) || !id.equals(barrel.getUUID(MARK))) return null;
             if (phase==Phase.WAIT) return a;
+            if (phase==Phase.DELIVER) return a.source.getItem(2).isEmpty()
+                    && CheeseCurd.collected(l,plan.receiver,id) ? a : null;
+            if (phase==Phase.CURDS) return a.source.getItem(2).isEmpty() ? a : null;
+            if (phase==Phase.FINISH || phase==Phase.CLOTH)
+                return a.source.getItem(2).isEmpty() && CheeseCurd.required(l,plan.receiver,id)==2*plan.count
+                        && CheeseCurd.ready(l,plan.receiver,id,phase==Phase.FINISH?a.source.getItem(1):cargo) ? a : null;
+            if (phase==Phase.PICKUP && withCloth && (!cloth(a.source.getItem(1),2*plan.count)
+                    || !a.source.getItem(2).isEmpty())) return null;
             if (CheeseBarrel.required(l,plan.receiver)!=plan.count || !CheeseBarrel.ready(l,plan.receiver,
                     phase==Phase.PICKUP?a.source.getItem(0):cargo)) return null;
             return a;
         }
 
+        private BlockPos focus() {
+            return phase==Phase.PICKUP || phase==Phase.FINISH || phase==Phase.DELIVER ? plan.work : plan.receiver;
+        }
+
         BlockPos target(ServerLevel l) {
             if (resolve(l)==null) return null;
             if (phase==Phase.WAIT && CheeseBarrel.stage(l,plan.receiver,id)!=CheeseBarrel.Stage.DONE) return null;
-            return phase==Phase.PICKUP ? plan.work : plan.receiver;
+            if (phase==Phase.CURDS && CheeseCurd.stage(l,plan.receiver,id)!=CheeseBarrel.Stage.DONE) return null;
+            return focus();
         }
 
         boolean arrive(ServerLevel l,BlockPos pos) {
             var a=resolve(l);
-            if (a==null || !pos.equals(phase==Phase.PICKUP?plan.work:plan.receiver)) return false;
+            if (a==null || !pos.equals(focus())) return false;
             var point=Vec3.atCenterOf(pos);
             if (a.npc.distanceToSqr(point)>9) return false;
             var hit=l.clip(new ClipContext(a.npc.getEyePosition(),point,ClipContext.Block.COLLIDER,
@@ -199,6 +240,7 @@ final class CheeseJob extends SettlementData {
             if (hit.getType()!=HitResult.Type.MISS && !pos.equals(hit.getBlockPos())) return false;
             var previous=phase;
             if (previous==Phase.WAIT && CheeseBarrel.stage(l,pos,id)!=CheeseBarrel.Stage.DONE) return false;
+            if (previous==Phase.CURDS && CheeseCurd.stage(l,pos,id)!=CheeseBarrel.Stage.DONE) return false;
             phase=Phase.HELD;
             setDirty();
             switch (previous) {
@@ -217,6 +259,36 @@ final class CheeseJob extends SettlementData {
                     phase=Phase.WAIT;
                 }
                 case WAIT -> {
+                    var next=withCloth?Phase.FINISH:Phase.DONE;
+                    mark(a.source,next);
+                    phase=next;
+                }
+                case FINISH -> {
+                    var before=a.source.getItem(1).copy();
+                    int quantity=2*plan.count;
+                    cargo=a.source.removeItem(1,quantity);
+                    before.shrink(quantity);
+                    if (cargo.getCount()!=quantity || !ItemStack.matches(before,a.source.getItem(1))
+                            || !CheeseCurd.ready(l,plan.receiver,id,cargo)) return false;
+                    mark(a.source,Phase.CLOTH);
+                    phase=Phase.CLOTH;
+                }
+                case CLOTH -> {
+                    if (!CheeseCurd.start(l,pos,id,cargo) || !cargo.isEmpty()) return false;
+                    mark(a.source,Phase.CURDS);
+                    phase=Phase.CURDS;
+                }
+                case CURDS -> {
+                    cargo=CheeseCurd.collect(l,pos,id);
+                    if (cargo.getCount()!=2*plan.count || !CheeseCurd.collected(l,pos,id)) return false;
+                    mark(a.source,Phase.DELIVER);
+                    phase=Phase.DELIVER;
+                }
+                case DELIVER -> {
+                    if (!a.source.getItem(2).isEmpty()) return false;
+                    try { a.source.setItem(2,cargo); }
+                    finally { if (ItemStack.matches(cargo,a.source.getItem(2))) cargo=ItemStack.EMPTY; }
+                    if (!cargo.isEmpty()) return false;
                     mark(a.source,Phase.DONE);
                     phase=Phase.DONE;
                 }
@@ -240,6 +312,7 @@ final class CheeseJob extends SettlementData {
             tag.putLong("Work",p.work.asLong());
             tag.putLong("Barrel",p.receiver.asLong());
             tag.putInt("Count",p.count);
+            tag.putBoolean("WithCloth",b.withCloth);
             tag.putString("Phase",b.phase.name());
             if (!b.cargo.isEmpty()) tag.put("Cargo",b.cargo.save(lookup));
             rows.add(tag);
@@ -261,9 +334,16 @@ final class CheeseJob extends SettlementData {
                         BlockPos.of(number(row,"Barrel")),numberInt(row,"Count"));
                 var phase=Phase.valueOf(row.getString("Phase"));
                 var b=book.new Batch(row.getUUID("Order"),p,phase);
+                require(!row.contains("WithCloth") || row.contains("WithCloth",CompoundTag.TAG_BYTE),"Повреждено поручение");
+                b.withCloth=row.getBoolean("WithCloth");
+                if (!b.withCloth) require(phase!=Phase.FINISH && phase!=Phase.CLOTH && phase!=Phase.CURDS
+                        && phase!=Phase.DELIVER,"Расход ткани не согласован");
                 if (row.contains("Cargo")) b.cargo=ItemStack.parse(lookup,row.get("Cargo")).orElseThrow();
                 if (phase==Phase.SEAL) require(b.cargo.getCount()==p.count && b.cargo.getComponentsPatch().isEmpty()
                         && BuiltInRegistries.ITEM.getKey(b.cargo.getItem()).toString().equals("firmalife:rennet"),"Сычуг");
+                else if (phase==Phase.CLOTH) require(b.cargo.getCount()==2*p.count && cloth(b.cargo,2*p.count),"Ткань");
+                else if (phase==Phase.DELIVER) require(b.cargo.getCount()==2*p.count && BuiltInRegistries.ITEM.getKey(
+                        b.cargo.getItem()).toString().equals("firmalife:food/milk_curd"),"Сгустки");
                 else require(phase==Phase.HELD || b.cargo.isEmpty(),"Лишний груз");
                 require(ids.add(b.id) && book.workers.putIfAbsent(p.worker,b)==null
                         && (phase==Phase.DONE || barrels.add(p.receiver)),"Повтор заказа");
