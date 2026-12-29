@@ -167,13 +167,13 @@ public final class HomeBuild {
         return plan.bill().values().stream().mapToInt(Integer::intValue).sum();
     }
 
-    private static String shortage(Map<String,Integer> missing) {
+    static String shortage(Map<String,Integer> missing) {
         var list=new java.util.StringJoiner(", ");
         missing.forEach((id,n)->list.add(id+" × "+n));
         return list.toString();
     }
 
-    private static ChestBlockEntity source(Context c,BlockPos pos) {
+    static ChestBlockEntity source(Context c,BlockPos pos) {
         require(StorageNetworks.permitted(c,pos) && !Long.valueOf(pos.asLong()).equals(c.town().treasury()),
                 "Нет доступа к рабочему сундуку");
         var chest=TerritoryGuard.warehouse(c.actor(),c.town(),pos);
@@ -222,7 +222,7 @@ public final class HomeBuild {
         var land=Territory.get(c.level());
         var prior=previous(land,c.town().id(),c.actor().getUUID(),c.core().getBlockPos(),chest);
         require(land.homeOrders().values().stream().noneMatch(r->!r.complete && (r.chest.equals(pos)
-                        || r.call.job().equals(call.job()))),"Рабочее место занято на другом доме");
+                        || r.call.job().equals(call.job()) || r.origin.job().equals(call.job()))),"Рабочее место занято на другом доме");
         var tool=hammer(chest);
         var missing=shortage(chest,drawing,0);
         require(warehouse || missing.isEmpty(),"Не хватает материалов в рабочем сундуке");
@@ -232,11 +232,17 @@ public final class HomeBuild {
                 SettlementService.day(c.level()),SettlementRoles.get().dailyWageSpur,missing,supply);
     }
 
-    static Bid quote(Context c,UUID id) {
+    static Bid quote(Context c,UUID id,SettlementRoster.Resident selected) {
         var land=Territory.get(c.level());
         require(land.homeOrder(id)==null,"Эта смета уже подписана");
         HomePlan.check(c.actor(),c.core().getBlockPos(),id,0);
         var drawing=land.home(id).steps();
+        if (selected!=null) {
+            require(land.visit(id)==null && c.town().municipal(selected.npc(),selected.vacancy()),"Обновите выбор строителя");
+            var call=new Call(id,selected.npc(),selected.vacancy(),c.level().getGameTime());
+            HomeAssignment.available(c,call);
+            return bid(c,call,drawing,true);
+        }
         try { return WarehouseVisit.select(c,id,call->bid(c,call,drawing,false)); }
         catch (IllegalStateException unavailable) {
             // Prefer a complete warehouse route. If none exists, show the smallest remaining deficit.
@@ -254,8 +260,8 @@ public final class HomeBuild {
         }
     }
 
-    static void send(Context c,UUID id,Bid expected) {
-        var bid=quote(c,id);
+    static void send(Context c,UUID id,Bid expected,SettlementRoster.Resident selected) {
+        var bid=quote(c,id,selected);
         require(bid.equals(expected),"Обновите смету дома · изменился исполнитель, инструмент или снабжение");
         require(bid.missing.isEmpty(),"Не хватает материалов в ячейках с третьей · "+shortage(bid.missing));
         require(SettlementService.checkEvidence(c.level(),c.town(),false),"Проверьте расчёт строителя и казну");
@@ -287,6 +293,7 @@ public final class HomeBuild {
         require(r!=null && r.town.equals(c.town().id()) && r.owner.equals(c.actor().getUUID()),"Нет своего заказа на дом");
         String work=r.waiting()?"Доставка "+r.shipped+"/"+r.supply.trips().size():"Стройка "+r.done+"/"+r.total;
         if (r.complete) return "Дом и дорога готовы · "+r.done+"/"+r.total;
+        if (r.paused) return work+" · на паузе по решению владельца";
         return work+" · "+(r.installing?"нужна сверка незавершённой установки":r.note.isEmpty()?"в работе":r.note);
     }
     // Walk the perimeter. The centre of the ridge and both halves of a bed or door must be within reach.
@@ -481,12 +488,14 @@ public final class HomeBuild {
         var land=Territory.get(l);
         var plan=land.home(r.id());
         require(plan!=null && r.town.equals(c.town().id()) && !r.installing,"Сверьте дом и рабочий сундук");
+        if (!r.waiting() && c.town().resident(r.worker())==null) {
+            HomeAssignment.automatic(c,r);
+            return;
+        }
         var mob=WarehouseVisit.employee(c,r.call);
         require(!land.inspecting(r.worker()) && !LandDevelopment.pending(l,r.worker()) && !CourierJob.pending(l,r.worker())
                 && !IrrigationBuild.pending(l,r.worker()),"Строитель занят другим поручением");
-        require(c.town().vacancy(r.call.job()).work()==r.chest.asLong(),"Изменился адрес рабочего сундука");
-        var chest=source(c,r.chest);
-        require(chest.getPersistentData().getCompound(STAMP).equals(r.save()),"Изменилась квитанция рабочего сундука");
+        var chest=HomeAssignment.stock(c,r);
         if (r.drawing==null) r.drawing=plan.steps();
         if (r.waiting()) {
             HomePlan.check(c.actor(),r.core,r.id(),0);
@@ -545,6 +554,6 @@ public final class HomeBuild {
         if (!(event.getLevel() instanceof ServerLevel l) || l.getGameTime()%5!=0) return;
         var land=Territory.get(l);
         if (land.quarantined()) return;
-        for (var r:land.homeOrders().values()) if (!r.complete && !r.installing && r.retry<=l.getGameTime()) advance(l,r);
+        for (var r:land.homeOrders().values()) if (!r.complete && !r.paused && !r.installing && r.retry<=l.getGameTime()) advance(l,r);
     }
 }
