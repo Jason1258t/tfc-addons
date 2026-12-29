@@ -5,6 +5,11 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import static frontier.Territory.require;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.PathNavigationRegion;
@@ -25,6 +30,96 @@ public final class HomeResidence {
     public static @Nullable UUID occupant(SettlementRoster.Town town,BlockPos head) {
         for (var person:town.residences()) if (person.bed()==head.asLong()) return person.npc();
         return null;
+    }
+
+    /** Also guard the older settlement commands. A second town must not claim the bed during construction. */
+    static @Nullable UUID booking(ServerLevel level,BlockPos head) {
+        var land=Territory.get(level);
+        var parcel=land.at(head);
+        return parcel!=null && land.home(parcel.id())!=null ? parcel.id() : null;
+    }
+
+    static void validateBed(SettlementService.Context c,BlockPos head) {
+        var id=booking(c.level(),head);
+        if (id!=null) require(room(c,id).head().equals(head),"В этом доме только одна штатная койка");
+    }
+
+    private static HomePlan room(SettlementService.Context c,UUID id) {
+        var level=c.level();
+        var land=Territory.get(level);
+        var parcel=land.parcel(id);
+        var plan=land.home(id);
+        var order=land.homeOrder(id);
+        require(plan!=null && parcel.kind()==Territory.Kind.BUILDING && parcel.town().equals(c.town().id())
+                && parcel.owner().equals(c.actor().getUUID()),"Выберите свой дом в этом поселении");
+        require(parcel.state()==Territory.State.ACTIVE && order!=null && order.complete(),"Дождитесь сдачи дома");
+        var points=new BlockPos[]{plan.head(),plan.room(),plan.door(),plan.entry(),plan.approach()};
+        for (var point:points) require(level.hasChunkAt(point) && level.mayInteract(c.actor(),point)
+                && level.getWorldBorder().isWithinBounds(point),"Проверьте доступ к дому · "+point.toShortString());
+        require(CourierAccess.permitted(level,c.actor(),points),"Нет разрешения на заселение");
+        require(open(level,plan),"Откройте дверь и освободите вход · "+plan.door().toShortString());
+        require(plan.complete(level),"Проверьте пол, стены, кровлю, койку и дорогу · "+plan.corner().toShortString());
+        var head=SettlementService.bedHead(level,plan.head());
+        require(head.equals(plan.head()) && plan.room().equals(ResidentRoutines.adjacent(level,head)),
+                "Освободите место у изголовья · "+head.toShortString());
+        require(!level.getBlockState(head).getValue(BedBlock.OCCUPIED),"На койке сейчас спят");
+        return plan;
+    }
+
+    private static boolean open(ServerLevel level,HomePlan plan) {
+        var door=level.getBlockState(plan.door());
+        return door.getBlock() instanceof DoorBlock && door.getValue(DoorBlock.OPEN)
+                && level.isEmptyBlock(plan.entry()) && level.isEmptyBlock(plan.entry().above());
+    }
+
+    /** Access for the nightly walk. No full structural survey on every routine update. */
+    static boolean accessible(ServerLevel level,BlockPos head,BlockPos stand) {
+        var id=booking(level,head);
+        if (id==null) return true;
+        var land=Territory.get(level);
+        var plan=land.home(id);
+        return land.parcel(id).state()==Territory.State.ACTIVE && plan.head().equals(head)
+                && plan.room().equals(stand) && level.hasChunkAt(plan.door()) && level.hasChunkAt(plan.entry())
+                && open(level,plan) && !level.getBlockState(head).getValue(BedBlock.OCCUPIED);
+    }
+
+    /** The caller supplies identities, never a trusted location or a client-side availability flag. */
+    public static void move(ServerPlayer actor,BlockPos core,UUID booking,UUID npc) {
+        var c=WarehousePlan.access(actor,core);
+        var plan=room(c,booking);
+        var town=c.town();
+        var level=c.level();
+        var r=town.resident(npc);
+        require(r!=null && r.phase()==SettlementRoster.Phase.HIRED,"Нужен нанятый работник этого поселения");
+        var v=town.vacancy(r.vacancy());
+        long bed=plan.head().asLong();
+        if (v.bed()==bed) return;
+        require(!town.homes().contains(bed) || town.freeHome(bed),"Койка уже занята");
+        var account=SettlementPayroll.get(level).account(npc);
+        require(account!=null && account.core()==town.core() && account.status()==SettlementPayroll.Status.OPEN
+                && account.reason()==SettlementPayroll.Reason.NONE,"Проверьте договор работника");
+        var data=ResidentRoutineData.get(level);
+        require(!data.quarantined(),"Проверьте журнал распорядка");
+        var id=SettlementService.identity(level,town,npc);
+        var found=EasyNpcBridge.find(npc,level);
+        require(found.ok() && found.handle()!=null && EasyNpcBridge.owned(id,level,found.handle()),
+                "Дождитесь работника в поселении");
+        var work=BlockPos.of(v.work());
+        require(level.hasChunkAt(work) && BuiltInRegistries.BLOCK.getKey(level.getBlockState(work).getBlock())
+                .toString().equals(v.workBlock()),"Восстановите рабочее место · "+work.toShortString());
+        var stand=ResidentRoutines.adjacent(level,work);
+        require(stand!=null && EasyNpcBridge.entity(found.handle()) instanceof Mob mob
+                && commute(level,mob,plan.room(),stand),"Нет пути от койки до работы и обратно · "+work.toShortString());
+        require(level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(plan.room()).inflate(0.2)).isEmpty(),
+                "Освободите место у изголовья · "+plan.room().toShortString());
+        SettlementService.moveToRoom(c,v.id(),plan.head());
+        // A move during rest gets a fresh route budget. Preserve any ongoing duty, delivery or lunch.
+        var old=data.observation(npc);
+        if (old!=null && old.phase().activity()==ResidentRoutinePolicy.Activity.REST) {
+            if (old.target()!=null) EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
+            data.forget(npc);
+        }
     }
 
     /** Probe both directions with the real mob's abilities, without taking over its active navigation. */
