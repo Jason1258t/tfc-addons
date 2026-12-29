@@ -289,6 +289,39 @@ function kitchenSales(){
 }
 kitchenSales()
 
+function kitchenPlan(){
+  const heading=all('#logistics h3').find(h=>h.textContent==='Как повар пополняет запас')
+  heading.insertAdjacentHTML('afterend',`
+    <section class="widget" id="pantry">
+      <small>План закупок · расчёт на текущий период</small>
+      <label>Цель в варках <input type="range" min="1" max="16" value="3"><output></output></label>
+      <label>Морковь <input type="range" min="0" max="32" value="6"><output></output></label>
+      <label>Капуста <input type="range" min="0" max="16" value="0"><output></output></label>
+      <label>Свободный лимит <input type="range" min="0" max="144" value="6"><output></output> spur</label>
+      <label>Касса сверх возвратов <input type="range" min="0" max="144" value="18"><output></output> spur</label>
+      <div class="summary" aria-live="polite"></div>
+      <p>Оба овоща доступны по 3 spur, места и времени на рейсы хватает. 144 spur достаточно для 16 варок с нуля. В книге можно выделить до 999 spur на повторные закупки за период.</p>
+    </section>`)
+  const inputs=all('#pantry input'), labels=all('#pantry output')
+  function update(){
+    inputs.forEach((v,i)=>labels[i].value=v.value)
+    const [target,carrots,cabbages,limit,cash]=inputs.map(v=>+v.value)
+    const budget=Math.min(limit,cash)
+    const need=(n,count)=>Math.max(0,n-count)
+    const cost=n=>3*(need(2*n,carrots)+need(n,cabbages))
+    let possible=target
+    while(cost(possible)>budget) possible--
+    const amounts=[['Варок из цели',possible],['Купить морковь',need(2*possible,carrots)],['Купить капусту',need(possible,cabbages)],['Расход, spur',cost(possible)]]
+    const note=possible<target?'До всей цели не хватает '+(cost(target)-budget)+' spur. Для следующей варки нужно ещё '+(cost(possible+1)-budget)+' spur. Ограничение — '+(cash===limit?'касса и лимит':cash<limit?'касса':'лимит')+'.':
+      cost(possible)===0?'Запас уже собран. Покупки не нужны.':'Вся цель достижима. После закупки останется '+(budget-cost(possible))+' spur доступных средств.'
+    get('#pantry .summary').innerHTML='<div class="amounts">'+amounts.map(([label,value])=>
+      '<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('')+'</div><p>'+note+'</p>'
+  }
+  inputs.forEach(v=>v.oninput=update)
+  update()
+}
+kitchenPlan()
+
 function hydrationExample(){
   const heading=all('#food h2').find(h=>h.textContent==='Влажность и подготовка поля')
   const soils=['Земля','Глина','Песок','Гравий']
