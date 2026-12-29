@@ -2,7 +2,9 @@ package frontier;
 
 import frontier.WaterPlan.Layer;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.StringJoiner;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -101,12 +103,12 @@ final class FieldGround {
         return s.getFluidState().isEmpty() && !s.hasBlockEntity() && s.isCollisionShapeFullBlock(l,p);
     }
 
-    record Planting(int carrots,int cabbages,int barley,boolean irrigated) {
+    record Planting(Map<FieldCrop,Integer> counts,boolean irrigated) {
+        Planting {counts=Map.copyOf(counts);}
         String label() {
             var names=new StringJoiner(" · ");
-            if (carrots>0) names.add(FieldCrop.CARROT.label+" × "+carrots);
-            if (cabbages>0) names.add(FieldCrop.CABBAGE.label+" × "+cabbages);
-            if (barley>0) names.add(FieldCrop.BARLEY.label+" × "+barley);
+            for (var crop:FieldCrop.values()) if (counts.containsKey(crop))
+                names.add(crop.label+" × "+counts.get(crop));
             return names.toString();
         }
     }
@@ -116,8 +118,8 @@ final class FieldGround {
             if (till!=0) return "Вспахать · "+Long.bitCount(till)+" из "+cells.size()+" · мотыга из рабочего сундука"
                     +(pending==0?"":" · после вспашки нужен полив · грядок "+pending+" · до "+(pending*FieldMoisture.DOSE)+" мБ");
             if (crop!=null) return "Посевы · "+crop.label()+
-                    (crop.irrigated()?". До уборки на всём участке только полив. Земляные работы приостановлены"
-                            :". Без вентиля. Земляные работы приостановлены до уборки на всём участке");
+                    (crop.irrigated()?". Пока растения на грядках, на всём участке только полив. Земляные работы приостановлены"
+                            :". Без вентиля. Земляные работы приостановлены, пока на участке есть растения");
             if (pending>0) return "Ожидается полив через вентиль · грядок "+pending+
                     " · до "+(pending*FieldMoisture.DOSE)+" мБ. Проверьте культуру перед подачей";
             int low=100,high=0,afterLow=100,afterHigh=0;
@@ -140,7 +142,7 @@ final class FieldGround {
         if (selected && outlet!=null && !(l.getBlockEntity(outlet) instanceof IrrigationValve))
             throw new IllegalArgumentException("Проверьте вентиль на водозаборе");
         var cells=new ArrayList<WaterPlan.Cell>();
-        int carrots=0,cabbages=0,barley=0;
+        var crops=new EnumMap<FieldCrop,Integer>(FieldCrop.class);
         int[] stock=new int[3];
         for (int i=2;i<chest.getContainerSize();i++) {
             var stack=chest.getItem(i);
@@ -160,7 +162,8 @@ final class FieldGround {
                 var above=l.getBlockState(p.above());
                 var sub=l.getBlockState(p.below());
                 boolean farm=type.isInstance(top.getBlock());
-                if (!l.isEmptyBlock(p.above(2)) || !solid(l,p.below()))
+                // Only an intact supported tomato can occupy the second block of a surveyed crop.
+                if (!solid(l,p.below()) || !l.isEmptyBlock(p.above(2)) && !(selected && FieldCrop.tomatoTop(l,p.above())))
                     throw new IllegalArgumentException("Занята грядка или нет опоры "+p.toShortString());
                 if (layout && !farm && tillable(l,p)) {
                     till|=1L<<cells.size();
@@ -171,11 +174,7 @@ final class FieldGround {
                         var planted=FieldCrop.planted(l,p);
                         if (planted==null || !above.canSurvive(l,p.above()))
                             throw new IllegalArgumentException("Проверьте пашню и посевы · "+p.toShortString());
-                        switch (planted) {
-                            case CARROT -> carrots++;
-                            case CABBAGE -> cabbages++;
-                            case BARLEY -> barley++;
-                        }
+                        crops.merge(planted,1,Integer::sum);
                     }
                 } else {
                     if (!(top.isAir() || dirt(top) || kind(top,"grass") || farm)
@@ -196,9 +195,9 @@ final class FieldGround {
         }
         if ((stock[Layer.SOIL.ordinal()]-=fill)<0) throw new IllegalStateException("Для выравнивания нужна земля TFC");
         // The farmer can change crops independently on each bed. Any standing crop protects all beds.
-        var crop=carrots+cabbages+barley==0?null:new Planting(carrots,cabbages,barley,outlet!=null);
+        var crop=crops.isEmpty()?null:new Planting(crops,outlet!=null);
         if (layout && till!=0 && crop!=null)
-            throw new IllegalArgumentException("На поле уже есть посевы. Для вспашки дождитесь уборки");
+            throw new IllegalArgumentException("Вспашка доступна только на поле без растений");
         if (layout || crop!=null || outlet!=null && l.getBlockEntity(outlet) instanceof IrrigationValve
                 && beds.stream().allMatch(p->kind(l.getBlockState(p),"farmland"))) {
             int pending=WaterPlan.doses(cells,low,high);

@@ -22,6 +22,8 @@ if advance.exists():
     screen += advance.read_text()
 screen += (root / "java/frontier/client/FarmTaxScreen.java").read_text()
 names = set(re.findall(r'(?:tr\(|act\(\d+,)"(\w+)"', screen))
+for crop in ("cabbage","carrot","barley","tomato","pumpkin"):
+    assert "field_"+crop in names, f"Forecast button missing for {crop}"
 names.update(["open", "confirm","layout_reverse","layout_farmer","layout_rotate","layout_check"])
 for stem, count in (("cell", 17), ("use", 9), ("tab", 4)):
     names.discard(stem)

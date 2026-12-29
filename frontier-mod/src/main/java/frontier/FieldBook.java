@@ -61,7 +61,7 @@ final class FieldBook {
             var bed=job.plan.beds.stream().filter(b->b.plot.soil().getX()==pos.getX()
                     && b.plot.soil().getZ()==pos.getZ()).findFirst().orElse(null);
             if (bed!=null) card.putString("Planting",planting(bed)
-                    +(job.plan.surplus?" · продажа излишков":"")
+                    +(job.plan.surplus?" · продажа излишков моркови и капусты":"")
                     +(FieldLayout.grain(site.layout())?(job.plan.preferGrain?" · сначала злаки":" · свободный выбор"):""));
         }
         var outlet=site.outlet();
@@ -91,7 +91,11 @@ final class FieldBook {
             case "UNAVAILABLE","UNLOADED" -> "проверьте загрузку фермы и присутствие владельца";
             case "UNREACHABLE" -> "нет прохода";
             case "NO_SPACE" -> "освободите место в сундуке";
-            case "NO_SEED" -> "нужны семена моркови, капусты или ячменя";
+            case "NO_SEED" -> "нужны семена моркови, капусты, ячменя, томата или тыквы";
+            case "NO_SUPPORT" -> "для томата положите обычную палку в рабочий сундук, начиная с ячейки 3";
+            case "NO_HEADROOM" -> "освободите второй блок над пашней для верхушки томата";
+            case "NO_FRUIT_SPACE" -> "оставьте рядом свободную почву для плода тыквы в границах поселения";
+            case "WAIT_FRUIT" -> "ждёт плод тыквы рядом с растением";
             case "CLIMATE" -> "культура не подходит для текущей погоды и влажности";
             case "HYDRATION" -> "проверьте влажность и подачу воды";
             case "SOIL","OCCUPIED" -> "проверьте пашню и место над ней";

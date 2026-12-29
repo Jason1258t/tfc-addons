@@ -4,7 +4,10 @@ import frontier.LandBook.Request;
 import frontier.SettlementService.Context;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.StringJoiner;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -22,7 +25,7 @@ final class FieldPlantingBook {
 
     private record Terms(Territory.Parcel field,LandReview.Site site,BlockPos selected,int choice,
                          List<LandReview.Site> sites,List<Territory.Parcel> parcels,FieldCapacity.Quote load,
-                         List<BlockState> soil,int carrots,int cabbages,int barley,FarmTax.Rates tax,UUID prior) {}
+                         List<BlockState> soil,Map<FieldCrop,Integer> seeds,int sticks,FarmTax.Rates tax,UUID prior) {}
     record Offer(long nonce,long expires,UUID order,Terms terms,WeakReference<Mob> farmer,
                  WeakReference<ChestBlockEntity> chest) {
         boolean matches(Request q,long now) {
@@ -31,11 +34,24 @@ final class FieldPlantingBook {
         }
     }
 
-    private static int seeds(Container chest,FieldCrop crop) {
-        int count=0;
+    private static Map<FieldCrop,Integer> seeds(Container chest) {
+        var stock=new EnumMap<FieldCrop,Integer>(FieldCrop.class);
         for (int i=1;i<chest.getContainerSize();i++) {
             var stack=chest.getItem(i);
-            if (crop.seed(stack) && stack.getCount()<=stack.getMaxStackSize()) count+=stack.getCount();
+            if (stack.isEmpty() || stack.getCount()>stack.getMaxStackSize()) continue;
+            for (var crop:FieldCrop.values()) if (crop.seed(stack)) {
+                stock.merge(crop,stack.getCount(),Integer::sum);
+                break;
+            }
+        }
+        return Map.copyOf(stock);
+    }
+
+    private static int supports(Container chest) {
+        int count=0;
+        for (int i=2;i<chest.getContainerSize();i++) {
+            var stack=chest.getItem(i);
+            if (FieldCrop.support(stack)) count+=stack.getCount();
         }
         return count;
     }
@@ -96,12 +112,11 @@ final class FieldPlantingBook {
         boolean hasGrain=groups.stream().anyMatch(s->FieldLayout.grain(s.layout()));
         require(!prefer || hasGrain,"Для приоритета злаков нужно свободное зерновое поле");
         FieldWork.fromBook(c.actor(),menu.corePos(),site.farmer(),beds,cycles,order,true,prefer,surplus);
-        int carrots=seeds(access.chest(),FieldCrop.CARROT);
-        int cabbages=seeds(access.chest(),FieldCrop.CABBAGE);
-        int barley=seeds(access.chest(),FieldCrop.BARLEY);
+        var seeds=seeds(access.chest());
+        int sticks=supports(access.chest());
         var tax=surplus?FarmTax.read(c.core().getPersistentData(),now/24000L):null;
         var terms=new Terms(field,site,q.first(),q.choice(),List.copyOf(groups),List.copyOf(parcels),load,
-                beds.stream().map(level::getBlockState).toList(),carrots,cabbages,barley,tax,previous==null?null:previous.order());
+                beds.stream().map(level::getBlockState).toList(),seeds,sticks,tax,previous==null?null:previous.order());
         if (assign) {
             require(terms.equals(offer.terms) && offer.farmer.get()==access.npc() && offer.chest.get()==access.chest(),CHANGED);
             var plan=FieldWork.fromBook(c.actor(),menu.corePos(),site.farmer(),beds,cycles,order,false,prefer,surplus);
@@ -123,11 +138,16 @@ final class FieldPlantingBook {
         var locations=groups.stream().map(s->s.beds().getFirst().toShortString()+" ("+s.beds().size()+")")
                 .collect(java.util.stream.Collectors.joining(" / "));
         String policy=prefer?"На зерновом поле сначала ячмень. Если нет семян или не подходит климат, допустимы овощи. ":"Свободный выбор культур. ";
-        String trade=surplus?"Фермер оставляет по 2 свежих овоща каждого вида. Из нового сбора продаёт до "
-                +FreeFarmCounter.TERMS.limit()+" шт. по "+FreeFarmCounter.TERMS.unitSpur()+" spur. Семена и ячмень остаются. Налог сейчас "
+        String trade=surplus?"В продажу идут только излишки моркови и капусты. Фермер оставляет по 2 свежих овоща каждого вида и продаёт до "
+                +FreeFarmCounter.TERMS.limit()+" шт. по "+FreeFarmCounter.TERMS.unitSpur()+" spur. Налог сейчас "
                 +tax.current()/100.0+" %"+(tax.next()<0?"":", со следующего периода "+tax.next()/100.0+" %")+". ":"Урожай останется в хозяйстве. ";
+        var stock=new StringJoiner(" · ");
+        for (var crop:FieldCrop.values()) stock.add(crop.label+" "+seeds.getOrDefault(crop,0));
         out.putString("Estimate",trade+policy+"Пустых полей "+groups.size()+" · "+locations+". "+load.summary()+". Грядок "+beds.size()+" · сборов с каждой "+cycles+" · всего "+(beds.size()*cycles)
-                +". Семена в сундуке · морковь "+carrots+" · капуста "+cabbages+" · ячмень "+barley+
-                ". Фермер выбирает культуру по климату и запасам. Если семян не хватит, подождёт.");
+                +". Семена в сундуке · "+stock+". Обычные палки с ячейки 3 · "+sticks
+                +". Фермер выбирает культуру по климату и запасам. Если семян не хватит, подождёт."
+                +"\nНа каждый томат нужна одна палка при посадке и свободный блок над растением. Спелые томаты собирают по ПКМ, сохраняя куст."
+                +" Для плода тыквы нужна свободная почва сбоку, вне грядок и в границах поселения."
+                +" После последнего сбора томат и тыква остаются на грядках.");
     }
 }
