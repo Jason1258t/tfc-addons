@@ -37,6 +37,29 @@ final class HomeAssignment {
         return null;
     }
 
+    /** The supplier keeps the signed manifest until every physical delivery has been acknowledged.
+     * Only the original job's paid successor can stand in for its absent worker during that interval. */
+    static @Nullable Call receiving(Context c,CourierOrder.Supply manifest,CourierAccess.Binding b) {
+        var l=c.level();
+        var r=Territory.get(l).homeOrder(manifest.build());
+        require(r!=null && !r.complete && !r.paused && !r.installing && r.waiting()
+                && r.worker().equals(manifest.builder()) && r.call.job().equals(manifest.vacancy())
+                && r.chest.equals(b.receiver()),"Нет открытой поставки дома");
+        var trip=r.supply.trips().get(r.shipped);
+        require(trip.keeper().equals(b.worker()) && trip.job().equals(b.job()) && trip.from().equals(b.source())
+                && trip.manifest(r.id(),r.worker(),r.call.job()).equals(manifest),"Изменился рейс стройки");
+        stock(c,r);
+        if (c.town().resident(r.worker())!=null) return r.call;
+        var book=SettlementPayroll.get(l);
+        require(book.closed(c.town().core(),r.worker()),"Сверьте договор прежнего строителя");
+        if (CourierJob.book(l).returningHome(b,manifest,r.supply.order(r.id(),r.shipped))) return null;
+        var candidate=replacement(c.town(),book,r,SettlementService.day(l));
+        require(candidate!=null,"Наймите и оплатите преемника на той же вакансии");
+        var next=new Call(r.id(),candidate.npc(),candidate.vacancy(),l.getGameTime());
+        available(c,next);
+        return next;
+    }
+
     private static Order revise(Order r,Call next,boolean paused) {
         require(!r.complete && !r.installing && !r.waiting() && r.revision<Long.MAX_VALUE,
                 "Сначала сверьте доставку и последнюю установку");

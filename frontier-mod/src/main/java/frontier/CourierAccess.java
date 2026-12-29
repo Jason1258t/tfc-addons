@@ -165,7 +165,10 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
                 || MunicipalLunch.pending(level,b.worker)) return null;
         var c=SettlementService.context(actor,b.core,true);
         if (c.town()!=town || !StorageNetworks.permitted(c,b.receiver)) return null;
-        WarehouseVisit.employee(c,new WarehouseVisit.Call(supply.build(),supply.builder(),supply.vacancy(),level.getGameTime()));
+        var call=supply.material()!=null && !supply.build().equals(LandBook.NONE)
+                ?HomeAssignment.receiving(c,supply,b)
+                :new WarehouseVisit.Call(supply.build(),supply.builder(),supply.vacancy(),level.getGameTime());
+        if (call!=null) WarehouseVisit.employee(c,call);
         var source=WarehouseSupply.connected(actor,town.id(),b.source);
         var receiver=TerritoryGuard.warehouse(actor,town,b.receiver);
         if (source==receiver || receiver.isRemoved() || PrivateEmployment.marked(receiver)

@@ -122,7 +122,10 @@ public final class HomeBuild {
         static Order load(CompoundTag t) {
             var call=new Call(t.getUUID("Order"),t.getUUID("Worker"),t.getUUID("Job"),SettlementData.number(t,"Start"));
             long revision=t.contains("Revision")?SettlementData.number(t,"Revision"):0;
-            var origin=revision>0?Call.load(t.getCompound("Origin")):call;
+            var signature=t.getCompound("Origin");
+            require(revision==0 || signature.hasUUID("Booking") && signature.hasUUID("Worker")
+                    && signature.hasUUID("Job"),"Повреждена исходная подпись строителя");
+            var origin=revision>0?Call.load(signature):call;
             var r=new Order(t.getUUID("Town"),t.getUUID("Owner"),BlockPos.of(SettlementData.number(t,"Core")),
                     BlockPos.of(SettlementData.number(t,"Chest")),call,HomeSupply.read(t.getCompound("Supply")),t.getInt("Total"),origin,revision,t.getBoolean("Paused"));
             r.shipped=t.getInt("Shipped");
@@ -492,9 +495,6 @@ public final class HomeBuild {
             HomeAssignment.automatic(c,r);
             return;
         }
-        var mob=WarehouseVisit.employee(c,r.call);
-        require(!land.inspecting(r.worker()) && !LandDevelopment.pending(l,r.worker()) && !CourierJob.pending(l,r.worker())
-                && !IrrigationBuild.pending(l,r.worker()),"Строитель занят другим поручением");
         var chest=HomeAssignment.stock(c,r);
         if (r.drawing==null) r.drawing=plan.steps();
         if (r.waiting()) {
@@ -506,6 +506,9 @@ public final class HomeBuild {
             }
             return;
         }
+        var mob=WarehouseVisit.employee(c,r.call);
+        require(!land.inspecting(r.worker()) && !LandDevelopment.pending(l,r.worker()) && !CourierJob.pending(l,r.worker())
+                && !IrrigationBuild.pending(l,r.worker()),"Строитель занят другим поручением");
         require(!CourierJob.book(l).occupied(r.chest),"Дождитесь доставки в рабочий сундук");
         if (r.done<r.total) {
             hammer(chest);
