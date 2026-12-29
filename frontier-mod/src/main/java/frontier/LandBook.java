@@ -26,7 +26,8 @@ public final class LandBook {
         ADVANCE_REVIEW, ADVANCE, KITCHENS, REMOVE_COUNTER, MARK_COUNTER, PERMIT_CANOPY, ACCEPT_CANOPY,
         CONNECT_BIN, DISCONNECT_BIN, DELIVERY_LIST, DELIVERY_SEND, DELIVERY_CANCEL,
         KEEPER_LIST, KEEPER_OPEN, KEEPER_HIRE, CONNECT_NETWORK, DISCONNECT_NETWORK, FIELD_FORECAST,
-        SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN, PLANT_QUOTE, PLANT_ASSIGN, CARE_STOP
+        SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN, PLANT_QUOTE, PLANT_ASSIGN, CARE_STOP,
+        DRILL_QUOTE, DRILL_ASSIGN
     }
     private LandBook() {}
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */
@@ -145,6 +146,36 @@ public final class LandBook {
     public static Request plantApproval(Request preview,CompoundTag page) {
         if (!plantResult(preview,page,false)) return null;
         return new Request(preview.menu(),Action.PLANT_ASSIGN,preview.center(),preview.first(),preview.first(),
+                preview.id(),page.getLong("Signature"),preview.choice());
+    }
+
+    /** Both operations start from an inspected field. The client never supplies a team or pass UUID. */
+    public static Request drillQuote(int menu,BlockPos center,CompoundTag field,boolean harvest) {
+        var care=field.getCompound("FieldCare");
+        if (care.getInt("Layout")<33 || !FieldLayout.valid(care.getInt("Layout")) || !care.hasUUID("CareOrder")
+                || care.getInt("Beds")!=6) return null;
+        var point=plantQuote(menu,center,field,1);
+        return point==null?null:new Request(menu,Action.DRILL_QUOTE,center,point.first(),point.last(),point.id(),
+                point.revision(),harvest?1:0);
+    }
+
+    public static boolean drillResult(Request preview,CompoundTag page,boolean assigned) {
+        if (preview==null || preview.action()!=Action.DRILL_QUOTE || preview.choice()<0 || preview.choice()>1
+                || !page.getBoolean("Success") || page.contains("Error") || !page.hasUUID("Parcel")
+                || !preview.id().equals(page.getUUID("Parcel")) || !page.contains("Version",Tag.TAG_LONG)
+                || page.getLong("Version")!=preview.revision() || !page.contains("Pos",Tag.TAG_LONG)
+                || page.getLong("Pos")!=preview.first().asLong() || !page.contains("Work",Tag.TAG_LONG)
+                || !page.contains("First",Tag.TAG_LONG) || !page.contains("Harvest",Tag.TAG_BYTE)
+                || page.getBoolean("Harvest")!=(preview.choice()==1) || page.getInt("Beds")!=6
+                || !List.of("north","south").contains(page.getString("Heading"))
+                || !List.of("barley","cabbage").contains(page.getString("Crop")) || page.getString("Estimate").isBlank()) return false;
+        return assigned?Action.DRILL_ASSIGN.name().equals(page.getString("Action")) && page.hasUUID("Order") && !page.contains("Signature")
+                :Action.DRILL_QUOTE.name().equals(page.getString("Action")) && page.getLong("Signature")!=0 && !page.contains("Order");
+    }
+
+    public static Request drillApproval(Request preview,CompoundTag page) {
+        if (!drillResult(preview,page,false)) return null;
+        return new Request(preview.menu(),Action.DRILL_ASSIGN,preview.center(),preview.first(),preview.first(),
                 preview.id(),page.getLong("Signature"),preview.choice());
     }
 
