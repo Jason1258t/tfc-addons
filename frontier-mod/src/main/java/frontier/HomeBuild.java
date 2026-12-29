@@ -285,6 +285,16 @@ public final class HomeBuild {
     }
 
     /** Release the NPC for food and sleep, but keep the job bound outside the shift. */
+    /** The original vacancy owns the receipt even after a manual reassignment to another workplace. */
+    static void checkVacancyRelease(Territory land,UUID town,UUID job) {
+        require(!land.quarantined(),"Сначала сверьте журнал участков");
+        for (var order:land.homeOrders().values()) {
+            if (order.complete || !order.town.equals(town)) continue;
+            require(!order.origin.job().equals(job) && !order.call.job().equals(job),
+                    "Вакансия нужна для незавершённого дома · "+order.chest.toShortString());
+        }
+    }
+
     static boolean assigned(ServerLevel level,UUID worker) {
         var land=Territory.get(level);
         return land.quarantined() || land.homeOrders().values().stream().anyMatch(r->!r.complete && r.worker().equals(worker));
