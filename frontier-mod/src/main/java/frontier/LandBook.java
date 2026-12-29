@@ -32,9 +32,77 @@ public final class LandBook {
         FARM_LIST, FARM_QUOTE, FARM_BUY, FARM_CANCEL, FARM_TAX_VIEW, FARM_TAX_SET,
         FARM_TARGET_VIEW, FARM_TARGET_SET, HARVEST_STOP,
         DAIRY_LIST, DAIRY_QUOTE, DAIRY_ASSIGN, DAIRY_STAFF, DAIRY_OPEN, DAIRY_HIRE,
-        CHEESE_LIST, CHEESE_QUOTE, CHEESE_ASSIGN
+        CHEESE_LIST, CHEESE_QUOTE, CHEESE_ASSIGN, PEN_QUOTE, PEN_ASSIGN, PEN_STOP
     }
     private LandBook() {}
+
+    /** A and B are inclusive positions at hoof height. Preserve their order through the signature. */
+    public static boolean penBounds(BlockPos first,BlockPos last) {
+        return first.getY()==last.getY() && Math.abs((long)first.getX()-last.getX())<16
+                && Math.abs((long)first.getZ()-last.getZ())<16;
+    }
+
+    public static Request penQuote(int menu,BlockPos first,BlockPos last,UUID worker,BlockPos receiver) {
+        if (!penBounds(first,last) || NONE.equals(worker)) return null;
+        return new Request(menu,Action.PEN_QUOTE,receiver,first,last,worker,0,0);
+    }
+
+    private static boolean penDetails(CompoundTag page) {
+        return page.hasUUID("Worker") && !NONE.equals(page.getUUID("Worker"))
+                && page.contains("First",Tag.TAG_LONG) && page.contains("Last",Tag.TAG_LONG)
+                && page.contains("Work",Tag.TAG_LONG) && page.contains("Receiver",Tag.TAG_LONG)
+                && page.contains("Cows",Tag.TAG_INT) && page.contains("Ready",Tag.TAG_INT)
+                && page.getInt("Ready")>=0 && page.getInt("Ready")<=page.getInt("Cows");
+    }
+
+    private static boolean penMatches(Request request,CompoundTag page) {
+        return request!=null && request.choice()==0 && penDetails(page)
+                && request.first().asLong()==page.getLong("First") && request.last().asLong()==page.getLong("Last")
+                && request.center().asLong()==page.getLong("Receiver") && request.id().equals(page.getUUID("Worker"));
+    }
+
+    public static boolean penResult(Request quote,CompoundTag page,boolean assigned) {
+        if (!penMatches(quote,page) || quote.action()!=Action.PEN_QUOTE || quote.revision()!=0
+                || !penBounds(quote.first(),quote.last()) || !page.getBoolean("Success") || page.contains("Error")
+                || page.getString("Estimate").isBlank()) return false;
+        return assigned?Action.PEN_ASSIGN.name().equals(page.getString("Action")) && !page.contains("Signature")
+                    && page.hasUUID("Pen") && !NONE.equals(page.getUUID("Pen"))
+                :Action.PEN_QUOTE.name().equals(page.getString("Action")) && !page.contains("Pen")
+                    && page.contains("Signature",Tag.TAG_LONG) && page.getLong("Signature")!=0;
+    }
+
+    public static Request penApproval(Request quote,CompoundTag page) {
+        if (!penResult(quote,page,false)) return null;
+        return new Request(quote.menu(),Action.PEN_ASSIGN,quote.center(),quote.first(),quote.last(),quote.id(),
+                page.getLong("Signature"),0);
+    }
+
+    public static Request penStop(int menu,CompoundTag row) {
+        if (!penDetails(row) || !row.hasUUID("Pen") || NONE.equals(row.getUUID("Pen"))
+                || !row.contains("StopSignature",Tag.TAG_LONG) || row.getLong("StopSignature")==0) return null;
+        var a=BlockPos.of(row.getLong("First"));
+        var b=BlockPos.of(row.getLong("Last"));
+        if (!penBounds(a,b)) return null;
+        return new Request(menu,Action.PEN_STOP,BlockPos.of(row.getLong("Receiver")),a,b,row.getUUID("Worker"),
+                row.getLong("StopSignature"),0);
+    }
+
+    public static boolean penStopped(Request stop,CompoundTag row,CompoundTag page) {
+        return stop!=null && stop.equals(penStop(stop.menu(),row)) && penMatches(stop,page)
+                && Action.PEN_STOP.name().equals(page.getString("Action")) && page.getBoolean("Success")
+                && !page.contains("Error") && !page.contains("Signature") && !page.getString("Estimate").isBlank()
+                && page.hasUUID("Pen") && row.getUUID("Pen").equals(page.getUUID("Pen"))
+                && row.getLong("Work")==page.getLong("Work");
+    }
+
+    public static net.minecraft.nbt.ListTag dairyAnimals(CompoundTag page,UUID worker) {
+        var animals=new net.minecraft.nbt.ListTag();
+        if (!NONE.equals(worker)) for (var entry:page.getList("Animals",Tag.TAG_COMPOUND)) {
+            var cow=(CompoundTag)entry;
+            if (cow.hasUUID("Worker") && cow.getUUID("Worker").equals(worker)) animals.add(cow);
+        }
+        return animals;
+    }
 
     public static Request dairyList(int menu,BlockPos core) {
         return new Request(menu,Action.DAIRY_LIST,core,core,core,NONE,0,0);
