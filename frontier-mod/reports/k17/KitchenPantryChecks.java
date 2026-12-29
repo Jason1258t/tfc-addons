@@ -106,6 +106,25 @@ public final class KitchenPantryChecks {
         System.out.println("PASS JVM 2 two witnesses, stale and mixed snapshots rejected, corrupt journal quarantined");
     }
 
+    private static void visits() {
+        var point=new DiningRoom.Counter(TOWN,OWNER,WORKER,VACANCY,DEST.north(),DEST,id(18));
+        var visit=LandBook.Action.PANTRY_VISIT;
+        var retire=LandBook.Action.REMOVE_COUNTER;
+        var offer=new KitchenBook.Offer(point.seal(),8,1200,visit);
+        var q=new LandBook.Request(48,visit,CORE,DEST,CORE,point.seal(),8,0);
+        check(offer.matches(point,q,1199) && !offer.matches(point,q,1200),"visit expiry boundary");
+        check(!offer.matches(null,q,100) && !offer.matches(new DiningRoom.Counter(TOWN,OWNER,WORKER,VACANCY,
+                DEST.north(),DEST,id(19)),q,100),"missing or replaced counter");
+        check(!offer.matches(point,new LandBook.Request(48,visit,CORE,WORK,CORE,point.seal(),8,0),100),"other address");
+        check(!offer.matches(point,new LandBook.Request(48,visit,CORE,DEST,CORE,point.seal(),9,0),100),"other revision");
+        check(!offer.matches(point,new LandBook.Request(48,visit,CORE,DEST,CORE,id(19),8,0),100),"other seal");
+        var removal=new LandBook.Request(48,retire,CORE,DEST,CORE,point.seal(),8,0);
+        var obsolete=new KitchenBook.Offer(point.seal(),8,1200,retire);
+        check(!offer.matches(point,removal,100) && !obsolete.matches(point,q,100)
+                && obsolete.matches(point,removal,100),"counter removal and visit isolated");
+        System.out.println("K18 PASS visit expiry, replaced counter, address, revision, seal and action");
+    }
+
     private static void stock() {
         var source=(ChestBlockEntity)chest(DEST).items();
         var store=(ChestBlockEntity)chest(DEST.east(2)).items();
@@ -138,6 +157,7 @@ public final class KitchenPantryChecks {
         lookup=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         if (args[0].equals("seed")) { seed(Path.of(args[1])); return; }
         reload(Path.of(args[1]));
+        visits();
         stock();
     }
 }

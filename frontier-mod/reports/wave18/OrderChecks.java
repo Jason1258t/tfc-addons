@@ -1,0 +1,67 @@
+package frontier;
+
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+
+public final class OrderChecks {
+    static int checks;
+    static void check(boolean ok) {
+        if (!ok) throw new AssertionError("order #"+checks);
+        checks++;
+    }
+
+    public static void main(String[] args) {
+        var valve=new BlockPos(-105,70,42);
+        var a=valve.east();
+        var b=a.south();
+        var both=List.of(a,b);
+        var actor=UUID.randomUUID();
+        var care=UUID.randomUUID();
+        var field=UUID.randomUUID();
+        var water=UUID.randomUUID();
+        var id=UUID.randomUUID();
+        var port=UUID.randomUUID();
+        var source=new CompoundTag();
+        source.putUUID(IrrigationOrder.PORT_KEY,port);
+        for (var crop:FieldCrop.values()) for (var side:Direction.Plane.HORIZONTAL) {
+            var order=new IrrigationOrder(actor,care,field,water,crop,side,id,port,valve,true);
+            var n=order.save();
+            check(order.equals(IrrigationOrder.read(n.copy(),valve)));
+            check(IrrigationOrder.read(n,a)==null);
+            check(IrrigationOrder.read(new CompoundTag(),valve)==null);
+            for (String key:n.getAllKeys()) {
+                var tag=n.copy();
+                tag.remove(key);
+                var parsed=IrrigationOrder.read(tag,valve);
+                check(parsed==null || key.equals("BeforeSowing") && parsed.equals(order.plantedOnly()));
+                tag.putString(key,"?");
+                check(IrrigationOrder.read(tag,valve)==null);
+            }
+            check(order.matches(actor,care,field,water,side,id,source));
+            check(!order.matches(care,care,field,water,side,id,source));
+            check(!order.matches(actor,id,field,water,side,id,source));
+            check(!order.matches(actor,care,id,water,side,id,source));
+            check(!order.matches(actor,care,field,id,side,id,source));
+            check(!order.matches(actor,care,field,water,side.getOpposite(),id,source));
+            check(!order.matches(actor,care,field,water,side,null,source));
+            check(!order.matches(actor,care,field,water,side,port,source));
+            check(!order.matches(actor,care,field,water,side,id,new CompoundTag()));
+            var replacement=source.copy();
+            replacement.putUUID(IrrigationOrder.PORT_KEY,UUID.randomUUID());
+            check(!order.matches(actor,care,field,water,side,id,replacement));
+            check(order.eligible(both,List.of()).equals(both));
+            check(order.eligible(both,List.of(b)).equals(List.of(b)));
+            var after=IrrigationOrder.read(order.plantedOnly().save(),valve);
+            check(!after.beforeSowing() && after.plantedOnly()==after);
+            check(after.eligible(both,List.of()).isEmpty());
+            check(after.eligible(both,List.of(a)).equals(List.of(a)));
+            check(after.eligible(List.of(a),List.of(b)).isEmpty());
+            check(after.eligible(both,both).equals(both));
+            check(after.eligible(List.of(),both).isEmpty());
+        }
+        System.out.println("Irrigation orders MODEL PASS checks="+checks);
+    }
+}

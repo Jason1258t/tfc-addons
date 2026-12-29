@@ -1,5 +1,6 @@
 {
   "scenes": {
+    "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
     "frontier-t18": {"shots":["shared","confirm","dedicated","released"],"timeout":1800},
     "frontier-canopy": {"shots":["map","bill","obstruction"],"timeout":1800},
     "frontier-canopy-layout": {"shots":["map_small","bill_small","map_wide","bill_wide"],"timeout":1800},
@@ -115,12 +116,29 @@
         {"name":"receive","kind":"server","world":"send","save":true,
          "cmd":["frontier-k17-test receive","sleep 24","frontier-k17-test report"],
          "expect":["FRONTIER K17 RECEIVED"],"failOn":["ASSERTFAIL"],"timeout":1800},
-        {"name":"cook","kind":"server","world":"receive","save":true,
-         "cmd":["frontier-k17-test cook","sleep 205","frontier-k17-test report"],
-         "expect":["FRONTIER K17 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800},
         {"name":"expired","kind":"server","world":"send","save":true,
          "cmd":["frontier-k17-test expired","sleep 24","frontier-k17-test report"],
-         "expect":["FRONTIER K17 EXPIRED"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER K17 EXPIRED"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"cook","kind":"server","world":"receive","save":true,
+         "cmd":["frontier-k17-test cook","sleep 205","frontier-k17-test report"],
+         "expect":["FRONTIER K17 PASS"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-w18-sow": {
+      "steps": [
+        {"name":"prepare","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-w18-test prepare","sleep 35","frontier-w18-test report"],
+         "expect":["FRONTIER W18 PASS prepare","water=1000-975 planted=false"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"plant","kind":"server","world":"prepare","save":true,
+         "cmd":["frontier-w18-test plant","sleep 35","frontier-w18-test report"],
+         "expect":["FRONTIER W18 PASS plant prewater=once crop=25 bare=0 water=975-950 field=kept"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-f18-pump": {
+      "steps": [
+        {"name":"pump","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-f18-pump start","sleep 60","frontier-f18-pump report"],
+         "expect":["FRONTIER F18P PASS create=512 better=512"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-w18": {

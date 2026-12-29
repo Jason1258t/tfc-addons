@@ -32,7 +32,7 @@ public final class IrrigationW18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-w18-test").requires(src->src.hasPermission(4));
-        for (String step:new String[]{"start","resume"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"start","resume","prepare","plant"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=step;
             c.getSource().sendSuccess(()->Component.literal("FRONTIER W18 "+mode),false);
@@ -95,16 +95,19 @@ public final class IrrigationW18 {
         empty();
         require(!ordered(),"could not stop");
     }
+    private static void plant() {
+        owner.setItemInHand(HAND,item("tfc:seeds/carrot"));
+        near(SOIL);
+        owner.gameMode.useItemOn(owner,level,owner.getMainHandItem(),HAND,
+                new BlockHitResult(Vec3.atCenterOf(SOIL).add(0,.4375,0),Direction.UP,SOIL,false));
+        require(owner.getMainHandItem().isEmpty() && !level.isEmptyBlock(SOIL.above()),"plant carrot");
+    }
     private static void fresh(int elapsed) throws Exception {
         if (elapsed==0) begin();
         if (elapsed==45) {
             require(remaining()==1000 && hydration(SOIL,now())==dry,"revived after reissue");
             stop();
-            owner.setItemInHand(HAND,item("tfc:seeds/carrot"));
-            near(SOIL);
-            owner.gameMode.useItemOn(owner,level,owner.getMainHandItem(),HAND,
-                    new BlockHitResult(Vec3.atCenterOf(SOIL).add(0,.4375,0),Direction.UP,SOIL,false));
-            require(owner.getMainHandItem().isEmpty() && !level.isEmptyBlock(SOIL.above()),"plant carrot");
+            if (mode.equals("start")) plant();
             seed(); empty();
             require(ordered() && remaining()==1000,"order "+forecast());
             near(FARM);
@@ -113,7 +116,10 @@ public final class IrrigationW18 {
         String status=forecast();
         require(remaining()==975 && hydration(SOIL,now())==wet && hydration(CONTROL,now())==dry
                 && status.contains("25 мБ"),"dose "+remaining()+" "+status);
-        result="PASS start shared=blocked stale=blocked reissue=blocked water=1000-975 planted=true dry="+dry+" wet="+wet;
+        require(!level.getBlockEntity(OUT).saveWithoutMetadata(level.registryAccess()).getCompound("IrrigationOrder")
+                .getBoolean("BeforeSowing"),"first cycle not closed");
+        result="PASS "+mode+" shared=blocked stale=blocked reissue=blocked water=1000-975 planted="
+                +!level.isEmptyBlock(SOIL.above())+" dry="+dry+" wet="+wet;
     }
     private static void resume(int elapsed) throws Exception {
         if (elapsed==0) {
@@ -129,6 +135,26 @@ public final class IrrigationW18 {
             require(hydration(SOIL,starts[0])==hydration(CONTROL,starts[0])+20,"lost hydration");
             StandCalendar.set(level,7200);
             require(now()>=starts[0]+6000,"calendar");
+        }
+        if (mode.equals("plant")) {
+            if (elapsed==120) {
+                require(remaining()==975 && hydration(SOIL,now())==hydration(CONTROL,now())
+                        && forecast().contains("пустую пашню"),"extra pre-sowing dose "+forecast());
+                plant();
+            }
+            if (elapsed==180) {
+                require(remaining()==950 && hydration(SOIL,now())==hydration(CONTROL,now())+20,
+                        "crop not watered "+forecast());
+                near(SOIL);
+                require(owner.gameMode.destroyBlock(SOIL.above()) && level.isEmptyBlock(SOIL.above()),"remove plant");
+                StandCalendar.set(level,13200);
+            }
+            if (elapsed<240) return;
+            require(ordered() && remaining()==950 && hydration(SOIL,now())==hydration(CONTROL,now())
+                    && Territory.get(level).at(SOIL).kind()==Territory.Kind.FIELD,"empty bed after removal");
+            stop();
+            result="PASS plant prewater=once crop=25 bare=0 water=975-950 field=kept";
+            return;
         }
         if (elapsed==120) {
             require(remaining()==950 && hydration(SOIL,now())==hydration(CONTROL,now())+20,
@@ -147,7 +173,7 @@ public final class IrrigationW18 {
             if (++ticks==1) force(true);
             if (ticks<90) return;
             require(ticks<600,"timeout");
-            if (mode.equals("resume")) resume(ticks-90);
+            if (mode.equals("resume") || mode.equals("plant")) resume(ticks-90);
             else {
                 if (ticks==90) start();
                 if (context().town().independent(farmer)==null) return;

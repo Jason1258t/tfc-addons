@@ -206,7 +206,7 @@ public final class Earthworks extends SettlementData {
         return s.summary();
     }
 
-    record Watering(SettlementService.Context context,UUID care,UUID field,UUID inlet,List<BlockPos> doses) {}
+    record Watering(SettlementService.Context context,UUID care,UUID field,UUID inlet,List<BlockPos> doses,List<BlockPos> plants) {}
 
     static Watering watering(ServerPlayer owner,BlockPos outlet,FieldCrop crop) {
         var level=owner.serverLevel();
@@ -230,7 +230,9 @@ public final class Earthworks extends SettlementData {
             throw new IllegalArgumentException("Проверьте границы поля и водозабора");
         var doses=new ArrayList<BlockPos>();
         IrrigationForecast.assess(level,s.beds,outlet,s.min,s.max,crop,doses);
-        return new Watering(ctx,s.plot.order(),field,p.id(),List.copyOf(doses));
+        // assess rejects a different crop or a blocked planting space in the service area.
+        var plants=s.beds.stream().filter(b->IrrigationForecast.reaches(outlet,b) && !level.isEmptyBlock(b.above())).toList();
+        return new Watering(ctx,s.plot.order(),field,p.id(),List.copyOf(doses),plants);
     }
 
     static String forecast(ServerPlayer owner,BlockPos core,UUID farmer,FieldCrop crop) {
