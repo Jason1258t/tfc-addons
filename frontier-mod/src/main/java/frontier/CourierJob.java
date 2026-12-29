@@ -238,9 +238,9 @@ public final class CourierJob extends SettlementData {
         var o = new CourierOrder(id, b, count);
         if (supply!=null) {
             supply.check(b,count);
-            if (purchase!=null || deposit!=null || !supply.stamped(source.data(),receiver.data(),b))
-                throw new IllegalArgumentException("Нет квитанции на монтаж");
             o.supply=supply;
+            if (purchase!=null || deposit!=null || !o.authorized(source,receiver))
+                throw new IllegalArgumentException("Нет квитанции на монтаж");
         }
         if (!o.sameChests(source, receiver)) throw new IllegalStateException("Склад выгружен");
         checkCapacity(o);
@@ -252,8 +252,8 @@ public final class CourierJob extends SettlementData {
         if (supply!=null && !o.ready(source,receiver,lookup)) throw new IllegalArgumentException(o.reason);
         index(o);
         setDirty();
-        source.mark(id, "Reserved");
-        receiver.mark(id, "Open");
+        source.mark(id,"Reserved",o.receipt());
+        receiver.mark(id,"Open",o.receipt());
         return o.view(b.owner());
     }
 
