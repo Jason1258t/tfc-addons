@@ -138,6 +138,10 @@ public final class LandBookScreen extends Screen implements MenuAccess<FactoriaC
         center=fieldOrigin.center();a=fieldOrigin.a();b=fieldOrigin.b();
         resumeInspection();
     }
+    void inspectAssignedField(long[] beds) {
+        if (java.util.Arrays.stream(beds).noneMatch(v->v==a.asLong())) a=BlockPos.of(beds[0]);
+        resumeInspection();
+    }
     void resumeSupply() {resumeInspection();}
     void resumeInspection() {
         seen=menu.landPage();

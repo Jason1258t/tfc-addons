@@ -115,8 +115,12 @@ public final class BookChecks {
             care.putString("Action","CARE_QUOTE");
             care.putBoolean("Success",true);
             care.putUUID("Farmer",id);
-            care.putLong("First",a.asLong());
-            care.putLong("Last",b.asLong());
+            var corner=p.east(3);
+            care.putLong("First",corner.asLong());
+            care.putLong("Last",p.asLong());
+            care.putLongArray("CareBeds",new long[]{p.east().asLong(),corner.asLong()});
+            care.putInt("Gaps",2);
+            care.putInt("Outside",0);
             care.putLong("Valve",p.asLong());
             care.putLong("Work",p.above().asLong());
             care.putString("Estimate","Готово");
@@ -129,13 +133,18 @@ public final class BookChecks {
                 care.putInt("Bounds",bounds);
                 var sign=LandBook.careApproval(14,care);
                 check(sign!=null && sign.choice()/101==low && sign.choice()%101==high
-                        && sign.equals(new LandBook.Request(14,LandBook.Action.CARE_ASSIGN,p,a,b,id,-121L,bounds)),
+                        && sign.equals(new LandBook.Request(14,LandBook.Action.CARE_ASSIGN,p,corner,p,id,-121L,bounds)),
                         "care approval "+low+" "+high);
             }
-            for (String key:java.util.List.of("Action","Success","Farmer","First","Last","Valve","Work","Estimate","Signature","Bounds")) {
+            for (String key:java.util.List.of("Action","Success","Farmer","First","Last","Valve","Work","Estimate","Signature","Bounds","CareBeds","Gaps","Outside")) {
                 var invalid=care.copy();
                 invalid.remove(key);
                 check(LandBook.careApproval(14,invalid)==null,"incomplete field review "+key);
+            }
+            for (var cells:new long[][]{{},{p.asLong()},{p.asLong(),p.asLong()},{p.east().asLong(),p.west().asLong()}}) {
+                var invalid=care.copy();
+                invalid.putLongArray("CareBeds",cells);
+                check(LandBook.careApproval(14,invalid)==null,"bad bed list");
             }
             for (int invalid:new int[]{Integer.MIN_VALUE,-1,101,10201,Integer.MAX_VALUE}) {
                 care.putInt("Bounds",invalid);
