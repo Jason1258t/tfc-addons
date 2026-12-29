@@ -561,7 +561,11 @@ final class KitchenPurchase extends SettlementData {
             if (r.target!=0) {
                 int batches=plan!=null && plan.enabled()?Math.min(r.target,plan.batches()):r.target;
                 var stock=KitchenStockTarget.inspect(l,till);
-                if (stock.spaces()==0 || stock.missing(w.quote().item(),batches)<w.quote().count()) {
+                long available=cash(till)+(w.funded()?w.quote().total():0)-claims(c,p);
+                if (plan!=null) available=Math.min(available,plan.limit()-balance.spent());
+                // The second ingredient may have disappeared while the keeper was walking.
+                // Keep its share of the budget and an empty slot even at the last handover.
+                if (!KitchenStockTarget.rank(p.store(),stock,batches,available,java.util.List.of(w.quote())).contains(w.quote())) {
                     release(c,r,till,"Запасы или место на кухне изменились");
                     return;
                 }
@@ -586,7 +590,8 @@ final class KitchenPurchase extends SettlementData {
                 return;
             }
             require(w.bought() && !w.reserved(),HELD);
-            r.paidPeriod=l.getGameTime()/24000L;
+            r.paidPeriod=result.receipt().period();
+            require(r.paidPeriod==l.getGameTime()/24000L,HELD);
         } else if (w.reserved()) {
             try {w.withdraw(till);}
             catch (IllegalArgumentException refused) {

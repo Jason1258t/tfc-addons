@@ -67,6 +67,65 @@ public final class KitchenPurchaseChecks {
         test(b.quarantined() && !b.isDirty() && save(b).equals(t),"unsafe or overwritten record "+t);
     }
 
+    private static void targetChecks(Path path) throws Exception {
+        var waiting=row(80,0,false);
+        waiting.putInt("Target",3);
+        var point=DiningRoom.Counter.read(waiting.getCompound("Counter"));
+        var core=BlockPos.of(waiting.getLong("Core"));
+        var plan=KitchenTarget.decode(point,core,LandBook.targetChoice(3,18));
+        var paused=plan.pause();
+        test(paused.paused() && !paused.revision().equals(plan.revision()),"pause keeps a fresh revision");
+        var till=new net.minecraft.world.level.block.entity.ChestBlockEntity(SITE,
+                net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+        var offer=new KitchenTarget.Offer(point,plan,0,9,25000,new java.lang.ref.WeakReference<>(till));
+        var q=new LandBook.Request(1,LandBook.Action.FARM_TARGET_SET,SITE,SITE,point.pot(),LandBook.NONE,9,0);
+        test(offer.matches(q,point,plan,23999,till) && !offer.matches(q,point,plan,24000,till)
+                && !offer.matches(q,point,paused,23999,till) && !offer.matches(q,point,plan,23999,null),"stale plan");
+        var wrong=new LandBook.Request(1,LandBook.Action.FARM_TARGET_SET,SITE,SITE,point.pot(),LandBook.NONE,8,0);
+        test(!offer.matches(wrong,point,plan,23999,till),"wrong nonce");
+        for (int i:new int[]{Integer.MIN_VALUE,-1,1,999,1000,2000,16000,17000,17001,Integer.MAX_VALUE}) {
+            try {KitchenTarget.decode(point,core,i);throw new AssertionError("invalid plan "+i);}
+            catch (IllegalArgumentException expected) {checked++;}
+        }
+        for (int batches=1;batches<=16;batches++) for (int limit=1;limit<=999;limit++) {
+            var p=KitchenTarget.decode(point,core,LandBook.targetChoice(batches,limit));
+            test(p.batches()==batches && p.limit()==limit && !p.paused(),"bad plan encoding");
+        }
+        var buy=row(70,0,true);
+        buy.putBoolean("Cancel",false);
+        buy.putBoolean("Cancelled",false);
+        buy.putBoolean("Bought",true);
+        buy.putLong("PaidPeriod",12);
+        var wallet=buy.getCompound("Wallet");
+        var paid=KitchenTrade.read(wallet,RegistryAccess.EMPTY);
+        wallet.putString("Phase","DELIVERED");
+        wallet.getCompound("Wallet").putUUID("FrontierFarm_"+paid.quote().farmer(),paid.request(FarmMarket.Action.BUY).id());
+        var data=image(buy.copy(),row(71,0,true),waiting);
+        var list=new ListTag();
+        list.add(plan.save());
+        data.put("Targets",list);
+        NbtIo.writeCompressed(data,path);
+        var b=KitchenPurchase.load(NbtIo.readCompressed(path,NbtAccounter.unlimitedHeap()),RegistryAccess.EMPTY);
+        test(!b.quarantined() && data.equals(save(b)),"target reload");
+        var now=b.balance(point,12);
+        test(now.spent()==6 && now.reserved()==6 && now.available(plan)==6,"sale and reservation");
+        test(now.available(paused)==6 && now.available(null)==Long.MAX_VALUE,"pause versus off");
+        test(now.available(KitchenTarget.decode(point,core,3006))==0,"edit never refunds a purchase");
+        test(b.balance(point,13).available(plan)==12,"only unpaid trip rolls forward");
+        test(b.balance(DiningRoom.Counter.read(row(72,1,false).getCompound("Counter")),12).available(plan)==18,
+                "other kitchen isolated");
+        var denied=waiting.copy();denied.putLong("PaidPeriod",12);deny(denied);
+        denied=waiting.copy();denied.putInt("Target",17);deny(denied);
+        buy.putInt("Target",3);buy.remove("PaidPeriod");deny(buy);
+        for (var key:java.util.List.of("Revision","Paused","Limit","Batches","Point","Core")) {
+            var broken=data.copy();
+            broken.getList("Targets",10).getCompound(0).remove(key);
+            test(KitchenPurchase.load(broken,RegistryAccess.EMPTY).quarantined(),"missing "+key);
+        }
+        list.add(paused.save());
+        test(KitchenPurchase.load(data,RegistryAccess.EMPTY).quarantined(),"duplicate plans");
+    }
+
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(),java.util.List.of(),java.util.List.of(),java.util.List.of(),java.util.Map.of());
@@ -97,6 +156,7 @@ public final class KitchenPurchaseChecks {
         var forged=first.copy();forged.getCompound("Quote").putInt("Count",3);deny(forged);
         var missing=first.copy();missing.getCompound("Wallet").putString("Phase","FUNDED");deny(missing);
         var wrong=first.copy();wrong.getCompound("Wallet").putUUID("Order",id(37));deny(wrong);
+        targetChecks(path);
         System.out.println("FRONTIER PURCHASE18 NBT PASS checks="+checked);
     }
 }
