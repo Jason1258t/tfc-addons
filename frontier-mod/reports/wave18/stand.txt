@@ -281,10 +281,13 @@ frontier-grain18-20261229-105734-a048fda0 ed3270d08971ecb04a5a71e0ec463b6bce515c
     FRONTIER GRAIN18 START
     FRONTIER GRAIN18 ASSERTFAIL ticks=119 java.lang.AssertionError: no shared TFC climate for barley and cabbage near BlockPos{x=1619, y=199, z=1604} tick=9655200 ticks=119
 
-frontier-drill-book18-20261229-105918-3624157c 7cd70bac853db0dd56e74572b9efdb46b7d033a0 addon_stand=pending
+frontier-drill-book18-20261229-105918-3624157c 7cd70bac853db0dd56e74572b9efdb46b7d033a0 addon_stand=accepted
   main 71989f6d4f47efbf808ee6c922fc3340c6e847c3830d1d59b47b52dac0a2563a
   devtest 1f1dc1f87d6e6446359e6779ead02327e9829cbf5ef37e91a62bb42f92b13098
-  20261229-105928-0b59 book from new no local result
+  20261229-105928-0b59 book from new passed jars=verified 20261117-180033-6dff
+    rcon 40cd4f6a5738ab4f26ec782f9aae7b9c6863ab118131be382e69ed081e41f3d4
+    FRONTIER DRILL BOOK18 RUNNING
+    FRONTIER DRILL BOOK18 PASS layout=35 changed=blocked replay=blocked planted=6 harvested=6 drill=0 seeds=6 food=42 market=0 ticks=1499
 
 frontier-irrigation-build18-20261229-110518-5c894da0 13cd0ccf487c09658ba1edebee32d1194511452a addon_stand=pending
   main 94587579f9b50e64692eb225ab223bf977b66ed2eeaf76d46128068610287700
@@ -427,3 +430,8 @@ frontier-cheese-worker18-20261229-130230-4e8f7332 24f2e71c658882afe6e780b8c2b428
   main 97ebcf82900a5c8238bfc637b9dcf9b89dfef8a5b580201bb040cbb9b0931679
   devtest 4804246704dfc6c9d784ffacd447818e2482366de30b944067ae999876d126b3
   20261229-130235-0ca1 book from new no local result
+
+frontier-grain18-20261229-130820-5b852d9c 1ff67de035f8d40275193171ef329f1f4923271d addon_stand=pending
+  main 6e85ff17f4f9ba3654bcfe7f916177fd930efe719e57771518a92a2a8d3504c7
+  devtest 2fe7d10ca92f4ddd40ad4257af99d4f5f0f9e45cb5eadb0b773c6376548ed59a
+  20261229-130829-c5f7 policy from new no local result
