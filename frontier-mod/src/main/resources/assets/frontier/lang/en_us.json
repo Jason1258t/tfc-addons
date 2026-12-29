@@ -122,6 +122,7 @@
   "frontier.land.plant_title": "Assign planting",
   "frontier.land.plant_cycles": "Harvests per bed · %s",
   "frontier.land.plant_hint": "Use up to %s empty beds under active field care. Choose 1 to %s harvests per bed. The farmer chooses crops according to local climate and supplies. The harvest stays in the farm chest.",
+  "frontier.land.plant_limit": "Field care covers %s beds. A farmer can plant up to %s beds on foot. Select a smaller A–B area and replace the care order. Then assign automatic watering again at the valve.",
   "frontier.land.plant_quote": "Preview planting",
   "frontier.land.plant_sign": "Confirm planting",
   "frontier.land.plant_done": "Order accepted for %s beds and %s harvests per bed. The farmer will return the harvest to the farm chest. Inspect a bed to see progress or why work is on hold.",
