@@ -37,7 +37,10 @@ final class LandLedger {
             boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
             boolean network=irrigation || q.action()==Action.CONNECT_NETWORK || q.action()==Action.DISCONNECT_NETWORK;
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
-                if (q.action()!=Action.CHEESE_ASSIGN) menu.cheeseOffer=null;
+                if (q.action()!=Action.CHEESE_ASSIGN) {
+                    menu.cheeseOffer=null;
+                    menu.wheelOffer=null;
+                }
                 if (q.action()!=Action.FARM_TAX_SET) menu.taxOffer=null;
                 if (q.action()!=Action.FARM_TARGET_SET) menu.targetOffer=null;
                 if (q.action()!=Action.FARM_BUY) menu.purchaseOffer=null;
@@ -211,6 +214,7 @@ final class LandLedger {
                 menu.penOffer=null;
                 menu.penStops.clear();
                 menu.cheeseOffer=null;
+                menu.wheelOffer=null;
                 menu.dairyOffer=null;
                 menu.keeperOffer=null;
             }

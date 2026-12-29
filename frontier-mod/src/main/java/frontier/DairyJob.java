@@ -28,6 +28,15 @@ public final class DairyJob extends SettlementData {
     // A modded event may put output outside the active hand. Retain the whole remainder for manual review.
     private ListTag heldInventory = new ListTag();
     private boolean busy;
+    // Identity of this single in-flight useItemOn. A copied profile or another FakePlayer cannot deposit.
+    private net.minecraft.server.level.ServerPlayer pouring;
+    static boolean canFillVat(ServerLevel level,net.minecraft.server.level.ServerPlayer actor,BlockPos pos) {
+        if (actor==null || !level.getServer().isSameThread()) return false;
+        var job=get(level);
+        return !job.quarantined() && job.busy && job.phase==Phase.HELD && job.pen!=null && job.pouring==actor
+                && job.binding!=null && job.binding.receiver().equals(pos) && actor.level()==level
+                && DairyTfc.bucket(actor.getMainHandItem(),true,job.milk);
+    }
     // Absent for the original explicit command and for jobs loaded from pre-pen saves.
     private UUID pen;
     private DairyTfc.Milk milk=DairyTfc.Milk.COW;
@@ -288,7 +297,9 @@ public final class DairyJob extends SettlementData {
             } else {
                 var pos = binding.receiver();
                 var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
-                actor.gameMode.useItemOn(actor, level, actor.getMainHandItem(), hand, hit);
+                pouring=actor;
+                try {actor.gameMode.useItemOn(actor,level,actor.getMainHandItem(),hand,hit);}
+                finally {pouring=null;}
             }
         } finally {
             // Always recover the actual post-event item, including a cancelled or exceptional call.

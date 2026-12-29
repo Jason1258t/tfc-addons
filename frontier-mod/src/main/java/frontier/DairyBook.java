@@ -148,6 +148,7 @@ final class DairyBook {
         out.putString("Status",job.status(c));
         if (b!=null) {
             out.putUUID("Order",b.order());
+            out.putInt("Species",job.milk().ordinal());
             out.putUUID("Worker",b.worker());
             out.putUUID("Animal",b.animal());
             out.putLong("Work",b.work().asLong());
