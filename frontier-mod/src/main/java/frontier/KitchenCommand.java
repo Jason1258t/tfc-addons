@@ -128,7 +128,8 @@ public final class KitchenCommand {
                 case CANCELLED -> "отменено";
             };
             int count=KitchenJob.ownedBinding(owner,order).count();
-            c.getSource().sendSuccess(()->Component.literal("Кухня "+order+" · "+stage+" · порций "+v.served()+"/"+count+" "+v.reason()),false);
+            String pause=KitchenJob.pause(owner,order);
+            c.getSource().sendSuccess(()->Component.literal("Кухня "+order+" · "+stage+" · порций "+v.served()+"/"+count+" "+pause),false);
             return 1;
         } catch (IllegalArgumentException | IllegalStateException error) {
             c.getSource().sendFailure(Component.literal("Кухня недоступна. "+error.getMessage()));
