@@ -129,10 +129,13 @@ frontier-w18-20261229-100554-e73af937 952e944de4d9bf404dda429b7d283c931e05edc9 a
     FRONTIER W18 resume
     FRONTIER W18 PASS resume replay=blocked water=975-950 stop=blocked ticks=270
 
-frontier-w18-pipe-20261229-101141-9bf5b9e4 a4ee24e6ce26d6c6000d4178abccac8de2ced82a addon_stand=pending
+frontier-w18-pipe-20261229-101141-9bf5b9e4 a4ee24e6ce26d6c6000d4178abccac8de2ced82a addon_stand=accepted
   main 527ff35fc5395f2079ec07e25eeb71185fc1fc80d81f697c1d24457e540f4a52
   devtest abb2341ad402f13ab3014e55b114a45beb3f27f27bf5f8328146452dcede2378
-  20261229-101149-7a6b pipe from new no local result
+  20261229-101149-7a6b pipe from new passed jars=verified 20261117-180033-6dff
+    rcon b14e9ca3b6a9d3cd92068e539dd1b922b47b5953a7730dbdccca2a7d7fa9307b
+    FRONTIER W18 pipe
+    FRONTIER W18 PASS pipe recipes=2 placed=2 rotated=blocked gap=blocked beds=2 path=free control=dry water=1000-950 ticks=309
 
 frontier-k18-fire-20261229-101250-03e0d22c 9f2eae209146c82af9aee731eeafe6f22ec9c2f6 addon_stand=pending
   main 527ff35fc5395f2079ec07e25eeb71185fc1fc80d81f697c1d24457e540f4a52
@@ -233,3 +236,13 @@ frontier-t18-layout-20261229-111420-a13c7aa2 2fd0ce304b49d60b528d04e8e51a83f1502
   main 45ff7267cea194aeab9108cec04249e38774217222f4b93cd095ca0d7fbde0c9
   devtest 7c9062278b4019475e65ca36fb37bdc62f027087f943c814dc5836c47cd43670
   20261229-111429-14ad client from new no local result
+
+frontier-surplus18-20261229-112659-35790661 6e37e41b84a12766353765ccf90f2d2c6a024abc addon_stand=pending
+  main 966e7ff586b6c67cbb4e506d1aa455e371f6f01dc51436e3d7558bcb42b2f16a
+  devtest 29b82bb100db3c2ea469917570a94ffd7ac763fec945c5ce5557a16ebad13d51
+  20261229-112711-9137 book from new no local result
+
+frontier-kitchen-purchase18-20261229-112711-99c66b7b 6e37e41b84a12766353765ccf90f2d2c6a024abc addon_stand=pending
+  main 966e7ff586b6c67cbb4e506d1aa455e371f6f01dc51436e3d7558bcb42b2f16a
+  devtest 29b82bb100db3c2ea469917570a94ffd7ac763fec945c5ce5557a16ebad13d51
+  20261229-112717-b8e9 book from new no local result
