@@ -90,6 +90,7 @@ frontier-curd18-20261229-164324-6074a679
 frontier-cellar-book18-20261229-164339-53815a80
 frontier-cheese-service18-20261229-170246-3c1ef9b4
 frontier-cheese-priority18-20261229-170341-b8459b79
+frontier-cheese-manual18-20261229-171331-9975b4ff
 """.split()
 
 
