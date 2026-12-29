@@ -253,10 +253,22 @@ public final class HomeBuild {
         return true;
     }
 
+    /** WarehouseWalk accepts a horizontal offset below 0.4 and a vertical error below 0.01. */
+    static boolean safeStop(Vec3 eyes,HomePlan.Step step) {
+        for (var part:step.parts()) {
+            var delta=eyes.subtract(Vec3.atCenterOf(part.pos()));
+            double horizontal=delta.horizontalDistance()+.4, vertical=Math.abs(delta.y)+.01;
+            if (horizontal*horizontal+vertical*vertical>4.5*4.5) return false;
+        }
+        return true;
+    }
+
     private static BlockPos stand(Context c,Mob mob,List<BlockPos> choices,HomePlan.Step step,BlockPos near) {
         var targets=choices.stream()
                 .filter(p->step==null || reaches(Vec3.atBottomCenterOf(p).add(0,mob.getEyeHeight(),0),step))
-                .sorted(Comparator.comparingInt(near::distManhattan)).toList();
+                .sorted(Comparator.comparing((BlockPos p)->step!=null &&
+                        !safeStop(Vec3.atBottomCenterOf(p).add(0,mob.getEyeHeight(),0),step))
+                        .thenComparingInt(near::distManhattan)).toList();
         BlockPos first=null;
         for (var p:targets) {
             if (!clear(c,p)) continue;
