@@ -60,8 +60,11 @@ public final class IrrigationW18 {
     private static String forecast() throws Exception {
         near(FARM);
         var field=Territory.get(level).at(SOIL);
-        return book.page(new LandBook.Request(owner.containerMenu.containerId,LandBook.Action.FIELD_FORECAST,
+        String status=book.fieldStatus(SOIL);
+        String forecast=book.page(new LandBook.Request(owner.containerMenu.containerId,LandBook.Action.FIELD_FORECAST,
                 SOIL,SOIL,SOIL,field.id(),field.version(),1),true).getString("Forecast");
+        require(forecast.endsWith(status),"status differs "+status+" / "+forecast);
+        return forecast;
     }
     private static void open() {
         near(FARM);

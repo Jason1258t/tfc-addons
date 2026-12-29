@@ -78,7 +78,17 @@ public final class OrderChecks {
         var source=new CompoundTag();
         source.putUUID(IrrigationOrder.PORT_KEY,port);
         for (var crop:FieldCrop.values()) for (var side:Direction.Plane.HORIZONTAL) {
-            var order=new IrrigationOrder(actor,care,field,water,crop,side,id,port,valve,true);
+            var order=new IrrigationOrder(actor,care,field,water,crop,side,id,port,valve,0,true);
+            for (int length=1;length<=16;length++) {
+                var extended=new IrrigationOrder(actor,care,field,water,crop,side,id,port,valve,length,true);
+                check(extended.equals(IrrigationOrder.read(extended.save(),valve)));
+                check(extended.plantedOnly().pipes()==length);
+            }
+            for (int length:new int[]{-1,0,17}) {
+                var bad=order.save();
+                bad.putInt("Pipes",length);
+                check(IrrigationOrder.read(bad,valve)==null);
+            }
             var n=order.save();
             check(order.equals(IrrigationOrder.read(n.copy(),valve)));
             check(IrrigationOrder.read(n,a)==null);
