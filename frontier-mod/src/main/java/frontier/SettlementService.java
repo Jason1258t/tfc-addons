@@ -88,12 +88,10 @@ public final class SettlementService {
     private static void verifyRecruitment(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Vacancy v,
                                           @Nullable ServerPlayer actor) {
         var work=BlockPos.of(v.work());
-        if ("builder".equals(v.role())) {
-            HomeResidence.recruitment(level,town,v,actor);
-            if (CourierJob.book(level).occupied(work)) {
-                HomeReceiving.recruit(level,town,v,actor);
-                return;
-            }
+        HomeResidence.recruitment(level,town,v,actor);
+        if ("builder".equals(v.role()) && CourierJob.book(level).occupied(work)) {
+            HomeReceiving.recruit(level,town,v,actor);
+            return;
         }
         if (!checkAssignment(level,work,"warehouse_keeper".equals(v.role()))) return;
         // Automatic applicants may be triggered by a passer-by. Only the owner can prove access.
@@ -345,7 +343,7 @@ public final class SettlementService {
         var r=c.town.resident(npc);if(r==null||r.phase()!=SettlementRoster.Phase.INVITED)throw new IllegalArgumentException("real invited applicant required");var v=verifyVacancy(c,r.vacancy());
         verifyRecruitment(c.level,c.town,v,c.actor);
         var id=identity(c.level,c.town,npc);var found=EasyNpcBridge.find(npc,c.level);if(!found.ok()||found.handle()==null||!EasyNpcBridge.owned(id,c.level,found.handle()))throw new IllegalArgumentException("applicant identity not confirmed");
-        if ("builder".equals(v.role())) HomeResidence.hire(c,v,found.handle());
+        HomeResidence.hire(c,v,found.handle());
         // A failed ledger admission must leave an applicant, never an unpaid HIRED record.
         var j=SettlementJournal.get(c.level());
         if (!checkEvidence(c.level,c.town,false)) throw new IllegalStateException("payroll held or treasury unavailable");
