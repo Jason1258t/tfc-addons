@@ -23,6 +23,10 @@ final class HomeAssignment {
         return r.waiting()?null:replacement(town,book,r,today);
     }
 
+    static boolean needsReceiver(Town town,SettlementPayroll book,Order r,long today) {
+        return r.waiting() && town.resident(r.worker())==null && replacement(town,book,r,today)==null;
+    }
+
     private static @Nullable Resident replacement(Town town,SettlementPayroll book,Order r,long today) {
         if (r.complete || r.paused || r.installing || book.quarantined()
                 || !town.id().equals(r.town) || !town.owner().equals(r.owner) || town.core()!=r.core.asLong()
