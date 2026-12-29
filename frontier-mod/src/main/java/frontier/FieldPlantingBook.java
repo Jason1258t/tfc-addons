@@ -22,7 +22,7 @@ final class FieldPlantingBook {
 
     private record Terms(Territory.Parcel field,LandReview.Site site,BlockPos selected,int choice,
                          List<LandReview.Site> sites,List<Territory.Parcel> parcels,FieldCapacity.Quote load,
-                         List<BlockState> soil,int carrots,int cabbages,int barley,UUID prior) {}
+                         List<BlockState> soil,int carrots,int cabbages,int barley,FarmTax.Rates tax,UUID prior) {}
     record Offer(long nonce,long expires,UUID order,Terms terms,WeakReference<Mob> farmer,
                  WeakReference<ChestBlockEntity> chest) {
         boolean matches(Request q,long now) {
@@ -99,8 +99,9 @@ final class FieldPlantingBook {
         int carrots=seeds(access.chest(),FieldCrop.CARROT);
         int cabbages=seeds(access.chest(),FieldCrop.CABBAGE);
         int barley=seeds(access.chest(),FieldCrop.BARLEY);
+        var tax=surplus?FarmTax.read(c.core().getPersistentData(),now/24000L):null;
         var terms=new Terms(field,site,q.first(),q.choice(),List.copyOf(groups),List.copyOf(parcels),load,
-                beds.stream().map(level::getBlockState).toList(),carrots,cabbages,barley,previous==null?null:previous.order());
+                beds.stream().map(level::getBlockState).toList(),carrots,cabbages,barley,tax,previous==null?null:previous.order());
         if (assign) {
             require(terms.equals(offer.terms) && offer.farmer.get()==access.npc() && offer.chest.get()==access.chest(),CHANGED);
             var plan=FieldWork.fromBook(c.actor(),menu.corePos(),site.farmer(),beds,cycles,order,false,prefer,surplus);
@@ -122,7 +123,9 @@ final class FieldPlantingBook {
         var locations=groups.stream().map(s->s.beds().getFirst().toShortString()+" ("+s.beds().size()+")")
                 .collect(java.util.stream.Collectors.joining(" / "));
         String policy=prefer?"На зерновом поле сначала ячмень. Если нет семян или не подходит климат, допустимы овощи. ":"Свободный выбор культур. ";
-        String trade=surplus?"В запасе по 2 свежих овоща каждого вида. На продажу до 6 из нового сбора по 3 spur за штуку. Семена и ячмень остаются. ":"Урожай останется в хозяйстве. ";
+        String trade=surplus?"Фермер оставляет по 2 свежих овоща каждого вида. Из нового сбора продаёт до "
+                +FreeFarmCounter.TERMS.limit()+" шт. по "+FreeFarmCounter.TERMS.unitSpur()+" spur. Семена и ячмень остаются. Налог сейчас "
+                +tax.current()/100.0+" %"+(tax.next()<0?"":", со следующего периода "+tax.next()/100.0+" %")+". ":"Урожай останется в хозяйстве. ";
         out.putString("Estimate",trade+policy+"Пустых полей "+groups.size()+" · "+locations+". "+load.summary()+". Грядок "+beds.size()+" · сборов с каждой "+cycles+" · всего "+(beds.size()*cycles)
                 +". Семена в сундуке · морковь "+carrots+" · капуста "+cabbages+" · ячмень "+barley+
                 ". Фермер выбирает культуру по климату и запасам. Если семян не хватит, подождёт.");
