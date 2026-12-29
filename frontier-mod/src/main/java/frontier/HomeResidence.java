@@ -85,7 +85,7 @@ public final class HomeResidence {
         var stand=ResidentRoutines.adjacent(level,work);
         if (stand==null || !(EasyNpcBridge.entity(found) instanceof Mob mob))
             throw new IllegalArgumentException("Освободите место у работы · "+work.toShortString());
-        commute(level,mob,plan,stand);
+        commute(level,mob,plan.room(),plan.door(),stand);
         return mob;
     }
 
@@ -154,19 +154,10 @@ public final class HomeResidence {
         long bed=plan.head().asLong();
         if (v.bed()==bed) return;
         require(!town.homes().contains(bed) || town.freeHome(bed),"Койка уже занята");
-        var account=SettlementPayroll.get(level).account(npc);
-        require(account!=null && account.core()==town.core() && account.status()==SettlementPayroll.Status.OPEN
-                && account.reason()==SettlementPayroll.Reason.NONE,"Проверьте договор работника");
-        var data=ResidentRoutineData.get(level);
-        require(!data.quarantined(),"Проверьте журнал распорядка");
-        var id=SettlementService.identity(level,town,npc);
-        var found=EasyNpcBridge.find(npc,level);
-        require(found.ok() && found.handle()!=null && EasyNpcBridge.owned(id,level,found.handle()),
-                "Дождитесь работника в поселении");
-        var work=BlockPos.of(v.work());
-        require(level.hasChunkAt(work) && BuiltInRegistries.BLOCK.getKey(level.getBlockState(work).getBlock())
-                .toString().equals(v.workBlock()),"Восстановите рабочее место · "+work.toShortString());
-        var mob=workplace(level,plan,work,found.handle());
+        var mob=employee(c,npc,v);
+        var stand=ResidentRoutines.adjacent(level,BlockPos.of(v.work()));
+        require(stand!=null,"Освободите место у работы");
+        commute(level,mob,plan.room(),plan.door(),stand);
         var source=homeAtStart(Territory.get(level),booking,mob.blockPosition());
         if (source!=null) {
             require(level.hasChunkAt(source.door()) && level.hasChunkAt(source.entry()) && open(level,source),
@@ -185,6 +176,33 @@ public final class HomeResidence {
                 "Освободите место у изголовья · "+plan.room().toShortString());
         if (!apply) return;
         SettlementService.moveToRoom(c,v.id(),plan.head());
+        resetRest(c,npc,mob);
+    }
+
+    static Mob employee(SettlementService.Context c,UUID npc,SettlementRoster.Vacancy v) {
+        var level=c.level();
+        var town=c.town();
+        var account=SettlementPayroll.get(level).account(npc);
+        require(account!=null && account.core()==town.core() && account.status()==SettlementPayroll.Status.OPEN
+                && account.reason()==SettlementPayroll.Reason.NONE,"Проверьте договор работника");
+        var data=ResidentRoutineData.get(level);
+        require(!data.quarantined(),"Проверьте журнал распорядка");
+        var id=SettlementService.identity(level,town,npc);
+        var found=EasyNpcBridge.find(npc,level);
+        require(found.ok() && found.handle()!=null && EasyNpcBridge.owned(id,level,found.handle()),
+                "Дождитесь работника в поселении");
+        var work=BlockPos.of(v.work());
+        require(level.hasChunkAt(work) && BuiltInRegistries.BLOCK.getKey(level.getBlockState(work).getBlock())
+                .toString().equals(v.workBlock()),"Восстановите рабочее место · "+work.toShortString());
+        if (!(EasyNpcBridge.entity(found.handle()) instanceof Mob mob))
+            throw new IllegalArgumentException("Дождитесь работника в поселении");
+        return mob;
+    }
+
+    static void resetRest(SettlementService.Context c,UUID npc,Mob mob) {
+        var level=c.level();
+        var data=ResidentRoutineData.get(level);
+        var id=SettlementService.identity(level,c.town(),npc);
         // A move during rest gets a fresh route budget. Preserve any ongoing duty, delivery or lunch.
         var old=data.observation(npc);
         if (old!=null && old.phase().activity()==ResidentRoutinePolicy.Activity.REST) {
@@ -197,17 +215,19 @@ public final class HomeResidence {
     }
 
     /** Probe both directions with the real mob's abilities, without taking over its active navigation. */
-    private static void commute(ServerLevel level,Mob mob,HomePlan plan,BlockPos work) {
-        var room=plan.room();
+    static int commute(ServerLevel level,Mob mob,BlockPos room,@Nullable BlockPos door,BlockPos work) {
         int distance=ResidentRoutinePolicy.get().maxRouteDistance;
         if (!(mob.getNavigation() instanceof GroundPathNavigation ground)
                 || room.distSqr(work)>distance*distance)
             throw new IllegalArgumentException("Проверьте расстояние и доступ к работе · "+work.toShortString());
         var region=region(level,room,work);
-        require(allowed(level,path(region,mob,room,work,distance),plan.door(),null,ground.canPassDoors()),
+        var outward=path(region,mob,room,work,distance);
+        require(allowed(level,outward,door,null,ground.canPassDoors()),
                 "Нет пути от койки до работы · "+work.toShortString());
-        require(allowed(level,path(region,mob,work,room,distance),plan.door(),null,ground.canPassDoors()),
+        var back=path(region,mob,work,room,distance);
+        require(allowed(level,back,door,null,ground.canPassDoors()),
                 "Нет обратного пути от работы до койки · "+work.toShortString());
+        return outward.getNodeCount()+back.getNodeCount()-2;
     }
 
     private static PathNavigationRegion region(ServerLevel level,BlockPos start,BlockPos end) {
@@ -261,7 +281,7 @@ public final class HomeResidence {
         }
     }
 
-    private static boolean allowed(ServerLevel level,@Nullable Path path,BlockPos door,@Nullable BlockPos exit,
+    private static boolean allowed(ServerLevel level,@Nullable Path path,@Nullable BlockPos door,@Nullable BlockPos exit,
                                    boolean otherDoors) {
         if (path==null || !path.canReach()) return false;
         for (int i=0;i<path.getNodeCount();i++) {

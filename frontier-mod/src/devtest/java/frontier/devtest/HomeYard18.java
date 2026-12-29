@@ -37,7 +37,7 @@ public final class HomeYard18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-home18-yard").requires(s->s.hasPermission(4));
-        for (String step:new String[]{"pair","reload"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"pair","reload","consent"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
             mode=step;result="RUNNING";
@@ -157,6 +157,59 @@ public final class HomeYard18 {
         HomeResidenceProbe.pair(owner,CORE,first,worker,second,tenant);
     }
 
+    private static HomeRequest tenantPage(HomePlan plan,HomeRequest.View view) {
+        return new HomeRequest(81,view,plan.corner(),plan.end(),0,0,0,REVIEW,0);
+    }
+
+    /** Branch from a copy of PAIR. One spare fixture bed and two real private chest placements. */
+    private static void consent() {
+        var c=context();
+        var town=c.town();
+        var extra=BASE.offset(23,0,8);
+        var work=BASE.offset(20,0,-3);
+        var cash=BASE.offset(23,0,-3);
+        for (var p:new BlockPos[]{extra,extra.east(),work,cash})
+            require(level.isEmptyBlock(p) && Territory.get(level).at(p)==null,"occupied fixture "+p);
+        var firstContract=town.residence(worker).contract();
+        var secondContract=town.residence(tenant).contract();
+        accept(offer(tenantPage(OAK,HomeRequest.View.REHOUSE),REHOUSE));
+        bed(extra);
+        accept(offer(tenantPage(BIRCH,HomeRequest.View.REHOUSE),REHOUSE));
+        require(town.residence(worker).bed()==FOOT.east().asLong() && town.residence(tenant).bed()==extra.east().asLong()
+                && firstContract.equals(town.residence(worker).contract()) && secondContract.equals(town.residence(tenant).contract())
+                && town.freeHome(OAK.head().asLong()) && town.freeHome(BIRCH.head().asLong()),"municipal reassignment");
+        for (var p:new BlockPos[]{work,cash}) {
+            near(p);
+            owner.getInventory().selected=7;
+            owner.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,item("minecraft:chest"));
+            PrivateEmployment.placeChest(context(),p);
+        }
+        near(CORE);
+        var npc=PrivateEmployment.sign(c,BIRCH.head(),work,cash);
+        var before=town.residence(npc);
+        var pay=PrivateEmployment.view(c,npc);
+        var release=tenantPage(BIRCH,HomeRequest.View.RELEASE);
+        var ask=tenantPage(BIRCH,HomeRequest.View.REHOUSE);
+        require(!HomeBook.page(owner,release).getBoolean("Success") && page(site(BIRCH,0)).getBoolean("Ask"),
+                "occupied house released");
+        var agreement=offer(ask,REHOUSE);
+        require(!HomeBook.page(owner,ask.with(RELEASE_HOME,agreement.signature())).getBoolean("Success")
+                && !HomeBook.page(owner,agreement).getBoolean("Success") && before.equals(town.residence(npc)),
+                "substituted consent");
+        accept(offer(ask,REHOUSE));
+        var after=town.residence(npc);
+        var decline=page(tenantPage(OAK,HomeRequest.View.REHOUSE));
+        require(!decline.contains("Signature") && decline.getString("Status").startsWith("Отказ.")
+                && after.bed()==OAK.head().asLong() && after.contract().equals(before.contract())
+                && after.work()==before.work() && after.since()==before.since()
+                && pay.equals(PrivateEmployment.view(c,npc)) && town.freeHome(BIRCH.head().asLong()),"refusal "+decline);
+        accept(offer(release,RELEASE_HOME));
+        require(Territory.get(level).home(second)==null && BIRCH.complete(level)
+                && npc.equals(HomeResidence.occupant(town,OAK.head())),"manual clearance");
+        yard(17,256,64);
+        result="CONSENT PASS municipal=2 private=1 swapped=denied longer=denied released=1 till=64 npc="+npc;
+    }
+
     private static void run() throws Exception {
         if (clock<90) return;
         if (clock==90) {
@@ -204,6 +257,10 @@ public final class HomeYard18 {
         if (stage==3) {
             if (SettlementPayroll.get(level).paidTotal(CORE.asLong())!=256) return;
             checkPair(true);
+            if ("consent".equals(mode)) {
+                consent();
+                return;
+            }
             StandCalendar.set(level,13000);
             stage++;since=clock;
             return;

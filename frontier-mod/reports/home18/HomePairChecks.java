@@ -101,6 +101,54 @@ public final class HomePairChecks {
         });
     }
 
+    private void households() {
+        var roster=journal.roster;
+        var t=town();
+        var cottage=new HomePlan(new BlockPos(6,70,15),Direction.NORTH,"oak",true,12);
+        var other=new HomePlan(new BlockPos(19,70,15),Direction.NORTH,"birch");
+        long old=cottage.head().asLong(),next=other.head().asLong();
+        roster.addHome(t,old);
+        roster.addHome(t,next);
+        var approved=roster.approveFarm(t,FIRST,old,WORK,"minecraft:chest",10);
+        denied(()->roster.relocateSettler(t,approved,next,()->true));
+        denied(()->HomeRelease.vacant(t,cottage));
+        var arriving=roster.advance(t,approved,SettlementResidency.Stage.ARRIVING,11);
+        denied(()->roster.relocateSettler(t,arriving,next,()->true));
+        var farmer=roster.advance(t,arriving,SettlementResidency.Stage.SETTLED,12);
+        denied(()->HomeRelease.vacant(t,cottage));
+        denied(()->roster.relocateSettler(t,farmer,next,()->false));
+        var contract=new SettlementResidency.Contract(SECOND,OWNER,CORE.west().asLong());
+        var keeper=new SettlementResidency.Person(SECOND,BED,NEXT,"minecraft:chest",15,PrivatePayroll.ROLE,
+                SettlementResidency.Form.PRIVATE,SettlementResidency.Stage.SETTLED,contract);
+        var start=roster.signPrivate(t,keeper);
+        denied(()->roster.relocateSettler(t,keeper,next,()->true));
+        var active=roster.updatePrivate(t,start,start.transition(PrivatePayroll.State.ACTIVE));
+        int price=RestaurantCounter.PRICE;
+        var lunch=new LunchLedger(List.of(new LunchLedger.Receipt(new UUID(21,3),new UUID(21,4),9,price)),
+                LunchLedger.Phase.DONE,new CompoundTag());
+        var paid=roster.updatePrivate(t,active,new PrivatePayroll.Account(keeper,active.state(),
+                30+(price+1)*PrivatePayroll.PERIOD,15,price+1,0,lunch));
+        denied(()->roster.relocateSettler(t,farmer,BED,()->{throw new AssertionError("occupied");}));
+        roster.relocateSettler(t,farmer,next,()->true);
+        check(HomeRelease.vacant(t,cottage) && !t.freeHome(next),"old house still held");
+        denied(()->HomeRelease.vacant(t,other));
+        denied(()->roster.relocateSettler(t,farmer,old,()->true));
+        denied(()->roster.relocateSettler(t,keeper,old,()->false));
+        roster.relocateSettler(t,keeper,old,()->true);
+        denied(()->HomeRelease.vacant(t,cottage));
+        reload();
+        var f=town().independent(FIRST);
+        var k=town().residence(SECOND);
+        var after=town().privateAccounts.get(SECOND);
+        check(FIRST.equals(f.lotOwner()) && f.bed()==next && f.work()==WORK && f.since()==12
+                && k.bed()==old && k.work()==NEXT && k.contract().equals(contract) && k.since()==15
+                && town().freeHome(BED) && !town().freeHome(old) && !town().freeHome(next)
+                && after.equals(new PrivatePayroll.Account(k,paid.state(),paid.last(),15,paid.paid(),0,lunch))
+                && after.balance()==1 && journal.roster.claimed(contract.privateChest())
+                && !journal.book.used(FIRST) && !journal.book.used(SECOND),"households after restart");
+        System.out.println("PASS relocation refusal, reservation, farm title, private contract, wage, lunch and NBT");
+    }
+
     private void release() {
         var ledger=new CourierJob(null);
         var job=open(WORK,64);
@@ -493,6 +541,9 @@ public final class HomePairChecks {
             var manual=dir.resolve("manual.dat");
             try { new HomePairChecks(manual).manualChange(); }
             finally { Files.deleteIfExists(manual); }
+            var households=dir.resolve("households.dat");
+            try { new HomePairChecks(households).households(); }
+            finally { Files.deleteIfExists(households); }
             var release=dir.resolve("decree.dat");
             try { new HomePairChecks(release).release(); }
             finally { Files.deleteIfExists(release); }

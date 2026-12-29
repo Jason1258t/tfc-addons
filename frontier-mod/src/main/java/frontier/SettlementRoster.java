@@ -286,6 +286,33 @@ public final class SettlementRoster extends SettlementData {
         byNpc.put(p.npc(),t);
     }
 
+    /** A settled household and the private account embed the same address. Publish both in one checkpoint. */
+    void relocateSettler(Town t,Person expected,long bed,java.util.function.BooleanSupplier changeHome) {
+        mutable();
+        own(t);
+        if (journal!=null) journal.book.mutable();
+        UUID npc=expected.npc();
+        if (expected.form()==Form.MUNICIPAL || t.residence(npc)!=expected
+                || !npc.equals(t.bedReservations.get(expected.bed())) || !t.freeHome(bed))
+            throw new IllegalArgumentException("Жилец или койка изменились. Спросите снова");
+        var next=new Person(npc,bed,expected.work(),expected.workBlock(),expected.since(),
+                expected.profession(),expected.form(),expected.stage(),expected.contract());
+        var a=t.privateAccounts.get(npc);
+        Account updated=null;
+        if (expected.form()==Form.PRIVATE) {
+            if (a==null || !a.person().equals(expected) || !a.available() || a.lunches().pending())
+                throw new IllegalArgumentException("Дождитесь расчёта по частному договору и окончания обеда");
+            updated=new Account(next,a.state(),a.last(),a.worked(),a.paid(),a.owed(),a.lunches());
+        }
+        // External NPC storage is outside the journal. Finish all fallible validation first.
+        if (!changeHome.getAsBoolean()) throw new IllegalArgumentException("Житель не подтвердил новый адрес");
+        t.bedReservations.remove(expected.bed());
+        t.bedReservations.put(bed,npc);
+        t.settlers.put(npc,next);
+        if (updated!=null) t.privateAccounts.put(npc,updated);
+        changed();
+    }
+
     Person advance(Town t,Person expected,Stage next,long tick) {
         mutable();
         own(t);

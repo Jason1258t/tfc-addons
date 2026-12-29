@@ -3,6 +3,8 @@ package frontier.client;
 import frontier.FactoriaCoreMenu;
 import frontier.HomeRequest;
 import frontier.HomePlan;
+import frontier.MarketCatalog;
+import frontier.VisitorRules;
 import frontier.HomeRequest.Action;
 import frontier.HomeRequest.View;
 import frontier.WarehousePlan;
@@ -91,7 +93,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             if (reset) {
                 var next=switch (draft.view()) {
                     case WITHDRAW -> View.STAFF;
-                    case RELEASE -> site;
+                    case RELEASE, REHOUSE -> site;
                     default -> draft.view();
                 };
                 select(next,draft.facing(),draft.wood(),0);
@@ -126,6 +128,24 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         length=distance;
         site=View.project(site.panes(),pinned || length!=HomePlan.MIN_ROAD);
         select(site,draft.facing(),draft.wood(),0);
+    }
+
+    /** A catalogue hint only. The visitor's remaining stock and the purchase belong to trade. */
+    private Component glazing(boolean panes) {
+        if (!panes) return tr("blocks_help");
+        var help=tr("panes_help");
+        var offers=MarketCatalog.bundled().plan(VisitorRules.ROLE_TRADER_SUPPLIER,0).lots();
+        for (var lot:offers) if (!lot.buyback() && lot.result().item().equals("tfc:poured_glass")) {
+            var coins=Component.empty();
+            for (var payment:lot.payments()) {
+                var id=ResourceLocation.tryParse(payment.item());
+                if (id==null || !BuiltInRegistries.ITEM.containsKey(id)) return help;
+                if (!coins.getSiblings().isEmpty()) coins.append(" + ");
+                coins.append(payment.count()+" × ").append(BuiltInRegistries.ITEM.get(id).getDescription());
+            }
+            return tr("glass_lot",lot.result().count(),lot.price(),coins).copy().append("\n").append(help);
+        }
+        return help;
     }
 
     private boolean writingOff() {
@@ -185,7 +205,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         if (waiting!=null) return;
         if (confirm!=null) {
             // Keep confirmation outside the original button for destructive actions.
-            boolean separate=confirm==Action.WRITE_OFF || confirm==Action.CLOSE_JOB || confirm==Action.RELEASE_HOME;
+            boolean separate=confirm==Action.WRITE_OFF || confirm==Action.CLOSE_JOB || confirm==Action.RELEASE_HOME || confirm==Action.REHOUSE;
             button(separate?134:8,204,separate?170:120,tr("undo"),()->{confirm=null;buttons();});
             button(separate?8:134,204,separate?120:170,Component.translatable("frontier.land.confirm"),()->{
                 if (seen!=getMenu().landPage()) send(draft);
@@ -199,7 +219,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         else button(8,26,79,tr("site"),()->select(site,draft.facing(),draft.wood(),0));
         button(90,26,98,tr("staff"),()->select(View.STAFF,draft.facing(),draft.wood(),0));
         button(191,26,113,Component.translatable("frontier.land.refresh"),()->send(draft));
-        if (draft.view()!=View.STAFF && draft.view()!=View.WITHDRAW && draft.view()!=View.RELEASE && !page.hasUUID("Booking")) {
+        if (draft.view()!=View.STAFF && draft.view()!=View.WITHDRAW && draft.view()!=View.RELEASE && draft.view()!=View.REHOUSE && !page.hasUUID("Booking")) {
             int n=page.contains("Road")?page.getInt("Road"):length;
             button(8,124,19,tr("shorter"),()->road(n-1,false)).active=n>HomePlan.MIN_ROAD;
             button(29,124,101,tr(pinned?"road_auto":"road_mark"),()->road(n,!pinned))
@@ -208,7 +228,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             button(156,144,148,tr(site.panes()?"panes":"blocks"),()->{
                 site=View.project(!site.panes(),site.road());
                 select(site,draft.facing(),draft.wood(),0);
-            }).setTooltip(Tooltip.create(tr(site.panes()?"panes_help":"blocks_help")));
+            }).setTooltip(Tooltip.create(glazing(site.panes())));
             button(8,144,72,tr("turn",List.of("↑","→","↓","←").get(draft.facing())),
                     ()->select(site,(draft.facing()+1)%4,draft.wood(),0));
             button(82,144,69,tr(draft.wood()==0?"oak":"birch"),
@@ -241,6 +261,10 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                 action(writingOff()?Action.WRITE_OFF:Action.RESTORE,167,137).setTooltip(Tooltip.create(recoveryHint()));
             return;
         }
+        if (page.getBoolean("CanRehouse"))
+            button(73,204,70,tr(page.getBoolean("Ask")?"ask":"relocate"),
+                    ()->select(View.REHOUSE,draft.facing(),draft.wood(),0))
+                    .setTooltip(Tooltip.create(tr(page.getBoolean("Ask")?"ask_help":"relocate_help")));
         if (page.hasUUID("Occupant") && free.length>0)
             button(147,204,157,tr("next_worker"),()->parent.pickWorkplace(BlockPos.of(free[0])))
                     .setTooltip(Tooltip.create(tr("new_bed")));
@@ -344,7 +368,15 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         boolean staff=draft.view()==View.STAFF || draft.view()==View.WITHDRAW;
         var point=page.contains("Corner")?BlockPos.of(page.getLong("Corner")):draft.a();
         line(g,Component.literal("A  "+point.toShortString()),9,47,145,INK,mx,my);
-        if (draft.view()==View.WITHDRAW) {
+        if (draft.view()==View.REHOUSE) {
+            if (page.contains("TargetBed")) {
+                line(g,Component.literal(page.getString("Tenant")),157,47,145,INK,mx,my);
+                line(g,tr("from_bed",BlockPos.of(page.getLong("Head")).toShortString()),10,65,291,INK,mx,my);
+                line(g,tr("to_bed",BlockPos.of(page.getLong("TargetBed")).toShortString()),10,81,291,GREEN,mx,my);
+                line(g,tr("workplace",BlockPos.of(page.getLong("JobSite")).toShortString()),10,97,291,INK,mx,my);
+                g.drawWordWrap(font,tr(page.getBoolean("Ask")?"ask_help":"relocate_help"),x+10,y+114,291,INK);
+            }
+        } else if (draft.view()==View.WITHDRAW) {
             if (page.contains("JobBed"))
                 line(g,tr("bed_at",BlockPos.of(page.getLong("JobBed")).toShortString()),157,47,145,INK,mx,my);
             g.drawWordWrap(font,tr("withdraw_help"),x+10,y+60,291,INK);
@@ -370,7 +402,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                     var detail=label.copy();
                     if (ledger) detail.append("\n").append(tr("stock_counts",remaining,total,t.getInt("Stock"),t.getInt("Transit"),shortage));
                     if (t.getString("Item").equals("minecraft:glass_pane") || t.getString("Item").equals("minecraft:glass"))
-                        detail.append("\n").append(tr(page.getBoolean("Panes")?"panes_help":"blocks_help"));
+                        detail.append("\n").append(glazing(page.getBoolean("Panes")));
                     hover=detail;
                 }
                 top+=11;

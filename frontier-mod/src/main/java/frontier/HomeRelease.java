@@ -19,11 +19,18 @@ final class HomeRelease {
     record Consent(CompoundTag order,boolean registered,List<BlockState> blocks,
                    ChestBlockEntity chest,CompoundTag receipt,boolean erase) {}
 
+    static String reservation(SettlementRoster.Town town,long bed) {
+        for (var p:town.settlers()) if (p.bed()==bed)
+            return p.form()==SettlementResidency.Form.INDEPENDENT?"Койка закреплена за прибывающим фермером":
+                    "Койка закреплена за частным работником до завершения перехода";
+        return "Койка закреплена за вакансией. Сначала закройте её или переселите работника";
+    }
+
     static boolean vacant(SettlementRoster.Town town,HomePlan plan) {
         long head=plan.head().asLong();
         require(HomeResidence.occupant(town,plan.head())==null,"Сначала переселите жильца");
         boolean registered=town.homes().contains(head);
-        require(!registered || town.freeHome(head),"Сначала закройте пустую вакансию или переселите работника");
+        if (registered && !town.freeHome(head)) throw new IllegalArgumentException(reservation(town,head));
         return registered;
     }
 

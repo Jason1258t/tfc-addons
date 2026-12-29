@@ -129,21 +129,38 @@ def submit(root, step, source, route=None):
     return job
 
 
+def evidence_ready(folder):
+    # rsync publishes result.json before world/. All HOME18 fixtures use region (3,3).
+    verdict = folder / "result.json"
+    if not verdict.is_file():
+        return False
+    if json.loads(verdict.read_text())["verdict"] != "passed":
+        raise SystemExit("Inspect " + str(folder))
+    files = ("latest.log", "world/level.dat", "world/entities/r.3.3.mca", "world/region/r.3.3.mca",
+             "world/data/frontier_territory.dat", "world/data/frontier_settlement_journal.dat",
+             "world/data/frontier_settlement_roster.dat", "world/data/frontier_settlement_payroll.dat")
+    return all((folder / f).is_file() and (folder / f).stat().st_size > 0 for f in files)
+
+
 def collect(root, step, job, route=None):
     folder = cache / job
     for _ in range(12):
-        if (folder / "result.json").exists():
+        if evidence_ready(folder):
             break
         reply = mcp("stand_wait", dict(id=job, timeout=3500), 3600)
         with (root / (step + ".wait")).open("a") as f:
             print(reply, file=f)
-        if not (folder / "result.json").exists():
+        if not evidence_ready(folder):
             time.sleep(120)
+    if not evidence_ready(folder):
+        raise SystemExit("Incomplete local save, resume collection for " + job)
     result = json.loads((folder / "result.json").read_text())
     log = (folder / "latest.log").read_text(errors="replace")
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
     if step == "shift":
         marker = "FRONTIER HOME18 SHIFT PASS done=106 paid=192 till=64 pausedAt=1 resumedAt=1 manualAt=2 autoAt=3 reason=NO_HOME"
+    if step == "consent":
+        marker = "FRONTIER HOME18 YARD CONSENT PASS municipal=2 private=1 swapped=denied longer=denied released=1 till=64"
     if step == "decree":
         marker = "FRONTIER HOME18 DECREE PASS active=denied stale=denied replay=denied retained=2 paid=64 till=128"
     if step == "enlist":
@@ -206,6 +223,54 @@ def verify_step(root, route, step, job, world, prior):
     return current
 
 
+def pair_child(root, step):
+    # On a cold restart, do not replay the accepted first phase. An SSH failure at
+    # stand-queue runtime occurs before pushInputs/add. No other error permits submission.
+    parent = "20261229-144412-817a"
+    if step not in ("reload", "consent") or "PASS D4 pair loaded=false" not in (base / "build/pair-resume.log").read_text():
+        raise SystemExit("Check PAIR disk verdict")
+    if not evidence_ready(cache / parent):
+        raise SystemExit("Check PAIR transfer")
+    if step == "reload" and (root / "pair.id").read_text().strip() != parent:
+        raise SystemExit("Wrong PAIR source")
+    receipt = root / (step + ".id")
+    request = root / (step + ".request")
+    if not receipt.exists() and request.exists():
+        response = (root / (step + ".submit")).read_text().strip()
+        if not re.fullmatch(r"Ошибка: stand-queue runtime на [^:]+: ssh: connect to host [^ ]+ port 22: Operation timed out", response):
+            raise SystemExit("Ambiguous result. Recover ID via stand_jobs")
+        args = json.loads(request.read_text())
+        if args.get("worldJob") != parent or args.get("after") != parent or args.get("commands") != ["frontier-home18-yard " + step]:
+            raise SystemExit("Wrong child request")
+        listing = mcp("stand_jobs", {}, 120)
+        # A sibling referencing the same parent is legitimate. A match of this step requires review.
+        if "Runtime очереди: актуален" not in listing or args["note"] in listing or any(
+                parent in line and "frontier-home18-yard " + step in line for line in listing.splitlines()):
+            raise SystemExit("Review queue before continuing: " + listing[:140])
+        if checksum(root) != json.loads((root / "sha256.json").read_text()):
+            raise SystemExit("Frozen inputs changed")
+        # This marker precludes a second recovery even if the SSH response is lost.
+        with (root / (step + ".preflight")).open("x") as f:
+            f.write(listing)
+        request.rename(root / (step + ".offline.request"))
+        (root / (step + ".submit")).rename(root / (step + ".offline.submit"))
+    job = submit(root, step, parent)
+    if step == "reload":
+        world = collect(root, step, job)
+        worlds = "pair," + str(cache / parent / "world") + "," + world
+        subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
+                        "homeDiskChecks", "-PhomeWorlds=" + worlds], cwd=base, check=True)
+        return
+    world = collect(root, "consent", job)
+    disk = subprocess.check_output(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
+                                    "homeDiskChecks", "-PhomeWorlds=consent," + world], cwd=base, text=True)
+    (root / "consent.disk").write_text(disk)
+    npc = fields((cache / job / "latest.log").read_text(errors="replace"), "FRONTIER HOME18 YARD CONSENT PASS ")["npc"]
+    if fields(disk, "PASS consent ")["private"] != npc:
+        raise SystemExit("Private keeper identity differs")
+    print("Verified", job, "consent", npc, flush=True)
+
+
 def resume_build(root, step):
     source = glazed if step in ("admit", "enlist") else pause
     original = cache / source
@@ -228,7 +293,7 @@ def loss(root, carry):
         if (folder / "result.json").exists():
             if json.loads((folder / "result.json").read_text())["verdict"] != "passed":
                 raise SystemExit("Inspect carry " + parent)
-            if (folder / "world/data/frontier_courier.dat").exists() and (folder / "latest.log").exists():
+            if (folder / "world/data/frontier_courier.dat").exists() and evidence_ready(folder):
                 break
         time.sleep(60)
     else:
@@ -288,6 +353,8 @@ def follow(root, route, previous=None):
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
+    elif len(sys.argv) == 3 and sys.argv[1] in ("consent", "reload"):
+        pair_child(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access", "admit", "enlist", "decree"):
         resume_build(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 4 and sys.argv[1] == "loss":
@@ -299,4 +366,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")
+        raise SystemExit("yard.py freeze | yard.py run|reload|consent|shift|restore|access|admit|enlist|decree|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")
