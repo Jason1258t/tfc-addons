@@ -48,6 +48,8 @@ final class IrrigationBook {
             out.putLong("Signature",nonce);
         }
         out.putUUID("Worker",bid.worker());
+        out.putInt("PipesAvailable",bid.pipes());
+        out.putInt("ValvesAvailable",bid.valves());
         out.putInt("Layout",site.code());
         out.putInt("Missing",site.missing());
         out.putLong("Anchor",site.anchor().asLong());

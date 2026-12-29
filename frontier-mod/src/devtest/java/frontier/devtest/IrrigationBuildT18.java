@@ -132,7 +132,7 @@ public final class IrrigationBuildT18 {
         var offer=book.page(q,true);
         var approval=LandBook.buildApproval(q,offer);
         require(approval!=null && approval.id().equals(worker) && offer.getLong("Tank")==TANK.asLong()
-                && offer.getInt("Missing")==7 && offer.getString("Estimate").contains("Трубы 2 из 2, вентиль 1 из 1"),
+                && offer.getInt("Missing")==7 && offer.getInt("PipesAvailable")==2 && offer.getInt("ValvesAvailable")==1,
                 "wrong preview "+offer);
         book.page(new LandBook.Request(MENU,BUILD_ASSIGN,q.center(),q.first(),q.last(),farmer,approval.revision(),q.choice()),false);
         book.page(approval,false);

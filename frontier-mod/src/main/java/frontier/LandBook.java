@@ -195,6 +195,10 @@ public final class LandBook {
                 || page.contains("Error") || page.getInt("Layout")!=quote.choice() || !page.hasUUID("Worker")
                 || !page.contains("Tank",Tag.TAG_LONG) || !page.contains("Anchor",Tag.TAG_LONG)
                 || page.getLong("Anchor")!=quote.center().asLong() || page.getString("Estimate").isBlank()
+                || NONE.equals(page.getUUID("Worker")) || !page.contains("PipesAvailable",Tag.TAG_INT)
+                || !page.contains("ValvesAvailable",Tag.TAG_INT)
+                || page.getInt("PipesAvailable")<Integer.bitCount(page.getInt("Missing")>>>1)
+                || page.getInt("ValvesAvailable")<(page.getInt("Missing")&1)
                 || !FieldLayout.valid(quote.choice()) || quote.choice()==0) return false;
         var plan=FieldLayout.place(quote.choice(),quote.center());
         var tank=BlockPos.of(page.getLong("Tank"));

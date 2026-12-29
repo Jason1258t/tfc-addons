@@ -155,14 +155,26 @@ public final class FieldCareScene {
             press("layout_title");
             select(first,0);
             click(29,"←");
-            scene.check("Есть проверка схемы",button("layout_check")!=null && button("layout_water")!=null);
+            scene.check("Полоса упряжки",button("layout_reverse")!=null);
+        });
+        scene.ticks(6).shot("lane");
+        scene.client("Промышленное поле",()->{
+            click(29,"←");
+            scene.check("Есть проверка схемы",button("layout_farmer")!=null && button("layout_water")!=null);
+            press("build_open");
+            scene.check("До сметы",button("build_quote")!=null && button("build_sign")==null);
+        });
+        scene.ticks(6).shot("installation");
+        step(scene,"К схеме",()->press("back"),"READ");
+        scene.client("Схема сохранена",()->{
+            scene.check("Доступен поворот",button("layout_rotate")!=null && button("build_open")!=null);
         });
         scene.ticks(6).shot("layout");
         scene.client("Развернуть выпуск",()->press("layout_rotate"));
         scene.ticks(6).shot("rotated");
         scene.client("Оставить проход вместо линии",()->press("layout_water"));
         scene.ticks(6).shot("dry");
-        scene.client("Выбрать одну грядку",()->click(29,"→"));
+        scene.client("Выбрать одну грядку",()->{click(29,"→");click(29,"→");});
         scene.server("Подготовить ровно одну грядку",c->{
             var plan=FieldLayout.place(FieldLayout.code(FieldLayout.Design.BED,1,true),first);
             scene.check("Схема ничего не построила",plan.paths().stream().allMatch(p->c.level().getBlockState(p).is(Blocks.STONE))
