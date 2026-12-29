@@ -107,7 +107,8 @@ final class FieldGround {
         Planting {counts=Map.copyOf(counts);}
         String label() {
             var names=new StringJoiner(" · ");
-            for (var crop:FieldCrop.values()) if (counts.containsKey(crop))
+            for (var crop:List.of(FieldCrop.CARROT,FieldCrop.CABBAGE,FieldCrop.BARLEY,FieldCrop.TOMATO,FieldCrop.PUMPKIN))
+                if (counts.getOrDefault(crop,0)>0)
                 names.add(crop.label+" × "+counts.get(crop));
             return names.toString();
         }

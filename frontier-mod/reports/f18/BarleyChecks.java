@@ -32,7 +32,9 @@ public final class BarleyChecks {
             check(FieldCrop.choose(c,r,b)==expected,"deficit "+c+"/"+r+"/"+b);
         }
         check(!BARLEY.marketable && CARROT.marketable && CABBAGE.marketable,"counter eligibility");
-        check(new FieldGround.Planting(1,1,1,true).label().equals("морковь × 1 · капуста × 1 · ячмень × 1"),"label");
+        check(new FieldGround.Planting(java.util.Map.of(CARROT,1,CABBAGE,1,BARLEY,1),true).label().equals("морковь × 1 · капуста × 1 · ячмень × 1"),"label");
+        check(new FieldGround.Planting(java.util.Map.of(FieldCrop.PUMPKIN,3,FieldCrop.TOMATO,2,CARROT,0),true)
+                .label().equals("томат × 2 · тыква × 3"),"repeated harvest labels");
         check(IrrigationForecast.target(CARROT,BARLEY,true)==BARLEY,"actual grain");
         check(IrrigationForecast.target(BARLEY,CARROT,true)==CARROT,"actual vegetable");
         check(IrrigationForecast.target(CARROT,BARLEY,false)==null,"manual mismatch");
