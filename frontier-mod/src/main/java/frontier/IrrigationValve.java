@@ -72,13 +72,13 @@ public final class IrrigationValve extends BlockEntity {
         return "Автополив · "+mode+" · "+note+" · последняя подача "+lastCost+" мБ";
     }
 
-    private Direction side() {
+    Direction side() {
         return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
     }
 
     // A valve can still be mounted on the tank. Otherwise walk back along a straight
     // line, checking every section before looking up any fluid capability.
-    private BlockPos tail(SettlementService.Context ctx) {
+    BlockPos tail(SettlementService.Context ctx) {
         var l=ctx.level();
         var axis=side().getAxis();
         var tail=getBlockPos();
