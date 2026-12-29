@@ -29,6 +29,7 @@ final class CellarScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
     private Request waiting,quote;
     private CellarPage page;
     private CellarPage.Offer offer;
+    private UUID cleared;
     private Component problem,tooltip;
     private CompoundTag seen;
 
@@ -85,14 +86,22 @@ final class CellarScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         quote=page.quote(getMenu().containerId,getMenu().corePos(),floor());
         send(quote);
     }
+    private void reviewLoss() {
+        quote=page.lossQuote(getMenu().containerId,getMenu().corePos());
+        send(quote);
+    }
+    private CellarPage.Offer bill(CompoundTag p) {
+        return page.lost()?page.reviewLoss(quote,p):CellarPage.review(quote,p);
+    }
     private void sign() {
-        if (offer==null || !offer.equals(CellarPage.review(quote,seen))) {fail(tr("cellar_changed"));return;}
+        if (offer==null || !offer.equals(bill(seen))) {fail(tr("cellar_changed"));return;}
         send(offer.confirm());
     }
     private void send(Request q) {
         if (waiting!=null) return;
         if (q==null || q.action()!=CHEESE_LIST && seen!=getMenu().landPage()) {fail(tr("cellar_changed"));return;}
         seen=getMenu().landPage();
+        if (q.action()!=CHEESE_LIST) cleared=null;
         problem=null;ticks=0;waiting=q;
         PacketDistributor.sendToServer(q);
         buttons();
@@ -118,11 +127,20 @@ final class CellarScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         }
         if (waiting.action()==CHEESE_LIST) {
             var current=CellarPage.read(worker,work,p);
-            if (current==null || !current.follows(page)) {fail(tr("cellar_changed"));return;}
+            if (current==null || !current.follows(page) || cleared!=null && cleared.equals(current.order())) {
+                fail(tr("cellar_changed"));return;
+            }
+            if (current.order()!=null) cleared=null;
             page=current;
         } else if (waiting.action()==CHEESE_QUOTE) {
-            offer=CellarPage.review(waiting,p);
+            offer=bill(p);
             if (offer==null) {fail(tr("cellar_changed"));return;}
+        } else if (offer.loss()) {
+            if (!offer.cleared(p)) {fail(tr("cellar_changed"));return;}
+            cleared=offer.lostOrder();
+            page=null;waiting=null;
+            refresh();
+            return;
         } else {
             page=offer.receipt(p);
             if (page==null) {fail(tr("cellar_changed"));return;}
@@ -156,11 +174,22 @@ final class CellarScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         button(61,6,60,tr("portions"),()->minecraft.setScreen(new PortionScreen(this,worker,work,name))).active=waiting==null;
         if (waiting!=null) return;
         if (offer!=null) {
-            button(12,202,134,tr("keeper_edit"),this::refresh);
-            button(150,202,150,tr("confirm"),this::sign);
+            if (offer.loss()) {
+                // A double-click on the review button must not accept an irreversible write.
+                button(12,202,134,tr("cellar_loss_sign"),this::sign);
+                button(150,202,150,tr("back"),this::refresh);
+            } else {
+                button(12,202,134,tr("keeper_edit"),this::refresh);
+                button(150,202,150,tr("confirm"),this::sign);
+            }
             return;
         }
         button(245,6,60,tr("refresh"),this::refresh);
+        if (problem==null && page.lost()) {
+            button(12,202,134,tr("cheese_open"),parent::resume);
+            button(150,202,150,tr("cellar_loss_review"),this::reviewLoss);
+            return;
+        }
         if (problem!=null || !page.ready()) {
             button(12,202,288,tr("cheese_open"),parent::resume);
             return;
@@ -193,16 +222,22 @@ final class CellarScreen extends Screen implements MenuAccess<FactoriaCoreMenu> 
         g.drawCenteredString(font,title,x+156,y+11,0xffffe8ba);
         tooltip=null;
         wrap(g,tr("keeper_target",work.toShortString()),33,1,INK,mx,my);
-        wrap(g,tr("keeper_name",name),45,2,INK,mx,my);
+        if (cleared!=null && waiting==null && problem==null)
+            wrap(g,tr("cellar_cleared"),45,2,GREEN,mx,my);
+        else wrap(g,tr("keeper_name",name),45,2,INK,mx,my);
         if (problem!=null) wrap(g,problem,74,11,RED,mx,my);
         else if (waiting!=null) wrap(g,tr("waiting"),75,2,INK,mx,my);
         else if (offer!=null) {
             address(g,offer.confirm().last(),72,mx,my);
-            wrap(g,Component.literal(offer.estimate()),98,9,INK,mx,my);
+            if (offer.loss()) {
+                wrap(g,tr("cellar_loss_warning",offer.remaining()),98,4,RED,mx,my);
+                wrap(g,Component.literal(offer.estimate()),140,5,INK,mx,my);
+            } else wrap(g,Component.literal(offer.estimate()),98,9,INK,mx,my);
         } else if (page.order()!=null) {
             address(g,page.floor(),72,mx,my);
-            wrap(g,Component.literal(page.status()),98,6,page.phase().equals("HELD")?RED:INK,mx,my);
-            wrap(g,tr("cellar_tracking"),162,3,GREEN,mx,my);
+            wrap(g,Component.literal(page.status()),98,6,page.lost() || page.phase().equals("HELD")?RED:INK,mx,my);
+            if (page.lost()) wrap(g,tr("cellar_lost",page.remaining()),162,3,RED,mx,my);
+            else wrap(g,tr("cellar_tracking"),162,3,GREEN,mx,my);
         } else if (!page.ready()) {
             wrap(g,Component.literal(page.status()),74,7,RED,mx,my);
             wrap(g,tr("cellar_stock"),148,4,INK,mx,my);
