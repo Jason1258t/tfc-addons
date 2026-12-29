@@ -114,7 +114,7 @@ public final class FieldWork {
                 throw new IllegalArgumentException("Нужна загруженная грядка " + soil.toShortString());
             try {
                 if (lane != null) {
-                    adopted.add(SownStrip.inspect(level, bed));
+                    adopted.add(SownStrip.inspect(level, bed, lane.crop()));
                     continue;
                 }
                 if (!level.getBlockState(bed.plant()).isAir())

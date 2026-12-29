@@ -22,7 +22,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 /** One authorized straight pass. Inventory stays in the real drill, the ledger stores observations only. */
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class SowingJob extends SettlementData {
-    public record View(UUID order, String phase, String status, int planted, int total, int remaining) {}
+    public record View(UUID order, String phase, String status, int planted, int total, int remaining, String crop) {}
     enum Phase { APPROACH, TOWING, PAUSED, HELD, CANCELLED, DONE }
 
     static final class Run {
@@ -38,7 +38,7 @@ public final class SowingJob extends SettlementData {
 
         Run(SowingLane lane) { this.lane=lane; remaining=lane.total(); }
         boolean active() { return phase!=Phase.DONE && phase!=Phase.CANCELLED; }
-        View view() { return new View(lane.order(),phase.name(),status,Long.bitCount(mask),lane.total(),remaining); }
+        View view() { return new View(lane.order(),phase.name(),status,Long.bitCount(mask),lane.total(),remaining,lane.crop().id); }
         void stop() {
             if (actor.get()!=null && route.get()!=null) actor.get().goalSelector.removeGoal(route.get());
             actor.clear();
@@ -96,7 +96,7 @@ public final class SowingJob extends SettlementData {
             var survey=p.survey(owner);
             if (survey.problem()!=null) { pause(h,c,survey.problem(),false); return; }
             long previous=mask;
-            if (!observe(survey.mask(),SowingLane.inventory(c))) { pause(h,c,"COUNT",true); return; }
+            if (!observe(survey.mask(),p.inventory(c))) { pause(h,c,"COUNT",true); return; }
             // Only a new, balanced seed debit can mark a planting. Never re-mark a replacement.
             SownStrip.mark(level,p,mask & ~previous);
             if (phase==Phase.PAUSED) {
@@ -178,8 +178,11 @@ public final class SowingJob extends SettlementData {
         var person=town.independent(farmer);
         if (!owner.getUUID().equals(town.owner()) || person==null || book.stepping)
             throw new IllegalArgumentException("Нужны основатель и самостоятельный фермер");
-        var p=new SowingLane(order,town.id(),town.owner(),farmer,horse,drill,core,BlockPos.of(person.work()),first,heading,length);
         var old=book.jobs.get(order);
+        var c=level.getEntity(drill);
+        // Replay identifies the original order even after the last seed left the drill.
+        var crop=old==null?SowingLane.loadedCrop(c):old.lane.crop();
+        var p=new SowingLane(order,town.id(),town.owner(),farmer,horse,drill,core,BlockPos.of(person.work()),first,heading,length,crop);
         if (old!=null) {
             if (!old.lane.equals(p)) throw new IllegalArgumentException("Этот номер уже занят");
             return old.view();
@@ -187,10 +190,9 @@ public final class SowingJob extends SettlementData {
         if (book.jobs.size()>=2048 || book.jobs.values().stream().anyMatch(r->r.active() && p.overlaps(r.lane))
                 || !p.free(level) || p.access(owner)==null)
             throw new IllegalArgumentException("Полоса, упряжка или хозяйство недоступны");
-        var c=level.getEntity(drill);
         if (!(level.getEntity(horse) instanceof AbstractHorse h) || c==null || !p.aligned(h,c)
-                || SowingLane.inventory(c)!=p.total())
-            throw new IllegalArgumentException("Проверьте стойло и семена капусты в первой ячейке сеялки");
+                || p.inventory(c)!=p.total())
+            throw new IllegalArgumentException("Проверьте стойло и семена "+crop.genitive+" в первой ячейке сеялки. Нужно ровно "+p.total()+" семян");
         try {
             var survey=p.survey(owner);
             if (survey.problem()!=null || survey.mask()!=0)
@@ -272,6 +274,7 @@ public final class SowingJob extends SettlementData {
             t.putLong("First",p.first().asLong());
             t.putString("Heading",p.heading().name());
             t.putInt("Length",p.length());
+            if (p.crop()!=FieldCrop.CABBAGE) t.putString("Crop",p.crop().name());
             t.putString("Phase",run.phase.name());
             t.putString("Status",run.status);
             t.putLong("Mask",run.mask);
@@ -290,7 +293,8 @@ public final class SowingJob extends SettlementData {
                 var t=(CompoundTag)row;
                 var p=new SowingLane(t.getUUID("Order"),t.getUUID("Town"),t.getUUID("Owner"),t.getUUID("Farmer"),
                         t.getUUID("Horse"),t.getUUID("Drill"),BlockPos.of(number(t,"Core")),BlockPos.of(number(t,"Work")),
-                        BlockPos.of(number(t,"First")),Direction.valueOf(t.getString("Heading")),t.getInt("Length"));
+                        BlockPos.of(number(t,"First")),Direction.valueOf(t.getString("Heading")),t.getInt("Length"),
+                        t.contains("Crop")?FieldCrop.valueOf(t.getString("Crop")):FieldCrop.CABBAGE);
                 var run=new Run(p);
                 run.phase=Phase.valueOf(t.getString("Phase"));
                 run.status=t.getString("Status");

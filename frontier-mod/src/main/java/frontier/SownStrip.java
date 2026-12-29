@@ -64,12 +64,14 @@ final class SownStrip {
     static void validate(List<Job> beds, int cycles) {
         if (cycles != 1 || beds.size() < 6 || beds.size() > MAX_BEDS || beds.size() % 3 != 0)
             throw new IllegalArgumentException("Для сеялки допустим один сбор с 2–12 рядов по три грядки");
+        var crop = beds.getFirst().crop;
+        if (!SowingLane.supports(crop)) throw new IllegalArgumentException("Недоступная культура сеялки");
         var origin = beds.getFirst().plot.soil();
         int dz = Integer.compare(beds.get(3).plot.soil().getZ(), origin.getZ());
         for (int i = 0; i < beds.size(); i++) {
             var j = beds.get(i);
             if (dz == 0 || !origin.offset(i % 3, 0, dz * (i / 3)).equals(j.plot.soil())
-                    || j.crop != FieldCrop.CABBAGE || j.seeds < 0 || j.food < 0
+                    || j.crop != crop || j.seeds < 0 || j.food < 0
                     || j.phase == Phase.SKIPPED && (j.seeds != 0 || j.food != 0)
                     || j.phase == Phase.SCOUT || j.phase == Phase.FETCH
                     || j.phase == Phase.PLANT || j.phase == Phase.RESTOCK)
@@ -77,9 +79,9 @@ final class SownStrip {
         }
     }
 
-    static Job inspect(ServerLevel level, Plot p) throws ReflectiveOperationException {
+    static Job inspect(ServerLevel level, Plot p, FieldCrop crop) throws ReflectiveOperationException {
         var job = new Job(p);
-        job.crop = FieldCrop.CABBAGE;
+        job.crop = crop;
         if (level.isEmptyBlock(p.plant())) {
             job.phase = Phase.SKIPPED;
             job.status = "CROP_MISSING";

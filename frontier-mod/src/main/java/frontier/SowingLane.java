@@ -16,8 +16,20 @@ import net.minecraft.world.phys.Vec3;
 
 /** First cell is the centre soil at the hitch. Never give a live drill access to an unverified turn. */
 record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UUID drill, BlockPos core,
-                  BlockPos work, BlockPos first, Direction heading, int length) {
+                  BlockPos work, BlockPos first, Direction heading, int length, FieldCrop crop) {
+    // Pre-barley orders and their existing fixtures always planted cabbage.
+    SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UUID drill, BlockPos core,
+               BlockPos work, BlockPos first, Direction heading, int length) {
+        this(order,town,owner,farmer,horse,drill,core,work,first,heading,length,FieldCrop.CABBAGE);
+    }
+
+    static boolean supports(FieldCrop crop) {
+        return crop==FieldCrop.CABBAGE || crop==FieldCrop.BARLEY;
+    }
+
     SowingLane {
+        if (!supports(crop))
+            throw new IllegalArgumentException("Положите семена капусты или ячменя в первую ячейку сеялки");
         if (heading==null || heading.getAxis()!=Direction.Axis.Z || length<2 || length>12
                 || first.getY()+1!=work.getY() || first.distManhattan(work)>44 || farmer.equals(horse)
                 || farmer.equals(drill) || horse.equals(drill))
@@ -88,14 +100,22 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
                 && forward(h)>=-.25 && forward(h)<=length+2.9 && forward(c)>=-2.7 && lead>1.3 && lead<2.7;
     }
 
-    static int inventory(Entity c) {
+    static FieldCrop loadedCrop(Entity drill) {
+        if (drill instanceof Container inv && inv.getContainerSize()==9) {
+            var seed=inv.getItem(0);
+            for (var candidate:FieldCrop.values()) if (supports(candidate) && candidate.seed(seed)) return candidate;
+        }
+        return null;
+    }
+
+    int inventory(Entity c) {
         var id=BuiltInRegistries.ENTITY_TYPE.getKey(c.getType());
         if (!id.getNamespace().equals("tfcastikorcarts") || !id.getPath().startsWith("seed_drill/")
                 || !(c instanceof Container inv) || inv.getContainerSize()!=9) return -1;
         for (int i=1;i<9;i++) if (!inv.getItem(i).isEmpty()) return -1;
         ItemStack seed=inv.getItem(0);
         if (seed.isEmpty()) return 0;
-        return FieldCrop.CABBAGE.seed(seed) && seed.getCount()<=seed.getMaxStackSize() ? seed.getCount() : -1;
+        return crop.seed(seed) && seed.getCount()<=seed.getMaxStackSize() ? seed.getCount() : -1;
     }
 
     // EntityData seeds are consumed by the installed drill. Rebind them to its real inventory after reload.
@@ -107,7 +127,7 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
     record Survey(long mask, String problem) {}
     Survey survey(ServerPlayer actor) throws ReflectiveOperationException {
         var l=actor.serverLevel();
-        var crop=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:crop/cabbage")).orElseThrow();
+        var plantBlock=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:crop/"+crop.id)).orElseThrow();
         long mask=0;
         for (int row=-3;row<=length+3;row++) for (int x=-2;x<=2;x++) {
             var p=soil(x,row);
@@ -118,17 +138,17 @@ record SowingLane(UUID order, UUID town, UUID owner, UUID farmer, UUID horse, UU
             var state=l.getBlockState(plant);
             if (Math.abs(x)==2 || row<0 || row>=length) {
                 if (!state.isAir() || !l.getBlockState(p).isFaceSturdy(l,p,Direction.UP)
-                        || crop.defaultBlockState().canSurvive(l,plant)) return new Survey(0,"MARGIN");
+                        || plantBlock.defaultBlockState().canSurvive(l,plant)) return new Survey(0,"MARGIN");
                 continue;
             }
-            if (!state.isAir() && !state.is(crop)) return new Survey(0,"OCCUPIED");
-            if (state.is(crop)) {
+            if (!state.isAir() && !state.is(plantBlock)) return new Survey(0,"OCCUPIED");
+            if (state.is(plantBlock)) {
                 if (l.getBlockEntity(plant)==null) return new Survey(0,"CROP");
                 mask|=1L<<(row*3+x+1);
             }
             var weather=FieldCrop.measure(l,p);
             if (weather!=null && !Earthworks.allows(l,farmer,p,weather.hydration())) return new Survey(0,"HYDRATION");
-            if (weather==null || !FieldCrop.CABBAGE.suitable(l,p,weather)) return new Survey(0,"CLIMATE");
+            if (weather==null || !crop.suitable(l,p,weather)) return new Survey(0,"CLIMATE");
         }
         return new Survey(mask,null);
     }

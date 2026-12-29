@@ -53,7 +53,8 @@ public final class SowingCommand {
                         BlockPosArgument.getBlockPos(c,"first"),mode.equals("north")?Direction.NORTH:Direction.SOUTH,
                         IntegerArgumentType.getInteger(c,"length"));
             }
-            src.sendSuccess(()->Component.literal("Сеялка "+view.order()+" · "+view.phase()+" / "+view.status()
+            String label=view.crop().equals(FieldCrop.BARLEY.id)?FieldCrop.BARLEY.label:FieldCrop.CABBAGE.label;
+            src.sendSuccess(()->Component.literal("Сеялка "+view.order()+" · "+label+" · "+view.phase()+" / "+view.status()
                     +" · посеяно "+view.planted()+"/"+view.total()+" · остаток "+view.remaining()),false);
             return 1;
         } catch (IllegalArgumentException | IllegalStateException error) {
