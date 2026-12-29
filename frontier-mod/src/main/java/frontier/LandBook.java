@@ -30,7 +30,7 @@ public final class LandBook {
         SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN, PLANT_QUOTE, PLANT_ASSIGN, CARE_STOP,
         DRILL_QUOTE, DRILL_ASSIGN, BUILD_QUOTE, BUILD_ASSIGN, BUILD_RETURN,
         FARM_LIST, FARM_QUOTE, FARM_BUY, FARM_CANCEL, FARM_TAX_VIEW, FARM_TAX_SET,
-        FARM_TARGET_VIEW, FARM_TARGET_SET
+        FARM_TARGET_VIEW, FARM_TARGET_SET, HARVEST_STOP
     }
     private LandBook() {}
 
@@ -120,6 +120,29 @@ public final class LandBook {
     static boolean surplus(int choice) { return (choice & SURPLUS)!=0; }
     static int harvests(int choice) { return choice & ~(GRAIN_FIRST|SURPLUS); }
     static boolean grainFirst(int choice) { return (choice & GRAIN_FIRST)!=0; }
+
+    /** Stop only the seasonal job on the inspected column. The map may be one level above or below the soil. */
+    public static Request stopHarvest(int menu,BlockPos center,CompoundTag inspect) {
+        var card=inspect.getCompound("FieldCare");
+        if (!Action.INSPECT.name().equals(inspect.getString("Action")) || !inspect.getBoolean("Success")
+                || inspect.contains("Error") || inspect.contains("Decree") || !inspect.getBoolean("Field")
+                || !inspect.hasUUID("Parcel") || !inspect.contains("Version",Tag.TAG_LONG)
+                || !card.contains("Pos",Tag.TAG_LONG) || !card.hasUUID("CareOrder")
+                || !card.hasUUID("HarvestOrder") || NONE.equals(card.getUUID("HarvestOrder"))
+                || !card.contains("HarvestSoil",Tag.TAG_LONG) || !card.getBoolean("CanStop")
+                || card.getLong("SeasonEnd")<=0 || !card.contains("Finish",Tag.TAG_STRING) || !card.getString("Finish").isEmpty()
+                || !card.contains("HarvestSignature",Tag.TAG_LONG) || card.getLong("HarvestSignature")==0) return null;
+        var pos=BlockPos.of(card.getLong("Pos"));
+        var soil=BlockPos.of(card.getLong("HarvestSoil"));
+        if (soil.getX()!=pos.getX() || soil.getZ()!=pos.getZ() || Math.abs(soil.getY()-pos.getY())>1) return null;
+        return new Request(menu,Action.HARVEST_STOP,center,soil,soil,card.getUUID("HarvestOrder"),card.getLong("HarvestSignature"),0);
+    }
+
+    public static boolean harvestStopped(Request stop,CompoundTag page) {
+        return stop!=null && stop.action()==Action.HARVEST_STOP && Action.HARVEST_STOP.name().equals(page.getString("Action"))
+                && page.getBoolean("Success") && !page.contains("Error") && page.hasUUID("Order") && stop.id().equals(page.getUUID("Order"))
+                && page.contains("Pos",Tag.TAG_LONG) && stop.first().asLong()==page.getLong("Pos");
+    }
 
     public static Request plantQuote(int menu,BlockPos center,CompoundTag field,int cycles) {
         return plantQuote(menu,center,field,cycles,false);

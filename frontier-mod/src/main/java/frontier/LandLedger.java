@@ -27,7 +27,7 @@ final class LandLedger {
                     || q.action()==Action.FARM_BUY || q.action()==Action.FARM_CANCEL;
             boolean build=q.action()==Action.BUILD_QUOTE || q.action()==Action.BUILD_ASSIGN || q.action()==Action.BUILD_RETURN;
             boolean drill=q.action()==Action.DRILL_QUOTE || q.action()==Action.DRILL_ASSIGN;
-            boolean planting=q.action()==Action.PLANT_QUOTE || q.action()==Action.PLANT_ASSIGN;
+            boolean planting=q.action()==Action.HARVEST_STOP || q.action()==Action.PLANT_QUOTE || q.action()==Action.PLANT_ASSIGN;
             boolean care=q.action()==Action.CARE_LIST || q.action()==Action.CARE_QUOTE || q.action()==Action.CARE_ASSIGN || q.action()==Action.CARE_STOP;
             boolean keeper=q.action()==Action.KEEPER_LIST || q.action()==Action.KEEPER_OPEN || q.action()==Action.KEEPER_HIRE;
             boolean irrigation=q.action()==Action.SET_IRRIGATION || q.action()==Action.CLEAR_IRRIGATION;
@@ -39,6 +39,7 @@ final class LandLedger {
                 if (purchase) menu.kitchenOffer=null;
                 if (q.action()!=Action.BUILD_ASSIGN) menu.buildOffer=null;
                 if (q.action()!=Action.DRILL_ASSIGN) menu.drillOffer=null;
+                if (q.action()!=Action.HARVEST_STOP) menu.harvestOffer=null;
                 if (q.action()!=Action.PLANT_ASSIGN) menu.plantingOffer=null;
                 if (q.action()!=Action.CARE_ASSIGN) menu.careOffer=null;
                 if (!keeper) menu.keeperOffer=null;
@@ -53,6 +54,7 @@ final class LandLedger {
                 else if (purchase) KitchenOrderBook.page(c,q,out);
                 else if (build) IrrigationBook.page(c,q,out);
                 else if (drill) FieldDrillBook.page(c,q,out);
+                else if (q.action()==Action.HARVEST_STOP) FieldBook.stop(c,q,out);
                 else if (planting) FieldPlantingBook.page(c,q,out);
                 else if (care) FieldCareBook.page(c,q,out);
                 else if (keeper) KeeperBook.page(c,q,out);
@@ -188,6 +190,7 @@ final class LandLedger {
             if (player.containerMenu instanceof FactoriaCoreMenu menu) {
                 menu.networkOffer=null;
                 menu.careOffer=null;
+                menu.harvestOffer=null;
                 menu.plantingOffer=null;
                 menu.drillOffer=null;
                 menu.buildOffer=null;
@@ -234,7 +237,7 @@ final class LandLedger {
         return switch (q.action()) {
             case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
                     KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
-                    SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN,CARE_STOP,PLANT_QUOTE,PLANT_ASSIGN,
+                    SET_IRRIGATION,CLEAR_IRRIGATION,CARE_LIST,CARE_QUOTE,CARE_ASSIGN,CARE_STOP,PLANT_QUOTE,PLANT_ASSIGN,HARVEST_STOP,
                     DRILL_QUOTE,DRILL_ASSIGN,BUILD_QUOTE,BUILD_ASSIGN,BUILD_RETURN,FARM_LIST,FARM_QUOTE,FARM_BUY,FARM_CANCEL,FARM_TAX_VIEW,FARM_TAX_SET,FARM_TARGET_VIEW,FARM_TARGET_SET ->
                     throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
@@ -275,6 +278,7 @@ final class LandLedger {
                     }
                     out.putBoolean("Field",p.kind()==Territory.Kind.FIELD);
                     FieldBook.inspect(c,p,a,out);
+                    FieldBook.offer(c,p,q,out);
                     if (out.contains("FieldCare")) {
                         var care=out.getCompound("FieldCare");
                         var reason=care.getString("Reason");

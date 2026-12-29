@@ -31,6 +31,7 @@ public class FactoriaCoreMenu extends AbstractContainerMenu {
     KeeperBook.Offer keeperOffer;
     StorageNetworks.Offer networkOffer;
     FieldCareBook.Offer careOffer;
+    FieldBook.HarvestOffer harvestOffer;
     FieldPlantingBook.Offer plantingOffer;
     FieldDrillBook.Offer drillOffer;
     IrrigationBook.Offer buildOffer;
