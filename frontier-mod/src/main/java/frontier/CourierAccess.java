@@ -69,13 +69,17 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
     }
 
     static boolean dedicated(SettlementRoster roster, ResidentRoutineData routines, Binding b) {
+        return dedicated(roster,routines,b,null);
+    }
+
+    private static boolean dedicated(SettlementRoster roster, ResidentRoutineData routines, Binding b,CourierOrder.Supply supply) {
         long dest = b.receiver.asLong(), work = b.source.asLong();
         // An unpaid private cash box remains reserved after its employee leaves the census.
-        if (roster.quarantined() || routines.quarantined() || roster.claimed(dest)) return false;
+        if (roster.quarantined() || routines.quarantined() || supply==null && roster.claimed(dest)) return false;
         for (var t : roster.towns()) {
             if (t.core() == dest || t.homes().contains(dest) || Objects.equals(t.treasury(), dest)
                     || Objects.equals(t.treasury(), work)) return false;
-            for (var v : t.vacancies()) if (v.work() == dest) return false;
+            for (var v : t.vacancies()) if (v.work()==dest && (supply==null || !v.id().equals(supply.vacancy()))) return false;
             for (var p : t.settlers()) {
                 if (p.work() == dest || p.work() == work && !p.npc().equals(b.worker)) return false;
                 if (p.contract() != null && (Objects.equals(p.contract().privateChest(), dest)
@@ -107,7 +111,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
         var town = roster.townOf(worker);
         if (roster.quarantined() || town == null || core.asLong() != town.core()) return null;
         var b = employment(town, SettlementPayroll.get(level), actor.getUUID(), worker, dest,bin);
-        if (b == null || supply==null && !dedicated(roster, ResidentRoutineData.get(level), b)
+        if (b == null || !dedicated(roster, ResidentRoutineData.get(level), b,supply)
                 || b.form == Form.PRIVATE && !privateCanWork(level, worker, b.owner)) return null;
         var id = new VisitorIdentity(worker, b.founder, level.dimension().location().toString(), core);
         var found = EasyNpcBridge.find(worker, level);
