@@ -62,7 +62,7 @@ public final class HomeBookScene {
                 page().getBoolean("Success")==success && page().contains("Error")!=success));
     }
 
-    private static void bill(Scene scene,String wood,boolean east) {
+    private static void bill(Scene scene,String wood,boolean east,boolean panes) {
         var page=page();
         var rows=page.getList("Bill",Tag.TAG_COMPOUND);
         var counts=new HashMap<String,Integer>();
@@ -73,7 +73,9 @@ public final class HomeBookScene {
         scene.check("Шесть позиций сметы · "+wood,rows.size()==6 && counts.equals(Map.of(
                 "tfc:wood/planks/"+wood,69, "tfc:wood/planks/"+wood+"_stairs",23,
                 "tfc:wood/log/"+wood,8, "tfc:wood/door/"+wood,1,
-                "minecraft:glass",4, "minecraft:white_bed",1)));
+                panes?"minecraft:glass_pane":"minecraft:glass",4, "minecraft:white_bed",1)));
+        scene.check("Выбор окон и кнопка замены",page.getBoolean("Panes")==panes
+                && button(panes?"home.panes":"home.blocks")!=null);
         var door=east?corner.south(2).above():corner.east(2).above();
         var head=east?corner.west(3).south().above():corner.east().south(3).above();
         scene.check("Угол, вход, койка и подход",wood.equals(page.getString("Wood"))
@@ -110,11 +112,25 @@ public final class HomeBookScene {
         });
         scene.ticks(6).shot("map");
         reply(scene,"Открыть дом",()->press("home.open"),"HOME_REVIEW",true);
-        scene.client("Дуб, вход на север",()->bill(scene,"oak",false)).ticks(6).shot("bill");
+        scene.client("Дуб, вход на север",()->bill(scene,"oak",false,false)).ticks(6).shot("bill");
         reply(scene,"Повернуть вход",()->press("home.turn","↑"),"HOME_REVIEW",true);
-        scene.client("Дуб, вход на восток",()->bill(scene,"oak",true));
+        scene.client("Дуб, вход на восток",()->bill(scene,"oak",true,false));
         reply(scene,"Выбрать берёзу",()->press("home.oak"),"HOME_REVIEW",true);
-        scene.client("Берёза, вход на восток",()->bill(scene,"birch",true)).ticks(6).shot("rotated");
+        var offers=new java.util.HashSet<Long>();
+        scene.client("Берёза, вход на восток",()->{
+            bill(scene,"birch",true,false);
+            offers.add(page().getLong("Signature"));
+        }).ticks(6).shot("rotated");
+        reply(scene,"Выбрать стеклянные панели",()->press("home.blocks"),"HOME_REVIEW",true);
+        scene.client("Окна из четырёх панелей",()->{
+            bill(scene,"birch",true,true);
+            scene.check("Новая подпись для панелей",offers.add(page().getLong("Signature")));
+        }).ticks(6).shot("panes");
+        reply(scene,"Вернуть стеклянные блоки",()->press("home.panes"),"HOME_REVIEW",true);
+        scene.client("Восстановлена исходная смета",()->{
+            bill(scene,"birch",true,false);
+            scene.check("Повторный выбор блоков с новой подписью",offers.add(page().getLong("Signature")));
+        });
         scene.server("После примерки в точке А появился сундук",c->c.set(corner,Blocks.CHEST.defaultBlockState()));
         reply(scene,"Строитель",()->press("home.staff"),"HOME_REVIEW",true);
         scene.client("Первое условие найма",()->scene.check("Предложено назначить казну, аванс недоступен",
