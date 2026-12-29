@@ -123,6 +123,14 @@ public final class BookChecks {
         check(LandBook.plantQuote(14,center,field,0)==null && LandBook.plantQuote(14,center,field,17)==null,
                 "plant cycle bounds");
         var q=LandBook.plantQuote(14,center,field,16);
+        var preferred=LandBook.plantQuote(14,center,field,16,true);
+        check(LandBook.plantApproval(preferred,review)==null,"preference must be quoted");
+        review.putBoolean("PreferGrain",true);
+        check(LandBook.plantApproval(q,review)==null,"substituted policy");
+        var signed=LandBook.plantApproval(preferred,review);
+        check(signed!=null && LandBook.grainFirst(signed.choice()) && LandBook.harvests(signed.choice())==16,
+                "grain policy bound to quote");
+        review.remove("PreferGrain");
         field.putString("Action","FIELD_FORECAST");
         field.putLong("Pos",bed.asLong());
         check(q.equals(LandBook.plantQuote(14,center,field,16)),"forecast origin");

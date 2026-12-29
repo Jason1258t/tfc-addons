@@ -231,6 +231,13 @@
          "expect":["FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
+    "frontier-barley-drill": {
+      "steps": [
+        {"name":"drill","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-barley-drill start","sleep 270","frontier-barley-drill report"],
+         "expect":["FRONTIER BARLEY DRILL PASS planted=6 harvested=6 drill=0 seeds=6"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-barley": {
       "steps": [
         {"name":"plain","kind":"server","levelType":"minecraft:flat","save":true,
@@ -255,7 +262,7 @@
       "steps": [
         {"name":"forecast","kind":"server","levelType":"minecraft:flat","save":true,
          "cmd":["frontier-t17-test start","sleep 100","frontier-t17-test report"],
-         "expect":["FRONTIER T17 PASS crops=3 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate"],"failOn":["ASSERTFAIL"],"timeout":1800}
+         "expect":["FRONTIER T17 PASS crops=3 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate wet=8 pipe=verified"],"failOn":["ASSERTFAIL"],"timeout":1800}
       ]
     },
     "frontier-f17": {
