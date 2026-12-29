@@ -34,14 +34,10 @@ final class FieldDrillBook {
     }
 
     static Strip strip(int layout,List<BlockPos> beds) {
-        require(layout>=33 && layout<=36 && beds.size()==6,FIELD);
-        var heading=layout%2==0?Direction.NORTH:Direction.SOUTH;
-        int x=beds.stream().mapToInt(BlockPos::getX).min().orElseThrow()+1;
-        int z=beds.stream().mapToInt(BlockPos::getZ).min().orElseThrow()+(heading==Direction.NORTH?1:0);
-        var first=new BlockPos(x,beds.getFirst().getY(),z);
-        for (int row=0;row<2;row++) for (int dx=-1;dx<=1;dx++)
-            require(beds.contains(first.relative(heading,row).east(dx)),FIELD);
-        return new Strip(first,heading);
+        require(layout>=33 && FieldLayout.valid(layout) && beds.size()==6,FIELD);
+        var plan=FieldLayout.restore(layout,beds);
+        require(plan.design()==FieldLayout.Design.DRILL,FIELD);
+        return new Strip(plan.drillStart(),plan.heading());
     }
 
     private record Team(AbstractHorse horse,Entity drill) {}
@@ -51,7 +47,7 @@ final class FieldDrillBook {
                  WeakReference<BlockEntity> chest,WeakReference<Entity> horse,WeakReference<Entity> drill,
                  ItemStack seed,List<WeakReference<BlockEntity>> crops) {
         boolean matches(Request q,long now) {
-            return nonce!=0 && nonce==q.revision() && now<expires && preview.id().equals(q.id())
+            return q.action()==DRILL_ASSIGN && nonce!=0 && nonce==q.revision() && now<expires && preview.id().equals(q.id())
                     && preview.menu()==q.menu() && preview.choice()==q.choice() && preview.center().equals(q.center())
                     && preview.first().equals(q.first()) && preview.last().equals(q.last());
         }
@@ -156,11 +152,15 @@ final class FieldDrillBook {
         var access=FieldAccess.check(level,site.plot(),c.actor());
         require(access!=null && site.beds().stream().allMatch(pos->level.hasChunksAt(pos.offset(-4,-1,-4),pos.offset(4,1,4))
                 && FieldAccess.check(level,site.plot().at(pos),c.actor())!=null),"Проверьте доступ к полю, фермеру и его сундуку");
-        var previous=FieldLedger.get(level).jobs.get(site.farmer());
+        var ledger=FieldLedger.get(level);
+        ledger.mutable();
+        var previous=ledger.jobs.get(site.farmer());
         var data=access.chest().getPersistentData();
         require(previous==null?!data.contains("FrontierFieldOrder") && !data.contains("FrontierFieldStep")
                 :previous.matches(data) && previous.plan.done(),"Проверьте предыдущее поручение фермера");
         var plants=new ArrayList<BlockEntity>();
+        require(harvest || level.mayInteract(c.actor(),strip.hitch()) && level.mayInteract(c.actor(),strip.drill())
+                && CourierAccess.permitted(level,c.actor(),new BlockPos[]{strip.hitch(),strip.drill()}),FIELD);
         var team=harvest?null:find(c,strip);
         SowingLane lane;
         try {
