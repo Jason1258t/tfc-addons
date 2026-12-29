@@ -15,7 +15,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -24,6 +27,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -44,6 +48,11 @@ public final class CheeseWorkerT18 {
     private static boolean milkMode,picked,drawn,poured,returned;
     private static final String SALT="tfc:salt_water",WHEEL="firmalife:gouda_wheel";
     private static boolean wheelMode,wheelReady,released;
+    private static final BlockPos CELLAR=BASE.offset(17,0,10), FLOOR=CELLAR.below(), DOOR=CELLAR.north(2);
+    private static boolean cellarMode,passedDoor;
+    private static int placements;
+    private static UUID cellarOrder;
+    private static CellarF9Probe room;
     private static UUID curdOrder;
     private static BlockEntity saltBarrel;
     private static IFluidHandler saltTank;
@@ -68,12 +77,13 @@ public final class CheeseWorkerT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-cheese-worker18-test").requires(src->src.hasPermission(4));
-        for (String mode:new String[]{"start","wheel","milk"}) cmd.then(Commands.literal(mode).executes(c->{
+        for (String mode:new String[]{"start","wheel","milk","cellar"}) cmd.then(Commands.literal(mode).executes(c->{
             if (result!=null || ticks!=0 || !SettlementRoster.get(c.getSource().getServer().overworld()).towns().isEmpty()) return 0;
-            wheelMode=mode.equals("wheel");
+            cellarMode=mode.equals("cellar");
+            wheelMode=cellarMode || mode.equals("wheel");
             milkMode=mode.equals("milk");
             result="RUNNING";
-            c.getSource().sendSuccess(()->Component.literal(LOG+(wheelMode?"START wheel":milkMode?"START milk":"START")),false);
+            c.getSource().sendSuccess(()->Component.literal(LOG+(cellarMode?"START cellar":wheelMode?"START wheel":milkMode?"START milk":"START")),false);
             return 1;
         }));
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
@@ -802,10 +812,148 @@ public final class CheeseWorkerT18 {
                 require(saltContents(250).isEmpty() && ItemStack.matches(chest(WORK).getItem(3),head)
                         && SettlementService.balance(context())==128 && SettlementPayroll.get(level).account(worker).paidTotal()==64,
                         "wheel output or pay");
-                if (ticks-done>=100) result="PASS wheel=1 stale=blocked replay=blocked curds=3 spare=1 whey=4000"
-                        +" saltWater=250 slot=4 walk=true order="+order+" origin="+curdOrder;
+                if (ticks-done>=100) {
+                    if (cellarMode) {signCellar();return;}
+                    result="PASS wheel=1 stale=blocked replay=blocked curds=3 spare=1 whey=4000"
+                            +" saltWater=250 slot=4 walk=true order="+order+" origin="+curdOrder;
+                }
             }
             default -> throw new AssertionError("unexpected wheel step "+phase);
+        }
+        last=phase;
+    }
+
+    @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent event) {
+        if (cellarMode && "RUNNING".equals(result) && level==event.getLevel() && CELLAR.equals(event.getPos())
+                && event.getPlacedBlock().is(BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(WHEEL)).orElseThrow()))
+            placements++;
+    }
+
+    private static void buildCellar() throws Exception {
+        room=new CellarF9Probe(level);
+        var brick=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("firmalife:sealed_bricks")).orElseThrow().defaultBlockState();
+        var door=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("firmalife:sealed_brick_door"))
+                .orElseThrow().defaultBlockState().setValue(DoorBlock.FACING,Direction.NORTH).setValue(DoorBlock.OPEN,true);
+        for (int x=-2;x<=2;x++) for (int z=-2;z<=2;z++) for (int y=-1;y<=3;y++) {
+            var p=CELLAR.offset(x,y,z);
+            require(y<0?level.getBlockState(p).is(Blocks.STONE):level.isEmptyBlock(p),"blocked cellar "+p);
+            if (Math.abs(x)<2 && Math.abs(z)<2 && y>=0 && y<3) continue;
+            var state=p.equals(DOOR)?door.setValue(DoorBlock.HALF,DoubleBlockHalf.LOWER)
+                    :p.equals(DOOR.above())?door.setValue(DoorBlock.HALF,DoubleBlockHalf.UPPER):brick;
+            require(level.setBlock(p,state,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE),"room "+p);
+        }
+        require(room.detected(CELLAR),"no enclosed room at "+CELLAR);
+    }
+
+    private static LandBook.Request cellarRequest(LandBook.Action action,long nonce) {
+        boolean list=action==CHEESE_LIST;
+        return new LandBook.Request(MENU,action,CORE,WORK,list?WORK:FLOOR,list?LandBook.NONE:worker,nonce,2);
+    }
+
+    private static CompoundTag cellarPage(LandBook.Request request) throws Exception {
+        var row=book.page(request,true);
+        require(row.getBoolean("Cellar") && row.getLong("Work")==WORK.asLong() && worker.equals(row.getUUID("Worker")),
+                "cellar worker "+row);
+        if (request.action()!=CHEESE_LIST)
+            require(row.getLong("Floor")==FLOOR.asLong() && order.equals(row.getUUID("WheelOrder")),"wheel changed "+row);
+        return row;
+    }
+
+    private static LandBook.Request cellarQuote() throws Exception {
+        var row=cellarPage(cellarRequest(CHEESE_QUOTE,0));
+        require(!row.getString("Estimate").isBlank() && row.getLong("Signature")!=0,"estimate "+row);
+        return cellarRequest(CHEESE_ASSIGN,row.getLong("Signature"));
+    }
+
+    private static void signCellar() throws Exception {
+        buildCellar();
+        var view=cellarPage(cellarRequest(CHEESE_LIST,0));
+        require(!view.contains("Order") && view.getString("Reason").isBlank(),"cellar unavailable "+view);
+        var wrong=cellarQuote();
+        book.page(new LandBook.Request(MENU,CHEESE_ASSIGN,CORE,WORK,FLOOR.east(),worker,wrong.revision(),2),false);
+        book.page(wrong,false);
+        var stale=cellarQuote();
+        var removed=chest(WORK).removeItem(3,1);
+        require(ItemStack.matches(removed,head),"missing delivered wheel");
+        book.page(stale,false);
+        book.page(cellarRequest(CHEESE_QUOTE,0),false);
+        var missing=book.page(cellarRequest(CHEESE_LIST,0),true);
+        require(!missing.getString("Reason").isBlank() && !missing.contains("Order"),"missing wheel "+missing);
+        chest(WORK).setItem(3,removed);
+        book.page(stale,false);
+        var blocked=cellarQuote();
+        require(level.setBlockAndUpdate(CELLAR,Blocks.STONE.defaultBlockState()),"occupy floor");
+        book.page(blocked,false);
+        book.page(cellarRequest(CHEESE_QUOTE,0),false);
+        require(level.removeBlock(CELLAR,false),"free floor");
+        book.page(blocked,false);
+        signedOrder=cellarQuote();
+        var accepted=cellarPage(signedOrder);
+        cellarOrder=accepted.getUUID("Order");
+        require(!cellarOrder.equals(order) && !cellarOrder.equals(curdOrder) && !LandBook.NONE.equals(cellarOrder)
+                && "PICKUP".equals(accepted.getString("Phase")) && !accepted.getString("Status").isBlank(),"receipt "+accepted);
+        book.page(signedOrder,false);
+        book.page(cellarRequest(CHEESE_QUOTE,0),false);
+        stock(1,1,head);
+        require(level.isEmptyBlock(CELLAR) && placements==0,"remote placement");
+        last="PICKUP";
+        System.out.println(LOG+"cellar="+cellarOrder+" wheel="+order+" floor="+FLOOR+" stale=blocked");
+    }
+
+    private static void watchCellar() throws Exception {
+        walk();
+        if (BlockPos.containing(npc).equals(DOOR)) passedDoor=true;
+        require(level.getBlockState(DOOR).getValue(DoorBlock.OPEN)
+                && level.getBlockState(DOOR.above()).getValue(DoorBlock.OPEN),"door closed");
+        if (level.getGameTime()%20!=0) return;
+        var view=cellarPage(cellarRequest(CHEESE_LIST,0));
+        var phase=view.getString("Phase");
+        boolean entered=!phase.equals(last);
+        require(cellarOrder.equals(view.getUUID("Order")) && view.getLong("Floor")==FLOOR.asLong()
+                && !view.getString("Status").isBlank(),"lost cellar order "+view);
+        if (entered || ticks%200==0) System.out.println(LOG+"tick="+ticks+" worker="+npc+" phase="+phase+" "+view.getString("Status"));
+        requireCurds(chest(WORK).getItem(2),1);
+        contents("firmalife:whey",4000,0);
+        verifyPair(true);
+        require(saltContents(250).isEmpty(),"wheel issued in barrel again");
+        stock(1,1,phase.equals("PICKUP")?head:ItemStack.EMPTY);
+        switch (phase) {
+            case "PICKUP" -> require(!entered && level.isEmptyBlock(CELLAR) && placements==0,"pickup");
+            case "PLACE" -> {
+                if (entered) {
+                    require(last.equals("PICKUP"),"missing pickup");
+                    arrived(WORK);
+                    restartWalk();
+                    book.page(signedOrder,false);
+                    book.page(cellarRequest(CHEESE_QUOTE,0),false);
+                }
+                require(level.isEmptyBlock(CELLAR) && placements==0,"wheel before arrival");
+            }
+            case "RIPEN" -> {
+                if (entered) {
+                    require(last.equals("PLACE") && passedDoor,"no trip through doorway");
+                    walked(CELLAR);
+                    done=ticks;
+                    book.page(signedOrder,false);
+                    book.page(cellarRequest(CHEESE_QUOTE,0),false);
+                    book.page(wheelRequest(CHEESE_QUOTE,0),false);
+                }
+                var state=level.getBlockState(CELLAR);
+                var props=state.getBlock().getStateDefinition();
+                var be=level.getBlockEntity(CELLAR);
+                require(placements==1 && be!=null && cellarOrder.equals(marker(be).getUUID("FrontierCellarOrder"))
+                        && WHEEL.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString())
+                        && Integer.valueOf(4).equals(state.getValue(props.getProperty("count")))
+                        && "fresh".equalsIgnoreCase(state.getValue(props.getProperty("age")).toString())
+                        && Boolean.FALSE.equals(state.getValue(props.getProperty("rack"))),"placed wheel "+state);
+                if (ticks-done>=100 && Boolean.TRUE.equals(state.getValue(props.getProperty("aging")))) {
+                    require(room.tracked(CELLAR) && SettlementService.balance(context())==128
+                            && SettlementPayroll.get(level).account(worker).paidTotal()==64,"room or wages");
+                    result="PASS cellar=RIPEN count=4 aging=true door=open stale=blocked replay=blocked once=true walk=true"
+                            +" wheel="+order+" cellar="+cellarOrder;
+                }
+            }
+            default -> throw new AssertionError("cellar "+view);
         }
         last=phase;
     }
@@ -820,12 +968,13 @@ public final class CheeseWorkerT18 {
             }
             if (ticks<90) return;
             if (ticks==90) setup();
-            if (ticks>=(wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
+            if (ticks>=(cellarMode?5400:wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
             if (order==null) {
                 if (ticks%10!=0 || !hire()) return;
                 if (milkMode) signMilk();
                 else sign();
             } else if (milkMode) watchMilk();
+            else if (cellarOrder!=null) watchCellar();
             else if (curdOrder!=null) watchWheel();
             else watch();
             if ("RUNNING".equals(result)) return;
