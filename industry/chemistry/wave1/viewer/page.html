@@ -44,6 +44,9 @@ dialog nav button:last-child{margin-left:auto}
 .calc .calc-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .calc label{letter-spacing:.1px;font-size:13px;color:#235753}
 .calc input,.calc select{display:block;width:100%;margin-top:.35em;border:1px solid #aebdb6;border-radius:5px;font:inherit;font-size:15px;color:#183d39;padding:8px;background:#fff}
+.calc input[type=checkbox]{display:inline-block;width:auto;accent-color:#286357}
+.calc summary{cursor:pointer;color:#17665a}
+#aluminum-calc th,#aluminum-calc td{min-width:0;overflow-wrap:normal}
 .calc input:invalid{border-color:#b55224}
 .calc meter{display:block;width:100%;height:16px;margin-top:.3em;accent-color:#286357}
 .calc output{white-space:pre-line;display:block;background:#e4efe8;padding:12px;border-left:4px solid #34725e;margin:1em 0;min-height:4em}
@@ -65,7 +68,8 @@ dialog nav button:last-child{margin-left:auto}
 <footer><span>Вращайте мышью или пальцем · Колесо или щипок для масштаба</span><span id="meter"></span></footer>
 <dialog><nav><button id="toc">Оглавление</button><button id="line">Три платы L1</button><button id="gas">Газовые линии</button><button id="close">Закрыть</button></nav><div id="book">WAVE_BOOK
 WAVE_GAS
-WAVE_RETURN</div></dialog>
+WAVE_RETURN
+WAVE_ALUMINUM</div></dialog>
 <script>
 const bookDialog=document.querySelector('dialog');
 const jumpTo=key=>document.getElementById(key).scrollIntoView();
