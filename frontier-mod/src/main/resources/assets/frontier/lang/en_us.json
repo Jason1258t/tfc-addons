@@ -320,7 +320,7 @@
   "frontier.land.floor": "Foot height · Y %s",
   "frontier.land.issue": "Obstacle %s of %s",
   "frontier.land.holder": "Owner · %s",
-  "frontier.land.plan_hint": "Left click a front corner at foot level or a work chest. Right click a bed for hiring.",
+  "frontier.land.plan_hint": "Left-click the corner or work chest. Right-click the road end or a bed for the new hire.",
   "frontier.land.finish_post": "Boundary saved. Finish the post and mark the market inside the boundary.",
   "frontier.land.include_yard": "Include yard II",
   "frontier.land.first_hint": "Left and right click set the corners. Gold dots mark post I, blue dots mark yard II. Preview is free.",

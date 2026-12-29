@@ -320,7 +320,7 @@
   "frontier.land.floor": "Уровень ног · Y %s",
   "frontier.land.issue": "Помеха %s из %s",
   "frontier.land.holder": "Владелец · %s",
-  "frontier.land.plan_hint": "ЛКМ — угол фасада на уровне ног или рабочий сундук. ПКМ — койка для найма.",
+  "frontier.land.plan_hint": "ЛКМ — угол дома или рабочий сундук. ПКМ — конец дороги или койка для найма.",
   "frontier.land.finish_post": "Граница сохранена. Достройте пост и разметьте рынок внутри неё.",
   "frontier.land.include_yard": "Вместить двор II",
   "frontier.land.first_hint": "ЛКМ и ПКМ задают углы. Жёлтые точки — пост I, голубые — будущий двор II. Примерка бесплатна.",
