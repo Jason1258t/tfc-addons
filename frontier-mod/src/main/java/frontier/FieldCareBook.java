@@ -22,7 +22,7 @@ final class FieldCareBook {
     private FieldCareBook() {}
 
     private record Terms(UUID town,UUID owner,UUID farmer,BlockPos work,BlockPos first,BlockPos last,
-                         BlockPos valve,int bounds,LandReview.Site previous,Territory.Parcel field,
+                         BlockPos valve,int bounds,List<BlockPos> beds,int outside,LandReview.Site previous,Territory.Parcel field,
                          Territory.Parcel inlet,List<BlockState> surface,String estimate) {}
 
     record Offer(long nonce,long expires,Terms terms,WeakReference<Mob> farmer,
@@ -34,11 +34,14 @@ final class FieldCareBook {
         }
     }
 
-    private static List<BlockPos> beds(Context c,Request q) {
+    private record Contour(List<BlockPos> cells,List<BlockPos> tilled) {}
+    private record Outlet(BlockPos pos,List<BlockPos> beds) {}
+
+    private static Contour contour(Context c,Request q) {
         var a=q.first();
         var b=q.last();
-        long area=(1+Math.abs((long)a.getX()-b.getX()))*(1+Math.abs((long)a.getZ()-b.getZ()));
-        require(a.getY()==b.getY() && area<=WaterPlan.LIMIT,"Выберите A и B на высоте пашни. Нужны 1–36 грядок");
+        require(a.getY()==b.getY() && Math.abs((long)a.getX()-b.getX())<=8 && Math.abs((long)a.getZ()-b.getZ())<=8,
+                "Выберите A и B на высоте пашни. Контур до 9×9, в зоне вентиля до 36 грядок");
         var level=c.level();
         var land=Territory.get(level);
         var cells=BlockPos.betweenClosedStream(a,b).map(BlockPos::immutable).toList();
@@ -46,44 +49,56 @@ final class FieldCareBook {
             require(level.isInWorldBounds(p) && level.getWorldBorder().isWithinBounds(p) && level.hasChunkAt(p)
                     && land.inside(c.town().id(),p) && p.closerThan(c.core().getBlockPos(),64)
                     && level.mayInteract(c.actor(),p),"Проверьте границы и доступ к полю");
+        }
+        require(CourierAccess.permitted(level,c.actor(),cells.toArray(BlockPos[]::new)),"Нет доступа к грядкам");
+        var tilled=cells.stream().filter(p->FieldGround.kind(level.getBlockState(p),"farmland")).toList();
+        require(!tilled.isEmpty(),"В контуре нет пашни TFC. Вспашите землю и выберите высоту грядок");
+        return new Contour(cells,tilled);
+    }
+
+    private static List<BlockPos> covered(Context c,Request q,Contour contour,BlockPos pos,List<LandReview.Site> pending) {
+        var cells=contour.tilled.stream().filter(p->IrrigationForecast.reaches(pos,p)).toList();
+        require(!cells.isEmpty(),"Нужен вентиль в пределах четырёх блоков от пашни");
+        require(cells.size()<=WaterPlan.LIMIT,"В зоне вентиля больше 36 грядок. Уменьшите контур A–B");
+        var land=Territory.get(c.level());
+        for (var p:cells) {
             var parcel=land.at(p);
             require(parcel==null || parcel.kind()==Territory.Kind.FIELD && parcel.state()==Territory.State.ACTIVE
                     && parcel.owner().equals(c.actor().getUUID()) && parcel.town().equals(c.town().id()),
                     "Часть земли занята или готовится к сносу");
         }
-        require(CourierAccess.permitted(level,c.actor(),cells.toArray(BlockPos[]::new)),"Нет доступа к грядкам");
-        var pending=LandReview.pending(c.actor(),c.core().getBlockPos());
         for (var old:pending) if (!java.util.Collections.disjoint(old.beds(),cells)
                 || q.action()!=CARE_LIST && q.id().equals(old.farmer())) {
             throw new IllegalArgumentException("Для прежнего поручения нужна сверка. Осмотрите грядку "
                     +old.beds().getFirst().toShortString()+" через «Осмотреть точку A», затем нажмите «Сверить поле»");
         }
-        var survey=LandSurvey.get(level);
+        var survey=LandSurvey.get(c.level());
         for (var p:Territory.columns(cells)) if (survey.at(p)!=null)
-            throw new IllegalArgumentException("Находка у точки "+p.toShortString()+" защищена. Осмотрите точку A и "
-                    +"уточните контур. Без прежнего поручения для новой работы нужна свободная земля");
+            throw new IllegalArgumentException("Находка у точки "+p.toShortString()+" защищена. Уточнение контура "
+                    +"не снимает защиту грядок. Для нового поля выберите свободное место");
         return cells;
     }
 
-    private static FieldAccess access(Context c,UUID farmer,List<BlockPos> beds) {
-        var person=c.town().independent(farmer);
-        if (person==null) return null;
-        var work=BlockPos.of(person.work());
+    private static boolean serves(Context c,UUID farmer,BlockPos work,Outlet outlet) {
+        if (outlet.pos.above().distManhattan(work)>46) return false;
         var land=Territory.get(c.level());
-        for (var p:beds) {
+        for (var p:outlet.beds) {
             var field=land.at(p);
-            if (field!=null && !field.operator().equals(farmer) || p.above().distManhattan(work)>46) return null;
+            if (field!=null && !field.operator().equals(farmer) || p.above().distManhattan(work)>46) return false;
         }
-        return FieldAccess.check(c.level(),new FieldAccess.Plot(LandBook.NONE,c.town().id(),c.actor().getUUID(),
-                farmer,c.core().getBlockPos(),work,beds.getFirst(),false),c.actor());
+        return true;
     }
 
-    // Site accepts an inlet on this plane, outside the rectangle and within four steps of one bed.
-    private static IrrigationValve valve(Context c,List<BlockPos> beds,BlockPos pos) {
+    private static FieldAccess access(Context c,UUID farmer,BlockPos work,BlockPos bed) {
+        return FieldAccess.check(c.level(),new FieldAccess.Plot(LandBook.NONE,c.town().id(),c.actor().getUUID(),
+                farmer,c.core().getBlockPos(),work,bed,false),c.actor());
+    }
+
+    private static IrrigationValve valve(Context c,Contour contour,BlockPos pos) {
         var l=c.level();
         var land=Territory.get(l);
-        if (pos.getY()!=beds.getFirst().getY() || beds.contains(pos)
-                || beds.stream().noneMatch(p->p.distManhattan(pos)<=4)
+        if (pos.getY()!=contour.cells.getFirst().getY()
+                || contour.tilled.stream().noneMatch(p->IrrigationForecast.reaches(pos,p))
                 || !l.isInWorldBounds(pos) || !l.getWorldBorder().isWithinBounds(pos)
                 || !land.inside(c.town().id(),pos) || !pos.closerThan(c.core().getBlockPos(),64)) return null;
         var p=land.at(pos);
@@ -98,21 +113,33 @@ final class FieldCareBook {
         return v;
     }
 
-    private static void choices(Context c,List<BlockPos> beds,CompoundTag out) {
+    private static void choices(Context c,Request q,Contour contour,List<LandReview.Site> pending,CompoundTag out) {
+        var options=new ArrayList<Outlet>();
+        String refusal="Поставьте вентиль на высоте пашни в пределах четырёх блоков от грядки, в том числе по диагонали";
+        var first=contour.cells.getFirst().offset(-4,0,-4);
+        var last=contour.cells.getLast().offset(4,0,4);
+        for (var p:BlockPos.betweenClosed(first,last)) {
+            if (valve(c,contour,p)==null) continue;
+            try {
+                options.add(new Outlet(p.immutable(),covered(c,q,contour,p,pending)));
+            } catch (IllegalArgumentException unavailable) {
+                refusal=unavailable.getMessage();
+            }
+        }
+        require(!options.isEmpty(),refusal);
         var farmers=new ListTag();
         for (var person:c.town().settlers()) {
-            if (access(c,person.npc(),beds)==null) continue;
+            var work=BlockPos.of(person.work());
+            var usable=options.stream().filter(o->serves(c,person.npc(),work,o)).toList();
+            if (usable.isEmpty() || access(c,person.npc(),work,usable.getFirst().beds.getFirst())==null) continue;
             var row=new CompoundTag();
             row.putUUID("Id",person.npc());
             row.putLong("Work",person.work());
+            row.putLongArray("Valves",usable.stream().mapToLong(o->o.pos.asLong()).toArray());
             farmers.add(row);
         }
         require(!farmers.isEmpty(),"Нужен заселившийся фермер со своим сундуком на блок выше пашни. Проверьте расстояние и доступ");
-        var outlets=BlockPos.betweenClosedStream(beds.getFirst().offset(-4,0,-4),beds.getLast().offset(4,0,4))
-                .filter(p->valve(c,beds,p)!=null).mapToLong(BlockPos::asLong).toArray();
-        require(outlets.length>0,"Поставьте вентиль вне грядок на высоте пашни, не дальше четырёх шагов от края поля");
         out.put("Farmers",farmers);
-        out.putLongArray("Valves",outlets);
     }
 
     private static LandReview.Site previous(Context c,UUID farmer) {
@@ -126,8 +153,8 @@ final class FieldCareBook {
         return prior.isEmpty()?null:prior.getFirst();
     }
 
-    private static String plan(Context c,Request q,boolean apply) {
-        return Earthworks.plan(c.actor(),c.core().getBlockPos(),q.id(),q.first(),q.last(),
+    private static String plan(Context c,Request q,List<BlockPos> beds,boolean apply) {
+        return Earthworks.plan(c.actor(),c.core().getBlockPos(),q.id(),beds,
                 q.choice()/101,q.choice()%101,q.center(),apply);
     }
 
@@ -140,32 +167,38 @@ final class FieldCareBook {
                 && menu.stillValid(c.actor()) && SettlementService.hiringOpen(c.core()),"Откройте книгу действующей фактории");
         long now=c.level().getGameTime();
         if (q.action()==CARE_ASSIGN) require(offer!=null && offer.matches(q,now),CHANGED);
-        var beds=beds(c,q);
+        var contour=contour(c,q);
+        var pending=LandReview.pending(c.actor(),c.core().getBlockPos());
         out.putLong("First",q.first().asLong());
         out.putLong("Last",q.last().asLong());
         if (q.action()==CARE_LIST) {
-            choices(c,beds,out);
+            choices(c,q,contour,pending,out);
             return;
         }
         require(q.action()==CARE_ASSIGN || q.action()==CARE_QUOTE && q.revision()==0,CHANGED);
         require(q.choice()>=0 && q.choice()/101<=q.choice()%101,"Выберите влажность от 0 до 100%");
-        var worker=access(c,q.id(),beds);
-        require(worker!=null,"Проверьте фермера и рабочий сундук");
-        var point=valve(c,beds,q.center());
+        var point=valve(c,contour,q.center());
         require(point!=null,"Проверьте выбранный вентиль и доступ к нему");
+        var beds=covered(c,q,contour,q.center(),pending);
+        int outside=contour.tilled.size()-beds.size();
+        var person=c.town().independent(q.id());
+        require(person!=null,"Проверьте фермера и рабочий сундук");
+        var work=BlockPos.of(person.work());
+        var worker=access(c,q.id(),work,beds.getFirst());
+        require(worker!=null && serves(c,q.id(),work,new Outlet(q.center(),beds)),"Проверьте фермера и рабочий сундук");
         var prior=previous(c,q.id());
-        var estimate=plan(c,q,false);
+        var estimate=plan(c,q,beds,false);
         var l=c.level();
         var land=Territory.get(l);
         var surfaces=new ArrayList<BlockState>();
         for (var bed:beds) for (int dy=-1;dy<=1;dy++) surfaces.add(l.getBlockState(bed.above(dy)));
         surfaces.add(point.getBlockState());
         var terms=new Terms(c.town().id(),c.actor().getUUID(),q.id(),worker.chest().getBlockPos(),q.first(),q.last(),
-                q.center(),q.choice(),prior,land.at(q.first()),land.at(q.center()),List.copyOf(surfaces),estimate);
+                q.center(),q.choice(),beds,outside,prior,land.at(beds.getFirst()),land.at(q.center()),List.copyOf(surfaces),estimate);
         if (q.action()==CARE_ASSIGN) {
             require(terms.equals(offer.terms) && offer.valve.get()==point && offer.chest.get()==worker.chest()
                     && offer.farmer.get()==worker.npc(),CHANGED);
-            plan(c,q,true);
+            plan(c,q,beds,true);
         } else {
             long nonce=UUID.randomUUID().getLeastSignificantBits();
             menu.careOffer=new Offer(nonce,now+1200,terms,new WeakReference<>(worker.npc()),
@@ -173,6 +206,9 @@ final class FieldCareBook {
             out.putLong("Signature",nonce);
             if (prior!=null) out.putLong("Previous",prior.plot().soil().asLong());
         }
+        out.putLongArray("CareBeds",beds.stream().mapToLong(BlockPos::asLong).toArray());
+        out.putInt("Gaps",contour.cells.size()-contour.tilled.size());
+        out.putInt("Outside",outside);
         out.putLong("Valve",q.center().asLong());
         out.putLong("Work",worker.chest().getBlockPos().asLong());
         out.putUUID("Farmer",q.id());

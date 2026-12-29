@@ -41,7 +41,7 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
     @Override public boolean isPauseScreen() {return false;}
     @Override public void onClose() {
-        if (assigned) parent.resumeInspection();
+        if (assigned) parent.inspectAssignedField(review.getLongArray("CareBeds"));
         minecraft.setScreen(parent);
     }
     @Override protected void init() {
@@ -87,12 +87,13 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
                 || page.getLong("Last")!=last.asLong()) problem=tr("field_changed");
         else if (waiting.action()==CARE_LIST) {
             people=page.getList("Farmers",Tag.TAG_COMPOUND);
-            valves=page.getLongArray("Valves");
             farmer=valve=0;
+            valves=person().getLongArray("Valves");
             if (people.isEmpty() || valves.length==0) problem=tr("field_changed");
         } else if (!page.hasUUID("Farmer") || !page.getUUID("Farmer").equals(waiting.id())
                 || page.getLong("Work")!=person().getLong("Work") || page.getLong("Valve")!=valves[valve]
-                || page.getInt("Bounds")!=waiting.choice() || waiting.action()==CARE_QUOTE
+                || page.getInt("Bounds")!=waiting.choice() || !LandBook.careCoverage(page)
+                || waiting.action()==CARE_QUOTE
                 && LandBook.careApproval(getMenu().containerId,page)==null) problem=tr("field_changed");
         else {
             review=page;
@@ -106,8 +107,12 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     }
     private void cycle(int top,boolean chooseFarmer) {
         for (int by:new int[]{-1,1}) button(by<0?10:276,top,26,Component.literal(by<0?"←":"→"),()->{
-            if (chooseFarmer) farmer=Math.floorMod(farmer+by,people.size());
-            else valve=Math.floorMod(valve+by,valves.length);
+            if (chooseFarmer) {
+                farmer=Math.floorMod(farmer+by,people.size());
+                valve=0;
+                valves=person().getLongArray("Valves");
+                buttons();
+            } else valve=Math.floorMod(valve+by,valves.length);
         });
     }
     private void adjust(int top,boolean minimum) {
@@ -171,11 +176,12 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
         line(g,56,tr("care_worker",work));
         line(g,67,tr("care_valve",outlet));
         line(g,78,tr("care_range",range.low(),range.high()));
+        line(g,93,tr("care_coverage",review.getLongArray("CareBeds").length,review.getInt("Gaps"),review.getInt("Outside")));
         if (assigned) {
-            g.drawWordWrap(font,tr("care_done"),x+12,y+100,288,GREEN);
+            g.drawWordWrap(font,tr("care_done"),x+12,y+109,288,GREEN);
             return;
         }
-        int top=y+96;
+        int top=y+106;
         for (var line:font.split(Component.literal(review.getString("Estimate")),286)) {
             g.drawString(font,line,x+13,top,INK,false);top+=10;
         }

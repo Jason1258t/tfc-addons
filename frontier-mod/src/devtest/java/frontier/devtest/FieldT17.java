@@ -75,7 +75,7 @@ public final class FieldT17 {
         book.page(careRequest(CARE_LIST,SOIL.above(),SOIL,LandBook.NONE,0),false);
         var choices=book.page(list,true);
         var people=choices.getList("Farmers",net.minecraft.nbt.Tag.TAG_COMPOUND);
-        var valves=choices.getLongArray("Valves");
+        var valves=people.getCompound(0).getLongArray("Valves");
         require(people.size()==1 && farmer.equals(people.getCompound(0).getUUID("Id"))
                 && people.getCompound(0).getLong("Work")==FARM.asLong()
                 && valves.length==1 && valves[0]==OUT.asLong(),"field choices "+choices);
@@ -137,14 +137,35 @@ public final class FieldT17 {
                 "review granted rights without a previous order");
 
         var fresh=SOIL.south(3).east();
-        plot(fresh);
+        var road=fresh.east();
+        var second=fresh.east(2);
+        var bare=fresh.east(3);
+        var outside=fresh.east(4);
+        plot(fresh);plot(second);plot(outside);
         var land=Territory.get(level);
-        var newPlot=new LandBook.Request(quote.menu(),CARE_QUOTE,OUT,fresh,fresh,farmer,0,bounds);
+        var path=frontier.LandReview.road(owner,CORE,road.above(),road.above());
+        book.page(new LandBook.Request(quote.menu(),CARE_LIST,road,road,road,LandBook.NONE,0,0),false);
+        book.page(new LandBook.Request(quote.menu(),CARE_LIST,OUT,OUT,OUT.east(9),LandBook.NONE,0,0),false);
+        var newPlot=new LandBook.Request(quote.menu(),CARE_QUOTE,OUT,outside,fresh,farmer,0,bounds);
         review=book.page(newPlot,true);
-        require(land.at(fresh)==null && review.getLong("Previous")==SOIL.asLong(),"preview occupied land");
-        book.page(LandBook.careApproval(newPlot.menu(),review),true);
+        require(land.at(fresh)==null && review.getLong("Previous")==SOIL.asLong()
+                && review.getInt("Gaps")==2 && review.getInt("Outside")==1
+                && java.util.Arrays.equals(review.getLongArray("CareBeds"),new long[]{fresh.asLong(),second.asLong()}),
+                "incorrect coverage "+review);
+        // Keep the count, height, layers and valve. One different bed still requires a new signature.
+        var tilled=level.getBlockState(second);
+        var stone=level.getBlockState(bare);
+        level.setBlock(second,stone,2);
+        level.setBlock(bare,tilled,2);
+        book.page(LandBook.careApproval(newPlot.menu(),review),false);
+        require(land.at(fresh)==null && land.at(bare)==null,"stale signature reserved new soil");
+        level.setBlock(second,tilled,2);
+        level.setBlock(bare,stone,2);
+        book.page(LandBook.careApproval(newPlot.menu(),book.page(newPlot,true)),true);
         require(land.at(fresh)!=null && land.at(fresh).operator().equals(farmer)
-                && inspect(fresh).getLong("Outlet")==OUT.asLong(),"new field");
+                && land.at(fresh).equals(land.at(second)) && land.at(fresh).cells().size()==6
+                && land.at(road).id().equals(path) && land.at(bare)==null && land.at(outside)==null
+                && inspect(fresh).getLong("Outlet")==OUT.asLong() && inspect(second).getInt("Beds")==2,"sparse field");
     }
 
     private static void run() throws Exception {
@@ -202,7 +223,7 @@ public final class FieldT17 {
         require(stores.equals(chest(FARM).saveWithoutMetadata(lookup)) && SettlementService.balance(context())==7
                 && land.at(SOIL).id().equals(field.id()),"care changed supplies, cash or field identity");
         outcome="PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
-                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked";
+                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {

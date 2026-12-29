@@ -37,8 +37,8 @@ public final class FieldCareScene {
         var base=new BlockPos((c.origin().getX()-8)&~15,c.origin().getY()+10,(c.origin().getZ()+4)&~15);
         book=base.offset(6,1,11);
         first=book.offset(6,-2,-5);
-        last=first.east();
-        valve=last.east(2);
+        last=first.east(2);
+        valve=last.east();
         farm=base.offset(7,0,4);
         var home=base.offset(2,0,4);
         for (var p:BlockPos.betweenClosed(base.offset(0,-3,-3),base.offset(31,-1,15)))
@@ -103,12 +103,12 @@ public final class FieldCareScene {
         step(scene,"Земли",()->press("open"),"READ");
         step(scene,"Перейти на высоту пашни",()->click(180,"Y−"),"READ");
         step(scene,"Отметить A и B",()->{
-            select(first,0);select(last,1);
+            select(first.west(),0);select(last,1);
             press("care_title");
         },"CARE_LIST");
         scene.client("Изменить обе границы влажности",()->{
             var workers=page().getList("Farmers",Tag.TAG_COMPOUND);
-            var valves=page().getLongArray("Valves");
+            var valves=workers.getCompound(0).getLongArray("Valves");
             scene.check("Свои сундук и вентиль",workers.size()==1 && workers.getCompound(0).getUUID("Id").equals(farmer)
                     && workers.getCompound(0).getLong("Work")==farm.asLong() && valves.length==1 && valves[0]==valve.asLong());
             // Bring both ends together, try crossing them, reopen the interval and use both step sizes.
@@ -122,7 +122,9 @@ public final class FieldCareScene {
         scene.ticks(6).shot("choices");
         step(scene,"Смета",()->press("care_quote"),"CARE_QUOTE");
         scene.client("Сверить выбор",()->scene.check("Влажность 11–89%",page().getInt("Bounds")==new LandBook.Moisture(11,89).pack()
-                && page().getLong("First")==first.asLong() && page().getLong("Last")==last.asLong()
+                && page().getLong("First")==first.west().asLong() && page().getLong("Last")==last.asLong()
+                && page().getInt("Gaps")==2 && page().getInt("Outside")==0
+                && java.util.Arrays.equals(page().getLongArray("CareBeds"),new long[]{first.asLong(),last.asLong()})
                 && !page().contains("Previous") && !page().getString("Estimate").isBlank() && button("care_sign")!=null));
         scene.ticks(6).shot("estimate");
         scene.server("Смета не занимает землю",c->{
@@ -134,7 +136,7 @@ public final class FieldCareScene {
             var land=Territory.get(c.level());
             scene.check("Уход 11–89%",Earthworks.status(c.player(),book,farmer,false).contains("11–89%")
                     && land.at(first).operator().equals(farmer) && land.at(first).equals(land.at(last))
-                    && land.at(valve).kind()==Territory.Kind.WATER);
+                    && land.at(valve).kind()==Territory.Kind.WATER && land.at(first.west())==null && land.at(first.east())==null);
         });
         step(scene,"Осмотреть поле",()->press("care_field"),"INSPECT");
         scene.client("Карточка поля",()->checkField(scene));
