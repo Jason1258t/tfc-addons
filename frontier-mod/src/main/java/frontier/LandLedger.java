@@ -48,7 +48,8 @@ final class LandLedger {
                 out.putBoolean("Success",true);
                 return out;
             }
-            if (q.action()==Action.KITCHENS || q.action()==Action.REMOVE_COUNTER || q.action()==Action.MARK_COUNTER) {
+            if (q.action()==Action.KITCHENS || q.action()==Action.REMOVE_COUNTER || q.action()==Action.MARK_COUNTER
+                    || q.action()==Action.PANTRY_VISIT) {
                 KitchenBook.page(c,q,out);
                 out.putBoolean("Success",true);
                 return out;
@@ -181,8 +182,9 @@ final class LandLedger {
         var player=c.actor(); var a=q.first(); var b=q.last(); var id=q.id();
         var land=Territory.get(c.level());
         return switch (q.action()) {
-            case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
-                    KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST ->
+            case KITCHENS,REMOVE_COUNTER,MARK_COUNTER,PANTRY_VISIT,DELIVERY_LIST,DELIVERY_SEND,DELIVERY_CANCEL,
+                    KEEPER_LIST,KEEPER_OPEN,KEEPER_HIRE,CONNECT_NETWORK,DISCONNECT_NETWORK,FIELD_FORECAST,
+                    SET_IRRIGATION,CLEAR_IRRIGATION ->
                     throw new IllegalStateException("Откройте соответствующий раздел книги");
             case ADVANCE_REVIEW,ADVANCE -> AdvanceBook.page(c,q,out);
             case CONNECT_BIN,DISCONNECT_BIN -> WarehouseSupply.apply(c,q,out);

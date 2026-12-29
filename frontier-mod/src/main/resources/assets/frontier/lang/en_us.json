@@ -230,6 +230,8 @@
   "frontier.land.advance_confirm": "Pay this employee %s spur from the treasury? The balance on the first payday will be %s.",
   "frontier.land.advance_hint": "One advance is allowed before the first payday. A meal costs %s spur.",
   "frontier.land.kitchen": "Kitchen",
+  "frontier.land.kitchen_visit": "Receive delivery",
+  "frontier.land.kitchen_visit_hint": "Approach both chests. Sneak and right-click the pantry with an empty hand. Check the waybill before accepting.",
   "frontier.land.kitchen_title": "Kitchens and meals",
   "frontier.land.kitchen_empty": "No open counters",
   "frontier.land.kitchen_counter": "Counter %s of %s  ·  Soup %s spur",
