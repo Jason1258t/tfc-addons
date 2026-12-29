@@ -159,7 +159,7 @@ public final class IrrigationValve extends BlockEntity {
             if (q.dedication()==null) return manual+". Для автополива выделите бак в книге";
             return manual+". Пустой рукой за 15 секунд — поручить фермеру автополив. "
                     +(q.plants().isEmpty()?"До посева одна подача под "+crop.accusative+". ":"")
-                    +"Фермер подаёт по "+FieldMoisture.DOSE+" мБ на нуждающуюся грядку с морковью, капустой или ячменём. "
+                    +"Фермер подаёт по "+FieldMoisture.DOSE+" мБ на нуждающуюся грядку с морковью, капустой, ячменём, томатом или тыквой. "
                     +"При смене культуры полив подстроится";
         } catch (IllegalArgumentException|IllegalStateException bad) {
             return problem(bad);
@@ -231,10 +231,15 @@ public final class IrrigationValve extends BlockEntity {
             water(owner,q,true);
             order=order.plantedOnly();
             lastCost=q.cost();
-            long carrots=q.beds().stream().filter(p->q.plants().get(p)==FieldCrop.CARROT).count();
-            long barley=q.beds().stream().filter(p->q.plants().get(p)==FieldCrop.BARLEY).count();
-            progress=q.plants().isEmpty()?"Предпосевная подача выполнена":"Полито · морковь "+carrots
-                    +" · капуста "+(q.beds().size()-carrots-barley)+(barley>0?" · ячмень "+barley:"");
+            if (q.plants().isEmpty()) progress="Предпосевная подача выполнена";
+            else {
+                var report=new StringBuilder("Полито");
+                for (var crop:FieldCrop.values()) {
+                    long count=q.beds().stream().filter(p->q.plants().get(p)==crop).count();
+                    if (count>0) report.append(" · ").append(crop.label).append(" ").append(count);
+                }
+                progress=report.toString();
+            }
             setChanged();
         } catch (IllegalArgumentException|IllegalStateException bad) {
             progress=problem(bad);

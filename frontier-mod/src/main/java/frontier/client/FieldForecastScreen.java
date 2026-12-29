@@ -104,14 +104,16 @@ final class FieldForecastScreen extends Screen implements MenuAccess<FactoriaCor
         clearWidgets();
         button(7,6,49,tr("back"),this::onClose,true);
         button(245,6,60,tr("refresh"),()->request(choice),!waiting);
-        button(10,58,58,tr("field_cabbage"),()->request(0),!waiting && choice!=0);
-        button(70,58,58,tr("field_carrot"),()->request(1),!waiting && choice!=1);
-        button(130,58,58,tr("field_barley"),()->request(2),!waiting && choice!=2);
-        button(190,58,112,tr("field_map"),()->{
-            if (canLocate()) parent.showFieldOutlet(BlockPos.of(care.getLong("Outlet")));
-        },canLocate());
-        button(10,177,292,tr("plant_title"),()->{
+        button(10,58,56,tr("field_cabbage"),()->request(0),!waiting && choice!=0);
+        button(69,58,56,tr("field_carrot"),()->request(1),!waiting && choice!=1);
+        button(128,58,56,tr("field_barley"),()->request(2),!waiting && choice!=2);
+        button(187,58,56,tr("field_tomato"),()->request(3),!waiting && choice!=3);
+        button(246,58,56,tr("field_pumpkin"),()->request(4),!waiting && choice!=4);
+        button(10,177,177,tr("plant_title"),()->{
             if (canLocate()) minecraft.setScreen(new FieldPlantingScreen(parent,center,seen));
+        },canLocate());
+        button(190,177,112,tr("field_map"),()->{
+            if (canLocate()) parent.showFieldOutlet(BlockPos.of(care.getLong("Outlet")));
         },canLocate());
         lines=font.split(waiting?tr("waiting"):message,286);
         page=Math.min(page,Math.max(0,(lines.size()-1)/LINES));

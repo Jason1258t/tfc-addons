@@ -349,11 +349,13 @@ public final class FieldT17 {
         require(inspect(MISSING).getString("Reason").contains("фермера"),"missing farmer");
         page(OTHER,land.at(OTHER),0,false);
         page(OTHER,field,0,false);
-        page(SOIL,field,3,false);
+        page(SOIL,field,5,false);
         var cropType=Class.forName("frontier.FieldCrop");
         var direct=Earthworks.class.getDeclaredMethod("forecast",ServerPlayer.class,BlockPos.class,UUID.class,cropType);
         direct.setAccessible(true);
-        for (int i=0;i<3;i++) {
+        var crops=List.of("CABBAGE","CARROT","BARLEY","TOMATO","PUMPKIN");
+        for (int i=0;i<crops.size();i++) {
+            require(cropType.getEnumConstants()[i].toString().equals(crops.get(i)),"crop ordinal changed");
             var pos=i==0?SOIL.above():SOIL.below();
             var card=inspect(pos);
             require(card.getInt("Beds")==1 && card.getLong("Outlet")==OUT.asLong()
@@ -415,6 +417,23 @@ public final class FieldT17 {
         chest(FARM).setItem(1,item(SEED));
         book.page(approval,false);
         chest(FARM).setItem(1,net.minecraft.world.item.ItemStack.EMPTY);
+        var farm=chest(FARM);
+        require(farm.getItem(3).isEmpty() && farm.getItem(4).isEmpty(),"test seed slots occupied");
+        farm.setItem(1,item("tfc:seeds/tomato"));
+        farm.setItem(3,item("tfc:seeds/pumpkin"));
+        farm.setItem(4,item("minecraft:stick"));
+        var recurring=book.page(quote,true);
+        var note=recurring.getString("Estimate");
+        require(note.contains("томат 1") && note.contains("тыква 1") && note.contains("с ячейки 3 · 1")
+                && note.contains("последнего сбора"),"repeating crops missing from quote "+note);
+        farm.setItem(4,net.minecraft.world.item.ItemStack.EMPTY);
+        book.page(LandBook.plantApproval(quote,recurring),false);
+        for (int i:new int[]{1,3}) {
+            approval=LandBook.plantApproval(quote,book.page(quote,true));
+            farm.setItem(i,net.minecraft.world.item.ItemStack.EMPTY);
+            book.page(approval,false);
+        }
+        require(supplies.equals(farm.saveWithoutMetadata(level.registryAccess())),"stock changed after refused orders");
         approval=LandBook.plantApproval(quote,book.page(quote,true));
         book.page(new LandBook.Request(menu,PLANT_ASSIGN,SOIL,point,point,approval.id(),approval.revision(),1),false);
         book.page(approval,false);
@@ -440,8 +459,8 @@ public final class FieldT17 {
                         .getString("Forecast").contains(progress)
                 && chest(FARM).getItem(1).isEmpty() && level.getBlockEntity(cropBed.above())==plant
                 && level.getBlockEntity(neighbour.above())==otherPlant,"plant plan or status "+progress);
-        outcome="PASS crops=3 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
-                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate wet=8 pipe=verified";
+        outcome="PASS crops=5 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
+                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate wet=8 pipe=verified supportChange=blocked";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {

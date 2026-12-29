@@ -292,7 +292,13 @@ public final class FieldCareScene {
         },"FIELD_FORECAST");
         scene.client("Прогноз",()->scene.check("Вторая культура",page().getInt("Choice")==1 && button("field_map")!=null));
         step(scene,"Ячмень",()->press("field_barley"),"FIELD_FORECAST");
-        scene.client("Три культуры",()->scene.check("Ячмень",page().getInt("Choice")==2 && button("field_map")!=null));
+        scene.client("Ячмень",()->scene.check("Третья культура",page().getInt("Choice")==2 && button("field_map")!=null));
+        step(scene,"Томат",()->press("field_tomato"),"FIELD_FORECAST");
+        scene.client("Прогноз для томата",()->scene.check("Четвёртая культура",page().getInt("Choice")==3
+                && page().getString("Forecast").contains("томата") && button("field_map")!=null));
+        step(scene,"Тыква",()->press("field_pumpkin"),"FIELD_FORECAST");
+        scene.client("Прогноз для тыквы",()->scene.check("Пятая культура",page().getInt("Choice")==4
+                && page().getString("Forecast").contains("тыквы") && button("field_map")!=null && button("plant_title")!=null));
         scene.ticks(6).shot("forecast");
         step(scene,"Точка подачи",()->press("field_map"),"READ");
         scene.client("Вентиль на карте",()->scene.check("Карта",page().getLong("Center")==valve.asLong()
