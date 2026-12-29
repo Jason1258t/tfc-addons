@@ -74,6 +74,12 @@ final class CheeseBarrel {
     }
 
     static Barrel barrel(ServerLevel level,BlockPos pos,boolean sealed) throws ReflectiveOperationException {
+        var b = physical(level,pos,sealed);
+        return b!=null && (b.fluid.getAmount()==PORTION || b.fluid.getAmount()==2*PORTION) ? b : null;
+    }
+
+    // Shared tank and inventory checks. Each recipe owns its allowed input and residual volumes.
+    static Barrel physical(ServerLevel level,BlockPos pos,boolean sealed) throws ReflectiveOperationException {
         var loaded = chunk(level,pos);
         if (loaded == null) return null;
         var be = loaded.getBlockEntity(pos,LevelChunk.EntityCreationType.CHECK);
@@ -91,9 +97,7 @@ final class CheeseBarrel {
         // TFC can put queued excess into the ingredient slot. Inspect without encoding anyone's food.
         var excess = tank.getClass().getDeclaredField("excess");
         if (!excess.trySetAccessible() || !((List<?>)excess.get(tank)).isEmpty()) return null;
-        var fluid = tank.getFluidInTank(0);
-        if (fluid.getAmount()!=PORTION && fluid.getAmount()!=2*PORTION) return null;
-        return new Barrel(be,items,fluid);
+        return new Barrel(be,items,tank.getFluidInTank(0));
     }
 
     static int required(ServerLevel level,BlockPos pos) {
