@@ -117,9 +117,17 @@ public final class BookChecks {
         for (var key:card.getAllKeys()) {
             var broken=card.copy();
             broken.remove(key);
-            if (key.equals("Species")) check(signed.equals(LandBook.penApproval(quote,broken)),"legacy cow quote");
+            if (key.equals("Species") || key.equals("Capacity")) check(signed.equals(LandBook.penApproval(quote,broken)),"legacy cow quote");
             else check(LandBook.penApproval(quote,broken)==null,"missing pen "+key);
         }
+        var vat=card.copy();
+        vat.putInt("Capacity",60000);
+        check(LandBook.penApproval(quote,vat)==null,"no tap for large vat");
+        vat.putUUID("Tap",new UUID(18,999));
+        vat.putLong("Low",barrel.north().asLong());
+        check(signed.equals(LandBook.penApproval(quote,vat)),"valid vat");
+        vat.putLong("Low",barrel.below().asLong());
+        check(LandBook.penApproval(quote,vat)==null,"tap above floor");
         for (var wrong:new LandBook.Request[]{LandBook.penQuote(14,b,a,worker,barrel),LandBook.penQuote(14,a,b,other,barrel),
                 LandBook.penQuote(14,a,b,worker,work),signed})
             check(LandBook.penApproval(wrong,card)==null,"stale pen selection");

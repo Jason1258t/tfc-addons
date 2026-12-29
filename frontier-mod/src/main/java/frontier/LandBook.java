@@ -60,6 +60,10 @@ public final class LandBook {
     }
 
     private static boolean penDetails(CompoundTag page) {
+        if (page.contains("Capacity") || page.contains("Low") || page.contains("Tap")) {
+            try {DairyDestination.load(page).verify(BlockPos.of(page.getLong("Receiver")));}
+            catch (RuntimeException invalid) {return false;}
+        }
         return milkSpecies(page)>=0 && page.hasUUID("Worker") && !NONE.equals(page.getUUID("Worker"))
                 && page.contains("First",Tag.TAG_LONG) && page.contains("Last",Tag.TAG_LONG)
                 && page.contains("Work",Tag.TAG_LONG) && page.contains("Receiver",Tag.TAG_LONG)

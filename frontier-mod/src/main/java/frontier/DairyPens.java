@@ -21,8 +21,13 @@ import static frontier.Territory.require;
 final class DairyPens extends SettlementData {
     static final int LIMIT=1024, BATCH=4*DairyTfc.PORTION;
     record Pen(UUID id,UUID town,UUID owner,BlockPos core,UUID vacancy,UUID worker,BlockPos work,
-               BlockPos receiver,BlockPos first,BlockPos last,Milk milk) {
+               BlockPos receiver,BlockPos first,BlockPos last,Milk milk,DairyDestination destination) {
+        Pen(UUID id,UUID town,UUID owner,BlockPos core,UUID vacancy,UUID worker,BlockPos work,
+            BlockPos receiver,BlockPos first,BlockPos last,Milk milk) {
+            this(id,town,owner,core,vacancy,worker,work,receiver,first,last,milk,DairyDestination.BARREL);
+        }
         Pen {
+            destination.verify(receiver);
             require(LandBook.penBounds(first,last),
                     "Отметьте загон на одной высоте у ног животных, до 16 × 16 блоков");
             require(!work.equals(receiver) && first.closerThan(core,64) && last.closerThan(core,64)
@@ -70,6 +75,7 @@ final class DairyPens extends SettlementData {
         }
         CompoundTag describe() {
             var t=new CompoundTag();
+            destination.write(t);
             t.putInt("Species",milk.ordinal());
             t.putUUID("Pen",id);t.putUUID("Worker",worker);
             t.putLong("Work",work.asLong());t.putLong("Receiver",receiver.asLong());
@@ -147,7 +153,7 @@ final class DairyPens extends SettlementData {
         var owner=level.players().stream().filter(e->p.owner.equals(e.getUUID())).findFirst().orElse(null);
         if (owner==null || !DairyAccess.permitted(level,p.binding(LandBook.NONE))) return;
         var c=SettlementService.context(owner,p.core,true);
-        if (!p.belongs(c) || !DairyAccess.receiver(c,p.receiver) || CheeseJob.occupied(level,p.receiver)
+        if (!p.belongs(c) || !p.destination.equals(DairyDestination.at(c,p.receiver)) || CheeseJob.occupied(level,p.receiver)
                 || !DairyTfc.bucket(DairyAccess.station(c,p.work).getItem(0),false,p.milk)) return;
         var barrel=level.getBlockEntity(p.receiver);
         if (!batch(barrel,p.milk)) return;
@@ -170,7 +176,7 @@ final class DairyPens extends SettlementData {
     static boolean batch(net.minecraft.world.level.block.entity.BlockEntity barrel,Milk milk) {
         if (!DairyTfc.accepts(barrel,milk)) return false;
         int n=DairyTfc.tank(barrel).getFluidInTank(0).getAmount();
-        return n%DairyTfc.PORTION==0 && n<BATCH;
+        return n%DairyTfc.PORTION==0 && n<DairyDestination.limit(barrel);
     }
     @Override CompoundTag encode(CompoundTag root) {
         var list=new ListTag();
@@ -191,7 +197,7 @@ final class DairyPens extends SettlementData {
                 var t=(CompoundTag)row;
                 data.add(new Pen(t.getUUID("Pen"),t.getUUID("Town"),t.getUUID("Owner"),BlockPos.of(number(t,"Core")),
                         t.getUUID("Vacancy"),t.getUUID("Worker"),BlockPos.of(number(t,"Work")),
-                        BlockPos.of(number(t,"Receiver")),BlockPos.of(number(t,"First")),BlockPos.of(number(t,"Last")),Milk.load(t)));
+                        BlockPos.of(number(t,"Receiver")),BlockPos.of(number(t,"First")),BlockPos.of(number(t,"Last")),Milk.load(t),DairyDestination.load(t)));
             }
             data.setDirty(false);
         } catch (RuntimeException invalid) {data.quarantine(root,invalid);}

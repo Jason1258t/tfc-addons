@@ -39,6 +39,7 @@ public final class DairyJob extends SettlementData {
     }
     // Absent for the original explicit command and for jobs loaded from pre-pen saves.
     private UUID pen;
+    private DairyDestination destination=DairyDestination.BARREL;
     private DairyTfc.Milk milk=DairyTfc.Milk.COW;
     private boolean recalled;
     private long started;
@@ -120,17 +121,17 @@ public final class DairyJob extends SettlementData {
         var assigned=DairyPens.get(c.level()).receiver(receiver);
         var cow=c.level().getEntity(animal);
         if (assigned==null || !assigned.worker().equals(worker) || !assigned.permits(c,cow) || !DairyTfc.condition(cow).isEmpty()
-                || !DairyAccess.receiver(c,receiver) || !DairyAccess.permitted(c.level(),assigned.binding(animal)))
+                || !assigned.destination().equals(DairyDestination.at(c,receiver)) || !DairyAccess.permitted(c.level(),assigned.binding(animal)))
             throw new IllegalArgumentException("Проверьте загон животновода и рабочие точки");
         DairyAccess.station(c,assigned.work());
-        assign(c,worker,animal,receiver,assigned.id());
+        assign(c,worker,animal,receiver,assigned);
     }
 
     public void assign(SettlementService.Context c, UUID worker, UUID animal, BlockPos receiver) {
         assign(c,worker,animal,receiver,null);
     }
 
-    private void assign(SettlementService.Context c,UUID worker,UUID animal,BlockPos receiver,UUID penId) {
+    private void assign(SettlementService.Context c,UUID worker,UUID animal,BlockPos receiver,DairyPens.Pen assignment) {
         mutable();
         var level = c.level();
         if (!level.getServer().isSameThread() || this != get(level) || busy
@@ -145,14 +146,15 @@ public final class DairyJob extends SettlementData {
                 vacancy.id(), worker, BlockPos.of(vacancy.work()), animal, receiver.immutable());
         var access = DairyAccess.check(level, candidate, c.actor());
         var kind=access==null?null:DairyTfc.Milk.of(access.cow());
-        if (kind==null || penId==null && kind!=DairyTfc.Milk.COW
+        if (kind==null || assignment==null && (kind!=DairyTfc.Milk.COW || access.barrel() instanceof MilkVat)
                 || !DairyTfc.ready(access.cow()) || !DairyTfc.accepts(access.barrel(),kind)
                 || !DairyTfc.bucket(access.chest().getItem(0), false,kind))
             throw new IllegalArgumentException("Проверьте доступ, животновода, животное, ведро и бочку");
         seenChunk = null;
         if (!sameReceiver(level, access.barrel())) throw new IllegalArgumentException("Чанк недоступен");
         binding = candidate;
-        pen=penId;
+        pen=assignment==null?null:assignment.id();
+        destination=assignment==null?DairyDestination.BARREL:assignment.destination();
         milk=kind;
         recalled=false;
         started=level.getGameTime();
@@ -212,7 +214,7 @@ public final class DairyJob extends SettlementData {
                         return null;
                     }
                 }
-                if (!DairyAccess.receiver(c,binding.receiver())) return null;
+                if (!destination.equals(DairyDestination.at(c,binding.receiver()))) return null;
             } catch (IllegalArgumentException | IllegalStateException unavailable) {return null;}
         }
         var a = DairyAccess.check(level, binding, owner,needsCow());
@@ -337,6 +339,7 @@ public final class DairyJob extends SettlementData {
         }
         if (pen!=null) {
             root.putUUID("Pen",pen);
+            destination.write(root);
             root.putInt("Species",milk.ordinal());
             root.putLong("Started",started);
             root.putBoolean("Recalled",recalled);
@@ -355,8 +358,10 @@ public final class DairyJob extends SettlementData {
                     tag.getUUID("Owner"), BlockPos.of(number(tag,"Core")), tag.getUUID("Vacancy"),
                     tag.getUUID("Worker"), BlockPos.of(number(tag,"Work")), tag.getUUID("Cow"),
                     BlockPos.of(number(tag,"Barrel")));
-            if (tag.contains("Species") || tag.contains("Pen") || tag.contains("Started") || tag.contains("Recalled")) {
+            if (tag.contains("Low") || tag.contains("Tap") || tag.contains("Capacity") || tag.contains("Species") || tag.contains("Pen") || tag.contains("Started") || tag.contains("Recalled")) {
                 job.pen=tag.getUUID("Pen");
+                job.destination=DairyDestination.load(tag);
+                job.destination.verify(job.binding.receiver());
                 job.milk=DairyTfc.Milk.load(tag);
                 job.started=number(tag,"Started");
                 job.recalled=tag.getBoolean("Recalled");

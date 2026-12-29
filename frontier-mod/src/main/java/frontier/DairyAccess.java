@@ -130,7 +130,11 @@ record DairyAccess(Entity npc, Entity cow, ChestBlockEntity chest, BlockEntity b
             for (var v : town.vacancies()) if (v.work() == b.receiver.asLong()) return null;
         }
         var barrel = level.getBlockEntity(b.receiver);
-        if (barrel == null || !BuiltInRegistries.BLOCK.getKey(barrel.getBlockState().getBlock()).toString()
+        if (barrel instanceof MilkVat vat) {
+            var sections=vat.sections();
+            if (!vat.owner().equals(b.owner) || !sections.contains(b.receiver)
+                    || !permissions(level,owner,npc,null,sections.toArray(BlockPos[]::new))) return null;
+        } else if (barrel == null || !BuiltInRegistries.BLOCK.getKey(barrel.getBlockState().getBlock()).toString()
                 .equals("tfc:wood/barrel/oak")) return null;
         if (!permissions(level, owner, npc, cow, b.work, b.receiver)) return null;
         return new DairyAccess(npc, cow, chest, barrel);

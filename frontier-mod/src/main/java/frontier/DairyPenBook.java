@@ -44,9 +44,11 @@ final class DairyPenBook {
         var l=c.level();
         try {
             if (!DairyAccess.permitted(l,p.binding(LandBook.NONE))) return "Проверьте наём и оплату животновода";
-            if (DairyJob.active(l,p.worker())!=null) return DairyJob.get(l).status(c);
+            var active=DairyJob.active(l,p.worker());
+            if (active!=null && active.binding().receiver().equals(p.receiver())) return active.status(c);
             if (CheeseJob.occupied(l,p.receiver())) return "Сыровар работает с бочкой";
-            if (!DairyAccess.receiver(c,p.receiver())) return "Проверьте доступ к бочке";
+            if (!p.destination().equals(DairyDestination.at(c,p.receiver()))) return "Проверьте доступ, кран и все секции накопителя";
+            if (active!=null) return "Животновод в рейсе за другим видом молока";
             if (!DairyPens.batch(l.getBlockEntity(p.receiver()),p.milk())) return p.milk()==DairyTfc.Milk.COW?"Освободите бочку или передайте молоко сыровару":"Освободите бочку под новую порцию";
             if (!DairyTfc.bucket(DairyAccess.station(c,p.work()).getItem(0),false,p.milk())) return "Нужно пустое деревянное ведро";
             if (ResidentRoutinePolicy.get().phase(l.getDayTime()).activity()!=ResidentRoutinePolicy.Activity.WORK)
@@ -59,6 +61,10 @@ final class DairyPenBook {
         menu.penStops.clear();
         for (var p:DairyPens.get(c.level()).owned(c)) {
             var row=row(c,p);
+            if (p.destination().equals(DairyDestination.at(c,p.receiver()))) {
+                var fluid=DairyTfc.tank(c.level().getBlockEntity(p.receiver())).getFluidInTank(0);
+                if (fluid.isEmpty() || DairyTfc.Milk.contents(fluid)==p.milk().ordinal()) row.putInt("Milk",fluid.getAmount());
+            }
             var stop=new Stop(p.id(),nonce(),c.level().getGameTime()+1200);
             menu.penStops.put(p.id(),stop);
             row.putLong("StopSignature",stop.nonce);
@@ -101,8 +107,10 @@ final class DairyPenBook {
         require(worker!=null && npc!=null,"Проверьте работника");
         var v=c.town().vacancy(worker.vacancy());
         require(v!=null && v.role().equals("husbandry"),"Нужен животновод");
+        var destination=DairyDestination.at(c,q.center());
+        require(destination!=null,"Проверьте доступ к бочке или всем секциям накопителя");
         var p=new Pen(sign?offer.pen.id():UUID.randomUUID(),c.town().id(),c.town().owner(),menu.corePos(),
-                v.id(),worker.npc(),BlockPos.of(v.work()),q.center(),q.first(),q.last(),milk);
+                v.id(),worker.npc(),BlockPos.of(v.work()),q.center(),q.first(),q.last(),milk,destination);
         pens.available(p);
         p.checkArea(c);
         require(DairyAccess.permitted(l,p.binding(LandBook.NONE)) && DairyJob.active(l,q.id())==null,
@@ -110,16 +118,16 @@ final class DairyPenBook {
         var chest=DairyAccess.station(c,p.work());
         var bucket=chest.getItem(0);
         require(DairyTfc.bucket(bucket,false,milk),"Положите пустое деревянное ведро в первую ячейку");
-        require(DairyAccess.receiver(c,p.receiver()) && !CheeseJob.occupied(l,p.receiver()) && !DairyJob.occupied(l,p.receiver())
+        require(!CheeseJob.occupied(l,p.receiver()) && !DairyJob.occupied(l,p.receiver())
                 && DairyAccess.permissions(l,c.actor(),npc,null,p.work(),p.receiver()),"Бочка занята или недоступна");
         var barrel=l.getBlockEntity(p.receiver());
-        require(DairyPens.batch(barrel,p.milk()),"Нужна открытая бочка с местом под молоко, до четырёх литров");
+        require(DairyPens.batch(barrel,p.milk()),"Проверьте вид молока и место для целого ведра");
         int amount=DairyTfc.tank(barrel).getFluidInTank(0).getAmount();
         var info=row(c,p);
         out.merge(info);
         out.putString("Estimate",KeeperBook.name(npc,"Животновод")+" · "+p.first().toShortString()+" — "+p.last().toShortString()
                 +". "+milk.label+". Доить всех готовых животных этого вида, включая новых и подросших. Ведро из "+p.work().toShortString()
-                +". Бочка "+p.receiver().toShortString()+" · "+amount+" / 4000 мБ. До остановки в книге.");
+                +". Ёмкость "+p.receiver().toShortString()+" · "+amount+" / "+destination.capacity()+" мБ. До остановки в книге.");
         if (sign) {
             require(offer.pen.equals(p) && offer.worker.get()==npc && offer.chest.get()==chest
                     && offer.barrel.get()==barrel && ItemStack.matches(bucket,offer.bucket) && offer.milk==amount,CHANGED);

@@ -111,11 +111,13 @@ final class DairyTfc {
     }
 
     static IFluidHandler tank(BlockEntity barrel) {
-        return (IFluidHandler) read(barrel, "getInventory");
+        return barrel instanceof MilkVat vat?vat.tank():(IFluidHandler) read(barrel, "getInventory");
     }
 
     static boolean accepts(BlockEntity barrel,Milk milk) {
         if (milk.sample().isEmpty()) return false;
+        if (barrel instanceof MilkVat vat)
+            return vat.tank().fill(milk.sample(),IFluidHandler.FluidAction.SIMULATE)==PORTION;
         var state = barrel.getBlockState();
         if (state.getValues().entrySet().stream().noneMatch(e -> e.getKey().getName().equals("sealed")
                     && Boolean.FALSE.equals(e.getValue()))
