@@ -3,6 +3,7 @@ package frontier.devtest;
 import frontier.Earthworks;
 import frontier.FactoriaCoreMenu;
 import frontier.FieldWork;
+import frontier.LandBook;
 import frontier.Frontier;
 import frontier.Territory;
 import java.util.List;
@@ -39,14 +40,16 @@ public final class MixedFieldW18 {
     private static final InteractionHand HAND=InteractionHand.MAIN_HAND;
     private static String mode,result;
     private static NetworkBookF16 book;
-    private static UUID care;
+    private static UUID care,planting;
     private static BlockPos cutting;
     private static int harvested;
     private static long first;
+    private static BlockPos firstSown;
+    private static int switched;
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-mixed18-test").requires(s->s.hasPermission(4));
-        for (String action:new String[]{"start"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"start","farmer"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=action;
             c.getSource().sendSuccess(()->Component.literal(PREFIX+"START "+mode),false);
@@ -129,14 +132,15 @@ public final class MixedFieldW18 {
         var residual=FluidStack.parseOptional(level.registryAccess(),valve.getCompound("Water"));
         int expected=1000-50*round+(both?0:25);
         int stock=remaining();
+        String status=book.fieldStatus(SOIL);
         require(order.hasUUID("Care") && order.getUUID("Care").equals(care)
                 && !order.getBoolean("BeforeSowing") && residual.isEmpty() && stock==expected
-                && valve.getInt("LastCost")== (both?50:25),"round="+round+" stock="+stock+" "+valve+" "+book.fieldStatus(SOIL));
+                && valve.getInt("LastCost")==(both?50:25),"round="+round+" stock="+stock+" "+valve+" "+status);
         checkBed(SOIL,round,true);
         checkBed(SECOND,both?round:round-1,both);
         checkBed(CONTROL,0,false);
         require(crop(CONTROL,"carrot"),"unselected crop lost");
-        System.out.println(PREFIX+mode+" round="+round+" water="+stock+" status="+book.fieldStatus(SOIL));
+        System.out.println(PREFIX+mode+" round="+round+" water="+stock+" status="+status);
     }
 
     private static void advance(int round) throws Exception {
@@ -171,6 +175,76 @@ public final class MixedFieldW18 {
         }
     }
 
+    private static void stock(int cabbage,int carrot) {
+        var bin=chest(FARM);
+        require(bin.countItem(item(SEED).getItem())==cabbage && bin.countItem(item(CARROTS).getItem())==carrot
+                && bin.countItem(item(FOOD).getItem())==0 && bin.countItem(item("tfc:food/carrot").getItem())==0,
+                "unexpected farm stock "+bin.saveCustomOnly(level.registryAccess()));
+    }
+
+    private static void farmerChoice(int elapsed) throws Exception {
+        if (elapsed<60) return;
+        if (elapsed==60) {
+            balance(1,true);
+            for (var soil:BEDS) require(level.isEmptyBlock(soil.above()),"not a pre-sowing dose");
+            var bin=chest(FARM);
+            require(bin.isEmpty(),"farm chest not empty");
+            bin.setItem(1,item(SEED).copyWithCount(2));
+            bin.setItem(2,item(CARROTS).copyWithCount(2));
+            bin.setChanged();
+            stock(2,2);
+            int menu=owner.containerMenu.containerId;
+            var inspect=new LandBook.Request(menu,LandBook.Action.INSPECT,SOIL,SOIL,SOIL,LandBook.NONE,0,0);
+            var request=LandBook.plantQuote(menu,SOIL,book.page(inspect,true),1);
+            require(request!=null,"missing planting button");
+            var quote=book.page(request,true);
+            var confirm=LandBook.plantApproval(request,quote);
+            require(confirm!=null && quote.getInt("Beds")==2 && FieldWork.planView(level,farmer)==null,"bad quote "+quote);
+            stock(2,2);
+            var receipt=book.page(confirm,true);
+            require(LandBook.plantResult(request,receipt,true),"bad receipt "+receipt);
+            planting=receipt.getUUID("Order");
+            book.page(confirm,false);
+            var status=book.page(inspect,true).getCompound("FieldCare").getString("Planting");
+            require(status.contains("цикл 1 из 1"),"missing cycle "+status);
+            stock(2,2);
+        }
+        var plan=FieldWork.planView(level,farmer);
+        require(plan!=null && plan.order().equals(planting) && plan.plots().size()==2
+                && plan.completed()==0,"lost or completed field plan "+plan);
+        if (elapsed%200==0) System.out.println(PREFIX+mode+" "+plan);
+        int growing=0;
+        for (var bed:plan.plots()) {
+            require(!bed.phase().equals("HELD"),"field held "+bed);
+            if (!bed.phase().equals("GROW")) continue;
+            growing++;
+            require(BEDS.contains(bed.soil()) && crop(bed.soil(),bed.crop()),"missing actual crop "+bed);
+            if (firstSown==null) {
+                require(bed.crop().equals("cabbage"),"unexpected first choice "+bed);
+                stock(1,2);
+                firstSown=bed.soil();
+                System.out.println(PREFIX+mode+" first="+bed+" seeds=1,2");
+            }
+        }
+        if (growing<2) return;
+        stock(1,1);
+        var other=firstSown.equals(SOIL)?SECOND:SOIL;
+        require(crop(firstSown,"cabbage") && crop(other,"carrot"),"unbalanced planting "+plan);
+        if (switched==0) {
+            // Seeds of both kinds remained available. Only the farmer changed the two selected beds.
+            System.out.println(PREFIX+mode+" mixed="+plan+" seeds=1,1");
+            balance(1,true);
+            advance(1);
+            switched=ticks;
+            return;
+        }
+        if (ticks-switched<60) return;
+        balance(2,true);
+        require(plan.plots().stream().allMatch(b->b.hydration()==wet),"farmer saw dry beds "+plan);
+        result="PASS farmer book=confirmed replay=blocked choice=cabbage-carrot seeds=2,2-1,2-1,1 prewater=50 mixed=50 control=0 water=1000-950-900 dry="
+                +dry+" wet="+wet;
+    }
+
     @SubscribeEvent public static void tick(ServerTickEvent.Post e) {
         if (mode==null || result!=null) return;
         level=e.getServer().overworld();
@@ -180,7 +254,7 @@ public final class MixedFieldW18 {
                 book.force();
             }
             if (ticks<90) return;
-            require(ticks<600,"timeout");
+            require(ticks<(mode.equals("farmer")?3000:600),"timeout");
             if (ticks==90) start();
             if (context().town().independent(farmer)==null) return;
             if (ready==0) {
@@ -189,7 +263,8 @@ public final class MixedFieldW18 {
             }
             if (ticks<ready) return;
             if (ticks==ready) begin();
-            changeCrops(ticks-ready);
+            if (mode.equals("farmer")) farmerChoice(ticks-ready);
+            else changeCrops(ticks-ready);
             if (result==null) return;
         } catch (Throwable ex) {
             result="ASSERTFAIL "+mode+" ticks="+ticks+" "+ex;
