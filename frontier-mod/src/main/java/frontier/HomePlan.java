@@ -165,7 +165,7 @@ public record HomePlan(BlockPos corner, Direction front, String wood, boolean pa
     public static Preview preview(ServerPlayer actor,BlockPos core,HomePlan plan) {
         var c=WarehousePlan.access(actor,core);
         plan.palette(c.level());
-        return HomeSite.inspect(c,plan,null,0);
+        return HomeSite.inspect(c,plan,null,0,false);
     }
 
     public static UUID reserve(ServerPlayer actor,BlockPos core,HomePlan plan) {
@@ -176,18 +176,22 @@ public record HomePlan(BlockPos corner, Direction front, String wood, boolean pa
     }
 
     public static void cancel(ServerPlayer actor,BlockPos core,UUID id) {
-        check(actor,core,id,0);
+        check(actor,core,id,0,true);
         Territory.get(actor.serverLevel()).cancelHome(id,actor.getUUID());
     }
 
     public static void check(ServerPlayer actor,BlockPos core,UUID id,int done) {
+        check(actor,core,id,done,false);
+    }
+
+    private static void check(ServerPlayer actor,BlockPos core,UUID id,int done,boolean cancelling) {
         var c=WarehousePlan.access(actor,core);
         var land=Territory.get(c.level());
         var p=land.parcel(id);
         var plan=land.home(id);
         require(plan!=null && p.town().equals(c.town().id()) && p.owner().equals(actor.getUUID())
                 && p.state()==Territory.State.RESERVED,"Нужна своя бронь дома в этом поселении");
-        var report=HomeSite.inspect(c,plan,id,done);
+        var report=HomeSite.inspect(c,plan,id,done,cancelling);
         require(report.clear(),report.summary());
     }
 
