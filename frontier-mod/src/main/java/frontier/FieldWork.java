@@ -317,11 +317,11 @@ public final class FieldWork {
             if (!seed.isEmpty()) j.cargo.add(seed);
             if (!j.crop.seed(seed) || seed.getCount()!=1) return;
             if (j.crop==FieldCrop.TOMATO) {
-                int slot=FieldCrop.supportSlot(chest);
+                int slot=FieldCrop.supportSlot(chest,level.registryAccess());
                 if (slot<0) return;
                 var stick=chest.removeItem(slot,1);
                 if (!stick.isEmpty()) j.cargo.add(stick);
-                if (!FieldCrop.support(stick) || stick.getCount()!=1) return;
+                if (!FieldCrop.support(stick,level.registryAccess()) || stick.getCount()!=1) return;
             }
             j.stamp(chest,Phase.PLANT);
             return;

@@ -47,11 +47,11 @@ final class FieldPlantingBook {
         return Map.copyOf(stock);
     }
 
-    private static int supports(Container chest) {
+    private static int supports(Container chest,net.minecraft.core.HolderLookup.Provider lookup) {
         int count=0;
         for (int i=2;i<chest.getContainerSize();i++) {
             var stack=chest.getItem(i);
-            if (FieldCrop.support(stack)) count+=stack.getCount();
+            if (FieldCrop.support(stack,lookup)) count+=stack.getCount();
         }
         return count;
     }
@@ -113,7 +113,7 @@ final class FieldPlantingBook {
         require(!prefer || hasGrain,"Для приоритета злаков нужно свободное зерновое поле");
         FieldWork.fromBook(c.actor(),menu.corePos(),site.farmer(),beds,cycles,order,true,prefer,surplus);
         var seeds=seeds(access.chest());
-        int sticks=supports(access.chest());
+        int sticks=supports(access.chest(),level.registryAccess());
         var tax=surplus?FarmTax.read(c.core().getPersistentData(),now/24000L):null;
         var terms=new Terms(field,site,q.first(),q.choice(),List.copyOf(groups),List.copyOf(parcels),load,
                 beds.stream().map(level::getBlockState).toList(),seeds,sticks,tax,previous==null?null:previous.order());

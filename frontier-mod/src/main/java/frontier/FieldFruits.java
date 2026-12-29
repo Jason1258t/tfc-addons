@@ -53,7 +53,7 @@ final class FieldFruits {
         if (crop==FieldCrop.TOMATO) {
             var top=p.plant().above();
             if (!allowed(l,p,owner,top,false) || !l.isEmptyBlock(top)) return "NO_HEADROOM";
-            if (j.phase!=Phase.PLANT && FieldCrop.supportSlot(access.chest())<0) return "NO_SUPPORT";
+            if (j.phase!=Phase.PLANT && FieldCrop.supportSlot(access.chest(),l.registryAccess())<0) return "NO_SUPPORT";
         } else if (crop==FieldCrop.PUMPKIN) {
             boolean room=false;
             for (var d:Direction.Plane.HORIZONTAL) {
@@ -78,7 +78,7 @@ final class FieldFruits {
     static boolean stake(ServerLevel l,Job j,FakePlayer actor) {
         var pos=j.plot.plant();
         if (!l.mayInteract(actor,pos.above()) || !l.isEmptyBlock(pos.above())
-                || j.cargo.size()!=1 || !FieldCrop.support(j.cargo.getFirst())) return false;
+                || j.cargo.size()!=1 || !FieldCrop.support(j.cargo.getFirst(),l.registryAccess())) return false;
         actor.setItemInHand(InteractionHand.MAIN_HAND,j.cargo.removeFirst());
         try {use(l,actor,pos);}
         finally {FieldWork.recover(actor,j);}
