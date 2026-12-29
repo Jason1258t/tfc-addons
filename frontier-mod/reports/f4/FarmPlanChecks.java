@@ -146,6 +146,7 @@ public final class FarmPlanChecks {
                     "a new harvest does not consume another seed");
         }
         root.put("Regrowth",growing.save(new CompoundTag(),lookup));
+        saveSeason(root);
         root.put("RegrowthChest",box.saveCustomOnly(lookup));
         root.put("WholeFarm",large.save(new CompoundTag(),lookup));
         root.put("FarmChest",store.saveCustomOnly(lookup));
@@ -155,8 +156,92 @@ public final class FarmPlanChecks {
         System.out.println("PASS JVM1 dry and seedless yield, single route, cargo, holds, crop mix, stale receipt, cycles 2+1 saved");
     }
 
+    static void saveSeason(CompoundTag root) {
+        var book = new FieldLedger(lookup);
+        var a = book.accept(plot(ID,FARMER,A), BOTH, 3);
+        var b = a.plan.beds.getLast();
+        var box = chest();
+        a.crop = FieldCrop.CARROT;
+        a.stamp(box,a.deposited());
+        a.crop = FieldCrop.TOMATO;
+        a.seasonEnd = 10080000;
+        a.stamp(box,Phase.GROW);
+        b.crop = FieldCrop.PUMPKIN;
+        b.seasonEnd = 12240000;
+        b.stamp(box,Phase.GROW);
+        for (int i=0;i<20;i++) {
+            var stale = box.getPersistentData().copy();
+            a.stamp(box,Phase.RETURN);
+            a.stamp(box,a.deposited());
+            check(a.canStop() && a.phase==Phase.GROW && a.harvests==i+1 && a.cycle==2
+                    && a.completed()==i+2 && !a.matches(stale),"seasonal delivery "+i);
+        }
+        // Persist a stop while the drop is still a world entity. The snapshot cannot mint cargo.
+        var evidence = new CompoundTag();
+        evidence.putString("id","tfc:food/pumpkin");
+        b.drops.add(new FieldLedger.Drop(OTHER,evidence));
+        b.stamp(box,Phase.PICKUP);
+        var earlier = box.getPersistentData().copy();
+        b.finishSeason(box,"STOPPED");
+        check(!b.matches(earlier) && !b.canStop() && b.phase==Phase.PICKUP && b.completed()==0
+                && a.plan.next()==b && a.plan.view().completed()==21,"pending pickup after stop");
+        root.put("Season",book.save(new CompoundTag(),lookup));
+        root.put("SeasonChest",box.saveCustomOnly(lookup));
+    }
+
+    static void reloadSeason(CompoundTag root) {
+        var tag = root.getCompound("Season");
+        var book = FieldLedger.load(tag,lookup);
+        var a = book.jobs.get(FARMER);
+        var box = chest();
+        box.loadCustomOnly(root.getCompound("SeasonChest"),lookup);
+        check(!book.quarantined() && a.matches(box.getPersistentData()) && a.canStop()
+                && a.harvests==20 && a.seasonEnd==10080000 && a.completed()==21,"absolute end after JVM restart");
+        var b = a.plan.next();
+        check(b!=a && !b.canStop() && b.finish.equals("STOPPED") && b.seasonEnd==12240000
+                && b.drops.getFirst().id().equals(OTHER) && b.cargo.isEmpty(),"stopped pickup survives");
+        b.drops.clear();
+        b.stamp(box,Phase.RETURN);
+        b.stamp(box,b.deposited());
+        check(b.phase==Phase.DONE && b.harvests==1 && b.status.equals("STOPPED")
+                && a.plan.next()==a && a.plan.view().completed()==22,"final delivery once, neighbour active");
+        a.finishSeason(box,"EXPIRED");
+        var restored = FieldLedger.load(book.save(new CompoundTag(),lookup),lookup).jobs.get(FARMER);
+        check(restored.plan.done() && !restored.canStop() && restored.matches(box.getPersistentData())
+                && restored.plan.view().completed()==22 && restored.status.equals("EXPIRED"),"no phantom cycles");
+        for (var reason:List.of("STOPPED","DEAD","LOST","EXPIRED")) {
+            var one = new FieldLedger(lookup);
+            var j = one.accept(plot(ID,FARMER,A));
+            j.crop = FieldCrop.TOMATO;
+            j.seasonEnd = 10080000;
+            j.stamp(box,Phase.HARVEST);
+            j.finishSeason(box,reason);
+            var r = FieldLedger.load(one.save(new CompoundTag(),lookup),lookup).jobs.get(FARMER);
+            check(r.plan.done() && r.completed()==0 && r.status.equals(reason) && !r.canStop()
+                    && r.matches(box.getPersistentData()),"single before first delivery "+reason);
+        }
+        for (int i=0;i<8;i++) {
+            var bad = tag.copy();
+            var job = bad.getList("Jobs",10).getCompound(0);
+            switch (i) {
+                case 0 -> job.remove("SeasonEnd");
+                case 1 -> job.putLong("SeasonEnd",0);
+                case 2 -> job.putString("Crop","BARLEY");
+                case 3 -> job.putInt("Harvests",-1);
+                case 4 -> job.putString("Finish","STOPPED");
+                case 5 -> job.putString("Phase","DONE");
+                case 6 -> job.getList("OtherBeds",10).getCompound(0).putString("Finish","INVALID");
+                case 7 -> job.putLong("Harvests",3);
+            }
+            var invalid = FieldLedger.load(bad,lookup);
+            check(invalid.quarantined() && bad.equals(invalid.save(new CompoundTag(),lookup)),"bad season "+i);
+        }
+        System.out.println("PASS JVM2 fixed season, 20 repeat deliveries, stopped pickup, 4 endings, 8 malformed saves");
+    }
+
     static void reload(Path path) throws Exception {
         var root = NbtIo.readCompressed(path,NbtAccounter.unlimitedHeap());
+        reloadSeason(root);
         var regrowth=FieldLedger.load(root.getCompound("Regrowth"),lookup);
         var box=chest();
         box.loadCustomOnly(root.getCompound("RegrowthChest"),lookup);
