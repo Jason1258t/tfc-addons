@@ -4,8 +4,16 @@ allprojects {
         tasks.register('compilePizzaOrderChecks', JavaCompile) {
             dependsOn tasks.named('classes')
             source(suites.values().collect { project.file("reports/k18/${it}.java") })
+            source(project.file('reports/k18/CourierVectors.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = layout.buildDirectory.dir('k18/pizzaOrder/classes')
+        }
+        tasks.register('courierVectors', JavaExec) {
+            dependsOn tasks.named('compilePizzaOrderChecks')
+            maxHeapSize = '384m'
+            classpath = files(layout.buildDirectory.dir('k18/pizzaOrder/classes'), sourceSets.main.runtimeClasspath)
+            mainClass='frontier.CourierVectors'
+            args(project.findProperty('courierCase')?:'', project.findProperty('courierPath')?:'')
         }
         tasks.register('mailVectors', JavaExec) {
             dependsOn tasks.named('compilePizzaOrderChecks')
