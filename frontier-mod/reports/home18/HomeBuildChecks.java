@@ -145,6 +145,86 @@ public final class HomeBuildChecks {
         System.out.println("PASS order: duplicate/foreign/cancel/incomplete refused, progress 2/106 roundtrip, simulated completion 106/106");
     }
 
+    static void secondHome() {
+        var land=new Territory(null);
+        land.found(TOWN,CORE.offset(-16,0,-16),CORE.offset(28,0,20));
+        var home=new HomePlan(CORE.offset(2,0,2),Direction.NORTH,"oak");
+        var longer=new HomePlan(CORE.offset(13,0,2),Direction.NORTH,"birch",true,12);
+        var first=land.reserveHome(TOWN,OWNER,home);
+        var second=land.reserveHome(TOWN,OWNER,longer);
+        var worker2=id(70);
+        var job2=id(71);
+        var port=chest(DEST);
+        var box=(ChestBlockEntity)port.items();
+        var order=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(first,BUILDER,JOB,101),SUPPLY,106);
+        check(HomeBuild.previous(land,TOWN,OWNER,CORE,box).equals(LandBook.NONE),"first use");
+        land.homeOrder(first,order);
+        order.shipped=1;
+        order.done=64;
+        order.stamp(box);
+        denied(()->HomeBuild.previous(land,TOWN,OWNER,CORE,box));
+        var snapshot=land.save(new CompoundTag(),lookup);
+        var partial=Territory.load(null,snapshot.copy());
+        check(!partial.quarantined() && partial.homeOrder(first).done()==64,"active first home");
+        var empty=new HomeSupply(List.of());
+        // Each candidate shares just one protected resource. Check normal assignment and a forged save separately.
+        for (var duplicate:List.of(
+                new HomeBuild.Order(TOWN,OWNER,CORE,DEST.north(),new WarehouseVisit.Call(second,BUILDER,job2,202),empty,133),
+                new HomeBuild.Order(TOWN,OWNER,CORE,DEST.north(),new WarehouseVisit.Call(second,worker2,JOB,202),empty,133),
+                new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(second,worker2,job2,202),empty,133),
+                new HomeBuild.Order(TOWN,OTHER,CORE,DEST.north(),new WarehouseVisit.Call(second,worker2,job2,202),empty,133))) {
+            denied(()->partial.homeOrder(second,duplicate));
+            var forged=snapshot.copy();
+            var parcels=forged.getList("Parcels",net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (var tag:parcels) {
+                var parcel=(CompoundTag)tag;
+                if (parcel.getUUID("Id").equals(second)) parcel.put("HomeOrder",duplicate.save());
+            }
+            var invalid=Territory.load(null,forged.copy());
+            check(invalid.quarantined() && invalid.save(new CompoundTag(),lookup).equals(forged),"forged order released or overwritten");
+        }
+        check(partial.save(new CompoundTag(),lookup).equals(snapshot),"partial edit on refusal");
+        var original=partial.homeOrder(first);
+        original.done=106;
+        partial.acceptHome(first,OWNER);
+        original.stamp(box);
+        var prior=save(port);
+        var finished=Territory.load(null,partial.save(new CompoundTag(),lookup));
+        var work=(ChestBlockEntity)read(DEST,prior.copy()).items();
+        check(HomeBuild.previous(finished,TOWN,OWNER,CORE,work).equals(first),"receipt reload");
+        denied(()->HomeBuild.previous(finished,TOWN,OTHER,CORE,work));
+        denied(()->HomeBuild.previous(finished,OTHER,OWNER,CORE,work));
+        denied(()->HomeBuild.previous(finished,TOWN,OWNER,CORE.north(),work));
+        denied(()->HomeBuild.previous(finished,TOWN,OWNER,CORE,(ChestBlockEntity)read(DEST.north(),prior.copy()).items()));
+        var changed=(ChestBlockEntity)read(DEST,prior.copy()).items();
+        changed.getPersistentData().getCompound(HomeBuild.STAMP).putUUID("Job",job2);
+        denied(()->HomeBuild.previous(finished,TOWN,OWNER,CORE,changed));
+
+        var next=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,new WarehouseVisit.Call(second,BUILDER,JOB,202),empty,133);
+        finished.homeOrder(second,next);
+        next.done=56;
+        next.stamp(work);
+        var active=Territory.load(null,finished.save(new CompoundTag(),lookup));
+        var current=(ChestBlockEntity)read(DEST,save(new CourierOrder.Port(work))).items();
+        check(active.home(second).equals(longer) && active.homeOrder(first).complete()
+                && active.homeOrder(second).done()==56 && active.homeOrder(second).worker().equals(BUILDER)
+                && current.getPersistentData().getCompound(HomeBuild.STAMP).equals(active.homeOrder(second).save()),
+                "long road progress and physical receipt");
+        denied(()->active.homeOrder(second,next));
+        denied(()->HomeBuild.previous(active,TOWN,OWNER,CORE,current));
+        active.homeOrder(second).done=133;
+        active.acceptHome(second,OWNER);
+        active.homeOrder(second).stamp(current);
+        var saved=active.save(new CompoundTag(),lookup);
+        var reopened=Territory.load(null,saved.copy());
+        check(reopened.homeOrder(first).complete() && reopened.homeOrder(second).complete()
+                && reopened.homeOrder(first).save().equals(original.save())
+                && reopened.homeOrder(second).done()==133 && reopened.home(second).road()==12
+                && HomeBuild.previous(reopened,TOWN,OWNER,CORE,current).equals(second)
+                && reopened.save(new CompoundTag(),lookup).equals(saved),"second acceptance changed first receipt");
+        System.out.println("PASS two homes: 106/106 then 56/133 then 133/133, same worker/job/chest. Concurrent worker, job, chest and foreign owner refused including reload");
+    }
+
     static void freight(boolean panes) {
         var glass=panes?Items.GLASS_PANE:Items.GLASS;
         var wrong=panes?Items.GLASS:Items.GLASS_PANE;
@@ -197,6 +277,7 @@ public final class HomeBuildChecks {
         reach();
         material();
         contract();
+        secondHome();
         freight(false);
         freight(true);
     }
