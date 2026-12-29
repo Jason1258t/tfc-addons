@@ -55,6 +55,12 @@ public final class CourierJob extends SettlementData {
                 && order.id.equals(expected) && order.b.equals(b) && manifest.equals(order.supply);
     }
 
+    boolean pendingHome(UUID booking) {
+        available();
+        return open.values().stream().anyMatch(o->o.supply!=null && o.supply.material()!=null
+                && booking.equals(o.supply.build()));
+    }
+
     boolean occupied(BlockPos pos) {
         available();
         return open.values().stream().anyMatch(o->o.b.source().equals(pos) || o.b.receiver().equals(pos));

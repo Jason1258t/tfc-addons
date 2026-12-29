@@ -452,6 +452,25 @@ public final class Territory extends SettlementData {
         remove(p);
     }
 
+    /** The deed covers the entire reserved drawing. No field order, block or inventory is consumed. */
+    void releaseHome(HomeBuild.Order order,UUID actor,SettlementRoster roster,SettlementRoster.Town town,CourierJob ledger) {
+        var p=parcel(order.id());
+        var plan=home(p.id);
+        require(plan!=null && homeOrder(p.id)==order && p.kind==Kind.BUILDING
+                && p.owner.equals(actor) && p.town.equals(town.id()) && town.owner().equals(actor)
+                && town.core()==order.core.asLong() && roster.town(p.town)==town
+                && p.state==(order.complete()?State.ACTIVE:State.RESERVED)
+                && p.cells.stream().allMatch(pos->at(pos)==p && inside(p.town,pos)),
+                "Обновите указ и границы дома");
+        HomeRelease.stopped(order,ledger);
+        boolean registered=HomeRelease.vacant(town,plan);
+        // Any required settlement checkpoint must finish before the parcel or chest is touched.
+        if (registered) roster.removeHome(town,plan.head().asLong());
+        homeOrders.remove(p.id);
+        homes.remove(p.id);
+        remove(p);
+    }
+
     void acceptHome(UUID id,UUID owner) {
         var p=parcel(id);
         var order=homeOrder(id);

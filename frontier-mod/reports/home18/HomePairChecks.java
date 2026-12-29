@@ -101,6 +101,56 @@ public final class HomePairChecks {
         });
     }
 
+    private void release() {
+        var ledger=new CourierJob(null);
+        var job=open(WORK,64);
+        invite(job,FIRST);
+        hire(FIRST);
+        journal.book.advance(town().core(),FIRST,1,64);
+        var contract=town().residence(FIRST).contract();
+        var pay=journal.book.snapshot(town().core(),OWNER);
+        var plan=new HomePlan(new BlockPos(6,70,15),Direction.NORTH,"oak",true,12);
+        var id=land.reserveHome(town().id(),OWNER,plan);
+        var first=order(id,job);
+        land.homeOrder(id,first);
+        first.done=2;
+        denied(()->land.releaseHome(first,OWNER,journal.roster,town(),ledger));
+        first.installing=true;
+        denied(()->land.releaseHome(first,OWNER,journal.roster,town(),ledger));
+        first.installing=false;
+        land.replaceHomeOrder(first,HomeAssignment.pause(first,true));
+        reload();
+        var paused=land.homeOrder(id);
+        denied(()->land.releaseHome(first,OWNER,journal.roster,town(),ledger));
+        denied(()->land.releaseHome(paused,SECOND,journal.roster,town(),ledger));
+        land.releaseHome(paused,OWNER,journal.roster,town(),ledger);
+        reload();
+        check(land.homeOrder(id)==null && land.home(id)==null && plan.layout().stream().allMatch(c->land.at(c.pos())==null),
+                "unfinished plot and road");
+        var other=land.reserveHome(town().id(),OWNER,plan);
+        land.homeOrder(other,order(other,job));
+        finish(other);
+        move(job,plan);
+        reload();
+        denied(()->land.releaseHome(paused,OWNER,journal.roster,town(),ledger));
+        denied(()->land.releaseHome(land.homeOrder(other),OWNER,journal.roster,town(),ledger));
+        journal.roster.move(town(),job,BED);
+        var vacancy=journal.roster.addVacancy(town(),"artisan",plan.head().asLong(),NEXT,"minecraft:chest",128);
+        denied(()->land.releaseHome(land.homeOrder(other),OWNER,journal.roster,town(),ledger));
+        journal.roster.closeVacancy(town(),vacancy.id());
+        reload();
+        var complete=land.homeOrder(other);
+        land.releaseHome(complete,OWNER,journal.roster,town(),ledger);
+        reload();
+        denied(()->land.releaseHome(complete,OWNER,journal.roster,town(),ledger));
+        check(!town().homes().contains(plan.head().asLong()) && !journal.roster.claimed(plan.head().asLong())
+                && town().municipal(FIRST,job) && town().residence(FIRST).contract().equals(contract)
+                && town().residence(FIRST).bed()==BED && town().vacancy(job).work()==WORK
+                && pay.equals(journal.book.snapshot(town().core(),OWNER))
+                && plan.layout().stream().allMatch(c->land.at(c.pos())==null),"release changed payroll, worker or land");
+        System.out.println("PASS home decree: paused 2, empty completed, road 12, tenant/reservation/foreign/stale denied, contract and pay retained");
+    }
+
     private void runPair() {
         var first=open(WORK,64);
         invite(first,FIRST);
@@ -443,6 +493,9 @@ public final class HomePairChecks {
             var manual=dir.resolve("manual.dat");
             try { new HomePairChecks(manual).manualChange(); }
             finally { Files.deleteIfExists(manual); }
+            var release=dir.resolve("decree.dat");
+            try { new HomePairChecks(release).release(); }
+            finally { Files.deleteIfExists(release); }
             var file=dir.resolve("settlement.dat");
             try { new HomePairChecks(file).runPair(); }
             finally { Files.deleteIfExists(file); Files.deleteIfExists(dir); }

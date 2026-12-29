@@ -80,7 +80,7 @@ final class WarehouseSite {
         });
     }
 
-    private void occupied(Context c,List<Cell> cells) {
+    private void occupied(Context c,List<Cell> cells,BlockPos releasedBed) {
         var roster=c.roster();
         var stalls=MarketStallRegistry.get(c.level());
         var zones=MarketZoneRegistry.get(c.level());
@@ -100,7 +100,8 @@ final class WarehouseSite {
             }
             add(core,"книга поселения",t.owner());
             if (t.treasury()!=null) add(BlockPos.of(t.treasury()),"казна",t.owner());
-            for (var bed:t.homes()) add(BlockPos.of(bed),"жильё",t.owner());
+            for (var bed:t.homes()) if (t!=c.town() || !BlockPos.of(bed).equals(releasedBed))
+                add(BlockPos.of(bed),"жильё",t.owner());
             for (var v:t.vacancies()) add(BlockPos.of(v.work()),"рабочее место",t.owner());
             for (var person:t.settlers()) {
                 var privateFarm=person.form()==SettlementResidency.Form.INDEPENDENT;
@@ -118,7 +119,7 @@ final class WarehouseSite {
             var stall=stalls.claimAt(p);
             if (stall!=null) add(p,"лавка",stall.owner());
             if (!accounted.contains(p) && zones.protectedAt(p)) add(p,"проход рынка",null);
-            if (roster.claimed(p.asLong()) && conflicts.stream().noneMatch(r->r.pos().equals(p)))
+            if (!p.equals(releasedBed) && roster.claimed(p.asLong()) && conflicts.stream().noneMatch(r->r.pos().equals(p)))
                 add(p,"точка поселения",null);
         }
     }
@@ -166,9 +167,14 @@ final class WarehouseSite {
     Preview report(List<Cell> cells) { return new Preview(cells,List.copyOf(conflicts)); }
 
     static WarehouseSite claims(Context c,List<Cell> cells,UUID own) {
+        return claims(c,cells,own,null);
+    }
+
+    static WarehouseSite claims(Context c,List<Cell> cells,UUID own,BlockPos releasedBed) {
+        if (releasedBed!=null) Territory.require(c.town().freeHome(releasedBed.asLong()),"Койка ещё занята");
         var site=new WarehouseSite(cells);
         site.map(Territory.get(c.level()),LandSurvey.get(c.level()),c.roster(),c.town().id(),cells,own);
-        site.occupied(c,cells);
+        site.occupied(c,cells,releasedBed);
         site.works(c.level());
         return site;
     }
