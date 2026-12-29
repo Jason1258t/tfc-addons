@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileFieldCapacityChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/wave18/CapacityChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('wave18/capacity')
+        }
+        def mods = System.getenv('MODS') ?: System.getProperty('user.home') + '/.cache/tfc-plans/pack/mods'
+        tasks.register('fieldCapacityChecks', JavaExec) {
+            dependsOn tasks.named('compileFieldCapacityChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(layout.buildDirectory.dir('wave18/capacity'),sourceSets.main.runtimeClasspath)
+            mainClass='frontier.CapacityChecks'
+            args(new File(mods,'TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar').absolutePath)
+        }
+    }
+}
