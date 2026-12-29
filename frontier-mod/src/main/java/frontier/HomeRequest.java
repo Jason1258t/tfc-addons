@@ -14,7 +14,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 @EventBusSubscriber(modid=Frontier.MOD_ID,bus=EventBusSubscriber.Bus.MOD)
 public record HomeRequest(int menu,View view,BlockPos a,BlockPos b,int facing,int wood,int index,
                           Action action,long signature) implements CustomPacketPayload {
-    public enum View { SITE, STAFF }
+    // Append only. SITE is the original solid-window plan.
+    public enum View { SITE, STAFF, PANES }
     public enum Action { REVIEW, BOOK, CANCEL, SIGN, MOVE, TREASURY, BED, OPEN, INVITE, HIRE, ADVANCE }
 
     public HomeRequest with(Action next,long token) {

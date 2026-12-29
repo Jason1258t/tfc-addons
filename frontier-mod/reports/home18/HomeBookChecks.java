@@ -23,6 +23,7 @@ public final class HomeBookChecks {
         var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
         var town=new UUID(18,99);
         var plan=new HomePlan(new BlockPos(-102,79,63),Direction.NORTH,"oak");
+        check(HomeRequest.View.SITE.ordinal()==0 && HomeRequest.View.STAFF.ordinal()==1,"legacy views");
         int count=0;
         try {
             for (var view:HomeRequest.View.values()) for (var action:HomeRequest.Action.values())
@@ -37,6 +38,8 @@ public final class HomeBookChecks {
         var offer=new HomeBook.Offer(town,read,89,500,SIGN,null,plan,new UUID(21,2),null,null,null);
         var sign=read.with(SIGN,89);
         check(offer.matches(sign,town,499) && offer.matches(read.with(CANCEL,89),town,499),"review");
+        check(!offer.matches(new HomeRequest(81,HomeRequest.View.PANES,read.a(),read.b(),0,0,0,SIGN,89),town,4),
+                "different glazing on signed offer");
         check(!offer.matches(sign,town,500) && !offer.matches(sign,new UUID(1,2),100)
                 && !offer.matches(sign.with(SIGN,90),town,4) && !offer.matches(sign.with(MOVE,89),town,4)
                 && !offer.matches(new HomeRequest(82,read.view(),read.a(),read.b(),0,0,0,SIGN,89),town,4)
