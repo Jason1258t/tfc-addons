@@ -34,7 +34,7 @@ final class FieldCareBook {
         }
     }
 
-    private record Contour(List<BlockPos> cells,List<BlockPos> tilled) {}
+    private record Contour(List<BlockPos> cells,List<BlockPos> beds,FieldLayout.Plan layout) {}
     private record Outlet(BlockPos pos,List<BlockPos> beds) {}
 
     private static Contour contour(Context c,Request q) {
@@ -51,13 +51,16 @@ final class FieldCareBook {
                     && level.mayInteract(c.actor(),p),"Проверьте границы и доступ к полю");
         }
         require(CourierAccess.permitted(level,c.actor(),cells.toArray(BlockPos[]::new)),"Нет доступа к грядкам");
-        var tilled=cells.stream().filter(p->FieldGround.kind(level.getBlockState(p),"farmland")).toList();
-        require(!tilled.isEmpty(),"В контуре нет пашни TFC. Вспашите землю и выберите высоту грядок");
-        return new Contour(cells,tilled);
+        var layout=FieldLayout.check(c,q);
+        // Keep the map's traversal order. Dirt in paths or in a free selection is never authorised.
+        var beds=cells.stream().filter(p->layout==null?FieldGround.kind(level.getBlockState(p),"farmland")
+                :layout.beds().contains(p)).toList();
+        require(!beds.isEmpty(),"В контуре нет пашни TFC. Вспашите землю и выберите высоту грядок");
+        return new Contour(cells,beds,layout);
     }
 
     private static List<BlockPos> covered(Context c,Request q,Contour contour,BlockPos pos,List<LandReview.Site> pending) {
-        var cells=LandBook.DRY_FIELD.equals(pos)?contour.tilled:contour.tilled.stream().filter(p->IrrigationForecast.reaches(pos,p)).toList();
+        var cells=LandBook.DRY_FIELD.equals(pos)?contour.beds:contour.beds.stream().filter(p->IrrigationForecast.reaches(pos,p)).toList();
         require(!cells.isEmpty(),"Нужен вентиль в пределах четырёх блоков от пашни");
         require(cells.size()<=WaterPlan.LIMIT,"В зоне вентиля больше 36 грядок. Уменьшите контур A–B");
         var land=Territory.get(c.level());
@@ -98,7 +101,7 @@ final class FieldCareBook {
         var l=c.level();
         var land=Territory.get(l);
         if (pos.getY()!=contour.cells.getFirst().getY()
-                || contour.tilled.stream().noneMatch(p->IrrigationForecast.reaches(pos,p))
+                || contour.beds.stream().noneMatch(p->IrrigationForecast.reaches(pos,p))
                 || !l.isInWorldBounds(pos) || !l.getWorldBorder().isWithinBounds(pos)
                 || !land.inside(c.town().id(),pos) || !pos.closerThan(c.core().getBlockPos(),64)) return null;
         var p=land.at(pos);
@@ -185,7 +188,7 @@ final class FieldCareBook {
         long now=c.level().getGameTime();
         if (q.action()==CARE_ASSIGN) require(offer!=null && offer.matches(q,now),CHANGED);
         var contour=contour(c,q);
-        var layout=FieldLayout.check(c,q);
+        var layout=contour.layout;
         int bounds=FieldLayout.bounds(q.choice());
         out.putInt("Layout",FieldLayout.code(q.choice()));
         var pending=LandReview.pending(c.actor(),c.core().getBlockPos());
@@ -202,7 +205,7 @@ final class FieldCareBook {
         require(dry || point!=null,"Проверьте выбранный вентиль и доступ к нему");
         var beds=covered(c,q,contour,q.center(),pending);
         require(layout==null || layout.matches(beds.stream().mapToLong(BlockPos::asLong).toArray()),CHANGED);
-        int outside=contour.tilled.size()-beds.size();
+        int outside=contour.beds.size()-beds.size();
         var person=c.town().independent(q.id());
         require(person!=null,"Проверьте фермера и рабочий сундук");
         var work=BlockPos.of(person.work());
@@ -230,12 +233,13 @@ final class FieldCareBook {
             if (prior!=null) out.putLong("Previous",prior.plot().soil().asLong());
         }
         out.putLongArray("CareBeds",beds.stream().mapToLong(BlockPos::asLong).toArray());
-        out.putInt("Gaps",contour.cells.size()-contour.tilled.size());
+        out.putInt("Gaps",contour.cells.size()-contour.beds.size());
         out.putInt("Outside",outside);
         out.putLong("Valve",q.center().asLong());
         out.putLong("Work",worker.chest().getBlockPos().asLong());
         out.putUUID("Farmer",q.id());
         out.putInt("Bounds",bounds);
+        if (layout!=null) out.putInt("Till",(int)beds.stream().filter(p->FieldGround.tillable(l,p)).count());
         out.putString("Estimate",estimate);
     }
 }

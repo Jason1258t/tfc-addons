@@ -144,7 +144,7 @@ public final class FieldLayout {
         if (!level.isInWorldBounds(p) || !level.hasChunkAt(p)) return false;
         var state=level.getBlockState(p);
         return switch (part) {
-            case BED -> FieldGround.kind(state,"farmland");
+            case BED -> FieldGround.kind(state,"farmland") || FieldGround.tillable(level,p);
             case VALVE -> state.is(Frontier.IRRIGATION_VALVE.get())
                     && state.getValue(BlockStateProperties.HORIZONTAL_FACING)==facing;
             case PIPE -> state.is(Frontier.IRRIGATION_PIPE.get())
@@ -158,10 +158,14 @@ public final class FieldLayout {
     /** Called only after FieldCareBook has checked access, bounds and loaded chunks for the full rectangle. */
     static Plan check(Context c,Request q) {
         var plan=footprint(q);
-        if (plan==null) return null;
+        if (plan!=null) verify(c,plan);
+        return plan;
+    }
+
+    static void verify(Context c,Plan plan) {
         var level=c.level();
         for (var p:plan.beds) require(plan.ready(level,Part.BED,p),
-                (plan.design==Design.DRILL?"Проверьте пашню и просвет сеялки · ":"Вспашите грядку по схеме · ")+p.toShortString());
+                (plan.design==Design.DRILL?"Проверьте землю и просвет сеялки · ":"Нужна пашня или свободная земля с опорой TFC · ")+p.toShortString());
         for (var p:plan.paths) {
             require(plan.ready(level,Part.PATH,p),(plan.corridor(p)?"Для сеялки нужен ровный проезд и три блока воздуха · "
                     :"Нужен ровный проход и два свободных блока над ним · ")+p.toShortString());
@@ -178,6 +182,5 @@ public final class FieldLayout {
             var tank=StorageNetworks.irrigation(c,source);
             require(tank.id()!=null,tank.reason()+" · "+source.toShortString());
         }
-        return plan;
     }
 }
