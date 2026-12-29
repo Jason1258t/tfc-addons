@@ -1,0 +1,109 @@
+"""One frozen D4 run. Resume collection with the same directory. Never retry a submission."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+base = Path(__file__).resolve().parents[2]
+scripts = Path(os.getenv("TFC_SCRIPTS_DIR", Path.home() / "vscodeProjects/tfc-taskmanager"))
+cache = Path.home() / ".cache/tfc-plans/stand-queue"
+seed = "20261228-214431-baf1"
+pattern = r"\d{8}-\d{6}-[0-9a-f]{4}"
+os.environ["JAVA_HOME"] = str(Path.home() / ".gradle/local-tools/jdk21/Contents/Home")
+
+
+def checksum(root):
+    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(root.glob("**/*.jar"))}
+
+
+def freeze():
+    if subprocess.check_output(["git", "status", "--porcelain"], cwd=base):
+        raise SystemExit("Commit changes before freezing")
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=base, text=True).strip()
+    root = base / "build" / ("home18-yard-" + head)
+    root.mkdir()
+    (root / "mods").mkdir()
+    shutil.copytree(base / "build/home18-overlay", root / "overlay")
+    for jar in (base / "build/libs").glob("frontier-*.jar"):
+        shutil.copy2(jar, root / "mods")
+    sums = checksum(root)
+    if len(list((root / "mods").glob("*.jar"))) != 2 or len(sums) != 5:
+        raise SystemExit("Expected main, devtest, Easy NPC, config UI and Numismatics")
+    (root / "sha256.json").write_text(json.dumps(sums, indent=2))
+    print(root, sums, flush=True)
+
+
+def mcp(tool, args, timeout):
+    return subprocess.run(["node", "scripts/mcp-call.mjs", "tfc-pack", tool, json.dumps(args),
+                           "--timeout", str(timeout)], cwd=scripts, text=True, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT).stdout
+
+
+def submit(root, step, source):
+    receipt = root / (step + ".id")
+    if not receipt.exists():
+        if checksum(root) != json.loads((root / "sha256.json").read_text()):
+            raise SystemExit("Frozen inputs changed")
+        args = dict(kind="server", worldJob=source, after=source, saveWorld=True, timeout=2200,
+                    mods=[str(p) for p in sorted((root / "mods").glob("*.jar"))], overlay=str(root / "overlay"),
+                    commands=["frontier-home18-yard " + step], untilFile="logs/latest.log",
+                    untilLog="FRONTIER HOME18 YARD (" + step.upper() + " PASS|ASSERTFAIL)",
+                    untilTimeout=1650 if step == "pair" else 200, failOn=["ASSERTFAIL"],
+                    note="frontier-home18-yard " + step + " " + root.name[-40:-28])
+        # Exclusive marker remains even on an interrupted or ambiguous network response.
+        with (root / (step + ".request")).open("x") as f:
+            json.dump(args, f, indent=2)
+        reply = mcp("stand_submit", args, 420)
+        (root / (step + ".submit")).write_text(reply)
+        print(reply, flush=True)
+        match = re.search("Задание (" + pattern + ") поставлено", reply)
+        if not match:
+            raise SystemExit("Check stand_jobs and recover the id. Do not resubmit")
+        receipt.write_text(match[1])
+    job = receipt.read_text().strip()
+    if not re.fullmatch(pattern, job) or job in (source, seed):
+        raise SystemExit("Invalid receipt")
+    return job
+
+
+def collect(root, step, job):
+    folder = cache / job
+    for _ in range(12):
+        if (folder / "result.json").exists():
+            break
+        reply = mcp("stand_wait", dict(id=job, timeout=3500), 3600)
+        with (root / (step + ".wait")).open("a") as f:
+            print(reply, file=f)
+        if not (folder / "result.json").exists():
+            time.sleep(120)
+    result = json.loads((folder / "result.json").read_text())
+    log = (folder / "latest.log").read_text(errors="replace")
+    marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
+    if result["verdict"] != "passed" or log.count(marker) != 1 or "FRONTIER HOME18 YARD ASSERTFAIL" in log:
+        raise SystemExit("Inspect " + str(folder))
+    return str(folder / "world")
+
+
+def run(root):
+    previous = seed
+    worlds = []
+    for step in ("pair", "reload"):
+        previous = submit(root, step, previous)
+        worlds.append(collect(root, step, previous))
+        subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
+                        "homeDiskChecks", "-PhomeWorlds=pair," + ",".join(worlds)], cwd=base, check=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["freeze"]:
+        freeze()
+    elif len(sys.argv) == 3 and sys.argv[1] == "run":
+        run(Path(sys.argv[2]).resolve(strict=True))
+    else:
+        raise SystemExit("yard.py freeze | yard.py run build/home18-yard-<sha>")
