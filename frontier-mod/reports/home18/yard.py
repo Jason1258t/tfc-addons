@@ -124,6 +124,12 @@ def submit(root, step, source, route=None):
             raise SystemExit("Check stand_jobs and recover the id. Do not resubmit")
         receipt.write_text(match[1])
     job = receipt.read_text().strip()
+    continuation = root / ("saved-" + step) / "receipt.id"
+    if continuation.is_file():
+        saved = json.loads((continuation.parent / "request.json").read_text())
+        if not saved["note"].endswith(" saved " + source + " cancelled " + job):
+            raise SystemExit("Incorrect continuation")
+        job = continuation.read_text().strip()
     if not re.fullmatch(pattern, job) or job in (source, seed):
         raise SystemExit("Invalid receipt")
     return job
