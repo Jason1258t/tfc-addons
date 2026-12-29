@@ -219,12 +219,21 @@ public final class PantryK17Test {
             audit(1,2);
             idle(true);
             resumeClock();
+            var prior=ResidentRoutineData.get(level).observation(cook);
             require(Supper.single(owner,CORE,MEAL,cook,TARGET,6).phase().equals("PICKUP"),"order");
+            var pickup=ResidentRoutineData.get(level).observation(cook);
+            require(pickup==null || pickup.retry().requests()==0,"pickup inherited an idle path budget");
+            trace("pickup="+pickup+" old="+prior+" contact="+level.getEntity(cook).onGround());
             return;
         }
         var order=KitchenJob.status(owner,MEAL);
         require(!order.phase().equals("HELD"),"kitchen "+order);
-        if (clock%150==0) trace("order="+order);
+        if (clock%150==0) {
+            var npc=(net.minecraft.world.entity.Mob)level.getEntity(cook);
+            trace("order="+order+" contact="+npc.onGround()+" pos="+npc.position()
+                    +" nav="+npc.getNavigation().getTargetPos()+" done="+npc.getNavigation().isDone()
+                    +" routine="+ResidentRoutineData.get(level).observation(cook));
+        }
         if (order.phase().equals("COOK")) boiling=true;
         if (!order.phase().equals("DONE")) return;
         require(boiling && KitchenJob.remainingOrders(level)==8191 && stock(TARGET,SOUP)==1
