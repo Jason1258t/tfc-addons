@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
@@ -85,6 +86,7 @@ public final class F18Pump {
         final BlockPos source,pump,cog,target;
         final String type;
         UUID designation;
+        BlockState pipe;
         int previous,first,complete;
 
         Lane(BlockPos source,String type) {
@@ -111,11 +113,22 @@ public final class F18Pump {
             require(designation!=null && amount(source)==0 && amount(target)==0,"dirty lane "+type);
             require(tank(source).fill(new FluidStack(Fluids.WATER,VOLUME),EXECUTE)==VOLUME,"fill "+type);
             place(pump,state("create:mechanical_pump").setValue(BlockStateProperties.FACING,Direction.EAST));
-            var pipe=state("create:fluid_pipe").setValue(BlockStateProperties.WEST,true)
-                    .setValue(BlockStateProperties.EAST,true);
+            // Direct placement bypasses Create's getStateForPlacement. Match getAxisState(X)
+            // on all six faces, including the side later updated by the motor above the inlet.
+            pipe=state("create:fluid_pipe");
+            for (var d:Direction.values())
+                pipe=pipe.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d),d.getAxis()==Direction.Axis.X);
             place(pump.west(),pipe);
             place(pump.east(),pipe);
             place(cog,state("create:cogwheel").setValue(BlockStateProperties.AXIS,Direction.Axis.X));
+            checkPipes();
+        }
+
+        void checkPipes() {
+            var inlet=level.getBlockState(pump.west());
+            var outlet=level.getBlockState(pump.east());
+            if (inlet!=pipe || outlet!=pipe)
+                throw new AssertionError("unexpected branches "+type+" inlet="+inlet+" outlet="+outlet);
         }
 
         float rpm() throws Exception {
@@ -124,18 +137,23 @@ public final class F18Pump {
         }
 
         void power() throws Exception {
+            checkPipes();
             require(rpm()==0 && amount(source)==VOLUME && amount(target)==0 && designation.equals(current()),
                     "transfer without drive "+type);
             place(cog.west(),state("create:creative_motor").setValue(BlockStateProperties.FACING,Direction.EAST));
+            checkPipes();
+            System.out.println(PREFIX+type+" tick="+ticks+" stopped=verified source="+VOLUME+" target=0 pipes="+pipe);
         }
 
         void observe() throws Exception {
+            checkPipes();
             int remaining=amount(source),received=amount(target);
-            require(remaining+received==VOLUME && received>=previous,"water balance "+type+" "+remaining+"+"+received);
-            previous=received;
-            if (ticks%100==0 || received>0 && first==0 || received==VOLUME && complete==0)
+            boolean balanced=remaining+received==VOLUME && received>=previous;
+            if (!balanced || ticks%100==0 || received>0 && first==0 || received==VOLUME && complete==0)
                 System.out.println(PREFIX+type+" tick="+ticks+" rpm="+rpm()+" source="+remaining+" target="+received
                         +" pump="+level.getBlockState(pump)+" pipes="+level.getBlockState(pump.west())+" "+level.getBlockState(pump.east()));
+            require(balanced,"water balance "+type+" "+remaining+"+"+received+" previous="+previous);
+            previous=received;
             if (first==0 && received>0) {
                 require(remaining>0 && Math.abs(rpm())>0 && designation.equals(current()),"first flow "+type);
                 first=received;
