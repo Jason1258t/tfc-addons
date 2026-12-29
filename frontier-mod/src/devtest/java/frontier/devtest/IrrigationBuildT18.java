@@ -28,11 +28,12 @@ import static frontier.devtest.SupplyTest.*;
 @EventBusSubscriber(modid="frontier_devtest")
 public final class IrrigationBuildT18 {
     private static final String PREFIX="FRONTIER BUILD18 ",HOE="tfc:metal/hoe/copper";
-    private static final BlockPos WORK=BASE.offset(12,0,6),VALVE=BASE.offset(21,-1,6),
-            TANK=VALVE.north(3),DIRT=VALVE.south();
-    private static final FieldLayout.Plan DESIGN=FieldLayout.place(1,VALVE);
-    private static final int MENU=61;
+    static final BlockPos WORK=BASE.offset(12,0,6),VALVE=BASE.offset(21,-1,6),TANK=VALVE.north(3);
+    private static final BlockPos DIRT=VALVE.south();
+    static final FieldLayout.Plan DESIGN=FieldLayout.place(1,VALVE);
+    static final int MENU=61;
     private static String result;
+    private static IrrigationDeliveryT18 delivery;
     private static NetworkBookF16 book;
     private static LandBook.Request signed;
     private static UUID grant;
@@ -43,15 +44,16 @@ public final class IrrigationBuildT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-irrigation-build18-test").requires(src->src.hasPermission(4));
-        cmd.then(Commands.literal("start").executes(c->{
+        for (String mode:new String[]{"start","delivery","carry","resume"}) cmd.then(Commands.literal(mode).executes(c->{
             if (result!=null || ticks!=0) return 0;
+            if (!mode.equals("start")) delivery=new IrrigationDeliveryT18(mode);
             result="RUNNING";
-            c.getSource().sendSuccess(()->Component.literal(PREFIX+"START"),false);
+            c.getSource().sendSuccess(()->Component.literal(PREFIX+"START "+mode),false);
             return 1;
         }));
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
             c.getSource().sendSuccess(()->Component.literal(PREFIX+result+" ticks="+ticks),false);
-            return result!=null && result.startsWith("PASS")?1:0;
+            return result!=null && (result.startsWith("CARRYING ") || result.contains("PASS paid="))?1:0;
         })));
     }
 
@@ -78,8 +80,8 @@ public final class IrrigationBuildT18 {
         // Keep one spare of each in the two excluded slots.
         chest(WORK).setItem(0,new ItemStack(Frontier.PIPE_ITEM.get()));
         chest(WORK).setItem(1,new ItemStack(Frontier.VALVE_ITEM.get()));
-        chest(WORK).setItem(2,new ItemStack(Frontier.PIPE_ITEM.get(),2));
-        chest(WORK).setItem(3,new ItemStack(Frontier.VALVE_ITEM.get()));
+        chest(WORK).setItem(2,new ItemStack(Frontier.PIPE_ITEM.get(),delivery==null?2:1));
+        if (delivery==null) chest(WORK).setItem(3,new ItemStack(Frontier.VALVE_ITEM.get()));
         for (var p:BlockPos.betweenClosed(TANK.offset(-2,-2,-1),DIRT.offset(2,-1,2)))
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
         for (int i=0;i<3;i++) level.setBlock(VALVE.north(i),Blocks.AIR.defaultBlockState(),3);
@@ -103,11 +105,13 @@ public final class IrrigationBuildT18 {
                     && level.getBlockEntity(p) instanceof IrrigationValve v && !v.isRemoved(),"wrong valve "+state);
         }
         var box=chest(WORK);
-        int pipes=Math.max(0,2-done),valves=done==3?0:1;
+        int delivered=delivery==null?2:delivery.delivered();
+        int pipes=Math.max(0,(delivered<1?1:2)-done),valves=done==3 || delivered<2?0:1;
         require(ItemStack.matches(box.getItem(0),new ItemStack(Frontier.PIPE_ITEM.get()))
                 && ItemStack.matches(box.getItem(1),new ItemStack(Frontier.VALVE_ITEM.get()))
                 && box.countItem(Frontier.PIPE_ITEM.get())==1+pipes && box.countItem(Frontier.VALVE_ITEM.get())==1+valves
-                && box.getItem(2).getCount()==pipes && box.getItem(3).getCount()==valves,"stock after "+done+" parts");
+                && (delivery!=null || box.getItem(2).getCount()==pipes && box.getItem(3).getCount()==valves),
+                "stock after "+done+" parts, delivered="+delivered);
     }
 
     private static void denied(LandBook.Request request,String reason) throws Exception {
@@ -118,14 +122,19 @@ public final class IrrigationBuildT18 {
     }
 
     private static void dispatch() throws Exception {
-        owner.containerMenu=new FactoriaCoreMenu(MENU,owner.getInventory(),CORE);
         LandSurvey.scan(context(),TANK,TANK,false);
         book.connect(TANK);
         var q=LandBook.buildQuote(MENU,DESIGN);
-        denied(q,"Общий бак");
+        if (delivery==null) denied(q,"Общий бак");
         book.designate(TANK,TANK);
         grant=StorageNetworks.irrigation(context(),TANK).id();
         require(grant!=null,"missing grant");
+        if (delivery!=null) {
+            line(0);
+            signed=delivery.dispatch(book,q);
+            line(0);
+            return;
+        }
         denied(q,"64");
         MunicipalAdvance.issue(context(),worker,64);
         payroll(64);
@@ -184,11 +193,12 @@ public final class IrrigationBuildT18 {
         if (installed<3) return;
         require(status.startsWith("Поливная линия готова · 3/3") && grant.equals(StorageNetworks.irrigation(context(),TANK).id()),status);
         book.page(signed,false);
-        denied(LandBook.buildQuote(MENU,DESIGN),"Линия собрана");
+        if (delivery==null) denied(LandBook.buildQuote(MENU,DESIGN),"Линия собрана");
         payroll(64);
         require(level.getBlockState(DIRT).is(block("tfc:dirt/mollisol")) && Territory.get(level).at(DIRT)==null
                 && Territory.get(level).at(VALVE)==null,"builder altered soil or assigned care");
-        System.out.println(PREFIX+"INSTALLED paid=64 changed=blocked replay=blocked pipes=2 valve=1 trips=3");
+        System.out.println(PREFIX+"INSTALLED "+(delivery==null?"paid=64 changed=blocked":"paid=128 shipped=1+1")
+                +" replay=blocked pipes=2 valve=1 trips=3");
         care();
     }
 
@@ -245,7 +255,8 @@ public final class IrrigationBuildT18 {
                 && DESIGN.paths().stream().allMatch(p->land.at(p)==null && DESIGN.ready(level,FieldLayout.Part.PATH,p)),
                 "unexpected care or title "+status);
         payroll(64);
-        result="PASS paid=64 changed=blocked replay=blocked pipes=2 valve=1 till=1 hoe=1 trips=3 farmerWalk="+distance;
+        result=(delivery==null?"PASS paid=64 changed=blocked":delivery.finish())
+                +" replay=blocked pipes=2 valve=1 till=1 hoe=1 trips=3 farmerWalk="+distance;
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
@@ -256,12 +267,28 @@ public final class IrrigationBuildT18 {
                 book=new NetworkBookF16(level,TANK);
                 book.force();
             }
-            if (ticks==90) setup();
-            if (ticks<130) return;
-            if (ticks>=4200) throw new AssertionError("timeout installed="+installed+" npc="+lastPos+" "+IrrigationBuild.status(context()));
+            if (ticks<90) return;
+            if (ticks==90) {
+                if (delivery!=null && delivery.resume()) {
+                    signed=delivery.restore(book);
+                    grant=StorageNetworks.irrigation(context(),TANK).id();
+                    delivery.verifyGrant(grant);
+                    line(0);
+                } else setup();
+            }
+            if (ticks<130 && signed==null) return;
+            if (ticks>=(delivery==null?4200:6100))
+                throw new AssertionError("timeout installed="+installed+" npc="+lastPos+" "+IrrigationBuild.status(context()));
             if (context().town().independent(farmer)==null) return;
-            if (signed==null) dispatch();
-            else if (installed<3) build();
+            if (signed==null) {
+                if (delivery==null || !delivery.started()) owner.containerMenu=new FactoriaCoreMenu(MENU,owner.getInventory(),CORE);
+                if (delivery==null || delivery.prepare(book)) dispatch();
+            } else if (delivery!=null && !delivery.finished()) {
+                delivery.watch(book);
+                line(0);
+                if (delivery.save(signed,grant)) result="CARRYING pipe=1 valve=0 trips=1";
+                if (delivery.finished()) lastPos=level.getEntity(worker).position();
+            } else if (installed<3) build();
             else till();
             if ("RUNNING".equals(result)) return;
         } catch (Throwable ex) {
