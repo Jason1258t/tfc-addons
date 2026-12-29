@@ -551,10 +551,13 @@ frontier-herd18-20261229-142602-57ace6b6 ca66515b0047ec7e9ddcdbd4a106415e015b9c5
   devtest 53b373055168d77ac66c2a805bb895529c02054187d5955d491020adb8d73e45
   20261229-142610-0318 book from new no local result
 
-frontier-dairy-book18-20261229-142611-661e1399 ca66515b0047ec7e9ddcdbd4a106415e015b9c53 addon_stand=pending
+frontier-dairy-book18-20261229-142611-661e1399 ca66515b0047ec7e9ddcdbd4a106415e015b9c53 addon_stand=rejected
   main a2c86835252a311b1f66ec0facc63c3f8877cbaae46dfe503546bc50592f966f
   devtest 53b373055168d77ac66c2a805bb895529c02054187d5955d491020adb8d73e45
-  20261229-142619-c57f book from new no local result
+  20261229-142619-c57f book from new failed jars=verified 20261117-180033-6dff
+    rcon 204a3b04cc18fb588beb906911aa5b78e927bb9266298d2f1c2eb75d835aa467
+    FRONTIER DAIRYBOOK18 START start
+    FRONTIER DAIRYBOOK18 FAIL java.lang.AssertionError: wrong phase {Bed:440629291401416L,Name:"",Phase:"WAITING",Reason:"Ждём соискателя у свободной кровати",Signature:0L} ticks=90
 
 frontier-irrigation-delivery18-20261229-142621-8aa8fed4 ca66515b0047ec7e9ddcdbd4a106415e015b9c53 addon_stand=pending
   main a2c86835252a311b1f66ec0facc63c3f8877cbaae46dfe503546bc50592f966f
@@ -703,3 +706,8 @@ frontier-cheese-manual18-20261229-171331-9975b4ff 95aab7b7120d7d4b5bda022f2edcbf
   main a2ca65c3079c06516453ef3049b06c872c993ac131e3dd3df07da29772b428e4
   devtest 1869ca68232594a217b983c22411d0dd374cdfa7ec108f55249955c1604ac4ee
   20261229-171400-bde3 manual from new no local result
+
+frontier-gouda-menu18-20261229-171904-189b6564 e7af7dfa789802f1ed5dbbea81673d918e00b8cf addon_stand=pending
+  main 511c31d8b43f2b6e17221521457f6f6cea6dc2fd331ec59540e6712b8b3c9939
+  devtest 2e8717f41523a84522bf12dee2cdf2de1dde3efa13e973e2ee0e23bb83500144
+  20261229-171911-e2e1 menu from new no local result
