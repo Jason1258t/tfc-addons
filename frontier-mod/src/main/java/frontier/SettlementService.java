@@ -394,6 +394,8 @@ public final class SettlementService {
         if (c.town.vacancy(r.vacancy()).role().equals("cheesemaker")
                 && (MilkRun.busy(c.level,npc) || CheeseJob.get(c.level).quarantined() || CheeseJob.active(c.level,npc)!=null))
             throw new IllegalStateException("Дождитесь приёмки партии сыроваром.");
+        if (c.town.vacancy(r.vacancy()).role().equals("cheesemaker") && !CellarJob.get(c.level).idle(npc))
+            throw new IllegalStateException("Завершите партию в погребе, отзовите заказы на порции и установите запас 0.");
         if (c.town.vacancy(r.vacancy()).role().equals("husbandry")
                 && (DairyJob.get(c.level).quarantined() || DairyJob.active(c.level,npc)!=null))
             throw new IllegalStateException("Дождитесь возврата ведра животноводом.");
@@ -418,6 +420,7 @@ public final class SettlementService {
             roster.release(town,npc);
             j.book.releaseOne(town.core(),npc);
         });
+        CellarJob.get(level).retired(npc);
         return true;
     }
     private static void leaving(ServerLevel level,SettlementRoster.Town town,SettlementRoster.Resident r,SettlementPayroll.Reason reason) {

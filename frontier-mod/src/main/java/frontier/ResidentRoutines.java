@@ -74,25 +74,29 @@ public final class ResidentRoutines {
    var milk=phase.activity()==Activity.WORK&&v.role().equals("cheesemaker")?MilkRun.active(level,resident.npc()):null;
    var cellar=phase.activity()==Activity.WORK&&v.role().equals("cheesemaker")?CellarJob.active(level,resident.npc()):null;
    var cheese=phase.activity()==Activity.WORK&&v.role().equals("cheesemaker")?CheeseJob.active(level,resident.npc()):null;
+   var service=phase.activity()==Activity.WORK && v.role().equals("cheesemaker") && cellar==null && milk==null && cheese==null
+           ?CheeseService.routine(level,resident.npc()):null;
    var kitchen=(phase.activity()==Activity.WORK || phase.activity()==Activity.FOOD) && v.role().equals("cook")
            ?KitchenJob.active(level,resident.npc()):null;
    if (kitchen!=null && phase.activity()==Activity.FOOD && !kitchen.mealtime()) kitchen=null;
+   var serviceFocus=service==null?null:service.target(level);
+   if(service!=null && serviceFocus==null && !service.busy())service=null;
    Destination dest;
-   if(dairy==null && kitchen==null && cheese==null && milk==null && cellar==null)dest=destination(level,core,v,places,phase,food);
+   if(dairy==null && kitchen==null && cheese==null && milk==null && cellar==null && service==null)dest=destination(level,core,v,places,phase,food);
    else {
-    var focus=cellar!=null?cellar.target(level):milk!=null?milk.target(level):dairy!=null?dairy.target(level):cheese!=null?cheese.target(level):kitchen.target(level);
+    var focus=service!=null?serviceFocus:cellar!=null?cellar.target(level):milk!=null?milk.target(level):dairy!=null?dairy.target(level):cheese!=null?cheese.target(level):kitchen.target(level);
     dest=focus==null?new Destination(null,null,State.PAUSED):new Destination(milk!=null?milk.stand(level,focus):adjacent(level,focus),focus,State.UNREACHABLE);
    }
    if(dest.stand==null)state=dest.failure;
    else {
     target=dest.stand.asLong();if(old!=null&&old.target()!=null&&!old.target().equals(target))EasyNpcBridge.stopRoutine(id,level,BlockPos.of(old.target()));
     // A moving escort target is a new leg. Failed requests for the same cell still use the normal retry budget.
-    if(milk!=null && (milk.phase==MilkRun.Phase.HAUL || milk.phase==MilkRun.Phase.BACK) && old!=null && !target.equals(old.target()))
+    if((service!=null || milk!=null && (milk.phase==MilkRun.Phase.HAUL || milk.phase==MilkRun.Phase.BACK)) && old!=null && !target.equals(old.target()))
         retry=policy.retry(phase,null,now);
-    var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,kitchen!=null || cheese!=null || milk!=null || cellar!=null);
+    var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,kitchen!=null || cheese!=null || milk!=null || cellar!=null || service!=null);
     if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);
-     if(dairy!=null || kitchen!=null || cheese!=null || milk!=null || cellar!=null){
-      boolean advanced=cellar!=null?cellar.arrive(level,dest.focus):milk!=null?milk.arrive(level,dest.focus):dairy!=null?dairy.arrive(level,dest.focus):cheese!=null?cheese.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);
+     if(dairy!=null || kitchen!=null || cheese!=null || milk!=null || cellar!=null || service!=null){
+      boolean advanced=service!=null?service.arrive(level,dest.focus):cellar!=null?cellar.arrive(level,dest.focus):milk!=null?milk.arrive(level,dest.focus):dairy!=null?dairy.arrive(level,dest.focus):cheese!=null?cheese.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);
       if(advanced)retry=policy.retry(phase,null,now);
       else state=State.PAUSED;
      }
@@ -104,7 +108,7 @@ public final class ResidentRoutines {
     else if(motion==EasyNpcBridge.RoutineMotion.MISSING||motion==EasyNpcBridge.RoutineMotion.UNAVAILABLE)state=State.UNKNOWN_ENTITY;
     else if(policy.mayRequest(retry,now)){
         retry=policy.requested(retry,now);
-        boolean commute=phase.activity()==Activity.REST || phase.activity()==Activity.WORK && dairy==null && kitchen==null && cheese==null && milk==null && cellar==null;
+        boolean commute=phase.activity()==Activity.REST || phase.activity()==Activity.WORK && dairy==null && kitchen==null && cheese==null && milk==null && cellar==null && (service==null || !service.busy());
         var requested=EasyNpcBridge.requestRoutine(id,level,dest.stand,policy.maxRouteDistance,commute?BlockPos.of(v.bed()):null);
         state=requested==EasyNpcBridge.RoutineMotion.MOVING?State.MOVING:requested==EasyNpcBridge.RoutineMotion.MISSING||requested==EasyNpcBridge.RoutineMotion.UNAVAILABLE?State.UNKNOWN_ENTITY:State.UNREACHABLE;
     }

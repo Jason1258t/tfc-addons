@@ -129,11 +129,13 @@ final class CheeseBook {
         var offer=menu.cheeseOffer;
         var wheel=menu.wheelOffer;
         var cellar=menu.cellarOffer;
+        var service=menu.serviceOffer;
+        menu.serviceOffer=null;
         menu.cellarOffer=null;
         menu.cheeseOffer=null;
         menu.wheelOffer=null;
         require(q.menu()==menu.containerId && menu.corePos().equals(q.center()) && menu.stillValid(c.actor())
-                && q.center().equals(c.core().getBlockPos()) && (q.choice()==0 || q.choice()==2 || q.choice()==1 && q.action()!=CHEESE_LIST) && SettlementService.hiringOpen(c.core()),CHANGED);
+                && q.center().equals(c.core().getBlockPos()) && (CheeseServiceBook.accepts(q.choice()) || q.choice()==0 || q.choice()==2 || q.choice()==1 && q.action()!=CHEESE_LIST) && SettlementService.hiringOpen(c.core()),CHANGED);
         var job=c.town().vacancies().stream().filter(v->v.work()==q.first().asLong() && v.role().equals("cheesemaker"))
                 .findFirst().orElseThrow(()->new IllegalArgumentException("Выберите рабочий сундук сыровара"));
         var r=c.roster().inhabitant(c.town(),job.id());
@@ -141,6 +143,10 @@ final class CheeseBook {
         require(!CheeseJob.get(c.level()).quarantined(),"Нужна сверка журнала сыроварни");
         out.putUUID("Worker",r.npc());
         out.putLong("Work",job.work());
+        if (CheeseServiceBook.accepts(q.choice())) {
+            CheeseServiceBook.page(c,q,out,menu,service,r.npc());
+            return;
+        }
         if (q.choice()==2) {
             CellarJob.page(c,q,out,menu,cellar,r.npc());
             return;

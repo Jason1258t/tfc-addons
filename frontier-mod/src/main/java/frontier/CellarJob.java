@@ -28,8 +28,9 @@ final class CellarJob extends SettlementData {
     enum Phase { PICKUP, PLACE, RIPEN, HELD }
     private static final String MARK="FrontierCellarOrder", STEP="FrontierCellarStep";
     private static final String CHANGE="Условия изменились. Проверьте погреб заново";
-    private static final int LIMIT=SettlementRoster.MAX_TOWNS*SettlementRoster.MAX_VACANCIES;
-    private final Map<UUID,Delivery> jobs=new LinkedHashMap<>();
+    static final int LIMIT=SettlementRoster.MAX_TOWNS*SettlementRoster.MAX_VACANCIES;
+    final Map<UUID,Delivery> jobs=new LinkedHashMap<>();
+    final Map<UUID,CheeseService> services=new LinkedHashMap<>();
     private final HolderLookup.Provider lookup;
     private CellarJob(HolderLookup.Provider lookup) {this.lookup=lookup;}
     static CellarJob get(ServerLevel l) {
@@ -41,7 +42,23 @@ final class CellarJob extends SettlementData {
         return b.quarantined() || d==null || d.phase==Phase.RIPEN?null:d;
     }
     static boolean busy(ServerLevel l,UUID worker) {
-        return get(l).quarantined() || active(l,worker)!=null;
+        var service=get(l).services.get(worker);
+        return get(l).quarantined() || active(l,worker)!=null || service!=null && service.busy();
+    }
+
+    void checkStation(Staff s) {
+        for (var entry:services.values()) require(entry.staff.equals(s)
+                || !entry.staff.work().equals(s.work()) && !entry.staff.worker().equals(s.worker()),CHANGE);
+        for (var d:jobs.values()) require(d.plan.staff().equals(s) || !Plan.uses(s.work(),d.plan.floor())
+                && !d.plan.staff().work().equals(s.work()) && !d.plan.staff().worker().equals(s.worker()),CHANGE);
+    }
+    boolean idle(UUID worker) {
+        var entry=services.get(worker);
+        return !quarantined() && !jobs.containsKey(worker) && (entry==null
+                || !entry.busy() && entry.demand.equals(CheeseDemand.EMPTY));
+    }
+    void retired(UUID worker) {
+        if (idle(worker) && services.remove(worker)!=null) setDirty();
     }
 
     record Plan(Staff staff,UUID wheel,BlockPos floor) {
@@ -62,22 +79,30 @@ final class CellarJob extends SettlementData {
 
     private static Access source(Context c,Staff s,boolean pickup) {
         var l=c.level();
+        get(l).checkStation(s);
+        var service=get(l).services.get(s.worker());
+        require(service==null || service.staff.equals(s) && !service.busy(),"Сначала завершите выдачу порции");
         var npc=CheeseJob.employee(c,s);
         var chest=DairyAccess.station(c,s.work());
+        if (service!=null) service.verify(chest);
         require(!MilkRun.busy(l,s.worker()) && !MilkRun.occupied(l,s.work())
                 && DairyAccess.permissions(l,c.actor(),npc,null,s.work()),"Проверьте доступ к сундуку и завершите рейс за молоком");
         var wheel=CheeseJob.get(l).latest(s.worker());
         require(wheel!=null && wheel.delivered(s,chest),"Сначала получите головку гауды по последнему заказу этого сыровара");
+        require(service==null || !wheel.id.equals(service.completed),"Ожидается следующая головка гауды");
         if (pickup) require(CheeseJob.head(chest.getItem(3)),"В четвёртой ячейке нужна одна целая головка гауды");
         return new Access(npc,chest,wheel.id);
     }
 
+    static boolean freeSite(Context c,BlockPos pos) {
+        return DairyAccess.site(c,pos) && DairyAccess.dedicated(c,pos) && !c.roster().claimed(pos.asLong())
+                && !CheeseJob.occupied(c.level(),pos) && !DairyJob.occupied(c.level(),pos);
+    }
     private static void site(Context c,Access a,Plan p,ItemStack wheel) {
         var l=c.level();
         var floor=p.floor();
         var at=floor.above();
-        for (var pos:new BlockPos[]{floor,at}) require(DairyAccess.site(c,pos) && DairyAccess.dedicated(c,pos)
-                && !c.roster().claimed(pos.asLong()) && !CheeseJob.occupied(l,pos) && !DairyJob.occupied(l,pos),
+        for (var pos:new BlockPos[]{floor,at}) require(freeSite(c,pos),
                 "Выберите свободное место внутри поселения");
         require(DairyAccess.permissions(l,c.actor(),a.npc(),null,floor,at),"Сыровару нужен доступ к полу и месту для сыра");
         require(CheeseCellar.ready(l,floor,wheel),"Нужна свободная клетка над прочным полом погреба");
@@ -117,6 +142,7 @@ final class CellarJob extends SettlementData {
                 && !other.plan.staff().work().equals(s.work()) && !Plan.uses(other.plan.staff().work(),p.floor())
                 && !Plan.uses(s.work(),other.plan.floor()) && !Plan.uses(p.floor(),other.plan.floor())
                 && !Plan.uses(p.floor().above(),other.plan.floor()),"Место или головка уже заняты");
+        for (var entry:b.services.values()) require(!Plan.uses(entry.staff.work(),p.floor()),CHANGE);
         site(c,a,p,stock);
         var state=l.getBlockState(p.floor());
         describe(out,p);
@@ -145,6 +171,7 @@ final class CellarJob extends SettlementData {
         final UUID id;
         final Plan plan;
         Phase phase;
+        int remaining=4;
         private ItemStack cargo=ItemStack.EMPTY;
         private String reason;
         Delivery(UUID id,Plan plan,Phase phase) {
@@ -251,6 +278,7 @@ final class CellarJob extends SettlementData {
             describe(t,plan);
             t.putUUID("Order",id);
             t.putString("Phase",phase.name());
+            if (remaining!=4) t.putInt("Remaining",remaining);
             if (!cargo.isEmpty()) t.put("Cargo",cargo.save(lookup));
             return t;
         }
@@ -270,12 +298,26 @@ final class CellarJob extends SettlementData {
                 var d=b.new Delivery(t.getUUID("Order"),p,Phase.valueOf(t.getString("Phase")));
                 require(orders.add(d.id) && orders.add(p.wheel()) && used.add(s.work())
                         && used.add(p.floor()) && used.add(p.floor().above()) && b.jobs.putIfAbsent(s.worker(),d)==null,CHANGE);
+                if (t.contains("Remaining")) {
+                    d.remaining=t.getInt("Remaining");
+                    require(d.phase==Phase.RIPEN && d.remaining>=1 && d.remaining<4,CHANGE);
+                }
                 if (t.contains("Cargo")) {
                     d.cargo=ItemStack.parse(lookup,t.get("Cargo")).orElseThrow();
                     require(CheeseJob.head(d.cargo),CHANGE);
                 }
                 require((d.phase==Phase.HELD || (d.phase==Phase.PLACE)==!d.cargo.isEmpty()) && t.equals(d.save()),CHANGE);
             }
+            if (root.contains("Service")) {
+                var stations=new HashSet<BlockPos>();
+                for (var entry:rows(root,"Service",LIMIT)) {
+                    var service=CheeseService.read(b,(CompoundTag)entry,lookup);
+                    var s=service.staff;
+                    require(b.services.putIfAbsent(s.worker(),service)==null && stations.add(s.work())
+                            && (!used.contains(s.work()) || b.jobs.containsKey(s.worker())),CHANGE);
+                }
+            }
+            for (var d:b.jobs.values()) require(d.remaining==4 || b.services.containsKey(d.plan.staff().worker()),CHANGE);
         } catch (RuntimeException invalid) {b.quarantine(root,invalid);}
         return b;
     }
@@ -283,6 +325,11 @@ final class CellarJob extends SettlementData {
         var list=new ListTag();
         for (var d:jobs.values()) list.add(d.save());
         root.put("Batches",list);
+        if (!services.isEmpty()) {
+            var service=new ListTag();
+            for (var value:services.values()) service.add(value.save(lookup));
+            root.put("Service",service);
+        }
         return root;
     }
 }

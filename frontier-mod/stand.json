@@ -487,6 +487,26 @@
          "expect":["FRONTIER CARRIER18 PASS restored=10000 store=10000 work=2,4,6,8,10 reserve=0 empty=true"],"failOn":["ASSERTFAIL","FRONTIER CARRIER18 FAIL"],"timeout":1800}
       ]
     },
+    "frontier-cheese-service18": {
+      "steps": [
+        {"name":"stock","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese-worker18-test service","sleep 410","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS service=stock aged=696000 default=0 personal=1 goal=2 stock=2 remaining=1 replay=blocked accelerated=true"],
+         "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800},
+        {"name":"refill","kind":"server","world":"stock","save":true,
+         "cmd":["frontier-cheese-worker18-test refill","sleep 110","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS service=refill restored=true personal=1 goal=2 stock=2 withdrawn=1 remaining=0 dated=true knife=returned"],
+         "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-cheese-priority18": {
+      "steps": [
+        {"name":"priority","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-cheese-service18-test start","sleep 210","frontier-cheese-service18-test report"],
+         "expect":["FRONTIER CHEESESERVICE18 PASS fixture=2 kitchen=1 personal=1 priority=kitchen returned=1 blocked=lid stale=blocked replay=blocked paid=0 dates=kept"],
+         "failOn":["ASSERTFAIL","FRONTIER CHEESESERVICE18 FAIL"],"timeout":1800}
+      ]
+    },
     "frontier-cellar-book18": {
       "steps": [
         {"name":"book","kind":"server","levelType":"minecraft:flat","save":true,
