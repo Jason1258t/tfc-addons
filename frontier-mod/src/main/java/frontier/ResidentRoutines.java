@@ -49,7 +49,10 @@ public final class ResidentRoutines {
    default->throw new IllegalStateException();
   }
   if(!level.hasChunkAt(focus))return new Destination(null,null,State.UNLOADED);if(expected!=null&&!sameBlock(level,focus,expected))return new Destination(null,null,State.NO_DESTINATION);
-  BlockPos stand=adjacent(level,focus);return new Destination(stand,focus,stand==null?State.NO_DESTINATION:State.UNREACHABLE);
+  BlockPos stand=adjacent(level,focus);
+  if(phase.activity()==Activity.REST && stand!=null && !HomeResidence.accessible(level,focus,stand))
+   return new Destination(null,null,State.NO_DESTINATION);
+  return new Destination(stand,focus,stand==null?State.NO_DESTINATION:State.UNREACHABLE);
  }
  private static boolean playerNearby(ServerLevel level,BlockPos core,int range){for(var player:level.players())if(!player.isSpectator()&&player.distanceToSqr(Vec3.atCenterOf(core))<=(double)range*range)return true;return false;}
  @SubscribeEvent public static void tick(LevelTickEvent.Post event){if(!(event.getLevel() instanceof ServerLevel level)||level.getGameTime()%20!=0)return;var roster=SettlementRoster.get(level);var data=ResidentRoutineData.get(level);if(roster.quarantined()||data.quarantined()||!EasyNpcBridge.availability().available())return;String key=level.dimension().location().toString();List<SettlementRoster.Entry> entries=new ArrayList<>();for(var town:roster.towns())for(var r:town.residents())entries.add(new SettlementRoster.Entry(town,r));if(level.getGameTime()%200==0)for(UUID id:data.observedIds())if(!roster.knownNpc(id))data.forget(id);if(entries.isEmpty())return;int cursor=Math.floorMod(CURSORS.getOrDefault(key,0),entries.size());for(int i=0;i<Math.min(4,entries.size());i++){var entry=entries.get((cursor+i)%entries.size());try{update(level,data,entry.town(),entry.resident());}catch(RuntimeException failure){org.slf4j.LoggerFactory.getLogger("frontier").warn("Resident routine held {}: {}",entry.resident().npc(),failure.toString());}}CURSORS.put(key,(cursor+Math.min(4,entries.size()))%entries.size());}
