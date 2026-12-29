@@ -2,6 +2,9 @@ package frontier.client;
 
 import frontier.FactoriaCoreMenu;
 import frontier.LandBook;
+import frontier.FieldLayout;
+import java.util.List;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,6 +23,9 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     private static final int INK=0xff312e26,GREEN=0xff24522d,RED=0xff862823;
     private final LandBookScreen parent;
     private final BlockPos first,last;
+    private final FieldLayout.Plan layout;
+    private int page;
+    private List<FormattedCharSequence> notes=List.of();
     private int x,y,farmer,valve,ticks;
     private LandBook.Moisture range=new LandBook.Moisture(0,100);
     private ListTag people=new ListTag();
@@ -32,11 +38,12 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     private static Component tr(String name,Object... args) {
         return Component.translatable("frontier.land."+name,args);
     }
-    FieldCareScreen(LandBookScreen parent,BlockPos a,BlockPos b) {
+    FieldCareScreen(LandBookScreen parent,BlockPos a,BlockPos b,FieldLayout.Plan layout) {
         super(tr("care_title"));
         this.parent=parent;
-        first=a;
-        last=b;
+        this.layout=layout;
+        first=layout==null?a:layout.first();
+        last=layout==null?b:layout.last();
     }
     @Override public FactoriaCoreMenu getMenu() {return parent.getMenu();}
     @Override public boolean isPauseScreen() {return false;}
@@ -50,13 +57,18 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
         else buttons();
         started=true;
     }
+    private int code() {return layout==null?0:layout.code();}
+    private boolean dry() {return valves[valve]==LandBook.DRY_FIELD.asLong();}
     private void refresh() {
-        request(new LandBook.Request(getMenu().containerId,CARE_LIST,first,first,last,LandBook.NONE,0,0));
+        people=new ListTag();
+        valves=new long[0];
+        request(new LandBook.Request(getMenu().containerId,CARE_LIST,layout==null?first:layout.anchor(),first,last,
+                LandBook.NONE,0,FieldLayout.pack(code(),0)));
     }
     private CompoundTag person() {return people.getCompound(farmer);}
     private void quote() {
         request(new LandBook.Request(getMenu().containerId,CARE_QUOTE,BlockPos.of(valves[valve]),first,last,
-                person().getUUID("Id"),0,range.pack()));
+                person().getUUID("Id"),0,FieldLayout.pack(code(),range.pack())));
     }
     private void sign() {
         if (review==null || review!=getMenu().landPage() || assigned) return;
@@ -66,7 +78,7 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
     private void request(LandBook.Request q) {
         if (waiting!=null) return;
         seen=getMenu().landPage();
-        problem=null;review=null;waiting=q;ticks=0;
+        problem=null;review=null;waiting=q;ticks=page=0;
         PacketDistributor.sendToServer(q);
         buttons();
     }
@@ -84,15 +96,20 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
             problem=tr("timeout");
         } else if (page.contains("Error")) problem=Component.literal(page.getString("Error"));
         else if (!page.getBoolean("Success") || page.getLong("First")!=first.asLong()
-                || page.getLong("Last")!=last.asLong()) problem=tr("field_changed");
+                || page.getLong("Last")!=last.asLong() || page.getInt("Layout")!=code()) problem=tr("field_changed");
         else if (waiting.action()==CARE_LIST) {
             people=page.getList("Farmers",Tag.TAG_COMPOUND);
             farmer=valve=0;
             valves=person().getLongArray("Valves");
-            if (people.isEmpty() || valves.length==0) problem=tr("field_changed");
+            if (people.isEmpty() || valves.length==0 || layout!=null && people.stream().map(CompoundTag.class::cast)
+                    .anyMatch(row->!java.util.Arrays.equals(row.getLongArray("Valves"),new long[]{layout.valve().asLong()}))) {
+                people=new ListTag();
+                problem=tr("field_changed");
+            }
         } else if (!page.hasUUID("Farmer") || !page.getUUID("Farmer").equals(waiting.id())
                 || page.getLong("Work")!=person().getLong("Work") || page.getLong("Valve")!=valves[valve]
-                || page.getInt("Bounds")!=waiting.choice() || !LandBook.careCoverage(page)
+                || page.getInt("Bounds")!=FieldLayout.bounds(waiting.choice()) || !LandBook.careCoverage(page)
+                || layout!=null && !layout.matches(page.getLongArray("CareBeds"))
                 || waiting.action()==CARE_QUOTE
                 && LandBook.careApproval(getMenu().containerId,page)==null) problem=tr("field_changed");
         else {
@@ -135,7 +152,17 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
         if (problem!=null || review!=null) {
             if (!people.isEmpty() && valves.length>0)
                 button(10,202,95,tr("advance_edit"),()->{review=null;problem=null;buttons();});
-            if (review!=null) button(110,202,192,tr("care_sign"),this::sign);
+            if (review!=null) {
+                boolean replace=review.contains("Previous",Tag.TAG_LONG);
+                var notice=replace?tr("care_replace",BlockPos.of(review.getLong("Previous")).toShortString())
+                        :dry()?tr("care_dry_spend"):tr("care_spend");
+                notes=font.split(Component.empty().append(notice).append("\n").append(review.getString("Estimate")),286);
+                if (notes.size()>9) {
+                    if (page>0) button(10,179,86,tr("device_previous"),()->{page--;buttons();});
+                    if ((page+1)*7<notes.size()) button(216,179,86,tr("device_next"),()->{page++;buttons();});
+                }
+                button(110,202,192,tr("care_sign"),this::sign);
+            }
             return;
         }
         if (people.size()>1) cycle(57,true);
@@ -164,29 +191,27 @@ final class FieldCareScreen extends Screen implements MenuAccess<FactoriaCoreMen
             return;
         }
         var work=BlockPos.of(person().getLong("Work")).toShortString();
-        var outlet=BlockPos.of(valves[valve]).toShortString();
+        var outlet=dry()?tr("care_dry"):tr("care_valve",BlockPos.of(valves[valve]).toShortString());
         if (review==null) {
             line(g,62,tr("care_worker",work));
-            line(g,84,tr("care_valve",outlet));
+            line(g,84,outlet);
             line(g,107,tr("care_low",range.low()));
             line(g,129,tr("care_high",range.high()));
             g.drawWordWrap(font,tr("care_hint"),x+12,y+151,288,INK);
             return;
         }
         line(g,56,tr("care_worker",work));
-        line(g,67,tr("care_valve",outlet));
+        line(g,67,outlet);
         line(g,78,tr("care_range",range.low(),range.high()));
         line(g,93,tr("care_coverage",review.getLongArray("CareBeds").length,review.getInt("Gaps"),review.getInt("Outside")));
         if (assigned) {
-            g.drawWordWrap(font,tr("care_done"),x+12,y+109,288,GREEN);
+            g.drawWordWrap(font,dry()?tr("care_dry_done"):tr("care_done"),x+12,y+109,288,GREEN);
             return;
         }
-        int top=y+106;
-        for (var line:font.split(Component.literal(review.getString("Estimate")),286)) {
-            g.drawString(font,line,x+13,top,INK,false);top+=10;
-        }
-        boolean replace=review.contains("Previous",Tag.TAG_LONG);
-        var notice=replace?tr("care_replace",BlockPos.of(review.getLong("Previous")).toShortString()):tr("care_spend");
-        g.drawWordWrap(font,notice,x+12,top+5,288,replace?RED:GREEN);
+        int count=notes.size()>9?7:9;
+        if (notes.size()>9) line(g,184,tr("device_page",page+1,(notes.size()+6)/7));
+        for (int i=0;i<count && page*count+i<notes.size();i++)
+            g.drawString(font,notes.get(page*count+i),x+13,y+106+10*i,
+                    review.contains("Previous",Tag.TAG_LONG)?RED:INK,false);
     }
 }

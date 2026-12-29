@@ -6,6 +6,7 @@ import frontier.LandBook;
 import frontier.LandSurvey;
 import frontier.Frontier;
 import frontier.FieldWork;
+import frontier.FieldLayout;
 import frontier.SettlementService;
 import frontier.Territory;
 import java.util.List;
@@ -37,6 +38,7 @@ public final class FieldT17 {
     private static String outcome;
     private static int plantedAt,preparedAt;
     private static final BlockPos PLANT_BED=SOIL.south(2).west();
+    private static final BlockPos DRY_BED=SOIL.east(8).south(4);
     private static BlockPos cropBed,neighbour;
     private static BlockEntity plant,otherPlant;
     private static BlockState underCrop,underNeighbour;
@@ -92,10 +94,54 @@ public final class FieldT17 {
         return block;
     }
 
+    private static LandBook.Request stop(BlockPos point,UUID order) {
+        return new LandBook.Request(owner.containerMenu.containerId,CARE_STOP,SOIL,point,point,order,
+                Territory.get(level).at(point).version(),0);
+    }
+
+    private static void dryField(NetworkBookF16 book,boolean remove) throws Exception {
+        int menu=owner.containerMenu.containerId;
+        var land=Territory.get(level);
+        var p=FieldLayout.place(FieldLayout.code(FieldLayout.Design.BED,0,true),DRY_BED.north());
+        if (remove) plot(DRY_BED);
+        var list=new LandBook.Request(menu,CARE_LIST,p.anchor(),p.first(),p.last(),LandBook.NONE,0,FieldLayout.pack(p.code(),0));
+        var opts=book.page(list,true).getList("Farmers",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        require(java.util.Arrays.equals(opts.getCompound(0).getLongArray("Valves"),new long[]{LandBook.DRY_FIELD.asLong()}),
+                "dry layout offered a valve");
+        var quote=new LandBook.Request(menu,CARE_QUOTE,p.valve(),p.first(),p.last(),farmer,0,
+                FieldLayout.pack(p.code(),new LandBook.Moisture(0,100).pack()));
+        var preview=book.page(quote,true);
+        require(!preview.contains("Previous") && p.matches(preview.getLongArray("CareBeds")),"dry layout estimate "+preview);
+        if (remove) {
+            var obstacle=p.paths().getFirst().above();
+            level.setBlock(obstacle,Blocks.STONE.defaultBlockState(),2);
+            book.page(LandBook.careApproval(menu,preview),false);
+            require(land.at(DRY_BED)==null,"blocked passage assigned land");
+            level.setBlock(obstacle,Blocks.AIR.defaultBlockState(),2);
+            preview=book.page(quote,true);
+        }
+        book.page(LandBook.careApproval(menu,preview),true);
+        var dry=inspect(DRY_BED);
+        var field=land.at(DRY_BED);
+        require(dry.hasUUID("CareOrder") && dry.getBoolean("Dry") && !dry.contains("Outlet")
+                && !dry.getString("Load").isBlank() && p.paths().stream().allMatch(tile->land.at(tile)==null),
+                "dry inspection "+dry);
+        page(DRY_BED,field,2,false);
+        if (!remove) return;
+        var wet=inspect(SOIL).getUUID("CareOrder");
+        book.page(stop(DRY_BED,wet),false);
+        var cancel=stop(DRY_BED,dry.getUUID("CareOrder"));
+        book.page(cancel,true);
+        book.page(cancel,false);
+        require(land.at(DRY_BED).equals(field) && !inspect(DRY_BED).hasUUID("CareOrder")
+                && wet.equals(inspect(SOIL).getUUID("CareOrder")),"stopped another field or removed property");
+    }
+
     private static void assignThroughBook() throws Exception {
         var book=new NetworkBookF16(level,OUT);
         var list=careRequest(CARE_LIST,SOIL,SOIL,LandBook.NONE,0);
-        book.page(list,false);
+        var dry=book.page(list,true).getList("Farmers",net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0);
+        require(java.util.Arrays.equals(dry.getLongArray("Valves"),new long[]{LandBook.DRY_FIELD.asLong()}),"no dry choice");
         level.setBlock(OUT,Frontier.IRRIGATION_VALVE.get().defaultBlockState(),3);
         book.page(careRequest(CARE_LIST,SOIL.above(),SOIL,LandBook.NONE,0),false);
         var choices=book.page(list,true);
@@ -103,9 +149,10 @@ public final class FieldT17 {
         var valves=people.getCompound(0).getLongArray("Valves");
         require(people.size()==1 && farmer.equals(people.getCompound(0).getUUID("Id"))
                 && people.getCompound(0).getLong("Work")==FARM.asLong()
-                && valves.length==1 && valves[0]==OUT.asLong(),"field choices "+choices);
+                && valves.length==2 && java.util.Arrays.stream(valves).anyMatch(v->v==OUT.asLong())
+                && java.util.Arrays.stream(valves).anyMatch(v->v==LandBook.DRY_FIELD.asLong()),"field choices "+choices);
         int bounds=new LandBook.Moisture(0,100).pack();
-        var quote=careRequest(CARE_QUOTE,SOIL,BlockPos.of(valves[0]),people.getCompound(0).getUUID("Id"),bounds);
+        var quote=careRequest(CARE_QUOTE,SOIL,OUT,people.getCompound(0).getUUID("Id"),bounds);
         book.page(careRequest(CARE_QUOTE,SOIL,OUT,LandBook.NONE,bounds),false);
         book.page(careRequest(CARE_QUOTE,SOIL,OUT.west(),farmer,bounds),false);
         book.page(careRequest(CARE_QUOTE,SOIL,OUT,farmer,Integer.MAX_VALUE),false);
@@ -142,6 +189,8 @@ public final class FieldT17 {
         book.page(LandBook.careApproval(quote.menu(),book.page(quote,true)),true);
         require(!changed.equals(Earthworks.status(owner,CORE,farmer,false)),"replacement did not issue a new order");
         page(SOIL,Territory.get(level).at(SOIL),1,true);
+
+        dryField(book,true);
 
         var found=SOIL.west(3);
         plot(found);
@@ -247,15 +296,15 @@ public final class FieldT17 {
         var soil=level.getBlockState(SOIL);
         var water=level.getFluidState(OUT);
         var care=Earthworks.status(owner,CORE,farmer,false);
-        require(inspect(OTHER).getString("Reason").contains("другому полю"),"wrong field");
+        require(inspect(OTHER).getString("Reason").contains("нет поручения"),"wrong field");
         require(inspect(MISSING).getString("Reason").contains("фермера"),"missing farmer");
         page(OTHER,land.at(OTHER),0,false);
         page(OTHER,field,0,false);
-        page(SOIL,field,2,false);
+        page(SOIL,field,3,false);
         var cropType=Class.forName("frontier.FieldCrop");
         var direct=Earthworks.class.getDeclaredMethod("forecast",ServerPlayer.class,BlockPos.class,UUID.class,cropType);
         direct.setAccessible(true);
-        for (int i=0;i<2;i++) {
+        for (int i=0;i<3;i++) {
             var pos=i==0?SOIL.above():SOIL.below();
             var card=inspect(pos);
             require(card.getInt("Beds")==1 && card.getLong("Outlet")==OUT.asLong()
@@ -299,6 +348,7 @@ public final class FieldT17 {
         var request=new LandBook.Request(menu,CARE_QUOTE,OUT,PLANT_BED,PLANT_BED,farmer,0,
                 new LandBook.Moisture(0,100).pack());
         book.page(LandBook.careApproval(menu,book.page(request,true)),true);
+        dryField(book,false);
         preparedAt=ticks;
     }
 
@@ -308,7 +358,7 @@ public final class FieldT17 {
         var point=PLANT_BED.above();
         var quote=LandBook.plantQuote(menu,SOIL,page(point,null,0,true),16);
         var review=book.page(quote,true);
-        require(review.getInt("Beds")==1 && review.getLong("Work")==FARM.asLong()
+        require(review.getInt("Beds")==2 && review.getInt("Fields")==2 && review.getLong("Work")==FARM.asLong()
                 && FieldWork.planView(level,farmer)==null
                 && supplies.equals(chest(FARM).saveWithoutMetadata(level.registryAccess())),"preview wrote a job");
         var approval=LandBook.plantApproval(quote,review);
@@ -330,14 +380,18 @@ public final class FieldT17 {
         book.page(approval,false);
         var plan=FieldWork.planView(level,farmer);
         var progress=inspect(PLANT_BED).getString("Planting");
+        var dry=inspect(DRY_BED);
+        book.page(stop(DRY_BED,dry.getUUID("CareOrder")),false);
         require(plan!=null && plan.order().equals(receipt.getUUID("Order")) && plan.cycles()==16
-                && plan.plots().size()==1 && plan.plots().getFirst().soil().equals(PLANT_BED)
+                && plan.plots().size()==2 && plan.plots().stream().anyMatch(plot->plot.soil().equals(PLANT_BED))
+                && plan.plots().stream().anyMatch(plot->plot.soil().equals(DRY_BED))
+                && dry.getString("Planting").contains("цикл 1 из 16")
                 && progress.contains("цикл 1 из 16") && page(point,Territory.get(level).at(point),0,true)
                         .getString("Forecast").contains(progress)
                 && chest(FARM).getItem(1).isEmpty() && level.getBlockEntity(cropBed.above())==plant
                 && level.getBlockEntity(neighbour.above())==otherPlant,"plant plan or status "+progress);
-        outcome="PASS crops=2 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
-                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked";
+        outcome="PASS crops=3 wrongField=blocked noOutlet=blocked noFarmer=blocked stopped=blocked stock=unchanged"
+                +" care=book replacement=confirmed valve=checked stale=blocked replay=blocked road=kept outside=skipped changedBeds=blocked planted=protected mixed=carrot,cabbage planting=book cycles=16 seedChange=blocked layouts=checked dry=kept fields=2 stop=separate";
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
@@ -352,7 +406,7 @@ public final class FieldT17 {
             if (plantedAt==0) run();
             if (ticks-plantedAt<25) return;
             if (preparedAt==0) checkPlanted();
-            if (ticks-preparedAt<25) return;
+            if (ticks-preparedAt<45) return;
             plantThroughBook();
         } catch (Throwable ex) {
             outcome="ASSERTFAIL T17 "+ex;
