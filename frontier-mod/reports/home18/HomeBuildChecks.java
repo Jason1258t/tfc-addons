@@ -77,21 +77,27 @@ public final class HomeBuildChecks {
         System.out.println("PASS order: duplicate/foreign/cancel/incomplete refused, progress 2/106 roundtrip, simulated completion 106/106");
     }
 
-    static void freight() {
+    static void freight(boolean panes) {
+        var glass=panes?Items.GLASS_PANE:Items.GLASS;
+        var wrong=panes?Items.GLASS:Items.GLASS_PANE;
+        var trip=new HomeSupply.Trip(WORKER,VACANCY,WORK,SEAL,3,BuiltInRegistries.ITEM.getKey(glass).toString(),4,6);
+        var supply=new HomeSupply(List.of(trip));
+        check(!HomeSupply.allowed("tfc:poured_glass"),"unfinished glass");
+        check(!HomeSupply.plain(new ItemStack(wrong),trip.item()),"wrong glass");
         var call=new WarehouseVisit.Call(ORDER,BUILDER,JOB,101);
-        var order=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,call,SUPPLY,106);
+        var order=new HomeBuild.Order(TOWN,OWNER,CORE,DEST,call,supply,106);
         var source=chest(WORK);
         var dest=chest(DEST);
         source.data().putUUID(WarehouseSupply.KEY,SEAL);
-        source.items().setItem(3,new ItemStack(Items.GLASS,6));
+        source.items().setItem(3,new ItemStack(glass,6));
         dest.items().setItem(0,new ItemStack(Items.IRON_AXE));
         order.stamp((ChestBlockEntity)dest.items());
-        var manifest=TRIP.manifest(ORDER,BUILDER,JOB);
+        var manifest=trip.manifest(ORDER,BUILDER,JOB);
         var legacy=new CourierOrder.Supply(ORDER,BUILDER,JOB,SEAL,3,true);
         check(!legacy.write().contains("Material") && legacy.equals(CourierOrder.Supply.read(legacy.write())),"legacy codec");
         check(manifest.equals(CourierOrder.Supply.read(manifest.write())) && !legacy.stamped(source.data(),dest.data(),B),
                 "separate contracts");
-        var id=SUPPLY.order(ORDER,0);
+        var id=supply.order(ORDER,0);
         var ledger=new CourierJob(lookup);
         denied(()->ledger.reserve(id,B,3,source,dest,null,null,manifest));
         denied(()->ledger.reserve(OTHER,B,4,source,dest,null,null,manifest));
@@ -99,9 +105,9 @@ public final class HomeBuildChecks {
         source.items().removeItem(3,1);
         ledger.visit(ledger.owned(OWNER,id),source,dest,WORK);
         check(ledger.owned(OWNER,id).phase()==CourierJob.Phase.RESERVED,"stock changed");
-        source.items().setItem(3,new ItemStack(Items.GLASS,6));
+        source.items().setItem(3,new ItemStack(glass,6));
         ledger.visit(ledger.owned(OWNER,id),source,dest,WORK);
-        check(ledger.owned(OWNER,id).phase()==CourierJob.Phase.CARRYING && source.items().countItem(Items.GLASS)==2,"pickup");
+        check(ledger.owned(OWNER,id).phase()==CourierJob.Phase.CARRYING && source.items().countItem(glass)==2,"pickup");
         var saved=ledger.save(new CompoundTag(),lookup);
         var loaded=CourierJob.load(saved,lookup);
         var a=read(WORK,save(source));
@@ -109,10 +115,10 @@ public final class HomeBuildChecks {
         var o=loaded.owned(OWNER,id);
         check(o.phase()==CourierJob.Phase.CARRYING && o.view(OWNER).cargo().getCount()==4,"cargo reload");
         for (int i=0;i<5;i++) loaded.visit(o,a,b,DEST);
-        check(o.phase()==CourierJob.Phase.DONE && a.items().countItem(Items.GLASS)==2 && b.items().getItem(2).getCount()==4
+        check(o.phase()==CourierJob.Phase.DONE && a.items().countItem(glass)==2 && b.items().getItem(2).is(glass) && b.items().getItem(2).getCount()==4
                 && b.items().getItem(0).is(Items.IRON_AXE) && b.items().getItem(1).isEmpty()
                 && b.data().getCompound(HomeBuild.STAMP).equals(order.save()),"receipt, slots and replay");
-        System.out.println("PASS courier: 6→2+4, warehouse slot 4 to work slot 3, tamper refused, NBT while carrying, 5 visits, legacy stamp isolated");
+        System.out.println("PASS courier "+trip.item()+": 6→2+4, warehouse slot 4 to work slot 3, tamper refused, NBT while carrying, 5 visits, legacy stamp isolated");
     }
 
     public static void main(String[] args) {
@@ -122,6 +128,7 @@ public final class HomeBuildChecks {
         lookup=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         reach();
         contract();
-        freight();
+        freight(false);
+        freight(true);
     }
 }

@@ -75,7 +75,7 @@ record HomeSupply(List<Trip> trips) {
         return s;
     }
     static boolean allowed(String item) {
-        return item.equals("minecraft:white_bed") || item.equals("minecraft:glass")
+        return item.equals("minecraft:white_bed") || item.equals("minecraft:glass") || item.equals("minecraft:glass_pane")
                 || item.length()<=128 && item.matches("tfc:wood/(log|planks|door)/[a-z_]+");
     }
     static boolean plain(ItemStack stack,String item) {
