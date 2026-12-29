@@ -61,7 +61,10 @@ public final class IrrigationValveBlock extends BaseEntityBlock {
     }
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,
                                                            BlockHitResult hit) {
-        player.displayClientMessage(Component.translatable("frontier.irrigation.help"),false);
+        if (player instanceof ServerPlayer actor && level.getBlockEntity(pos) instanceof IrrigationValve valve) {
+            String message=actor.getMainHandItem().isEmpty()?valve.emptyHand(actor):null;
+            actor.displayClientMessage(message==null?Component.translatable("frontier.irrigation.help"):Component.literal(message),false);
+        }
         return InteractionResult.SUCCESS;
     }
 }
