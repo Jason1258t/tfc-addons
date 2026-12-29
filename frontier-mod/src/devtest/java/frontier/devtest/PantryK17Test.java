@@ -17,6 +17,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -183,7 +184,7 @@ public final class PantryK17Test {
     }
 
     // Visit a distant counter. Only the server-generated chat link goes to the dispatcher.
-    private static String waybill() throws Exception {
+    private static void select() throws Exception {
         near(CORE);
         owner.containerMenu=new FactoriaCoreMenu(48,owner.getInventory(),CORE);
         try {
@@ -201,6 +202,10 @@ public final class PantryK17Test {
             owner.containerMenu=owner.inventoryMenu;
             near(TARGET.west());
         }
+    }
+
+    private static String waybill() throws Exception {
+        select();
         receipt=null;
         owner.setShiftKeyDown(true);
         try {
@@ -240,8 +245,23 @@ public final class PantryK17Test {
         denied(PantryK17Test::inspect);
         for (int i=0;i<store.getContainerSize();i++) if (store.getItem(i).is(Items.STONE)) store.setItem(i,ItemStack.EMPTY);
         audit(3,0);
-        String cmd=waybill();
+        // Use the mod's logout handler without disconnecting the shared stand or firing other mods' hooks.
+        select();
+        KitchenCommand.logout(new PlayerEvent.PlayerLoggedOutEvent(owner));
+        owner.setShiftKeyDown(true);
+        try { require(!click().isCanceled(),"selection survived logout"); }
+        finally { owner.setShiftKeyDown(false); }
         var dispatcher=level.getServer().getCommands().getDispatcher();
+        var previous=waybill();
+        KitchenCommand.logout(new PlayerEvent.PlayerLoggedOutEvent(owner));
+        require(dispatcher.execute(previous,owner.createCommandSourceStack())==0,"link survived logout");
+        var replaced=waybill();
+        var town=context().town().id();
+        DiningRoom.configure(owner,town,cook,TARGET,DiningRoom.revision(level),false);
+        DiningRoom.configure(owner,town,cook,TARGET,DiningRoom.revision(level),true);
+        require(dispatcher.execute(replaced,owner.createCommandSourceStack())==0,"link survived service restart");
+        audit(3,0);
+        String cmd=waybill();
         require(dispatcher.execute(cmd,owner.createCommandSourceStack())==1,"confirmation");
         require(dispatcher.execute(cmd,owner.createCommandSourceStack())==0,"replay");
         denied(PantryK17Test::inspect);
@@ -249,7 +269,7 @@ public final class PantryK17Test {
         audit(1,2);
         idle(true);
         result="RECEIVED";
-        trace("source=1 pantry=1 kitchen=2 till=7 treasury=192 orders=0 replay=denied changed=denied full=denied book=true click=true");
+        trace("source=1 pantry=1 kitchen=2 till=7 treasury=192 orders=0 replay=denied changed=denied full=denied book=true click=true logout=denied reopen=denied");
     }
 
     private static void expire() throws Exception {
