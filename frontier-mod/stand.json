@@ -67,6 +67,19 @@
     }
   },
   "chains": {
+    "frontier-home18-journey": {
+      "steps": [
+        {"name":"pause","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-home18-test start","sleep 80","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 PAUSED sales=5 earned=64 paid=64 done=2 hammer=broken missing=1 stale=denied replay=denied"],"failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"move","kind":"server","world":"pause","save":true,
+         "cmd":["frontier-home18-test continue","sleep 740","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 MOVED done=106 paid=64 till=64 damage=104"],"failOn":["ASSERTFAIL"],"timeout":2100},
+        {"name":"reload","kind":"server","world":"move","save":true,
+         "cmd":["frontier-home18-test reload","sleep 50","frontier-home18-test report"],
+         "expect":["FRONTIER HOME18 RELOADED done=106 paid=64 till=64 damage=104"],"failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-f10": {
       "steps": [
         {"name":"shelf","kind":"server","levelType":"minecraft:flat","save":true,
