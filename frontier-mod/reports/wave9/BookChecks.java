@@ -164,7 +164,44 @@ public final class BookChecks {
         System.out.println("PASS planting map and forecast, 2304 choices, malformed requests blocked");
     }
 
+    private static void tax() {
+        var town=UUID.randomUUID();
+        var pos=BlockPos.ZERO;
+        String key="FrontierIndependentTaxBps";
+        var data=new CompoundTag();
+        var initial=FarmTax.read(data,8);
+        check(initial.current()==1000 && initial.next()==-1 && data.isEmpty(),"market without setup");
+        for (int legacy:new int[]{0,1,1000,7299,10000}) {
+            for (int percent=0;percent<=100;percent++) {
+                var tag=new CompoundTag();
+                tag.putInt(key,legacy);
+                var rates=FarmTax.read(tag,42);
+                check(rates.current()==legacy,"legacy tax");
+                var offer=new FarmTax.Offer(town,rates,17,2000);
+                var q=new LandBook.Request(2,LandBook.Action.FARM_TAX_SET,pos,pos,pos,LandBook.NONE,17,percent);
+                check(offer.matches(q,town,rates,1999) && !offer.matches(q,town,rates,2000)
+                        && !offer.matches(q,UUID.randomUUID(),rates,1999),"tax signature");
+                rates.schedule(tag,percent*100);
+                check(FarmTax.read(tag.copy(),42).current()==legacy,"no retroactive tax");
+                var next=FarmTax.read(tag.copy(),43);
+                check(next.current()==percent*100 && next.next()==-1 && !offer.matches(q,town,next,1999),"next period");
+                next.schedule(tag,0);
+                check(FarmTax.read(tag,43).current()==percent*100 && FarmTax.read(tag,45).current()==0,"reschedule");
+            }
+        }
+        initial.schedule(data,0);
+        FarmTax.read(data,8).schedule(data,1000);
+        check(FarmTax.read(data,8).next()==-1 && FarmTax.read(data,9).current()==1000,"cancel change");
+        for (int bps:new int[]{-1,10001}) {
+            data.putInt(key,bps);
+            try {FarmTax.read(data,0);throw new AssertionError("corrupt rate");}
+            catch (IllegalArgumentException | IllegalStateException expected) {}
+        }
+        System.out.println("PASS tax default, legacy, 505 rate changes, no retroactivity, stale signature, corrupt rates");
+    }
+
     public static void main(String[] args) throws Exception {
+        tax();
         planting();
         var empty=new Territory(null);
         var id=new UUID(11,21);
