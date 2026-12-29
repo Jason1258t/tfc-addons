@@ -22,6 +22,8 @@ import static frontier.Territory.require;
 
 /** The signed list names every authorized bin and stack. It never contains transferable cargo. */
 record HomeSupply(List<Trip> trips) {
+    // A long approach can require 133 individual items, even if each signed bin slot holds only one.
+    private static final int MAX_TRIPS=106+3*(HomePlan.MAX_ROAD-HomePlan.MIN_ROAD);
     private static final String INVALID="Проверьте ведомость доставки для дома";
     record Trip(UUID keeper,UUID job,BlockPos from,UUID seal,int slot,String item,int count,int stock) {
         Trip {
@@ -54,8 +56,9 @@ record HomeSupply(List<Trip> trips) {
     HomeSupply {
         trips=List.copyOf(trips);
         var used=new HashSet<String>();
-        require(trips.size()<=128 && trips.stream().allMatch(t->used.add(t.from.asLong()+"/"+t.slot)),INVALID);
+        require(trips.size()<=MAX_TRIPS && trips.stream().allMatch(t->used.add(t.from.asLong()+"/"+t.slot)),INVALID);
     }
+    int count() { return trips.stream().mapToInt(Trip::count).sum(); }
     UUID order(UUID build,int index) {
         require(index>=0 && index<trips.size() && !LandBook.NONE.equals(build),INVALID);
         return UUID.nameUUIDFromBytes(("frontier/home/"+build+"/"+index).getBytes(StandardCharsets.UTF_8));
@@ -69,7 +72,7 @@ record HomeSupply(List<Trip> trips) {
     }
     static HomeSupply read(CompoundTag tag) {
         var plan=new ArrayList<Trip>();
-        for (var row:SettlementData.rows(tag,"Trips",128)) plan.add(Trip.read((CompoundTag)row));
+        for (var row:SettlementData.rows(tag,"Trips",MAX_TRIPS)) plan.add(Trip.read((CompoundTag)row));
         var s=new HomeSupply(plan);
         require(s.save().equals(tag),INVALID);
         return s;
