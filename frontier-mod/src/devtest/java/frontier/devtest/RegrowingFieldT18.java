@@ -48,14 +48,17 @@ import static frontier.devtest.IrrigationW17.hydration;
 import static frontier.devtest.IrrigationW17.now;
 import static frontier.devtest.SupplyTest.*;
 
-/** Disposable flat world per crop. Accelerate the planted entity twice, never inject a harvest. */
+/** Disposable flat world per mode. Mature, kill or advance the season, never inject a harvest. */
 @EventBusSubscriber(modid="frontier_devtest")
 public final class RegrowingFieldT18 {
     private static final String PREFIX="FRONTIER REGROW18 ";
     private static final int MENU=58;
     private static final BlockPos PLANT=SOIL.above();
     private static final List<BlockPos> SIDES=Direction.Plane.HORIZONTAL.stream().map(PLANT::relative).toList();
-    private static String mode,result,seed,produce;
+    private static String mode,crop,result,seed,produce;
+    private static long end;
+    private static int transition;
+    private static boolean stopped;
     private static boolean tomato;
     private static NetworkBookF16 book;
     private static BlockEntity stem,foreign;
@@ -68,11 +71,12 @@ public final class RegrowingFieldT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-regrow18-test").requires(s->s.hasPermission(4));
-        for (String action:new String[]{"tomato","pumpkin"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"tomato","pumpkin","dead","expire"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             mode=action;
-            tomato=mode.equals("tomato");
-            seed="tfc:seeds/"+mode;
+            tomato=mode.equals("tomato") || mode.equals("dead");
+            crop=tomato?"tomato":"pumpkin";
+            seed="tfc:seeds/"+crop;
             produce=tomato?"tfc:food/tomato":"tfc:pumpkin";
             c.getSource().sendSuccess(()->Component.literal(PREFIX+"START "+mode),false);
             return 1;
@@ -128,7 +132,7 @@ public final class RegrowingFieldT18 {
             require(level.getBlockState(p.below()).is(substrate) && level.isEmptyBlock(p)
                     && Territory.get(level).at(p)==null && Territory.get(level).at(p.below())==null,"neighbour "+p);
         }
-        var range=tfc("common.blocks.crop.CropBlock").getMethod("getClimateRange").invoke(block("tfc:crop/"+mode));
+        var range=tfc("common.blocks.crop.CropBlock").getMethod("getClimateRange").invoke(block("tfc:crop/"+crop));
         var fits=range.getClass().getMethod("checkBoth",int.class,float.class,boolean.class);
         var clock=tfc("util.calendar.Calendars").getField("SERVER").get(null);
         var temperature=tfc("util.climate.Climate").getMethod("getInstantTemperature",Level.class,BlockPos.class,
@@ -157,13 +161,17 @@ public final class RegrowingFieldT18 {
         throw new AssertionError("no date in "+range+" near "+SOIL);
     }
 
+    private static CompoundTag inspect() throws Exception {
+        return book.page(new LandBook.Request(MENU,LandBook.Action.INSPECT,SOIL,SOIL,SOIL,LandBook.NONE,0,0),true);
+    }
+
     private static void assign() throws Exception {
-        var page=book.page(new LandBook.Request(MENU,LandBook.Action.INSPECT,SOIL,SOIL,SOIL,LandBook.NONE,0,0),true);
-        var quote=LandBook.plantQuote(MENU,SOIL,page,2,false,true);
+        var page=inspect();
+        var quote=LandBook.plantQuote(MENU,SOIL,page,1,false,true);
         require(quote!=null,"missing plant action "+page);
         var preview=book.page(quote,true);
         var signature=LandBook.plantApproval(quote,preview);
-        require(signature!=null && preview.getInt("Beds")==1 && preview.getBoolean("Surplus"),"estimate "+preview);
+        require(signature!=null && preview.getInt("Beds")==1 && preview.getInt("Cycles")==1 && preview.getBoolean("Surplus"),"estimate "+preview);
         // Both costs are part of the signed stock, even when a harvest needs no second seed.
         int slot=tomato?2:1;
         var removed=chest(FARM).removeItem(slot,1);
@@ -195,7 +203,7 @@ public final class RegrowingFieldT18 {
 
     private static void plant() {
         var state=level.getBlockState(PLANT);
-        require(state.is(block("tfc:crop/"+mode)) && stem!=null && stem==level.getBlockEntity(PLANT) && !stem.isRemoved()
+        require(state.is(block("tfc:crop/"+crop)) && stem!=null && stem==level.getBlockEntity(PLANT) && !stem.isRemoved()
                 && sowed==1 && supported==(tomato?1:0) && chest(FARM).countItem(item(seed).getItem())==0
                 && chest(FARM).countItem(Items.STICK)==0,"plant/inputs "+state+" sow="+sowed+" support="+supported);
         if (tomato) {
@@ -279,11 +287,94 @@ public final class RegrowingFieldT18 {
                 +" growth="+growth()+" state="+level.getBlockState(PLANT));
     }
 
+    // Compare the signed deadline with the TFC month on both sides, independently of HarvestSeason.
+    private static Object season(long time) throws Exception {
+        var clock=tfc("util.calendar.Calendars").getField("SERVER").get(null);
+        var calendar=tfc("util.calendar.ICalendar");
+        int days=(int)calendar.getMethod("getCalendarDaysInMonth").invoke(clock);
+        boolean north=(boolean)tfc("client.overworld.SolarCalculator").getMethod("getInNorthernHemisphere",
+                BlockPos.class,Level.class).invoke(null,PLANT,level);
+        var month=calendar.getMethod("getHemispheralCalendarMonthOfYear",boolean.class,long.class,long.class)
+                .invoke(clock,north,time,(long)days);
+        return month.getClass().getMethod("getSeason").invoke(month);
+    }
+
+    private static CompoundTag checkCard(String finish) throws Exception {
+        var page=inspect();
+        var card=page.getCompound("FieldCare");
+        if (end==0) {
+            end=card.getLong("SeasonEnd");
+            require(end>now() && season(now())==season(end-1) && season(now())!=season(end),"deadline "+card);
+            System.out.println(PREFIX+"crop="+crop+" season="+season(now())+" now="+now()+" end="+end+" next="+season(end));
+        }
+        require(order.equals(card.getUUID("HarvestOrder")) && card.getLong("HarvestSoil")==SOIL.asLong()
+                && card.getLong("SeasonEnd")==end && card.contains("Harvests",Tag.TAG_INT) && card.getInt("Harvests")==delivered
+                && card.contains("Finish",Tag.TAG_STRING) && card.getString("Finish").equals(finish)
+                && card.getBoolean("CanStop")==finish.isEmpty()
+                && (LandBook.stopHarvest(MENU,SOIL,page)!=null)==finish.isEmpty(),"harvest card "+card);
+        return page;
+    }
+
+    private static void stop() throws Exception {
+        var q=LandBook.stopHarvest(MENU,SOIL,checkCard(""));
+        book.page(new LandBook.Request(MENU,q.action(),q.center(),SOIL.east(),SOIL.east(),q.id(),q.revision(),q.choice()),false);
+        book.page(q,false); // A tampered address must consume the pending signature.
+        q=LandBook.stopHarvest(MENU,SOIL,checkCard(""));
+        var receipt=book.page(q,true);
+        require(LandBook.harvestStopped(q,receipt) && order.equals(receipt.getUUID("Order")) && receipt.getLong("Pos")==SOIL.asLong(),"stop "+receipt);
+        book.page(q,false);
+        checkCard("STOPPED");
+        var plan=FieldWork.planView(level,farmer);
+        var returning=plan.plots().getFirst();
+        require(!plan.done() && order.equals(plan.order()) && plan.completed()==1 && returning.phase().equals("RETURN")
+                && returning.food()==carrying && chest(FARM).countItem(item(produce).getItem())==total,"lost cargo "+plan);
+        stopped=true;
+        System.out.println(PREFIX+"stop=RETURN wrongAddress=blocked replay=blocked loaded="+carrying);
+    }
+
+    private static void forward(long tick) throws Exception {
+        var clock=tfc("util.calendar.Calendars").getField("SERVER").get(null);
+        require(tick>now(),"already passed deadline "+tick);
+        clock.getClass().getMethod("skipForwardBy",long.class).invoke(clock,tick-now());
+        require(now()==tick,"wrong TFC time "+now());
+    }
+
+    // Give the farmer a full scheduler visit on the last tick of this season.
+    private static void boundary(FieldWork.PlanView plan,FieldWork.View j) throws Exception {
+        if (transition==0) {
+            plant();
+            checkCard("");
+            if (tomato) {
+                var state=level.getBlockState(PLANT);
+                tfc("common.blocks.crop.ClimbingCropBlock").getMethod("die",Level.class,BlockPos.class,BlockState.class,boolean.class)
+                        .invoke(state.getBlock(),level,PLANT,state,false);
+                require(level.getBlockState(PLANT).is(block("tfc:dead_crop/tomato")),"no dead tomato");
+            } else forward(end-1);
+            transition=1;
+            return;
+        }
+        if (!tomato && transition==1) {
+            plant();
+            require(now()==end-1 && !plan.done() && j.phase().equals("GROW"),"early expiration "+plan);
+            checkCard("");
+            forward(end);
+            transition=2;
+            return;
+        }
+        String finish=tomato?"DEAD":"EXPIRED";
+        if (!tomato) plant();
+        require(plan.done() && j.phase().equals("DONE") && finish.equals(j.status()) && plan.completed()==0 && sowed==1 && picked==0 && broken==0
+                && (tomato?level.getBlockState(PLANT).is(block("tfc:dead_crop/tomato")):now()==end)
+                && chest(FARM).isEmpty() && FarmMarket.views(level,farmer).isEmpty(),"wrong season result "+plan);
+        checkCard(finish);
+        result="PASS "+mode+" crop="+crop+" finish="+finish+" deliveries=0";
+    }
+
     private static void watch() throws Exception {
         if (level.getGameTime()%20!=0) return;
         var plan=FieldWork.planView(level,farmer);
         var npc=level.getEntity(farmer);
-        require(npc!=null && plan!=null && order.equals(plan.order()) && plan.plots().size()==1 && plan.cycles()==2,"order "+plan);
+        require(npc!=null && plan!=null && order.equals(plan.order()) && plan.plots().size()==1 && plan.cycles()==1,"order "+plan);
         var j=plan.plots().getFirst();
         if (ticks%180<20) System.out.println(PREFIX+mode+" ticks="+ticks+" npc="+npc.position()+" "+plan);
         require(!j.phase().equals("HELD") && !j.phase().equals("SKIPPED") && broken>=0,"field "+plan);
@@ -291,13 +382,20 @@ public final class RegrowingFieldT18 {
             require(j.age()==0 && npc.distanceToSqr(Vec3.atCenterOf(SOIL))<=3.24,"sowing "+plan);
             stem=level.getBlockEntity(PLANT);
         }
-        if (stem!=null) plant();
+        if (stem!=null) {
+            if (!mode.equals(crop)) {
+                boundary(plan,j);
+                return;
+            }
+            plant();
+        }
         if (j.phase().equals("RETURN") && carrying==0) {
-            require(advanced==delivered+1 && j.seeds()==0 && j.crop().equals(mode)
+            require(advanced==delivered+1 && j.seeds()==0 && j.crop().equals(crop)
                     && picked==(tomato?advanced:0) && broken==(tomato?0:advanced)
                     && (tomato?j.food()>=5 && j.food()<=6 && growth()>=.5f && growth()<=.6f:
                     j.food()==1 && level.isEmptyBlock(fruit) && dropped!=null && dropped.isRemoved()),"wrong harvest "+j+" picked="+picked+" broken="+broken);
             carrying=j.food();
+            if (advanced==2) stop();
             System.out.println(PREFIX+"return "+j+" fruit="+fruit+" picked="+picked+" broken="+broken);
         }
         if (plan.completed()!=delivered) {
@@ -321,13 +419,18 @@ public final class RegrowingFieldT18 {
         }
         require(chest(FARM).getItem(0).isEmpty() && chest(FARM).countItem(item(produce).getItem())==total,
                 "unexpected sale or stock "+plan);
-        if (j.phase().equals("GROW") && advanced==delivered) mature();
+        if (j.phase().equals("GROW") && advanced==delivered) {
+            checkCard("");
+            mature();
+        }
         if (foreign!=null) untouched();
         if (plan.done()) {
-            require(delivered==2 && advanced==2 && Territory.get(level).at(SOIL).operator().equals(farmer)
+            checkCard("STOPPED");
+            require(stopped && delivered==2 && advanced==2 && "STOPPED".equals(j.status())
+                    && Territory.get(level).at(SOIL).operator().equals(farmer)
                     && tomato==(foreign==null) && SIDES.stream().allMatch(p->Territory.get(level).at(p)==null
                     && (level.isEmptyBlock(p) || foreign!=null && p.equals(foreign.getBlockPos()))),"completion "+plan);
-            result="PASS "+mode+" cycles=2 seed=1 sameBE=true market=0 support="+supported+" picked="+picked
+            result="PASS "+mode+" cycles=1 deliveries=2 finish=STOPPED stop=RETURN seed=1 sameBE=true market=0 support="+supported+" picked="+picked
                     +" broken="+broken+" food="+total+(tomato?"":" foreign=kept");
         }
     }
