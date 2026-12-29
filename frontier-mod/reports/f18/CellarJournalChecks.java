@@ -237,7 +237,62 @@ final class CellarJournalChecks {
         }
     }
 
-    public static void main(String[] args) {
+    static void vectors(String spec,String path) throws java.io.IOException {
+        var lines=java.nio.file.Files.readAllLines(java.nio.file.Path.of(spec)).stream()
+                .filter(s->s.matches("[0-4]( [0-4]){4} [01] [01]")).toList();
+        var input=java.nio.file.Path.of(path);
+        check(java.nio.file.Files.isRegularFile(input,java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                && java.nio.file.Files.size(input)<16384);
+        var parser=new com.google.gson.stream.JsonReader(java.nio.file.Files.newBufferedReader(input));
+        try (parser) {
+            parser.setLenient(false);
+            parser.beginArray();
+            check(lines.size()==16);
+            for (var line:lines) {
+                parser.beginArray();
+                var numbers=line.split(" ");
+                int[] v=new int[7];
+                for (int i=0;i<7;i++) {
+                    check(parser.peek()==com.google.gson.stream.JsonToken.NUMBER && parser.nextString().equals(numbers[i]));
+                    v[i]=Integer.parseInt(numbers[i]);
+                }
+                check(parser.peek()==com.google.gson.stream.JsonToken.STRING);
+                String actual=new CheeseDemand(v[0],v[1],v[2]).next(v[3],v[4],v[5]==1,v[6]==1)
+                        .name().toLowerCase(java.util.Locale.ROOT);
+                var expected=parser.nextString();
+                if (!actual.equals(expected)) throw new AssertionError(line+" -> "+actual+" expected "+expected);
+                parser.endArray();
+            }
+            parser.endArray();
+            check(parser.peek()==com.google.gson.stream.JsonToken.END_DOCUMENT);
+        }
+        System.out.println("PASS cheese service external decisions="+lines.size());
+    }
+
+    static void retiring() {
+        var old=service(1,"IDLE");
+        old.putUUID("LastVisit",id(307));
+        roundTrip(0,old);
+        var journal=CellarJob.load(snapshot(0,old),lookup);
+        var previous=journal.services.get(id(1));
+        var s=previous.staff;
+        var next=new CheeseJob.Staff(s.town(),s.owner(),s.core(),id(2),s.vacancy(),s.work());
+        TradeChecks.deny(()->journal.checkStation(next));
+        check(!journal.idle(id(1)));
+        journal.retired(id(1));
+        check(journal.services.containsKey(id(1)));
+        previous.demand=CheeseDemand.EMPTY;
+        check(journal.idle(id(1)));
+        journal.retired(id(1));
+        check(journal.services.isEmpty() && journal.isDirty());
+        journal.checkStation(next);
+        var ripening=CellarJob.load(snapshot(4),lookup);
+        check(!ripening.idle(id(1)));
+        TradeChecks.deny(()->ripening.checkStation(next));
+        badService("SEND",t->t.putUUID("LastVisit",t.getUUID("Visit")));
+        badService("IDLE",t->t.putUUID("LastVisit",LandBook.NONE));
+    }
+    public static void main(String[] args) throws java.io.IOException {
         TradeChecks.bootstrap();
         var items=BuiltInRegistries.ITEM;
         ((MappedRegistry<?>)items).unfreeze();
@@ -281,6 +336,8 @@ final class CellarJournalChecks {
         conflict(b->b.putLong("Floor",BlockPos.of(a.getLong("Core")).north(64).asLong()));
         dispatch();
         services();
+        retiring();
+        if (args.length>0) vectors(args[0],args[1]);
         corrupt();
         System.out.println("PASS cellar journal 5 states x 3 loads, invalid snapshots="+rejected
                 +", service=IDLE/SEND/RECALL/RETURN/HELD remaining=1..4 dispatch=12500");

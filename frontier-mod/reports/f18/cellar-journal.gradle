@@ -18,6 +18,8 @@ allprojects {
             jvmArgs '-XX:ActiveProcessorCount=2'
             classpath = files(target, sourceSets.main.runtimeClasspath)
             mainClass='frontier.CellarJournalChecks'
+            if (project.hasProperty("priorityVectors"))
+                args project.file("reports/wave18/WORKER-DAIRY-01.md"), project.file(project.property("priorityVectors"))
         }
     }
 }
