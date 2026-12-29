@@ -129,16 +129,31 @@ def submit(root, step, source, route=None):
     return job
 
 
+def evidence_ready(folder):
+    # rsync publishes result.json before world/. All HOME18 fixtures use region (3,3).
+    verdict = folder / "result.json"
+    if not verdict.is_file():
+        return False
+    if json.loads(verdict.read_text())["verdict"] != "passed":
+        raise SystemExit("Inspect " + str(folder))
+    files = ("latest.log", "world/level.dat", "world/entities/r.3.3.mca", "world/region/r.3.3.mca",
+             "world/data/frontier_territory.dat", "world/data/frontier_settlement_journal.dat",
+             "world/data/frontier_settlement_roster.dat", "world/data/frontier_settlement_payroll.dat")
+    return all((folder / f).is_file() and (folder / f).stat().st_size > 0 for f in files)
+
+
 def collect(root, step, job, route=None):
     folder = cache / job
     for _ in range(12):
-        if (folder / "result.json").exists():
+        if evidence_ready(folder):
             break
         reply = mcp("stand_wait", dict(id=job, timeout=3500), 3600)
         with (root / (step + ".wait")).open("a") as f:
             print(reply, file=f)
-        if not (folder / "result.json").exists():
+        if not evidence_ready(folder):
             time.sleep(120)
+    if not evidence_ready(folder):
+        raise SystemExit("Incomplete local save, resume collection for " + job)
     result = json.loads((folder / "result.json").read_text())
     log = (folder / "latest.log").read_text(errors="replace")
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
@@ -249,7 +264,7 @@ def loss(root, carry):
         if (folder / "result.json").exists():
             if json.loads((folder / "result.json").read_text())["verdict"] != "passed":
                 raise SystemExit("Inspect carry " + parent)
-            if (folder / "world/data/frontier_courier.dat").exists() and (folder / "latest.log").exists():
+            if (folder / "world/data/frontier_courier.dat").exists() and evidence_ready(folder):
                 break
         time.sleep(60)
     else:
