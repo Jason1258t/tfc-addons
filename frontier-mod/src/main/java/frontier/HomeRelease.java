@@ -5,6 +5,7 @@ import frontier.SettlementService.Context;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;

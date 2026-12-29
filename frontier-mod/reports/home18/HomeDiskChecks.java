@@ -665,7 +665,46 @@ final class HomeDiskChecks {
         return id;
     }
 
+    private void decree(HomeDiskChecks before) throws Exception {
+        var raw=HomeBookChecks.read(world.resolve("data"),"territory");
+        String dim=raw.getString("Dimension");
+        check(dim.equals("minecraft:overworld"),"release dimension");
+        raw.putString("Dimension","offline");
+        var land=Territory.load(null,raw);
+        var plan=new HomePlan(SITE,Direction.NORTH,"oak");
+        var old=before.chest(WORK);
+        var order=old.getCompound("NeoForgeData").getCompound(HomeBuild.STAMP);
+        var id=order.getUUID("Order");
+        check(order.getInt("Done")==2 && land.home(id)==null && land.homeOrder(id)==null,"released signed order");
+        for (var cell:plan.layout()) {
+            var pos=cell.pos();
+            check(land.at(pos)==null && state(pos).equals(before.state(pos)),"changed title or block "+pos);
+        }
+        var stock=chest(WORK);
+        check(!stock.getCompound("NeoForgeData").contains(HomeBuild.STAMP)
+                && old.get("Items").equals(stock.get("Items")) && coins(TILL)==128 && coins(TILL)==before.coins(TILL),
+                "release stock, stamp or money");
+        for (var name:List.of("settlement_roster","settlement_payroll")) {
+            var a=HomeBookChecks.read(before.world.resolve("data"),name);
+            var b=HomeBookChecks.read(world.resolve("data"),name);
+            a.remove("Generation");
+            b.remove("Generation");
+            check(a.equals(b),"changed "+name);
+        }
+        var roster=SettlementRoster.decode(HomeBookChecks.read(world.resolve("data"),"settlement_roster"),dim);
+        var town=roster.town(CORE.asLong());
+        var builder=order.getUUID("Worker");
+        var account=SettlementPayroll.load(HomeBookChecks.read(world.resolve("data"),"settlement_payroll"),null).account(builder);
+        check(town.municipal(builder,order.getUUID("Job")) && account.paidTotal()==64 && account.owed()==0,"contract");
+        assignedBed(entities(),town,builder,BASE.offset(8,0,2));
+        System.out.println("PASS decree "+id+" cells="+plan.layout().size()+" stock, blocks, contracts and money retained");
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length==3 && args[0].equals("decree")) {
+            new HomeDiskChecks(Path.of(args[2])).decree(new HomeDiskChecks(Path.of(args[1])));
+            return;
+        }
         if (args.length==3 && Set.of("admit","enlist").contains(args[0])) {
             var before=new HomeDiskChecks(Path.of(args[1])).verify("glass");
             var after=new HomeDiskChecks(Path.of(args[2])).verify(args[0]);

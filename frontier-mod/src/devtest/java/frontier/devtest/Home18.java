@@ -44,7 +44,7 @@ public final class Home18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-home18-test").requires(s->s.hasPermission(4));
-        for (String step:new String[]{"start","continue","reload","glass","admit","enlist"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"start","continue","reload","glass","admit","enlist","decree"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
             mode=step;result="RUNNING";
@@ -308,6 +308,35 @@ public final class Home18 {
         result="ENLIST PASS door=denied swap=denied replay=denied hired=artisan paid=0 till=128 id="+id+" npc="+resident;
     }
 
+    private static void decree() {
+        var request=new HomeRequest(81,HomeRequest.View.RELEASE,SITE,PILLOW,0,0,0,REVIEW,0);
+        balances(2,128);
+        var original=chest(WORK).saveCustomOnly(level.registryAccess());
+        var contract=context().town().residence(builder).contract();
+        var blocked=HomeBook.page(owner,request);
+        require(!blocked.getBoolean("Success") && blocked.getString("Error").contains("пауз"),"live order "+blocked);
+        act(SITE,PAUSE);
+        var stale=offer(request,RELEASE_HOME);
+        require(level.isEmptyBlock(plan.room()),"room fixture");
+        level.setBlock(plan.room(),Blocks.STONE.defaultBlockState(),3);
+        require(!HomeBook.page(owner,stale).getBoolean("Success"),"changed plot");
+        level.setBlock(plan.room(),Blocks.AIR.defaultBlockState(),3);
+        balances(2,128);
+        accept(offer(request,RELEASE_HOME));
+        var land=Territory.get(level);
+        require(land.at(SITE)==null && land.at(plan.end())==null && land.at(plan.approach())==null
+                && land.home(id)==null && HomeBuild.progress(level,id)==-1,"title retained");
+        var stock=chest(WORK);
+        require(!stock.getPersistentData().contains("FrontierHomeBuild")
+                && original.get("Items").equals(stock.saveCustomOnly(level.registryAccess()).get("Items")),"stock changed");
+        require(contract.equals(context().town().residence(builder).contract()) && SettlementService.balance(context())==128
+                && SettlementPayroll.get(level).account(builder).paidTotal()==64,"payroll changed");
+        for (var step:plan.steps().subList(0,2)) for (var part:step.parts())
+            require(level.getBlockState(part.pos())==part.state(),"automatic demolition");
+        require(!page(review(SITE,0)).contains("Signature"),"uncleared plot reopened");
+        result="DECREE PASS active=denied stale=denied replay=denied retained=2 paid=64 till=128 id="+id;
+    }
+
     private static void begin() throws Exception {
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         level.players().add(owner);
@@ -324,6 +353,10 @@ public final class Home18 {
             builder=byWork(WORK);
             resident=byWork(BENCH);
             require(plan.equals(Territory.get(level).home(id)),"wrong house");
+            if (mode.equals("decree")) {
+                decree();
+                return;
+            }
             if (mode.equals("reload")) {
                 balances(106,64);
                 HomeResidenceProbe.assigned(owner,CORE,id,resident,builder);
