@@ -53,6 +53,9 @@ public final class PizzaOvenT18 {
     }
 
     private void setup(ServerLevel level) throws Exception {
+        var clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        clock.getClass().getMethod("setCalendarTickRate",float.class).invoke(clock,1f);
+        clock.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(clock,true);
         for (var p:BlockPos.betweenClosed(TOP.offset(-2,-2,-3),TOP.offset(2,-2,2)))
             level.setBlock(p,Blocks.STONE.defaultBlockState(),2);
         for (String part:new String[]{"bottom","top"}) {

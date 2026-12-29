@@ -837,18 +837,30 @@ frontier-dairy-book18-20261229-172012-e1396dd1 7505fa0d0fbf39d2f8b34705b1f1401d0
     FRONTIER DAIRYBOOK18 START start
     FRONTIER DAIRYBOOK18 PASS staff=3 signature=blocked replay=blocked dismissal=blocked bucket=returned milk=1000 uses=1 walk=46.53311694121292 ticks=1479
 
-frontier-pizza18-20261229-174223-352a0c07 a9c033c7bd828874139583c11e930004dd22f261 addon_stand=pending
+frontier-pizza18-20261229-174223-352a0c07 a9c033c7bd828874139583c11e930004dd22f261 addon_stand=rejected
   main c39004968b2d82e932f95419fa95a7a8ae1b1eb66673f43d8846b4536b3f56b6
   devtest e9e749f3eb279347feeff196674e3a61880e5da042b28fa02e9409a4bfb4a6c4
-  20261229-174321-1d61 bake from new no local result
+  20261229-174321-1d61 bake from new failed jars=verified 20261117-180033-6dff
+    rcon 72aa1da2209657644e7e3f6f0d1840b19b0fc05ae8fd727b3873d56f400b36ec
+    FRONTIER PIZZA18 START
+    FRONTIER PIZZA18 FAIL java.lang.AssertionError: timeout ticks=4600
 
-frontier-prep18-20261229-175051-801f4478 426f0e9fe67057968145711a29a1b56390def19f addon_stand=pending
+frontier-prep18-20261229-175051-801f4478 426f0e9fe67057968145711a29a1b56390def19f addon_stand=accepted
   main bab1ffc6511e29082258be5bbaf4a434c9d95f5cfc2df05dd85a7fe87ec2b723
   devtest 2a724036987470cfaeff03fad71687980f5c36f59c94c2f792aedbcf5bfb4e2c
-  20261229-175058-af4c prep from new no local result
+  20261229-175058-af4c prep from new passed jars=verified 20261117-180033-6dff
+    rcon 893052916e0d64625fe551a1546a66997223570cb57f191805c1c6c3fdd9b786
+    FRONTIER PREP18 START
+    FRONTIER PREP18 PASS dough=4 sauce=3 water=100 oil=100 spoon=blocked occupied=blocked replay=blocked logs=1 ticks=2493
 
-frontier-pizza-order18-20261229-183036-2c75c43e a37c3d32f2238c74c6c48473e60da510b279442f addon_stand=pending
+frontier-pizza-order18-20261229-183036-2c75c43e a37c3d32f2238c74c6c48473e60da510b279442f addon_stand=rejected
   main c8511210662b054ef2fbaec37e4646264facac48a75977fa4eaa2aa5e075254e
   devtest 8464b40b1f8116fa79b5b46775a624452c2f62e600a0271659b3d23795e5f0ea
-  20261229-183523-0f78 pickup from new no local result
-  20261229-183650-ee8c serve from 20261229-183523-0f78 no local result
+  20261229-183523-0f78 pickup from new passed jars=verified 20261117-180033-6dff
+    rcon cd2c74699f3643edb0b4753b4abe29c6fc6767c63c3d94c6ed57223109ac7ce8
+    FRONTIER PIZZAORDER18 START start
+    FRONTIER PIZZAORDER18 SAVED pickup=1 paid=0 guest=bound ticks=179
+  20261229-183650-ee8c serve from 20261229-183523-0f78 failed jars=verified 20261117-180033-6dff
+    rcon 4cb6373f5f235f97d9ec2d16320239e84432ad5bf4d657d0df3c36f77e07ba6f
+    FRONTIER PIZZAORDER18 START resume
+    FRONTIER PIZZAORDER18 ASSERTFAIL java.lang.AssertionError: timeout BAKE ticks=7400

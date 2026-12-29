@@ -27,12 +27,29 @@ public final class OvenChecks {
             test(decide(true,false,true,true,400,bad,0,false,0)==CHECK);
             test(decide(true,false,true,true,400,728,0,false,bad)==CHECK);
         }
-        test(transition(30,31,0,400,400));
-        test(!transition(30,30,0,400,400));
-        test(!transition(30,32,0,400,400));
-        test(!transition(-1,0,0,400,400));
-        test(!transition(30,31,0,399,400));
-        test(!transition(30,31,1,400,400));
+        test(transition(30,31,0,400f,400));
+        test(!transition(30,30,0,400f,400));
+        test(!transition(30,32,0,400f,400));
+        test(!transition(-1,0,0,400f,400));
+        test(!transition(30,31,0,399f,400));
+        test(!transition(30,31,1,400f,400));
+        test(transition(30,31,0,null,400));
+        test(!transition(30,32,0,null,400));
+        test(!transition(30,31,1,null,400));
+        var raw=new net.minecraft.nbt.CompoundTag();
+        var components=new net.minecraft.nbt.CompoundTag();
+        var food=new net.minecraft.nbt.CompoundTag();
+        var filling=new net.minecraft.nbt.CompoundTag();
+        test(!sameFood(raw,raw));
+        raw.put("components",components);
+        components.put("tfc:food",food);
+        food.put("food",filling);
+        filling.putFloat("dairy",.85f);
+        var cooked=raw.copy();
+        cooked.getCompound("components").getCompound("tfc:food").putLong("creation_date",7056000);
+        test(sameFood(raw,cooked));
+        filling.putFloat("dairy",.45f);
+        test(!sameFood(raw,cooked));
         System.out.println("Oven checks "+count);
     }
 }

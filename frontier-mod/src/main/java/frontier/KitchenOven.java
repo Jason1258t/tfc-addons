@@ -53,9 +53,16 @@ public final class KitchenOven {
     private CompoundTag result;
 
     // A replacement in slot zero must not become our order just because it is a baked pizza.
-    static boolean transition(long readyTick,long now,int progress,float temperature,float threshold) {
+    static boolean transition(long readyTick,long now,int progress,Float temperature,float threshold) {
         return readyTick>=0 && now==readyTick+1 && progress==0
-                && Float.isFinite(temperature) && temperature>=threshold;
+                && (temperature==null || Float.isFinite(temperature) && temperature>=threshold);
+    }
+
+    // Firmalife 3.0.14 defines heat for raw pizza only. A finished dish can lack an IHeatView.
+    // In that case the last hot raw sample is the witness. The filling must still match exactly.
+    static boolean sameFood(CompoundTag raw,CompoundTag result) {
+        var food=raw.getCompound("components").getCompound("tfc:food").getCompound("food");
+        return !food.isEmpty() && food.equals(result.getCompound("components").getCompound("tfc:food").getCompound("food"));
     }
 
     public static final class Order {
@@ -234,7 +241,7 @@ public final class KitchenOven {
         if (ticks[0]==duration+1) {
             var item=tray.getStackInSlot(0);
             if (item!=observed || item.getCount()!=1 || !image(item).equals(raw)
-                    || temperature(KitchenReadiness.detached(level,item))<threshold) return false;
+                    || !(temperature(KitchenReadiness.detached(level,item))>=threshold)) return false;
             readyTick=level.getGameTime();
             return true;
         }
@@ -273,7 +280,10 @@ public final class KitchenOven {
         long tick=level.getGameTime();
         if (done) {
             if (finished==null) {
-                if (!transition(readyTick,tick,progress[0],item,threshold)) return blocked;
+                boolean heatless=Class.forName("net.dries007.tfc.common.component.heat.HeatCapability")
+                        .getMethod("view",ItemStack.class).invoke(null,sample)==null;
+                if (!sameFood(raw,image(sample))
+                        || !transition(readyTick,tick,progress[0],heatless?null:item,threshold)) return blocked;
                 finished=actual;
                 result=image(sample);
             }
