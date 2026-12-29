@@ -30,11 +30,12 @@ import tfc.stand.scene.Scene;
 public final class HomeBookScene {
     private static final String NAME="frontier-home18-book";
     private static final String WINDOWS="frontier-home18-windows";
+    private static final String ROAD="frontier-home18-road";
     private static BlockPos book,corner;
     private static CompoundTag previous;
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
-        for (var name:java.util.List.of(NAME,WINDOWS)) if (Scene.requested(name))
+        for (var name:java.util.List.of(NAME,WINDOWS,ROAD)) if (Scene.requested(name))
             event.enqueueWork(()->Scene.launch(()->start(name)));
     }
 
@@ -65,6 +66,10 @@ public final class HomeBookScene {
     }
 
     private static void bill(Scene scene,String wood,boolean east,boolean panes) {
+        bill(scene,wood,east,panes,3);
+    }
+
+    private static void bill(Scene scene,String wood,boolean east,boolean panes,int road) {
         var page=page();
         var rows=page.getList("Bill",Tag.TAG_COMPOUND);
         var counts=new HashMap<String,Integer>();
@@ -73,7 +78,7 @@ public final class HomeBookScene {
             counts.put(row.getString("Item"),row.getInt("Count"));
         }
         scene.check("Шесть позиций сметы · "+wood,rows.size()==6 && counts.equals(Map.of(
-                "tfc:wood/planks/"+wood,69, "tfc:wood/planks/"+wood+"_stairs",23,
+                "tfc:wood/planks/"+wood,69+3*(road-3), "tfc:wood/planks/"+wood+"_stairs",23,
                 "tfc:wood/log/"+wood,8, "tfc:wood/door/"+wood,1,
                 panes?"minecraft:glass_pane":"minecraft:glass",4, "minecraft:white_bed",1)));
         scene.check("Выбор окон и кнопка замены",page.getBoolean("Panes")==panes
@@ -83,9 +88,57 @@ public final class HomeBookScene {
         scene.check("Угол, вход, койка и подход",wood.equals(page.getString("Wood"))
                 && page.getLong("Corner")==corner.asLong() && page.getInt("Facing")== (east?1:0)
                 && page.getLong("Door")==door.asLong() && page.getLong("Head")==head.asLong()
-                && page.getLong("Approach")==door.below().relative(east?Direction.EAST:Direction.NORTH,4).asLong());
+                && page.getLong("Approach")==door.below().relative(east?Direction.EAST:Direction.NORTH,road+1).asLong());
         scene.check("Свободный участок можно занять",button("home.book")!=null && "BOOK".equals(page.getString("Next"))
                 && page.getLong("Signature")!=0 && !page.hasUUID("Booking"));
+    }
+
+    private static void roadStep(Scene scene,java.util.Set<Long> offers,String label,String control,int length,boolean pinned) {
+        reply(scene,label,()->press(control),"HOME_REVIEW",true);
+        scene.client(label+" · дорога и смета",()->{
+            bill(scene,"oak",false,false,length);
+            var p=page();
+            scene.check("Конец дороги и сумма · "+length,p.getInt("Road")==length
+                    && p.getLong("End")==corner.east(2).north(length).asLong()
+                    && p.getInt("Total")==106+3*(length-3) && offers.add(p.getLong("Signature")));
+            scene.check("Режим привязки и доступность кнопок",button(pinned?"home.road_auto":"home.road_mark")!=null
+                    && (button("home.shorter")!=null)==(length>3) && button("home.longer")!=null);
+        });
+    }
+
+    private static void backToMap(Scene scene) {
+        reply(scene,"Вернуться на карту",()->press("land.back"),"READ",true);
+        scene.client("Восстановлена карта строительства",()->scene.check("Полная карта вокруг книги",
+                mc().screen instanceof LandBookScreen && button("home.open")!=null && !page().contains("Road")
+                        && page().getLong("Center")==book.below().asLong() && page().getByteArray("Cells").length==21*21));
+    }
+
+    private static void road(Scene scene) {
+        scene.client("Точка Б на карте",()->{
+            var s=mc().screen;
+            scene.check("Последняя ступень в семи клетках к северу от входа",
+                    s.mouseClicked((s.width-312)/2+8+16*7+3,(s.height-230)/2+29+8*7+3,1));
+        }).ticks(6).shot("map");
+        var offers=new java.util.HashSet<Long>();
+        roadStep(scene,offers,"Короткая дорога","home.open",3,false);
+        roadStep(scene,offers,"Удлинить на один ряд","home.longer",4,false);
+        scene.ticks(6).shot("longer");
+        roadStep(scene,offers,"Убрать ряд","home.shorter",3,false);
+        scene.ticks(6).shot("shorter");
+        roadStep(scene,offers,"Довести до Б","home.road_mark",7,true);
+        scene.ticks(6).shot("marked");
+        roadStep(scene,offers,"Снять привязку, сохранив длину","home.road_auto",7,false);
+        backToMap(scene);
+        roadStep(scene,offers,"Снова открыть дом без выбора точек","home.open",3,false);
+        roadStep(scene,offers,"Привязать к сохранённой Б","home.road_mark",7,true);
+        backToMap(scene);
+        scene.ticks(6).shot("returned");
+        scene.server("Проверить участок после примерок",c->{
+            var land=Territory.get(c.level());
+            var marker=book.offset(6,-1,-2);
+            scene.check("Дом и дорога без брони и построек",land.at(corner)==null && land.at(marker)==null
+                    && c.level().isEmptyBlock(corner) && c.level().isEmptyBlock(marker));
+        });
     }
 
     private static void start(String name) {
@@ -112,6 +165,11 @@ public final class HomeBookScene {
                     && s.mouseClicked((s.width-312)/2+8+14*7+3,(s.height-230)/2+29+15*7+3,0)
                     && button("home.open")!=null);
         });
+        if (ROAD.equals(name)) {
+            road(scene);
+            scene.start();
+            return;
+        }
         scene.ticks(6).shot("map");
         reply(scene,"Открыть дом",()->press("home.open"),"HOME_REVIEW",true);
         scene.client("Дуб, вход на север",()->bill(scene,"oak",false,false)).ticks(6).shot("bill");
