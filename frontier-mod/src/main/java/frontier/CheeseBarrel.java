@@ -31,8 +31,9 @@ final class CheeseBarrel {
     enum Stage { UNLOADED, WAITING, DONE, HELD }
     private static final ResourceLocation RECIPE = ResourceLocation.parse("firmalife:barrel_sealed/curdled_milk");
     private static final ResourceLocation RENNET = ResourceLocation.parse("firmalife:rennet");
-    private static final String KEY = "FrontierCheese";
-    private static final int SLOT = 2, PORTION = 2000, DURATION = 4000;
+    static final String KEY = "FrontierCheese";
+    static final int SLOT = 2, DURATION = 4000;
+    private static final int PORTION = 2000;
 
     // Exact Recipe.CODEC payload observed by F0. Do not start a changed or replaced datapack recipe.
     private static final JsonElement EXPECTED = JsonParser.parseString("""
@@ -49,19 +50,30 @@ final class CheeseBarrel {
     }
 
     private static Recipe<?> recipe(ServerLevel level) throws ReflectiveOperationException {
-        var entry = level.getRecipeManager().byKey(RECIPE).orElseThrow().value();
-        if (!tfc("recipes.SealedBarrelRecipe").isInstance(entry)) return null;
-        var ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
-        return EXPECTED.equals(Recipe.CODEC.encodeStart(ops,entry).getOrThrow()) ? entry : null;
+        return recipe(level,RECIPE,EXPECTED);
     }
 
-    private record Barrel(BlockEntity entity, IItemHandler items, FluidStack fluid) {}
+    static Recipe<?> recipe(ServerLevel level,ResourceLocation id,JsonElement json) throws ReflectiveOperationException {
+        var entry = level.getRecipeManager().byKey(id).orElseThrow().value();
+        if (!tfc("recipes.SealedBarrelRecipe").isInstance(entry)) return null;
+        var ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        return json.equals(Recipe.CODEC.encodeStart(ops,entry).getOrThrow()) ? entry : null;
+    }
 
-    private static LevelChunk chunk(ServerLevel level,BlockPos pos) {
+    record Barrel(BlockEntity entity, IItemHandler items, FluidStack fluid) {}
+
+    static LevelChunk chunk(ServerLevel level,BlockPos pos) {
         return level.getChunkSource().getChunkNow(pos.getX() >> 4,pos.getZ() >> 4);
     }
 
     private static Barrel inspect(ServerLevel level,BlockPos pos,boolean sealed) throws ReflectiveOperationException {
+        var barrel = barrel(level,pos,sealed);
+        if (barrel!=null && !sealed && (!barrel.items.getStackInSlot(SLOT).isEmpty()
+                || !DairyTfc.poured(DairyTfc.tank(barrel.entity),barrel.fluid.getAmount()-DairyTfc.PORTION))) return null;
+        return barrel;
+    }
+
+    static Barrel barrel(ServerLevel level,BlockPos pos,boolean sealed) throws ReflectiveOperationException {
         var loaded = chunk(level,pos);
         if (loaded == null) return null;
         var be = loaded.getBlockEntity(pos,LevelChunk.EntityCreationType.CHECK);
@@ -75,14 +87,12 @@ final class CheeseBarrel {
                 || !Boolean.FALSE.equals(state.getValue(properties.getProperty("rack")))) return null;
         var tank = DairyTfc.tank(be);
         if (!(tank instanceof IItemHandler items) || items.getSlots()!=3 || tank.getTanks()!=1
-                || !items.getStackInSlot(0).isEmpty() || !items.getStackInSlot(1).isEmpty()
-                || !sealed && !items.getStackInSlot(SLOT).isEmpty()) return null;
+                || !items.getStackInSlot(0).isEmpty() || !items.getStackInSlot(1).isEmpty()) return null;
         // TFC can put queued excess into the ingredient slot. Inspect without encoding anyone's food.
         var excess = tank.getClass().getDeclaredField("excess");
         if (!excess.trySetAccessible() || !((List<?>)excess.get(tank)).isEmpty()) return null;
         var fluid = tank.getFluidInTank(0);
         if (fluid.getAmount()!=PORTION && fluid.getAmount()!=2*PORTION) return null;
-        if (!sealed && !DairyTfc.poured(tank,fluid.getAmount()-DairyTfc.PORTION)) return null;
         return new Barrel(be,items,fluid);
     }
 
@@ -101,7 +111,7 @@ final class CheeseBarrel {
     }
 
     // Ask the same TFC selector as getRecipe() about copies. Only its two read operations are allowed.
-    private static boolean selected(ServerLevel level,Barrel barrel,ItemStack offered,Recipe<?> expected)
+    static boolean selected(ServerLevel level,Barrel barrel,ItemStack offered,Recipe<?> expected,ResourceLocation id)
             throws ReflectiveOperationException {
         var input = tfc("recipes.input.BarrelInventory");
         var preview = Proxy.newProxyInstance(input.getClassLoader(),new Class<?>[]{input},(proxy,method,args) ->
@@ -113,7 +123,7 @@ final class CheeseBarrel {
         var get = tfc("recipes.BarrelRecipe").getMethod("get",Level.class,Supplier.class,input);
         var types = tfc("recipes.TFCRecipeTypes");
         var match = (RecipeHolder<?>)get.invoke(null,level,types.getField("BARREL_SEALED").get(null),preview);
-        return match!=null && RECIPE.equals(match.id()) && match.value()==expected
+        return match!=null && id.equals(match.id()) && match.value()==expected
                 && get.invoke(null,level,types.getField("BARREL_INSTANT").get(null),preview)==null
                 && get.invoke(null,level,types.getField("BARREL_INSTANT_FLUID").get(null),preview)==null;
     }
@@ -128,13 +138,13 @@ final class CheeseBarrel {
             var offered = stack.copyWithCount(count);
             var expected = recipe(level);
             return expected!=null && barrel.items.insertItem(SLOT,offered,true).isEmpty()
-                    && selected(level,barrel,offered,expected);
+                    && selected(level,barrel,offered,expected,RECIPE);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError incompatible) {
             return false;
         }
     }
 
-    private static CompoundTag receipt(ServerLevel level,BlockPos pos,UUID order,long tick,int amount) {
+    static CompoundTag receipt(ServerLevel level,BlockPos pos,UUID order,long tick,int amount) {
         var tag = new CompoundTag();
         tag.putUUID("Order",order);
         tag.putString("Dimension",level.dimension().location().toString());
@@ -142,6 +152,33 @@ final class CheeseBarrel {
         tag.putLong("Sealed",tick);
         tag.putInt("Amount",amount);
         return tag;
+    }
+
+    static void write(BlockEntity be,String key,CompoundTag receipt) {
+        var data = SownStrip.marker(be);
+        data.put(key,receipt);
+        be.setComponents(DataComponentMap.builder().addAll(be.components())
+                .set(DataComponents.CUSTOM_DATA,CustomData.of(data)).build());
+        be.setChanged();
+    }
+
+    static void toggle(ServerLevel level,BlockPos pos,BlockEntity be) throws ReflectiveOperationException {
+        tfc("blocks.devices.BarrelBlock").getMethod("toggleSeal",Level.class,BlockPos.class,BlockState.class)
+                .invoke(null,level,pos,be.getBlockState());
+    }
+
+    static boolean transfer(Barrel barrel,ItemStack cargo) {
+        var offered = cargo.copy();
+        boolean inserted = false;
+        try {
+            inserted = barrel.items.insertItem(SLOT,offered.copy(),false).isEmpty();
+        } finally {
+            var inSlot = barrel.items.getStackInSlot(SLOT);
+            if (inserted) cargo.shrink(offered.getCount());
+            else if (ItemStack.isSameItemSameComponents(offered,inSlot))
+                cargo.shrink(Math.min(offered.getCount(),inSlot.getCount()));
+        }
+        return inserted && ItemStack.matches(offered,barrel.items.getStackInSlot(SLOT));
     }
 
     /** The caller must hold the order before entry. An empty hand after a failed start requires inspection. */
@@ -157,28 +194,12 @@ final class CheeseBarrel {
             var expected = recipe(level);
             if (expected==null) return false;
             int amount = barrel.fluid.getAmount();
-            var offered = cargo.copy();
-            boolean inserted = false;
-            try {
-                inserted = barrel.items.insertItem(SLOT,offered.copy(),false).isEmpty();
-            } finally {
-                var inSlot = barrel.items.getStackInSlot(SLOT);
-                if (inserted) cargo.shrink(offered.getCount());
-                else if (ItemStack.isSameItemSameComponents(offered,inSlot))
-                    cargo.shrink(Math.min(offered.getCount(),inSlot.getCount()));
-            }
-            if (!inserted || !ItemStack.matches(offered,barrel.items.getStackInSlot(SLOT))
-                    || DairyTfc.read(be,"getRecipe")!=expected) return false;
-            tfc("blocks.devices.BarrelBlock").getMethod("toggleSeal",Level.class,BlockPos.class,BlockState.class)
-                    .invoke(null,level,pos,be.getBlockState());
+            if (!transfer(barrel,cargo) || DairyTfc.read(be,"getRecipe")!=expected) return false;
+            toggle(level,pos,be);
             var sealed = inspect(level,pos,true);
             if (sealed==null || sealed.entity!=be || sealed.fluid.getAmount()!=amount) return false;
             long tick = (long)DairyTfc.read(be,"getSealedTick");
-            var data = SownStrip.marker(be);
-            data.put(KEY,receipt(level,pos,order,tick,amount));
-            be.setComponents(DataComponentMap.builder().addAll(be.components())
-                    .set(DataComponents.CUSTOM_DATA,CustomData.of(data)).build());
-            be.setChanged();
+            write(be,KEY,receipt(level,pos,order,tick,amount));
             return stage(level,pos,order)==Stage.WAITING;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError incompatible) {
             return false;
@@ -192,7 +213,7 @@ final class CheeseBarrel {
             if (barrel==null || order==null || order.equals(LandBook.NONE)) return Stage.HELD;
             var be = barrel.entity;
             long tick = (long)DairyTfc.read(be,"getSealedTick");
-            long now = (long)DairyTfc.read(tfcClock(),"getTicks");
+            long now = now();
             int amount = barrel.fluid.getAmount();
             if (tick<0 || now<tick || (long)DairyTfc.read(be,"getRecipeTick")!=tick
                     || !receipt(level,pos,order,tick,amount).equals(SownStrip.marker(be).get(KEY))) return Stage.HELD;
@@ -209,7 +230,8 @@ final class CheeseBarrel {
         }
     }
 
-    private static Object tfcClock() throws ReflectiveOperationException {
-        return Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+    static long now() throws ReflectiveOperationException {
+        var clock = Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        return (long)DairyTfc.read(clock,"getTicks");
     }
 }
