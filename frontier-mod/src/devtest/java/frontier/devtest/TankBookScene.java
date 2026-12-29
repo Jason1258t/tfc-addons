@@ -30,24 +30,24 @@ public final class TankBookScene {
         if (Scene.requested("frontier-t18")) e.enqueueWork(()->Scene.launch(TankBookScene::start));
     }
 
-    private static Minecraft mc() {return Minecraft.getInstance();}
-    private static CompoundTag page() {
+    static Minecraft mc() {return Minecraft.getInstance();}
+    static CompoundTag page() {
         return mc().player.containerMenu instanceof FactoriaCoreMenu m?m.landPage():null;
     }
     private static Component tr(String key,Object... values) {
         return Component.translatable("frontier.land."+key,values);
     }
-    private static Button button(String key) {
+    static Button button(String key) {
         var label=tr(key).getString();
         return mc().screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
                 .filter(b->b.visible && b.active && b.getMessage().getString().equals(label)).findFirst().orElse(null);
     }
-    private static void press(String key) {
+    static void press(String key) {
         var b=button(key);
         if (b==null) throw new AssertionError("button "+key+" "+page());
         b.onPress();
     }
-    private static void step(Scene scene,String label,Runnable controls,String action) {
+    static void step(Scene scene,String label,Runnable controls,String action) {
         scene.ticks(5).client(label,()->{previous=page();controls.run();});
         scene.until(label+" · ответ",200,()->page()!=null && page()!=previous && action.equals(page().getString("Action")));
         scene.ticks(4).client(label+" · результат",()->scene.check(label+" "+page().getString("Error"),
