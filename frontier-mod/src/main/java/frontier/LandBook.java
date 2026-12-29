@@ -5,6 +5,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -43,12 +44,23 @@ public final class LandBook {
     }
 
     public static Request penQuote(int menu,BlockPos first,BlockPos last,UUID worker,BlockPos receiver) {
-        if (!penBounds(first,last) || NONE.equals(worker)) return null;
-        return new Request(menu,Action.PEN_QUOTE,receiver,first,last,worker,0,0);
+        return penQuote(menu,first,last,worker,receiver,0);
+    }
+
+    public static Request penQuote(int menu,BlockPos first,BlockPos last,UUID worker,BlockPos receiver,int species) {
+        if (!penBounds(first,last) || NONE.equals(worker) || species<0 || species>2) return null;
+        return new Request(menu,Action.PEN_QUOTE,receiver,first,last,worker,0,species);
+    }
+
+    /** Old orders have no Species and only supported cows. An explicit unknown species has no valid order. */
+    public static int milkSpecies(CompoundTag row) {
+        if (!row.contains("Species")) return 0;
+        int n=row.getInt("Species");
+        return row.contains("Species",Tag.TAG_INT) && n>=0 && n<=2?n:-1;
     }
 
     private static boolean penDetails(CompoundTag page) {
-        return page.hasUUID("Worker") && !NONE.equals(page.getUUID("Worker"))
+        return milkSpecies(page)>=0 && page.hasUUID("Worker") && !NONE.equals(page.getUUID("Worker"))
                 && page.contains("First",Tag.TAG_LONG) && page.contains("Last",Tag.TAG_LONG)
                 && page.contains("Work",Tag.TAG_LONG) && page.contains("Receiver",Tag.TAG_LONG)
                 && page.contains("Cows",Tag.TAG_INT) && page.contains("Ready",Tag.TAG_INT)
@@ -56,7 +68,7 @@ public final class LandBook {
     }
 
     private static boolean penMatches(Request request,CompoundTag page) {
-        return request!=null && request.choice()==0 && penDetails(page)
+        return request!=null && penDetails(page) && request.choice()==milkSpecies(page)
                 && request.first().asLong()==page.getLong("First") && request.last().asLong()==page.getLong("Last")
                 && request.center().asLong()==page.getLong("Receiver") && request.id().equals(page.getUUID("Worker"));
     }
@@ -74,7 +86,7 @@ public final class LandBook {
     public static Request penApproval(Request quote,CompoundTag page) {
         if (!penResult(quote,page,false)) return null;
         return new Request(quote.menu(),Action.PEN_ASSIGN,quote.center(),quote.first(),quote.last(),quote.id(),
-                page.getLong("Signature"),0);
+                page.getLong("Signature"),quote.choice());
     }
 
     public static Request penStop(int menu,CompoundTag row) {
@@ -84,7 +96,7 @@ public final class LandBook {
         var b=BlockPos.of(row.getLong("Last"));
         if (!penBounds(a,b)) return null;
         return new Request(menu,Action.PEN_STOP,BlockPos.of(row.getLong("Receiver")),a,b,row.getUUID("Worker"),
-                row.getLong("StopSignature"),0);
+                row.getLong("StopSignature"),milkSpecies(row));
     }
 
     public static boolean penStopped(Request stop,CompoundTag row,CompoundTag page) {
@@ -95,13 +107,54 @@ public final class LandBook {
                 && row.getLong("Work")==page.getLong("Work");
     }
 
-    public static net.minecraft.nbt.ListTag dairyAnimals(CompoundTag page,UUID worker) {
-        var animals=new net.minecraft.nbt.ListTag();
+    public static ListTag dairyAnimals(CompoundTag page,UUID worker) {
+        var animals=new ListTag();
         if (!NONE.equals(worker)) for (var entry:page.getList("Animals",Tag.TAG_COMPOUND)) {
-            var cow=(CompoundTag)entry;
-            if (cow.hasUUID("Worker") && cow.getUUID("Worker").equals(worker)) animals.add(cow);
+            var animal=(CompoundTag)entry;
+            if (animal.hasUUID("Worker") && animal.getUUID("Worker").equals(worker) && milkSpecies(animal)>=0)
+                animals.add(animal);
         }
         return animals;
+    }
+
+    public static int milkCapacity(CompoundTag row) {
+        if (!row.contains("Capacity")) return 4000;
+        return row.contains("Capacity",Tag.TAG_INT)?Math.max(0,row.getInt("Capacity")):0;
+    }
+
+    public static boolean milkRoom(CompoundTag row) {
+        int n=row.getInt("Milk");
+        return row.contains("Milk",Tag.TAG_INT) && n>=0 && n%1000==0 && n<=milkCapacity(row)-1000;
+    }
+
+    /** New pen: unassigned barrels. Single trip: only the barrel assigned to this worker and species. */
+    public static ListTag dairyBarrels(CompoundTag page,UUID worker,int species) {
+        var result=new ListTag();
+        if (species<0 || species>2) return result;
+        var used=new java.util.HashSet<Long>();
+        Long assigned=null;
+        for (var entry:page.getList("Pens",Tag.TAG_COMPOUND)) {
+            var pen=(CompoundTag)entry;
+            if (!pen.contains("Receiver",Tag.TAG_LONG)) continue;
+            long pos=pen.getLong("Receiver");
+            used.add(pos);
+            if (!NONE.equals(worker) && pen.hasUUID("Worker") && worker.equals(pen.getUUID("Worker"))
+                    && milkSpecies(pen)==species) {
+                if (assigned!=null) return result;
+                assigned=pos;
+            }
+        }
+        for (var entry:page.getList("Barrels",Tag.TAG_COMPOUND)) {
+            var barrel=(CompoundTag)entry;
+            if (!barrel.contains("Pos",Tag.TAG_LONG) || !barrel.contains("Milk",Tag.TAG_INT)) continue;
+            long pos=barrel.getLong("Pos");
+            if (NONE.equals(worker)?used.contains(pos):assigned==null || assigned!=pos) continue;
+            int milk=barrel.getInt("Milk");
+            boolean empty=milk==0 && (!barrel.contains("Species")
+                    || barrel.contains("Species",Tag.TAG_INT) && barrel.getInt("Species")==-1);
+            if (empty || milk>=0 && milkSpecies(barrel)==species) result.add(barrel);
+        }
+        return result;
     }
 
     public static Request dairyList(int menu,BlockPos core) {

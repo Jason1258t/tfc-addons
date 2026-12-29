@@ -3,6 +3,7 @@ package frontier.client;
 import frontier.FactoriaCoreMenu;
 import frontier.LandBook;
 import frontier.LandBook.Request;
+import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -23,7 +24,10 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private final FactoriaCoreMenu menu;
     private final Runnable back,openMap;
     private final BlockPos first,last;
+    private UUID origin;
     private CompoundTag seen,roster;
+    private ListTag barrels=new ListTag();
+    private int species;
     private int x,y,worker,receiver,pen,ticks;
     private boolean started;
     private Request waiting,quote,approval;
@@ -46,6 +50,19 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         openMap=parent::manageMap;
         first=last=null;
     }
+    private PenScreen(PenScreen parent,int next) {
+        super(tr("pen_add"));
+        menu=parent.getMenu();
+        back=parent::resume;
+        openMap=null;
+        var row=parent.selected(PENS);
+        origin=row.getUUID("Pen");
+        first=BlockPos.of(row.getLong("First"));
+        last=BlockPos.of(row.getLong("Last"));
+        species=next;
+    }
+    private void resume() {started=false;minecraft.setScreen(this);}
+    private Component returnLabel() {return origin==null?tr("pen_return"):tr("pen_manage");}
     private boolean manager() {return openMap!=null;}
     @Override public FactoriaCoreMenu getMenu() {return menu;}
     @Override public boolean isPauseScreen() {return false;}
@@ -71,26 +88,60 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         approval=waiting=null;
         buttons();
     }
-    private ListTag rows(String key) {return roster.getList(key,Tag.TAG_COMPOUND);}
+    private ListTag rows(String key) {return key.equals(BARRELS)?barrels:roster.getList(key,Tag.TAG_COMPOUND);}
     private CompoundTag selected(String key) {
         return rows(key).getCompound(key.equals(WORKERS)?worker:key.equals(BARRELS)?receiver:pen);
     }
     private Component issue(String key,CompoundTag row) {
         String reason=row.getString("Reason");
         if (!reason.isBlank()) return Component.literal(reason);
-        for (var entry:rows(PENS)) {
+        if (key.equals(WORKERS) && row.hasUUID("Id")) for (var entry:rows(PENS)) {
             var assigned=(CompoundTag)entry;
-            if (key.equals(WORKERS)?row.hasUUID("Id") && assigned.hasUUID("Worker")
-                    && row.getUUID("Id").equals(assigned.getUUID("Worker"))
-                    :row.getLong("Pos")==assigned.getLong("Receiver")) return tr("pen_taken");
+            if (!assigned.hasUUID("Worker") || !row.getUUID("Id").equals(assigned.getUUID("Worker"))) continue;
+            var a=BlockPos.of(assigned.getLong("First"));
+            var b=BlockPos.of(assigned.getLong("Last"));
+            if (!BlockPos.min(a,b).equals(BlockPos.min(first,last)) || !BlockPos.max(a,b).equals(BlockPos.max(first,last)))
+                return tr("pen_taken");
+            if (LandBook.milkSpecies(assigned)==species) return tr("pen_duplicate");
         }
-        if (key.equals(BARRELS) && (row.getInt("Milk")%1000!=0 || row.getInt("Milk")>=4000)) return tr("pen_batch");
+        if (key.equals(BARRELS) && !LandBook.milkRoom(row)) return tr("pen_batch",row.getInt("Milk"),LandBook.milkCapacity(row));
         return null;
     }
     private int available(String key) {
         var list=rows(key);
         for (int i=0;i<list.size();i++) if (issue(key,list.getCompound(i))==null) return i;
         return 0;
+    }
+    private int nextSpecies(CompoundTag row) {
+        if (!row.hasUUID("Worker") || !row.hasUUID("Pen")) return -1;
+        boolean[] used=new boolean[3];
+        for (var entry:rows(PENS)) {
+            var assigned=(CompoundTag)entry;
+            int kind=LandBook.milkSpecies(assigned);
+            if (kind>=0 && assigned.hasUUID("Worker") && row.getUUID("Worker").equals(assigned.getUUID("Worker")))
+                used[kind]=true;
+        }
+        for (int kind=0;kind<used.length;kind++) if (!used[kind]) return kind;
+        return -1;
+    }
+    private int attachedWorker() {
+        for (var entry:rows(PENS)) {
+            var assigned=(CompoundTag)entry;
+            if (!assigned.hasUUID("Pen") || !origin.equals(assigned.getUUID("Pen"))
+                    || assigned.getLong("First")!=first.asLong() || assigned.getLong("Last")!=last.asLong()
+                    || !assigned.hasUUID("Worker")) continue;
+            var workers=rows(WORKERS);
+            for (int i=0;i<workers.size();i++) {
+                var person=workers.getCompound(i);
+                if (person.hasUUID("Id") && assigned.getUUID("Worker").equals(person.getUUID("Id"))) return i;
+            }
+        }
+        return -1;
+    }
+    private void chooseSpecies(int kind) {
+        species=kind;
+        barrels=LandBook.dairyBarrels(roster,LandBook.NONE,species);
+        receiver=available(BARRELS);
     }
     private boolean canQuote() {
         return !rows(WORKERS).isEmpty() && !rows(BARRELS).isEmpty()
@@ -101,7 +152,7 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private void review() {
         if (!canQuote()) return;
         quote=LandBook.penQuote(menu.containerId,first,last,selected(WORKERS).getUUID("Id"),
-                BlockPos.of(selected(BARRELS).getLong("Pos")));
+                BlockPos.of(selected(BARRELS).getLong("Pos")),species);
         send(quote);
     }
     private void stop() {
@@ -143,7 +194,11 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                 for (int i=0;i<list.size();i++) if (list.getCompound(i).hasUUID("Pen")
                         && prior.getUUID("Pen").equals(list.getCompound(i).getUUID("Pen"))) {pen=i;break;}
             }
-            if (!manager()) {worker=available(WORKERS);receiver=available(BARRELS);}
+            if (!manager() && roster.contains(WORKERS,Tag.TAG_LIST)) {
+                worker=origin==null?available(WORKERS):attachedWorker();
+                if (worker<0) {fail(tr("pen_changed"));return;}
+                chooseSpecies(species);
+            }
         } else if (action==PEN_STOP) {
             if (!LandBook.penStopped(waiting,selected(PENS),response)) {fail(tr("pen_changed"));return;}
             receipt=tr("pen_stopped");
@@ -183,19 +238,32 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         if (manager() || LandBook.penBounds(first,last)) button(245,6,60,tr("refresh"),this::refresh);
         if (manager()) button(10,202,122,tr("pen_map"),openMap);
         if (problem!=null || receipt!=null) {
-            button(manager()?136:10,202,manager()?166:292,manager()?tr("pen_manage"):tr("pen_return"),
+            button(manager()?136:10,202,manager()?166:292,manager()?tr("pen_manage"):returnLabel(),
                     manager()?this::refresh:this::onClose);
             return;
         }
         if (manager()) {
             arrows(PENS,36);
-            if (!rows(PENS).isEmpty() && LandBook.penStop(menu.containerId,selected(PENS))!=null)
+            if (!rows(PENS).isEmpty() && LandBook.penStop(menu.containerId,selected(PENS))!=null) {
                 button(136,202,166,tr("pen_stop"),this::stop);
+                int next=nextSpecies(selected(PENS));
+                if (next>=0 && roster.contains(WORKERS,Tag.TAG_LIST))
+                    button(10,175,292,tr("pen_add"),()->minecraft.setScreen(new PenScreen(this,next)));
+            }
         } else {
-            arrows(WORKERS,72);
-            arrows(BARRELS,114);
+            if (roster.contains(WORKERS,Tag.TAG_LIST)) {
+                for (int i=0;i<3;i++) {
+                    int kind=i;
+                    var select=Button.builder(milk(kind),b->{chooseSpecies(kind);buttons();})
+                            .bounds(x+10+98*i,y+60,96,18).build();
+                    select.active=kind!=species;
+                    addRenderableWidget(select);
+                }
+                if (origin==null) arrows(WORKERS,83);
+                arrows(BARRELS,120);
+            }
             if (canQuote()) button(10,202,292,tr("pen_quote"),this::review);
-            else button(10,202,292,tr("pen_return"),this::onClose);
+            else button(10,202,292,returnLabel(),this::onClose);
         }
     }
 
@@ -210,8 +278,16 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
     private static Component area(BlockPos a,BlockPos b) {
         return tr("pen_area",a.toShortString(),b.toShortString(),1+Math.abs(a.getX()-b.getX()),1+Math.abs(a.getZ()-b.getZ()));
     }
+    static Component milk(int species) {
+        return switch (species) {
+            case 0 -> tr("milk_cow");
+            case 1 -> tr("milk_goat");
+            case 2 -> tr("milk_yak");
+            default -> tr("pen_changed");
+        };
+    }
     private static Component summary(CompoundTag row) {
-        return tr("pen_summary",point(row,"Work"),point(row,"Receiver"),row.getInt("Cows"),row.getInt("Ready"));
+        return tr("pen_summary",milk(LandBook.milkSpecies(row)),point(row,"Work"),point(row,"Receiver"),row.getInt("Cows"),row.getInt("Ready"));
     }
     private void choice(GuiGraphics g,String key,int top,int mx,int my) {
         boolean workerRow=key.equals(WORKERS);
@@ -223,7 +299,7 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         String number=((workerRow?worker:receiver)+1)+"/"+rows(key).size();
         var label=workerRow?tr("dairy_worker",number,point(row,"Work")):tr("dairy_barrel",number,point(row,"Pos"));
         var reason=issue(key,row);
-        var detail=workerRow?Component.literal(row.getString("Name")):tr("dairy_milk",row.getInt("Milk"));
+        var detail=workerRow?Component.literal(row.getString("Name")):tr("dairy_milk",row.getInt("Milk"),LandBook.milkCapacity(row));
         wrap(g,label,36,top,240,1,INK,mx,my);
         wrap(g,reason==null?detail:reason,36,top+12,240,2,reason==null?GREEN:RED,mx,my);
     }
@@ -241,7 +317,7 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         if (waiting!=null) wrap(g,tr("waiting"),13,45,286,2,INK,mx,my);
         else if (problem!=null) wrap(g,problem,13,45,286,14,RED,mx,my);
         else if (receipt!=null) {
-            wrap(g,receipt,13,40,286,4,GREEN,mx,my);
+            wrap(g,milk(LandBook.milkSpecies(seen)).copy().append(" · ").append(receipt),13,40,286,4,GREEN,mx,my);
             wrap(g,Component.literal(seen.getString("Estimate")),13,86,286,10,INK,mx,my);
         } else if (manager()) {
             if (rows(PENS).isEmpty()) wrap(g,tr("pen_empty"),13,45,286,12,INK,mx,my);
@@ -251,7 +327,7 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                 g.drawString(font,title,x+156-font.width(title)/2,y+41,INK,false);
                 wrap(g,area(BlockPos.of(row.getLong("First")),BlockPos.of(row.getLong("Last"))),13,62,286,2,INK,mx,my);
                 wrap(g,summary(row),13,85,286,3,INK,mx,my);
-                wrap(g,approval==null?Component.literal(row.getString("Status")):tr("pen_stop_hint"),13,120,286,7,
+                wrap(g,approval==null?Component.literal(row.getString("Status")):tr("pen_stop_hint"),13,120,286,approval==null?5:7,
                         approval==null?GREEN:RED,mx,my);
             }
         } else {
@@ -262,9 +338,9 @@ final class PenScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             } else if (!roster.contains(WORKERS,Tag.TAG_LIST)) {
                 wrap(g,Component.literal(roster.getString("Status")).append("\n").append(tr("pen_busy")),13,75,286,10,INK,mx,my);
             } else {
-                choice(g,WORKERS,71,mx,my);
-                choice(g,BARRELS,113,mx,my);
-                wrap(g,tr("pen_hint"),13,152,286,4,INK,mx,my);
+                choice(g,WORKERS,82,mx,my);
+                choice(g,BARRELS,119,mx,my);
+                wrap(g,tr("pen_hint"),13,154,286,4,INK,mx,my);
             }
         }
         if (tooltip!=null) g.renderTooltip(font,font.split(tooltip,220),mx,my);

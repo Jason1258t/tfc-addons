@@ -102,7 +102,7 @@ public final class BookChecks {
         check(LandBook.penQuote(14,a,b,LandBook.NONE,barrel)==null,"no worker");
         var quote=LandBook.penQuote(14,a,b,worker,barrel);
         check(new LandBook.Request(14,LandBook.Action.PEN_QUOTE,barrel,a,b,worker,0,0).equals(quote),"preserve A/B");
-        var pen=new DairyPens.Pen(id,new UUID(18,504),new UUID(18,505),a.west(),new UUID(18,506),worker,work,barrel,a,b);
+        var pen=new DairyPens.Pen(id,new UUID(18,504),new UUID(18,505),a.west(),new UUID(18,506),worker,work,barrel,a,b,DairyTfc.Milk.COW);
         check(pen.contains(a) && pen.contains(b) && !pen.contains(a.above()) && !pen.contains(b.west()),"pen plane");
         var card=pen.describe();
         card.remove("Pen");
@@ -117,7 +117,8 @@ public final class BookChecks {
         for (var key:card.getAllKeys()) {
             var broken=card.copy();
             broken.remove(key);
-            check(LandBook.penApproval(quote,broken)==null,"missing pen "+key);
+            if (key.equals("Species")) check(signed.equals(LandBook.penApproval(quote,broken)),"legacy cow quote");
+            else check(LandBook.penApproval(quote,broken)==null,"missing pen "+key);
         }
         for (var wrong:new LandBook.Request[]{LandBook.penQuote(14,b,a,worker,barrel),LandBook.penQuote(14,a,b,other,barrel),
                 LandBook.penQuote(14,a,b,worker,work),signed})
@@ -156,6 +157,91 @@ public final class BookChecks {
                 && LandBook.dairyAnimals(roster,other).size()==1 && LandBook.dairyAnimals(roster,other).getCompound(0).equals(foreign)
                 && LandBook.dairyAnimals(roster,LandBook.NONE).isEmpty() && list.size()==3,"manual milking by worker");
         System.out.println("PASS pen A/B, empty herd approval, stop by pen and worker-specific cows");
+    }
+    private static void milkTypes() {
+        var a=new BlockPos(18,45,-22);
+        var b=a.offset(5,0,4);
+        var worker=new UUID(18,651);
+        var pens=new net.minecraft.nbt.ListTag();
+        var barrels=new net.minecraft.nbt.ListTag();
+        var list=new CompoundTag();
+        list.put("Pens",pens);
+        list.put("Barrels",barrels);
+        for (int type=0;type<3;type++) {
+            var receiver=b.east(type+1);
+            var card=new CompoundTag();
+            card.putString("Action","PEN_QUOTE");
+            card.putBoolean("Success",true);
+            card.putLong("First",a.asLong());
+            card.putLong("Last",b.asLong());
+            card.putLong("Receiver",receiver.asLong());
+            card.putLong("Work",a.west().asLong());
+            card.putUUID("Worker",worker);
+            card.putInt("Cows",1);
+            card.putInt("Ready",1);
+            card.putString("Estimate","milk");
+            card.putLong("Signature",211+type);
+            // Omit Species only for the legacy cow format.
+            if (type!=0) card.putInt("Species",type);
+            var quote=LandBook.penQuote(14,a,b,worker,receiver,type);
+            var wrong=LandBook.penQuote(14,a,b,worker,receiver,(type+1)%3);
+            var approval=LandBook.penApproval(quote,card);
+            check(approval!=null && approval.choice()==type && approval.revision()==211+type
+                    && LandBook.penApproval(wrong,card)==null,"quote species "+type);
+            card.remove("Signature");
+            card.putUUID("Pen",new UUID(18,660+type));
+            card.putString("Action","PEN_ASSIGN");
+            check(LandBook.penResult(quote,card,true) && !LandBook.penResult(wrong,card,true),"receipt type");
+            card.putString("Action","PEN_STOP");
+            var row=card.copy();
+            row.putLong("StopSignature",221+type);
+            var stop=LandBook.penStop(14,row);
+            check(stop!=null && stop.choice()==type && LandBook.penStopped(stop,row,card),"stop species "+type);
+            card.putInt("Species",(type+1)%3);
+            check(!LandBook.penStopped(stop,row,card),"stop cannot change species");
+            pens.add(row);
+            var barrel=new CompoundTag();
+            barrel.putLong("Pos",receiver.asLong());
+            barrel.putInt("Milk",1000);
+            if (type!=0) barrel.putInt("Species",type);
+            barrels.add(barrel);
+            var spare=barrel.copy();
+            spare.putLong("Pos",receiver.south().asLong());
+            barrels.add(spare);
+        }
+        var empty=new CompoundTag();
+        empty.putLong("Pos",a.north().asLong());
+        empty.putInt("Milk",0);
+        empty.putInt("Species",-1);
+        barrels.add(empty);
+        for (int type=0;type<3;type++) {
+            var own=LandBook.dairyBarrels(list,worker,type);
+            var spare=LandBook.dairyBarrels(list,LandBook.NONE,type);
+            check(own.size()==1 && own.getCompound(0).equals(barrels.getCompound(2*type))
+                    && spare.size()==2 && spare.contains(empty) && spare.contains(barrels.getCompound(2*type+1))
+                    && LandBook.dairyBarrels(list,new UUID(18,652),type).isEmpty(),"owned and free barrels "+type);
+        }
+        barrels.getCompound(2).putInt("Species",2);
+        check(LandBook.dairyBarrels(list,worker,1).isEmpty(),"wrong fluid in goat barrel");
+        barrels.getCompound(2).putInt("Species",-1);
+        barrels.getCompound(2).putInt("Milk",0);
+        check(LandBook.dairyBarrels(list,worker,1).size()==1,"empty assigned barrel");
+        for (int invalid:new int[]{-1,3,Integer.MAX_VALUE}) {
+            var broken=pens.getCompound(0).copy();
+            broken.putInt("Species",invalid);
+            check(LandBook.penQuote(14,a,b,worker,a.east(),invalid)==null && LandBook.penStop(14,broken)==null
+                    && LandBook.dairyBarrels(list,worker,invalid).isEmpty(),"unknown type "+invalid);
+        }
+        var vessel=new CompoundTag();
+        for (int cap:new int[]{4000,10000,60000,180000,225000}) {
+            if (cap!=4000) vessel.putInt("Capacity",cap);
+            for (int n:new int[]{-1000,0,500,3000,4000,cap-1000,cap-1,cap,Integer.MAX_VALUE}) {
+                vessel.putInt("Milk",n);
+                check(LandBook.milkCapacity(vessel)==cap && LandBook.milkRoom(vessel)==(n>=0 && n%1000==0 && n<cap),
+                        "full portions only "+n+"/"+cap);
+            }
+        }
+        System.out.println("PASS milk types 3, barrel and 4 tank sizes, legacy cow, unique barrel per species, independent signature and stop");
     }
     private static void dairy() {
         var core=new BlockPos(46,62,-88);
@@ -536,6 +622,7 @@ public final class BookChecks {
         hiring();
         dairy();
         pens();
+        milkTypes();
         var empty=new Territory(null);
         var id=new UUID(11,21);
         var p=new BlockPos(63,0,63);
