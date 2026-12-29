@@ -126,12 +126,9 @@ final class KitchenStockTarget {
             if (work.getY()!=point.store().getY() || !l.hasChunkAt(work) || !l.getWorldBorder().isWithinBounds(work)
                     || !l.mayInteract(actor,work) || !CourierAccess.permitted(l,actor,new BlockPos[]{work})) continue;
             try {
-                var quote=KitchenTrade.quote(l,point,farmer,1);
-                if (!work.equals(quote.work()) || quote.unitSpur()>MAX_PRICE || stock.missing(quote.item(),batches)==0) continue;
-                var view=FarmMarket.view(l,farmer);
-                if (view==null || !quote.lot().equals(view.lot())) continue;
-                int available=view.available(FreeFarmCounter.TERMS);
-                if (available>0) offers.add(new Quote(farmer,work,quote.lot(),quote.item(),quote.date(),available,quote.unitSpur()));
+                for (var quote:KitchenTrade.quotes(l,point,farmer))
+                    if (work.equals(quote.work()) && quote.unitSpur()<=MAX_PRICE && stock.missing(quote.item(),batches)>0)
+                        offers.add(quote);
             } catch (IllegalArgumentException|IllegalStateException unavailable) {
                 // A missing trader, disputed receipt or unsuitable lot is not an available offer.
             }
