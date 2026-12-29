@@ -86,10 +86,14 @@ public final class RegrowingFieldT18 {
         })));
     }
 
-    @SubscribeEvent(priority=EventPriority.LOWEST)
+    // Observe the initiating hand before another listener consumes the interaction.
+    // RETURN still checks the original plant, growth, real drops and number of interactions.
+    @SubscribeEvent(priority=EventPriority.HIGHEST,receiveCanceled=true)
     public static void clicked(PlayerInteractEvent.RightClickBlock e) {
         if (actor==null || result!=null || level!=e.getLevel() || !actor.equals(e.getEntity().getUUID())) return;
+        if (e.getHand()!=InteractionHand.MAIN_HAND) return;
         var held=e.getItemStack();
+        if (PLANT.equals(e.getPos())) System.out.println(PREFIX+"plant click held="+held+" cancelled="+e.isCanceled());
         if (SOIL.equals(e.getPos()) && held.is(item(seed).getItem())) sowed++;
         if (PLANT.equals(e.getPos()) && held.is(Items.STICK)) supported++;
         if (PLANT.equals(e.getPos()) && held.isEmpty()) picked++;
@@ -387,7 +391,7 @@ public final class RegrowingFieldT18 {
             require(advanced==delivered+1 && j.seeds()==0 && j.crop().equals(crop)
                     && picked==(tomato?advanced:0) && broken==(tomato?0:advanced)
                     && (tomato?j.food()>=5 && j.food()<=6 && growth()>=.5f && growth()<=.6f:
-                    j.food()==1 && level.isEmptyBlock(fruit) && dropped!=null && dropped.isRemoved()),"wrong harvest "+j+" picked="+picked+" broken="+broken);
+                    j.food()==1 && level.isEmptyBlock(fruit) && dropped!=null && dropped.isRemoved()),"wrong harvest "+j+" growth="+growth()+" picked="+picked+" broken="+broken);
             carrying=j.food();
             if (advanced==2) stop();
             System.out.println(PREFIX+"return "+j+" fruit="+fruit+" picked="+picked+" broken="+broken);
