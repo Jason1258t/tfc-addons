@@ -325,7 +325,7 @@
   "frontier.land.target_fresh": "Fresh vegetables · carrots × %s · cabbage × %s",
   "frontier.land.target_recipe": "Each batch needs 2 carrots and 1 cabbage",
   "frontier.land.target_current": "Period %s · batches %s · limit %s spur",
-  "frontier.land.target_off": "Period %s · automatic buying off",
+  "frontier.land.target_off": "Period %s · plan off · no purchase limit",
   "frontier.land.target_money": "Spent %s spur · in transit %s spur",
   "frontier.land.target_batches": "Batches %s · carrots × %s · cabbage × %s",
   "frontier.land.target_limit": "Limit %s spur",
