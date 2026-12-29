@@ -499,6 +499,14 @@
          "failOn":["ASSERTFAIL","FRONTIER CHEESEWORKER18 FAIL"],"timeout":1800}
       ]
     },
+    "frontier-pizza18": {
+      "steps": [
+        {"name":"bake","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-pizza18-test start","sleep 260","frontier-pizza18-test report"],
+         "expect":["FRONTIER PIZZA18 PASS cooked=1 grated=3 knife=1 cold=blocked foreign=blocked replay=blocked logs=[12] peak="],
+         "failOn":["ASSERTFAIL","FRONTIER PIZZA18 FAIL"],"timeout":1800}
+      ]
+    },
     "frontier-gouda-menu18": {
       "steps": [
         {"name":"menu","kind":"server","levelType":"minecraft:flat",

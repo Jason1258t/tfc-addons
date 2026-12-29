@@ -45,7 +45,7 @@ public final class GoudaMenuT18 {
     private final Class<?> capability;
     private final long now;
 
-    private GoudaMenuT18(ServerLevel level) throws Exception {
+    GoudaMenuT18(ServerLevel level) throws Exception {
         this.level=level;
         capability=Class.forName("net.dries007.tfc.common.component.food.FoodCapability");
         now=(long)capability.getMethod("getRoundedCreationDate").invoke(null);
@@ -82,13 +82,13 @@ public final class GoudaMenuT18 {
     private static boolean tagged(ItemStack stack,String tag) {
         return stack.is(TagKey.create(Registries.ITEM,ResourceLocation.parse(tag)));
     }
-    private ItemStack fresh(String id) throws Exception {
+    ItemStack fresh(String id) throws Exception {
         var input=item(id);
         capability.getMethod("setCreationDate",ItemStack.class,long.class).invoke(null,input,now);
         require(!(boolean)capability.getMethod("isRotten",ItemStack.class).invoke(null,input),"fixture rotten "+id);
         return input;
     }
-    private ItemStack slice(String name) throws Exception {
+    ItemStack slice(String name) throws Exception {
         var stack=fresh(FOOD+"gouda");
         var type=Class.forName("com.eerussianguy.firmalife.common.util.FoodAge");
         var holder=type.getMethod("getTrait").invoke(type.getField(name).get(null));
