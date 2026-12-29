@@ -39,6 +39,7 @@ final class FieldLayoutMap {
             case GARDEN -> tr("layout_garden");
             case GRAIN -> tr("layout_grain");
             case INDUSTRIAL -> tr("layout_industrial");
+            case DRILL -> tr("layout_drill");
         };
     }
     private static Component label(Part part) {
@@ -68,7 +69,7 @@ final class FieldLayoutMap {
     Component tip(BlockPos p,Level level) {
         var part=parts.get(p);
         if (part==null) return null;
-        var status=FieldLayout.ready(level,part,p,plan.facing())?tr("layout_present"):tr("layout_missing");
+        var status=plan.ready(level,part,p)?tr("layout_present"):tr("layout_missing");
         return Component.empty().append(label(part)).append(" · ").append(status);
     }
 
@@ -78,7 +79,7 @@ final class FieldLayoutMap {
             int dx=p.getX()-center.getX()+R,dz=p.getZ()-center.getZ()+R;
             if (dx<0 || dz<0 || dx>=SIDE || dz>=SIDE) return;
             int x=left+dx*tile,y=top+dz*tile;
-            boolean ok=FieldLayout.ready(level,part,p,plan.facing());
+            boolean ok=plan.ready(level,part,p);
             if (ok) ready[part.ordinal()]++;
             g.fill(x,y,x+6,y+6,color(part));
             if (part==Part.BED) {
