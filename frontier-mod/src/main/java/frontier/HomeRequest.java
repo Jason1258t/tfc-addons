@@ -23,7 +23,7 @@ public record HomeRequest(int menu,View view,BlockPos a,BlockPos b,int facing,in
             return road?(panes?PANE_ROAD:ROAD):(panes?PANES:SITE);
         }
     }
-    public enum Action { REVIEW, BOOK, CANCEL, SIGN, MOVE, TREASURY, BED, OPEN, INVITE, HIRE, ADVANCE, PAUSE, RESUME, REASSIGN, RECALL }
+    public enum Action { REVIEW, BOOK, CANCEL, SIGN, MOVE, TREASURY, BED, OPEN, INVITE, HIRE, ADVANCE, PAUSE, RESUME, REASSIGN, RECALL, RESTORE }
 
     public HomeRequest with(Action next,long token) {
         return new HomeRequest(menu,view,a,b,facing,wood,index,next,token);
