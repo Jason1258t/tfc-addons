@@ -25,7 +25,7 @@ public final class LandBook {
         ADVANCE_REVIEW, ADVANCE, KITCHENS, REMOVE_COUNTER, MARK_COUNTER, PERMIT_CANOPY, ACCEPT_CANOPY,
         CONNECT_BIN, DISCONNECT_BIN, DELIVERY_LIST, DELIVERY_SEND, DELIVERY_CANCEL,
         KEEPER_LIST, KEEPER_OPEN, KEEPER_HIRE, CONNECT_NETWORK, DISCONNECT_NETWORK, FIELD_FORECAST,
-        SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT
+        SET_IRRIGATION, CLEAR_IRRIGATION, PANTRY_VISIT, CARE_LIST, CARE_QUOTE, CARE_ASSIGN
     }
     private LandBook() {}
     /** A view can offer the signature form only for a complete, current list. Server rechecks on submit. */
@@ -53,6 +53,25 @@ public final class LandBook {
         return new Request(menu,action,pos,pos,BlockPos.of(card.getLong("Anchor")),card.getUUID("Town"),
                 card.getLong("Signature"),0);
     }
+    /** Two inclusive percentages in the existing choice field. */
+    public static int careBounds(int low,int high) {
+        if (low<0 || high>100 || low>high) throw new IllegalArgumentException("Проверьте границы влажности");
+        return low*101+high;
+    }
+
+    /** Sign only a complete estimate returned on this page. The offer itself stays on the server. */
+    public static Request careApproval(int menu,CompoundTag page) {
+        if (!page.getBoolean("Success") || !Action.CARE_QUOTE.name().equals(page.getString("Action"))
+                || page.contains("Error") || page.getLong("Signature")==0 || page.getString("Estimate").isBlank()
+                || !page.hasUUID("Farmer") || !page.contains("Valve",Tag.TAG_LONG) || !page.contains("Work",Tag.TAG_LONG)
+                || !page.contains("First",Tag.TAG_LONG) || !page.contains("Last",Tag.TAG_LONG)
+                || !page.contains("Bounds",Tag.TAG_INT)) return null;
+        int bounds=page.getInt("Bounds");
+        if (bounds<0 || bounds/101>bounds%101) return null;
+        return new Request(menu,Action.CARE_ASSIGN,BlockPos.of(page.getLong("Valve")),BlockPos.of(page.getLong("First")),
+                BlockPos.of(page.getLong("Last")),page.getUUID("Farmer"),page.getLong("Signature"),bounds);
+    }
+
     public record Request(int menu,Action action,BlockPos center,BlockPos first,BlockPos last,
                           UUID id,long revision,int choice) implements CustomPacketPayload {
         static final Type<Request> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Frontier.MOD_ID,"land_request"));

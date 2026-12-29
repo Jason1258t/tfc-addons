@@ -205,7 +205,8 @@ public final class LandReview {
         if (s.outlet!=null) {
             var p=s.outlet;
             require(FieldAccess.check(l,s.plot.at(p),actor)!=null && FieldGround.solid(l,p.below())
-                    && (l.isEmptyBlock(p) || FieldGround.kind(l.getBlockState(p),"rock/aqueduct"))
+                    && (l.isEmptyBlock(p) || FieldGround.kind(l.getBlockState(p),"rock/aqueduct")
+                        || l.getBlockEntity(p) instanceof IrrigationValve valve && !valve.isRemoved())
                     && (l.isEmptyBlock(p.above()) || l.getBlockState(p.above()).getBlock() instanceof SlabBlock),
                     "Проверьте водозабор · "+p.toShortString());
         }

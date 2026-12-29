@@ -270,13 +270,21 @@ public final class EasyNpcBridge {
         return observeRoutine(id,level,target,false);
     }
 
+    // A reloaded stationary cook can be suspended on the pot lip. Vanilla ground navigation
+    // refuses even to search from there. Allow a short physics window before spending a retry.
+    private static final Map<Entity,Long> LANDING=new java.util.WeakHashMap<>();
     static RoutineMotion observeRoutine(VisitorIdentity id,ServerLevel level,BlockPos target,boolean needsGround){
         try { if(!hired(id,level))return RoutineMotion.MISSING;var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;
-            if(a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25){
-                // Easy NPC can restore an idle cook on the lip of a pot with onGround=false.
-                // Leave movement enabled until a real physics tick confirms contact.
-                if(needsGround && !a.mob.onGround())
+            if(needsGround && !a.mob.onGround() && !a.mob.isInLiquid() && a.navigation.isDone()){
+                long now=level.getGameTime();
+                if(now<LANDING.computeIfAbsent(a.mob,ignored->now+40))
                     return enableRoutine(a)?RoutineMotion.MOVING:RoutineMotion.UNAVAILABLE;
+                disableRoutine(a);
+                return RoutineMotion.IDLE;
+            }
+            LANDING.remove(a.mob);
+            if(a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25){
+                if(needsGround && !a.mob.onGround())return RoutineMotion.MOVING;
                 if(target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone())a.navigation.stop();disableRoutine(a);return RoutineMotion.ARRIVED;
             }
             return target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone()?(enableRoutine(a)?RoutineMotion.MOVING:RoutineMotion.UNAVAILABLE):RoutineMotion.IDLE;
