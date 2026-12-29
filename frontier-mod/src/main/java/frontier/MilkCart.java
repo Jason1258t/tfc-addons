@@ -216,8 +216,11 @@ public final class MilkCart {
             waitFor(PAIR);
             return null;
         }
-        var span=FreightOrder.span(returning() || phase==Phase.EMPTY?CourierJob.Phase.RETURNING:CourierJob.Phase.CARRYING,
-                plan.length(),offset(t.cart),offset(t.horse));
+        // Attach the drained barrels before asking whether the lane behind us is open.
+        // An obstacle behind a stopped cart must pause the drive, not strand a completed pour.
+        var motion=returning()?CourierJob.Phase.RETURNING
+                :phase==Phase.EMPTY?CourierJob.Phase.RESERVED:CourierJob.Phase.CARRYING;
+        var span=FreightOrder.span(motion,plan.length(),offset(t.cart),offset(t.horse));
         if (!plan.aligned(t.cart.position(),t.horse.position())
                 || !clear(c,plan.tap,plan.forward(),plan.side,span.first(),span.last())) {
             waitFor(ROAD);
@@ -515,12 +518,27 @@ public final class MilkCart {
     @SubscribeEvent public static void mount(EntityMountEvent e) {
         if (e.isMounting() && reserved(e.getEntityBeingMounted())) e.setCanceled(true);
     }
+    static boolean pickup(InteractionHand hand,boolean shift,boolean empty) {
+        return hand==InteractionHand.MAIN_HAND && shift && empty;
+    }
+    private static boolean pickup(PlayerInteractEvent e) {
+        return pickup(e.getHand(),e.getEntity().isShiftKeyDown(),e.getEntity().getMainHandItem().isEmpty());
+    }
     private static <E extends PlayerInteractEvent & net.neoforged.bus.api.ICancellableEvent> void intercept(E e,Entity target) {
         if (!reserved(target)) return;
         e.setCanceled(true);
-        if (supply(target) && e.getEntity() instanceof ServerPlayer player && e.getHand()==InteractionHand.MAIN_HAND
-                && player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) MilkRun.unpark(player,target);
+        if (supply(target) && e.getEntity() instanceof ServerPlayer player && pickup(e)) MilkRun.unpark(player,target);
     }
     @SubscribeEvent public static void interact(PlayerInteractEvent.EntityInteract e) {intercept(e,e.getTarget());}
-    @SubscribeEvent public static void precise(PlayerInteractEvent.EntityInteractSpecific e) {intercept(e,e.getTarget());}
+    @SubscribeEvent public static void precise(PlayerInteractEvent.EntityInteractSpecific e) {
+        // Vanilla already sent interactAt. Consume the predicted click before the fallback
+        // interact packet can open the now-released cart after removal of the final barrel.
+        if (e.getLevel().isClientSide() && pickup(e) && supply(e.getTarget())
+                && frontier.client.MilkCartRenderer.count(e.getTarget())>0) {
+            e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            e.setCanceled(true);
+            return;
+        }
+        intercept(e,e.getTarget());
+    }
 }
