@@ -3,7 +3,7 @@ allprojects {
         def target = layout.buildDirectory.dir('t18/milk')
         tasks.register('compileMilkRunChecks', JavaCompile) {
             dependsOn tasks.named('classes')
-            source(project.file('reports/t18/MilkRunChecks.java'))
+            source(project.file('reports/t18/MilkRunChecks.java'), project.file('reports/t18/MilkCartPayloadChecks.java'))
             classpath = sourceSets.main.runtimeClasspath
             destinationDirectory = target
         }

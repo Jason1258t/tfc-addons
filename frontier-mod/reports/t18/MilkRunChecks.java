@@ -135,6 +135,18 @@ public final class MilkRunChecks {
         sources.add(sources.getCompound(0).copy());
         check(MilkRunPage.read(CORE,WORKER,null,p)==null,"duplicate source");
         labels();
+        frontier.MilkCartPayloadChecks.verify();
+        // Oak barrel bounds are [2,14]² in its 16-pixel model. Deck clearances from TFCSupplyCartModel.
+        double half=6*MilkRackLayout.SCALE;
+        for (int n=0;n<=3;n++) {
+            var seats=MilkRackLayout.forCount(n);
+            check(seats.size()==n,"seat count");
+            for (var a:seats) {
+                check(Math.abs(a.x())+half<11 && a.z()-half>-14.5 && a.z()+half<13.5,"inside rack");
+                for (var b:seats) if (a!=b)
+                    check(Math.abs(a.x()-b.x())>2*half || Math.abs(a.z()-b.z())>2*half,"barrel collision");
+            }
+        }
         System.out.println("MilkRun PASS "+checks+" checks");
     }
 }
