@@ -153,3 +153,15 @@ def checkFractions = tasks.register('checkFractions', JavaExec) {
     }
 }
 tasks.named('check') { dependsOn checkFractions }
+
+// Полный снимок сам поставляет рецепты. Не заслоняем их примерами минимального профиля.
+tasks.register('industryStandJar', Jar) {
+    archiveClassifier = 'industry-stand'
+    destinationDirectory = layout.buildDirectory.dir('industry')
+    from(sourceSets.devtest.output) { exclude 'data/**', 'assets/**' }
+    doLast {
+        def files = zipTree(archiveFile.get().asFile)
+        assert files.matching { include 'data/**', 'assets/**' }.isEmpty()
+        assert files.matching { include '**/ColumnLineTest.class' }.files.size() == 1
+    }
+}

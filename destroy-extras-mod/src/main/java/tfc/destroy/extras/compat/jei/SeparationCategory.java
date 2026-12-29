@@ -28,10 +28,21 @@ import tfc.destroy.extras.separation.SeparationRecipe;
 /** Схема отводов. Состав и объём каждой фракции приходят в рецепте с сервера. */
 final class SeparationCategory implements IRecipeCategory<SeparationCategory.Page> {
     record Page(ResourceLocation id, List<FluidStack> feeds, int amount, List<FluidStack> products,
-                int duration, List<ResourceLocation> biomes) {
+                int duration, List<Component> places) {
         Page(RecipeHolder<SeparationRecipe> holder) {
             this(holder.id(), holder.value().inputs(), holder.value().inputAmount(),
-                holder.value().outputs(), holder.value().duration(), holder.value().biomes());
+                holder.value().outputs(), holder.value().duration(), places(holder.value()));
+        }
+
+        private static List<Component> places(SeparationRecipe recipe) {
+            var names = new ArrayList<Component>();
+            for (var tag : recipe.biomeTags()) {
+                var id = tag.location();
+                names.add(Component.translatableWithFallback(id.toLanguageKey("jei.destroy_extras.biome_tag"), "#" + id));
+            }
+            for (var id : recipe.biomes())
+                names.add(Component.translatableWithFallback(id.toLanguageKey("biome"), id.toString()));
+            return List.copyOf(names);
         }
     }
 
@@ -62,7 +73,7 @@ final class SeparationCategory implements IRecipeCategory<SeparationCategory.Pag
             var examples = new ArrayList<>(pages);
             var demo = SeparationRecipe.find(Minecraft.getInstance().level, machine, MixtureSeparation.example());
             if (demo != null) examples.add(new Page(DestroyExtras.rl("separation/example_" + machine),
-                demo.inputs(), demo.inputAmount(), demo.outputs(), demo.duration(), demo.biomes()));
+                demo.inputs(), demo.inputAmount(), demo.outputs(), demo.duration(), Page.places(demo)));
             registration.addRecipes(type, examples);
         }
         registration.addItemStackInfo(controller, column
@@ -106,9 +117,9 @@ final class SeparationCategory implements IRecipeCategory<SeparationCategory.Pag
             .addIngredients(NeoForgeTypes.FLUID_STACK, page.feeds())
             .addRichTooltipCallback((slot, tip) -> {
                 tip.add(inlet());
-                for (var biome : page.biomes()) {
+                for (var biome : page.places()) {
                     tip.add(Component.translatable("jei.destroy_extras.separation.biome").append(" · ")
-                        .append(Component.translatableWithFallback(biome.toLanguageKey("biome"), biome.toString())));
+                        .append(biome));
                 }
             });
         builder.addSlot(RecipeIngredientRole.CATALYST, 54, center() - 8).setStandardSlotBackground()
@@ -135,7 +146,7 @@ final class SeparationCategory implements IRecipeCategory<SeparationCategory.Pag
         if (page.id().getPath().startsWith("separation/example_"))
             g.drawCenteredString(font, Component.translatable("jei.destroy_extras.separation.example"),
                 42, center() - 31, 0xFFE783);
-        if (!page.biomes().isEmpty()) {
+        if (!page.places().isEmpty()) {
             g.drawCenteredString(font, Component.translatable("jei.destroy_extras.separation.biome"),
                 24, center() - 32, 0xFFE783);
         }

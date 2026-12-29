@@ -71,6 +71,8 @@
     "minecraft:badlands",
     "minecraft:eroded_badlands",
     "minecraft:wooded_badlands",
-    "minecraft:desert"
-  ]
+    "minecraft:desert",
+    "tfc:dune_sea"
+  ],
+  "biome_tags": ["c:is_badlands"]
 }

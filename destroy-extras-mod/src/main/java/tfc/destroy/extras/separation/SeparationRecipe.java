@@ -8,6 +8,9 @@ import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -30,31 +33,46 @@ public final class SeparationRecipe implements Recipe<RecipeInput> {
     private final List<FluidStack> results;
     private final int duration;
     private final List<ResourceLocation> biomes;
+    private final List<TagKey<Biome>> biomeTags;
 
     private SeparationRecipe(String machine, SizedFluidIngredient feed, List<FluidStack> results, int duration,
-                             List<ResourceLocation> biomes) {
-        this(machine, feed, results, duration, biomes, FluidStack.EMPTY);
+                             List<ResourceLocation> biomes, List<TagKey<Biome>> biomeTags) {
+        this(machine, feed, results, duration, biomes, biomeTags, FluidStack.EMPTY);
     }
 
     static SeparationRecipe dynamic(String machine, FluidStack sample, List<FluidStack> results, int duration) {
         return new SeparationRecipe(machine, SizedFluidIngredient.of(sample.getFluid(), sample.getAmount()),
-            results, duration, List.of(), sample.copy());
+            results, duration, List.of(), List.of(), sample.copy());
     }
 
     private SeparationRecipe(String machine, SizedFluidIngredient feed, List<FluidStack> results, int duration,
-                             List<ResourceLocation> biomes, FluidStack sample) {
+                             List<ResourceLocation> biomes, List<TagKey<Biome>> biomeTags, FluidStack sample) {
         this.sample = sample;
         this.machine = machine;
         this.feed = feed;
         this.results = results.stream().map(FluidStack::copy).toList();
         this.duration = duration;
         this.biomes = List.copyOf(biomes);
+        this.biomeTags = List.copyOf(biomeTags);
     }
 
     public String machine() { return machine; }
     public int duration() { return duration; }
     public int inputAmount() { return feed.amount(); }
     public List<ResourceLocation> biomes() { return biomes; }
+    public List<TagKey<Biome>> biomeTags() { return biomeTags; }
+    private boolean restricted() { return !biomes.isEmpty() || !biomeTags.isEmpty(); }
+
+    // До первого серверного тика у порта ещё нет координат контроллера.
+    // Не заполняем несбрасываемый вход жидкостью для непроверенного биома.
+    private boolean allowedAt(Level level, BlockPos pos) {
+        if (!restricted()) return true;
+        if (pos == null) return false;
+        var biome = level.getBiome(pos);
+        return biome.unwrapKey().filter(k -> biomes.contains(k.location())).isPresent()
+            || biomeTags.stream().anyMatch(biome::is);
+    }
+
     public List<FluidStack> outputs() { return results.stream().map(FluidStack::copy).toList(); }
     public List<FluidStack> inputs() {
         if (!sample.isEmpty()) return List.of(sample.copy());
@@ -87,12 +105,7 @@ public final class SeparationRecipe implements Recipe<RecipeInput> {
             if (!machine.equals(r.machine) || !r.feed.ingredient().test(stack)) continue;
             prescribed = true;
             if (full && stack.getAmount() < r.inputAmount()) continue;
-            if (!r.biomes.isEmpty()) {
-                if (pos == null && full) continue;
-                if (pos != null && level.getBiome(pos).unwrapKey().filter(k -> r.biomes.contains(k.location())).isEmpty())
-                    continue;
-            }
-            return r;
+            if (r.allowedAt(level, pos)) return r;
         }
         if (prescribed) return null;
         // Пробная подача через трубу может составлять всего 1 мБ. Запуск ждёт объёма для всех отводов.
@@ -124,10 +137,11 @@ public final class SeparationRecipe implements Recipe<RecipeInput> {
             SizedFluidIngredient.FLAT_CODEC.fieldOf("feed").forGetter(r -> r.feed),
             FluidStack.CODEC.listOf(1, 5).fieldOf("outputs").forGetter(r -> r.results),
             Codec.intRange(1, 72000).fieldOf("duration").forGetter(r -> r.duration),
-            ResourceLocation.CODEC.listOf().optionalFieldOf("biomes", List.of()).forGetter(r -> r.biomes)
+            ResourceLocation.CODEC.listOf().optionalFieldOf("biomes", List.of()).forGetter(r -> r.biomes),
+            TagKey.codec(Registries.BIOME).listOf().optionalFieldOf("biome_tags", List.of()).forGetter(r -> r.biomeTags)
         ).apply(b, SeparationRecipe::new)).validate(r -> {
             boolean valid = switch (r.machine) {
-                case "centrifuge" -> r.results.size() == 2 && r.inputAmount() <= 1000 && r.biomes.isEmpty();
+                case "centrifuge" -> r.results.size() == 2 && r.inputAmount() <= 1000 && !r.restricted();
                 case "column" -> r.inputAmount() <= 4000;
                 default -> false;
             };

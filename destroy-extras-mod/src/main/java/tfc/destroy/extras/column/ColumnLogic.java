@@ -91,9 +91,7 @@ public final class ColumnLogic implements IMultiblockLogic<ColumnLogic.State>, I
         State(IInitialMultiblockContext<State> context) {
             dirty = context.getMarkDirtyRunnable();
             var level = context.levelSupplier();
-            feed = new FluidTank(4000, stack -> level.get() != null && (master == null
-                ? SeparationRecipe.accepts(level.get(), "column", stack)
-                : SeparationRecipe.accepts(level.get(), "column", stack, master)));
+            feed = new FluidTank(4000, stack -> SeparationRecipe.accepts(level.get(), "column", stack, master));
             feedPort = ArrayFluidHandler.fillOnly(feed, dirty);
             for (int i = 0; i < TRAYS; i++) {
                 trays[i] = new FluidTank(1000);
