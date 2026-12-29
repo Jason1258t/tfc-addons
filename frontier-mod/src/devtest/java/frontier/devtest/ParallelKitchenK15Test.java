@@ -26,12 +26,14 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 import static frontier.devtest.SupplyTest.*;
+import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
 
 /** Disposable flat world. Save with two lit TFC pots, then serve a resident and a player on independent trays. */
 @EventBusSubscriber(modid="frontier_devtest")
@@ -41,6 +43,8 @@ public final class ParallelKitchenK15Test {
     private static final BlockPos OTHER=TARGET.west(7), HOUSE=BASE.offset(17,0,13), POT=OTHER.north(4);
     private static final String SOUP="tfc:food/vegetables_soup", BOWL="tfc:ceramic/bowl", CARROT="tfc:food/carrot";
     private static final String LOG="tfc:wood/log/oak";
+    private static final String BUCKET="tfc:wooden_bucket";
+    private static FluidStack drop;
     private static String mode, result="IDLE",info="";
     private static UUID firstCook,secondCook;
     private static int clock,overlap,eating,refilling,extinguished;
@@ -49,7 +53,7 @@ public final class ParallelKitchenK15Test {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-k15-test").requires(s->s.hasPermission(4));
-        for (String action:new String[]{"start","resume","choice","cold","cold-resume","cold-limit","cold-finish"}) cmd.then(Commands.literal(action).executes(c->{
+        for (String action:new String[]{"start","resume","choice","cold","cold-resume","cold-limit","cold-finish","water","water-resume"}) cmd.then(Commands.literal(action).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
             if (SettlementRoster.get(level).towns().isEmpty()==reload(action)) return 0;
@@ -64,7 +68,7 @@ public final class ParallelKitchenK15Test {
         })));
     }
 
-    private static boolean reload(String action) { return action.equals("resume") || action.startsWith("cold-"); }
+    private static boolean reload(String action) { return action.endsWith("resume") || action.startsWith("cold-"); }
 
     private static void trace(String line) {
         info="mode="+mode+" tick="+clock+" "+line;
@@ -387,6 +391,114 @@ public final class ParallelKitchenK15Test {
         trace("secondAutomatic=1 remaining=2 carrots=2 cabbage=1 B=waiting wallet=0 till=6 bowl=1 pot=FRESH eating="+eating);
     }
 
+    private static IFluidHandler tank(BlockPos counter) throws Exception {
+        return (IFluidHandler)inventory(counter.north(4));
+    }
+
+    private static IFluidHandler container(ItemStack bucket) {
+        return bucket.getCapability(Capabilities.FluidHandler.ITEM);
+    }
+
+    private static void waterSetup() throws Exception {
+        for (var counter:new BlockPos[]{TARGET,OTHER}) {
+            var tank=tank(counter);
+            var bucket=item(BUCKET);
+            bucket.set(DataComponents.CUSTOM_NAME,Component.literal(counter.equals(TARGET)?"K15-A":"K15-B"));
+            var charge=tank.drain(1000,EXECUTE);
+            require(charge.getAmount()==1000 && container(bucket).fill(charge,EXECUTE)==1000,"prepare wooden bucket");
+            if (counter.equals(OTHER)) require(tank.fill(new FluidStack(Fluids.WATER,400),EXECUTE)==400,"partial water");
+            chest(counter).setItem(5,bucket);
+            require(inventory(counter.north(4)).insertItem(3,item(LOG),false).isEmpty(),"load existing fuel");
+        }
+    }
+
+    private static void waterPlace() throws Exception {
+        var pot=level.getBlockEntity(POT);
+        require((boolean)pot.getClass().getMethod("light",BlockState.class).invoke(pot,pot.getBlockState()),"existing flame");
+        var before=chest(TARGET).saveCustomOnly(level.registryAccess());
+        var first=KitchenReadiness.orders(owner,CORE,firstCook,TARGET);
+        var second=KitchenReadiness.orders(owner,CORE,secondCook,OTHER);
+        require(first.canPrepare() && second.canPrepare() && before.equals(chest(TARGET).saveCustomOnly(level.registryAccess()))
+                && tank(TARGET).getFluidInTank(0).isEmpty() && tank(OTHER).getFluidInTank(0).getAmount()==400,
+                "water preview "+first+" "+second+" "+container(chest(TARGET).getItem(5)).getClass());
+        var bucket=chest(TARGET).removeItemNoUpdate(5);
+        require(!KitchenReadiness.orders(owner,CORE,firstCook,TARGET).canPrepare(),"missing water");
+        var salt=item(BUCKET);
+        var brine=BuiltInRegistries.FLUID.getOptional(ResourceLocation.parse("tfc:salt_water")).orElseThrow();
+        require(container(salt).fill(new FluidStack(brine,1000),EXECUTE)==1000,"fixture seawater");
+        chest(TARGET).setItem(5,salt);
+        require(!KitchenReadiness.orders(owner,CORE,firstCook,TARGET).canPrepare()
+                && container(salt).getFluidInTank(0).is(brine),"seawater accepted");
+        chest(TARGET).setItem(5,bucket);
+        place();
+        drop=container(chest(TARGET).getItem(5)).drain(1,EXECUTE);
+        require(drop.getAmount()==1,"missing drop");
+    }
+
+    private static void waterStart(KitchenJob.View a,KitchenJob.View b) throws Exception {
+        if (drop!=null && drop.getAmount()==1) {
+            require(a.phase().equals("PICKUP") && stock(TARGET,BUCKET)==1 && stock(TARGET,FOOD)==1
+                    && stock(TARGET,CARROT)==2 && stock(TARGET,LOG)==1,"partial stock taken");
+            if (a.reason().contains("ведре")) {
+                require(container(chest(TARGET).getItem(5)).fill(drop,EXECUTE)==1,"bucket did not refill");
+                drop=null;
+            }
+            return;
+        }
+        if (!a.phase().equals("LOAD")) return;
+        if (drop==null) {
+            // Change the pot after the cook withdrew the bucket, then undo the fixture change.
+            drop=new FluidStack(Fluids.WATER,100);
+            require(tank(TARGET).fill(drop.copy(),EXECUTE)==100,"fixture change");
+        }
+        if (!a.reason().contains("Объём воды изменился") || !b.phase().equals("COOK")) return;
+        require(tank(TARGET).getFluidInTank(0).getAmount()==100 && inventory(TARGET.north(4)).getStackInSlot(4).isEmpty()
+                && stock(TARGET,LOG)==1 && stock(OTHER,LOG)==1 && stock(TARGET,BUCKET)==0 && stock(OTHER,BUCKET)==0
+                && tank(OTHER).getFluidInTank(0).getAmount()==1000 && FluidStack.matches(tank(TARGET).drain(100,EXECUTE),drop),
+                "overfill or extra log");
+        level.getBlockEntity(TARGET.north(4)).setChanged();
+        freeze();
+        diagnostics();
+        result="WATER";
+        trace("missing=refused salt=refused short=refused changed=refused A=LOAD B=COOK bucketA=1000 bucketB=400 logs=1,1");
+    }
+
+    private static void returned(BlockPos counter,int expected,String name) {
+        require(stock(counter,BUCKET)==1 && stock(counter,LOG)==1,"lost bucket or overfed");
+        var c=chest(counter);
+        for (int i=0;i<c.getContainerSize();i++) {
+            var item=c.getItem(i);
+            if (!item.is(item(BUCKET).getItem())) continue;
+            var fluid=container(item).getFluidInTank(0);
+            require(item.getHoverName().getString().equals(name) && fluid.getAmount()==expected
+                    && (expected==0 || fluid.is(Fluids.WATER)),"incorrect remainder "+item+" "+fluid);
+        }
+    }
+
+    private static void waterResume(KitchenJob.View a,KitchenJob.View b) {
+        require(stock(TARGET,LOG)==1 && stock(OTHER,LOG)==1 && KitchenJob.remainingOrders(level)==8189,
+                "new order or extra fuel");
+        if (!a.phase().equals("DONE") || !b.phase().equals("DONE")) return;
+        returned(TARGET,0,"K15-A");
+        returned(OTHER,400,"K15-B");
+        if (refilling==0) {
+            require(stock(TARGET,SPUR)==0 && stock(OTHER,SPUR)==0 && stock(TARGET,SOUP)==1 && stock(OTHER,SOUP)==1
+                    && MunicipalLunch.wallet(owner,worker).balance()==6,"early payment or wrong tray");
+            collect(SECOND,6);
+            StandCalendar.set(level,5500);
+            refilling=clock;
+            return;
+        }
+        var ticket=MunicipalLunch.status(owner,worker,FIRST);
+        if (!ticket.phase().equals("DONE")) return;
+        require(ticket.wallet().balance()==0 && ticket.wallet().wageSpent()==6 && stock(TARGET,SPUR)==6
+                && stock(OTHER,SPUR)==6 && stock(TARGET,BOWL)==1 && stock(OTHER,BOWL)==1
+                && Supper.remainder(owner,FIRST).equals("FRESH") && Supper.remainder(owner,SECOND).equals("FRESH"),
+                "incorrect payment or remainder");
+        result="SUPPLIED";
+        trace("restored=2 waterA=1000 waterB=600 returnedA=0 returnedB=400 logs=1,1 till=6,6 bowls=1,1");
+    }
+
     private static void load() throws Exception {
         near(TARGET.west(3));
         var t=context().town();
@@ -395,7 +507,7 @@ public final class ParallelKitchenK15Test {
         var b=KitchenJob.status(owner,SECOND);
         firstCook=a.cook();
         secondCook=b.cook();
-        require(!firstCook.equals(secondCook) && a.phase().equals("COOK") && b.phase().equals("COOK")
+        require(!firstCook.equals(secondCook) && a.phase().equals(mode.equals("water-resume")?"LOAD":"COOK") && b.phase().equals("COOK")
                 && Supper.status(owner,CANCEL).phase().equals("CANCELLED") && KitchenJob.remainingOrders(level)==8189
                 && MunicipalLunch.pending(level,worker) && MunicipalLunch.wallet(owner,worker).balance()==6
                 && stock(TARGET,BOWL)==0 && stock(OTHER,BOWL)==1,"lost active run "+a+" "+b);
@@ -403,7 +515,7 @@ public final class ParallelKitchenK15Test {
         denied(()->Supper.cancel(owner,SECOND));
         diagnostics();
         calendar();
-        trace("restored=COOK,COOK worker="+worker);
+        trace("restored="+a.phase()+","+b.phase()+" worker="+worker);
     }
 
     private static void collect(UUID order,int expected) {
@@ -463,6 +575,11 @@ public final class ParallelKitchenK15Test {
             if (reload(mode)) load(); else setup();
             return;
         }
+        if (mode.equals("water") && clock<=155) {
+            if (clock==120) waterSetup();
+            if (clock==155) waterPlace();
+            return;
+        }
         if (mode.equals("choice")) {
             if (clock>=155) choice();
             return;
@@ -482,6 +599,8 @@ public final class ParallelKitchenK15Test {
                 && a.cook().equals(firstCook) && b.cook().equals(secondCook),"wrong assignment "+a+" "+b);
         if (mode.equals("start") || mode.equals("cold")) start(a,b);
         else if (mode.startsWith("cold-")) coldResume(a,b);
+        else if (mode.equals("water")) waterStart(a,b);
+        else if (mode.equals("water-resume")) waterResume(a,b);
         else resume(a,b);
     }
 

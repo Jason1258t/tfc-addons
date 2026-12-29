@@ -1,6 +1,7 @@
 package frontier;
 
 import frontier.KitchenAccess.Binding;
+import frontier.KitchenTfc.Fire;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -563,7 +564,9 @@ public final class KitchenJob extends SettlementData {
         if (a==null) throw new IllegalArgumentException(local
                 ? "Нужны повар и свой именной сундук без договора или брони. Установите его через private-place"
                 : "Проверьте повара, права и завершённую доставку на склад");
-        if (reserve==null && (PotReserve.present(a) || !KitchenTfc.ready(a.pot()))) throw new IllegalArgumentException("Нужен незажжённый пустой котелок с ведром пресной воды");
+        if (reserve==null && (PotReserve.present(a) || !KitchenTfc.ready(a.pot(),local)))
+            throw new IllegalArgumentException(local?"Освободите котелок и проверьте воду и топливо"
+                    :"Нужен незажжённый пустой котелок с ведром пресной воды");
         job.replaceable(level,a);
         if (seats!=null) {
             var readiness=KitchenReadiness.orders(owner,core,cook,store,b.count());
@@ -701,7 +704,7 @@ public final class KitchenJob extends SettlementData {
 
     boolean collect(Container store,CompoundTag data,BiPredicate<ItemStack,String> valid) {
         var run=marked(data);
-        return run!=null && run.collect(store,data,valid);
+        return run!=null && run.collect(store,data,valid,null);
     }
 
     boolean deliver(Container store,CompoundTag data) {
@@ -716,6 +719,8 @@ public final class KitchenJob extends SettlementData {
         private Phase phase;
         private @Nullable ListTag ingredients;
         private KitchenFuel fuel=new KitchenFuel();
+        private KitchenWater water=KitchenWater.FULL;
+        private Fire fire=Fire.ADD;
         private KitchenAccess.Witness witness=new KitchenAccess.Witness();
         private String reason="";
 
@@ -737,6 +742,8 @@ public final class KitchenJob extends SettlementData {
         private void writeBatch(CompoundTag data) {
             if (ingredients!=null) data.put("Ingredients",ingredients.copy());
             fuel.write(data,lookup);
+            water.write(data,lookup);
+            if (fire!=Fire.ADD) data.putString("InitialFire",fire.name());
         }
 
         void advance(CompoundTag data, Phase next) {
@@ -803,9 +810,9 @@ public final class KitchenJob extends SettlementData {
                     case PICKUP -> {
                         if (binding.fromPot()!=null) {
                             if (pots.inspect(level,binding,a).rotten()) return waitFor("Испорченный остаток должен списать владелец");
-                        } else if (!KitchenTfc.ready(a.pot())) return waitFor("Подготовьте котелок с ведром воды");
+                        } else if (!KitchenTfc.ready(a.pot(),binding.local())) return waitFor("Проверьте котелок, воду и топливо");
                         if (!collect(a.store(),data,(s,id)->KitchenTfc.is(s,id)
-                                && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(KitchenReadiness.detached(level,s)))))
+                                && (!id.startsWith("tfc:food/") || KitchenTfc.fresh(KitchenReadiness.detached(level,s))),a))
                             return false;
                     }
                     case LOAD -> {
@@ -816,12 +823,17 @@ public final class KitchenJob extends SettlementData {
                             advance(data,taken ? Phase.RETURN : Phase.LOAD);
                             return taken || waitFor("Взаимодействие с миской отменено");
                         }
-                        if (!KitchenTfc.recipe(level,a.pot(),cargo)) return waitFor("Проверьте воду, продукты и рецепт котелка");
+                        if (!water.fits(a.pot())) return waitFor("Объём воды изменился. Верните в котелок "+water.potBefore()+" мБ");
+                        if (!KitchenTfc.recipe(level,a.pot(),cargo,water,fire,binding.local()))
+                            return waitFor("Проверьте продукты, топливо и рецепт котелка");
                         var proof=binding.local()?KitchenTfc.ingredients(level,cargo):null;
                         hold();
-                        KitchenTfc.load(level,a.pot(),cargo);
+                        water.pour(a.pot());
+                        KitchenTfc.load(level,a.pot(),cargo,fire);
                         ingredients=proof;
-                        advance(data,Phase.IGNITE);
+                        boolean hot=fire==Fire.HOT;
+                        fire=Fire.ADD;
+                        advance(data,hot?Phase.COOK:Phase.IGNITE);
                     }
                     case IGNITE -> {
                         if (ingredients!=null && !KitchenTfc.lit(a.pot())) {
@@ -859,7 +871,7 @@ public final class KitchenJob extends SettlementData {
                             var state=PotReserve.inspect(level,binding,a);
                             if (state==null || !state.order().equals(binding.order())) throw new IllegalStateException("Нет остатка");
                         }
-                        if (!deliver(a.store(),data)) return waitFor("Освободите место для мисок");
+                        if (!deliver(a.store(),data)) return waitFor(water.carried()?"Освободите место для мисок и ведра":"Освободите место для мисок");
                     }
                     default -> throw new IllegalStateException("Неверное состояние кухни");
                 }
@@ -883,15 +895,27 @@ public final class KitchenJob extends SettlementData {
         }
 
         // Plan the entire basket against a detached image before mutating a single real slot.
-        boolean collect(Container store, CompoundTag data, BiPredicate<ItemStack,String> valid) {
+        boolean collect(Container store,CompoundTag data,BiPredicate<ItemStack,String> valid,@Nullable KitchenAccess access) {
             if (phase!=Phase.PICKUP || !atStore(store,data) || !matches(data,binding,phase)) return waitFor("Сверьте заказ и сундук кухни");
             int n=store.getContainerSize();
             var image=FarmInventory.copy(store,n,ignored->-1);
-            var basket=basket(image,n,binding.local(),binding.count(),binding.fromPot()!=null,valid);
+            boolean localBatch=access!=null && binding.local() && binding.fromPot()==null;
+            var level=localBatch?(ServerLevel)access.pot().getLevel():null;
+            var heat=localBatch?KitchenTfc.fire(access.pot(),level):Fire.ADD;
+            var basket=basket(image,n,binding.local(),binding.count(),binding.fromPot()!=null,valid,heat);
             if (!basket.missing().isEmpty()) return waitFor(KitchenReadiness.shortage(basket.missing()));
+            KitchenWater plan=KitchenWater.FULL;
+            if (localBatch) {
+                try { plan=KitchenWater.take(access.pot(),image,n); }
+                catch (IllegalArgumentException unavailable) { return waitFor(unavailable.getMessage()); }
+                if (!KitchenTfc.recipe(level,access.pot(),basket.items(),plan,heat,true))
+                    return waitFor("Проверьте рецепт, воду, топливо и защиту котелка от дождя");
+            }
             var changes=image.changes(store,lookup);
             hold();
             image.apply(store,changes,lookup);
+            water=plan;
+            fire=heat;
             cargo.addAll(basket.items());
             advance(data,Phase.LOAD);
             return true;
@@ -910,10 +934,18 @@ public final class KitchenJob extends SettlementData {
                 image.put(prepared,next,next+1);
                 next++;
             }
-            var changes=image.changes(store,lookup);
+            var plates=image.changes(store,lookup);
+            var changes=plates;
+            if (water.carried()) {
+                while (next<n && (!image.get(next).isEmpty() || !store.canPlaceItem(next,water.bucket()))) next++;
+                if (next==n) return false;
+                image.put(water.bucket().copy(),next,next+1);
+                changes=image.changes(store,lookup);
+            }
             hold();
             image.apply(store,changes,lookup);
-            RestaurantCounter.prepare(data,binding.order(),changes,binding.reservation());
+            RestaurantCounter.prepare(data,binding.order(),plates,binding.reservation());
+            water=KitchenWater.FULL;
             cargo.clear();
             advance(data,Phase.DONE);
             return true;
@@ -926,9 +958,12 @@ public final class KitchenJob extends SettlementData {
                 case PICKUP -> cargo.isEmpty();
                 case LOAD -> {
                     if (binding.fromPot()!=null) yield cargo.size()==1 && KitchenTfc.plainBowl(cargo.getFirst());
-                    if (cargo.size()!=4+binding.count()) yield false;
+                    if (cargo.size()!=(fire==Fire.ADD?4:3)+binding.count()) yield false;
                     if (binding.single() && !KitchenTfc.plainBowl(cargo.getLast())) yield false;
-                    for (int i=0; i<cargo.size(); i++) if (!KitchenTfc.is(cargo.get(i),KitchenTfc.INPUTS.get(i))) yield false;
+                    for (int i=0;i<cargo.size();i++) {
+                        int input=fire!=Fire.ADD && i>=3?i+1:i;
+                        if (!KitchenTfc.is(cargo.get(i),KitchenTfc.INPUTS.get(input))) yield false;
+                    }
                     yield true;
                 }
                 case IGNITE,COOK,RETURN -> binding.single() ? cargo.size()==1 && (phase==Phase.RETURN
@@ -946,10 +981,16 @@ public final class KitchenJob extends SettlementData {
 
     static Basket basket(FarmInventory image,int n,boolean local,int count,boolean refill,
                          BiPredicate<ItemStack,String> valid) {
+        return basket(image,n,local,count,refill,valid,Fire.ADD);
+    }
+
+    static Basket basket(FarmInventory image,int n,boolean local,int count,boolean refill,
+                         BiPredicate<ItemStack,String> valid,Fire fire) {
         var result=new ArrayList<ItemStack>();
         var missing=new ArrayList<String>();
         var inputs=KitchenTfc.INPUTS.subList(refill ? 4 : 0,4+count);
         for (String id:inputs) {
+            if (fire!=Fire.ADD && id.equals(KitchenTfc.INPUTS.get(3))) continue;
             ItemStack item;
             if (local && id.startsWith("tfc:food/")) item=KitchenVessel.ingredient(image,n,id,valid);
             else {
@@ -1050,6 +1091,14 @@ public final class KitchenJob extends SettlementData {
                         run.ingredients=inputs.copy();
                     }
                     for (var item:rows(t,"Cargo",44)) run.cargo.add(ItemStack.parse(lookup,item).orElseThrow());
+                    if (t.contains("Water") || t.contains("InitialFire")) {
+                        if (!b.local() || b.fromPot()!=null) throw new IllegalArgumentException("invalid local supplies");
+                        if (t.contains("Water")) run.water=KitchenWater.read(t.getCompound("Water"),lookup,phase);
+                        if (t.contains("InitialFire")) {
+                            if (phase!=Phase.LOAD && phase!=Phase.HELD) throw new IllegalArgumentException("invalid fire stage");
+                            run.fire=Fire.valueOf(t.getString("InitialFire"));
+                        }
+                    }
                     if (!run.valid()) throw new IllegalArgumentException("invalid cargo");
                     if (t.contains("FuelStep")) {
                         if (run.ingredients==null || phase!=Phase.HELD && (phase!=Phase.COOK || run.served()!=0))
