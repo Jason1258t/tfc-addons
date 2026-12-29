@@ -22,6 +22,7 @@ frontier-w18-pipe-20261229-101141-9bf5b9e4
 frontier-k18-fire-20261229-101250-03e0d22c
 frontier-w18-sow-20261229-101410-bca70722
 frontier-f46-20261229-101429-585f6830
+frontier-k18-water-20261229-101807-2ef5be4a
 """.split()
 
 
@@ -96,7 +97,8 @@ def verify(name):
                 print("   ", shot.relative_to(dest), sha(shot))
 
 
-for index, run in enumerate(RUNS):
-    if index:
-        print()
-    verify(run)
+if __name__ == "__main__":
+    for index, run in enumerate(RUNS):
+        if index:
+            print()
+        verify(run)

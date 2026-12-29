@@ -112,3 +112,9 @@ frontier-f46-20261229-101429-585f6830 914a46b746001fd184b79bcf34a229218d2b3f52 a
   devtest d1b3350f6514ad19a7a7af98ad9dc003e626abadcce506280aee75dac052c072
   20261229-101436-473f carrot from new no local result
   20261229-101443-691b cabbage from new no local result
+
+frontier-k18-water-20261229-101807-2ef5be4a 58648c592f0a8c4d83baa81cf0d1621b930eb8ac addon_stand=pending
+  main 2e1173a4fb07892f421b9af52984b889f609098da374031b0ced1ac0373d74dd
+  devtest ddd01929c5b6e5e09c3e6afa9e4a6985d6307f08a1c077e5466462dfa0d5aca9
+  20261229-101813-b277 water from new no local result
+  20261229-101818-d0ee supplied from 20261229-101813-b277 no local result
