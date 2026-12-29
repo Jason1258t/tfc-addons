@@ -173,10 +173,15 @@ public final class HomeBookChecks {
                 && !writeOff.matches(read.with(RESTORE,93),town,12) && !writeOff.matches(read.with(RECALL,93),town,12)
                 && !writeOff.matches(read.with(CANCEL,93),town,12) && !repair.matches(read.with(WRITE_OFF,92),town,12)
                 && !recall.matches(read.with(WRITE_OFF,91),town,12),"separate loss confirmation");
+        var glass=MarketCatalog.bundled().plan(VisitorRules.ROLE_TRADER_SUPPLIER,0).lots().stream()
+                .filter(lot->!lot.buyback() && lot.result().item().equals("tfc:poured_glass")).findFirst().orElseThrow();
+        check(glass.result().count()==4 && glass.price()==24 && glass.payments().equals(java.util.List.of(
+                new MarketCatalog.StackSpec("numismatics:sprocket",1),new MarketCatalog.StackSpec("numismatics:bevel",1))),
+                "opening supplier offer for glazing");
         for (String lang:new String[]{"ru_ru","en_us"}) {
             var entries=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/frontier/lang/"+lang+".json"))).getAsJsonObject();
             for (var key:java.util.List.of("role_builder","role_artisan","switch_role","artisan_help",
-                    "ask","ask_help","relocate","relocate_help","to_bed","from_bed",
+                    "glass_lot","ask","ask_help","relocate","relocate_help","to_bed","from_bed",
                     "confirm_open_artisan","confirm_hire_artisan","withdraw","withdraw_help","decree","decree_help","confirm_stop_home"))
                 check(entries.has("frontier.home."+key),lang+key);
             for (var action:HomeRequest.Action.values()) if (action!=REVIEW) {

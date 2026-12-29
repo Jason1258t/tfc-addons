@@ -3,6 +3,8 @@ package frontier.client;
 import frontier.FactoriaCoreMenu;
 import frontier.HomeRequest;
 import frontier.HomePlan;
+import frontier.MarketCatalog;
+import frontier.VisitorRules;
 import frontier.HomeRequest.Action;
 import frontier.HomeRequest.View;
 import frontier.WarehousePlan;
@@ -128,6 +130,24 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         select(site,draft.facing(),draft.wood(),0);
     }
 
+    /** A catalogue hint only. The visitor's remaining stock and the purchase belong to trade. */
+    private Component glazing(boolean panes) {
+        if (!panes) return tr("blocks_help");
+        var help=tr("panes_help");
+        var offers=MarketCatalog.bundled().plan(VisitorRules.ROLE_TRADER_SUPPLIER,0).lots();
+        for (var lot:offers) if (!lot.buyback() && lot.result().item().equals("tfc:poured_glass")) {
+            var coins=Component.empty();
+            for (var payment:lot.payments()) {
+                var id=ResourceLocation.tryParse(payment.item());
+                if (id==null || !BuiltInRegistries.ITEM.containsKey(id)) return help;
+                if (!coins.getSiblings().isEmpty()) coins.append(" + ");
+                coins.append(payment.count()+" × ").append(BuiltInRegistries.ITEM.get(id).getDescription());
+            }
+            return tr("glass_lot",lot.result().count(),lot.price(),coins).copy().append("\n").append(help);
+        }
+        return help;
+    }
+
     private boolean writingOff() {
         return Action.WRITE_OFF.name().equals(page.getString("Next"));
     }
@@ -208,7 +228,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             button(156,144,148,tr(site.panes()?"panes":"blocks"),()->{
                 site=View.project(!site.panes(),site.road());
                 select(site,draft.facing(),draft.wood(),0);
-            }).setTooltip(Tooltip.create(tr(site.panes()?"panes_help":"blocks_help")));
+            }).setTooltip(Tooltip.create(glazing(site.panes())));
             button(8,144,72,tr("turn",List.of("↑","→","↓","←").get(draft.facing())),
                     ()->select(site,(draft.facing()+1)%4,draft.wood(),0));
             button(82,144,69,tr(draft.wood()==0?"oak":"birch"),
@@ -382,7 +402,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                     var detail=label.copy();
                     if (ledger) detail.append("\n").append(tr("stock_counts",remaining,total,t.getInt("Stock"),t.getInt("Transit"),shortage));
                     if (t.getString("Item").equals("minecraft:glass_pane") || t.getString("Item").equals("minecraft:glass"))
-                        detail.append("\n").append(tr(page.getBoolean("Panes")?"panes_help":"blocks_help"));
+                        detail.append("\n").append(glazing(page.getBoolean("Panes")));
                     hover=detail;
                 }
                 top+=11;
