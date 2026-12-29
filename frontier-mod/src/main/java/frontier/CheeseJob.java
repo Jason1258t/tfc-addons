@@ -59,7 +59,7 @@ final class CheeseJob extends SettlementData {
 
     static boolean occupied(ServerLevel l,BlockPos receiver) {
         var book=get(l);
-        return book.quarantined() || book.workers.values().stream().anyMatch(b->b.phase!=Phase.DONE
+        return book.quarantined() || MilkRun.occupied(l,receiver) || book.workers.values().stream().anyMatch(b->b.phase!=Phase.DONE
                 && (receiver.equals(b.plan.receiver) || b.wheel!=null && receiver.equals(b.wheel.receiver())));
     }
 
@@ -74,7 +74,8 @@ final class CheeseJob extends SettlementData {
         return book.quarantined() || b==null || b.phase==Phase.DONE ? null : b;
     }
 
-    static Access access(Context c,Plan p) {
+    record Staff(UUID town,UUID owner,BlockPos core,UUID worker,UUID vacancy,BlockPos work) {}
+    static Entity employee(Context c,Staff p) {
         LandFoundation.validate(c);
         var l=c.level();
         var town=c.town();
@@ -96,6 +97,12 @@ final class CheeseJob extends SettlementData {
         require(npc!=null && npc.isAlive() && npc==l.getEntity(p.worker) && npc.blockPosition().closerThan(p.core,64)
                 && l.getWorldBorder().isWithinBounds(npc.blockPosition()) && l.mayInteract(c.actor(),npc.blockPosition()),
                 "Сыровар вне досягаемости");
+        return npc;
+    }
+
+    static Access access(Context c,Plan p) {
+        var npc=employee(c,new Staff(p.town,p.owner,p.core,p.worker,p.vacancy,p.work));
+        var l=c.level();
         var chest=DairyAccess.station(c,p.work);
         require(DairyAccess.receiver(c,p.receiver) && !DairyJob.occupied(l,p.receiver)
                 && DairyAccess.permissions(l,c.actor(),npc,null,p.work,p.receiver),"Бочка занята или закрыта для сыровара");
@@ -116,7 +123,7 @@ final class CheeseJob extends SettlementData {
         var person=town.resident(worker);
         require(person!=null && town.vacancy(person.vacancy())!=null,"Выберите нанятого сыровара");
         var work=BlockPos.of(town.vacancy(person.vacancy()).work());
-        require(active(l,worker)==null && !occupied(l,receiver),"Сыровар или бочка уже заняты");
+        require(!MilkRun.busy(l,worker) && active(l,worker)==null && !occupied(l,receiver),"Сыровар или бочка уже заняты");
         require(DairyAccess.receiver(c,receiver),"Выберите доступную дубовую бочку в поселении");
         var p=new Plan(town.id(),town.owner(),BlockPos.of(town.core()),worker,person.vacancy(),work,
                 receiver,CheeseBarrel.required(l,receiver));
@@ -144,7 +151,7 @@ final class CheeseJob extends SettlementData {
         return b;
     }
 
-    private static void stamp(BlockEntity barrel,String key,UUID order) {
+    static void stamp(BlockEntity barrel,String key,UUID order) {
         var tag=SownStrip.marker(barrel);
         tag.putUUID(key,order);
         barrel.setComponents(DataComponentMap.builder().addAll(barrel.components())
@@ -164,7 +171,7 @@ final class CheeseJob extends SettlementData {
     static WheelPlan quoteWheel(Context c,UUID worker,BlockPos receiver) {
         var l=c.level();
         var last=get(l).latest(worker);
-        require(last!=null && last.phase==Phase.DONE && last.wheel==null && last.withCloth
+        require(!MilkRun.busy(l,worker) && last!=null && last.phase==Phase.DONE && last.wheel==null && last.withCloth
                 && last.plan.count==2 && last.created>=0 && !last.spoiled,
                 "Нужна завершённая партия из четырёх свежих сгустков этого сыровара");
         var p=last.plan;

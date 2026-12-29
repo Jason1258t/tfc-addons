@@ -5,17 +5,21 @@ import frontier.*;
 import java.util.UUID;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -35,7 +39,9 @@ public final class CheeseWorkerT18 {
     private static final String LOG="FRONTIER CHEESEWORKER18 ",RENNET="firmalife:rennet",CLOTH="firmalife:cheesecloth";
     private static final int MENU=48;
     private static final BlockPos WORK=BASE.offset(12,0,1), BARREL=WORK.east(10);
-    private static final BlockPos SALT_BARREL=BARREL.south(4);
+    private static final BlockPos SALT_BARREL=BARREL.south(4), VAT=WORK.south(12).east(5);
+    private static MilkVat vat;
+    private static boolean milkMode,picked,drawn,poured,returned;
     private static final String SALT="tfc:salt_water",WHEEL="firmalife:gouda_wheel";
     private static boolean wheelMode,wheelReady,released;
     private static UUID curdOrder;
@@ -62,11 +68,12 @@ public final class CheeseWorkerT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-cheese-worker18-test").requires(src->src.hasPermission(4));
-        for (String mode:new String[]{"start","wheel"}) cmd.then(Commands.literal(mode).executes(c->{
+        for (String mode:new String[]{"start","wheel","milk"}) cmd.then(Commands.literal(mode).executes(c->{
             if (result!=null || ticks!=0 || !SettlementRoster.get(c.getSource().getServer().overworld()).towns().isEmpty()) return 0;
             wheelMode=mode.equals("wheel");
+            milkMode=mode.equals("milk");
             result="RUNNING";
-            c.getSource().sendSuccess(()->Component.literal(LOG+(wheelMode?"START wheel":"START")),false);
+            c.getSource().sendSuccess(()->Component.literal(LOG+(wheelMode?"START wheel":milkMode?"START milk":"START")),false);
             return 1;
         }));
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
@@ -154,9 +161,12 @@ public final class CheeseWorkerT18 {
         barrel=level.getBlockEntity(BARREL);
         tank=(IFluidHandler)read(barrel,"getInventory");
         items=(IItemHandler)tank;
-        var milk=BuiltInRegistries.FLUID.getOptional(ResourceLocation.parse("minecraft:milk")).orElseThrow();
-        for (int i=0;i<4;i++) require(tank.fill(new FluidStack(milk,1000),IFluidHandler.FluidAction.EXECUTE)==1000,"milk "+i);
-        contents("minecraft:milk",4000,0);
+        if (milkMode) prepareMilk();
+        else {
+            var milk=BuiltInRegistries.FLUID.getOptional(ResourceLocation.parse("minecraft:milk")).orElseThrow();
+            for (int i=0;i<4;i++) require(tank.fill(new FluidStack(milk,1000),IFluidHandler.FluidAction.EXECUTE)==1000,"milk "+i);
+            contents("minecraft:milk",4000,0);
+        }
         var open=staff(DAIRY_OPEN,review("FREE"));
         book.page(open,true);
         book.page(open,false);
@@ -164,6 +174,155 @@ public final class CheeseWorkerT18 {
         vacancy=c.town().vacancies().getFirst().id();
         level.players().add(owner);
         System.out.println(LOG+"vacancy="+vacancy+" work="+WORK+" barrel="+BARREL);
+    }
+
+    private static void prepareMilk() {
+        require(level.isEmptyBlock(VAT) && level.isEmptyBlock(VAT.above()) && tank.getFluidInTank(0).isEmpty(),
+                "occupied milk site");
+        var block=Frontier.MILK_VAT.get();
+        level.setBlockAndUpdate(VAT,block.defaultBlockState());
+        block.setPlacedBy(level,VAT,level.getBlockState(VAT),owner,new ItemStack(block));
+        level.setBlockAndUpdate(VAT.above(),Frontier.MILK_VAT_SECTION.get().defaultBlockState());
+        vat=(MilkVat)level.getBlockEntity(VAT);
+        require(vat.capacity()==10000 && vat.owner().equals(OWNER),"vat assembly");
+        var original=owner.position();
+        var hand=InteractionHand.MAIN_HAND;
+        require(owner.getItemInHand(hand).isEmpty(),"occupied hand");
+        owner.setPos(Vec3.atBottomCenterOf(VAT.north(2)));
+        owner.setItemInHand(hand,item("tfc:wooden_bucket"));
+        var hit=new BlockHitResult(Vec3.atCenterOf(VAT),Direction.NORTH,VAT,false);
+        for (int i=0;i<10;i++) {
+            var held=owner.getItemInHand(hand);
+            var input=new FluidStack(BuiltInRegistries.FLUID.getOptional(ResourceLocation.parse("minecraft:milk")).orElseThrow(),1000);
+            require(held.getCapability(Capabilities.FluidHandler.ITEM).fill(input,IFluidHandler.FluidAction.EXECUTE)==1000
+                    && owner.gameMode.useItemOn(owner,level,held,hand,hit).consumesAction()
+                    && owner.getItemInHand(hand).getCapability(Capabilities.FluidHandler.ITEM).getFluidInTank(0).isEmpty(),
+                    "milk fixture "+i);
+        }
+        owner.setItemInHand(hand,ItemStack.EMPTY);
+        owner.setPos(original);
+        chest(WORK).setItem(4,item("tfc:wood/barrel/oak"));
+        untouchedMilk();
+    }
+
+    private static void emptyCarrier() {
+        var stack=chest(WORK).getItem(4);
+        require(stack.getCount()==1 && stack.is(item("tfc:wood/barrel/oak").getItem())
+                && stack.getCapability(Capabilities.FluidHandler.ITEM).getFluidInTank(0).isEmpty(),"missing empty barrel "+stack);
+    }
+
+    private static void untouchedMilk() {
+        require(vat.tank().getFluidInTank(0).getAmount()==10000 && tank.getFluidInTank(0).isEmpty(),"early milk");
+        emptyCarrier();
+    }
+
+    private static CompoundTag milkList() throws Exception {
+        var page=book.page(LandBook.milkList(MENU,CORE,worker),true);
+        require(worker.equals(page.getUUID("Worker")) && !page.contains("Signature"),"milk list "+page);
+        return page;
+    }
+
+    private static boolean endpoint(CompoundTag page,String key,BlockPos pos,int milk) {
+        for (var entry:page.getList(key,Tag.TAG_COMPOUND)) {
+            var row=(CompoundTag)entry;
+            if (row.getLong("Pos")==pos.asLong()) return row.getInt("Capacity")==(pos.equals(VAT)?10000:4000)
+                    && row.contains("Milk",Tag.TAG_INT) && row.getInt("Milk")==milk && row.getBoolean("Vat")==pos.equals(VAT);
+        }
+        return false;
+    }
+
+    private static LandBook.Request milkSignature(LandBook.Request request) throws Exception {
+        var page=book.page(request,true);
+        var approval=LandBook.milkApproval(request,page);
+        require(approval!=null,"wrong milk quote "+page);
+        return approval;
+    }
+
+    private static UUID issueMilk(LandBook.Request request) throws Exception {
+        var signed=milkSignature(request);
+        var job=book.page(signed,true);
+        require(LandBook.milkResult(request,job,true) && job.getString("Phase").equals("PICKUP"),"milk assignment "+job);
+        book.page(signed,false);
+        return job.getUUID("Order");
+    }
+
+    private static void signMilk() throws Exception {
+        var page=milkList();
+        require(page.getString("Phase").equals("FREE") && !page.contains("Order")
+                && endpoint(page,"Sources",VAT,10000) && endpoint(page,"Receivers",BARREL,0),"milk endpoints "+page);
+        var request=LandBook.milkQuote(MENU,CORE,worker,VAT,BARREL,4000,false);
+        var stale=milkSignature(request);
+        var box=chest(WORK);
+        var carrier=box.removeItem(4,1);
+        book.page(stale,false);
+        box.setItem(4,carrier);
+        book.page(stale,false);
+        untouchedMilk();
+        var first=issueMilk(request);
+        var cancel=new LandBook.Request(MENU,MILK_CANCEL,CORE,VAT,BARREL,first,0,request.choice());
+        var reply=book.page(cancel,true);
+        require(first.equals(reply.getUUID("Order")) && reply.getString("Phase").equals("CANCELLED"),"cancel "+reply);
+        var released=milkList();
+        require(first.equals(released.getUUID("Order")) && released.getString("Phase").equals("CANCELLED")
+                && endpoint(released,"Sources",VAT,10000) && endpoint(released,"Receivers",BARREL,0),"released "+released);
+        untouchedMilk();
+        order=issueMilk(request);
+        require(!first.equals(order),"reused cancelled order");
+        book.page(cancel,false);
+        untouchedMilk();
+        restartWalk();
+        System.out.println(LOG+"milk signed="+order+" cancelled="+first+" vat="+VAT);
+    }
+
+    private static void watchMilk() throws Exception {
+        walk();
+        var box=chest(WORK);
+        require(ItemStack.matches(box.getItem(0),item(RENNET).copyWithCount(3))
+                && ItemStack.matches(box.getItem(1),item(CLOTH).copyWithCount(5)),"unexpected cheese supplies");
+        for (int i=2;i<box.getContainerSize();i++) if (i!=4) require(box.getItem(i).isEmpty(),"other shelf "+i);
+        if (!picked && box.getItem(4).isEmpty()) {
+            arrived(WORK);
+            picked=true;
+            restartWalk();
+        }
+        require(vat==level.getBlockEntity(VAT) && vat.capacity()==10000 && barrel==level.getBlockEntity(BARREL),
+                "endpoint changed");
+        var milk=vat.tank().getFluidInTank(0);
+        if (!drawn && milk.getAmount()==6000) {
+            require(picked && box.getItem(4).isEmpty(),"milk without pickup");
+            walked(VAT);
+            drawn=true;
+        }
+        require(milk.getAmount()==(drawn?6000:10000)
+                && BuiltInRegistries.FLUID.getKey(milk.getFluid()).toString().equals("minecraft:milk"),"reserve "+milk);
+        if (!poured && !tank.getFluidInTank(0).isEmpty()) {
+            require(drawn && box.getItem(4).isEmpty(),"pour without draw");
+            walked(BARREL);
+            poured=true;
+        }
+        if (poured) contents("minecraft:milk",4000,0);
+        if (picked && !returned && !box.getItem(4).isEmpty()) {
+            require(poured,"premature return");
+            emptyCarrier();
+            walked(WORK);
+            returned=true;
+        }
+        if (ticks%10!=0 && !returned) return;
+        var page=milkList();
+        var phase=page.getString("Phase");
+        require(order.equals(page.getUUID("Order")) && !phase.isBlank() && !phase.equals("HELD")
+                && !phase.equals("CANCELLED") && !page.getString("Status").isBlank()
+                && page.getLong("Source")==VAT.asLong() && page.getLong("Receiver")==BARREL.asLong()
+                && page.getInt("Amount")==4000 && !page.getBoolean("Cart"),"milk run "+page);
+        if (!phase.equals(last) || ticks%200==0) System.out.println(LOG+"milk "+phase+" "+npc+" "+page.getString("Status"));
+        last=phase;
+        if (!phase.equals("DONE")) return;
+        require(picked && drawn && poured && returned,"premature completion");
+        emptyCarrier();
+        available(true);
+        quote();
+        contents("minecraft:milk",4000,0);
+        result="PASS milk=4000 reserve=6000 stale=blocked cancelled=true empty=true cheese=ready";
     }
 
     private static boolean hire() throws Exception {
@@ -664,8 +823,10 @@ public final class CheeseWorkerT18 {
             if (ticks>=(wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
             if (order==null) {
                 if (ticks%10!=0 || !hire()) return;
-                sign();
-            } else if (curdOrder!=null) watchWheel();
+                if (milkMode) signMilk();
+                else sign();
+            } else if (milkMode) watchMilk();
+            else if (curdOrder!=null) watchWheel();
             else watch();
             if ("RUNNING".equals(result)) return;
         } catch (Throwable problem) {

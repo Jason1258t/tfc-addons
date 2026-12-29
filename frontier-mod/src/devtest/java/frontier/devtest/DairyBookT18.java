@@ -89,7 +89,9 @@ public final class DairyBookT18 {
         for (var entry:page.getList("Keepers",Tag.TAG_COMPOUND)) {
             var row=(CompoundTag)entry;
             if (row.getLong("Bed")!=HOMES[role].east().asLong()) continue;
-            require(row.getString("Phase").equals(phase) && row.getString("Reason").isBlank(),"wrong phase "+row);
+            require(row.getString("Phase").equals(phase) && (phase.equals("WAITING")
+                    ?row.getString("Reason").equals("Ждём соискателя у свободной кровати")
+                    :row.getString("Reason").isBlank()),"wrong phase "+row);
             if (phase.equals("INVITED") || phase.equals("HIRED")) require(!row.getString("Name").isBlank(),"no worker name");
             long signature=row.getLong("Signature");
             require((signature!=0)==(phase.equals("FREE") || phase.equals("INVITED")),"signature "+row);

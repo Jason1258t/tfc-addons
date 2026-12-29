@@ -42,12 +42,13 @@ enum FieldCrop {
                 : matches(stack, "food");
     }
     boolean repeating() {return this==TOMATO || this==PUMPKIN;}
-    static boolean support(ItemStack stack) {
-        return stack.is(net.minecraft.world.item.Items.STICK) && stack.getComponentsPatch().isEmpty()
-                && stack.getCount()<=stack.getMaxStackSize();
+    static boolean support(ItemStack stack,net.minecraft.core.HolderLookup.Provider lookup) {
+        if (!stack.is(net.minecraft.world.item.Items.STICK) || stack.getCount()>stack.getMaxStackSize()) return false;
+        return stack.getComponentsPatch().isEmpty() || stack.getComponentsPatch().entrySet().size()==1
+                && stack.save(lookup) instanceof net.minecraft.nbt.CompoundTag image && SurveyFunds.coldStick(image);
     }
-    static int supportSlot(Container chest) {
-        for (int i=2;i<chest.getContainerSize();i++) if (support(chest.getItem(i))) return i;
+    static int supportSlot(Container chest,net.minecraft.core.HolderLookup.Provider lookup) {
+        for (int i=2;i<chest.getContainerSize();i++) if (support(chest.getItem(i),lookup)) return i;
         return -1;
     }
     static boolean tomatoTop(ServerLevel level,BlockPos plant) {

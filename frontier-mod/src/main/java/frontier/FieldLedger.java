@@ -294,7 +294,7 @@ final class FieldLedger extends SettlementData {
             case SCOUT, FETCH -> job.cargo.isEmpty();
             case PLANT, RESTOCK -> job.crop != null && job.cargo.size()==(job.crop==FieldCrop.TOMATO?2:1)
                     && job.cargo.getFirst().getCount()==1 && job.crop.seed(job.cargo.getFirst())
-                    && (job.crop!=FieldCrop.TOMATO || job.cargo.getLast().getCount()==1 && FieldCrop.support(job.cargo.getLast()));
+                    && (job.crop!=FieldCrop.TOMATO || job.cargo.getLast().getCount()==1 && FieldCrop.support(job.cargo.getLast(),lookup));
             case RETURN -> job.crop != null && !job.cargo.isEmpty()
                     && (!job.crop.repeating() || job.food>0 && job.seeds==0)
                     && job.cargo.stream().allMatch(i -> job.crop.seed(i) || job.crop.food(i))

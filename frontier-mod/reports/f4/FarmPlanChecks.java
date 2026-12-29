@@ -169,9 +169,21 @@ public final class FarmPlanChecks {
         pumpkin.crop=FieldCrop.PUMPKIN;
         var box=chest();
         box.setItem(1,new ItemStack(Items.STICK,4));
-        check(FieldCrop.supportSlot(box)==-1,"seed reserve not a supply slot");
+        check(FieldCrop.supportSlot(box,lookup)==-1,"seed reserve not a supply slot");
         box.setItem(4,new ItemStack(Items.STICK,2));
-        check(FieldCrop.supportSlot(box)==4,"ordinary supports");
+        check(FieldCrop.supportSlot(box,lookup)==4,"ordinary supports");
+        var named=new ItemStack(Items.STICK);
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,net.minecraft.network.chat.Component.literal("reserved"));
+        check(!FieldCrop.support(named,lookup),"named stick");
+        var image=new CompoundTag();
+        image.putString("id","minecraft:stick");
+        var components=new CompoundTag();
+        var heat=new CompoundTag();
+        components.put("tfc:heat",heat);
+        image.put("components",components);
+        check(SurveyFunds.coldStick(image),"empty heat from TFC");
+        heat.putFloat("temperature",100f);
+        check(!SurveyFunds.coldStick(image),"hot support");
         for (var bed:tomato.plan.beds) {
             bed.phase=Phase.RETURN;
             bed.food=5;
