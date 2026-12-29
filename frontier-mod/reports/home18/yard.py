@@ -14,6 +14,7 @@ scripts = Path(os.getenv("TFC_SCRIPTS_DIR", Path.home() / "vscodeProjects/tfc-ta
 cache = Path.home() / ".cache/tfc-plans/stand-queue"
 seed = "20261228-214431-baf1"
 pause = "20261229-125540-0cc9"
+glazed = "20261229-142149-99e5"
 pattern = r"\d{8}-\d{6}-[0-9a-f]{4}"
 os.environ["JAVA_HOME"] = str(Path.home() / ".gradle/local-tools/jdk21/Contents/Home")
 
@@ -91,6 +92,10 @@ def submit(root, step, source, route=None):
             args.update(timeout=1400, commands=[command], untilTimeout=900,
                         untilLog="FRONTIER HOME18 " + route.upper() + " (" + step.upper() + " PASS|.*ASSERTFAIL)",
                         note=command + " " + root.name[-40:-28])
+        if step == "admit":
+            args.update(timeout=650, commands=["frontier-home18-test admit"],
+                        untilLog="FRONTIER HOME18 (ADMIT PASS|ASSERTFAIL)", untilTimeout=200,
+                        note="frontier-home18-admit " + root.name[-40:-28])
         if step == "access":
             args.update(timeout=1050, commands=["frontier-home18-test continue"],
                         untilLog="FRONTIER HOME18 (MOVED|ASSERTFAIL)", untilTimeout=800,
@@ -139,6 +144,8 @@ def collect(root, step, job, route=None):
     marker = "FRONTIER HOME18 YARD " + step.upper() + " PASS done=115+109 sales=17"
     if step == "shift":
         marker = "FRONTIER HOME18 SHIFT PASS done=106 paid=192 till=64 pausedAt=1 resumedAt=1 manualAt=2 autoAt=3 reason=NO_HOME"
+    if step == "admit":
+        marker = "FRONTIER HOME18 ADMIT PASS invite=denied hire=denied hired=1 paid=0 till=128"
     if step == "access":
         marker = "FRONTIER HOME18 MOVED done=106 paid=64 till=64 damage=104"
         if log.count("FRONTIER HOME18 ACCESS PASS closed=denied outbound=clear return=denied stale=denied") != 1:
@@ -195,12 +202,13 @@ def verify_step(root, route, step, job, world, prior):
     return current
 
 
-def resume_pause(root, step):
-    original = cache / pause
+def resume_build(root, step):
+    source = glazed if step == "admit" else pause
+    original = cache / source
     if json.loads((original / "result.json").read_text())["verdict"] != "passed" or not (original / "world/level.dat").is_file():
-        raise SystemExit("Missing pause world")
-    world = collect(root, step, submit(root, step, pause))
-    worlds = "restore," + str(original / "world") + "," + world if step == "restore" else "move," + world
+        raise SystemExit("Missing build world " + source)
+    world = collect(root, step, submit(root, step, source))
+    worlds = "move," + world if step == "access" else step + "," + str(original / "world") + "," + world
     subprocess.run(["./gradlew", "--offline", "--max-workers=1", "-I", "reports/home18/book.gradle",
                     "homeDiskChecks", "-PhomeWorlds=" + worlds], cwd=base, check=True)
 
@@ -276,8 +284,8 @@ def follow(root, route, previous=None):
 if __name__ == "__main__":
     if sys.argv[1:] == ["freeze"]:
         freeze()
-    elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access"):
-        resume_pause(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
+    elif len(sys.argv) == 3 and sys.argv[1] in ("restore", "access", "admit"):
+        resume_build(Path(sys.argv[2]).resolve(strict=True), sys.argv[1])
     elif len(sys.argv) == 4 and sys.argv[1] == "loss":
         loss(Path(sys.argv[2]).resolve(strict=True), Path(sys.argv[3]).resolve(strict=True))
     elif len(sys.argv) == 4 and sys.argv[1] == "continue-freight":
@@ -287,4 +295,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in ("run", "shift"):
         run(Path(sys.argv[2]).resolve(strict=True), sys.argv[1] == "shift")
     else:
-        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")
+        raise SystemExit("yard.py freeze | yard.py run|shift|restore|access|admit|relay|freight build/home18-yard-<sha> | yard.py continue-freight|loss NEW CARRY")

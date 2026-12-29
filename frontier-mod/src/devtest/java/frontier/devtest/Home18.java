@@ -32,7 +32,7 @@ public final class Home18 {
             PILLOW=BASE.offset(7,0,2), OLD=BASE.offset(7,0,4), BENCH=BASE.offset(11,0,0),
             TILL=BASE.offset(2,0,4);
     private static HomePlan plan;
-    private static boolean glass() {return "glass".equals(mode);}
+    private static boolean glass() {return "glass".equals(mode) || "admit".equals(mode);}
     private static final String HAMMER="tfc:metal/hammer/copper";
     private static final String PREFIX="FRONTIER HOME18 ";
     private static String mode,result="IDLE";
@@ -43,7 +43,7 @@ public final class Home18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-home18-test").requires(s->s.hasPermission(4));
-        for (String step:new String[]{"start","continue","reload","glass"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"start","continue","reload","glass","admit"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
             mode=step;result="RUNNING";
@@ -244,10 +244,40 @@ public final class Home18 {
         else require(box.getItem(0).getDamageValue()==done-(glass()?0:2),"tool damage "+box.getItem(0));
     }
 
+    // A copy of the accepted glazed house has an empty bed and a real, unassigned workbench.
+    private static void admit() {
+        var c=context();
+        id=Territory.get(level).at(SITE).id();
+        builder=byWork(WORK);
+        balances(106,0);
+        require(plan.equals(Territory.get(level).home(id)) && chest(TILL).isEmpty(),"wrong glass world");
+        // Separate fixture funds for two vacancies. No advance to the new hire.
+        for (int i=0;i<2;i++) chest(TILL).setItem(i,item(SPUR).copyWithCount(64));
+        SettlementService.registerHome(c,plan.head());
+        var job=SettlementService.vacancy(c,"artisan",plan.head(),BENCH);
+        HomeResidenceProbe.closedRoom(c,plan,()->SettlementService.invite(c,job.id()));
+        require(c.roster().inhabitant(c.town(),job.id())==null,"reserved on refusal");
+        resident=SettlementService.invite(c,job.id());
+        HomeResidenceProbe.closedRoom(c,plan,()->SettlementService.hire(c,resident));
+        require(c.town().resident(resident).phase()==SettlementRoster.Phase.INVITED
+                && SettlementPayroll.get(level).account(resident)==null,"paid on refusal");
+        SettlementService.hire(c,resident);
+        require(resident.equals(HomeResidence.occupant(c.town(),plan.head()))
+                && c.town().municipal(resident,job.id()) && SettlementPayroll.get(level).account(resident).paidTotal()==0,
+                "missing artisan");
+        balances(106,128);
+        result="ADMIT PASS invite=denied hire=denied hired=1 paid=0 till=128 id="+id+" npc="+resident;
+    }
+
     private static void begin() throws Exception {
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         level.players().add(owner);
         near(CORE);
+        if (mode.equals("admit")) {
+            owner.containerMenu=new FactoriaCoreMenu(81,owner.getInventory(),CORE);
+            admit();
+            return;
+        }
         if (mode.equals("start") || glass()) seed();
         else {
             owner.containerMenu=new FactoriaCoreMenu(81,owner.getInventory(),CORE);
@@ -272,6 +302,7 @@ public final class Home18 {
     private static void run() throws Exception {
         if (clock<90) return;
         if (clock==90) begin();
+        if (!result.equals("RUNNING")) return;
         if (stage==0) {
             var pos=level.getEntity(builder).position();
             if (previous!=null) distance+=pos.distanceTo(previous);
