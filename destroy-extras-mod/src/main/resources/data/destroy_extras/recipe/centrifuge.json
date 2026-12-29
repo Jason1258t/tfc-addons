@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" P ", "IMI", " C "],
+  "key": {
+    "P": { "item": "create:fluid_pipe" },
+    "I": { "tag": "c:plates/iron" },
+    "M": { "item": "electroenergetics:green_electric_motor" },
+    "C": { "item": "create:copper_casing" }
+  },
+  "result": { "id": "destroy_extras:centrifuge", "count": 1 }
+}

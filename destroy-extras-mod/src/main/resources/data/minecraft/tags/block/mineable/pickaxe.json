@@ -40,6 +40,10 @@
     "destroy_extras:reactor_controller",
     "destroy_extras:uv_reactor",
     "destroy_extras:uv_reactor_controller",
-    "destroy_extras:air_collector"
+    "destroy_extras:air_collector",
+    "destroy_extras:centrifuge",
+    "destroy_extras:column",
+    "destroy_extras:column_controller",
+    "destroy_extras:refrigerator"
   ]
 }

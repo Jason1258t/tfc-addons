@@ -1,0 +1,39 @@
+{
+  "type": "destroy_extras:separation",
+  "machine": "column",
+  "feed": {
+    "fluid": "destroy:moonshine",
+    "amount": 400,
+    "type": "neoforge:single"
+  },
+  "outputs": [
+    {
+      "amount": 200,
+      "id": "minecraft:water"
+    },
+    {
+      "amount": 200,
+      "id": "destroy:mixture",
+      "components": {
+        "destroy:mixture": {
+          "TranslationKey": "fluid.destroy.ethanol_distillate",
+          "Contents": [
+            {
+              "Molecule": "destroy:water",
+              "Concentration": 50.0
+            },
+            {
+              "Molecule": "destroy:ethanol",
+              "Concentration": 5.0
+            },
+            {
+              "Molecule": "destroy:acetic_acid",
+              "Concentration": 0.5
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "duration": 100
+}

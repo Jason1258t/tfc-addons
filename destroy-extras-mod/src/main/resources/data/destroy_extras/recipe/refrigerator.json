@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["ICI", "IBI", "PEP"],
+  "key": {
+    "I": {"tag": "c:plates/iron"},
+    "C": {"item": "destroy_extras:reactor_cooler"},
+    "B": {"item": "create:copper_casing"},
+    "P": {"item": "create:fluid_pipe"},
+    "E": {"item": "electroenergetics:green_electric_motor"}
+  },
+  "result": {"id": "destroy_extras:refrigerator", "count": 1}
+}

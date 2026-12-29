@@ -61,10 +61,11 @@ const entries=[
 ['fluid_interface_display','Анализатор','120 В · 1 А','Подавайте от 25 мБ справа. Прервите подачу на 10 тиков. Слева заберите жидкость с сохранённым составом.'],
 ['etching_bath','Травильная ванна','До четырёх заготовок','Установите заготовку и трафарет. Для L1 требуется 250 мБ раствора. Откачивайте отработку снизу.'],
 ['metallurgical_processor','Процессор M13','240 или 600 В','Для возврата одной порции L1 нужны 250 мБ отработки с запада и 3 мБ хлора с севера. Выходы на востоке и юге.'],
-['centrifuge','Центрифуга','Ресурс-пак для Destroy','Привод Create. Подайте молоко сверху, отведите сливки сбоку, а снятое молоко снизу.'],
-['column','Ректификационная колонна','Макет собственного аппарата','Нижняя секция и пять отводов. В сборке пока используется штатная колонна Destroy.'],
+['refrigerator','Холодильник','120 В · 1 А','Девять ячеек для еды TFC. Зелёная лампа показывает, что продукты охлаждаются.'],
+['centrifuge','Центрифуга','240 В · 4 А · 125 тиков','Электрический привод. Подайте молоко сверху, отведите сливки сбоку, а снятое молоко снизу.'],
+['column','Ректификационная колонна','3 × 6 × 3 · нагрев снизу','Ввод на передней панели. После каждой порции нефти полностью откачивайте газ с верхнего яруса.'],
 ['heater','Нагреватель','Левое гнездо · 650 К','Медные пояса и светлые изоляторы. Подходит только обычному чану.'],
-['cooler','Охладитель','Левое гнездо · 293 К','Ребристый радиатор с вентилятором. Обязателен для УФ-синтеза.'],
+['cooler','Охладитель','Левое гнездо · 293 или 278 К','Ребристый радиатор с вентилятором. В режиме термостата охлаждает смесь до 278 К.'],
 ['vacuum','Вакуумный насос','Правое гнездо · 200 %','Зелёный электродвигатель с высокой ловушкой. Удваивает рабочий объём закрытой газовой камеры.'],
 ['compressor','Компрессор','Правое гнездо · 50 %','Красный ресивер и два цилиндра. Уменьшает рабочий объём закрытой газовой камеры вдвое.']
 ];
@@ -105,7 +106,7 @@ function rebuild(){
             part.position.set((i?18:-18)/16,18/16,0);group.add(part);
         }
         const [t,p]=picks[selected];
-        $('#meter').textContent=(t==='heater'?650:t==='cooler'?293:298)+' К　·　'+(p==='vacuum'?200:p==='compressor'?50:100)+' % объёма';
+        $('#meter').textContent=(t==='heater'?650:t==='cooler'?(selected===0?'293 / 278':293):298)+' К　·　'+(p==='vacuum'?200:p==='compressor'?50:100)+' % объёма';
         if(selected===1&&!t)$('#meter').textContent+='　·　нужен охладитель';
     }
     const box=new T.Box3().setFromObject(group);
@@ -121,7 +122,7 @@ function choose(n){
     if(n<2){
         for(const [index,s] of [left,right].entries()){
             s.replaceChildren(new Option('Пусто',''));
-            for(const [key,name] of entries.slice(index?11:9,index?13:11)){
+            for(const [key,name] of entries.slice(index?12:10,index?14:12)){
                 if(n===1&&key==='heater')continue;
                 s.add(new Option(name,key));
             }
@@ -131,8 +132,8 @@ function choose(n){
     rebuild(); reset();
 }
 entries.forEach(([key,name],i)=>{
-    if([0,7,9].includes(i)){
-        const h=document.createElement('small');h.textContent=({0:'АППАРАТЫ',7:'РАЗДЕЛЕНИЕ',9:'МОДУЛИ'})[i];$('aside').append(h);
+    if([0,8,10].includes(i)){
+        const h=document.createElement('small');h.textContent=({0:'АППАРАТЫ',8:'РАЗДЕЛЕНИЕ',10:'МОДУЛИ'})[i];$('aside').append(h);
     }
     const b=document.createElement('button');b.textContent=name;b.onclick=()=>choose(i);
     buttons.push(b);$('aside').append(b);$('#phone').add(new Option(name,i));
@@ -142,7 +143,7 @@ $('#reset').onclick=reset;
 new ResizeObserver(resize).observe(el);
 choose(0); $('img').hidden=true;
 
-const sections=['чан','уф-реактор','электролизёр','воздух','анализатор','ванна','процессор','центрифуга','колонна'];
+const sections=['чан','уф-реактор','электролизёр','воздух','анализатор','ванна','процессор','холодильник','центрифуга','колонна'];
 $('#manual').onclick=()=>{
     $('dialog').showModal();
     document.getElementById(sections[selected]||'модули').scrollIntoView();

@@ -10,7 +10,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 WAVE = HERE.parent
 ASSETS = WAVE.parents[2] / 'destroy-extras-mod/src/main/resources/assets/destroy_extras'
-PACK = WAVE / 'centrifuge/pack/assets/destroy'
+
 
 
 def png(p):
@@ -34,15 +34,15 @@ def block(name):
 
 def catalog():
     data = {}
-    for name in ('reactor', 'uv_reactor', 'membrane_electrolyzer'):
+    for name in ('reactor', 'uv_reactor', 'membrane_electrolyzer', 'column'):
         data[name] = obj(ASSETS / f'models/block/multiblock/{name}.obj',
                          ASSETS / f'textures/block/multiblock/{name}.png')
     for name in ('heater', 'cooler', 'vacuum', 'compressor'):
         data[name] = obj(ASSETS / f'models/item/reactor_{name}.obj', ASSETS / f'textures/item/reactor_{name}.png')
-    for name in ('air_collector', 'fluid_interface_display', 'etching_bath', 'metallurgical_processor'):
+    for name in ('air_collector', 'fluid_interface_display', 'etching_bath', 'metallurgical_processor', 'refrigerator'):
         data[name] = block(name)
-    data['column'] = obj(WAVE / 'column/column.obj', WAVE / 'column/column.png')
-    data['centrifuge'] = obj(PACK / 'models/block/centrifuge/item.obj', PACK / 'textures/block/centrifuge/wave1.png')
+
+    data['centrifuge'] = obj(ASSETS / 'models/block/centrifuge/item.obj', ASSETS / 'textures/block/centrifuge/wave1.png')
     return data
 
 
@@ -58,7 +58,7 @@ def book(modules):
     text = subprocess.run(['node', '-e', 'console.log(require(process.argv[1]).marked.parse('
                            'require("fs").readFileSync(0,"utf8")))', str(modules / 'marked')], input=manual,
                           capture_output=True, check=True, text=True).stdout
-    return re.sub(r'src="(images/[^"]+)"', lambda m: 'src="' + png(WAVE / m[1]) + '"', text)
+    return re.sub(r'src="((?:images|centrifuge)/[^"]+)"', lambda m: 'src="' + png(WAVE / m[1]) + '"', text)
 
 
 def build(modules, out):

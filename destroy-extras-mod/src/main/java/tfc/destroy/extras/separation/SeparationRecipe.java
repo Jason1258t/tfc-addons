@@ -1,0 +1,109 @@
+package tfc.destroy.extras.separation;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Arrays;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeInput;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import tfc.destroy.extras.recipe.ExtrasRecipeTypes;
+
+/** Порядок выходов физический: сбоку и вниз либо ярусы снизу вверх. */
+public final class SeparationRecipe implements Recipe<RecipeInput> {
+    private final String machine;
+    private final SizedFluidIngredient feed;
+    private final List<FluidStack> results;
+    private final int duration;
+    private final List<ResourceLocation> biomes;
+
+    private SeparationRecipe(String machine, SizedFluidIngredient feed, List<FluidStack> results, int duration,
+                             List<ResourceLocation> biomes) {
+        this.machine = machine;
+        this.feed = feed;
+        this.results = results.stream().map(FluidStack::copy).toList();
+        this.duration = duration;
+        this.biomes = List.copyOf(biomes);
+    }
+
+    public String machine() { return machine; }
+    public int duration() { return duration; }
+    public int inputAmount() { return feed.amount(); }
+    public List<ResourceLocation> biomes() { return biomes; }
+    public List<FluidStack> outputs() { return results.stream().map(FluidStack::copy).toList(); }
+    public List<FluidStack> inputs() {
+        return Arrays.stream(feed.getFluids()).map(f -> f.copyWithAmount(inputAmount())).toList();
+    }
+
+    public static boolean accepts(Level level, String machine, FluidStack feed) {
+        return accepts(level, machine, feed, null);
+    }
+    public static boolean accepts(Level level, String machine, FluidStack feed, BlockPos pos) {
+        return select(level, machine, feed, pos, false) != null;
+    }
+    public static SeparationRecipe find(Level level, String machine, FluidStack feed) {
+        return find(level, machine, feed, null);
+    }
+    public static SeparationRecipe find(Level level, String machine, FluidStack feed, BlockPos pos) {
+        return select(level, machine, feed, pos, true);
+    }
+    private static SeparationRecipe select(Level level, String machine, FluidStack stack, BlockPos pos, boolean full) {
+        if (level == null || stack.isEmpty()) return null;
+        for (var holder : level.getRecipeManager().getAllRecipesFor(type())) {
+            var r = holder.value();
+            if (!machine.equals(r.machine) || !r.feed.ingredient().test(stack)
+                || (full && stack.getAmount() < r.inputAmount())) continue;
+            if (!r.biomes.isEmpty()) {
+                if (pos == null && full) continue;
+                if (pos != null && level.getBiome(pos).unwrapKey().filter(k -> r.biomes.contains(k.location())).isEmpty())
+                    continue;
+            }
+            return r;
+        }
+        return null;
+    }
+
+    public static RecipeType<SeparationRecipe> type() { return ExtrasRecipeTypes.SEPARATION_TYPE.get(); }
+    @Override public RecipeType<?> getType() { return type(); }
+    @Override public RecipeSerializer<?> getSerializer() { return ExtrasRecipeTypes.SEPARATION_SERIALIZER.get(); }
+    @Override public boolean isSpecial() { return true; }
+    @Override public boolean matches(RecipeInput input, Level level) { return false; }
+    @Override public boolean canCraftInDimensions(int w, int h) { return false; }
+    @Override public ItemStack assemble(RecipeInput input, HolderLookup.Provider reg) { return ItemStack.EMPTY; }
+    @Override public ItemStack getResultItem(HolderLookup.Provider reg) { return ItemStack.EMPTY; }
+
+    public static final class Serializer implements RecipeSerializer<SeparationRecipe> {
+        private static final MapCodec<SeparationRecipe> CODEC = RecordCodecBuilder.<SeparationRecipe>mapCodec(b -> b.group(
+            Codec.STRING.fieldOf("machine").forGetter(r -> r.machine),
+            SizedFluidIngredient.FLAT_CODEC.fieldOf("feed").forGetter(r -> r.feed),
+            FluidStack.CODEC.listOf(1, 5).fieldOf("outputs").forGetter(r -> r.results),
+            Codec.intRange(1, 72000).fieldOf("duration").forGetter(r -> r.duration),
+            ResourceLocation.CODEC.listOf().optionalFieldOf("biomes", List.of()).forGetter(r -> r.biomes)
+        ).apply(b, SeparationRecipe::new)).validate(r -> {
+            boolean valid = switch (r.machine) {
+                case "centrifuge" -> r.results.size() == 2 && r.inputAmount() <= 1000 && r.biomes.isEmpty();
+                case "column" -> r.inputAmount() <= 4000;
+                default -> false;
+            };
+            return valid && r.inputAmount() > 0 && r.results.stream().allMatch(f -> !f.isEmpty() && f.getAmount() <= 1000)
+                ? DataResult.success(r) : DataResult.error(() -> "Invalid separation machine, ports or tank capacities");
+        });
+        @Override public MapCodec<SeparationRecipe> codec() { return CODEC; }
+        @Override public StreamCodec<RegistryFriendlyByteBuf, SeparationRecipe> streamCodec() {
+            return ByteBufCodecs.fromCodecWithRegistries(CODEC.codec());
+        }
+    }
+}

@@ -7,7 +7,7 @@ SERVER_PORT="${SERVER_PORT:-25607}"
 python3 ../check-test-ports.py "$RCON_PORT" "$SERVER_PORT"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
 PROFILE="${PROFILE:-minimal}"
-case "$PROFILE" in minimal|bare|thermal|sable) ;; *) echo "Неизвестный PROFILE=$PROFILE" >&2; exit 2 ;; esac
+case "$PROFILE" in minimal|bare|thermal|sable|separation) ;; *) echo "Неизвестный PROFILE=$PROFILE" >&2; exit 2 ;; esac
 RUN_DIR="${RUN_DIR:-run}"
 export RUN_DIR
 if [ -z "${SKIP_LIBS:-}" ]; then
@@ -23,6 +23,9 @@ done
 MODS="${MODS:-${TFC_MODS_DIR:-${TFC_PACK_CACHE:-$HOME/.cache/tfc-plans/pack}/mods}}"
 if [ "$PROFILE" != bare ]; then
   cp "$MODS/Firmalife-NeoForge-1.21.1-3.0.14.jar" libs/ee-extras-*.jar "$RUN_DIR/mods/"
+fi
+if [ "$PROFILE" = separation ]; then
+  cp "$MODS/createdieselgenerators-1.21.1-1.3.8.jar" "$RUN_DIR/mods/"
 fi
 if [ "$PROFILE" = thermal ]; then
   cp "$MODS/woodencog-1.2.18-1.21.1-TFCR.jar" \

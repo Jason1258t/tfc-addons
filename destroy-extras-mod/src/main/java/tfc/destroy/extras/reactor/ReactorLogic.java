@@ -77,6 +77,11 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             : pos.equals(ReactorMultiblock.CELL) ? 0 : -1;
         if (!held.isEmpty() && (slot < 0 || !s.items.isItemValid(slot, held))) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (!client) {
+            if (!ultraviolet && pos.equals(new BlockPos(0,0,1)) && held.isEmpty() && player.isShiftKeyDown()) {
+                player.displayClientMessage(State.label(s.toggleThermostat()
+                    ? (s.thermostat ? "thermostat" : "reaction") : "drain_first"), true);
+                return ItemInteractionResult.SUCCESS;
+            }
             if (slot >= 0 && held.isEmpty() && player.isShiftKeyDown()) {
                 var old = s.items.extractItem(slot, 64, false);
                 if (!old.isEmpty() && !player.addItem(old)) player.drop(old, false);
@@ -107,7 +112,13 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
         private String status = "empty";
         private int progress, batches;
         private boolean failed;
-        private boolean mountsChanged;
+        private boolean mountsChanged, thermostat;
+        public boolean toggleThermostat() {
+            if (uv || progress != 0 || !a.isEmpty() || !b.isEmpty() || !product.isEmpty() || !gas.isEmpty()) return false;
+            thermostat = !thermostat;
+            reset();
+            return true;
+        }
         private ItemStack thermalDisplay = ItemStack.EMPTY, pressureDisplay = ItemStack.EMPTY;
 
         public ItemStack thermalDisplay() { return thermalDisplay; }
@@ -124,7 +135,7 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             @Override public int getSlotLimit(int slot) { return slot == 0 ? 64 : 1; }
             @Override protected void onContentsChanged(int slot) {
                 if (slot != 0) mountsChanged = true;
-                if (slot != 0 || getStackInSlot(0).getCount() < Math.max(1, route().consumed)) reset();
+                if (slot != 0 || (!thermostat && getStackInSlot(0).getCount() < Math.max(1, route().consumed))) reset();
                 else dirty.run();
             }
         };
@@ -157,18 +168,31 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             gasOut = ArrayFluidHandler.drainOnly(gas, dirty);
         }
         private boolean acceptLeft(FluidStack f) {
+            if (thermostat) return progress == 0 && canCondition(f);
             if (uv) return ReactorChemistry.standard(f, ProcessGas.HYDROGEN);
             if (ProcessGas.NITROGEN.matches(f)) return b.isEmpty() || ProcessGas.HYDROGEN.matches(b.getFluid());
             return ReactorChemistry.standard(f, ProcessGas.HYDROGEN_CHLORIDE) && (b.isEmpty() || b.getFluid().is(Fluids.WATER));
         }
         private boolean acceptRight(FluidStack f) {
+            if (thermostat) return false;
             if (uv) return ReactorChemistry.standard(f, ProcessGas.CHLORINE);
             if (f.is(Fluids.WATER)) return a.isEmpty() || ProcessGas.HYDROGEN_CHLORIDE.matches(a.getFluid());
             return ReactorChemistry.standard(f, ProcessGas.HYDROGEN) && (a.isEmpty() || ProcessGas.NITROGEN.matches(a.getFluid()));
         }
+        private boolean canCondition(FluidStack f) {
+            if (!f.is(petrolpark.mc.destroy.DestroyFluids.MIXTURE.get().getSource())) return false;
+            var data = f.get(petrolpark.mc.destroy.DestroyDataComponents.MIXTURE);
+            if (data == null || data.getList("Contents", 10).isEmpty()) return false;
+            float initial = data.contains("Temperature", 99) ? data.getFloat("Temperature") : 298;
+            if (!Float.isFinite(initial) || initial <= 0) return false;
+            var module = items.getStackInSlot(1);
+            return (module.is(Reactors.HEATER.get()) && initial < temperature())
+                || (module.is(Reactors.COOLER.get()) && initial > temperature());
+        }
+
         private int temperature() {
             var thermal = items.getStackInSlot(1);
-            return thermal.is(Reactors.HEATER.get()) ? 650 : thermal.is(Reactors.COOLER.get()) ? 293 : 298;
+            return thermal.is(Reactors.HEATER.get()) ? 650 : thermal.is(Reactors.COOLER.get()) ? (thermostat ? 278 : 293) : 298;
         }
         private int chamber(int volume) {
             var pump = items.getStackInSlot(2);
@@ -181,6 +205,11 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
         private String waitFor(Run run) {
             if (failed) return "invalid";
             if (!product.isEmpty() || !gas.isEmpty()) return "blocked";
+            if (thermostat) {
+                if (items.getStackInSlot(1).isEmpty()) return "module";
+                if (a.isEmpty()) return "feed_mix";
+                return canCondition(a.getFluid()) ? null : "direction";
+            }
             if (a.getFluidAmount() < run.left || b.getFluidAmount() < run.right) return "empty";
             if (!acceptLeft(a.getFluid()) || !acceptRight(b.getFluid())) return "wrong";
             if (uv && !items.getStackInSlot(1).is(Reactors.COOLER.get())) return "cooler";
@@ -201,6 +230,22 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             status = "running";
             dirty.run();
             if (++progress < TIME) return;
+            if (thermostat) {
+                // Теплообмен без химической реакции. Сохраняем состав, метки и все прочие компоненты.
+                var result = a.getFluid().copy();
+                var key = petrolpark.mc.destroy.DestroyDataComponents.MIXTURE;
+                var data = result.get(key).copy();
+                data.putFloat("Temperature", temperature());
+                result.set(key, data);
+                device.setActive(false);
+                progress = 0;
+                if (!fits(product, result)) { status = "blocked"; return; }
+                a.drain(result.getAmount(), FluidAction.EXECUTE);
+                product.fill(result, FluidAction.EXECUTE);
+                batches++;
+                status = "blocked";
+                return;
+            }
             var batch = ReactorChemistry.process(run, a.getFluid(), b.getFluid(), items.getStackInSlot(0),
                 temperature(), chamber(run.left + run.right));
             device.setActive(false);
@@ -234,7 +279,8 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
                 return Component.translatable("reactor.destroy_extras.socket", label(slot == 1 ? "thermal" : "pressure"),
                     installed.isEmpty() ? label("none") : installed.getHoverName());
             }
-            if (pos.equals(new BlockPos(0,0,1))) return fluid("left", a);
+            if (pos.equals(new BlockPos(0,0,1))) return uv ? fluid("left", a)
+                : label(thermostat ? "thermostat" : "reaction").copy().append(" · ").append(fluid("left", a));
             if (pos.equals(new BlockPos(2,0,1))) return fluid("right", b);
             if (pos.equals(new BlockPos(1,0,0))) return fluid("back", product);
             if (!uv && pos.equals(new BlockPos(1,1,1))) return fluid("top", gas);
@@ -242,7 +288,7 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
                 chamber(100));
         }
         public String summary() {
-            return "status=" + status + " run=" + route() + " progress=" + progress + " batches=" + batches
+            return "status=" + status + " run=" + (thermostat ? "THERMAL" : route()) + " progress=" + progress + " batches=" + batches
                 + " a=" + a.getFluidAmount() + " b=" + b.getFluidAmount() + " output=" + product.getFluidAmount()
                 + " gas=" + gas.getFluidAmount() + " iron=" + items.getStackInSlot(0).getCount()
                 + " temp=" + temperature() + " volumePct=" + chamber(100);
@@ -261,6 +307,7 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             return items.isItemValid(slot, stack) ? stack : ItemStack.EMPTY;
         }
         @Override public void writeSaveNBT(CompoundTag tag, HolderLookup.Provider reg) {
+            tag.putBoolean("Thermostat", thermostat);
             tag.put("A", a.writeToNBT(reg, new CompoundTag()));
             tag.put("B", b.writeToNBT(reg, new CompoundTag()));
             tag.put("Product", product.writeToNBT(reg, new CompoundTag()));
@@ -271,6 +318,7 @@ public final class ReactorLogic implements IMultiblockLogic<ReactorLogic.State>,
             tag.putBoolean("Failed", failed);
         }
         @Override public void readSaveNBT(CompoundTag tag, HolderLookup.Provider reg) {
+            thermostat = !uv && tag.getBoolean("Thermostat");
             a.readFromNBT(reg, tag.getCompound("A"));
             b.readFromNBT(reg, tag.getCompound("B"));
             product.readFromNBT(reg, tag.getCompound("Product"));

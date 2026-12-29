@@ -25,6 +25,8 @@ public final class DestroyExtrasJei implements IModPlugin {
     private CreateRecipeCategory<BasinRecipe> electrolysis;
     private CreateRecipeCategory<BasinRecipe> etching;
     private CreateRecipeCategory<MetallurgyRecipe> metallurgy;
+    private SeparationCategory centrifuge;
+    private SeparationCategory column;
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -51,8 +53,11 @@ public final class DestroyExtrasJei implements IModPlugin {
             .catalyst(DestroyExtras.METALLURGY_BLOCK::get)
             .emptyBackground(177, 57)
             .build(DestroyExtras.rl("metallurgy"), MetallurgyCategory::new);
+        var gui = registration.getJeiHelpers().getGuiHelper();
+        centrifuge = new SeparationCategory(gui, "centrifuge");
+        column = new SeparationCategory(gui, "column");
         registration.addRecipeCategories(metallurgy, electrolysis, etching,
-            new ChemicalProcessCategory(registration.getJeiHelpers().getGuiHelper()));
+            new ChemicalProcessCategory(gui), centrifuge, column);
     }
 
     @Override
@@ -65,6 +70,8 @@ public final class DestroyExtrasJei implements IModPlugin {
         if (electrolysis != null) electrolysis.registerRecipes(registration);
         if (etching != null) etching.registerRecipes(registration);
         if (metallurgy != null) metallurgy.registerRecipes(registration);
+        if (centrifuge != null) centrifuge.registerRecipes(registration);
+        if (column != null) column.registerRecipes(registration);
         registration.addRecipes(ChemicalProcessCategory.TYPE, ChemicalProcessCategory.recipes());
         registration.addIngredientInfo(AirCollector.ITEM.get(), Component.translatable("jei.destroy_extras.process.collector_info"));
         registration.addIngredientInfo(DestroyExtras.FLUID_INTERFACE_ITEM.get(),
@@ -99,5 +106,7 @@ public final class DestroyExtrasJei implements IModPlugin {
         if (electrolysis != null) electrolysis.registerCatalysts(registration);
         if (etching != null) etching.registerCatalysts(registration);
         if (metallurgy != null) metallurgy.registerCatalysts(registration);
+        if (centrifuge != null) centrifuge.registerCatalysts(registration);
+        if (column != null) column.registerCatalysts(registration);
     }
 }

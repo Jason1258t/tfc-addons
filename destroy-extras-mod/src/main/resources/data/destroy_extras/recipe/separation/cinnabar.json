@@ -1,0 +1,43 @@
+{
+  "type": "destroy_extras:separation",
+  "machine": "column",
+  "feed": {
+    "fluid": "destroy:molten_cinnabar",
+    "amount": 1000,
+    "type": "neoforge:single"
+  },
+  "outputs": [
+    {
+      "amount": 516,
+      "id": "destroy:mixture",
+      "components": {
+        "destroy:mixture": {
+          "TranslationKey": "destroy.chemical.mercury",
+          "Contents": [
+            {
+              "Molecule": "destroy:mercury",
+              "Concentration": 67.47096
+            }
+          ]
+        }
+      }
+    },
+    {
+      "amount": 614,
+      "id": "destroy:mixture",
+      "components": {
+        "destroy:mixture": {
+          "TranslationKey": "fluid.destroy.molten_sulfur",
+          "Temperature": 388,
+          "Contents": [
+            {
+              "Molecule": "destroy:octasulfur",
+              "Concentration": 7.09217093
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "duration": 100
+}

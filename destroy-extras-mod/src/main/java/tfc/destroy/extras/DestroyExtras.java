@@ -161,6 +161,9 @@ public final class DestroyExtras {
         GasFillingStation.register(modBus);
         tfc.destroy.extras.air.AirCollector.register(modBus);
         tfc.destroy.extras.reactor.Reactors.register();
+        tfc.destroy.extras.column.Column.register(modBus);
+        tfc.destroy.extras.centrifuge.Centrifuge.register(modBus);
+        tfc.destroy.extras.cold.Refrigerator.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
@@ -201,6 +204,8 @@ public final class DestroyExtras {
             event.accept(GasPipes.VALVE_ITEM.get());
             GasFillingStation.addToTab(event);
             tfc.destroy.extras.air.AirCollector.addToTab(event);
+            event.accept(tfc.destroy.extras.centrifuge.Centrifuge.ITEM.get());
+            tfc.destroy.extras.cold.Refrigerator.addToTab(event);
             event.accept(ETCHING_BATH_ITEM.get());
             event.accept(FLUID_INTERFACE_ITEM.get());
             event.accept(METALLURGY_ITEM.get());

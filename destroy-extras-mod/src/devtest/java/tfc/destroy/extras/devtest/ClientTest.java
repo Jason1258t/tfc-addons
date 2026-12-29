@@ -39,6 +39,19 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("industry-wave".equals(requested)) {
+            scene = IndustryScene.create();
+            for (String id : List.of("centrifuge", "column")) {
+                scene.client("JEI " + id, () -> {
+                    jei(id);
+                    IndustryScene.checkRecipes(scene, id);
+                });
+                scene.ticks(30).client("окно JEI " + id, () -> check("открыт список " + id, recipeScreen()))
+                    .shot("jei-" + id).client("закрыть JEI", () -> mc().setScreen(null));
+            }
+            Scene.launch(scene::start);
+            return;
+        }
         if ("vat-uv".equals(requested)) {
             scene = new Scene("vat-uv");
             NeoForge.EVENT_BUS.addListener(this::screen);
