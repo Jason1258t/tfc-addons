@@ -35,7 +35,7 @@ import tfc.destroy.extras.recipe.EtchingRecipe;
 public final class IndustryProofTest {
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("industryproof").requires(s -> s.hasPermission(2));
-        for (String stage : List.of("versions", "legacy", "guard"))
+        for (String stage : List.of("versions", "legacy", "guard", "tank"))
             root.then(Commands.literal(stage).executes(c -> run(c.getSource(), stage)));
         event.getDispatcher().register(root);
     }
@@ -62,6 +62,7 @@ public final class IndustryProofTest {
                     }
                 }
                 case "legacy" -> legacy(source.getLevel());
+                case "tank" -> source.sendSystemMessage(Component.literal("PROOF gas " + GasTankTest.guard(source.getLevel())));
                 case "guard" -> guard(source.getLevel());
                 default -> throw new IllegalArgumentException(stage);
             }

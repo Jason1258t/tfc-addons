@@ -3,6 +3,7 @@ package tfc.destroy.extras.fluids;
 import com.simibubi.create.content.fluids.VirtualFluid;
 import java.util.Locale;
 import java.util.function.Supplier;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
@@ -54,7 +55,9 @@ public enum ProcessGas {
     public boolean matches(FluidStack f) {
         if (f.isEmpty() || !(named(f) || DestroyFluids.isMixture(f))) return false;
         var tag = f.get(DestroyDataComponents.MIXTURE);
-        if (tag == null || !tag.getList("Results", Tag.TAG_COMPOUND).isEmpty()) return false;
+        // Нормализация в баке не должна поглотить невыданные результаты реакции.
+        if (tag == null || (tag.contains("Results")
+            && (!(tag.get("Results") instanceof ListTag results) || !results.isEmpty()))) return false;
         var list = tag.getList("Contents", Tag.TAG_COMPOUND);
         if (list.size() != 1) return false;
         var part = list.getCompound(0);

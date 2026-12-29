@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import tfc.destroy.extras.gas.GasPipes;
+import tfc.destroy.extras.fluids.ProcessGas;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -170,6 +171,52 @@ final class GasTankTest {
         check(handler(level, LEFT.above(), Direction.SOUTH).getFluidInTank(0).getAmount() == 250
             && handler(level, RIGHT.above(), Direction.SOUTH).getFluidInTank(0).getAmount() == 500,
             "соседние баки смешали запасы");
+    }
+
+    /** Проверяем оба формата до нормализации в одном настоящем баке на отдельной площадке. */
+    static String guard(ServerLevel level) {
+        var controller = new BlockPos(42, -55, 42);
+        check(level.isEmptyBlock(controller) && level.isEmptyBlock(controller.above()), "gas fixture occupied");
+        place(level, controller, 0, "compact_steel", Direction.SOUTH);
+        var input = handler(level, controller, Direction.SOUTH);
+        var output = handler(level, controller.above(), Direction.SOUTH);
+        var key = DestroyDataComponents.MIXTURE;
+        var legacy = gas("hydrogen", 25);
+        var named = ProcessGas.convert(legacy, ProcessGas.HYDROGEN.fluid());
+        check(input.fill(legacy, FluidAction.EXECUTE) == 25, "missing legacy phase");
+        var before = output.getFluidInTank(0).copy();
+        check(before.getAmount() == 25 && ProcessGas.HYDROGEN.matches(before), "legacy content");
+        int rejected = 0;
+        for (var valid : new FluidStack[] {legacy, named}) {
+            for (String defect : new String[] {"pending", "wrongList", "cold", "phase", "nan", "label"}) {
+                var bad = valid.copy();
+                var tag = bad.get(key).copy();
+                var part = tag.getList("Contents", 10).getCompound(0);
+                switch (defect) {
+                    case "pending" -> {
+                        var results = new ListTag();
+                        results.add(new CompoundTag());
+                        tag.put("Results", results);
+                    }
+                    case "wrongList" -> tag.putInt("Results", 1);
+                    case "cold" -> tag.putFloat("Temperature", 1);
+                    case "phase" -> part.putFloat("Gaseous", 0);
+                    case "nan" -> part.putFloat("Concentration", Float.NaN);
+                    case "label" -> part.putString("Molecule", ProcessGas.HYDROGEN_CHLORIDE.molecule().getFullID());
+                }
+                bad.set(key, tag);
+                check(!input.isFluidValid(0, bad) && input.fill(bad, FluidAction.SIMULATE) == 0
+                    && input.fill(bad, FluidAction.EXECUTE) == 0 && FluidStack.matches(before, output.getFluidInTank(0)),
+                    "tank changed " + defect);
+                rejected++;
+            }
+        }
+        check(input.fill(named, FluidAction.SIMULATE) == 25 && FluidStack.matches(before, output.getFluidInTank(0))
+            && input.fill(named, FluidAction.EXECUTE) == 25, "named input");
+        var delivered = output.drain(1000, FluidAction.EXECUTE);
+        check(FluidStack.matches(delivered, before.copyWithAmount(50)) && output.getFluidInTank(0).isEmpty(),
+            "gas amount or composition");
+        return "legacy=25 named=25 rejected=" + rejected + " recovered=" + delivered.getAmount();
     }
 
     private static void place(ServerLevel level, BlockPos controller, int size, String tank, Direction face) {

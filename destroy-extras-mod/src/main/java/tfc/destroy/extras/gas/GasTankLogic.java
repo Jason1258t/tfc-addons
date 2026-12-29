@@ -32,6 +32,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import petrolpark.mc.destroy.DestroyDataComponents;
 import petrolpark.mc.destroy.DestroyFluids;
+import tfc.destroy.extras.fluids.ProcessGas;
 
 final class GasTankLogic implements IMultiblockLogic<GasTankLogic.State>, IServerTickableComponent<GasTankLogic.State> {
     // При концентрации 1 моль/л один мБ смеси содержит один миллимоль.
@@ -127,21 +128,10 @@ final class GasTankLogic implements IMultiblockLogic<GasTankLogic.State>, IServe
     }
 
     static String gasSpecies(FluidStack stack) {
-        if (stack.isEmpty()) return "";
-        if (!DestroyFluids.isMixture(stack)) {
-            var gas = tfc.destroy.extras.fluids.ProcessGas.detect(stack);
-            return gas != null && supports(gas.molecule().getFullID()) ? gas.molecule().getFullID() : "";
-        }
-        CompoundTag mixture = stack.get(DestroyDataComponents.MIXTURE);
-        if (mixture == null) return "";
-        var contents = mixture.getList("Contents", Tag.TAG_COMPOUND);
-        if (contents.size() != 1) return "";
-        CompoundTag component = contents.getCompound(0);
-        String species = component.getString("Molecule");
-        float concentration = component.getFloat("Concentration");
-        if (!supports(species) || !Float.isFinite(concentration) || concentration <= 0) return "";
-        // Старые партии электролизёра выдавались без явного фазового признака.
-        return !component.contains("Gaseous") || component.getFloat("Gaseous") == 1.0f ? species : "";
+        // Обе формы проходят одну проверку до пересборки. В старых партиях M2
+        // без явной температуры и фазы ProcessGas использует комнатную температуру.
+        var gas = ProcessGas.detect(stack);
+        return gas != null && supports(gas.molecule().getFullID()) ? gas.molecule().getFullID() : "";
     }
 
     static float concentration(FluidStack gas) {
