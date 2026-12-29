@@ -342,10 +342,28 @@ public final class SettlementService {
         });
     }
     public static void move(Context c,UUID vacancy,BlockPos bed){
-        var head=bedHead(c.level,bed);var v=c.town.vacancy(vacancy);if(v==null||(v.bed()!=head.asLong()&&!c.town.freeHome(head.asLong())))throw new IllegalArgumentException("destination not registered/free");
+        var head=bedHead(c.level,bed);
+        if(!c.town.homes().contains(head.asLong()))throw new IllegalArgumentException("destination not registered/free");
+        moveToRoom(c,vacancy,head);
+    }
+    /** Existing municipal contract, one checkpoint for the new head and both reservations. */
+    static void moveToRoom(Context c,UUID vacancy,BlockPos head) {
+        var v=c.town.vacancy(vacancy);
+        if(v==null)throw new IllegalArgumentException("Нужна действующая вакансия");
         if(v.bed()==head.asLong())return;
-        var r=c.roster.inhabitant(c.town,vacancy);if(r!=null){if(r.phase()==SettlementRoster.Phase.PENDING||r.phase()==SettlementRoster.Phase.RETIRING||!EasyNpcBridge.changeHome(identity(c.level,c.town,r.npc()),c.level(),access(c.level,head)))throw new IllegalArgumentException("resident home change not confirmed");}
-        c.roster.move(c.town,vacancy,head.asLong());
+        var journal=SettlementJournal.get(c.level);
+        journal.book.mutable();
+        c.roster.checkHome(c.town,head.asLong());
+        if(c.town.homes().contains(head.asLong())&&!c.town.freeHome(head.asLong()))
+            throw new IllegalArgumentException("Койка уже занята");
+        var r=c.roster.inhabitant(c.town,vacancy);
+        if(r!=null && (r.phase()==SettlementRoster.Phase.PENDING||r.phase()==SettlementRoster.Phase.RETIRING
+                || !EasyNpcBridge.changeHome(identity(c.level,c.town,r.npc()),c.level(),access(c.level,head))))
+            throw new IllegalArgumentException("Работник не подтвердил переезд");
+        journal.atomic(()->{
+            c.roster.addHome(c.town,head.asLong());
+            c.roster.move(c.town,vacancy,head.asLong());
+        });
     }
     public static boolean dismiss(Context c,UUID npc) {
         var r=c.town.resident(npc);
