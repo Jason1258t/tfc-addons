@@ -19,12 +19,53 @@ public final class HomeBookChecks {
         if (!ok) throw new AssertionError(message);
     }
 
+    private static void withdraw() {
+        var roster=new SettlementRoster();
+        var core=new BlockPos(0,70,0);
+        var work=core.east(4);
+        var bed=core.south(2);
+        var town=roster.ensure(core.asLong(),new UUID(33,1));
+        roster.treasury(town,core.north().asLong());
+        roster.addHome(town,bed.asLong());
+        var q=new HomeRequest(81,HomeRequest.View.WITHDRAW,work,bed,0,0,0,REVIEW,0);
+        var hiring=new HomeRequest(81,HomeRequest.View.STAFF,work,bed,0,0,0,REVIEW,0);
+        for (String role:java.util.List.of("builder","artisan","cook")) {
+            var job=roster.addVacancy(town,role,bed.asLong(),work.asLong(),"minecraft:chest",64);
+            check((HomeStaff.unfilled(roster,town,work)!=null)==!role.equals("cook"),"vacancy scope");
+            var close=new HomeBook.Offer(town.id(),q,95,500,CLOSE_JOB,null,null,null,null,null,job);
+            check(close.matches(q.with(CLOSE_JOB,95),town.id(),1)
+                    && !close.matches(hiring.with(CLOSE_JOB,95),town.id(),1)
+                    && !close.matches(q.with(CANCEL,95),town.id(),1)
+                    && !close.matches(q.with(INVITE,95),town.id(),1)
+                    && !close.matches(q.with(CLOSE_JOB,95),town.id(),500),"close scope");
+            roster.closeVacancy(town,job.id());
+            check(town.freeHome(bed.asLong()) && roster.claimed(bed.asLong()) && !roster.claimed(work.asLong())
+                    && town.treasury()==core.north().asLong(),"close released wrong claim");
+        }
+        var job=roster.addVacancy(town,"artisan",bed.asLong(),work.asLong(),"minecraft:chest",64);
+        var npc=new UUID(33,2);
+        roster.reserve(town,job.id(),npc,64,1);
+        for (var phase:java.util.List.of(SettlementRoster.Phase.values())) {
+            if (phase!=SettlementRoster.Phase.PENDING) roster.transition(town,npc,town.resident(npc).phase(),phase);
+            check(HomeStaff.unfilled(roster,town,work)==null && !town.freeHome(bed.asLong()),"occupied "+phase);
+            try { roster.closeVacancy(town,job.id()); throw new AssertionError("closed "+phase); }
+            catch (IllegalArgumentException expected) {}
+        }
+        roster.release(town,npc);
+        check(job.equals(HomeStaff.unfilled(roster,town,work)) && !town.freeHome(bed.asLong()),"after departure");
+        roster.closeVacancy(town,job.id());
+        var replacement=roster.addVacancy(town,"artisan",bed.asLong(),work.asLong(),"minecraft:chest",64);
+        check(!job.equals(HomeStaff.unfilled(roster,town,work)) && !replacement.id().equals(job.id()),"vacancy replay");
+        System.out.println("PASS vacant job, all resident phases protected, bed retained, new identity");
+    }
+
     private static void protocol() throws Exception {
         var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
         var town=new UUID(18,99);
         var plan=new HomePlan(new BlockPos(-102,79,63),Direction.NORTH,"oak");
         check(HomeRequest.View.SITE.ordinal()==0 && HomeRequest.View.STAFF.ordinal()==1,"legacy views");
-        check(ADVANCE.ordinal()==10 && PAUSE.ordinal()==11 && RESUME.ordinal()==12 && REASSIGN.ordinal()==13 && RECALL.ordinal()==14 && RESTORE.ordinal()==15 && WRITE_OFF.ordinal()==16,
+        check(ADVANCE.ordinal()==10 && PAUSE.ordinal()==11 && RESUME.ordinal()==12 && REASSIGN.ordinal()==13 && RECALL.ordinal()==14 && RESTORE.ordinal()==15 && WRITE_OFF.ordinal()==16
+                && CLOSE_JOB.ordinal()==17 && HomeRequest.View.WITHDRAW.ordinal()==5,
                 "append-only crew controls");
         int count=0;
         try {
@@ -113,7 +154,7 @@ public final class HomeBookChecks {
         for (String lang:new String[]{"ru_ru","en_us"}) {
             var entries=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/frontier/lang/"+lang+".json"))).getAsJsonObject();
             for (var key:java.util.List.of("role_builder","role_artisan","switch_role","artisan_help",
-                    "confirm_open_artisan","confirm_hire_artisan"))
+                    "confirm_open_artisan","confirm_hire_artisan","withdraw","withdraw_help"))
                 check(entries.has("frontier.home."+key),lang+key);
             for (var action:HomeRequest.Action.values()) if (action!=REVIEW) {
                 var key=action.name().toLowerCase(java.util.Locale.ROOT);
@@ -160,6 +201,7 @@ public final class HomeBookChecks {
     }
     public static void main(String[] args) throws Exception {
         protocol();
+        withdraw();
         if (args.length==1) yard(Path.of(args[0]));
     }
 }
