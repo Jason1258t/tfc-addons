@@ -76,7 +76,8 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             // The same index addresses conflicts, builders and tenants on different pages.
             // A completed site can arrive on the very review that was cycling builders.
             boolean reset=current.getBoolean("Success") && (waiting.action()!=Action.REVIEW
-                    || choosingBuilder && current.getBoolean("Complete"));
+                    || choosingBuilder && (current.getBoolean("Complete")
+                    || current.contains("Builders") && waiting.index()!=current.getInt("BuilderIndex")));
             waiting=null;
             page=seen=current;
             if (reset) select(draft.view(),draft.facing(),draft.wood(),0);
@@ -117,16 +118,21 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                 && page.getInt("Builders")>0;
     }
 
-    private String shortId(String field) {
-        return page.hasUUID(field)?page.getUUID(field).toString().substring(0,8):"—";
+    private String workerLabel(String field,boolean detail) {
+        if (!page.hasUUID(field)) return "—";
+        var id=page.getUUID(field).toString();
+        String name=page.getString(field+"Name");
+        String code=id.substring(0,detail?8:4);
+        if (!detail && font.width(name)>47) name=font.plainSubstrByWidth(name,40)+"…";
+        return name.isBlank()?id.substring(0,8):name+" · "+code;
     }
 
     private Component builderHint() {
         var hint=Component.empty();
-        if (page.hasUUID("Current")) hint.append(tr("builder_current",page.getUUID("Current"))).append("\n");
+        if (page.hasUUID("Current")) hint.append(tr("builder_current",workerLabel("Current",true))).append("\n");
         if (page.getInt("BuilderIndex")==0 && !page.hasUUID("Current")) hint.append(tr("builder_auto_help")).append("\n");
         if (page.hasUUID("Builder") && (!page.hasUUID("Current") || page.getInt("BuilderIndex")!=0))
-            hint.append(tr("builder_selected",page.getUUID("Builder"))).append("\n");
+            hint.append(tr("builder_selected",workerLabel("Builder",true))).append("\n");
         if (page.contains("BuilderWork")) hint.append(tr("workplace",BlockPos.of(page.getLong("BuilderWork")).toShortString())).append("\n");
         if (page.contains("Work")) hint.append(tr("store",BlockPos.of(page.getLong("Work")).toShortString())).append("\n");
         return hint.append(tr("builder_help"));
@@ -233,8 +239,8 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         boolean active=page.hasUUID("Current"),paused=page.getBoolean("Paused");
         int selected=page.getInt("BuilderIndex");
         var choice=active && selected==0?tr("builder_progress",page.getInt("Done"),page.getInt("Total")):
-                tr(selected==0?"builder_auto":"builder_selected",shortId("Builder"));
-        var current=active?tr(paused?"builder_paused":"builder_current",shortId("Current")):
+                tr(selected==0?"builder_auto":"builder_selected",workerLabel("Builder",false));
+        var current=active?tr(paused?"builder_paused":"builder_current",workerLabel("Current",false)):
                 tr("bed_at",BlockPos.of(page.getLong("Head")).toShortString());
         var store=page.contains("Work")?tr("store",BlockPos.of(page.getLong("Work")).toShortString()):tr("tools");
         line(g,choice,8,128,143,GREEN,mx,my);

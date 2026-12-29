@@ -115,21 +115,38 @@ public final class HomeBook {
         return new HomePlan(q.a(),front,q.wood()==0?"oak":"birch",q.view().panes(),road);
     }
 
+    private static void identify(Context c,CompoundTag out,String field,UUID npc) {
+        out.putUUID(field,npc);
+        var entity=c.level().getEntity(npc);
+        if (entity==null || !entity.isAlive()) return;
+        var name=entity.getName().getString().replaceAll("[\\p{Cntrl}§]"," ").strip();
+        if (!name.isEmpty()) out.putString(field+"Name",name.substring(0,name.offsetByCodePoints(0,
+                Math.min(40,name.codePointCount(0,name.length())))));
+    }
+
     private static SettlementRoster.Resident builder(Context c,HomeBuild.Order order,int index,CompoundTag out) {
         var choices=HomeAssignment.choices(c.town(),order);
-        if (out==null) require(index>=0 && index<=choices.size(),CHANGED);
-        else if (index<0 || index>choices.size()) index=0;
+        if (index<0 || index>choices.size()) {
+            require(out!=null,CHANGED);
+            out.putInt("Builders",choices.size()+1);
+            out.putInt("BuilderIndex",0);
+            if (order!=null) {
+                identify(c,out,"Current",order.worker());
+                out.putBoolean("Paused",order.paused);
+            }
+            throw new IllegalArgumentException("Список строителей изменился. Выберите исполнителя заново");
+        }
         var chosen=index==0?null:choices.get(index-1);
         if (out!=null) {
             out.putInt("Builders",choices.size()+1);
             out.putInt("BuilderIndex",index);
             if (order!=null) {
-                out.putUUID("Current",order.worker());
+                identify(c,out,"Current",order.worker());
                 out.putBoolean("Paused",order.paused);
             }
             var who=chosen!=null?chosen:order==null?null:c.town().resident(order.worker());
             if (who!=null) {
-                out.putUUID("Builder",who.npc());
+                identify(c,out,"Builder",who.npc());
                 out.putLong("BuilderWork",c.town().vacancy(who.vacancy()).work());
             }
         }
@@ -185,7 +202,7 @@ public final class HomeBook {
             HomeBuild.Bid bid=null;
             try {
                 bid=HomeBuild.quote(c,id,builder(c,null,q.index(),out));
-                out.putUUID("Builder",bid.worker());
+                identify(c,out,"Builder",bid.worker());
                 out.putLong("BuilderWork",bid.chest().asLong());
                 out.putLong("Work",bid.chest().asLong());
                 out.putInt("Local",bid.local());
@@ -207,7 +224,12 @@ public final class HomeBook {
         out.putLong("Work",order.chest.asLong());
         out.putString("Status",HomeBuild.status(c,id));
         if (!order.complete()) {
-            var selected=builder(c,order,q.index(),out);
+            SettlementRoster.Resident selected;
+            try { selected=builder(c,order,q.index(),out); }
+            catch (IllegalArgumentException stale) {
+                out.putString("Status",stale.getMessage());
+                return null;
+            }
             var action=selected==null?(order.paused?RESUME:PAUSE):REASSIGN;
             if (order.waiting() || order.installing) return null;
             try {
