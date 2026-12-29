@@ -75,10 +75,13 @@ frontier-w18-sow-20261229-095517-0c232ab9 dc620d404500d185c9de885687d395274889f1
     FRONTIER W18 plant
     FRONTIER W18 ASSERTFAIL plant tick=150 java.lang.AssertionError: replayed Прогноз для моркови · 1619, 199, 1608 · Дополнительно пригодных грядок · 1 · уже пригодны и сохранятся 0 · выиграют 1 · пострадают 0 · останутся непригодны 0 · вне зоны 0 · без расхода воды
 
-frontier-f18-pump-20261229-095530-9fa3402a dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
+frontier-f18-pump-20261229-095530-9fa3402a dc620d404500d185c9de885687d395274889f1c6 addon_stand=rejected
   main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
   devtest 34cbb8421c31da9dcb8fffa5cb3f55c586e74514f14d9366d056caf2ebf6cb40
-  20261229-095541-c782 pump from new no local result
+  20261229-095541-c782 pump from new failed jars=verified 20261117-180033-6dff
+    rcon 66c194318b29eae1889b18a6fc82a0e653abef404f6d52448ae355c3c86b2171
+    FRONTIER F18P START
+    FRONTIER F18P ASSERTFAIL java.lang.AssertionError: water balance create:fluid_tank 508+0 ticks=187
 
 frontier-k18-20261229-095542-41ee9c4b dc620d404500d185c9de885687d395274889f1c6 addon_stand=pending
   main c9b197d1fdaf89c6a7b9f82611fb3d00a89a41121a333f9283424412447d0c38
@@ -147,3 +150,15 @@ frontier-t18-plant-20261229-103353-f800f795 1aca308dfc71c76813eb5fed1fd6cb28ef6b
   main 110ac4abab51c49318249ef8a82cf87c953051634d9a74b68b5f3a8130d6d4b8
   devtest e84f018e45bad8ff2b5c6fe4622788acd84c378738b6191049b70b34bf20d71a
   20261229-103405-dd9b client from new no local result
+
+frontier-multi18-20261229-104328-6daad94e 95c8d1289b7b0c3c10466464d33a02f3aa1883c1 addon_stand=pending
+  main 9fe54294b3553b702080e98f044f77aa458f2e8ee2c718c169b38aea78e9ffe1
+  devtest 5f58f5efbddd71cec4762de2f4bfc0ae6d9a569bec278f2a86c6a68532457f20
+  20261229-104337-e4ef start from new no local result
+  20261229-104345-2e26 resume from 20261229-104337-e4ef no local result
+
+frontier-barley-20261229-104346-606d8b3b 95c8d1289b7b0c3c10466464d33a02f3aa1883c1 addon_stand=pending
+  main 9fe54294b3553b702080e98f044f77aa458f2e8ee2c718c169b38aea78e9ffe1
+  devtest 5f58f5efbddd71cec4762de2f4bfc0ae6d9a569bec278f2a86c6a68532457f20
+  20261229-104356-c344 plain from new no local result
+  20261229-104406-dd94 irrigated from new no local result

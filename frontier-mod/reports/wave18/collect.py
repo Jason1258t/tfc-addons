@@ -3,11 +3,16 @@ import json
 from pathlib import Path
 import subprocess
 import time
+import sys
 
 from evidence import CACHE, RUNS
 
 base = Path(__file__).resolve().parents[2]
-for name in RUNS:
+# Collect a later batch without racing a reader that started with a smaller RUNS list.
+batch = RUNS
+if len(sys.argv)>1:
+    batch=RUNS[RUNS.index(sys.argv[1]):]
+for name in batch:
     folder = CACHE / "addon-stand" / name
     job = json.loads((folder / "candidate.json").read_text())["job"]
     if not job:

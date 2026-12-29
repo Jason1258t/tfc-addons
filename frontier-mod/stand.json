@@ -1,6 +1,7 @@
 {
   "scenes": {
     "frontier-k18": {"shots":["counter","waybill","accepted"],"timeout":1800},
+    "frontier-t18-layout": {"shots":["layout","rotated","dry","prepared","assigned","stopped"],"timeout":1800},
     "frontier-t18-plant": {"shots":["cycles","cost","signed","status"],"timeout":1800},
     "frontier-t18-care": {"shots":["choices","estimate","field","forecast","inlet"],"timeout":1800},
     "frontier-t18": {"shots":["shared","confirm","dedicated","released"],"timeout":1800},
