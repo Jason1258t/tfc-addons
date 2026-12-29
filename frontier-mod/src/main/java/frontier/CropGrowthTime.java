@@ -15,7 +15,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 /** Calendar days to biological maturity under suitable conditions. No growth ticks or random draws. */
 final class CropGrowthTime {
     // CropHelpers.growthTickStep, TFC 4.2.9. Only the base rate draws uniform [0.9,1.1].
-    static final float BASE = 1.7361111E-6F, CONSUMPTION = 3.4722223E-6F, BONUS = 0.5F;
+    static final float BASE = 1.7361111E-6F, CONSUMPTION = 3.4722223E-6F, BONUS = 0.5F, EXPIRY = 2F;
     private static final String[] ELEMENT = {"N","P","K"};
     private static final String[] TYPE = {"NITROGEN","PHOSPHOROUS","POTASSIUM"};
     private static final ResourceLocation FRUIT = ResourceLocation.parse("tfc:pumpkin");
@@ -24,6 +24,15 @@ final class CropGrowthTime {
     private CropGrowthTime() {}
 
     static int days(ServerLevel level, BlockPos soil, FieldCrop crop, float growth) {
+        return forecast(level,soil,crop,growth,false);
+    }
+
+    /** Conservative budget for healthy but stalled plants. Lethal weather is a separate, immediate test. */
+    static int idleTicks(ServerLevel level, BlockPos soil, FieldCrop crop) {
+        return forecast(level,soil,crop,0,true);
+    }
+
+    private static int forecast(ServerLevel level, BlockPos soil, FieldCrop crop, float growth, boolean idle) {
         if (level == null || soil == null || crop == null || !(growth >= 0 && growth <= 1)) return -1;
         try {
             var chunk = level.getChunkSource().getChunkNow(soil.getX() >> 4,soil.getZ() >> 4);
@@ -37,10 +46,10 @@ final class CropGrowthTime {
             var current = chunk.getBlockEntity(plant,LevelChunk.EntityCreationType.CHECK);
             if (state.is(block)) {
                 if (!tfc("common.blockentities.CropBlockEntity").isInstance(current) || current.isRemoved()
-                        || crop == FieldCrop.TOMATO && !FieldCrop.tomatoTop(level,plant)) return -1;
+                        || !idle && crop == FieldCrop.TOMATO && !FieldCrop.tomatoTop(level,plant)) return -1;
             } else if (growth != 0 || !state.isAir() || current != null
-                    || crop == FieldCrop.TOMATO && !chunk.getBlockState(plant.above()).isAir()) return -1;
-            if (crop == FieldCrop.PUMPKIN && !canBearFruit(level,plant,growth)) return -1;
+                    || !idle && crop == FieldCrop.TOMATO && !chunk.getBlockState(plant.above()).isAir()) return -1;
+            if (!idle && crop == FieldCrop.PUMPKIN && !canBearFruit(level,plant,growth)) return -1;
             if (growth == 1) return 0;
 
             var type = tfc("common.blockentities.FarmlandBlockEntity$NutrientType");
@@ -57,7 +66,13 @@ final class CropGrowthTime {
             if (!data.contains("calendarTickRate",CompoundTag.TAG_FLOAT)) return -1;
             float rate = data.getFloat("calendarTickRate");
             if (rate == 0) rate = resumedRate(setting("COMMON","defaultCalendarDayLength").intValue());
-            return estimate(growth,setting("SERVER","cropGrowthModifier").floatValue(),rate,1f,need,stock,absorbed);
+            float modifier = setting("SERVER","cropGrowthModifier").floatValue();
+            if (idle) {
+                float expiry = current == null ? 0 : (float)DairyTfc.read(current,"getExpiry");
+                float expiryModifier = setting("SERVER","cropExpiryModifier").floatValue();
+                return budget(expiry,modifier,expiryModifier,rate,need,stock,absorbed);
+            }
+            return estimate(growth,modifier,rate,1f,need,stock,absorbed);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             return -1;
         }
@@ -95,6 +110,30 @@ final class CropGrowthTime {
         if (!(growth >= 0 && growth <= 1) || !(speed >= 0.9f && speed <= 1.1f)
                 || !Float.isFinite(rate) || rate <= 0 || !Float.isFinite(modifier) || modifier <= 0) return -1;
         if (growth == 1) return 0;
+        long ticks = ticksTo(1.0 - growth,modifier,speed,need,stock,absorbed);
+        if (ticks <= 0) return -1;
+        // Calendar.getFixedCalendarTicksFromTick truncates the fractional calendar tick.
+        long elapsed = (long)(ticks * (double)rate);
+        long days = Math.max(1,Math.ceilDiv(elapsed,24000L));
+        return days <= Integer.MAX_VALUE ? (int)days : -1;
+    }
+
+    static int budget(float expiry, float modifier, float expiryModifier, float rate,
+                      float[] need, float[] stock, float[] absorbed) {
+        if (!(expiry >= 0 && expiry <= EXPIRY) || !Float.isFinite(expiryModifier) || expiryModifier <= 0
+                || !Float.isFinite(rate) || rate <= 0 || !Float.isFinite(modifier) || modifier <= 0) return -1;
+        if (expiry == EXPIRY) return 0;
+        // TFC stores normalized expiry. When growth stalls the full delta, including uptake,
+        // goes to expiry. Put every remaining nutrient into this pause and use the fastest roll.
+        double remaining = (EXPIRY - (double)expiry) * expiryModifier / modifier;
+        long ticks = ticksTo(remaining,modifier,1.1f,need,stock,absorbed);
+        if (ticks <= 0) return -1;
+        // Stop before the lethal tick, round down. Never extend the interval on int overflow.
+        return (int)Math.min(Integer.MAX_VALUE,(ticks - 1) * (double)rate);
+    }
+
+    private static long ticksTo(double target, float modifier, float speed,
+                                float[] need, float[] stock, float[] absorbed) {
         double total = 0;
         for (int i = 0; i < 3; i++) {
             if (!Float.isFinite(need[i]) || !(stock[i] >= 0 && stock[i] <= 1)
@@ -103,10 +142,10 @@ final class CropGrowthTime {
         }
         if (total == 0) return -1;
 
-        // During suitable weather the cumulative uptake is linear until the soil or plant limit is reached.
+        // Cumulative uptake is linear until the soil or plant limit is reached.
         // Negative requirements return nutrients to the soil and never accelerate this crop.
         double base = (double)BASE * speed / modifier;
-        double upper = Math.ceil((1.0 - growth) / base);
+        double upper = Math.ceil(target / base);
         if (upper >= Long.MAX_VALUE) return -1;
         long lo = 0, hi = (long)upper;
         while (lo + 1 < hi) {
@@ -116,12 +155,9 @@ final class CropGrowthTime {
                 double cap = Math.min(stock[i],Math.max(0,need[i] - absorbed[i]));
                 if (cap > 0) used += Math.min(cap,(double)CONSUMPTION * ticks * need[i]);
             }
-            if (growth + base * ticks + BONUS * used / total >= 1.0) hi = ticks;
+            if (base * ticks + BONUS * used / total >= target) hi = ticks;
             else lo = ticks;
         }
-        // Calendar.getFixedCalendarTicksFromTick truncates the fractional calendar tick.
-        long elapsed = (long)(hi * (double)rate);
-        long days = Math.max(1,Math.ceilDiv(elapsed,24000L));
-        return days <= Integer.MAX_VALUE ? (int)days : -1;
+        return hi;
     }
 }
