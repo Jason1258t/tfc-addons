@@ -41,7 +41,8 @@ public final class DairyBookT18 {
     private static NetworkBookF16 book;
     private static String result;
     private static final BlockPos COW=BASE.offset(25,0,4), BARREL=BASE.offset(14,0,11);
-    private static boolean allHired,milking,automatic;
+    private static boolean allHired,milking,automatic,mixed;
+    private static int staffCount=3;
     private static int stage,until;
     private static Entity calf,outsider;
     private static UUID pen;
@@ -55,8 +56,10 @@ public final class DairyBookT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-dairy-book18-test").requires(src->src.hasPermission(4));
-        for (String mode:new String[]{"staff","start","herd"}) cmd.then(Commands.literal(mode).executes(c->{
+        for (String mode:new String[]{"staff","start","herd","mixed"}) cmd.then(Commands.literal(mode).executes(c->{
             if (result!=null || ticks!=0) return 0;
+            mixed=mode.equals("mixed");
+            if (mixed) staffCount=1;
             automatic=mode.equals("herd");
             milking=automatic || mode.equals("start");
             result="RUNNING";
@@ -105,16 +108,16 @@ public final class DairyBookT18 {
         level.setBlock(CITY,Blocks.CHEST.defaultBlockState(),3);
         for (int i=0;i<3;i++) chest(CITY).setItem(i,item(SPUR).copyWithCount(64));
         SettlementService.bindTreasury(c,CITY);
-        for (var home:HOMES) bed(home);
+        for (int i=0;i<staffCount;i++) bed(HOMES[i]);
         level.setBlock(WORK,Blocks.CHEST.defaultBlockState(),3);
-        level.setBlock(STATIONS[1],Blocks.CHEST.defaultBlockState(),3);
-        level.setBlock(STATIONS[2].above(4),Blocks.STONE.defaultBlockState(),3);
-        level.setBlock(STATIONS[2],BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:pot")).orElseThrow().defaultBlockState(),3);
+        if (!mixed) level.setBlock(STATIONS[1],Blocks.CHEST.defaultBlockState(),3);
+        if (!mixed) level.setBlock(STATIONS[2].above(4),Blocks.STONE.defaultBlockState(),3);
+        if (!mixed) level.setBlock(STATIONS[2],BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:pot")).orElseThrow().defaultBlockState(),3);
         var wrong=review(0,"FREE");
         book.page(new LandBook.Request(MENU,DAIRY_OPEN,WORK,WORK,WORK,LandBook.NONE,wrong,1),false);
         book.page(staff(DAIRY_OPEN,0,wrong),false);
         require(c.town().vacancies().isEmpty(),"role swap opened a vacancy");
-        for (int role=0;role<3;role++) {
+        for (int role=0;role<staffCount;role++) {
             require(inspect(role).getString("StaffRole").equals(role==2?"cook":"chest"),"role not offered "+role);
             var open=staff(DAIRY_OPEN,role,review(role,"FREE"));
             row(book.page(open,true),role,"WAITING");
@@ -124,13 +127,13 @@ public final class DairyBookT18 {
                     && v.role().equals(ROLES[role]),"wrong role or bed "+v);
             vacancies[role]=v.id();
         }
-        require(c.town().vacancies().size()==3 && c.town().residents().isEmpty(),"invalid openings");
+        require(c.town().vacancies().size()==staffCount && c.town().residents().isEmpty(),"invalid openings");
         level.players().add(owner);
-        System.out.println(LOG+"vacancies=3 roleSwap=blocked replay=blocked");
+        System.out.println(LOG+"vacancies="+staffCount+" roleSwap=blocked replay=blocked");
     }
     private static boolean hire() throws Exception {
         var c=context();
-        for (int role=0;role<3;role++) {
+        for (int role=0;role<staffCount;role++) {
             if (hired[role]!=null) continue;
             var invited=c.roster().inhabitant(c.town(),vacancies[role]);
             if (invited==null) continue;
@@ -150,8 +153,8 @@ public final class DairyBookT18 {
                     "no employment "+role);
             System.out.println(LOG+"hired="+ROLES[role]+" at="+STATIONS[role]+" ticks="+ticks);
         }
-        if (java.util.Arrays.asList(hired).contains(null)) return false;
-        require(c.town().residents().size()==3 && SettlementService.balance(c)==192,"unexpected debit or extra resident");
+        for (int role=0;role<staffCount;role++) if (hired[role]==null) return false;
+        require(c.town().residents().size()==staffCount && SettlementService.balance(c)==192,"unexpected debit or extra resident");
         return true;
     }
 
@@ -408,6 +411,237 @@ public final class DairyBookT18 {
         }
     }
 
+    /** One real worker. Only the initial age, availability and position of the animals are fixtures. */
+    private static final class Mixed {
+        static final String[] ANIMALS={"tfc:cow","tfc:goat","tfc:yak"};
+        static final String[] PRODUCTS={"minecraft:milk","firmalife:goat_milk","firmalife:yak_milk"};
+        static final int[] COOLDOWN={24000,72000,23500};
+        static final BlockPos[] STALLS={COW,COW.offset(2,0,-2),COW.offset(-2,0,2)};
+        static final BlockPos[] TANKS={BASE.offset(14,0,7),BASE.offset(17,0,7),BASE.offset(20,0,7)};
+        static final Entity[] animals=new Entity[3];
+        static final UUID[] pens=new UUID[3],orders=new UUID[3];
+        static final boolean[] used=new boolean[3],poured=new boolean[3];
+        static Object clock;
+        static int visits;
+        static boolean goatAssigned,stopped;
+
+        static long now() throws Exception {return (long)read(clock,"getTicks");}
+
+        static Entity spawn(int i) throws Exception {
+            var animal=BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(ANIMALS[i])).orElseThrow().create(level);
+            animal.setPos(Vec3.atBottomCenterOf(STALLS[i]));
+            ((Mob)animal).setNoAi(true);
+            ((Mob)animal).setPersistenceRequired();
+            require(level.addFreshEntity(animal),"spawn "+ANIMALS[i]);
+            var type=animal.getClass();
+            var gender=read(animal,"getGender").getClass();
+            type.getMethod("setGender",gender).invoke(animal,gender.getField("FEMALE").get(null));
+            type.getMethod("setOldTick",long.class).invoke(animal,-1L);
+            type.getMethod("setBirthTick",long.class).invoke(animal,now()-10000000);
+            type.getMethod("setProducedTick",long.class).invoke(animal,now()-COOLDOWN[i]);
+            type.getMethod("setFamiliarity",float.class).invoke(animal,0.3f);
+            require((boolean)read(animal,"isReadyForAnimalProduct") && (int)read(animal,"getUses")==0,
+                    "not ready "+ANIMALS[i]);
+            return animal;
+        }
+
+        static LandBook.Request request(LandBook.Action action,int species,long signature) {
+            return new LandBook.Request(MENU,action,TANKS[species],A,B,hired[0],signature,species);
+        }
+
+        static void bound(CompoundTag row,int i) {
+            require(row.contains("Species",Tag.TAG_INT) && row.getInt("Species")==i
+                    && row.getUUID("Worker").equals(hired[0]) && row.getLong("Work")==WORK.asLong()
+                    && row.getLong("Receiver")==TANKS[i].asLong() && row.getLong("First")==A.asLong()
+                    && row.getLong("Last")==B.asLong() && row.getInt("Cows")==1,"mixed binding "+row);
+        }
+
+        static void sign(int i) throws Exception {
+            var estimate=book.page(request(PEN_QUOTE,i,0),true);
+            bound(estimate,i);
+            require(estimate.getInt("Ready")==1 && !estimate.hasUUID("Pen") && estimate.getLong("Signature")!=0,
+                    "fresh quote "+estimate);
+            var approve=request(PEN_ASSIGN,i,estimate.getLong("Signature"));
+            var receipt=book.page(approve,true);
+            bound(receipt,i);
+            pens[i]=receipt.getUUID("Pen");
+            book.page(approve,false);
+        }
+
+        static CompoundTag pen(int species,int count) throws Exception {
+            var rows=list().getList("Pens",Tag.TAG_COMPOUND);
+            require(rows.size()==count,"pen count "+rows);
+            for (var entry:rows) {
+                var row=(CompoundTag)entry;
+                if (!row.getUUID("Pen").equals(pens[species])) continue;
+                bound(row,species);
+                require(row.getInt("Ready")== (used[species]?0:1),"readiness "+row);
+                return row;
+            }
+            throw new AssertionError("missing pen "+species+" "+rows);
+        }
+
+        static void stop(int i,int count) throws Exception {
+            var row=pen(i,count);
+            var stop=request(PEN_STOP,i,row.getLong("StopSignature"));
+            var receipt=book.page(stop,true);
+            bound(receipt,i);
+            require(receipt.getUUID("Pen").equals(pens[i]),"stopped other species");
+            book.page(stop,false);
+        }
+
+        static void prepare() throws Exception {
+            clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+            clock.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(clock,true);
+            var barrel=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("tfc:wood/barrel/oak")).orElseThrow();
+            for (int i=0;i<3;i++) {
+                var pos=TANKS[i];
+                for (var p:new BlockPos[]{pos,pos.north(),STALLS[i],STALLS[i].north()})
+                    require(level.isEmptyBlock(p) && level.isEmptyBlock(p.above()) && level.getBlockState(p.below()).is(Blocks.STONE),
+                            "blocked position "+p);
+                require(level.setBlock(pos,barrel.defaultBlockState(),3),"barrel "+pos);
+                animals[i]=spawn(i);
+            }
+            original=item("tfc:wooden_bucket");
+            original.set(DataComponents.CUSTOM_NAME,Component.literal("T18-mixed"));
+            chest(WORK).setItem(0,original.copy());
+            // A valid unsigned quote for a goat cannot be switched to another species.
+            var quote=book.page(request(PEN_QUOTE,1,0),true);
+            long nonce=quote.getLong("Signature");
+            require(nonce!=0,"goat quote");
+            book.page(new LandBook.Request(MENU,PEN_ASSIGN,TANKS[1],A,B,hired[0],nonce,2),false);
+            book.page(request(PEN_ASSIGN,1,nonce),false);
+            sign(0);
+            book.page(new LandBook.Request(MENU,PEN_QUOTE,TANKS[0],A,B,hired[0],0,1),false);
+            book.page(new LandBook.Request(MENU,PEN_QUOTE,TANKS[1],A,B.west(),hired[0],0,1),false);
+            sign(2);
+            pen(0,2);
+            pen(2,2);
+            require(list().getList("Animals",Tag.TAG_COMPOUND).size()==2,"unassigned goat in work list");
+            require(DairyJob.get(level).phase()==DairyJob.Phase.FREE,"automatic job before work shift");
+            npc=level.getEntity(hired[0]);
+            last=npc.position();
+            System.out.println(LOG+"mixed assigned=cow+yak goat=ready shared=blocked area=blocked signature=blocked");
+        }
+
+        static void content(IFluidHandler tank,int i,boolean full) {
+            var liquid=tank.getFluidInTank(0);
+            require(full ? liquid.getAmount()==1000 && liquid.getComponentsPatch().isEmpty()
+                    && PRODUCTS[i].equals(BuiltInRegistries.FLUID.getKey(liquid.getFluid()).toString()) : liquid.isEmpty(),
+                    "wrong liquid for "+ANIMALS[i]+" got "+liquid);
+        }
+
+        static void balance() throws Exception {
+            for (int i=0;i<3;i++) {
+                content((IFluidHandler)read(level.getBlockEntity(TANKS[i]),"getInventory"),i,poured[i]);
+                var animal=animals[i];
+                require(level.getEntity(animal.getUUID())==animal && (int)read(animal,"getUses")== (used[i]?1:0),
+                        "uses or animal changed "+ANIMALS[i]);
+                boolean ready=(boolean)read(animal,"isReadyForAnimalProduct");
+                long left=(long)read(animal,"getProductsCooldown");
+                long produced=(long)read(animal,"getProducedTick");
+                require(used[i] ? !ready && left>0 && produced<=now() && now()-produced+left==COOLDOWN[i]
+                        : ready && left==0,"cooldown "+ANIMALS[i]+" produced="+produced+" now="+now()+" left="+left);
+            }
+        }
+
+        static void transition(DairyJob job) throws Exception {
+            var phase=job.phase();
+            var status=list();
+            int i=visits==0?0:visits==1?2:1;
+            require(visits<3 && (i!=1 || goatAssigned) && hired[0].equals(job.worker())
+                    && animals[i].getUUID().equals(job.animal()) && status.getLong("Receiver")==TANKS[i].asLong(),
+                    "mixed target "+status);
+            var id=status.getUUID("Order");
+            if (orders[i]==null) {
+                for (var other:orders) require(!id.equals(other),"reused trip");
+                orders[i]=id;
+            }
+            require(id.equals(orders[i]),"order changed "+status);
+            var slot=chest(WORK).getItem(0);
+            var cargo=job.cargo();
+            switch (phase) {
+                case PICKUP -> require((previous==DairyJob.Phase.DONE || previous==DairyJob.Phase.FREE)
+                        && cargo.isEmpty() && ItemStack.matches(slot,original),"mixed pickup");
+                case MILK -> {
+                    // Dispatch and arrival at an adjacent work chest can share one routine tick.
+                    require((previous==DairyJob.Phase.PICKUP || previous==DairyJob.Phase.FREE || previous==DairyJob.Phase.DONE)
+                            && slot.isEmpty() && last.distanceToSqr(Vec3.atCenterOf(WORK))<=9,"mixed bucket");
+                    bucket(cargo,false);
+                }
+                case POUR -> {
+                    require(previous==DairyJob.Phase.MILK && slot.isEmpty() && !used[i] && cargo.getCount()==1
+                            && cargo.is(original.getItem()) && cargo.getHoverName().equals(original.getHoverName())
+                            && last.distanceToSqr(animals[i].getBoundingBox().getCenter())<=9,"mixed visit");
+                    content(cargo.getCapability(Capabilities.FluidHandler.ITEM),i,true);
+                    used[i]=true;
+                    if (i==1) {
+                        stop(1,3);
+                        pen(0,2);
+                        pen(2,2);
+                        stopped=true;
+                    }
+                }
+                case RETURN -> {
+                    require(previous==DairyJob.Phase.POUR && slot.isEmpty() && !poured[i]
+                            && last.distanceToSqr(Vec3.atCenterOf(TANKS[i]))<=9,"mixed pour");
+                    bucket(cargo,false);
+                    poured[i]=true;
+                }
+                case DONE -> {
+                    require(previous==DairyJob.Phase.RETURN && cargo.isEmpty()
+                            && last.distanceToSqr(Vec3.atCenterOf(WORK))<=9,"mixed return");
+                    bucket(slot,false);
+                    for (int j=0;j<3;j++) {
+                        var row=selection(status,"Barrels",TANKS[j].asLong());
+                        require(row.contains("Species",Tag.TAG_INT) && row.getInt("Species")== (poured[j]?j:-1)
+                                && row.getInt("Milk")== (poured[j]?1000:0),"barrel card "+row);
+                    }
+                    visits++;
+                    if (visits==2) until=ticks+160;
+                    if (visits==3) {
+                        require(stopped,"goat stop lost");
+                        stop(0,2);
+                        stop(2,1);
+                        require(list().getList("Pens",Tag.TAG_COMPOUND).isEmpty(),"stop failed");
+                        until=ticks+160;
+                    }
+                }
+                default -> throw new AssertionError("mixed phase "+status);
+            }
+            System.out.println(LOG+"mixed animal="+ANIMALS[i]+" phase="+phase+" ticks="+ticks+" order="+id
+                    +" cooldown="+read(animals[i],"getProductsCooldown")+" npc="+last);
+        }
+
+        static void tick() throws Exception {
+            var job=DairyJob.get(level);
+            require(npc==level.getEntity(hired[0]),"worker changed");
+            distance+=npc.position().distanceTo(last);
+            last=npc.position();
+            if (previous!=job.phase()) {
+                if (job.phase()!=DairyJob.Phase.FREE) transition(job);
+                else require(previous==null,"lost order");
+                previous=job.phase();
+                balance();
+            }
+            if (job.phase()!=DairyJob.Phase.DONE || ticks<until) return;
+            if (visits==2 && !goatAssigned) {
+                balance();
+                require(used[0] && used[2] && !used[1] && !poured[1],"missing goat receiver bypassed");
+                sign(1);
+                for (int i=0;i<3;i++) pen(i,3);
+                goatAssigned=true;
+                System.out.println(LOG+"mixed skipped=goat delayed=160 ticks="+ticks);
+            } else if (visits==3) {
+                balance();
+                require(distance>50 && job.cargo().isEmpty() && list().getList("Pens",Tag.TAG_COMPOUND).isEmpty(),"after stop");
+                bucket(chest(WORK).getItem(0),false);
+                result="PASS mixed=cow+goat+yak skipped=goat later=goat milk=1000+1000+1000 uses=1+1+1"
+                        +" cooldown=24000+72000+23500 shared=blocked area=blocked stop=all walk="+distance;
+            }
+        }
+    }
+
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (!"RUNNING".equals(result)) return;
         level=event.getServer().overworld();
@@ -418,14 +652,16 @@ public final class DairyBookT18 {
             }
             if (ticks<90) return;
             if (ticks==90) setup();
-            require(ticks<(automatic?5200:milking?3200:2000),"timeout "+previous);
+            require(ticks<(mixed?6400:automatic?5200:milking?3200:2000),"timeout "+previous);
             if (!allHired) {
                 if (ticks%10!=0 || !hire()) return;
                 allHired=true;
-                if (milking) assign();
+                if (mixed) Mixed.prepare();
+                else if (milking) assign();
                 else result="PASS staff=3 signature=blocked replay=blocked cash=192";
             }
-            if (automatic) herd();
+            if (mixed) Mixed.tick();
+            else if (automatic) herd();
             else if (milking) observe();
         } catch (Throwable problem) {
             problem.printStackTrace();
