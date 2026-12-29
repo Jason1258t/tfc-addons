@@ -5,6 +5,7 @@ import frontier.FarmAccess.Terms;
 import frontier.FarmMarket.Action;
 import frontier.FarmMarket.Request;
 import java.util.UUID;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -126,13 +127,13 @@ public final class FreeFarmCounter {
             case STOCK -> player==null && product(((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0)) ? s : null;
             case BUY -> {
                 if (player==null || q.unitSpur()!=TERMS.unitSpur()) yield null;
-                var v=FarmMarket.view(level,q.farmer());
+                var v=FarmMarket.views(level,q.farmer()).stream().filter(row->q.link().equals(row.lot())).findFirst().orElse(null);
                 // Withhold consent for a new sale while still allowing an exact receipt replay.
                 yield v!=null && product(v.stock()) ? s
                     : new Site(s.town(),s.farmer(),s.work(),s.treasury(),s.period(),s.rateBps(),null);
             }
             case RECALL -> {
-                var v=FarmMarket.view(level,q.farmer());
+                var v=FarmMarket.views(level,q.farmer()).stream().filter(row->q.link().equals(row.lot())).findFirst().orElse(null);
                 yield player==null && v!=null && q.link().equals(v.lot()) && v.reserved()==0
                     && quality(v.stock())==Quality.SPOILED ? s : null;
             }
@@ -150,14 +151,19 @@ public final class FreeFarmCounter {
     }
 
     public static Offer offer(ServerPlayer player, UUID npc) {
+        return offers(player,npc).getFirst();
+    }
+
+    public static List<Offer> offers(ServerPlayer player, UUID npc) {
         var level=player.serverLevel();
         var s=site(level,player,npc);
         if (s==null) throw new IllegalArgumentException("Проверьте рынок, ставку и доступ к фермеру у сундука.");
-        var v=FarmMarket.view(level,npc);
-        if (v==null || v.lot()==null || !product(v.stock()) || v.period()!=s.period()
-                || v.rateBps()!=s.rateBps() || v.available(TERMS)==0)
-            throw new IllegalArgumentException("У фермера сейчас нет предложения.");
-        return new Offer(v.lot(),v.stock().copyWithCount(1),v.available(TERMS),TERMS.unitSpur());
+        var rows=FarmMarket.views(level,npc).stream()
+                .filter(v->v.period()==s.period() && v.rateBps()==s.rateBps() && v.taxDue()==0
+                        && v.available(TERMS)>0 && product(v.stock()))
+                .map(v->new Offer(v.lot(),v.stock().copyWithCount(1),v.available(TERMS),TERMS.unitSpur())).toList();
+        if (rows.isEmpty()) throw new IllegalArgumentException("У фермера сейчас нет предложения.");
+        return rows;
     }
 
     public static FarmMarket.Result buy(ServerPlayer player,UUID farmer,UUID lot,int count,UUID id) {
@@ -178,22 +184,28 @@ public final class FreeFarmCounter {
         var npc=farmers.get((int)((turn/towns.size())%farmers.size())).npc();
         var s=site(level,null,npc);
         if (s==null) return;
-        FarmMarket.View view;
+        List<FarmMarket.View> rows;
         try {
-            view=FarmMarket.view(level,npc);
+            rows=FarmMarket.rows(level,npc,true);
         } catch (IllegalStateException held) {
             return; // Offer inspection reports the reason. Never re-stock a disputed lot.
         }
-        if (view!=null && view.period()<s.period()) {
+        if (!rows.isEmpty() && rows.getFirst().period()<s.period()) {
+            var view=rows.getFirst();
             FarmMarket.execute(level,null,FreeFarmCounter::authorize,
                     new Request(view.closeId(),npc,Action.CLOSE,null,0,0,-1));
-        } else if (view!=null && view.lot()!=null && view.reserved()==0 && quality(view.stock())==Quality.SPOILED) {
-            FarmMarket.execute(level,null,FreeFarmCounter::authorize,
-                    new Request(UUID.randomUUID(),npc,Action.RECALL,view.lot(),0,0,-1));
-        } else if ((view==null || view.stock().isEmpty())
-                && product(((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0))) {
+            return;
+        }
+        var pending=((ChestBlockEntity)level.getBlockEntity(s.work())).getItem(0);
+        if (product(pending) && rows.stream().noneMatch(v->v.stock().is(pending.getItem()))) {
             FarmMarket.execute(level,null,FreeFarmCounter::authorize,
                     new Request(UUID.randomUUID(),npc,Action.STOCK,null,0,0,-1));
+            return;
+        }
+        for (var view:rows) if (view.reserved()==0 && quality(view.stock())==Quality.SPOILED) {
+            var result=FarmMarket.execute(level,null,FreeFarmCounter::authorize,
+                    new Request(UUID.randomUUID(),npc,Action.RECALL,view.lot(),0,0,-1));
+            if (!"NO_SPACE".equals(result.status())) return;
         }
     }
 }

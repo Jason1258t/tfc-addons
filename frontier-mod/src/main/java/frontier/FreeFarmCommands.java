@@ -39,7 +39,15 @@ public final class FreeFarmCommands {
     }
 
     private static Component quote(ServerPlayer player, UUID npc) {
-        var offer=FreeFarmCounter.offer(player,npc);
+        var rows=Component.empty();
+        for (var offer:FreeFarmCounter.offers(player,npc)) {
+            if (!rows.getSiblings().isEmpty()) rows.append("\n");
+            rows.append(line(npc,offer));
+        }
+        return rows;
+    }
+
+    private static Component line(UUID npc,FreeFarmCounter.Offer offer) {
         var text=Component.literal("Фермер предлагает ").append(offer.item().getHoverName())
                 .append(" × "+offer.available()+" по "+offer.price()+" spur. Нужна точная сумма.");
         for (int n=1;n<=offer.available();n++) {

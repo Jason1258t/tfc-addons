@@ -94,6 +94,11 @@ final class FarmStore {
     BlockPos work() { return BlockPos.of(root.getLong("Work")); }
     private UUID last() { return history.isEmpty() ? null : history.getCompound(history.size()-1).getUUID("Id"); }
 
+    List<View> rows(Port source) {
+        var active=views(source);
+        return active.isEmpty()?List.of(book.view()):active;
+    }
+
     List<View> views(Port source) {
         source.check(PROPRIETOR, book.owner);
         source.check(WORK, last());

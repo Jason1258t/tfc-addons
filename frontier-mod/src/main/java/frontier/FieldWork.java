@@ -198,8 +198,15 @@ public final class FieldWork {
         if (j.phase == Phase.RETURN || j.phase == Phase.RESTOCK) {
             var task = j.phase;
             if (!j.route.approach(level, j, a.npc(), p.work())) return;
+            boolean list=p.market() && (task==Phase.RETURN || !j.plan.surplus);
+            if (list && j.plan.surplus && j.crop.marketable) {
+                try {
+                    // Keep the staging slot free for a different crop while this one is still on sale.
+                    list=FarmMarket.views(level,p.farmer()).stream().noneMatch(v->j.crop.food(v.stock()));
+                } catch (IllegalStateException disputed) {list=false;}
+            }
             hold(j);
-            if (!j.crop.deposit(level,chest,j.cargo,p.market() && (task==Phase.RETURN || !j.plan.surplus),j.plan.surplus)) {
+            if (!j.crop.deposit(level,chest,j.cargo,list,j.plan.surplus)) {
                 j.phase = task;
                 j.status = "NO_SPACE";
                 return;

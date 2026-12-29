@@ -70,13 +70,14 @@ public final class SupplyOrder {
             var seller = level.getEntity(farmer);
             if (seller == null || buyer.distanceToSqr(seller) > 36
                     || buyer.distanceToSqr(Vec3.atCenterOf(BlockPos.of(person.work()))) > 36) continue;
-            Bid bid;
             try {
-                bid = new Bid(farmer, FreeFarmCounter.offer(buyer, farmer));
+                for (var offer:FreeFarmCounter.offers(buyer,farmer)) {
+                    var bid=new Bid(farmer,offer);
+                    if (bid.matches(item,count,ceiling) && bid.beats(best)) best=bid;
+                }
             } catch (IllegalStateException | IllegalArgumentException unavailable) {
                 continue;
             }
-            if (bid.matches(item, count, ceiling) && bid.beats(best)) best = bid;
         }
         if (best == null) throw new IllegalArgumentException("Рядом нет доступной партии по указанной цене");
         return best;
