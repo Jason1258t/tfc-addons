@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.dries007.tfc.common.component.food.FoodCapability;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.MappedRegistry;
@@ -57,7 +58,9 @@ public final class TradeChecks {
         coin=Registry.register(items,ResourceLocation.parse("numismatics:spur"),new Item(new Item.Properties()));
         carrot=Registry.register(items,ResourceLocation.parse(quote.item()),new Item(new Item.Properties()));
         food=Registry.register(components,ResourceLocation.parse("tfc:food"),
-                DataComponentType.<CompoundTag>builder().persistent(CompoundTag.CODEC).build());
+                DataComponentType.<CompoundTag>builder().persistent(CompoundTag.CODEC.xmap(java.util.function.Function.identity(),
+                        FoodCapability::sanitize)).build());
+        FoodCapability.type=food;
         components.freeze();
         items.freeze();
         lookup=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
@@ -180,11 +183,50 @@ public final class TradeChecks {
         var altered=paid.save(lookup);
         altered.getCompound("Wallet").putUUID("FrontierFarm_"+seller,id(22));
         deny(()->KitchenTrade.read(altered,lookup));
+        expiry(f,paid);
         var payload=paid.port().container().getItem(0);
         payload.set(DataComponents.CUSTOM_NAME,Component.literal("Changed"));
         deny(()->f.check(paid,BUY));
-        test(f.view().balance()==6 && f.view().free()==4);
+        test(f.view().balance()==6 && f.view().free()==0);
         System.out.println("PASS JVM2 funded purse, BUY, replay, altered cargo held, paid=6 checks="+checks);
+    }
+
+    static CompoundTag history(Path dir) throws Exception {
+        try (var in=new java.io.DataInputStream(java.nio.file.Files.newInputStream(dir.resolve("f2.dat")))) {
+            in.readInt(); // FarmStore verifies the checksum on every real open.
+            return NbtIo.read(in,NbtAccounter.create(1<<20));
+        }
+    }
+
+    static void expiry(Counter f,Wallet paid) throws Exception {
+        var waiting=KitchenTrade.create(id(22),kitchen,quote);
+        f.execute(waiting.request(RESERVE),waiting,1,"OK");
+        var before=history(f.dir).getList("History",10);
+        var wallet=paid.save(lookup);
+        var source=java.nio.file.Files.readAllBytes(f.dir.resolve("f2.dat"));
+        FoodCapability.expiredBefore=quote.date()+1;
+        FoodCapability.disagree=true;
+        deny(f::view);
+        FoodCapability.disagree=false;
+        test(f.view().reserved()==2 && f.view().free()==2 && f.view().revenue()==6);
+        test(CourierFood.date(f.view().stock().save(lookup))==CourierFood.ROTTEN);
+        f.check(KitchenTrade.read(wallet,lookup),BUY);
+        f.check(waiting,RESERVE);
+        test(java.util.Arrays.equals(source,java.nio.file.Files.readAllBytes(f.dir.resolve("f2.dat"))));
+        f.execute(new Request(id(23),seller,RECALL,lot,0,0,-1),null,1,"CONFLICT");
+        f.execute(waiting.request(CANCEL),waiting,1,"OK");
+        f.execute(waiting.request(CANCEL),waiting,1,"REPLAY");
+        f.check(phase(waiting,"CANCELLED"),CANCEL);
+        test(f.view().reserved()==0 && f.view().free()==4 && f.view().balance()==6);
+        var after=history(f.dir).getList("History",10);
+        test(before.size()+1==after.size());
+        for (int i=0;i<before.size();i++) test(before.get(i).equals(after.get(i)));
+        f.execute(new Request(id(23),seller,RECALL,lot,0,0,-1),null,1,"OK");
+        test(f.view().stock().isEmpty() && f.source.getItem(2).getCount()==4
+                && CourierFood.date(f.source.getItem(2).save(lookup))==CourierFood.ROTTEN);
+        f.check(paid,BUY);
+        f.execute(paid.request(BUY),paid,1,"REPLAY");
+        System.out.println("PASS model decay fresh -> -4, conflicting clock held, cancel and recall, prior receipts unchanged");
     }
 
     public static void main(String[] args) throws Exception {
