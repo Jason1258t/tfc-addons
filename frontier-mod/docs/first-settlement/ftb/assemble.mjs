@@ -36,6 +36,15 @@ function register(id) {
   used.add(id)
 }
 register(chapter.id)
+// The book is a save format. Preserve the two independent inventory tasks and their progress IDs.
+assert.equal(chapter.id, '435852C03BB6A5C5')
+assert.equal(chapter.quests.length, 25)
+const p1 = chapter.quests.find(q => q.id === '738E62A4F7C82F64')
+assert.deepEqual(p1.dependencies, ['2359463898171ED7'])
+assert.deepEqual(p1.tasks.map(t => [t.id, t.type, t.item.id, Number(t.item.count)]), [
+  ['69C63921DE4ADDAE', 'item', 'frontier:factoria_core', 1],
+  ['22413302EA513178', 'item', 'frontier:market_planner', 1],
+])
 const positions = new Set()
 const graph = new Map()
 const keys = new Set(['chapter.' + chapter.id + '.title', 'chapter.' + chapter.id + '.chapter_subtitle'])
@@ -45,6 +54,7 @@ for (const q of chapter.quests) {
   assert(!positions.has(point), 'Overlapping quests at ' + point)
   positions.add(point)
   assert(q.tasks.length && !q.rewards?.length)
+  if (q !== p1) assert(q.tasks.length === 1 && q.tasks[0].type === 'checkmark')
   keys.add('quest.' + q.id + '.title')
   keys.add('quest.' + q.id + '.quest_desc')
   for (const t of q.tasks) {

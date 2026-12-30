@@ -47,9 +47,31 @@ public final class FirstStepsTest {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("frontiertest").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("guide01").executes(c -> guide(c.getSource())))
                 .then(Commands.literal("build").executes(c -> run(c.getSource(), true, false)))
                 .then(Commands.literal("check").executes(c -> run(c.getSource(), false, false)))
                 .then(Commands.literal("negative").executes(c -> run(c.getSource(), false, true))));
+    }
+
+    /** Observe the loaded recipes without building the historical pavilion or modifying the world. */
+    private static int guide(CommandSourceStack src) {
+        try {
+            var level = src.getLevel();
+            String plank = "tfc:wood/planks/oak", rod = "tfc:metal/rod/wrought_iron", paper = "minecraft:paper";
+            String frame = "frontier:factoria_frame", copper = "tfc:metal/sheet/copper";
+            check(SupplyTest.item(plank).is(net.minecraft.tags.ItemTags.PLANKS), "oak absent from minecraft:planks");
+            craft(level, "factoria_frame", 3, 3, plank, plank, plank, rod, "", rod, plank, plank, plank);
+            craft(level, "factoria_core", 3, 3, rod, paper, rod, plank, frame, plank, plank, plank, plank);
+            craft(level, "market_planner", 3, 3, "", paper, "", paper, rod, paper, "", paper, "");
+            craft(level, "mailbox", 3, 3, plank, plank, plank, copper, "", copper, "", frame, "");
+            for (String id : List.of("tfc:rope", "tfc:ceramic/bowl", "tfc:food/carrot", "tfc:food/cabbage"))
+                check(BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(id)), "missing item " + id);
+            src.sendSuccess(() -> Component.literal("FRONTIER GUIDE01 recipes=frame,core,planner,mailbox oak=planks registry=rope,bowl,carrot,cabbage"), false);
+            return 1;
+        } catch (RuntimeException | AssertionError error) {
+            src.sendFailure(Component.literal("ASSERTFAIL FRONTIER GUIDE01 " + error.getMessage()));
+            return 0;
+        }
     }
 
     private static int run(CommandSourceStack src, boolean build, boolean negative) {
