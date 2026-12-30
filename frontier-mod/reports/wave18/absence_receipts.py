@@ -29,7 +29,13 @@ def check(step, accepted, spec):
         proof=update
         checked[artifact('verified.json').name]=sha(artifact('verified.json'))
     current = 'saveWorld' in proof and name!='seed'
-    if current:
+    failed = proof.get('verdict')=='failed'
+    if failed:
+        require(name in {'noeasyback','neitherback'} and not step['save']
+                and proof['resubmit'] is False and proof.get('reason')==
+                ('ASSERTFAIL marker x3 (check/check/release)' if name=='noeasyback' else None),
+                'unclassified failure')
+    elif current:
         if name.endswith('back') or 'verifier' in proof:
             require(proof.pop('verifier')==sha(Path(__file__).with_name('absence_review.py'))==
                     '96813ccf2b4c278308023284b53a064937ebad533e935d5d1132343f9c895da5', 'unverified parser')
@@ -37,7 +43,7 @@ def check(step, accepted, spec):
                              'verdict','verifiedAt'},'unexpected collector format')
     else:
         require(proof['checked']==checked and proof['head']==spec['commit'], 'collector drift')
-    require(proof['mods']==step['mods'] and proof['manifest']==spec['manifest'], 'wrong evidence')
+    require(proof['mods']==step['mods'] and (failed or proof['manifest']==spec['manifest']), 'wrong evidence')
     request = read(artifact('request.json'))
     require(request['requestKey']==proof['requestKey']=='FR18-ABSENCE-8a95ac2e-01-'+name and request['kind']=='server' and
             request['snapshot']==spec['snapshot'] and request['commands']==step['cmd'] and
@@ -55,15 +61,27 @@ def check(step, accepted, spec):
         hashes=re.findall(r'^свои sha256: (.+)$',meta,re.M)
         require(len(hashes)==1 and sorted(hashes[0].split('; '))==
                 sorted(Path(k).name+' '+v for k,v in step['mods'].items()),'actual mod set')
-    require('Приёмка: ПРОЙДЕНА.' in meta and proof['saveWorld' if current else 'saved'] is step['save']
-            and proof['parent']==request.get('worldJob'), 'outcome')
+    require(proof['parent']==request.get('worldJob'), 'parent')
+    if failed:
+        require('Приёмка: ПРОВАЛЕНА.' in meta and 'мир сохранён:' not in meta, 'wrong failure status')
+    else:
+        require('Приёмка: ПРОЙДЕНА.' in meta and proof['saveWorld' if current else 'saved'] is step['save'],
+                'wrong success status')
     parent(step,accepted,request,meta)
     lines = [line for line in raw.splitlines() if line.startswith('[')]
-    require(lines==(proof['markers'].splitlines() if current else proof['markers']), 'marker drift')
+    require(lines==(proof['markers'].splitlines() if current or failed else proof['markers']), 'marker drift')
     if current:
         ticks=[int(t) for t in re.findall(r' tick=(\d+)$','\n'.join(lines),re.M)]
         require(len(ticks)==len(step['expect']) and proof['ticks']==ticks,'unexpected counts or ticks')
-    verify('\n'.join(lines),step)
+    if failed:
+        first=('marker VisitorIdentity[npc=752d1e6b-1f0e-4ecc-894e-4e26fe889273, '
+               'owner=00000000-0000-04ae-0000-000000000001, dimension=minecraft:overworld, '
+               'core=BlockPos{x=3202, y=200, z=3207}]')
+        require(len(lines)==3 and all('[Server thread/INFO]' in line and 'VisitProbe18:' in line and
+                line.endswith('ASSERTFAIL FRONTIER VISIT18 '+action+' java.lang.AssertionError: '+first)
+                for line,action in zip(lines,['check','check','release'])), 'changed failure')
+    else:
+        verify('\n'.join(lines),step)
     digest = sha(artifact('proof.json'))
     if name=='seed':
         update = read(artifact('verified.json'))
@@ -74,11 +92,19 @@ def check(step, accepted, spec):
         digest = sha(artifact('verified.json'))
         require(digest=='f8025d5bf3713a0e8659c62be0923029657871313e9f8fa3c3f94befa420a3c7', 'correction drift')
         proof = update
-    require((current or proof['scenario'] is True) and proof['verdict']=='passed', 'unconfirmed step '+name)
-    if current:
+    require(failed or (current or proof['scenario'] is True) and proof['verdict']=='passed', 'unconfirmed step '+name)
+    if current or failed:
         # Commit a digest covering all primary files and any correction.
         checked[artifact('proof.json').name]=digest
         digest=hashlib.sha256(''.join(f'{checked[k]}  {k}\n' for k in sorted(checked)).encode()).hexdigest()
+    if name in {'noeasy','neither','noeasyback','neitherback'}:
+        loader=artifact('load.txt').read_text()
+        require('Задание '+job+', журнал latest:' in loader,'wrong loader log')
+        warnings=[line for line in loader.splitlines() if line.startswith('[')]
+        require(len(warnings)==(0 if name.endswith('back') else 6)
+                and all(line.endswith('[net.minecraft.world.entity.EntityType/]: Skipping Entity with id easy_npc:humanoid')
+                        for line in warnings),'loader evidence drift')
+        print(name,'skipped='+str(len(warnings)),sha(artifact('load.txt')))
     return job, proof['verdict'], digest
 
 
@@ -86,14 +112,20 @@ def audit():
     path=FILES/'1198-4-plan.json'
     spec=plan()
     require(sha(path)==PLAN and read(path)==spec, 'plan drift')
+    ledger=FILES/'1198-4-six.json'
+    require(sha(ledger)=='48df1bbaa71eda1938690774c30898a39390ee1e8ba67fa15ea77e2749013979','ledger drift')
+    summary=read(ledger)
+    require(summary['plan']==PLAN and len(summary['steps'])==len(spec['steps'])==7,'wrong summary')
     accepted={}
-    for step in spec['steps']:
+    for step,record in zip(spec['steps'],summary['steps']):
         name=step['name']
-        if not (FILES/('abs-'+name+'.proof.json')).exists():
-            print(name,'no proof')
-            continue
         job,verdict,digest=check(step,accepted,spec)
-        print(name,job,'raw=passed','collector='+verdict,digest)
+        expected_parent=accepted[step['world']][0] if 'world' in step else None
+        require((name,job,verdict,expected_parent)==tuple(record[k] for k in ('step','job','verdict','after')),
+                'ledger mismatch')
+        for filename,value in record['hashes'].items():
+            require(Path(filename).name==filename and sha(FILES/filename)==value,'primary changed '+filename)
+        print(name,job,'raw='+verdict,'collector='+verdict,digest)
         if verdict=='passed':
             accepted[name]=(job,step['save'])
 
