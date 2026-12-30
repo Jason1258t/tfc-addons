@@ -37,4 +37,4 @@ python3 -B verify_readback.py "$PREVIOUS_READBACK" "$NEW_READBACK"
 | Файл | SHA-256 |
 |---|---|
 | Выгрузка MCP | `8ba36204bf5422ad2fcf37a4715e0e3509bbbdb88ebedc201037a1b24023efe8` |
-| С поправкой | `09cfb0a1025b89ea1ec2ab6d13f3170c1312ed68aee37efddc3bd81c8d446e67` |
+| С поправкой | `5fd9865d084fdf16b93adbf8c5c42c5e6ccf39803e20b93827934381c946145e` |
