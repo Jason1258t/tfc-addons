@@ -38,11 +38,12 @@ import tfc.destroy.extras.separation.SeparationRecipe;
 public final class PolymerStartTest {
     private static final BlockPos VAT = new BlockPos(8, -54, 9);
     private static final List<String> STEPS = List.of("build", "gas", "water", "read");
+    private static final List<String> RAW = List.of("empty", "raw", "balance", "observe");
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("industrypolymer").requires(s -> s.hasPermission(2));
-        for (String stage : STEPS) root.then(Commands.literal(stage).executes(c -> run(c.getSource(), stage)));
+        for (String stage : java.util.stream.Stream.concat(STEPS.stream(), RAW.stream()).toList()) root.then(Commands.literal(stage).executes(c -> run(c.getSource(), stage)));
         event.getDispatcher().register(root);
     }
 
@@ -56,10 +57,13 @@ public final class PolymerStartTest {
             var storage = level.getServer().getCommandStorage();
             var id = DestroyExtras.rl("test/polymer");
             var state = storage.get(id).copy();
-            int step = STEPS.indexOf(stage);
+            boolean rawPath = RAW.contains(stage);
+            int step = (rawPath ? RAW : STEPS).indexOf(stage);
+            if (step == 0) state.putBoolean("RawPath", rawPath);
+            require(state.getBoolean("RawPath") == rawPath, "wrong scenario");
             require(level == level.getServer().overworld() && state.getInt("Step") == step, stage);
             if (step > 0) require(level.getGameTime() > state.getLong("Tick"), "wait for port");
-            if (stage.equals("build")) {
+            if (step == 0) {
                 var min = VAT.offset(-1, -1, -2);
                 var max = VAT.offset(1, 1, 0);
                 for (var p : BlockPos.betweenClosed(min, max)) require(level.isEmptyBlock(p), "occupied " + p);
@@ -75,9 +79,9 @@ public final class PolymerStartTest {
             var gas = output(level, "crude_oil", 4, 1000);
             var acid = output(level, "borax", 0, 500);
             switch (stage) {
-                case "build" -> {
+                case "build", "empty" -> {
                     require(quantity(vat, PROPENE) == 0 && quantity(vat, ISOPROPANOL) == 0, "dirty vat");
-                    checkProducts(source);
+                    if (!rawPath) checkProducts(source);
                 }
                 case "gas" -> {
                     var split = Objects.requireNonNull(SeparationRecipe.find(level, "column", gas));
@@ -98,17 +102,23 @@ public final class PolymerStartTest {
                     require(portActual == 0 && vatSim == 0 && rawSim == 1000, "recheck fraction boundary");
                     fill(level, gas.copyWithAmount(250));
                 }
-                case "water" -> {
+                case "raw" -> {
+                    require(amount(gas, CYCLOHEXENE) == 0, "side product already present");
+                    fill(level, gas.copyWithAmount(250));
+                }
+                case "water", "balance" -> {
                     report(source, vat);
                     for (var species : List.of(PROPENE, METHANE, ETHENE, BUTADIENE)) {
                         double expected = amount(gas, species) / 4;
-                        require(expected > 0 && Math.abs(quantity(vat, species) - expected) < .001, species.getFullID());
+                        double actual = quantity(vat, species);
+                        if (species == ETHENE || species == BUTADIENE) actual += quantity(vat, CYCLOHEXENE);
+                        require(expected > 0 && Math.abs(actual - expected) < .001, species.getFullID());
                     }
                     require(quantity(vat, ISOPROPANOL) == 0, "alcohol before water");
                     require(amount(acid, WATER) > 0 && amount(acid, PROTON) > 0, "borax feed");
                     fill(level, acid);
                 }
-                case "read" -> {
+                case "read", "observe" -> {
                     report(source, vat);
                     double alcohol = quantity(vat, ISOPROPANOL);
                     require(alcohol > 0 && quantity(vat, PROPENE) < amount(gas, PROPENE) / 4, "no conversion");
@@ -158,6 +168,7 @@ public final class PolymerStartTest {
 
     private static void report(CommandSourceStack source, VatControllerBlockEntity vat) {
         var report = new StringBuilder("POLY total");
+        report.append(" destroy:cyclohexene=").append(quantity(vat, CYCLOHEXENE));
         for (var species : List.of(METHANE, ETHENE, PROPENE, BUTADIENE, WATER, PROTON, ISOPROPANOL, ACETONE, AIBN))
             report.append(' ').append(species.getFullID()).append('=').append(quantity(vat, species));
         source.sendSystemMessage(Component.literal(report.toString()));
