@@ -22,5 +22,13 @@
        "expect":["FRONTIER COUNTER18 PASS hold=reload pair=retained retry=200 early=blocked death=forced refunds=56+56 paid=0 replay=blocked"],
        "failOn":["ASSERTFAIL"],"timeout":1800}
     ]
+  },
+  "frontier-mail-kit18": {
+    "steps": [
+      {"name":"kit","kind":"server","levelType":"minecraft:flat","save":false,
+       "cmd":["frontier-counter18-test kit","sleep 18","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS kit=capacity hands=0 bag=64 carts=10,45 copies=0 backpack="],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
   }
 }
