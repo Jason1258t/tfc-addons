@@ -1,4 +1,9 @@
 {
+  "frontier.mail.courier": "Курьер",
+  "frontier.mail.keeper": "Кладовщик",
+  "frontier.mail.to_courier": "Перевести в курьеры",
+  "frontier.mail.to_keeper": "Вернуть на склад",
+  "frontier.mail.staff": "Перевод сохраняет койку, договор и заработок. Частный курьер возит заказы кухни. Пока городского курьера нет, почту развозит свободный кладовщик.",
   "block.frontier.mailbox": "Почтовый ящик",
   "block.frontier.milk_vat": "Кран молочного накопителя",
   "block.frontier.milk_vat_section": "Алюминиевая секция молочного накопителя",

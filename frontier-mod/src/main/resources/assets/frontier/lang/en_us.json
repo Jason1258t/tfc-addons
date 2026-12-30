@@ -1,4 +1,9 @@
 {
+  "frontier.mail.courier": "Courier",
+  "frontier.mail.keeper": "Warehouse keeper",
+  "frontier.mail.to_courier": "Transfer to mail service",
+  "frontier.mail.to_keeper": "Return to warehouse",
+  "frontier.mail.staff": "Transfers keep the bed, contract and earnings. Private couriers deliver kitchen orders. A free keeper handles mail until the town hires a courier.",
   "block.frontier.mailbox": "Mailbox",
   "block.frontier.milk_vat": "Milk Vat Tap",
   "block.frontier.milk_vat_section": "Aluminium Milk Vat Section",

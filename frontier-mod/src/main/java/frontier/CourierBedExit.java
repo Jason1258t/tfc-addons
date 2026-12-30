@@ -21,7 +21,7 @@ final class CourierBedExit {
         if (town==null || town.core()!=b.core().asLong() || !town.owner().equals(b.founder())
                 || !town.municipal(b.worker(),b.job()) || town.resident(b.worker()).missingSince()!=-1) return null;
         var job=town.vacancy(b.job());
-        if (job==null || !"warehouse_keeper".equals(job.role())) return null;
+        if (job==null || !PrivatePayroll.logistics(job.role())) return null;
         var head=BlockPos.of(job.bed());
         return b.worker().equals(HomeResidence.occupant(town,head))?head:null;
     }

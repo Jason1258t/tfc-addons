@@ -18,8 +18,20 @@ import static frontier.Territory.require;
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class MailMenu {
     private MailMenu() {}
-    private record Offer(UUID nonce,String world,long until,BlockPos pos,UUID seal,String action,UUID target,CompoundTag item,int page) {}
-    private static final Map<ServerPlayer,List<Offer>> pages=new WeakHashMap<>();
+    record Offer(UUID nonce,String world,long until,BlockPos pos,UUID seal,String action,UUID target,CompoundTag item,int page,
+                         SettlementResidency.Person employee) {}
+    static final class Page {
+        private final Map<UUID,Offer> actions=new HashMap<>();
+        void add(Offer offer) { actions.put(offer.nonce,offer); }
+        Offer take(UUID nonce) {
+            var offer=actions.get(nonce);
+            if (offer==null) throw new IllegalArgumentException(OLD);
+            actions.clear();
+            return offer;
+        }
+    }
+    private static final Map<ServerPlayer,Page> pages=new WeakHashMap<>();
+    private static Page page(ServerPlayer actor) { return pages.computeIfAbsent(actor,key->new Page()); }
     private static final String OLD="Обновите меню у своего ящика";
 
     private static MailboxBlock.Box physical(ServerPlayer actor,BlockPos p) {
@@ -35,10 +47,14 @@ public final class MailMenu {
         return button(a,box,label,action,target,item,0);
     }
     private static Component button(ServerPlayer a,MailboxBlock.Box box,String label,String action,UUID target,ItemStack item,int page) {
+        return button(a,box,Component.literal(label),action,target,item,page,null);
+    }
+    private static Component button(ServerPlayer a,MailboxBlock.Box box,Component label,String action,UUID target,
+                                    ItemStack item,int page,SettlementResidency.Person employee) {
         var l=a.serverLevel();
         var o=new Offer(UUID.randomUUID(),l.dimension().location().toString(),l.getGameTime()+1200,box.getBlockPos(),
-                box.seal,action,target,item==null?null:(CompoundTag)item.save(l.registryAccess()),page);
-        pages.get(a).add(o);
+                box.seal,action,target,item==null?null:(CompoundTag)item.save(l.registryAccess()),page,employee);
+        page(a).add(o);
         return SupperMenu.click(label,"/frontier-mail "+o.nonce());
     }
 
@@ -50,7 +66,7 @@ public final class MailMenu {
 
     private static final int PAGE=5;
     private static void settings(ServerPlayer actor,MailboxBlock.Box box,MailRoutes book,Address own,int page) {
-        pages.put(actor,new ArrayList<>());
+        pages.remove(actor);
         var text=Component.literal("Приём посылок · "+own.rules.mode().label+"\nЗаказы принимаются всегда. Запрет действует и на посылки в пути.\n");
         for (var mode:MailRules.Mode.values()) {
             if (mode!=own.rules.mode()) text.append(button(actor,box,mode.label,"mode_"+mode.name(),null,null,page));
@@ -88,14 +104,10 @@ public final class MailMenu {
         var town=roster.town(own.town);
         require(!roster.quarantined() && town!=null && actor.getUUID().equals(town.owner()) && own.intact(l),OLD);
         var staff=own.staff;
-        var names=new LinkedHashSet<UUID>();
-        for (var p:town.residences()) if (MailStaff.eligible(p,town.owner())) names.add(p.npc());
-        names.addAll(staff.posted);
         switch (o.action) {
-            case "post" -> {
-                require(MailStaff.eligible(town.residence(o.target),town.owner()) && !CourierJob.pending(l,o.target)
-                        && staff.posted.size()<LIMIT && staff.posted.add(o.target),OLD);
-                book.changed();
+            case "courier","keeper" -> {
+                MailStaff.transfer(actor,town,o.employee,o.action.equals("courier")?PrivatePayroll.COURIER:PrivatePayroll.ROLE);
+                if (staff.posted.remove(o.target)) book.changed();
             }
             case "unpost" -> {
                 require(!MailRoutes.pending(l,o.target) && staff.posted.remove(o.target),OLD);
@@ -106,8 +118,10 @@ public final class MailMenu {
                 book.changed();
             }
         }
-        var text=Component.literal("Курьеры · выберите нанятого кладовщика по рабочему месту.\n"+
-                "До назначения городского курьера свободные кладовщики доставляют почту. Частный обслуживает кухню.\n");
+        var names=new LinkedHashSet<UUID>();
+        for (var p:town.residences()) if (MailStaff.eligible(p,town.owner())) names.add(p.npc());
+        names.addAll(staff.posted);
+        var text=Component.translatable("frontier.mail.staff").append("\n");
         text.append(button(actor,box,staff.relief?"Запретить подмену":"Разрешить подмену",
                 staff.relief?"relief_off":"relief_on",null,null,o.page));
         int start=Math.min(o.page,Math.max(0,names.size()-1)/PAGE)*PAGE;
@@ -116,10 +130,17 @@ public final class MailMenu {
             if (i++<start) continue;
             if (i>start+PAGE) break;
             var p=town.residence(id);
-            boolean assigned=staff.posted.contains(id);
-            text.append("\n"+(p==null?"Договор закрыт · "+id.toString().substring(0,8):
-                    (p.form()==SettlementResidency.Form.PRIVATE?"Кухня · ":"Город · ")+BlockPos.of(p.work()).toShortString()));
-            text.append(button(actor,box,assigned?"Снять с почты":"Назначить курьером",assigned?"unpost":"post",id,null,start/PAGE));
+            if (!MailStaff.eligible(p,town.owner())) {
+                text.append("\nДоговор закрыт · "+id.toString().substring(0,8));
+            } else {
+                boolean courier=PrivatePayroll.COURIER.equals(p.profession());
+                text.append(p.form()==SettlementResidency.Form.PRIVATE?"\nКухня · ":"\nГород · ")
+                        .append(MailStaff.name(p.profession())).append(" · "+BlockPos.of(p.work()).toShortString())
+                        .append(button(actor,box,courier?Component.translatable("frontier.mail.to_keeper")
+                                :Component.translatable("frontier.mail.to_courier"),courier?"keeper":"courier",id,null,start/PAGE,p));
+            }
+            if (staff.posted.contains(id))
+                text.append(button(actor,box,"Снять старое назначение","unpost",id,null,start/PAGE));
         }
         if (start>0) text.append(button(actor,box,"Назад","staff",null,null,start/PAGE-1));
         if (start+PAGE<names.size()) text.append(button(actor,box,"Дальше","staff",null,null,start/PAGE+1));
@@ -130,7 +151,7 @@ public final class MailMenu {
     static void open(ServerPlayer actor,BlockPos pos) { open(actor,pos,0); }
 
     private static void open(ServerPlayer actor,BlockPos pos,int page) {
-        pages.put(actor,new ArrayList<>());
+        pages.remove(actor);
         try {
             var box=physical(actor,pos);
             var mail=MailRoutes.get(actor.serverLevel());
@@ -212,8 +233,7 @@ public final class MailMenu {
 
     private static void act(ServerPlayer actor,UUID nonce) {
         var l=actor.serverLevel();
-        var o=pages.getOrDefault(actor,List.of()).stream().filter(x->x.nonce.equals(nonce)).findFirst().orElseThrow(()->new IllegalArgumentException(OLD));
-        pages.remove(actor);
+        var o=page(actor).take(nonce);
         require(o.world.equals(l.dimension().location().toString()) && l.getGameTime()<o.until,OLD);
         var box=physical(actor,o.pos);
         require(o.seal.equals(box.seal),OLD);
@@ -232,7 +252,7 @@ public final class MailMenu {
         } else {
             require(own!=null && own.owner.equals(actor.getUUID()) && o.pos.equals(own.pos),OLD);
             switch (o.action) {
-                case "staff","post","unpost","relief_on","relief_off" -> {
+                case "staff","courier","keeper","unpost","relief_on","relief_off" -> {
                     staff(actor,box,mail,own,o);
                     return;
                 }

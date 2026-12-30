@@ -19,7 +19,11 @@ final class SupperMenu {
     private SupperMenu() {}
 
     static Component click(String name,String cmd) {
-        return Component.literal(" ["+name+"]").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
+        return click(Component.literal(name),cmd);
+    }
+
+    static Component click(Component name,String cmd) {
+        return Component.literal(" [").append(name).append("]").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
                 .withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,cmd)));
     }
 
@@ -169,7 +173,7 @@ final class SupperMenu {
             }
             for (var a:town.privateAccounts.values()) {
                 if (!a.employer().equals(owner.getUUID()) || (!a.available() && !a.lunches().pending())) continue;
-                out.append("\nЧастный кладовщик · "+BlockPos.of(a.person().work()).toShortString()+" · "
+                out.append("\n"+a.title()+" · "+BlockPos.of(a.person().work()).toShortString()+" · "
                         +ResidentDining.report(level,a.npc(),a.lunches(),a.balance()));
             }
         }

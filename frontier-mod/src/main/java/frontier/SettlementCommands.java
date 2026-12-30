@@ -28,10 +28,8 @@ public final class SettlementCommands {
             .then(Commands.literal("treasury").then(Commands.argument("chest",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{SettlementService.bindTreasury(s,BlockPosArgument.getBlockPos(c,"chest"));return "Physical treasury bound";}))))
             .then(Commands.literal("private-place").then(Commands.argument("pos",BlockPosArgument.blockPos()).executes(c->run(c,true,s->{
                 PrivateEmployment.placeChest(s,BlockPosArgument.getBlockPos(c,"pos"));return "Именной сундук установлен";}))))
-            .then(Commands.literal("private-sign").then(Commands.argument("bed",BlockPosArgument.blockPos())
-                .then(Commands.argument("work",BlockPosArgument.blockPos()).then(Commands.argument("cash",BlockPosArgument.blockPos())
-                    .executes(c->run(c,true,s->"Кладовщик, 1 spur за 375 тиков работы: "+PrivateEmployment.sign(s,
-                        BlockPosArgument.getBlockPos(c,"bed"),BlockPosArgument.getBlockPos(c,"work"),BlockPosArgument.getBlockPos(c,"cash"))))))))
+            .then(privateContract("private-sign",PrivatePayroll.ROLE))
+            .then(privateContract("private-courier",PrivatePayroll.COURIER))
             .then(Commands.literal("private-status").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,false,s->
                 PrivateEmployment.view(s,id(c,"npc")).toString()))))
             .then(Commands.literal("private-repay").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,false,s->
@@ -52,6 +50,13 @@ public final class SettlementCommands {
             .then(Commands.literal("dismiss").then(Commands.argument("npc",StringArgumentType.word()).executes(c->run(c,false,s->SettlementService.dismiss(s,id(c,"npc"))?"Resident departure confirmed":"Departure pending; registration held"))))
             .then(Commands.literal("close").then(Commands.argument("vacancy",StringArgumentType.word()).executes(c->run(c,false,s->{SettlementService.closeVacancy(s,id(c,"vacancy"));return "Vacancy closed";}))))
         ));
+    }
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> privateContract(String command,String role) {
+        return Commands.literal(command).then(Commands.argument("bed",BlockPosArgument.blockPos())
+                .then(Commands.argument("work",BlockPosArgument.blockPos()).then(Commands.argument("cash",BlockPosArgument.blockPos())
+                    .executes(c->run(c,true,s->SettlementRoles.get().labels().get(role)+", 1 spur за 375 тиков работы: "+
+                        PrivateEmployment.sign(s,BlockPosArgument.getBlockPos(c,"bed"),BlockPosArgument.getBlockPos(c,"work"),
+                                BlockPosArgument.getBlockPos(c,"cash"),role))))));
     }
     private static UUID id(CommandContext<CommandSourceStack> c,String key){return UUID.fromString(StringArgumentType.getString(c,key));}
     @FunctionalInterface private interface Operation {String execute(SettlementService.Context c);}

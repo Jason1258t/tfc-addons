@@ -10,19 +10,23 @@ import net.minecraft.nbt.CompoundTag;
 final class PrivatePayroll {
     static final int STEP=15, PERIOD=375, LIMIT=256;
     static final String ROLE="warehouse_keeper";
+    static final String COURIER="courier";
+    static boolean logistics(String role) { return ROLE.equals(role) || COURIER.equals(role); }
+
     enum State { ARRIVING, ACTIVE, RETIRING, CLOSED }
 
     record Account(Person person, State state, long last, int worked, long paid, long owed, LunchLedger lunches) {
         Account(Person person, State state, long last, int worked, long paid, long owed) {
             this(person,state,last,worked,paid,owed,LunchLedger.EMPTY);
         }
+        String title() { return COURIER.equals(person.profession()) ? "Частный курьер" : "Частный кладовщик"; }
         long balance() { return paid-lunches.spent(); }
         Account lunch(LunchLedger next) {
             lunches.requireTransition(next,balance());
             return new Account(person,state,last,worked,paid,owed,next);
         }
         Account {
-            if (person.form()!=Form.PRIVATE || !ROLE.equals(person.profession())
+            if (person.form()!=Form.PRIVATE || !logistics(person.profession())
                     || !"minecraft:chest".equals(person.workBlock()) || last<person.since()
                     || paid<lunches.spent() || lunches.pending() && state!=State.ACTIVE
                     || worked<0 || worked>=PERIOD || paid<0 || owed<0 || owed>1

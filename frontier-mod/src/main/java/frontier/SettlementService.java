@@ -81,7 +81,7 @@ public final class SettlementService {
             throw new IllegalStateException("Сначала завершите доставку или верните груз");
         boolean canopy=WarehouseSupply.at(level,pos)!=null;
         if (canopy && !keeper)
-            throw new IllegalArgumentException("Под принятым навесом можно назначить только кладовщика");
+            throw new IllegalArgumentException("Под принятым навесом можно назначить только кладовщика или курьера");
         return canopy;
     }
 
@@ -93,7 +93,7 @@ public final class SettlementService {
             HomeReceiving.recruit(level,town,v,actor);
             return;
         }
-        if (!checkAssignment(level,work,"warehouse_keeper".equals(v.role()))) return;
+        if (!checkAssignment(level,work,PrivatePayroll.logistics(v.role()))) return;
         // Automatic applicants may be triggered by a passer-by. Only the owner can prove access.
         if (actor==null) actor=level.getServer().getPlayerList().getPlayer(town.owner());
         if (actor==null || actor.level()!=level || !actor.isAlive() || !actor.mayBuild() || actor.isSpectator())
@@ -140,7 +140,7 @@ public final class SettlementService {
     private record Removal(int slot,int denomination,int count){}
     private static List<Removal> removals(ChestBlockEntity chest,int[] plan){int[] left=plan.clone();List<Removal> out=new ArrayList<>();for(int i=0;i<chest.getContainerSize();i++){ItemStack stack=chest.getItem(i);int d=denomination(stack);if(d<0)continue;int count=Math.min(left[d],stack.getCount());if(count>0){left[d]-=count;out.add(new Removal(i,d,count));}}return out;}
     public static SettlementRoster.Vacancy vacancy(Context c,String role,BlockPos bed,BlockPos work){
-        boolean warehouse="warehouse_keeper".equals(role);
+        boolean warehouse=PrivatePayroll.logistics(role);
         checkAssignment(c.level,work,warehouse);
         if (warehouse) TerritoryGuard.workplace(c,work);
         if ("builder".equals(role)) {
@@ -414,7 +414,7 @@ public final class SettlementService {
             if (KitchenJob.pending(c.level,npc)) throw new IllegalStateException("Сначала завершите заказ на кухне.");
             MealClaims.requireCookDismissal(c.level,c.town,npc);
         }
-        if (c.town.vacancy(r.vacancy()).role().equals("warehouse_keeper") && CourierJob.pending(c.level,npc))
+        if (PrivatePayroll.logistics(c.town.vacancy(r.vacancy()).role()) && CourierJob.pending(c.level,npc))
             throw new IllegalStateException("Сначала завершите доставку или верните груз.");
         if (r.phase()!=SettlementRoster.Phase.RETIRING) leaving(c.level,c.town,r,SettlementPayroll.Reason.DISMISSED);
         return retire(c.level,c.roster,c.town,npc);

@@ -131,7 +131,7 @@ record WorkerMeal(UUID meal,UUID receipt,String phase) {
                 var seats=new Supper.Reservation(new Supper.Ticket(worker,id),null,price,true,guest.privatePayer(),replacementFor);
                 KitchenJob.chosen(owner,core,order,cook,store,seats);
             } else if (guest.privatePayer()) {
-                if (!autonomous) throw new IllegalArgumentException("Частный кладовщик выбирает обед сам");
+                if (!autonomous) throw new IllegalArgumentException("Частный работник выбирает обед сам");
                 Supper.forKeeper(owner,core,order,cook,store,worker,id);
             } else Supper.forWorker(owner,core,order,cook,store,worker,id,price,autonomous);
         }

@@ -42,13 +42,18 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
 
     static Binding employment(SettlementRoster.Town town, SettlementPayroll payroll, UUID owner,
                               UUID worker, BlockPos receiver) {
-        return employment(town,payroll,owner,worker,receiver,null);
+        return employment(town,payroll,owner,worker,receiver,null,false);
+    }
+
+    static Binding lunch(SettlementRoster.Town town, SettlementPayroll payroll, UUID owner, UUID worker,BlockPos receiver) {
+        return employment(town,payroll,owner,worker,receiver,null,true);
     }
 
     private static Binding employment(SettlementRoster.Town town, SettlementPayroll payroll, UUID owner,
-                                      UUID worker,BlockPos receiver,BlockPos bin) {
+                                      UUID worker,BlockPos receiver,BlockPos bin,boolean lunch) {
         var person = town.residence(worker);
-        if (person == null || person.contract() == null || !"warehouse_keeper".equals(person.profession())
+        if (person == null || person.contract() == null || !(PrivatePayroll.ROLE.equals(person.profession())
+                || lunch && person.form()==Form.PRIVATE && PrivatePayroll.COURIER.equals(person.profession()))
                 || !("minecraft:chest".equals(person.workBlock()) || person.form()==Form.MUNICIPAL
                     && person.workBlock().startsWith("tfc:wood/chest/"))) return null;
         UUID job;
@@ -110,7 +115,7 @@ record CourierAccess(Binding binding, Mob mob, ChestBlockEntity source, ChestBlo
         var roster = SettlementRoster.get(level);
         var town = roster.townOf(worker);
         if (roster.quarantined() || town == null || core.asLong() != town.core()) return null;
-        var b = employment(town, SettlementPayroll.get(level), actor.getUUID(), worker, dest,bin);
+        var b = employment(town, SettlementPayroll.get(level), actor.getUUID(), worker, dest,bin,false);
         if (b == null || !dedicated(roster, ResidentRoutineData.get(level), b,supply)
                 || b.form == Form.PRIVATE && !privateCanWork(level, worker, b.owner)) return null;
         var id = new VisitorIdentity(worker, b.founder, level.dimension().location().toString(), core);

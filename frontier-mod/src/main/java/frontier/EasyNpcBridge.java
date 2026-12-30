@@ -177,7 +177,7 @@ public final class EasyNpcBridge {
             if (!hired(id, level)) {
                 var person = town.residence(id.npc());
                 if (person == null || person.form() != SettlementResidency.Form.PRIVATE
-                        || !"warehouse_keeper".equals(person.profession())
+                        || !PrivatePayroll.logistics(person.profession())
                         || !keeperTravelling(level, id.npc())) return false;
             }
             return ownedLive(api, id, level, raw);

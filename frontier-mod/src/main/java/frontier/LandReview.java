@@ -76,7 +76,7 @@ public final class LandReview {
 
     static boolean warehouseAt(SettlementRoster.Town t,BlockPos pos,String block) {
         return t.vacancies().stream().anyMatch(v->v.work()==pos.asLong()
-                && PrivatePayroll.ROLE.equals(v.role()) && block.equals(v.workBlock()));
+                && PrivatePayroll.logistics(v.role()) && block.equals(v.workBlock()));
     }
 
     public static UUID warehouse(ServerPlayer actor,BlockPos core,BlockPos pos) {

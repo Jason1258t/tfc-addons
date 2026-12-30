@@ -286,6 +286,37 @@ public final class SettlementRoster extends SettlementData {
         byNpc.put(p.npc(),t);
     }
 
+    /** Change only the job. A private residence and its pay history share one journal checkpoint. */
+    void transferLogistics(Town t,Person expected,String role) {
+        mutable();
+        own(t);
+        journal.book.mutable();
+        if (!MailStaff.eligible(expected,t.owner) || !PrivatePayroll.logistics(role)
+                || expected.profession().equals(role) || !expected.equals(t.residence(expected.npc()))
+                || journal.book.held(t.core))
+            throw new IllegalArgumentException("Проверьте договор и ведомость, затем обновите список курьеров");
+        UUID npc=expected.npc();
+        if (expected.form()==Form.MUNICIPAL) {
+            var r=t.resident(npc);
+            var v=t.vacancy(r.vacancy());
+            var pay=journal.book.account(npc);
+            if (r.missingSince()!=-1 || pay==null || pay.core()!=t.core || pay.status()!=SettlementPayroll.Status.OPEN
+                    || pay.reason()!=SettlementPayroll.Reason.NONE || journal.book.wallet(npc).lunches().pending())
+                throw new IllegalArgumentException("Проверьте присутствие работника, обед и ведомость");
+            t.vacancies.put(v.id,new Vacancy(v.id,role,v.bed,v.work,v.workBlock));
+        } else {
+            var a=t.privateAccounts.get(npc);
+            if (a==null || !expected.equals(a.person()) || a.lunches().pending())
+                throw new IllegalArgumentException("Проверьте частный договор и дождитесь окончания обеда");
+            var next=new Person(npc,expected.bed(),expected.work(),expected.workBlock(),expected.since(),
+                    role,expected.form(),expected.stage(),expected.contract());
+            var updated=new Account(next,a.state(),a.last(),a.worked(),a.paid(),a.owed(),a.lunches());
+            t.settlers.put(npc,next);
+            t.privateAccounts.put(npc,updated);
+        }
+        changed();
+    }
+
     /** A settled household and the private account embed the same address. Publish both in one checkpoint. */
     void relocateSettler(Town t,Person expected,long bed,java.util.function.BooleanSupplier changeHome) {
         mutable();

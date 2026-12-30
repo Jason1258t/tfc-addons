@@ -150,7 +150,7 @@ final class KitchenBook {
         }
         for (var a:town.privateAccounts.values()) {
             if (!a.employer().equals(owner.getUUID()) || (!a.available() && !a.lunches().pending())) continue;
-            diner(people,"Частный кладовщик",a.person().work(),ResidentDining.report(level,a.npc(),a.lunches(),a.balance()));
+            diner(people,a.title(),a.person().work(),ResidentDining.report(level,a.npc(),a.lunches(),a.balance()));
         }
         int returns=0;
         if (SettlementService.hiringOpen(c.core())) {

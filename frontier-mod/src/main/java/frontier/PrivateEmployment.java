@@ -158,7 +158,12 @@ public final class PrivateEmployment {
     }
 
     public static UUID sign(Context c,BlockPos bed,BlockPos work,BlockPos cash) {
+        return sign(c,bed,work,cash,PrivatePayroll.ROLE);
+    }
+
+    static UUID sign(Context c,BlockPos bed,BlockPos work,BlockPos cash,String role) {
         authorize(c,true);
+        require(PrivatePayroll.logistics(role),"Выберите кладовщика или курьера");
         var level=c.level();
         var town=c.town();
         var head=SettlementService.bedHead(level,bed);
@@ -173,9 +178,9 @@ public final class PrivateEmployment {
         var id=SettlementService.identity(level,town,npc);
         require(level.getWorldBorder().isWithinBounds(cell) && EasyNpcBridge.fresh(id,level)
                 && level.getServer().getResourceManager().getResource(SettlementService.APPLICANT).isPresent(),
-                "новый кладовщик недоступен");
+                "новый работник недоступен");
         var p=new SettlementResidency.Person(npc,head.asLong(),work.asLong(),"minecraft:chest",level.getGameTime(),
-                PrivatePayroll.ROLE,SettlementResidency.Form.PRIVATE,SettlementResidency.Stage.SETTLED,
+                role,SettlementResidency.Form.PRIVATE,SettlementResidency.Stage.SETTLED,
                 new SettlementResidency.Contract(npc,c.actor().getUUID(),cash.asLong()));
         var a=c.roster().signPrivate(town,p);
         for (var chest:List.of(source,box)) {
@@ -243,7 +248,7 @@ public final class PrivateEmployment {
     private static boolean confirm(ServerLevel level,Town town,Account a) {
         var e=live(level,town,a);
         if (e==null) return false;
-        e.setCustomName(Component.literal("Кладовщик"));
+        e.setCustomName(MailStaff.name(a.person().profession()));
         SettlementRoster.get(level).updatePrivate(town,a,a.transition(State.ACTIVE));
         return true;
     }
