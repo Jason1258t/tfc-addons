@@ -42,10 +42,13 @@ public final class PolymerStartTest {
 
     private static final List<String> WET = List.of("vessel", "prime", "inject", "measure");
 
+    private static final List<String> RECOVERY = List.of("pair", "liquid", "charge", "return");
+    private static final BlockPos RECEIVER = VAT.east(6);
+
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("industrypolymer").requires(s -> s.hasPermission(2));
-        for (String stage : java.util.stream.Stream.of(STEPS, RAW, WET).flatMap(List::stream).toList()) root.then(Commands.literal(stage).executes(c -> run(c.getSource(), stage)));
+        for (String stage : java.util.stream.Stream.of(STEPS, RAW, WET, RECOVERY).flatMap(List::stream).toList()) root.then(Commands.literal(stage).executes(c -> run(c.getSource(), stage)));
         event.getDispatcher().register(root);
     }
 
@@ -59,34 +62,21 @@ public final class PolymerStartTest {
             var storage = level.getServer().getCommandStorage();
             var id = DestroyExtras.rl("test/polymer");
             var state = storage.get(id).copy();
-            boolean rawPath = RAW.contains(stage);
-            boolean wetPath = WET.contains(stage);
-            int step = (wetPath ? WET : rawPath ? RAW : STEPS).indexOf(stage);
-            if (step == 0) state.putBoolean("WetPath", wetPath);
-            require(state.getBoolean("WetPath") == wetPath, "wrong scenario");
-            if (step == 0) state.putBoolean("RawPath", rawPath);
-            require(state.getBoolean("RawPath") == rawPath, "wrong scenario");
+            var steps = List.of(STEPS, RAW, WET, RECOVERY).stream()
+                .filter(route -> route.contains(stage)).findFirst().orElseThrow();
+            int step = steps.indexOf(stage);
+            if (step == 0) state.putString("Scenario", steps.getFirst());
+            require(state.getString("Scenario").equals(steps.getFirst()), "wrong scenario");
             require(level == level.getServer().overworld() && state.getInt("Step") == step, stage);
             if (step > 0) require(level.getGameTime() > state.getLong("Tick"), "wait for port");
-            if (step == 0) {
-                var min = VAT.offset(-1, -1, -2);
-                var max = VAT.offset(1, 1, 0);
-                for (var p : BlockPos.betweenClosed(min, max)) require(level.isEmptyBlock(p), "occupied " + p);
-                for (var p : BlockPos.betweenClosed(min, max))
-                    if (!p.equals(VAT.north()) && !p.equals(VAT))
-                        level.setBlockAndUpdate(p, Blocks.NETHERITE_BLOCK.defaultBlockState());
-                level.setBlockAndUpdate(VAT, DestroyBlocks.VAT_CONTROLLER.getDefaultState()
-                    .setValue(VatControllerBlock.FACING, Direction.SOUTH));
-            }
-            var vat = (VatControllerBlockEntity) Objects.requireNonNull(level.getBlockEntity(VAT));
-            if (step == 0 && vat.getVatOptional().isEmpty()) vat.tryMakeVat();
-            require(vat.getVatOptional().isPresent(), "vat");
+            var vat = chamber(level, VAT, step == 0);
+            if (steps == RECOVERY) chamber(level, RECEIVER, step == 0);
             var gas = output(level, "crude_oil", 4, 1000);
             var acid = output(level, "borax", 0, 500);
             switch (stage) {
                 case "build", "empty", "vessel" -> {
                     require(quantity(vat, PROPENE) == 0 && quantity(vat, ISOPROPANOL) == 0, "dirty vat");
-                    if (!rawPath && !wetPath) checkProducts(source);
+                    if (steps == STEPS) checkProducts(source);
                 }
                 case "gas" -> {
                     var split = Objects.requireNonNull(SeparationRecipe.find(level, "column", gas));
@@ -107,6 +97,13 @@ public final class PolymerStartTest {
                     require(portActual == 0 && vatSim == 0 && rawSim == 1000, "recheck fraction boundary");
                     fill(level, gas.copyWithAmount(250));
                 }
+                case "pair" -> require(quantity(vat, ISOPROPANOL) == 0, "dirty feed");
+                case "liquid" -> fill(level, acid);
+                case "charge" -> {
+                    require(quantity(vat, WATER) > 0 && quantity(vat, ISOPROPANOL) == 0, "dirty liquid");
+                    fill(level, gas.copyWithAmount(500));
+                }
+                case "return" -> recover(source, level, vat);
                 case "prime" -> {
                     require(amount(acid, WATER) > 0 && amount(acid, PROTON) > 0
                         && amount(acid, PROPENE) == 0, "borax feed");
@@ -157,6 +154,53 @@ public final class PolymerStartTest {
             error.printStackTrace();
             return 0;
         }
+    }
+
+    private static VatControllerBlockEntity chamber(ServerLevel level, BlockPos pos, boolean build) {
+        if (build) {
+            var min = pos.offset(-1, -1, -2);
+            var max = pos.offset(1, 1, 0);
+            for (var p : BlockPos.betweenClosed(min, max)) require(level.isEmptyBlock(p), "occupied " + p);
+            for (var p : BlockPos.betweenClosed(min, max))
+                if (!p.equals(pos.north()) && !p.equals(pos))
+                    level.setBlockAndUpdate(p, Blocks.NETHERITE_BLOCK.defaultBlockState());
+            level.setBlockAndUpdate(pos, DestroyBlocks.VAT_CONTROLLER.getDefaultState()
+                .setValue(VatControllerBlock.FACING, Direction.SOUTH));
+        }
+        var vat = (VatControllerBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
+        if (build && vat.getVatOptional().isEmpty()) vat.tryMakeVat();
+        require(vat.getVatOptional().isPresent(), "vat");
+        return vat;
+    }
+
+    private static void recover(CommandSourceStack source, ServerLevel level, VatControllerBlockEntity vat) {
+        report(source, vat);
+        var tap = Objects.requireNonNull(level.getCapability(Capabilities.FluidHandler.BLOCK,
+            VAT.north().below(), Direction.DOWN));
+        var input = Objects.requireNonNull(level.getCapability(Capabilities.FluidHandler.BLOCK,
+            RECEIVER.north(2), Direction.NORTH));
+        int liquid = vat.getLiquidTankContents().getAmount();
+        var drained = tap.drain(liquid, EXECUTE);
+        double total = amount(drained, ISOPROPANOL);
+        int control = input.fill(drained.copy(), SIMULATE);
+        source.sendSystemMessage(Component.literal("POLY drain liquid=" + liquid + " out=" + drained.getAmount()
+            + " ipa=" + total + " wholeSim=" + control));
+        require(liquid > 0 && total > 0 && control == liquid && drained.getAmount() == liquid, "bottom drain");
+        var plan = SeparationRecipe.find(level, "column", drained);
+        source.sendSystemMessage(Component.literal("POLY column=" + (plan == null ? 0 : plan.outputs().size())));
+        require(plan != null, "column rejected drained liquid");
+        double found = 0;
+        for (var cut : plan.outputs()) {
+            double carried = amount(cut, ISOPROPANOL);
+            if (carried <= 0) continue;
+            found += carried;
+            int sim = input.fill(cut.copy(), SIMULATE);
+            int actual = input.fill(cut.copy(), EXECUTE);
+            source.sendSystemMessage(Component.literal("POLY returnCut=" + BuiltInRegistries.FLUID.getKey(cut.getFluid())
+                + " mB=" + cut.getAmount() + " ipa=" + carried + " sim=" + sim + " actual=" + actual));
+            require(sim == 0 && actual == 0, "return route open");
+        }
+        require(Math.abs(total - found) < .001, "alcohol balance");
     }
 
     private static IFluidHandler port(ServerLevel level) {
