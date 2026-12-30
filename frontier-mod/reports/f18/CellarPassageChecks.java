@@ -21,6 +21,15 @@ public class CellarPassageChecks {
         Bootstrap.bootStrap();
         var p=new BlockPos(1617,200,1608);
         var dest=p.south();
+        var wheel=dest.south();
+        var stuck=new net.minecraft.world.phys.Vec3(1617.4165927428915,200,1610.2284910823257);
+        var body=net.minecraft.world.phys.AABB.ofSize(stuck.add(0,0.9,0),0.6,1.8,0.6);
+        if (stuck.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(dest))>2.25
+                || CellarPassage.atStand(dest,wheel,BlockPos.containing(stuck),body)
+                || CellarPassage.atStand(dest,wheel,dest,body.move(0,0,-0.4))
+                || CellarPassage.atStand(dest,wheel,p,body.move(0,0,-2))
+                || !CellarPassage.atStand(dest,wheel,dest,body.move(0,0,-0.75)))
+            throw new AssertionError("PLACE must clear wheel after 095818-b0c6 overshoot");
         var path=new Path(List.of(new Node(1617,200,1607),new Node(1617,200,1608),new Node(1617,200,1609)),dest,true);
         var door=Blocks.IRON_DOOR;
         int ok=0;

@@ -19,6 +19,12 @@ final class CellarPassage {
     private static final ResourceLocation DOOR=ResourceLocation.parse("firmalife:sealed_brick_door");
     private CellarPassage() {}
 
+    // A worker who overshoots the approach by one block is still inside the normal 1.5 block
+    // arrival radius. Keep the route until both feet and the whole body clear the wheel cell.
+    static boolean atStand(BlockPos stand,BlockPos wheel,BlockPos feet,net.minecraft.world.phys.AABB body) {
+        return stand.equals(feet) && !body.intersects(new net.minecraft.world.phys.AABB(wheel));
+    }
+
     static boolean allowed(Path path,BlockPos target,Block door,Function<BlockPos,BlockState> read,
                            Predicate<BlockPos> permitted) {
         if (path==null || !path.canReach() || !target.equals(path.getTarget())) return false;

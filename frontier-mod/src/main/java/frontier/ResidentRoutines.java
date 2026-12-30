@@ -95,7 +95,9 @@ public final class ResidentRoutines {
     // A moving escort target is a new leg. Failed requests for the same cell still use the normal retry budget.
     if((service!=null || milk!=null && (milk.phase==MilkRun.Phase.HAUL || milk.phase==MilkRun.Phase.BACK)) && old!=null && !target.equals(old.target()))
         retry=policy.retry(phase,null,now);
-    var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,kitchen!=null || pizza!=null || cheese!=null || milk!=null || cellar!=null || service!=null);
+    var placement=cellar!=null && cellar.phase==CellarJob.Phase.PLACE?dest.focus:null;
+    var motion=EasyNpcBridge.observeRoutine(id,level,dest.stand,
+            kitchen!=null || pizza!=null || cheese!=null || milk!=null || cellar!=null || service!=null,placement);
     if(motion==EasyNpcBridge.RoutineMotion.ARRIVED){state=State.ARRIVED;EasyNpcBridge.lookAtRoutine(id,level,dest.focus);
      if(dairy!=null || kitchen!=null || pizza!=null || cheese!=null || milk!=null || cellar!=null || service!=null){
       boolean advanced=service!=null?service.arrive(level,dest.focus):cellar!=null?cellar.arrive(level,dest.focus):milk!=null?milk.arrive(level,dest.focus):dairy!=null?dairy.arrive(level,dest.focus):cheese!=null?cheese.arrive(level,dest.focus):pizza!=null?pizza.arrive(level,dest.focus):kitchen.arrive(level,dest.focus);

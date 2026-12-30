@@ -74,6 +74,56 @@
     }
   },
   "chains": {
+    "frontier-dairy-journey18": {
+      "steps": [
+        {
+          "name": "journey",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "save": true,
+          "cmd": ["frontier-cheese-worker18-test journey", "sleep 490", "frontier-cheese-worker18-test report"],
+          "expect": [
+            "FRONTIER CHEESEWORKER18 CHECKPOINT milk=4000 reserve=6000 stale=blocked cancelled=true empty=true cheese=ready",
+            "FRONTIER CHEESEWORKER18 CHECKPOINT cellar=RIPEN count=4 aging=true door=open stale=blocked replay=blocked once=true walk=true",
+            "FRONTIER CHEESEWORKER18 PASS manual=1 remaining=3 credited=0 lost=true stale=blocked cleared=true replay=blocked accelerated=true journey=linked milk=4000 reserve=6000 whey=4000 curds=1 carrier=returned worker="
+          ],
+          "failOn": ["ASSERTFAIL", "FRONTIER CHEESEWORKER18 FAIL"],
+          "timeout": 1800
+        }
+      ]
+    },
+    "frontier-counter18": {
+      "steps": [
+        {"name":"park","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-counter18-test park","sleep 16","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 SAVED ready=2 vessel=1 legacy=migrated active=1 paid=0"],
+         "failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"claim","kind":"server","world":"park","save":true,
+         "cmd":["frontier-counter18-test claim","sleep 16","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS reload=true reverse=true vessel=empty swap=blocked replay=blocked paid=96 active=1"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-shelf18": {
+      "steps": [
+        {"name":"shelf","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-counter18-test shelf","sleep 18","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS tier=II shelf=empty paid=48 date=kept foreign=blocked climate="],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-cold18": {
+      "steps": [
+        {"name":"cold","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-counter18-test cold","sleep 38","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 SAVED tier=II slots=9 full=true cold=1/4 off=1 paid=0"],
+         "failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"thaw","kind":"server","world":"cold","save":true,
+         "cmd":["frontier-counter18-test thaw","sleep 18","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS slots=9 reload=true sold=1 slot=8 paid=48 foreign=blocked rotten=retained discard=free"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-home18-glass": {
       "steps": [
         {"name":"windows","kind":"server","levelType":"minecraft:flat","save":true,

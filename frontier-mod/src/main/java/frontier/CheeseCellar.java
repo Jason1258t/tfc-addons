@@ -38,6 +38,11 @@ final class CheeseCellar {
     }
 
     static boolean ready(ServerLevel l,BlockPos floor,ItemStack wheel) {
+        return ready(l,floor,wheel,null);
+    }
+
+    // Only the route search can ignore its own carrier. Placement still checks every entity.
+    static boolean ready(ServerLevel l,BlockPos floor,ItemStack wheel,net.minecraft.world.entity.Entity carrier) {
         if (!loaded(l,floor) || !plain(wheel) || !l.getWorldBorder().isWithinBounds(floor)) return false;
         var pos=floor.above();
         var support=l.getBlockState(floor);
@@ -45,7 +50,13 @@ final class CheeseCellar {
         return !support.hasBlockEntity() && !support.canBeReplaced() && support.getFluidState().isEmpty()
                 && support.isFaceSturdy(l,floor,Direction.UP) && l.isEmptyBlock(pos)
                 && l.getBlockEntity(pos)==null && state.canSurvive(l,pos)
-                && l.isUnobstructed(state,pos,CollisionContext.empty());
+                && clear(l,state,pos,carrier);
+    }
+
+    private static boolean clear(ServerLevel l,BlockState state,BlockPos pos,net.minecraft.world.entity.Entity carrier) {
+        if (carrier==null) return l.isUnobstructed(state,pos,CollisionContext.empty());
+        var shape=state.getCollisionShape(l,pos,CollisionContext.empty());
+        return shape.isEmpty() || l.isUnobstructed(carrier,shape.move(pos.getX(),pos.getY(),pos.getZ()));
     }
 
     /** Refusal leaves the wheel with the caller. A disputed event must be held, never retried blindly. */

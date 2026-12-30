@@ -276,6 +276,10 @@ public final class EasyNpcBridge {
     // refuses even to search from there. Allow a short physics window before spending a retry.
     private static final Map<Entity,Long> LANDING=new java.util.WeakHashMap<>();
     static RoutineMotion observeRoutine(VisitorIdentity id,ServerLevel level,BlockPos target,boolean needsGround){
+        return observeRoutine(id,level,target,needsGround,null);
+    }
+    static RoutineMotion observeRoutine(VisitorIdentity id,ServerLevel level,BlockPos target,boolean needsGround,
+                                        @Nullable BlockPos wheel){
         try { if(!hired(id,level))return RoutineMotion.MISSING;var a=groundAgent(id,level);if(a==null)return RoutineMotion.MISSING;
             if(needsGround && !a.mob.onGround() && !a.mob.isInLiquid() && a.navigation.isDone()){
                 long now=level.getGameTime();
@@ -285,7 +289,8 @@ public final class EasyNpcBridge {
                 return RoutineMotion.IDLE;
             }
             LANDING.remove(a.mob);
-            if(a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25){
+            if(a.mob.distanceToSqr(Vec3.atBottomCenterOf(target))<=2.25
+                    && (wheel==null || CellarPassage.atStand(target,wheel,a.mob.blockPosition(),a.mob.getBoundingBox()))){
                 if(needsGround && !a.mob.onGround())return RoutineMotion.MOVING;
                 if(target.equals(a.navigation.getTargetPos())&&!a.navigation.isDone())a.navigation.stop();disableRoutine(a);return RoutineMotion.ARRIVED;
             }

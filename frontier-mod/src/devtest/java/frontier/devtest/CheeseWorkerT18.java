@@ -952,7 +952,8 @@ public final class CheeseWorkerT18 {
                 +(seen.target()==null?"none":BlockPos.of(seen.target()).toShortString())
                 +" pass="+nav.canPassDoors()+" open="+nav.canOpenDoors()
                 +" reachable="+(path==null?"none":path.canReach())+" crosses="+crosses
-                +" insideDoor="+mob.blockPosition().equals(DOOR);
+                +" insideDoor="+mob.blockPosition().equals(DOOR)
+                +" coversWheel="+mob.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(CELLAR));
         if (lastRoute.equals(state)) return;
         lastRoute=state;
         routeLines++;
@@ -971,7 +972,7 @@ public final class CheeseWorkerT18 {
         boolean entered=!phase.equals(last);
         require(cellarOrder.equals(view.getUUID("Order")) && view.getLong("Floor")==FLOOR.asLong()
                 && !view.getString("Status").isBlank(),"lost cellar order "+view);
-        if (entered || ticks%200==0) System.out.println(LOG+"tick="+ticks+" worker="+npc+" phase="+phase+" "+view.getString("Status"));
+        if (entered || ticks%200<20) System.out.println(LOG+"tick="+ticks+" worker="+npc+" phase="+phase+" "+view.getString("Status"));
         requireCurds(chest(WORK).getItem(2),1);
         contents("firmalife:whey",4000,0);
         verifyPair(true);

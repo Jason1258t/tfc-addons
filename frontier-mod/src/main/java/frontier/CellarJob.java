@@ -98,14 +98,14 @@ final class CellarJob extends SettlementData {
         return DairyAccess.site(c,pos) && DairyAccess.dedicated(c,pos) && !c.roster().claimed(pos.asLong())
                 && !CheeseJob.occupied(c.level(),pos) && !DairyJob.occupied(c.level(),pos);
     }
-    private static void site(Context c,Access a,Plan p,ItemStack wheel) {
+    private static void site(Context c,Access a,Plan p,ItemStack wheel,boolean route) {
         var l=c.level();
         var floor=p.floor();
         var at=floor.above();
         for (var pos:new BlockPos[]{floor,at}) require(freeSite(c,pos),
                 "Выберите свободное место внутри поселения");
         require(DairyAccess.permissions(l,c.actor(),a.npc(),null,floor,at),"Сыровару нужен доступ к полу и месту для сыра");
-        require(CheeseCellar.ready(l,floor,wheel),"Нужна свободная клетка над прочным полом погреба");
+        require(CheeseCellar.ready(l,floor,wheel,route?a.npc():null),"Нужна свободная клетка над прочным полом погреба");
         var stand=ResidentRoutines.adjacent(l,at);
         require(stand!=null && stand.closerThan(p.staff().work(),ResidentRoutinePolicy.get().maxRouteDistance),
                 "Оставьте проход рядом с головкой в пределах пути от рабочего сундука");
@@ -143,7 +143,7 @@ final class CellarJob extends SettlementData {
                 && !Plan.uses(s.work(),other.plan.floor()) && !Plan.uses(p.floor(),other.plan.floor())
                 && !Plan.uses(p.floor().above(),other.plan.floor()),"Место или головка уже заняты");
         for (var entry:b.services.values()) require(!Plan.uses(entry.staff.work(),p.floor()),CHANGE);
-        site(c,a,p,stock);
+        site(c,a,p,stock,false);
         var state=l.getBlockState(p.floor());
         describe(out,p);
         long now=l.getGameTime();
@@ -219,7 +219,7 @@ final class CellarJob extends SettlementData {
             out.putString("Status",status(c));
         }
 
-        private Access resolve(ServerLevel l) {
+        private Access resolve(ServerLevel l,boolean route) {
             if (phase!=Phase.PICKUP && phase!=Phase.PLACE) return null;
             var s=plan.staff();
             var owner=l.players().stream().filter(p->s.owner().equals(p.getUUID())).findFirst().orElse(null);
@@ -228,7 +228,7 @@ final class CellarJob extends SettlementData {
                 var c=LandFoundation.context(owner,s.core());
                 var a=source(c,s,phase==Phase.PICKUP);
                 require(a.wheel().equals(plan.wheel()) && stamped(a.chest()),"Проверьте метку партии на рабочем сундуке");
-                site(c,a,plan,phase==Phase.PICKUP?a.chest().getItem(3):cargo);
+                site(c,a,plan,phase==Phase.PICKUP?a.chest().getItem(3):cargo,route && phase==Phase.PLACE);
                 reason=null;
                 return a;
             } catch (IllegalStateException | IllegalArgumentException issue) {
@@ -237,11 +237,11 @@ final class CellarJob extends SettlementData {
             }
         }
         BlockPos target(ServerLevel l) {
-            if (resolve(l)==null) return null;
+            if (resolve(l,true)==null) return null;
             return phase==Phase.PICKUP?plan.staff().work():plan.floor().above();
         }
         boolean arrive(ServerLevel l,BlockPos focus) {
-            var a=resolve(l);
+            var a=resolve(l,false);
             if (a==null || !focus.equals(phase==Phase.PICKUP?plan.staff().work():plan.floor().above())) return false;
             var target=phase==Phase.PICKUP?Vec3.atCenterOf(focus):Vec3.atBottomCenterOf(focus);
             var npc=a.npc();
