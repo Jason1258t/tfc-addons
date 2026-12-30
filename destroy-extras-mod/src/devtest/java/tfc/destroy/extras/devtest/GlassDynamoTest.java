@@ -202,10 +202,14 @@ final class GlassDynamoTest {
         require(b.isEmpty(), "probe output");
     }
 
-    private void craftMatches(String expected, List<ItemStack> grid) {
+    private List<String> craftingIds(List<ItemStack> grid) {
         var input = CraftingInput.of(3, 3, grid);
-        var ids = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, level).stream()
-            .map(h -> h.id().toString()).toList();
+        return level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, level).stream()
+            .map(h -> h.id().toString()).sorted().toList();
+    }
+
+    private void craftMatches(String expected, List<ItemStack> grid) {
+        var ids = craftingIds(grid);
         log("grid=" + ids);
         require(ids.equals(expected == null ? List.of() : List.of(expected)), "craft=" + expected);
     }
@@ -352,7 +356,10 @@ final class GlassDynamoTest {
 
     private void drive() throws ReflectiveOperationException {
         var alloy = take(ALLOY_MIX, ALLOY, 6);
-        var shafts = craft("create:shaft", 8, List.of(alloy.split(1), ItemStack.EMPTY, ItemStack.EMPTY, alloy.split(1)));
+        var shaftGrid = List.of(alloy.split(1), ItemStack.EMPTY, ItemStack.EMPTY, alloy.split(1),
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+        craftMatches("create:crafting/kinetics/shaft", shaftGrid);
+        var shafts = craft("create:shaft", 8, shaftGrid);
         var grid = new ArrayList<>(List.of(alloy.split(1), shafts.split(1), alloy.split(1), item(COPPER),
             item("minecraft:raw_iron"), item(COPPER), alloy.split(1), item(COAL), alloy.split(1)));
         craftMatches("destroy:crafting/dynamo", grid);
@@ -389,6 +396,7 @@ final class GlassDynamoTest {
             var fiber = take(pos, FIBER, 3);
             for (int i = 0; i < 3; i++) grid.add(fiber.split(1));
         }
+        craftMatches("destroy:crafting/carbon_fiber_block", grid);
         var block = craft("destroy:carbon_fiber_block", 1, grid);
         placeItem(ARC.above(), block);
         require(level.getBlockState(dynamo).getValue(DynamoBlock.ARC_FURNACE)
@@ -421,8 +429,19 @@ final class GlassDynamoTest {
     private void blow() {
         log("glass=" + glass(MIX) + " sodium=" + glass(NA));
         require(glass(MIX) == 1000 && glass(NA) == 1000, "glass yield");
-        var pipe = craft("destroy:blowpipe", 1, List.of(item(SHEET), item(SHEET), item(SHEET),
+        // Контроль исходной горизонтальной сетки Destroy и IE без забора результата.
+        var horizontal = craftingIds(List.of(item(SHEET), item(SHEET), item(SHEET),
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, item(SHEET), item(SHEET), item(SHEET)));
+        log("horizontal=" + horizontal);
+        require(horizontal.contains("destroy:crafting/blowpipe") && !horizontal.contains(PREFIX + "blowpipe"), "old pipe");
+        var vertical = new ArrayList<ItemStack>();
+        for (int i = 0; i < 3; i++) {
+            vertical.add(item(SHEET));
+            vertical.add(ItemStack.EMPTY);
+            vertical.add(item(SHEET));
+        }
+        craftMatches(PREFIX + "blowpipe", vertical);
+        var pipe = craft("destroy:blowpipe", 1, vertical);
         var tool = (BlowpipeItem)pipe.getItem();
         var cylinder = (GlassblowingRecipe)recipe(CYLINDER);
         var required = cylinder.getFluidIngredients().getFirst();
@@ -440,6 +459,8 @@ final class GlassDynamoTest {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         for (int x = -2; x <= 3; x++) for (int z = -2; z <= 2; z++)
             place(PIPE.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+        // Ограничитель за выходом трубки удерживает готовый предмет в зоне сбора.
+        for (int z = -2; z <= 2; z++) place(PIPE.offset(3, 0, z), Blocks.STONE.defaultBlockState());
         var state = tool.getBlock().defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST);
         place(PIPE, state);
         state.getBlock().setPlacedBy(level, PIPE, state, player, pipe);
