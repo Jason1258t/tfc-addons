@@ -79,8 +79,12 @@ public final class ApplicantAttractionScene {
    var state=SettlementService.context(c.player(),core,false);var town=state.town();var residents=town.residents();
    scene.check("three vacancies hold three distinct real residents",both[0]&&residents.size()==3&&residents.stream().map(SettlementRoster.Resident::npc).distinct().count()==3);
    boolean owned=residents.stream().allMatch(r->{var id=new VisitorIdentity(r.npc(),town.owner(),c.level().dimension().location().toString(),core);var handle=EasyNpcBridge.find(r.npc(),c.level()).handle();return handle!=null&&EasyNpcBridge.owned(id,c.level(),handle);});
-   long entities=c.level().getEntitiesOfClass(LivingEntity.class,new AABB(core).inflate(12,3,9)).stream().filter(e->BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("easy_npc:villager")).count();
-   scene.check("every resident is one marked entity; no duplicate NPCs near the homes",owned&&entities==3);
+   var group=c.level().getEntitiesOfClass(LivingEntity.class,new AABB(core).inflate(12,3,9));
+   var humans=group.stream().filter(e->BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("easy_npc:humanoid"))
+           .map(LivingEntity::getUUID).toList();
+   scene.check("no legacy villager spawned in the new applicant scene",group.stream()
+           .noneMatch(e->BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("easy_npc:villager")));
+   scene.check("every resident is one marked entity; no duplicate NPCs near the homes",owned&&humans.size()==3&&residents.stream().allMatch(r->humans.contains(r.npc())));
   });
   scene.camera(-5,3,-1,12,90,25).ticks(20).shot("automatic-applicant").ticks(60);scene.start();
  }
