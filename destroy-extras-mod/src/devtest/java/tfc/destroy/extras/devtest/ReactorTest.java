@@ -103,8 +103,8 @@ public final class ReactorTest {
                 check(index == STAGES.size(), "incomplete run");
                 if (stage.equals("gas")) gas(); else ammonia();
                 level.getServer().getCommandStorage().set(SAVE, data);
-            } else if (List.of("recover", "releaseMain", "releaseSide", "checkpoint", "resumed",
-                "refill", "reuse", "makeup", "third").contains(stage)) {
+            } else if (List.of("supply", "charge", "recover", "releaseMain", "releaseSide", "checkpoint", "resumed",
+                "refill", "reuse", "makeup", "third", "loop", "dose", "fourth").contains(stage)) {
                 check(index == STAGES.size(), "incomplete run");
                 recycle(stage);
                 level.getServer().getCommandStorage().set(SAVE, data);
@@ -424,13 +424,30 @@ public final class ReactorTest {
         var water = port(WATER_TANK, WEST);
         var inlet = port(BATH, WEST);
         var expected = sample("FirstSpent").copyWithAmount(250);
+        var loop = new EtchantLoop(level, BATH, PROCESSOR);
+        var anode = port(ElectrolyzerRig.world(M2, SOUTH, 2, 2, 1), UP);
         switch (step) {
+            case "supply" -> {
+                check(!data.contains("Supply") && amount(anode) == 200 && amount(port(CL, EAST)) == 0
+                    && amount(port(CL, WEST)) == 0, "source before analysis");
+                var actual = move(anode, port(CL, WEST), 50);
+                check(amount(anode) == 150 && FluidStack.matches(actual, sample("Cl2")), "M2 chlorine withdrawal");
+                data.putBoolean("Supply", true);
+                say("supply M2=200 withdrawn=50 left=150 transfer=port");
+            }
+            case "charge" -> {
+                check(data.getBoolean("Supply") && amount(gas) == 0, "unexpected gas");
+                loop.supply();
+                var actual = identified(CL, "Cl2", ProcessGas.CHLORINE.fluid(), port(loop.chlorine(), WEST));
+                sample("NamedCl2", actual);
+                say("charge analyser=0 tank=50 transfer=port");
+            }
             case "recover" -> {
                 check(amount(waste) == 500 && p.batches == 0, "initial stock");
                 check(FluidStack.matches(move(waste, feed, 250), expected), "actual waste");
-                var standard = IdentifiedFluids.identify(sample("Cl2"));
-                check(standard.is(ProcessGas.CHLORINE.fluid()), "named chlorine");
-                fill(gas, standard.copyWithAmount(50));
+                check(amount(port(loop.chlorine(), WEST)) == 0 && amount(anode) == 150
+                    && FluidStack.matches(gas.getFluidInTank(0), sample("NamedCl2")), "chlorine pump");
+                say("chargeDelivered tank=0 gas=50 transfer=pump");
                 fill(main, new FluidStack(Fluids.WATER, 8000));
                 fill(side, new FluidStack(Fluids.WATER, 8000));
             }
@@ -497,6 +514,56 @@ public final class ReactorTest {
                     && Math.abs(moles(spent, IRON_III)-3) < .001 && Math.abs(moles(spent, IRON_II)-6) < .001
                     && Math.abs(moles(spent, COPPER_II)-3) < .001, "third board");
                 say("boards=3 makeup=50 chlorineUsed=6 storedReturn=200 side=100 waste " + chemistry(spent));
+            }
+            case "loop" -> {
+                check(bath().batches == 3 && p.batches == 2 && amount(waste) == 250 && amount(feed) == 0
+                    && amount(main) == 200 && amount(side) == 100 && amount(inlet) == 0 && amount(water) == 3850
+                    && amount(gas) == 44, "loop stock");
+                sample("LoopWaste", waste.getFluidInTank(0));
+                loop.assemble();
+                // Изолируем предыдущие продукты и отмеряем воду до включения линии.
+                sample("Reserve", move(main, port(loop.reserve(), WEST), 200));
+                sample("Copper", move(side, port(loop.copper(), WEST), 100));
+                check(move(water, port(loop.dose(), WEST), 50).is(Fluids.WATER), "metered water");
+                blanks(5, 12);
+                say("loop start waste=250 reserve=200 copper=100 water=3800 dose=50 gas=44");
+            }
+            case "dose" -> {
+                var old = sample("LoopWaste");
+                var fresh = bath().input.getFluid();
+                var copper = port(loop.newCopper(), WEST).getFluidInTank(0);
+                say("loop return " + chemistry(fresh) + " side " + chemistry(copper));
+                check(p.batches == 3 && bath().batches == 3 && bath().progress == 0 && amount(gas) == 41
+                    && amount(feed) == 0 && amount(waste) == 0 && amount(main) == 0 && amount(side) == 0
+                    && fresh.getAmount() == 200 && copper.getAmount() == 50 && amount(port(loop.dose(), WEST)) == 50
+                    && Math.abs(moles(fresh, IRON_III) - 9) < .001 && moles(fresh, COPPER_II) == 0
+                    && moles(fresh, IRON_II) == 0 && moles(copper, IRON_II) == 0 && moles(copper, IRON_III) == 0
+                    && Math.abs(moles(copper, COPPER_II) - moles(old, COPPER_II)) < .001
+                    && Math.abs(moles(copper, WATER) + moles(fresh, WATER) - moles(old, WATER)) < .005
+                    && Math.abs(moles(copper, CHLORIDE) + moles(fresh, CHLORIDE) - moles(old, CHLORIDE) - 6) < .001,
+                    "loop M13 balance");
+                sample("LoopReturn", fresh);
+                loop.connectWater();
+            }
+            case "fourth" -> {
+                loop.verifyDrives();
+                board(0, 4);
+                board(3, 10);
+                board(4, 7);
+                board(5, 12);
+                var spent = waste.getFluidInTank(0);
+                check(bath().batches == 4 && bath().progress == 0 && bath().spent.isEmpty() && amount(inlet) == 0
+                    && items(BATH).getStackInSlot(1).isEmpty() && amount(water) == 3800 && amount(port(loop.dose(), WEST)) == 0
+                    && amount(anode) == 150 && p.batches == 3 && amount(feed) + amount(main) + amount(side) == 0
+                    && FluidStack.matches(gas.getFluidInTank(0), sample("NamedCl2").copyWithAmount(41))
+                    && FluidStack.matches(port(loop.reserve(), WEST).getFluidInTank(0), sample("Reserve"))
+                    && FluidStack.matches(port(loop.copper(), WEST).getFluidInTank(0), sample("Copper"))
+                    && amount(port(loop.newCopper(), WEST)) == 50 && spent.getAmount() == 250
+                    && Math.abs(moles(spent, IRON_III) - 3) < .001 && Math.abs(moles(spent, IRON_II) - 6) < .001
+                    && Math.abs(moles(spent, COPPER_II) - 3) < .001
+                    && Math.abs(moles(spent, WATER) - moles(sample("LoopReturn"), WATER)
+                    - 50*LegacyMixture.pure(WATER).getConcentrationOf(WATER)) < .005, "loop fourth balance");
+                say("boards=4 reserve=200 copper=100+50 water=3800 dose=0 anode=150 chlorineUsed=9 waste " + chemistry(spent));
             }
             default -> throw new IllegalArgumentException(step);
         }
