@@ -128,7 +128,7 @@ final class MailCourier {
         var roster=SettlementRoster.get(l);
         var town=roster.town(dest.town);
         require(!roster.quarantined() && town!=null,"Проверьте поселение");
-        require(t.depot==null || town.core()==start.asLong(),"Проверьте адрес фактории");
+        require(t.depot==null || town.core()==t.depot.core().asLong(),"Проверьте адрес фактории");
         if (!dest.free(t.slot()) || !l.hasChunkAt(start) || src!=null && !src.intact(l)
                 || t.phase!=Phase.BACK && !dest.intact(l)) {
             if (t.phase==Phase.RESCUE) { t.walk.stop(); t.status="Ждём сверки адреса"; }
@@ -181,7 +181,7 @@ final class MailCourier {
         t.status="";
         if (t.phase==Phase.COLLECT) {
             if (!t.walk.arrived(l,a,dest.pos)) { waiting(book,t,l.getGameTime()); return; }
-            if ((t.depot==null?best(l,a,start).stand():MailReturns.stand(l,a,start))==null) {
+            if (t.depot==null?best(l,a,start).stand()==null:!MailReturns.reachable(l,a,t.depot.core())) {
                 book.defer(t,l.getGameTime(),"Нет пути к отправителю");
                 return;
             }

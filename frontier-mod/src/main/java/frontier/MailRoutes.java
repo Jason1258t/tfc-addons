@@ -129,7 +129,7 @@ public final class MailRoutes extends SettlementData {
         Slot slot() {return ticket==null?Slot.PARCEL:Slot.ORDER;}
         int total() {return ticket==null?0:ticket.menu().price()+MailFunds.FEE;}
         BlockPos source(MailRoutes book) {
-            if (depot!=null) return depot.core();
+            if (depot!=null) return depot.road(book.boxes.get(to));
             return ticket==null?book.boxes.get(from).pos:ticket.menu().point().store();
         }
         String label() {

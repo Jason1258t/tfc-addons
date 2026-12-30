@@ -24,7 +24,8 @@ public final class ReturnChecks {
 
     static void ordinary() {
         var b=delivered(); var dest=b.boxes.get(id(41)); var src=b.boxes.get(id(42));
-        reject(()->depart(b,src,store.above()));
+        reject(()->depart(b,src,store.above(2)));
+        reject(()->depart(b,src,store.below()));
         check(b.boxes.get(src.seal)==src && dest.forward==null);
         b.decline(dest,dest.parcelId);
         b.collect(dest); // sender offline, still has an address
@@ -74,7 +75,7 @@ public final class ReturnChecks {
                 case 0 -> row.putString("Phase","OUT");
                 case 1 -> row.putUUID("From",id(43));
                 case 2 -> row.getCompound("Depot").putUUID("Town",id(77));
-                case 3 -> row.getCompound("Depot").putLong("Core",store.above().asLong());
+                case 3 -> row.getCompound("Depot").putLong("Core",store.above(2).asLong());
                 case 4 -> row.remove("Depot");
             }
             damaged(bad);
@@ -85,6 +86,29 @@ public final class ReturnChecks {
 
     static void seed(Path path) throws Exception {
         ordinary();
+        for (var dir:net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var post=TradePost.Layout.fromBook(store.above(),dir);
+            for (var road:java.util.List.of(store,store.above())) {
+                var entry=approach(post,road,dir);
+                check(entry.entrance().equals(post.customer()) && entry.stand().equals(road.relative(dir,2)));
+                check(approach(post,road,dir.getOpposite())==null);
+            }
+        }
+        var raised=delivered();
+        var address=raised.boxes.get(id(41));
+        depart(raised,raised.boxes.get(id(42)),store.above());
+        raised.decline(address,address.parcelId);
+        raised.collect(address);
+        var restored=reload(raised);
+        var toBook=restored.trips.get(id(501));
+        check(toBook.source(restored).equals(store) && toBook.depot.core().equals(store.above()));
+        toBook.phase=Phase.BACK; toBook.worker=id(201); toBook.job=id(202);
+        MailReturns.store(restored,toBook);
+        var atBook=reload(restored);
+        var bag=new SimpleContainer(36);
+        reject(()->claim(atBook,holder,id(501),bag));
+        claim(atBook,new Depot(holder.owner(),holder.town(),store.above()),id(501),bag);
+        check(bag.countItem(Items.PAPER)==3);
         var rejoin=delivered();
         depart(rejoin,rejoin.boxes.get(id(42)),store);
         rejoin.reconnect(address(2));

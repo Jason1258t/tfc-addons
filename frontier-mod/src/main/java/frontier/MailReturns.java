@@ -30,9 +30,12 @@ final class MailReturns {
         static Depot read(CompoundTag n) {
             return new Depot(n.getUUID("Owner"),n.getUUID("Town"),BlockPos.of(SettlementData.number(n,"Core")));
         }
+        BlockPos road(Address dest) { return core.atY(dest.pos.getY()); }
         void check(Address dest) {
-            require(town.equals(dest.town) && !owner.equals(dest.owner) && core.getY()==dest.pos.getY()
-                    && core.distManhattan(dest.pos)<=48 && !core.equals(dest.pos),"Сверьте адрес фактории");
+            // The book may stand on the raised foundation of the trading post.
+            int rise=core.getY()-dest.pos.getY();
+            require(town.equals(dest.town) && !owner.equals(dest.owner) && rise>=0 && rise<=1
+                    && road(dest).distManhattan(dest.pos)<=48 && !road(dest).equals(dest.pos),"Сверьте адрес фактории");
         }
     }
 
@@ -67,29 +70,39 @@ final class MailReturns {
                 && (t.seal==null || t.seal.returning()) && !full(book),"Сверьте обратный рейс к фактории");
     }
 
-    // The roof leaves only one clear block under it. Stop outside the pavilion at its open side.
-    static BlockPos stand(ServerLevel level,CourierAccess access,BlockPos core) {
-        int shortest=Integer.MAX_VALUE;
-        BlockPos result=null;
-        for (var d:Direction.Plane.HORIZONTAL) {
-            var entrance=core.relative(d);
-            var p=core.relative(d,2);
-            if (!CourierWalk.clear(level,p) || !level.hasChunkAt(entrance) || !level.getBlockState(entrance).isAir()
-                    || !FreeFarmCounter.unclaimed(level,entrance,p)) continue;
-            int steps=PostRoute.distance(level,access.mob(),core,p);
-            if (steps<shortest) { shortest=steps; result=p; }
-        }
-        return result;
+    record Approach(BlockPos entrance,BlockPos stand) {}
+    static Approach approach(TradePost.Layout post,BlockPos road,Direction direction) {
+        if (post==null || direction!=post.front()) return null;
+        var counter=post.customer();
+        if (!counter.atY(road.getY()).equals(road.relative(direction))) return null;
+        return new Approach(counter,road.relative(direction,2));
+    }
+
+    private static Approach entrance(ServerLevel level,CourierAccess access,BlockPos core) {
+        if (!level.hasChunkAt(core) || !(level.getBlockEntity(core) instanceof FactoriaCoreBlockEntity be)
+                || be.isRemoved() || be.postLayout()==null) return null;
+        var post=be.postLayout();
+        var entry=approach(post,access.binding().source(),post.front());
+        if (entry==null || !CourierWalk.clear(level,entry.stand) || !level.hasChunkAt(entry.entrance)
+                || !level.getBlockState(entry.entrance).isAir()
+                || !FreeFarmCounter.unclaimed(level,entry.entrance,entry.stand)) return null;
+        return entry;
+    }
+
+    static boolean reachable(ServerLevel level,CourierAccess access,BlockPos core) {
+        var entry=entrance(level,access,core);
+        return entry!=null && PostRoute.reaches(level,access.mob(),access.binding().source(),entry.stand);
     }
 
     static boolean arrived(ServerLevel level,CourierAccess access,Trip t) {
-        var core=t.depot.core;
-        if (t.stand==null) t.stand=stand(level,access,core);
-        if (t.stand==null) return false;
-        var entrance=BlockPos.containing(core.getCenter().lerp(t.stand.getCenter(),.5));
-        return level.hasChunkAt(entrance) && level.getBlockState(entrance).isAir()
-                && FreeFarmCounter.unclaimed(level,t.stand,entrance)
-                && t.walk.meet(level,access,entrance,t.stand);
+        var entry=entrance(level,access,t.depot.core);
+        if (entry==null) { t.walk.stop(); return false; }
+        if (!entry.stand.equals(t.stand)) {
+            t.walk.stop();
+            t.stand=entry.stand;
+        }
+        // The clerk's counter may be a block above the road. Only the road belongs to the walking path.
+        return t.walk.meet(level,access,entry.entrance.atY(entry.stand.getY()),entry.stand);
     }
 
     static void store(MailRoutes book,Trip t) {
