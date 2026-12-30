@@ -131,7 +131,7 @@ def routes(lots, transforms, tier, depth=3):
 
 def report(export=None):
     raw = catalog('8a95ac2e')
-    require(raw==catalog('8def5e9a')==catalog('c43e17af'), 'market drift')
+    require(raw==catalog('8def5e9a')==catalog('c43e17af')==catalog('ae80caf6'), 'market drift')
     market = json.loads(raw)
     list(audit(market))
     lots = market['lots']

@@ -11,7 +11,7 @@ from pathlib import Path
 SNAPSHOT = '20261117-180033-6dff'
 MANIFEST = '283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029'
 HERE = Path(__file__).resolve().parent
-PROFILE = '46b0f2a8f4ebe70dc1d193c18399f44f1e17e083338f37aefd71854d8ce8e9aa'
+PROFILE = 'e954313a02986cd1b19bf713e092e9943ccabba4cb1e9a51eb5cb411066f24d1'
 
 
 def digest(path):
@@ -37,8 +37,8 @@ def expected(manifest, base=False):
     if (m['id'],m['mc'],m['loader']) != (SNAPSHOT,'1.21.1','neoforge-21.1.251'):
         raise ValueError('wrong profile')
     rows = {r['path']:r['sha256'] for r in m['files'] if r['kind'] in {'config','kubejs','mod'}}
-    record = json.loads((HERE/'c43e17af.json').read_bytes())
-    if record['main']!={'frontier-0.1.0-beta.1.jar':'966a4623849f29cce032150a860703e40c0690c19b1f53bcb1969011732b8794'}:
+    record = json.loads((HERE/'ae80caf6.json').read_bytes())
+    if record['main']!={'frontier-0.1.0-beta.1.jar':'5d5f57016028046a8920e465c9b88a0ad7fd6c8f2b92f185b503ada8138268e4'}:
         raise ValueError('wrong hand-cart candidate')
     guide = record['guide']
     if not base:
@@ -71,7 +71,7 @@ def delta(rows, base):
     for name,value in changes.items():
         path = Path(name)
         if path.name=='frontier-0.1.0-beta.1.jar':
-            file = folders/'wave18/c43e17af'/path.name
+            file = folders/'wave18/ae80caf6'/path.name
         elif name.startswith('mods/'):
             file = folders/'d1-overlay'/path
         else:

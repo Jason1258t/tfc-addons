@@ -25,8 +25,9 @@ def plan():
     frozen = read(HERE/(REV+'.json'))
     require(frozen==inventory(REV) and before==inventory('8def5e9a'), 'pair drift')
     require(all(before[k]==frozen[k] for k in ('dependencies','guide','standSha256')), 'base drift')
-    require(not git('diff','--name-only',REV,'--','src','stand.json','build.gradle','gradle.properties'),
-            'source drift')
+    # The only later game change permitted is the pinned treasury delta.
+    from treasury_1205 import verify
+    verify(frozen,differences)
     deps = ROOT/'build/d1-overlay/mods'
     require(files(deps)==frozen['dependencies'], 'dependencies drift')
     guide = frozen['guide']
