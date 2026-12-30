@@ -75,13 +75,17 @@ def audit(request, receipt, metadata, marker, name='disk'):
     job=match[1]
     require(meta.startswith('Задание '+job+' ') and 'Задание '+job+',' in raw and
             'Приёмка: ПРОЙДЕНА.' in meta and spec['manifest'] in meta and
-            req['snapshot']==spec['snapshot'] and req['requestKey'] in meta,'wrong job or snapshot')
+            req['snapshot']==spec['snapshot'] and req['requestKey']=='FR18-VISIT-8f55dc90-01-'+name
+            and req['requestKey'] in meta,'wrong job or snapshot')
     require('после задания '+SEED in meta and 'мир сохранён:' not in meta and 'levelType' not in req
             and req.get('resultMode')=='metadata' and 'frontier.visit18.disposable' not in request.read_text(),
             'wrong mode or chain')
     require(req['kind']=='server' and req['commands']==step['cmd'] and req['failOn']==['ASSERTFAIL'],
             'unexpected commands')
     parent(step,{'seed':(SEED,True)},req,meta)
+    hashes=re.findall(r'^свои sha256: (.+)$',meta,re.M)
+    require(len(hashes)==1 and sorted(hashes[0].split('; '))==
+            sorted(Path(k).name+' '+v for k,v in step['mods'].items()),'actual mod set')
     lines='\n'.join(line for line in raw.splitlines() if line.startswith('['))
     if name=='carry':
         validate_carry(lines)
