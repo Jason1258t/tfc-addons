@@ -77,12 +77,14 @@ final class MailBag {
     }
 
     static Trip next(MailRoutes book,Trip lead) {
-        if (lead.phase!=Phase.OUT || lead.worker==null || lead.seal!=null || companion(book,lead)!=null) return null;
+        if (lead.phase!=Phase.OUT || lead.retryAt!=0 || lead.worker==null || lead.seal!=null || companion(book,lead)!=null) return null;
         var town=book.boxes.get(lead.to).town;
         boolean after=false;
         for (var t:book.trips.values()) {
             if (t==lead) { after=true; continue; }
-            if (t.worker!=null || !town.equals(book.boxes.get(t.to).town)) continue;
+            if (!t.queued() || !town.equals(book.boxes.get(t.to).town)) continue;
+            // A second meal from the same pickup is checked on the actual tray below.
+            if (t.ticket!=null && !t.readyForPickup && (!after || lead.ticket==null)) continue;
             if (t.phase==Phase.COLLECT) return null;
             if (t.phase==Phase.WAIT) return after && t.slot()==lead.slot()?t:null;
         }

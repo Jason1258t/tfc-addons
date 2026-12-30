@@ -17,6 +17,7 @@ import static frontier.Territory.require;
 @EventBusSubscriber(modid=Frontier.MOD_ID)
 public final class MailRoutes extends SettlementData {
     static final int LIMIT=1024;
+    static final int RETRY_TICKS=200;
     final Map<UUID,Address> boxes=new LinkedHashMap<>();
     final Map<UUID,Trip> trips=new LinkedHashMap<>();
     final HolderLookup.Provider lookup;
@@ -110,6 +111,10 @@ public final class MailRoutes extends SettlementData {
         int attempts;
         boolean planned;
         boolean readyForPickup;
+        long retryAt;
+
+        boolean beforePickup() { return phase==Phase.WAIT || phase==Phase.COLLECT; }
+        boolean queued() { return beforePickup() && worker==null && retryAt==0; }
         MailRescue.Seal seal;
         int watch;
         boolean risk;
@@ -126,6 +131,7 @@ public final class MailRoutes extends SettlementData {
             if (phase==Phase.HELD) return "Нужна сверка квитанции";
             if (follows!=null) return phase==Phase.BACK?"Возврат после первой остановки":"В сумке · вторая остановка";
             if (!status.isEmpty()) return status;
+            if (retryAt!=0) return "Рейс отложен · повторим проверку пути";
             return switch (phase) {
                 case WAIT -> "Ожидает отправки";
                 case COLLECT -> "Отказ · курьер заберёт у получателя";
@@ -143,6 +149,7 @@ public final class MailRoutes extends SettlementData {
                 n.putInt("Watch",watch);
                 n.putBoolean("Risk",risk);
             }
+            if (retryAt!=0) n.putLong("RetryAt",retryAt);
             if (follows!=null) n.putUUID("Follows",follows);
             if (from!=null) n.putUUID("From",from);
             if (ticket!=null) n.put("Ticket",ticket.write());
@@ -201,12 +208,39 @@ public final class MailRoutes extends SettlementData {
         return !quarantined() && dest!=null && boxes.get(dest.seal)==dest && incoming(dest.seal,slot)==null && dest.free(slot);
     }
 
+    // A waiting parcel already has a stack in the journal. Only its phase proves pickup.
+    void defer(Trip t,long now,String reason) {
+        if (trips.get(t.id)!=t || t.retryAt!=0 || t.follows!=null || t.phase==Phase.HELD || t.phase==Phase.RESCUE) return;
+        t.walk.stop();
+        if (t.beforePickup()) {
+            t.worker=null;
+            t.job=null;
+        }
+        t.readyForPickup=false;
+        t.stand=t.meeting=null;
+        t.attempts=0;
+        t.retryAt=Math.addExact(now,RETRY_TICKS);
+        t.status=reason+" · повторим проверку";
+        changed();
+    }
+
+    boolean due(Trip t,long now) {
+        if (t.retryAt==0) return true;
+        // A clock restored from an older world copy must not stall mail indefinitely.
+        if (t.retryAt>now && t.retryAt-now<=RETRY_TICKS) return false;
+        t.retryAt=0;
+        t.status="";
+        changed();
+        return true;
+    }
+
     // LinkedHashMap order is also the on-disk list order. Started trips keep their carrier.
     boolean firstReady(Trip candidate) {
+        if (!candidate.queued()) return false;
         var town=boxes.get(candidate.to).town;
         for (var t:trips.values()) {
             if (t==candidate) return true;
-            if (t.worker==null && (t.phase==Phase.COLLECT || t.phase==Phase.WAIT && (t.ticket==null || t.readyForPickup))
+            if (t.queued() && (t.ticket==null || t.readyForPickup)
                     && town.equals(boxes.get(t.to).town)) return false;
         }
         return false;
@@ -303,6 +337,8 @@ public final class MailRoutes extends SettlementData {
     void add(Trip t) {
         var dest=boxes.get(t.to);
         MailRescue.validate(t);
+        require(t.retryAt==0 || t.retryAt>0 && t.follows==null && (t.beforePickup() && t.worker==null
+                || t.phase==Phase.OUT || t.phase==Phase.BACK),"Сверьте отложенный рейс");
         if (t.follows!=null) {
             require(dest!=null && (t.ticket!=null || boxes.containsKey(t.from)),"Проверьте вторую остановку");
             MailBag.validate(this,t);
@@ -374,6 +410,7 @@ public final class MailRoutes extends SettlementData {
             close(t);
         } else {
             t.phase=Phase.BACK;
+            t.retryAt=0;
             t.walk.stop();
             t.status="";
             t.attempts=0;
@@ -463,6 +500,7 @@ public final class MailRoutes extends SettlementData {
                         n.contains("Cargo")?stack(n,"Cargo",lookup):ItemStack.EMPTY);
                 require(!parcelIds.contains(t.id),"Посылка уже доставлена");
                 t.phase=Phase.valueOf(n.getString("Phase"));
+                if (n.contains("RetryAt")) t.retryAt=number(n,"RetryAt");
                 if (n.hasUUID("Follows")) t.follows=n.getUUID("Follows");
                 if (n.hasUUID("Worker")) { t.worker=n.getUUID("Worker"); t.job=n.getUUID("Job"); }
                 if (n.contains("Recovery")) {
@@ -499,9 +537,10 @@ public final class MailRoutes extends SettlementData {
             catch (IllegalArgumentException | IllegalStateException unavailable) {
                 t.walk.stop();
                 t.status=unavailable.getMessage()==null?"Проверьте маршрут":unavailable.getMessage();
+                if (t.beforePickup()) book.defer(t,l.getGameTime(),t.status);
             } catch (RuntimeException | LinkageError failure) {
                 t.walk.stop();
-                t.phase=Phase.HELD; book.changed();
+                t.retryAt=0; t.phase=Phase.HELD; book.changed();
                 org.slf4j.LoggerFactory.getLogger("frontier").warn("Mail {} held",t.id,failure);
             }
         }

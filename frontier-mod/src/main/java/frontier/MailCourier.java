@@ -54,7 +54,7 @@ final class MailCourier {
                     person.form(),job,start,end);
             return new CourierAccess(b,mob,null,null);
         }
-        throw new IllegalArgumentException("Ждём свободного курьера или разрешённую подмену");
+        return null;
     }
 
     static boolean quicker(int hand,int box) { return hand>=0 && hand<box; }
@@ -78,16 +78,20 @@ final class MailCourier {
         } catch (IllegalArgumentException full) { return null; }
     }
 
+    private static Approach meeting(ServerLevel l,CourierAccess a,Address dest,ServerPlayer recipient,ItemStack cargo) {
+        if (recipient==null || recipient.blockPosition().getY()!=dest.pos.getY()
+                || !dest.town.equals(Territory.get(l).townAt(recipient.blockPosition()))
+                || !FreeFarmCounter.unclaimed(l,recipient.blockPosition())
+                || room(recipient.getInventory(),cargo,recipient.registryAccess())==null) return null;
+        return best(l,a,recipient.blockPosition());
+    }
+
     private static void choose(ServerLevel l,CourierAccess a,Trip t,Address dest,ServerPlayer recipient) {
         t.planned=true;
         var box=best(l,a,dest.pos);
         t.stand=box.stand;
-        if (recipient==null || recipient.blockPosition().getY()!=dest.pos.getY()
-                || !dest.town.equals(Territory.get(l).townAt(recipient.blockPosition()))
-                || !FreeFarmCounter.unclaimed(l,recipient.blockPosition())
-                || room(recipient.getInventory(),t.cargo,recipient.registryAccess())==null) return;
-        var near=best(l,a,recipient.blockPosition());
-        if (quicker(near.steps,box.steps)) {
+        var near=meeting(l,a,dest,recipient,t.cargo);
+        if (near!=null && quicker(near.steps,box.steps)) {
             t.meeting=recipient.blockPosition();
             t.stand=near.stand;
         }
@@ -107,25 +111,29 @@ final class MailCourier {
         return actor!=null && actor.serverLevel()==l && actor.isAlive() && !actor.isSpectator()?actor:null;
     }
 
-    private static MailFunds.Change hand(ServerPlayer recipient,Trip t,Address dest,Mob mob) {
+    private static MailFunds.Change hand(ServerPlayer recipient,Address dest,Mob mob,ItemStack cargo) {
         if (recipient==null || !dest.owner.equals(recipient.getUUID()) || !mob.onGround()
                 || mob.distanceToSqr(recipient)>4 || !mob.hasLineOfSight(recipient)
                 || !dest.town.equals(Territory.get(recipient.serverLevel()).townAt(recipient.blockPosition()))
                 || !FreeFarmCounter.unclaimed(recipient.serverLevel(),recipient.blockPosition())) return null;
-        return room(recipient.getInventory(),t.cargo,recipient.registryAccess());
+        return room(recipient.getInventory(),cargo,recipient.registryAccess());
     }
 
     static void advance(ServerLevel l,MailRoutes book,Trip t) {
-        if (!MailRescue.ready(l,book,t)) return;
+        if (!MailRescue.ready(l,book,t) || !book.due(t,l.getGameTime())) return;
         t.readyForPickup=false;
         var dest=book.boxes.get(t.to);
         var src=book.boxes.get(t.from);
         var start=t.source(book);
         var roster=SettlementRoster.get(l);
         var town=roster.town(dest.town);
-        require(!roster.quarantined() && town!=null && dest.free(t.slot()) && l.hasChunkAt(start)
-                && (src==null || src.intact(l)),"Проверьте отправителя и поселение");
-        if (t.phase!=Phase.BACK) require(dest.intact(l),"Ждём загрузки ящика и сверки адреса");
+        require(!roster.quarantined() && town!=null,"Проверьте поселение");
+        if (!dest.free(t.slot()) || !l.hasChunkAt(start) || src!=null && !src.intact(l)
+                || t.phase!=Phase.BACK && !dest.intact(l)) {
+            if (t.phase==Phase.RESCUE) { t.walk.stop(); t.status="Ждём сверки адреса"; }
+            else book.defer(t,l.getGameTime(),"Проверьте адрес отправителя и получателя");
+            return;
+        }
         PizzaOrders.Run pizza=null;
         if (t.ticket!=null) {
             require(t.ticket.menu().point().owner().equals(town.owner()) && t.ticket.menu().core().asLong()==town.core(),
@@ -147,25 +155,51 @@ final class MailCourier {
             return;
         }
         var a=carrier(l,book,town,t,start,dest.pos);
+        if (a==null) {
+            t.walk.stop();
+            t.status="Ждём свободного курьера или разрешённую подмену";
+            if (t.beforePickup() && t.worker!=null) book.defer(t,l.getGameTime(),t.status);
+            return;
+        }
         if (t.seal!=null) MailRescue.guard(l,book,t,a.mob());
         if (t.phase==Phase.RESCUE) {
             MailRescue.recover(l,book,t,a);
             return;
         }
         if (t.worker==null) {
+            var pickup=t.phase==Phase.COLLECT?dest.pos:start;
+            if (best(l,a,pickup).stand()==null) {
+                book.defer(t,l.getGameTime(),"Нет прохода к месту забора");
+                return;
+            }
             t.worker=a.binding().worker(); t.job=a.binding().job();
             book.changed();
         }
         t.status="";
         if (t.phase==Phase.COLLECT) {
-            if (!t.walk.arrived(l,a,dest.pos)) { waiting(book,t); return; }
+            if (!t.walk.arrived(l,a,dest.pos)) { waiting(book,t,l.getGameTime()); return; }
+            if (best(l,a,start).stand()==null) {
+                book.defer(t,l.getGameTime(),"Нет пути к отправителю");
+                return;
+            }
             t.phase=Phase.BACK;
             t.attempts=0;
             book.changed();
             return;
         }
         if (t.phase==Phase.WAIT) {
-            if (!t.walk.arrived(l,a,start)) { waiting(book,t); return; }
+            if (!t.walk.arrived(l,a,start)) { waiting(book,t,l.getGameTime()); return; }
+            // Check the second leg from the actual pickup point, before touching the tray.
+            boolean boxReachable=best(l,a,dest.pos).stand()!=null;
+            if (!boxReachable) {
+                var recipient=buyer(l,dest);
+                var cargo=KitchenReadiness.detached(l,pizza==null?t.cargo:pizza.serving(till(l,t)));
+                var near=meeting(l,a,dest,recipient,cargo);
+                if ((near==null || near.stand()==null) && hand(recipient,dest,a.mob(),cargo)==null) {
+                    book.defer(t,l.getGameTime(),"Нет прохода к получателю");
+                    return;
+                }
+            }
             if (pizza!=null) {
                 var ready=pizza;
                 var box=till(l,t);
@@ -174,11 +208,11 @@ final class MailCourier {
             t.phase=Phase.OUT;
             t.attempts=0;
             book.changed();
-            MailBag.tryLoad(l,book,t,a);
+            if (boxReachable) MailBag.tryLoad(l,book,t,a);
             return;
         }
         if (t.phase==Phase.BACK) {
-            if (!t.walk.arrived(l,a,start)) { t.status="Возврат · проверьте проход"; return; }
+            if (!t.walk.arrived(l,a,start)) { t.status="Возврат · проверьте проход"; waiting(book,t,l.getGameTime()); return; }
             if (t.ticket==null) {
                 require(src.returned.isEmpty(),"Заберите прежний возврат");
                 src.returned=t.cargo;
@@ -198,9 +232,8 @@ final class MailCourier {
             return;
         }
         var recipient=buyer(l,dest);
-        var direct=hand(recipient,t,dest,a.mob());
+        var direct=hand(recipient,dest,a.mob(),t.cargo);
         if (direct==null) {
-            if (t.ticket==null) MailBag.tryLoad(l,book,t,a);
             if (!t.planned) choose(l,a,t,dest,recipient);
             if (t.meeting!=null) {
                 // Pick one rendezvous only. Do not follow a moving or disconnected player.
@@ -210,14 +243,22 @@ final class MailCourier {
                 t.walk.stop();
                 t.meeting=null; t.stand=null; t.attempts=0;
             }
-            if (!t.walk.arrived(l,a,dest.pos,t.stand)) { waiting(book,t); return; }
+            if (t.stand==null) {
+                t.stand=best(l,a,dest.pos).stand();
+                if (t.stand==null) {
+                    book.defer(t,l.getGameTime(),"Нет прохода к ящику");
+                    return;
+                }
+            }
+            if (t.ticket==null) MailBag.tryLoad(l,book,t,a);
+            if (!t.walk.arrived(l,a,dest.pos,t.stand)) { waiting(book,t,l.getGameTime()); return; }
         }
         deliver(l,book,t,dest,direct,recipient,a.binding().form(),town);
     }
 
-    private static void waiting(MailRoutes book,Trip t) {
+    static void waiting(MailRoutes book,Trip t,long now) {
         if (++t.attempts==30) { t.stand=null; t.walk.stop(); }
-        if (t.attempts>=90) book.cancel(t);
+        if (t.attempts>=90) book.defer(t,now,"Проверьте проход");
     }
 
     static void fence(ServerLevel l,Trip t,String kind) {

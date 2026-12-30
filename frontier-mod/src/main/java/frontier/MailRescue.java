@@ -95,7 +95,7 @@ public final class MailRescue {
                 && (t.phase==Phase.OUT || t.phase==Phase.BACK) && seal.returning==(t.phase==Phase.BACK)
                 && !t.cargo.isEmpty(),"Отправление нельзя передать дважды");
         t.walk.stop();
-        t.worker=null; t.job=null; t.seal=seal; t.phase=Phase.RESCUE;
+        t.worker=null; t.job=null; t.seal=seal; t.phase=Phase.RESCUE; t.retryAt=0;
         t.planned=false; t.stand=t.meeting=null; t.attempts=0;
         t.status="Посылка опечатана. Проверяем место гибели";
         book.changed();
@@ -127,7 +127,7 @@ public final class MailRescue {
                 seal(book,t,new Seal(npc.getUUID(),parcel.getUUID(),site,cause,t.phase==Phase.BACK));
                 if (!l.addFreshEntity(parcel)) abort(l,book,t,"Не удалось опечатать посылку");
             } catch (RuntimeException | LinkageError failure) {
-                t.walk.stop(); t.phase=Phase.HELD; book.changed();
+                t.walk.stop(); t.retryAt=0; t.phase=Phase.HELD; book.changed();
                 org.slf4j.LoggerFactory.getLogger("frontier").warn("Mail accident {} held",t.id,failure);
             }
             return;
@@ -191,7 +191,7 @@ public final class MailRescue {
             if (t.ticket!=null) MailCourier.fence(l,t,".discard");
             refund(book,t,reason);
         } catch (RuntimeException error) {
-            t.walk.stop(); t.phase=Phase.HELD; book.changed();
+            t.walk.stop(); t.retryAt=0; t.phase=Phase.HELD; book.changed();
             throw error;
         }
         notifyOwner(l,book.boxes.get(t.to));
