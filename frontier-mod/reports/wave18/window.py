@@ -2,9 +2,8 @@
 import argparse
 import json
 from pathlib import Path
-from candidate import ROOT, git, inventory, require, sha
+from candidate import ROOT, fragments, git, inventory, require, sha
 
-FRAGMENTS = ("f18/cellar-gate", "k18/mail-journey", "k18/mail-bag")
 PENDING = ("frontier-milk-cart-book18", "frontier-kitchen-pair18", "frontier-cold18")
 INDUSTRY = Path.home() / ".local/share/forge-spirits/industry-handoff-20261229/industry-column-tfc"
 COLD = {
@@ -39,8 +38,8 @@ def review(record, industry):
     state = ROOT / "stand.json"
     chains = read(state)["chains"]
     extra = {}
-    for path in FRAGMENTS:
-        fragment = ROOT / "reports" / (path + ".json")
+    for path in fragments(frozen["commit"]):
+        fragment = ROOT / path
         for name, spec in read(fragment).items():
             require(name not in extra, "duplicate declaration " + name)
             if name in frozen["unregistered"]:

@@ -68,8 +68,14 @@ final class MailHoldT18 {
         require(courier!=null && courier.isAlive() && courier.getPersistentData().getInt("FrontierMailDelivered")==0,
                 "delivery before reopening");
         courier.kill();
+        require(!courier.isAlive(),"forced death");
+        refunds(0);
+        result="PASS hold=reload pair=retained retry=200 early=blocked death=forced refunds=56+56 paid=0 replay=blocked";
+    }
+
+    static void refunds(int purse) throws Exception {
         var book=journal();
-        require(!courier.isAlive() && book.getList("Trips",Tag.TAG_COMPOUND).isEmpty()
+        require(book.getList("Trips",Tag.TAG_COMPOUND).isEmpty()
                 && !data().contains("FrontierLastPizza"),"forced loss before first sale");
         for (int i=0;i<2;i++) {
             var a=address(book,i);
@@ -84,11 +90,10 @@ final class MailHoldT18 {
             choose(buyer,"refund");
             var after=address(journal(),i);
             require(!after.contains("RefundTicket") && after.getList("Refund",Tag.TAG_COMPOUND).isEmpty()
-                    && buyer.getInventory().countItem(item(SPUR).getItem())==56
+                    && buyer.getInventory().countItem(item(SPUR).getItem())==purse+56
                     && buyer.getInventory().countItem(item(PIZZA).getItem())==0,"refund or replay "+i);
         }
         require(count(SPUR)==0 && cash()==64 && !data().contains("FrontierLastPizza"),"sale after death");
-        result="PASS hold=reload pair=retained retry=200 early=blocked death=forced refunds=56+56 paid=0 replay=blocked";
     }
 
     static void step() throws Exception {

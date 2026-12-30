@@ -31,11 +31,16 @@ final class MailBagT18 {
     static String face;
     static boolean paired;
 
+    static void staffAction(String action) throws Exception {
+        var cmd=button(owner,action,worker);
+        require(click(owner,cmd)==1 && click(owner,cmd)==0,"staff action "+action);
+    }
+
     static void role(String button,String expected) throws Exception {
         var before=PrivateEmployment.view(context(),worker);
         open(owner,FROM);
         choose(owner,"staff");
-        choose(owner,button);
+        staffAction(button);
         var p=context().town().residence(worker);
         require(expected.equals(p.profession()) && p.contract().id().equals(worker)
                 && p.contract().privateChest()==CASH.asLong() && p.work()==SOURCE.asLong()
@@ -73,11 +78,11 @@ final class MailBagT18 {
         owner.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.BUNDLE));
         open(owner,FROM);
         choose(owner,"staff");
-        choose(owner,"equip");
+        staffAction("equip");
         require(owner.getMainHandItem().isEmpty(),"gear not debited");
-        choose(owner,"unequip");
+        staffAction("unequip");
         require(owner.getMainHandItem().is(Items.BUNDLE),"gear not returned");
-        choose(owner,"equip");
+        staffAction("equip");
         require(owner.getMainHandItem().isEmpty(),"duplicate gear");
         first=ship(0);
         second=ship(1);

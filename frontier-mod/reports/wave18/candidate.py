@@ -22,6 +22,14 @@ def require(ok, label):
         raise ValueError(label)
 
 
+def fragments(commit):
+    paths = ["reports/f18/cellar-gate.json", "reports/k18/mail-journey.json", "reports/k18/mail-bag.json"]
+    rescue = "reports/k18/mail-rescue.json"
+    if git("ls-tree", "--name-only", commit, "--", rescue):
+        paths.append(rescue)
+    return paths
+
+
 def inventory(head):
     commit = git("rev-parse", "--verify", head + "^{commit}").decode().strip()
     folder = ROOT / "build" / "wave18" / commit[:8]
@@ -66,10 +74,11 @@ def inventory(head):
             == guide["overlay"], "GUIDE01 files changed")
     pinned = json.loads(read("stand.json"))["chains"]
     extra = {}
-    for path in ("reports/f18/cellar-gate.json", "reports/k18/mail-journey.json", "reports/k18/mail-bag.json"):
+    for path in fragments(commit):
         for name, spec in json.loads(read(path)).items():
             if name.startswith("frontier-mail-"):
-                test = "frontier/devtest/Mail" + name.removeprefix("frontier-mail-").removesuffix("18").title() + "T18.class"
+                case = name.removeprefix("frontier-mail-").removesuffix("18")
+                test = "frontier/devtest/Mail" + ("Rescue" if case == "danger" else case.title()) + "T18.class"
                 require(test in mail, name)
                 for step in spec["steps"]:
                     mode = step["name"]

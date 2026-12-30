@@ -33,8 +33,7 @@ final class MailQueueT18 {
         throw new AssertionError("no mailbox "+player.getUUID());
     }
 
-    static void prepare() throws Exception {
-        for (int i=1;i<=3;i++) chest(KitchenK4Test.TILL).setItem(i,item(SPUR).copyWithCount(64));
+    static void hireBackup() {
         bed(SPARE);
         level.setBlockAndUpdate(BIN,Blocks.CHEST.defaultBlockState());
         near(BIN);
@@ -42,6 +41,11 @@ final class MailQueueT18 {
         backupJob=SettlementService.vacancy(c,KEEPER,SPARE,BIN).id();
         backup=SettlementService.invite(c,backupJob);
         SettlementService.hire(c,backup);
+    }
+
+    static void prepare() throws Exception {
+        for (int i=1;i<=3;i++) chest(KitchenK4Test.TILL).setItem(i,item(SPUR).copyWithCount(64));
+        hireBackup();
         // Hires the other keeper, registers FROM and TO and advances to the first payroll date.
         MailJourneyT18.setup();
         place(guests[1],THIRD);

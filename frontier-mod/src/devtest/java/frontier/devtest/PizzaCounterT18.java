@@ -35,7 +35,7 @@ public final class PizzaCounterT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-counter18-test").requires(s->s.hasPermission(4));
-        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns","bag","loss","hold","unblock","queue","kit"}) cmd.then(Commands.literal(name).executes(c->{
+        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns","bag","loss","hold","unblock","queue","kit","rescue","danger"}) cmd.then(Commands.literal(name).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             level=c.getSource().getServer().overworld();
             mode=name;
@@ -173,9 +173,16 @@ public final class PizzaCounterT18 {
         result="PASS reload=true reverse=true vessel=empty swap=blocked replay=blocked paid=96 active=1";
     }
 
+    static void chunks(boolean force) {
+        // The safety check surveys a twelve-block margin around every point on the route.
+        boolean margin=mode.equals("rescue") || mode.equals("danger");
+        for (int x=margin?99:100;x<=(margin?102:101);x++)
+            for (int z=99;z<=(margin?101:100);z++) level.setChunkForced(x,z,force);
+    }
+
     static void run() throws Exception {
         boolean freshWorld=!java.util.Set.of("claim","thaw","returns","loss","unblock").contains(mode);
-        if (++ticks==1) for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,true);
+        if (++ticks==1) chunks(true);
         if (ticks<90) return;
         if (ticks==90) {
             owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
@@ -203,6 +210,7 @@ public final class PizzaCounterT18 {
             case "hold","unblock" -> MailHoldT18.step();
             case "queue" -> MailQueueT18.step();
             case "kit" -> MailKitT18.step();
+            case "rescue","danger" -> MailRescueT18.step();
             case "park" -> park();
             case "claim" -> claim();
             default -> PizzaStorageT18.step();
@@ -219,7 +227,7 @@ public final class PizzaCounterT18 {
         if (!"RUNNING".equals(result)) {
             System.out.println(LOG+result);
             if (owner!=null) level.players().remove(owner);
-            for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,false);
+            chunks(false);
         }
     }
 }
