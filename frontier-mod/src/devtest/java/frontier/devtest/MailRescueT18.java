@@ -54,9 +54,14 @@ final class MailRescueT18 {
         var carrier=(Mob)level.getEntity(id);
         require(carrier!=null && carrier.isAlive() && carrier.getPersistentData().getInt("FrontierMailDelivered")==0,
                 "invalid carrier or premature credit");
-        // Production residents are protected. Only remove the flag on this expendable test NPC.
-        carrier.setInvulnerable(false);
-        require(carrier.hurt(level.damageSources().fall(),10000f) && !carrier.isAlive(),"controlled fall rejected");
+        // A protected NPC rejected hurt(fall) in the stand. Inject the death cause, not the
+        // mail outcome. The actual entity must die and its normal death event must reach Frontier.
+        var cause=level.damageSources().fall();
+        System.out.println(LOG+mode+" forced=die(fall) tick="+ticks+" site="+carrier.blockPosition().toShortString()
+                +" protected="+carrier.isInvulnerableTo(cause)+" health="+carrier.getHealth()+" worker="+id);
+        carrier.setHealth(0);
+        carrier.die(cause);
+        require(!carrier.isAlive() && carrier.isDeadOrDying(),"injected death rejected");
     }
 
     static void markers(int count) {
@@ -110,7 +115,7 @@ final class MailRescueT18 {
             seal=lead.getCompound("Recovery");
             require("RESCUE".equals(lead.getString("Phase")) && worker.equals(seal.getUUID("Lost"))
                     && "minecraft:fall".equals(seal.getString("Cause")) && lead.getInt("Watch")==0,
-                    "no fall seal "+address(book,0).getString("Note"));
+                    "no fall seal state="+lead.getString("Phase")+" note="+address(book,0).getString("Note"));
             System.out.println(LOG+mode+" sealed site="+BlockPos.of(seal.getLong("Site")).toShortString()
                     +" backup="+level.getEntity(backup).blockPosition().toShortString());
             marker=seal.getUUID("Marker");
@@ -123,7 +128,7 @@ final class MailRescueT18 {
             hazard.discard();
             markers(0);
             MailHoldT18.refunds(8);
-            result="PASS danger=cloud seals=1 takeover=0 refunds=56+56 paid=0 replay=blocked";
+            result="PASS danger=cloud seals=1 takeover=0 refunds=56+56 paid=0 replay=blocked forced=die(fall)";
             return;
         }
         var tail=trips.getCompound(1);
@@ -158,6 +163,6 @@ final class MailRescueT18 {
         require(address(journal(),0).getString("Note").contains("Сменщик погиб"),"second pickup permitted");
         markers(0);
         MailHoldT18.refunds(8);
-        result="PASS rescue=fall seals=1 quiet=60 takeover=1 second=blocked refunds=56+56 paid=0 replay=blocked";
+        result="PASS rescue=fall seals=1 quiet=60 takeover=1 second=blocked refunds=56+56 paid=0 replay=blocked forced=die(fall)";
     }
 }
