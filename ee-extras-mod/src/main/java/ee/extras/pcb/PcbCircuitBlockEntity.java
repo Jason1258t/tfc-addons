@@ -24,7 +24,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class PcbCircuitBlockEntity extends BlockEntity {
     private ItemStack board = ItemStack.EMPTY;
     private ItemStack eeprom = ItemStack.EMPTY;
-    /** Исходный код программы L3 (хранится на плате, а не в предмете ПЗУ — предмет носит копию). */
+    /** Синхронизированная копия исходника для редактора. CPU загружает программу из чипа. */
     private String programSource = "";
     private VoxelShape shape;
     private Direction shapeFace;
@@ -112,6 +112,8 @@ public final class PcbCircuitBlockEntity extends BlockEntity {
 
     void setBoard(ItemStack stack) {
         board = stack.copyWithCount(1);
+        // Переносим исходник в предмет только при демонтаже, иначе он устареет после записи.
+        board.remove(PcbItems.EEPROM_SOURCE.get());
         shape = null;
         setChanged();
         if (level != null && !level.isClientSide) {

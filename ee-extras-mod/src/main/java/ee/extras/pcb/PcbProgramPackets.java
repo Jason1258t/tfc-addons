@@ -126,6 +126,7 @@ public final class PcbProgramPackets {
     public static void register(IEventBus bus) { bus.addListener(PcbProgramPackets::registerPayload); }
 
     private static void registerPayload(RegisterPayloadHandlersEvent event) {
+        registerReplies(event);
         event.registrar("1").playToServer(ProgramCode.TYPE, ProgramCode.CODEC, (packet, context) -> context.enqueueWork(() -> {
             ServerPlayer player = (ServerPlayer) context.player();
             PcbProgramMenu menu = accept(player, packet);
@@ -203,24 +204,10 @@ public final class PcbProgramPackets {
         return kept + ELLIPSIS;
     }
 
-    /** Регистрация клиентских обработчиков пакетов (вызывается из PcbClient только на клиенте). */
-    public static void registerClientHandlers(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(CompileResult.TYPE, CompileResult.CODEC, (packet, context) -> {
-            context.enqueueWork(() -> {
-                // Результат чужого или уже закрытого экрана не показывается.
-                var screen = net.minecraft.client.Minecraft.getInstance().screen;
-                if (screen instanceof PcbProgramScreen programScreen && programScreen.containerId() == packet.container()) {
-                    programScreen.onCompileResult(packet.ok(), packet.error(), packet.errorLine());
-                }
-            });
-        });
-        event.registrar("1").playToClient(CpuStatus.TYPE, CpuStatus.CODEC, (packet, context) -> {
-            context.enqueueWork(() -> {
-                var screen = net.minecraft.client.Minecraft.getInstance().screen;
-                if (screen instanceof PcbProgramScreen programScreen && programScreen.containerId() == packet.container()) {
-                    programScreen.onCpuStatus(packet);
-                }
-            });
-        });
+    private static void registerReplies(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToClient(CompileResult.TYPE, CompileResult.CODEC,
+                (packet, context) -> context.enqueueWork(() -> PcbClient.programResult(packet)));
+        event.registrar("1").playToClient(CpuStatus.TYPE, CpuStatus.CODEC,
+                (packet, context) -> context.enqueueWork(() -> PcbClient.cpuStatus(packet)));
     }
 }

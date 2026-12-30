@@ -1982,8 +1982,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     /** Записать уже скомпилированную программу в чип ПЗУ на плате и загрузить в CPU (новая программа начинается с начала). */
     private boolean writeEepromProgram(Bytecode compiled, String source) {
         var board = level != null && level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
-        if (board == null) return false;
+        if (board == null || cpus.isEmpty()) return false;
         ItemStack eeprom = board.eeprom();
+        // Уже установленные платы старых версий содержат оплаченный модуль без предмета в NBT.
+        if (eeprom.isEmpty() && circuit.parts.stream().anyMatch(part -> part.kind == Kind.L3_EEPROM)) {
+            eeprom = new ItemStack(PcbItems.L3_EEPROM_ITEM.get());
+        }
         if (eeprom.isEmpty() || eeprom.getItem() != PcbItems.L3_EEPROM_ITEM.get()) return false;
         ItemStack updatedEeprom = eeprom.copy();
         updatedEeprom.set(PcbItems.EEPROM_SOURCE.get(), source);

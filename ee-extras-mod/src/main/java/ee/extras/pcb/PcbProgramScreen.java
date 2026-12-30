@@ -1,13 +1,13 @@
 package ee.extras.pcb;
 
-import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -16,20 +16,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * серверного меню {@link PcbProgramMenu}: каждый запрос несёт идентификатор
  * контейнера, ответы сервера применяются только к экрану того же контейнера.
  */
-public final class PcbProgramScreen extends Screen implements net.minecraft.client.gui.screens.inventory.MenuAccess<PcbProgramMenu> {
-    private static final int WIDTH = 520;
-    private static final int HEIGHT = 340;
+public final class PcbProgramScreen extends Screen implements MenuAccess<PcbProgramMenu> {
+    private enum Request { COMPILE, WRITE, CONTROL }
 
     private final PcbProgramMenu menu;
     private final int containerId;
-    private final net.minecraft.core.BlockPos boardPos;
-
-    private EditBox codeInput;
-    private Button compileButton;
-    private Button writeButton;
-    private Button startButton;
-    private Button stopButton;
-    private Button resetButton;
+    private final BlockPos boardPos;
+    private MultiLineEditBox codeInput;
+    private Request pending;
 
     private String errorMessage = null;
     private int errorLine = -1;
@@ -37,6 +31,7 @@ public final class PcbProgramScreen extends Screen implements net.minecraft.clie
     private String statusText = "";
     private int statusColor = 0xFFE3E9DE;
 
+    private boolean cpuKnown;
     private boolean cpuRunning = false;
     private boolean cpuErrored = false;
     private int cpuPc = 0;
@@ -63,88 +58,55 @@ public final class PcbProgramScreen extends Screen implements net.minecraft.clie
     @Override
     protected void init() {
         super.init();
-        int cx = width / 2;
-        int cy = height / 2;
-
-        // Поле кода (занимает верхнюю половину экрана).
-        codeInput = new EditBox(font, cx - 240, cy - 130, 480, 110, Component.literal("Код программы L3"));
-        codeInput.setMaxLength(65535);
-        codeInput.setHint(Component.literal("Введите исходный код программы L3 здесь…"));
-        codeInput.setTextColor(0xFFE3E9DE);
+        int panel = Math.min(484, width - 12);
+        int x = (width - panel) / 2 + 6;
+        int y = Math.max(4, (height - 300) / 2);
+        int inner = panel - 12;
+        int editorHeight = Math.max(36, Math.min(155, height - 145));
+        // Изменение масштаба окна сохраняет черновик. Новое меню читает синхронизированную плату.
+        var board = menu.boardEntity();
+        String source = codeInput != null ? codeInput.getValue() : board == null ? "" : board.programSource();
+        codeInput = new MultiLineEditBox(font, x, y + 20, inner, editorHeight,
+                Component.literal("Введите программу L3…"), Component.literal("Код программы L3"));
+        codeInput.setCharacterLimit(65536);
+        codeInput.setValue(source);
         addRenderableWidget(codeInput);
         setInitialFocus(codeInput);
 
-        // Кнопки управления.
-        int bw = 100;
-        int bh = 20;
-        int bx = cx - 240;
-        int by = cy - 15;
-        compileButton = Button.builder(Component.literal("Скомпилировать"), b -> onCompile())
-                .bounds(bx, by, bw, bh).build();
-        writeButton = Button.builder(Component.literal("Записать ПЗУ"), b -> onWriteEeprom())
-                .bounds(bx + bw + 8, by, bw, bh).build();
-        startButton = Button.builder(Component.literal("Пуск"), b -> onCpuControl(PcbProgramPackets.CPU_START))
-                .bounds(bx + 2 * (bw + 8), by, bw, bh).build();
-        stopButton = Button.builder(Component.literal("Стоп"), b -> onCpuControl(PcbProgramPackets.CPU_STOP))
-                .bounds(bx + 3 * (bw + 8), by, bw, bh).build();
-        resetButton = Button.builder(Component.literal("Сброс"), b -> onCpuControl(PcbProgramPackets.CPU_RESET))
-                .bounds(bx + 4 * (bw + 8), by, bw, bh).build();
-        addRenderableWidget(compileButton);
-        addRenderableWidget(writeButton);
-        addRenderableWidget(startButton);
-        addRenderableWidget(stopButton);
-        addRenderableWidget(resetButton);
+        int buttons = codeInput.getBottom() + 14;
+        int half = (inner - 4) / 2;
+        int third = (inner - 8) / 3;
+        button("Скомпилировать", x, buttons, half, () -> sendProgram(false));
+        button("Записать ПЗУ", x + half + 4, buttons, half, () -> sendProgram(true));
+        button("Пуск", x, buttons + 22, third, () -> onCpuControl(PcbProgramPackets.CPU_START));
+        button("Стоп", x + third + 4, buttons + 22, third, () -> onCpuControl(PcbProgramPackets.CPU_STOP));
+        button("Сброс", x + 2 * (third + 4), buttons + 22, third, () -> onCpuControl(PcbProgramPackets.CPU_RESET));
+    }
+
+    private void button(String label, int x, int y, int width, Runnable action) {
+        addRenderableWidget(Button.builder(Component.literal(label), b -> action.run()).bounds(x, y, width, 20).build());
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(width / 2 - 250, height / 2 - 150, width / 2 + 250, height / 2 + 150, 0xFF20252A);
-        graphics.fill(width / 2 - 248, height / 2 - 148, width / 2 + 248, height / 2 - 132, 0xFF11191D);
-        graphics.drawString(font, Component.literal("Программа L3 — плата на "
-                + boardPos.getX() + "," + boardPos.getY() + "," + boardPos.getZ()),
-                width / 2 - 240, height / 2 - 142, 0xFFE3E9DE, false);
-
-        codeInput.render(graphics, mouseX, mouseY, partialTick);
-
-        // Кнопки.
-        compileButton.render(graphics, mouseX, mouseY, partialTick);
-        writeButton.render(graphics, mouseX, mouseY, partialTick);
-        startButton.render(graphics, mouseX, mouseY, partialTick);
-        stopButton.render(graphics, mouseX, mouseY, partialTick);
-        resetButton.render(graphics, mouseX, mouseY, partialTick);
-
-        // Ошибка исполнения, полученная от сервера.
-        if (runtimeError != null) {
-            graphics.drawString(font, Component.literal("Ошибка процессора: " + runtimeError), width / 2 - 240, height / 2 + 74, 0xFFE57C72, false);
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        int x = codeInput.getX();
+        int y = codeInput.getY() - 20;
+        int w = codeInput.getWidth();
+        int status = codeInput.getBottom() + 61;
+        graphics.fill(x - 6, y, x + w + 6, status + 52, 0xFF20252A);
+        graphics.drawString(font, title, x, y + 6, 0xFFE3E9DE, false);
+        graphics.drawString(font, "Shift + Enter", x + w - font.width("Shift + Enter"), y + 6, 0xFFB8C6CC, false);
+        graphics.drawString(font, statusText, x, status, statusColor, false);
+        if (cpuKnown) {
+            String state = cpuErrored ? "ошибка" : cpuRunning ? "работает" : "остановлен";
+            graphics.drawString(font, "CPU: " + state + "   PC " + cpuPc + "   Бюджет " + cpuBudget, x, status + 12, 0xFFE3E9DE, false);
         }
-
-        // Сообщение об ошибке компиляции.
-        if (errorMessage != null) {
-            int errX = width / 2 - 240;
-            int errY = height / 2 + 50;
-            graphics.fill(errX, errY, width / 2 + 240, errY + 36, 0x7F5A2A2A);
-            graphics.drawString(font, Component.literal("Ошибка компиляции:"), errX + 4, errY + 4, 0xFFE57C72, false);
-            if (errorLine >= 0) {
-                graphics.drawString(font, Component.literal("строка " + errorLine + ": " + errorMessage),
-                        errX + 4, errY + 18, 0xFFE3E9DE, false);
-            } else {
-                graphics.drawString(font, Component.literal(errorMessage), errX + 4, errY + 18, 0xFFE3E9DE, false);
-            }
+        String diagnostic = errorMessage != null
+                ? (errorLine > 0 ? "Строка " + errorLine + ": " : "") + errorMessage : runtimeError;
+        if (diagnostic != null) {
+            graphics.drawWordWrap(font, Component.literal(diagnostic), x, status + 24, w, 0xFFFF9888);
         }
-
-        // Статус.
-        graphics.drawString(font, Component.literal(statusText), width / 2 - 240, height / 2 + 92, statusColor, false);
-
-        // Состояние CPU.
-        int stateY = height / 2 + 108;
-        graphics.drawString(font, Component.literal("CPU: " + (cpuRunning ? "работает" : "остановлен")
-                + (cpuErrored ? " · ОШИБКА" : "") + "  pc=" + cpuPc + "  бюджет=" + cpuBudget),
-                width / 2 - 240, stateY, 0xFFE3E9DE, false);
-
-        // Подсказка памяти.
-        graphics.drawString(font, Component.literal("Память данных — именованные модули ОЗУ/NVRAM на шине · P0..P3 — выводы процессора"),
-                width / 2 - 240, stateY + 14, 0xFF8A959E, false);
     }
 
     @Override
@@ -154,7 +116,7 @@ public final class PcbProgramScreen extends Screen implements net.minecraft.clie
             return true;
         }
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER && hasShiftDown()) {
-            onCompile();
+            sendProgram(false);
             return true;
         }
         return super.keyPressed(key, scan, modifiers);
@@ -166,58 +128,61 @@ public final class PcbProgramScreen extends Screen implements net.minecraft.clie
     }
 
     @Override
-    public void removed() {
-        super.removed();
-        // Меню закрывается вместе с экраном: дальнейшие запросы с этим контейнером сервер отвергнет.
-        if (this.minecraft != null && this.minecraft.player != null) this.minecraft.player.closeContainer();
+    public void onClose() {
+        if (minecraft.player != null && minecraft.player.containerMenu == menu) minecraft.player.closeContainer();
+        else super.onClose();
     }
 
     /* ---------- Обработчики действий ---------- */
 
-    private void onCompile() {
+    private void sendProgram(boolean write) {
+        if (pending != null) return;
         String source = codeInput.getValue();
-        if (source.isEmpty()) {
+        if (source.isBlank()) {
             setStatus("Исходный код пуст", 0xFFFFD56A);
             return;
         }
         errorMessage = null;
-        errorLine = -1;
-        // Отправляем исходный код на сервер для компиляции от имени открытого меню.
-        PacketDistributor.sendToServer(new PcbProgramPackets.ProgramCode(containerId, boardPos.getX(), boardPos.getY(), boardPos.getZ(), source));
-        setStatus("Код отправлен на компиляцию…", 0xFF8A959E);
-    }
-
-    private void onWriteEeprom() {
-        String source = codeInput.getValue();
-        if (source.isEmpty()) {
-            setStatus("Исходный код пуст", 0xFFFFD56A);
-            return;
+        pending = write ? Request.WRITE : Request.COMPILE;
+        int x = boardPos.getX(), y = boardPos.getY(), z = boardPos.getZ();
+        if (write) {
+            PacketDistributor.sendToServer(new PcbProgramPackets.WriteEeprom(containerId, x, y, z, source));
+            setStatus("Код отправлен на запись в ПЗУ…", 0xFF8A959E);
+        } else {
+            PacketDistributor.sendToServer(new PcbProgramPackets.ProgramCode(containerId, x, y, z, source));
+            setStatus("Код отправлен на компиляцию…", 0xFF8A959E);
         }
-        errorMessage = null;
-        errorLine = -1;
-        PacketDistributor.sendToServer(new PcbProgramPackets.WriteEeprom(containerId, boardPos.getX(), boardPos.getY(), boardPos.getZ(), source));
-        setStatus("Код отправлен на запись в ПЗУ…", 0xFF8A959E);
     }
 
     private void onCpuControl(int action) {
-        // Состояние CPU показывает сервер в ответе; клиент ничего не предполагает.
+        if (pending != null) return;
+        errorMessage = null;
+        pending = Request.CONTROL;
         PacketDistributor.sendToServer(new PcbProgramPackets.CpuControl(containerId, boardPos.getX(), boardPos.getY(), boardPos.getZ(), action));
         setStatus("Команда отправлена…", 0xFF8A959E);
     }
 
     /** Результат компиляции или записи от сервера этого меню. */
     void onCompileResult(boolean ok, String error, int errorLine) {
+        if (pending == null) return;
         this.errorMessage = error == null || error.isEmpty() ? null : error;
         this.errorLine = errorLine;
         if (ok) {
-            setStatus("Код скомпилирован без ошибок", 0xFF7FD97F);
+            String result = switch (pending) {
+                case WRITE -> "Программа записана в ПЗУ";
+                case CONTROL -> "Команда выполнена";
+                default -> "Код скомпилирован без ошибок";
+            };
+            setStatus(result, 0xFF7FD97F);
         } else {
-            setStatus("Ошибка компиляции", 0xFFE57C72);
+            setStatus("Запрос отклонён", 0xFFE57C72);
         }
+        pending = null;
     }
 
     /** Фактическое состояние CPU от сервера: исполнение, остановка и ошибка исполнения со строкой. */
     void onCpuStatus(PcbProgramPackets.CpuStatus status) {
+        cpuKnown = true;
         cpuRunning = status.running() && !status.halted() && !status.errored();
         cpuErrored = status.errored();
         cpuPc = status.pc();

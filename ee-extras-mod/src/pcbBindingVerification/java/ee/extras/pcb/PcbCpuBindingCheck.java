@@ -30,6 +30,19 @@ public final class PcbCpuBindingCheck {
         var cpu=new PcbCpuDevice(85,BlockPos.ZERO,null,bare);
         run(bare,cpu,"pin(\"P0\", 42)\nhalt()\n");
         check(cpu.pinOutput(0)==42&&cpu.halted()&&!cpu.errored(),"loaded VM program executes");
+        var drawing = programBoard();
+        drawing.putString("ProjectName", "Таймер L3");
+        var savedDesign = PcbTopology.normalize(drawing, 2);
+        check(PcbTopology.level(savedDesign) == 3 && "Таймер L3".equals(savedDesign.getString("ProjectName")),
+                "L3 design keeps its own level and name");
+        check(PcbTopology.validate(savedDesign) == null, "valid editor design: " + PcbTopology.validate(savedDesign));
+        var editor = PcbWiring.compileAll(savedDesign);
+        check(editor.error() == null && editor.parts().stream().anyMatch(p -> p.kind() == Kind.L3_EEPROM),
+                "program editor fixture has a physical EEPROM");
+        var programDevice = board(editor);
+        var invalid = programDevice.checkProgram("x = 1\nmissing.value = 7");
+        check(!invalid.ok() && invalid.line() == 2, "server diagnoses the second line");
+        check(programDevice.checkProgram(EDITOR_PROGRAM).ok(), "client multiline source");
         var live=PcbWiring.compileAll(topology("rapid","fast",true));
         check(live.error()==null,"live drawing compiles");
         var clock=live.parts().stream().filter(p->p.kind()==Kind.CLOCK).findFirst().orElseThrow();

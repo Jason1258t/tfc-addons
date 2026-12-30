@@ -79,6 +79,9 @@
     "pcb-sim-editor": {
       "shots": ["divider-voltage", "divider-current", "slider-voltage", "reset-editor"]
     },
+    "pcb-program-1194": {
+      "shots": ["project-l3", "compile-error", "eeprom-reopened"]
+    },
     "pcb-probe-library-1201": {
       "shots": ["diode-power", "led-power"]
     },

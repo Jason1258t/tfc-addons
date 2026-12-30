@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 public final class PcbProgramMenu extends AbstractContainerMenu {
     private final BlockPos pos;
     private final Level level;
+    private final PcbCircuitBlockEntity openedBoard;
 
     public PcbProgramMenu(int id, Inventory inventory, BlockPos pos) {
         this(id, pos, PcbItems.PROGRAM_MENU.get(), inventory.player.level());
@@ -32,6 +33,7 @@ public final class PcbProgramMenu extends AbstractContainerMenu {
         super(type, id);
         this.pos = pos.immutable();
         this.level = level;
+        this.openedBoard = boardEntity();
         // Слотов нет: меню только для привязки к плате.
     }
 
@@ -58,7 +60,8 @@ public final class PcbProgramMenu extends AbstractContainerMenu {
         if (level.isClientSide) return true;
         if (!(level instanceof ServerLevel)) return false;
         // Плата должна остаться на месте, игрок — рядом с ней.
-        if (!(level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity)) return false;
+        if (player.level() != level || openedBoard == null || openedBoard.isRemoved()
+                || boardEntity() != openedBoard) return false;
         return player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) <= 64.0;
     }
 

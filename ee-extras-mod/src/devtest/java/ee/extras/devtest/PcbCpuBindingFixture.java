@@ -24,9 +24,19 @@ public final class PcbCpuBindingFixture {
     }
     private record Spec(int anchor, Kind kind, String name, boolean local) {}
     public static CompoundTag topology(String fast, String remote, boolean physicalClock) {
+        return topology(fast, remote, physicalClock, false);
+    }
+
+    public static final String EDITOR_PROGRAM = "if True:\n    x = 1\nelse:\n    x = 2\nhalt()";
+
+    public static CompoundTag programBoard() {
+        return topology("rapid", "fast", false, true);
+    }
+
+    private static CompoundTag topology(String fast, String remote, boolean physicalClock, boolean programChip) {
         List<Spec> specs = new ArrayList<>(List.of(new Spec(CPU,Kind.L3_CPU,"cpu",true),new Spec(FAST,Kind.L3_TIMER,fast,true),
           new Spec(SLOW,Kind.L3_TIMER,"slow",true),new Spec(KNOB,Kind.L3_KNOB,"create",true),
-          new Spec(STRIP,Kind.L3_STRIP,"strip",true),new Spec(REMOTE,Kind.L3_TIMER,remote,false)));
+          new Spec(STRIP,programChip ? Kind.L3_EEPROM : Kind.L3_STRIP,programChip ? "rom" : "strip",true),new Spec(REMOTE,Kind.L3_TIMER,remote,false)));
         if (physicalClock) specs.add(new Spec(CLOCK,Kind.CLOCK,"",false));
         CompoundTag tag=PcbTopology.create(3);
         Set<Integer> blocked=new HashSet<>(); Map<Spec,Integer> pins=new LinkedHashMap<>();

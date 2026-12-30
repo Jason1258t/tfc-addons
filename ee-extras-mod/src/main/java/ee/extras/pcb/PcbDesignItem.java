@@ -33,6 +33,11 @@ public class PcbDesignItem extends Item {
                 .withStyle(error == null ? ChatFormatting.GREEN : ChatFormatting.RED));
     }
 
+    /** Маска предназначена для L1. Общий чертёж L2/L3 хранит уровень в самой топологии. */
+    boolean acceptsLevel(int level) {
+        return fallbackLevel == level || (fallbackLevel == 2 && level == 3);
+    }
+
     public int fallbackLevel() {
         return fallbackLevel;
     }

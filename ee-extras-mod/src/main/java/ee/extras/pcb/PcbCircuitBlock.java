@@ -8,6 +8,7 @@ import com.simibubi.create.foundation.block.IBE;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -228,6 +229,16 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
         if (compiled.error() != null) return;
         var parts = compiled.parts();
         entity.setBoard(stack);
+        // При сборке чип уже оплачен как компонент. На плате одно общее ПЗУ для всех CPU.
+        if (parts.stream().anyMatch(part -> part.kind() == PcbCircuitDevice.Kind.L3_EEPROM)) {
+            ItemStack chip = new ItemStack(PcbItems.L3_EEPROM_ITEM.get());
+            String source = stack.get(PcbItems.EEPROM_SOURCE.get());
+            if (source != null) {
+                chip.set(PcbItems.EEPROM_SOURCE.get(), source);
+                entity.setProgramSource(source);
+            }
+            entity.setEeprom(chip);
+        }
         int[] contacts = entity.positionedContacts();
         if (contacts == null) {
             device.setCircuit(parts, PcbCircuitDevice.Rating.values()[boardLevel - 1], compiled.bus());
@@ -237,6 +248,7 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
             ensureNodesExist(server, pos, level.getBlockState(pos));
         }
         device.restoreFuses(topology.getLong("BlownFuses"));
+        if (!entity.programSource().isEmpty()) device.loadAllCpuNbt(new CompoundTag(), entity);
     }
 
     @Override
@@ -246,6 +258,9 @@ public final class PcbCircuitBlock extends SimpleElectricalDeviceBlock<PcbCircui
             ItemStack board = entity.board();
             if (!board.isEmpty()) {
                 var drops = new java.util.ArrayList<ItemStack>();
+                if (!entity.programSource().isEmpty()) {
+                    board.set(PcbItems.EEPROM_SOURCE.get(), entity.programSource());
+                }
                 drops.add(state.getValue(BURNT) ? board.transmuteCopy(PcbItems.BURNT_BOARD.get(), 1) : board);
                 entity.addCapDrops(drops);
                 return drops;

@@ -67,6 +67,7 @@ public final class ClientTest {
             case "electric-machines" -> ElectricMachinesScene.start();
             case "insulator-chain" -> InsulatorChainScene.start();
             case PcbWorldScene.NAME -> PcbWorldScene.start();
+            case "pcb-program-1194" -> PcbProgramScene.start();
             case "pcb-names-editor" -> PcbNamesEditorScene.start();
             case "pcb-sim-editor" -> PcbSimEditorScene.start();
             case "pcb-probe-library-1201" -> PcbSimEditorScene.startLibrary();

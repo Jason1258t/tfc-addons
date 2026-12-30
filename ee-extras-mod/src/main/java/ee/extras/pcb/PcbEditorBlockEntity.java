@@ -208,7 +208,7 @@ public class PcbEditorBlockEntity extends BlockEntity implements MenuProvider, C
         }
         if (stack.isEmpty() || (!stack.is(net.minecraft.world.item.Items.PAPER)
                 && !(stack.getItem() instanceof PcbDesignItem))) return "Положите бумагу или чертёж в ячейку";
-        if (stack.getItem() instanceof PcbDesignItem design && design.fallbackLevel() != level)
+        if (stack.getItem() instanceof PcbDesignItem design && !design.acceptsLevel(level))
             return "Для другого уровня нужен новый лист бумаги";
         ItemStack result;
         if (stack.is(net.minecraft.world.item.Items.PAPER)) {
