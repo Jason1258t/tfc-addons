@@ -4,11 +4,12 @@ import path from 'node:path';
 assert(process.env.TFC_MCP_DIR, 'Set TFC_MCP_DIR to the installed TFC Scripts mcp directory');
 const { renderModel, loadTexture } = await import(path.join(process.env.TFC_MCP_DIR, 'render.mjs'));
 const dir = import.meta.dirname;
-// Load only the three draft atlases and the stand-in prop tiles beside this script.
-const png = (p) => path.join(dir, path.basename(p));
+// Review props stay outside the pack. With a folder argument, render each skin in it.
+const source = process.argv[3] ? path.resolve(process.argv[3]) : dir;
+const png = (p) => path.join(path.basename(p) === 'study.png' ? dir : source, path.basename(p));
 const layers = [
   {
-    label: 'Frontier pilots',
+    label: 'Frontier Classic',
     kind: 'addon',
     has: (p) => p.endsWith('.png') && fs.existsSync(png(p)),
     read: (p) => (p.endsWith('.png') ? fs.readFileSync(png(p)) : null),
@@ -17,19 +18,26 @@ const layers = [
 assert(process.argv[2], 'Supply an output folder');
 const out = path.resolve(process.argv[2]);
 fs.mkdirSync(out, { recursive: true });
-const roles = ['courier', 'cheesemaker', 'cook'];
-for (const role of roles) {
-  const id = 'frontier:entity/worker_' + role;
+const files = fs.readdirSync(source).filter(name => /^(guest|trader|worker)_.*[.]png$/.test(name)).sort();
+assert(files.length > 0, 'No skins in ' + source);
+for (const file of files) {
+  const role = path.basename(file, '.png').replace(/^worker_/, '');
+  const id = 'frontier:entity/' + path.basename(file, '.png');
   const skin = loadTexture(layers, id);
   assert(skin.w === 64 && skin.h === 64);
-  for (const [view, rotation] of Object.entries({
+  const views = {
     front: [0, 180, 0],
     angle: [8, 211, 0],
     side: [0, 90, 0],
     back: [6, 336, 0],
     work: [10, 211, 0],
     grip: [0, 90, 0],
-  })) {
+  };
+  if (!['courier', 'cheesemaker', 'cook'].includes(role)) {
+    delete views.work;
+    delete views.grip;
+  }
+  for (const [view, rotation] of Object.entries(views)) {
     const elements = [];
     const pose = view === 'work' || view === 'grip';
     const stride = pose && role === 'courier' ? 24 : 0;
@@ -95,6 +103,6 @@ for (const role of roles) {
     };
     const r = renderModel(layers, [{ model }], { size: 512, aa: 2 });
     assert.equal([...r.warnings].length, 0, [...r.warnings].join());
-    fs.writeFileSync(path.join(out, role + '-' + view + '.png'), r.png);
+    fs.writeFileSync(path.join(out, (process.argv[3] ? path.basename(file, '.png') : role) + '-' + view + '.png'), r.png);
   }
 }

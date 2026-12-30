@@ -1,0 +1,201 @@
+{
+  "mira": {
+    "skin": "guest_job_seeker",
+    "tones": [
+      "b77555",
+      "da976c",
+      "f4ba8a"
+    ],
+    "title": "Соискатель",
+    "use": "preset"
+  },
+  "bo": {
+    "skin": "guest_traveler",
+    "tones": [
+      "8c4936",
+      "b66549",
+      "ca825d"
+    ],
+    "title": "Путешественник",
+    "use": "preset"
+  },
+  "ida": {
+    "skin": "trader_supplier",
+    "tones": [
+      "703b2d",
+      "8d4e38",
+      "a96248"
+    ],
+    "title": "Снабженец",
+    "use": "preset"
+  },
+  "otto": {
+    "skin": "trader_broker",
+    "tones": [
+      "b06e45",
+      "cd8859",
+      "e4a374"
+    ],
+    "title": "Скупщик",
+    "use": "preset"
+  },
+  "nell": {
+    "skin": "worker_farmer",
+    "tones": [
+      "c37e60",
+      "e6a784",
+      "f5be99"
+    ],
+    "title": "Фермер",
+    "job": "farmer",
+    "use": "independent"
+  },
+  "jani": {
+    "skin": "worker_animal_keeper",
+    "tones": [
+      "9c5037",
+      "c16a45",
+      "d98b5a"
+    ],
+    "title": "Животновод",
+    "job": "husbandry",
+    "use": "job"
+  },
+  "teo": {
+    "skin": "worker_cheesemaker",
+    "tones": [
+      "b7714c",
+      "d08c60",
+      "e8a978"
+    ],
+    "title": "Сыровар",
+    "job": "cheesemaker",
+    "use": "job"
+  },
+  "yori": {
+    "skin": "worker_artisan",
+    "tones": [
+      "753927",
+      "975137",
+      "b16c49"
+    ],
+    "title": "Ремесленник",
+    "job": "artisan",
+    "use": "job"
+  },
+  "maud": {
+    "skin": "worker_distiller",
+    "tones": [
+      "c8866c",
+      "e4a58c",
+      "f5c5a6"
+    ],
+    "title": "Винокур",
+    "job": "winemaker",
+    "use": "job"
+  },
+  "vera": {
+    "skin": "worker_builder",
+    "tones": [
+      "8a462d",
+      "ac5737",
+      "c67450"
+    ],
+    "title": "Строитель",
+    "job": "builder",
+    "use": "job"
+  },
+  "rosa": {
+    "skin": "worker_cook",
+    "tones": [
+      "c97951",
+      "e1976e",
+      "f5b186"
+    ],
+    "title": "Повар",
+    "job": "cook",
+    "use": "job"
+  },
+  "finn": {
+    "skin": "worker_stockkeeper",
+    "tones": [
+      "ab553b",
+      "ce7656",
+      "ea9674"
+    ],
+    "title": "Кладовщик",
+    "job": "warehouse_keeper",
+    "use": "job"
+  },
+  "aris": {
+    "skin": "worker_courier",
+    "tones": [
+      "b9683c",
+      "d7844f",
+      "eb9c65"
+    ],
+    "title": "Курьер",
+    "job": "courier",
+    "use": "job"
+  },
+  "sana": {
+    "skin": "guest_wanderer",
+    "tones": [
+      "a06640",
+      "c08554",
+      "d79d68"
+    ],
+    "title": "Странник",
+    "use": "reserve"
+  },
+  "ben": {
+    "skin": "guest_pilgrim",
+    "tones": [
+      "b4684f",
+      "d27e62",
+      "e49b73"
+    ],
+    "title": "Паломник",
+    "use": "reserve"
+  },
+  "lev": {
+    "skin": "trader_contractor",
+    "tones": [
+      "864232",
+      "a15a43",
+      "c17356"
+    ],
+    "title": "Подрядчик",
+    "use": "reserve"
+  },
+  "asia": {
+    "skin": "trader_schematic",
+    "tones": [
+      "9a5c42",
+      "b97454",
+      "d08c65"
+    ],
+    "title": "Торговец схемами",
+    "use": "reserve"
+  },
+  "ruth": {
+    "skin": "trader_supplier_caravan",
+    "tones": [
+      "84432c",
+      "a7613e",
+      "c58056"
+    ],
+    "title": "Караван · снабжение",
+    "use": "reserve"
+  },
+  "sem": {
+    "skin": "trader_broker_caravan",
+    "tones": [
+      "c07544",
+      "e39663",
+      "f7af7b"
+    ],
+    "title": "Караван · закупка",
+    "use": "reserve"
+  }
+}
