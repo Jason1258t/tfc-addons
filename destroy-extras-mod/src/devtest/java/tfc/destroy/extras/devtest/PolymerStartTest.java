@@ -101,7 +101,7 @@ public final class PolymerStartTest {
                 case "liquid" -> fill(level, acid);
                 case "charge" -> {
                     require(quantity(vat, WATER) > 0 && quantity(vat, ISOPROPANOL) == 0, "dirty liquid");
-                    fill(level, gas.copyWithAmount(500));
+                    fill(level, gas.copyWithAmount(250));
                 }
                 case "return" -> recover(source, level, vat);
                 case "prime" -> {
@@ -167,7 +167,8 @@ public final class PolymerStartTest {
             level.setBlockAndUpdate(pos, DestroyBlocks.VAT_CONTROLLER.getDefaultState()
                 .setValue(VatControllerBlock.FACING, Direction.SOUTH));
         }
-        var vat = (VatControllerBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
+        var vat = (VatControllerBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos),
+            "missing controller " + pos + " block=" + level.getBlockState(pos));
         if (build && vat.getVatOptional().isEmpty()) vat.tryMakeVat();
         require(vat.getVatOptional().isPresent(), "vat");
         return vat;
