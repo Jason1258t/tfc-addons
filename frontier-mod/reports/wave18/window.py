@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from candidate import ROOT, fragments, git, inventory, require, sha
 
+# Already accepted in the 14679cbd window. Check its declaration but never offer it again.
+ACCEPTED = {"frontier-cellar-gate18": "20261230-120300-19da"}
 PENDING = ("frontier-milk-cart-book18", "frontier-kitchen-pair18", "frontier-cold18")
 INDUSTRY = Path.home() / ".local/share/forge-spirits/industry-handoff-20261229/industry-column-tfc"
 COLD = {
@@ -59,6 +61,8 @@ def review(record, industry):
     industry_mods = cold_inputs(frozen["guide"], industry) if industry else None
     plan = {}
     for name, spec in {**extra, **{key: chains[key] for key in PENDING}}.items():
+        if name in ACCEPTED:
+            continue
         if name == "frontier-cold18" and not industry_mods:
             continue
         parents = set()
