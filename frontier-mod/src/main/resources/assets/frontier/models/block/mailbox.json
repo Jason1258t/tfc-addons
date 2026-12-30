@@ -1,14 +1,15 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "minecraft:block/spruce_planks",
-    "wood": "minecraft:block/oak_planks",
-    "beam": "minecraft:block/spruce_planks",
-    "rim": "minecraft:block/cut_copper",
+    "particle": "#wood",
+    "wood": "frontier:block/utility_oak",
+    "beam": "frontier:block/factoria_frame_side",
+    "rim": "frontier:block/utility_copper",
     "dark": "minecraft:block/black_concrete",
-    "paper": "minecraft:block/quartz_block_side",
-    "edge": "minecraft:block/polished_deepslate",
-    "flag": "minecraft:block/red_wool"
+    "paper": "frontier:block/utility_seal",
+    "edge": "frontier:block/utility_strap",
+    "flag": "minecraft:block/red_wool",
+    "bolt": "frontier:block/utility_bolt"
   },
   "elements": [
     {
@@ -443,18 +444,24 @@
     {
       "name": "letter",
       "from": [
-        5,
-        7.75,
-        0.8
+        4,
+        7.5,
+        0.75
       ],
       "to": [
-        11,
-        9.75,
+        12,
+        10.5,
         1.05
       ],
       "faces": {
         "north": {
-          "texture": "#paper"
+          "texture": "#paper",
+          "uv": [
+            0,
+            0,
+            10,
+            6
+          ]
         },
         "south": {
           "texture": "#paper"
@@ -602,6 +609,142 @@
         },
         "down": {
           "texture": "#rim"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        6.5,
+        0.75
+      ],
+      "to": [
+        4,
+        7.5,
+        1.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "up": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "down": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        6.5,
+        0.75
+      ],
+      "to": [
+        13,
+        7.5,
+        1.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "up": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
+        },
+        "down": {
+          "texture": "#bolt",
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ]
         }
       }
     }
