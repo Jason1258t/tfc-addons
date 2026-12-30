@@ -35,11 +35,11 @@ python3 -B reports/wave18/probe_receipts.py | diff -u reports/wave18/probe_recei
 
 ## Служебные миры и воспроизведение входов
 
-Из frontier-mod команды ниже работают локально без выдачи на новой паре. Исторический probes_1245.py проверяет дерево на 8a95ac2e и после изменения devtest ожидаемо отклоняет новые исходники. Доказательства проверяются независимо по замороженным файлам.
+Из frontier-mod команды ниже работают локально без выдачи на новой паре. Исторические probes_1245.py и tow_diagnostic.py проверяют дерево на 8a95ac2e и 5d696b8c соответственно, после изменения devtest отклоняют новые исходники. Доказательства проверяются независимо по замороженным файлам.
 
 ```sh
-python3 -B reports/wave18/guide_profile.py reports/wave18/5d696b8c.json
-python3 -B reports/wave18/tow_diagnostic.py
+python3 -B reports/wave18/guide_profile.py reports/wave18/8f55dc90.json
+python3 -B reports/wave18/followups_1198.py
 python3 -B reports/wave18/economy_1204.py
 F="$HOME/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight"
 python3 -B reports/wave18/network_1245.py "$F/6dff.manifest.json"
