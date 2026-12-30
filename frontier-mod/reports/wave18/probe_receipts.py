@@ -1,4 +1,4 @@
-"""Offline cross-check of operator files for the three new isolated worlds. No stand calls."""
+"""Offline cross-check of operator files for the isolated technical worlds. No stand calls."""
 from pathlib import Path
 
 from candidate import ROOT, require
@@ -7,12 +7,13 @@ from receipts import FILES, HERE
 from window import read, sha
 
 PLAN = 'ae7d8ab1180d3f0789ed9ca04cf4d059201901874bf9c1f51d74e5387a9c73ac'
+DIAG = 'edcfd1a5824a40d86be73e3348096064ba7e1d3fbc559df07a7cf538ebca0c82'
 JOBS = dict(tow='20261230-154931-4927', economy='20261230-155510-83c0', visit='20261230-155803-d5bb')
 
 
-def verify(name, job, entry, spec, reject=None):
+def verify(name, job, entry, spec, reject=None, prefix="probe-"):
     def artifact(suffix):
-        return FILES / ('probe-' + name + '.' + suffix)
+        return FILES / (prefix + name + '.' + suffix)
     proof = read(artifact('proof.json'))
     checked = {artifact(s).name: sha(artifact(s)) for s in ('request.json', 'receipt.txt', 'metadata.txt', 'markers.txt')}
     require(proof['checked'] == checked and proof['job'] == job, name + ' digests')
@@ -45,8 +46,15 @@ def verify(name, job, entry, spec, reject=None):
                 and all(s in markers for s in entry['expect']), name + ' result')
     else:
         require('Приёмка: ПРОВАЛЕНА.' in meta and 'ASSERTFAIL' in markers and reject in markers
-                and spec['configMarker'] in markers and entry['expect'][0] not in markers, name + ' rejection')
-    print(name, job, proof['verdict'], sha(artifact('proof.json')))
+                and spec['configMarker'] in markers and 'FRONTIER COUNTER18 SAVED tow' not in markers, name + ' rejection')
+        if prefix == 'diag-':
+            require('tow predicates canPull=false canBePulledBy=false saddleable=false tame=n/a' in markers,
+                    'unverified saddle gate')
+            for stage in ('before', 'after'):
+                require('tow state='+stage+' pulling=false drawn=false mobLookup=true cartLookup=true '
+                        'mobAlive=true cartAlive=true passenger=false d2=4.0 inventory=10/empty=true '
+                        'kit=Capacity[kind=HANDS, units=0]' in markers, 'wrong state '+stage)
+    print(name if prefix == 'probe-' else prefix+name, job, proof['verdict'], sha(artifact('proof.json')))
 
 
 if __name__ == '__main__':
@@ -56,3 +64,10 @@ if __name__ == '__main__':
     for name, job in JOBS.items():
         verify(name, job, data['plan'][name], data['spec'], 'lost or occupied hand cart' if name == 'tow' else None)
     require(not list(FILES.glob('probe-towed.*')), 'unexpected restart')
+
+    path = FILES / 'diag-5d696b8c.json'
+    require(sha(path) == DIAG, 'diagnostic plan drift')
+    data = read(path)
+    verify('tow','20261230-162042-4d54',data['plan']['tow'],data['spec'],
+           'missing forward hitch tick=155',prefix='diag-')
+    require(not list(FILES.glob('diag-towed.*')), 'unexpected diagnostic restart')
