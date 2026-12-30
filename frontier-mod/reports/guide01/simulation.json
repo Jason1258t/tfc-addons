@@ -21,5 +21,9 @@
   "frontier-guide01": {
     "scene": "frontier-guide01",
     "shots": ["chapter-default", "yard-default", "chapter-alternate", "yard-alternate", "emi-mailbox", "applicant", "keeper", "courier", "sleeves", "keeper-return"]
+  },
+  "frontier-guide-look18": {
+    "scene": "frontier-guide-look18",
+    "shots": ["chapter-alternate", "applicant", "keeper", "courier", "sleeves", "keeper-return"]
   }
 }

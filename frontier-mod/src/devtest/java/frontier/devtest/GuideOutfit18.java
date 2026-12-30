@@ -16,6 +16,7 @@ import static frontier.devtest.SupplyTest.*;
 
 /** Inspect the renderer after server transitions, without editing the client's skin or NPC identity. */
 final class GuideOutfit18 {
+    private static final int FLOOR = 16;
     private UUID npc;
     private int entityId;
     private String face;
@@ -29,14 +30,21 @@ final class GuideOutfit18 {
     private void applicant(Scene.Ctx c) {
         level = c.level();
         owner = c.player();
-        core = c.at(-6, 1, 1);
+        // QuickPlay joins a generated TFC world. Scene.area does not build its usual platform there.
+        for (var p : BlockPos.betweenClosed(c.at(-16, FLOOR - 1, -16), c.at(16, FLOOR + 8, 16))) {
+            var state = p.getY() < c.origin().getY() + FLOOR ? Blocks.STONE : Blocks.AIR;
+            level.setBlock(p, state.defaultBlockState(), 2);
+        }
+        core = c.at(-6, FLOOR + 1, 1);
+        owner.teleportTo(level, core.getX() + .5, core.getY(), core.getZ() - 4.5, 0, 10);
         StandCalendar.set(level, 1200);
         Wave3Post.seed(level, owner, core);
-        LandCommand.found(owner, core, c.at(-16, 0, -16), c.at(16, 0, 16));
+        LandCommand.found(owner, core, c.at(-16, FLOOR, -16), c.at(16, FLOOR, 16));
         var site = town(c);
-        var cash = c.at(3, 0, -4);
-        var work = c.at(6, 0, -2);
-        var bed = c.at(5, 0, -6);
+        site.core().setSchedule(level.getGameTime() + 48000, level.getGameTime() + 48000);
+        var cash = c.at(3, FLOOR, -4);
+        var work = c.at(6, FLOOR, -2);
+        var bed = c.at(5, FLOOR, -6);
         for (var p : new BlockPos[]{cash, work}) c.set(p, Blocks.CHEST.defaultBlockState());
         chest(cash).setItem(0, item(SPUR).copyWithCount(64));
         SettlementService.bindTreasury(site, cash);
@@ -55,11 +63,16 @@ final class GuideOutfit18 {
         var mob = (Mob)c.level().getEntity(npc);
         require(mob != null && entityId == mob.getId() && face.equals(BaselineRestartTest.outfit(c.level(), npc, role)),
                 "changed resident or face " + role);
-        var pos = c.at(4, 0, 6);
+        var site = town(c);
+        var nearby = c.level().getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(core).inflate(32),
+                entity -> entity.getType() == mob.getType());
+        require(site.town().residents().size() == 1 && site.town().vacancies().size() == 1
+                && nearby.size() == 1 && nearby.getFirst() == mob, "duplicate resident " + role);
+        var pos = c.at(4, FLOOR, 6);
         mob.moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 180, 0);
         mob.setYHeadRot(180);
         mob.setYBodyRot(180);
-        System.out.println("FRONTIER GUIDELOOK " + npc + " " + role + " " + face);
+        System.out.println("FRONTIER GUIDELOOK " + npc + " " + role + " " + face + " residents=1 bodies=1");
     }
 
     private void transfer(Scene.Ctx c, String role) {
@@ -76,7 +89,8 @@ final class GuideOutfit18 {
                     method.invoke(null, c.player(), town, oldKeeper, "warehouse_keeper");
                     throw new AssertionError("stale employee accepted");
                 } catch (java.lang.reflect.InvocationTargetException denied) {
-                    if (!(denied.getCause() instanceof IllegalArgumentException)) throw denied;
+                    if (!(denied.getCause() instanceof IllegalArgumentException)
+                            || !"Обновите список курьеров".equals(denied.getCause().getMessage())) throw denied;
                 }
             }
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
@@ -95,12 +109,14 @@ final class GuideOutfit18 {
     }
 
     private void shot(Scene scene, String role, String name) {
-        scene.until("Клиент видит форму " + role, 200, () -> visible(role)).ticks(8).shot(name);
+        scene.until("Клиент видит форму " + role, 200, () -> visible(role)).ticks(8)
+                .client("Сверить форму перед кадром", () -> scene.check("GUIDELOOK " + name + " " + npc + " " + role,
+                        visible(role))).shot(name);
     }
 
     void add(Scene scene) {
         scene.gui(false).server("Пригласить жителя", this::applicant)
-                .camera(4, 1.1, 6, 2.8, 0, 4);
+                .camera(4, FLOOR + 1.0, 6, 2.9, 0, 15);
         shot(scene, "applicant", "applicant");
         scene.server("Нанять кладовщика", c -> {
             SettlementService.hire(town(c), npc);
@@ -109,10 +125,10 @@ final class GuideOutfit18 {
         shot(scene, "warehouse_keeper", "keeper");
         scene.server("Назначить курьером и отклонить устаревшее назначение", c -> transfer(c, "courier"));
         shot(scene, "courier", "courier");
-        scene.camera(4, 1.1, 6, 2.8, 110, 4);
+        scene.camera(4, FLOOR + 1.0, 6, 2.9, 110, 15);
         shot(scene, "courier", "sleeves");
         scene.server("Вернуть на склад", c -> transfer(c, "warehouse_keeper"))
-                .camera(4, 1.1, 6, 2.8, 0, 4);
+                .camera(4, FLOOR + 1.0, 6, 2.9, 0, 15);
         shot(scene, "warehouse_keeper", "keeper-return");
     }
 }

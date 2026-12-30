@@ -15,12 +15,13 @@ import tfc.stand.scene.Scene;
 @EventBusSubscriber(modid="frontier_devtest", value=Dist.CLIENT)
 public final class GuideScene18 {
     private static final String NAME = "frontier-guide01";
+    private static final String FOLLOWUP = "frontier-guide-look18";
     private static final String FILE = "dev.ftb.mods.ftbquests.client.ClientQuestFile";
     private static final String EMI = "dev.emi.emi.api.";
     private static int original;
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
-        if (Scene.requested(NAME)) event.enqueueWork(() -> Scene.launch(GuideScene18::start));
+        if (Scene.requested(NAME) || Scene.requested(FOLLOWUP)) event.enqueueWork(() -> Scene.launch(GuideScene18::start));
     }
 
     private static Minecraft mc() { return Minecraft.getInstance(); }
@@ -81,6 +82,16 @@ public final class GuideScene18 {
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
 
+    private static void closePage() {
+        try {
+            var file = Class.forName(FILE).getField("INSTANCE").get(null);
+            var screen = ((Optional<?>)file.getClass().getMethod("getQuestScreen").invoke(file)).orElseThrow();
+            // Selecting the same chapter leaves its modal open in FTB Quests 2101.1.30.
+            screen.getClass().getMethod("closeQuest").invoke(screen);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        mc().setScreen(null);
+    }
+
     private static void book(Scene scene, String size) {
         scene.client("Открыть главу " + size, () -> open(GuideBook18.CHAPTER))
                 .until("Выбрана русская глава " + size, 160, () -> visible(GuideBook18.CHAPTER))
@@ -88,27 +99,37 @@ public final class GuideScene18 {
                 .client("Открыть Двор II " + size, () -> open(GuideBook18.P7))
                 .until("Открыт P7 " + size, 160, () -> visible(GuideBook18.P7))
                 .ticks(12).shot("yard-" + size)
-                .client("Закрыть книгу", () -> mc().setScreen(null)).ticks(5);
+                .client("Закрыть книгу", GuideScene18::closePage).ticks(5);
     }
 
     private static void start() {
-        var scene = new Scene(NAME).area(20, 12).gui(true);
+        boolean followup = Scene.requested(FOLLOWUP);
+        var scene = new Scene(followup ? FOLLOWUP : NAME).area(20, 12).gui(true);
         scene.client("Исходный масштаб", () -> {
             original = mc().options.guiScale().get();
             scene.note("GUI scale=" + mc().getWindow().getGuiScale() + " locale=" + mc().getLanguageManager().getSelected());
         });
-        book(scene, "default");
+        if (followup) {
+            scene.client("Открыть карточку перед сменой масштаба", () -> open(GuideBook18.P7))
+                    .until("Карточка открыта", 160, () -> visible(GuideBook18.P7))
+                    .client("Закрыть карточку и книгу", GuideScene18::closePage).ticks(5);
+        } else book(scene, "default");
         scene.client("Сменить масштаб", () -> {
             int scale = (int)mc().getWindow().getGuiScale();
             mc().options.guiScale().set(scale > 1 ? scale - 1 : 2);
             mc().resizeDisplay();
             scene.check("Масштаб изменён", scale != (int)mc().getWindow().getGuiScale());
         }).ticks(10);
-        book(scene, "alternate");
+        if (followup) {
+            scene.client("Вернуться к карте", () -> open(GuideBook18.CHAPTER))
+                    .until("Карта без карточки", 160, () -> visible(GuideBook18.CHAPTER))
+                    .ticks(12).shot("chapter-alternate").client("Закрыть карту", () -> mc().setScreen(null));
+        } else book(scene, "alternate");
         scene.client("Восстановить масштаб", () -> {
             mc().options.guiScale().set(original);
             mc().resizeDisplay();
-        }).ticks(8).client("Сверить верстак EMI", () -> recipes(scene))
+        }).ticks(8);
+        if (!followup) scene.client("Сверить верстак EMI", () -> recipes(scene))
                 .until("Открыт рецепт EMI", 160, () -> mc().screen != null
                         && mc().screen.getClass().getName().startsWith("dev.emi.emi."))
                 .ticks(12).shot("emi-mailbox").client("Закрыть рецепт", () -> mc().setScreen(null));

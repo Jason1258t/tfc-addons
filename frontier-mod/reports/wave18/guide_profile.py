@@ -66,7 +66,8 @@ def preview(record, base, toolkit):
         server = bytecode("GuidePair18")
         bytecode("GuideBook18")
         client = bytecode("GuideScene18")
-        require(cases["frontier-guide01"]["scene"].encode() in client, "scene missing")
+        for key in ("frontier-guide01", "frontier-guide-look18"):
+            require(cases[key]["scene"].encode() in client, "scene missing " + key)
         require(start["expect"][0].encode() in bytecode("FirstStepsTest"), "recipe command missing")
         for step in (start, resume):
             require(step["expect"][-1].removeprefix("FRONTIER GUIDEPAIR ").encode() in server
