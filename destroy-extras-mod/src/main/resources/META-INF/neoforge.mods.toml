@@ -105,3 +105,6 @@ config = "destroy_extras.mixins.json"
 
 [[mixins]]
 config = "destroy_extras.heat.mixins.json"
+
+[[mixins]]
+config = "destroy_extras.glass.mixins.json"

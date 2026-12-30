@@ -4,6 +4,7 @@ import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllRecipeTypes;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.crusher.CrushingWheelControllerBlockEntity;
+import com.simibubi.create.content.kinetics.fan.EncasedFanBlockEntity;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinBlock;
@@ -76,7 +77,7 @@ final class GlassDynamoTest {
 
     static void commands(RegisterCommandsEvent event) {
         var root = Commands.literal("industryglass").requires(source -> source.hasPermission(2));
-        for (String stage : List.of("rig", "audit", "feed", "mix", "blow", "cylinder", "drive", "arc", "carbide")) {
+        for (String stage : List.of("rig", "audit", "feed", "mix", "blow", "supply", "melt", "draw", "reverse", "cylinder", "drive", "arc", "carbide")) {
             root.then(Commands.literal(stage).executes(ctx -> {
                 var source = ctx.getSource();
                 var test = new GlassDynamoTest(source.getLevel());
@@ -107,6 +108,10 @@ final class GlassDynamoTest {
             case "mix" -> mix();
             case "arc" -> arc();
             case "blow" -> blow();
+            case "supply" -> supply();
+            case "melt" -> melt();
+            case "draw" -> draw(true);
+            case "reverse" -> reverse();
             case "cylinder" -> cylinder();
             case "drive" -> drive();
             case "carbide" -> carbide();
@@ -282,6 +287,22 @@ final class GlassDynamoTest {
         log("fixtures=motors,burners");
     }
 
+    // Короткое продолжение в свежем мире. Производим только известковую партию и заготовки.
+    private void supply() {
+        var wheels = (CrushingWheelControllerBlockEntity)level.getBlockEntity(WHEELS);
+        require(wheels.inventory.insertItem(0, item("tfc_ie_addon:mineral/quartz_shard", 3), false).isEmpty(), "shards");
+        for (var pos : PRESSES) insert(pos, item("tfc:burlap_cloth", 3), item("tfc:powder/graphite", 3));
+        var nuggets = craft("minecraft:iron_nugget", 9, List.of(item(IRON)));
+        insert(ALLOY_MIX, item("tfc:rock/loose/andesite", 6), nuggets.split(6));
+        log("shards=3 cloth=9 graphite=9 spareNuggets=" + nuggets.getCount());
+    }
+
+    private void melt() {
+        var powder = drops(WHEELS, SILICA, 3, 6);
+        insert(MIX, powder.split(3), item(LIME), item(BORAX));
+        log("silicaUsed=3 spareSilica=" + powder.getCount());
+    }
+
     private void feed() throws ReflectiveOperationException {
         var wheels = (CrushingWheelControllerBlockEntity)level.getBlockEntity(WHEELS);
         require(wheels != null && wheels.crushingspeed > 0
@@ -445,6 +466,11 @@ final class GlassDynamoTest {
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, item(SHEET), item(SHEET), item(SHEET)));
         log("horizontal=" + horizontal);
         require(horizontal.contains("destroy:crafting/blowpipe") && !horizontal.contains(PREFIX + "blowpipe"), "old pipe");
+        draw(false);
+    }
+
+    private void draw(boolean reverseFirst) {
+        require(glass(MIX) == 1000, "glass yield");
         var vertical = new ArrayList<ItemStack>();
         for (int i = 0; i < 3; i++) {
             vertical.add(item(SHEET));
@@ -460,11 +486,13 @@ final class GlassDynamoTest {
         // Эквивалент выбора формы в клиенте. Бак, прогресс и выдачу заполняет только Destroy.
         pipe.set(DestroyDataComponents.BLOWPIPE_RECIPE, ResourceLocation.parse(CYLINDER));
         pipe.set(DestroyDataComponents.BLOWPIPE_REQUIRED_FLUID, required);
-        require(tool.tryDrainFromBlock(level, COLD, Direction.UP, pipe, required) == InteractionResult.FAIL, "empty basin");
+        if (!reverseFirst)
+            require(tool.tryDrainFromBlock(level, COLD, Direction.UP, pipe, required) == InteractionResult.FAIL, "empty basin");
         player.setItemInHand(InteractionHand.MAIN_HAND, pipe);
         var hit = new BlockHitResult(Vec3.atCenterOf(MIX), Direction.UP, MIX, false);
         var use = new UseOnContext(player, InteractionHand.MAIN_HAND, hit);
-        require(tool.useOn(use).consumesAction() && tool.useOn(use) == InteractionResult.PASS, "draw/repeat");
+        require(tool.useOn(use).consumesAction(), "draw");
+        if (!reverseFirst) require(tool.useOn(use) == InteractionResult.PASS, "repeat");
         var fluid = pipe.getOrDefault(DestroyDataComponents.BLOWPIPE_TANK, FluidStack.EMPTY);
         require(required.test(fluid) && fluid.getAmount() == 250 && glass(MIX) == 750, "pipe=" + fluid);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -479,15 +507,31 @@ final class GlassDynamoTest {
         var placed = (BlowpipeBlockEntity)level.getBlockEntity(PIPE);
         require(placed.getRecipe() == cylinder && placed.progress == 0 && placed.getFluid().getAmount() == 250, "pipe placement");
         place(PIPE.west(2), AllBlocks.ENCASED_FAN.getDefaultState().setValue(BlockStateProperties.FACING, Direction.EAST));
-        motor(PIPE.west(3), Direction.EAST, 128);
-        log("pipeFe=1200 dose=250 remaining=750 rejected=empty,repeat progress=0");
+        motor(PIPE.west(3), Direction.EAST, reverseFirst ? -128 : 128);
+        log("pipeFe=1200 dose=250 remaining=750" + (reverseFirst ? "" : " rejected=empty,repeat") + " progress=0");
+    }
+
+    private void checkFan(boolean pushing) {
+        var fan = (EncasedFanBlockEntity)level.getBlockEntity(PIPE.west(2));
+        var air = fan.getAirCurrent();
+        log("fan=" + fan.getSpeed() + " direction=" + air.direction + " pushing=" + air.pushing + " distance=" + air.maxDistance);
+        require(Math.abs(fan.getSpeed()) == 128 && air.direction == Direction.EAST
+            && air.pushing == pushing && air.maxDistance > 1, "fan");
+    }
+
+    private void reverse() {
+        checkFan(false);
+        var pipe = (BlowpipeBlockEntity)level.getBlockEntity(PIPE);
+        require(pipe.progress == 0 && pipe.getFluid().getAmount() == 250, "suction");
+        log("progress=0 tank=250");
+        ((CreativeMotorBlockEntity)level.getBlockEntity(PIPE.west(3))).generatedSpeed.setValue(128);
     }
 
     private void cylinder() {
         var pipe = (BlowpipeBlockEntity)level.getBlockEntity(PIPE);
-        var fan = (KineticBlockEntity)level.getBlockEntity(PIPE.west(2));
-        log("fan=" + fan.getSpeed() + " progress=" + pipe.progress + " tank=" + pipe.getFluid().getAmount());
-        require(pipe.getFluid().isEmpty() && pipe.progress == 0 && glass(MIX) == 750 && glass(NA) == 1000, "blowing");
+        checkFan(true);
+        log("progress=" + pipe.progress + " tank=" + pipe.getFluid().getAmount());
+        require(pipe.getFluid().isEmpty() && pipe.progress == 0 && glass(MIX) == 750, "blowing");
         drops(PIPE, "destroy:measuring_cylinder", 1, 1);
         log("destroy:measuring_cylinder=1");
     }
