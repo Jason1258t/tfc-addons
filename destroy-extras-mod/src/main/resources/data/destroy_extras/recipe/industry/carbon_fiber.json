@@ -1,0 +1,11 @@
+{
+  "type": "create:compacting",
+  "ingredients": [
+    { "item": "tfc:burlap_cloth" },
+    { "item": "tfc:powder/graphite" }
+  ],
+  "results": [
+    { "id": "destroy:carbon_fiber" }
+  ],
+  "heat_requirement": "superheated"
+}
