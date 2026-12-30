@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from candidate import sha
+from hitch_receipt import events, CONFIG_MARK
 from absence_1198 import PREFIX
 from absence_review import verify
 from disk_receipt import COHORT, HERE, TARGET, validate, validate_carry
@@ -59,6 +60,34 @@ class ReceiptTests(unittest.TestCase):
                     raw.replace('fixtureTickets=0','fixtureTickets=1'),raw+'\nASSERTFAIL',raw+'\n'+release):
             with self.assertRaises(ValueError):
                 verify(bad,step)
+
+    def test_hitch(self):
+        pair='worker='+TARGET+' cart=11111111-2222-3333-4444-555555555555'
+        first='dddddddd-2222-3333-4444-555555555555'
+        second='cccccccc-2222-3333-4444-555555555555'
+        def trace(stage,value,tick):
+            return (f'tow state={stage} pulling={value} drawn={value} mobLookup=true cartLookup=true mobAlive=true '
+                    f'cartAlive=true passenger=false d2=4.0 inventory=10/empty=true kit=fixture tick={tick}')
+        def log(*rows):
+            return '\n'.join('[fixture] [Server thread/INFO] [MailTowT18:0]: FRONTIER COUNTER18 '+row for row in rows)
+        initial=log(CONFIG_MARK,trace('before','false',155),
+                    'tow predicates canPull=false canBePulledBy=false saddleable=false tame=n/a mob=fixture type=easy_npc:humanoid '+pair,
+                    'handover unsigned=blocked foreignAttached=1 foreignOffer=blocked',
+                    'handover owner=attached offered=1 released=1',
+                    'handover confirmed=1 foreign=blocked replay=blocked transfer=blocked',
+                    trace('after','true',159),'tow linked '+pair+' receipts='+first+','+second,trace('linked','true',200),
+                    'SAVED tow=hand paired=2 paid=112 xp=2 displacedTicks=2 '+pair)
+        resume=log(trace('linked','true',155),CONFIG_MARK,
+                   'PASS tow=reload issued=2 foreign=blocked replay=blocked paid=112 xp=2 '+pair)
+        identity=events(initial)
+        self.assertEqual(events(resume,True,identity),identity)
+        for k,v in ((first,second),('displacedTicks=2','displacedTicks=1'),('foreign=blocked','foreign=allowed'),
+                    (TARGET,first),('empty=true','empty=false'),('minecraft:player','easy_npc:humanoid')):
+            with self.assertRaises(ValueError):
+                events(initial.replace(k,v,1))
+        for bad in (resume.replace(TARGET,first),resume.replace('drawn=true','drawn=false'),resume+'\n[fixture] ASSERTFAIL'):
+            with self.assertRaises(ValueError):
+                events(bad,True,identity)
 
     def test_recipe_log(self):
         rows = [dict(kind=k,id='fixture:id',members=[]) for k in ('item','block','fluid')]
