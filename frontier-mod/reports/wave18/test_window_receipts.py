@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from candidate import sha
+from allocation_1198 import summarize
 from hitch_receipt import events, CONFIG_MARK
 from absence_1198 import PREFIX
 from absence_review import verify
@@ -88,6 +89,32 @@ class ReceiptTests(unittest.TestCase):
         for bad in (resume.replace(TARGET,first),resume.replace('drawn=true','drawn=false'),resume+'\n[fixture] ASSERTFAIL'):
             with self.assertRaises(ValueError):
                 events(bad,True,identity)
+
+    def test_allocation_series(self):
+        def sample(row):
+            return '[fixture] [Server thread/INFO] [VisitAllocation18:0]: FRONTIER ALLOC18 '+row
+        before='[fixture] FRONTIER VISIT18 check '+COHORT+' tick='
+        release='[fixture] FRONTIER VISIT18 release fixtureTickets=0 tick=4980'
+        def series(with_gc):
+            gc=0
+            rows=[before+'570',sample('started warmup=200 windows=18')]
+            for i in range(1,19):
+                after=-1
+                if with_gc and i%3==0:
+                    gc+=1
+                    after=1000000+gc
+                rows.append(sample(f'window={i} tick={770+200*i} nanos=10000000000 allocated={i*2000} '
+                                   f'collections={gc} latestGcEndMs={gc*1000} afterGcHeap={after}'))
+            return '\n'.join(rows+[sample('observed samples=18 ticks=3600'),before+'4979',release])
+        log=series(True)
+        r=summarize(log)
+        self.assertEqual((r['tps'],r['mediansByMinute'],r['unobservedWindows']),(20,[35,95,155],12))
+        self.assertEqual(summarize(series(False))['latestPostGcHeapByWindow'],[])
+        for bad in (log+'\n[fixture] ASSERTFAIL',log.replace('window=2 ','window=3 '),
+                    log.replace('tick=970','tick=971'),log.replace('tick=4979','tick=4300'),
+                    log.replace('latestGcEndMs=1000','latestGcEndMs=0'),log.replace('fixtureTickets=0','fixtureTickets=1')):
+            with self.assertRaises(ValueError):
+                summarize(bad)
 
     def test_recipe_log(self):
         rows = [dict(kind=k,id='fixture:id',members=[]) for k in ('item','block','fluid')]
