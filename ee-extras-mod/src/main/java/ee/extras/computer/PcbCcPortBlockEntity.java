@@ -5,7 +5,6 @@ import ee.extras.EeExtras;
 import ee.extras.pcb.PcbCircuitBlock;
 import ee.extras.pcb.PcbCircuitDevice;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -24,6 +23,8 @@ public final class PcbCcPortBlockEntity extends BlockEntity {
     BlockPos pcbPos;
     /** Кэшированное устройство платы (обновляется при загрузке/смене chunk). */
     PcbCircuitDevice device;
+    /** Периферия CC: Tweaked для этого порта. */
+    final PcbCcPortPeripheral peripheral = new PcbCcPortPeripheral(this);
     /** Только чтение энергии: порт не является источником или приёмником энергии. */
     private final EnergyStorage energy = new EnergyStorage(0) {
         @Override
@@ -38,26 +39,28 @@ public final class PcbCcPortBlockEntity extends BlockEntity {
     };
 
     public PcbCcPortBlockEntity(BlockPos pos, BlockState state) {
-        super(PcbCcPortBlock.BE_TYPE, pos, state);
+        super(PcbCcPortRegistration.PCB_CC_PORT_BE.get(), pos, state);
     }
 
-    /** Найти смежную схемную плату и привязаться к её устройству. Вызывается при загрузке и после смены chunk. */
+    /** Найти смежную схемную плату по направлению порта и привязаться к её устройству. Вызывается при загрузке. */
     public void refreshDevice(Level level, BlockPos pos) {
-        for (Direction dir : Direction.values()) {
-            BlockPos adjacent = pos.relative(dir);
-            if (level.getBlockState(adjacent).getBlock() instanceof PcbCircuitBlock) {
-                if (level instanceof ServerLevel server) {
-                    var dev = DevicesSavedData.load(server).getDevice(adjacent, PcbCircuitDevice.class);
-                    if (dev != null) {
-                        this.pcbPos = adjacent;
-                        this.device = dev;
-                        return;
-                    }
-                }
-            }
-        }
         this.pcbPos = null;
         this.device = null;
+        if (!(level instanceof ServerLevel server)) {
+            return;
+        }
+        BlockState state = getBlockState();
+        BlockPos boardPos = pos.relative(state.getValue(PcbCcPortBlock.FACING));
+        if (!level.isLoaded(boardPos)) {
+            return;
+        }
+        if (level.getBlockState(boardPos).getBlock() instanceof PcbCircuitBlock) {
+            var dev = DevicesSavedData.load(server).getDevice(boardPos, PcbCircuitDevice.class);
+            if (dev != null) {
+                this.pcbPos = boardPos;
+                this.device = dev;
+            }
+        }
     }
 
     @Override

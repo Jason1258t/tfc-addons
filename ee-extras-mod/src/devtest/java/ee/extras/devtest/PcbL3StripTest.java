@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,9 +87,12 @@ public final class PcbL3StripTest {
         }
         var stack = PcbItems.L3_BOARD.toStack();
         PcbTopology.attach(stack, tag);
-        call(PcbCircuitBlockEntity.class, level.getBlockEntity(STRIP), "setBoard", stack);
+        // Установка тем же production-методом, что и при размещении платы игроком;
+        // compiled выше — независимый контроль ожидаемого индекса, не внедрение привязок вручную.
+        ((PcbCircuitBlock) level.getBlockState(STRIP).getBlock()).setPlacedBy(level, STRIP,
+                level.getBlockState(STRIP), FakePlayerFactory.getMinecraft(level), stack);
         var dev = device(level);
-        call(PcbCircuitDevice.class, dev, "setCircuit", parts, PcbCircuitDevice.Rating.L3, 2, bus);
+        if (dev == null) throw new IllegalStateException("Плата не создала устройство EE");
         dev.writeBusReg("strip", null, 0, 317);
         dev.writeBusReg("strip", null, 4, 611);
         if (dev.readBusReg(index, "strip", null, 0) != 317 || dev.readBusReg(index, "strip", null, 4) != 611
@@ -96,7 +100,15 @@ public final class PcbL3StripTest {
                 || dev.readBusReg(index, "strip", null, 5) != -2) {
             throw new IllegalStateException("Не подтверждены независимые регистры полосы и защита адреса 5");
         }
-        source.sendSuccess(() -> Component.literal("PCB_L3_COMPILED_STRIP_PASS: индекс=1, секции=317/611, адрес 5=-2"), false);
+        if (dev.readBusReg(index, "nope", null, 0) != -1) {
+            throw new IllegalStateException("Неизвестный модуль должен возвращать -1");
+        }
+        dev.writeBusReg("strip", null, 5, 999);
+        if (dev.readBusReg(index, "strip", null, 0) != 317 || dev.readBusReg(index, "strip", null, 4) != 611
+                || dev.readBusReg(index, "strip", null, 1) != 0) {
+            throw new IllegalStateException("Недопустимый адрес изменил законный регистр полосы");
+        }
+        source.sendSuccess(() -> Component.literal("PCB_L3_COMPILED_STRIP_PASS: индекс=1, секции=317/611, адрес 5=-2, nope=-1"), false);
         return 1;
     }
 

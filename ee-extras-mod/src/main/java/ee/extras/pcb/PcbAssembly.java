@@ -65,6 +65,7 @@ case DECODER -> PcbItems.DECODER.get();
             case TRANSISTOR -> PcbItems.TRANSISTOR.get();
             case L3_CPU -> PcbItems.L3_CPU_ITEM.get();
             case L3_RAM -> PcbItems.L3_RAM_ITEM.get();
+            case L3_NVRAM -> PcbItems.L3_NVRAM_ITEM.get();
             case L3_KEYBOARD -> PcbItems.L3_KEYBOARD_ITEM.get();
             case L3_DISPLAY -> PcbItems.L3_DISPLAY_ITEM.get();
             case L3_TIMER -> PcbItems.L3_TIMER_ITEM.get();
@@ -74,7 +75,7 @@ case DECODER -> PcbItems.DECODER.get();
             case L3_TEMPERATURE_SENSOR -> PcbItems.L3_TEMPERATURE_SENSOR_ITEM.get();
             case L3_LIGHT_SENSOR -> PcbItems.L3_LIGHT_SENSOR_ITEM.get();
             case L3_ROTATION_SENSOR -> PcbItems.L3_ROTATION_SENSOR_ITEM.get();
-            case L3_CC_PORT -> Items.AIR;
+            case L3_CC_PORT -> net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("ee_extras:pcb_cc_port"));
             case L3_STRIP -> PcbItems.L3_STRIP_ITEM.get();
         };
     }

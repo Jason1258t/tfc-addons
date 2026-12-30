@@ -25,6 +25,7 @@ sourceSets {
             java.exclude '**/computer/PcbCcPortBlock.java'
             java.exclude '**/computer/PcbCcPortBlockEntity.java'
             java.exclude '**/computer/PcbCcPortRegistration.java'
+            java.exclude '**/computer/PcbCcPortPeripheral.java'
         }
         // Thermometer требует официальный TFC (net.dries007.tfc), а в сборке используется TFC-Real-World
         // который не содержит нужных классов. Исключаем термометр всегда для локальной сборки.
@@ -39,6 +40,7 @@ sourceSets {
         if (!hasComputerCraft) {
             java.exclude '**/ComputerCraftTest.java'
             java.exclude '**/ComputerPowerTest.java'
+            java.exclude '**/PcbCcPortTest.java'
         }
         // ThermometerTest требует официальный TFC
         java.exclude '**/ThermometerTest.java'
@@ -90,7 +92,7 @@ tasks.register('devtestJar', Jar) {
 // Контракт индекса шины проверяется на реальной топологии без запуска мира.
 sourceSets {
     pcbBindingVerification {
-        compileClasspath += sourceSets.devtest.compileClasspath
+        compileClasspath += sourceSets.devtest.compileClasspath + sourceSets.devtest.output
     }
 }
 def pcbBusBindingIndexCheck = tasks.register('pcbBusBindingIndexCheck', JavaExec) {
@@ -100,3 +102,84 @@ def pcbBusBindingIndexCheck = tasks.register('pcbBusBindingIndexCheck', JavaExec
     mainClass = 'ee.extras.pcb.PcbBusBindingIndexCheck'
 }
 tasks.named('check') { dependsOn pcbBusBindingIndexCheck }
+
+// Реальный сетевой кодек проверяется без запуска игрового клиента/сервера.
+def pcbEditorPacketCheck = tasks.register('pcbEditorPacketCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbEditorPacketCheck'
+}
+tasks.named('check') { dependsOn pcbEditorPacketCheck }
+
+// Контракт выбора физических входов одинаков для обычного и адресуемого датчиков.
+def pcbSensorKindCheck = tasks.register('pcbSensorKindCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbSensorKindCheck'
+}
+tasks.named('check') { dependsOn pcbSensorKindCheck }
+
+// Изолированная EE «Проба»: реальные численные результаты, без игрового мира.
+def pcbSimSessionCheck = tasks.register('pcbSimSessionCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbSimSessionCheck'
+}
+tasks.named('check') { dependsOn pcbSimSessionCheck }
+
+// Та же топология, что в одном живом сценарии редактора; проверяем без клиента/мира.
+def pcbSimEditorFixtureCheck = tasks.register('pcbSimEditorFixtureCheck', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.devtest.output + sourceSets.devtest.compileClasspath
+    mainClass = 'ee.extras.devtest.PcbSimEditorFixture'
+}
+tasks.named('check') { dependsOn pcbSimEditorFixtureCheck }
+
+// Сквозной контракт именованной шины и реальной VM без игрового мира.
+def pcbCpuBindingCheck = tasks.register('pcbCpuBindingCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbCpuBindingCheck'
+}
+tasks.named('check') { dependsOn pcbCpuBindingCheck }
+
+// Geometry of the real L1/L2 editor topology, including partly off-board contacts.
+def pcbL1L2FootprintCheck = tasks.register('pcbL1L2FootprintCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbL1L2FootprintCheck'
+}
+tasks.named('check') { dependsOn pcbL1L2FootprintCheck }
+
+// Контракт VM L3 без игрового мира: метки, циклы, def/стек, ошибки со строкой, бюджет тика, NBT.
+def pcbVmL3Check = tasks.register('pcbVmL3Check', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbVmL3Check'
+}
+tasks.named('check') { dependsOn pcbVmL3Check }
+
+// Физическая память L3 без игрового мира: ОЗУ/NVRAM, окно питания, изоляция модулей, NBT, миграция.
+def pcbMemoryCheck = tasks.register('pcbMemoryCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses'), tasks.named('devtestClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbMemoryCheck'
+}
+tasks.named('check') { dependsOn pcbMemoryCheck }
+
+// Контракт редактора программы: форматы пакетов, допуск запросов, ответы устройства, цикл CPU.
+def pcbProgramPacketCheck = tasks.register('pcbProgramPacketCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses'), tasks.named('devtestClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbProgramPacketCheck'
+}
+tasks.named('check') { dependsOn pcbProgramPacketCheck }

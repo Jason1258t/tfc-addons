@@ -357,8 +357,8 @@ public class EeExtras {
             try {
                 Class.forName("ee.extras.computer.PcbCcPortRegistration")
                         .getMethod("init", IEventBus.class).invoke(null, modBus);
-            } catch (Exception ignored) {
-                // CC регистрация не удалась
+            } catch (Exception e) {
+                throw new IllegalStateException("CC port registration failed", e);
             }
         }
         BLOCKS.register(modBus);
@@ -379,12 +379,12 @@ public class EeExtras {
                 modBus.addListener((RegisterCapabilitiesEvent e) -> {
                     try {
                         reg.getMethod("registerCapabilities", RegisterCapabilitiesEvent.class).invoke(null, e);
-                    } catch (Exception ignored) {
-                        // CC возможности не зарегистрированы
+                    } catch (Exception ex) {
+                        throw new IllegalStateException("CC capabilities registration failed", ex);
                     }
                 });
-            } catch (Exception ignored) {
-                // CC возможности не зарегистрированы
+            } catch (Exception e) {
+                throw new IllegalStateException("CC capabilities registration failed", e);
             }
         }
         ee.extras.cable.CableCapSync.register(modBus, NeoForge.EVENT_BUS);
@@ -453,8 +453,8 @@ public class EeExtras {
             try {
                 Class<?> reg = Class.forName("ee.extras.computer.PcbCcPortRegistration");
                 reg.getMethod("addToTab", BuildCreativeModeTabContentsEvent.class).invoke(null, event);
-            } catch (Exception ignored) {
-                // CC предмет не добавлен во вкладку
+            } catch (Exception e) {
+                throw new IllegalStateException("CC creative tab item addition failed", e);
             }
         }
         event.accept(Tension.CLAMP_ITEM.get());

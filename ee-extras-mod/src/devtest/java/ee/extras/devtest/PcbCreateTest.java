@@ -35,6 +35,49 @@ final class PcbCreateTest {
     static BlockPos SECOND_TARGET = BOARD.north(8);
     static BlockPos FLAP_TARGET = BOARD.west(7);
 
+    static CompoundTag namedTopology() {
+        CompoundTag t = PcbTopology.create(3);
+        int[] anchors = {37, 117, 197};
+        String[] names = {"master", "first", "second"};
+        for (int i = 0; i < anchors.length; i++) {
+            int a = anchors[i];
+            PcbTopology.set(t, 0, a, PcbTopology.COMPONENT);
+            PcbModulesTest.call(PcbTopology.class, null, "setPart", t, 0, a, a == 37 ? 54314 : 54313);
+            try {
+                PcbModulesTest.call(Class.forName("ee.extras.pcb.PcbModuleBusNames"), null, "put", t, a, names[i]);
+            } catch (ClassNotFoundException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        for (int cell : new int[]{22, 25, 73, 104, 101, 68}) {
+            PcbTopology.set(t, 0, cell, PcbTopology.TRACE);
+        }
+        for (int y = 1; y <= 12; y++) {
+            PcbTopology.set(t, 0, 16 * y + 3, PcbTopology.BUS);
+        }
+        for (int cell : new int[]{20, 116, 196}) {
+            PcbTopology.set(t, 0, cell, PcbTopology.BUS);
+        }
+        for (int cell : new int[]{102, 120, 150, 182, 200, 230, 136, 216}) {
+            PcbTopology.set(t, 0, cell, PcbTopology.VIA);
+        }
+        for (int x : new int[]{6, 10}) {
+            for (int y = 1; y <= 14; y++) {
+                PcbTopology.set(t, 1, 16 * y + x, PcbTopology.TRACE);
+            }
+        }
+        for (int cell : new int[]{119, 120, 136, 137, 200, 201, 216, 217}) {
+            PcbTopology.set(t, 1, cell, PcbTopology.TRACE);
+        }
+        PcbTopology.set(t, 0, 6, PcbTopology.TERMINAL);
+        PcbTopology.set(t, 1, 6, PcbTopology.VIA);
+        PcbTopology.set(t, 0, 10, PcbTopology.TERMINAL);
+        PcbTopology.set(t, 1, 10, PcbTopology.VIA);
+        PcbModulesTest.call(PcbTopology.class, null, "setEdgeCut", t, 0, 120, 3, true);
+        PcbModulesTest.call(PcbTopology.class, null, "setEdgeCut", t, 1, 120, 3, true);
+        return PcbTopology.normalize(t, 3);
+    }
+
     static void origin(BlockPos origin) {
         BOARD = origin; SUPPLY = BOARD.east(5); DIGITAL = BOARD.east(8);
         ANALOG_TARGET = BOARD.north(5); STATE_TARGET = BOARD.south(5); SECOND_TARGET = BOARD.north(8);
@@ -44,6 +87,7 @@ final class PcbCreateTest {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("pcbcreate").requires(source -> source.hasPermission(2));
         root.then(Commands.literal("build").executes(context -> build(context.getSource())));
+        root.then(Commands.literal("named").executes(context -> createNamed(context.getSource())));
         root.then(Commands.literal("supply").then(Commands.argument("volts", DoubleArgumentType.doubleArg(0, 7))
                 .executes(context -> { power(context.getSource().getLevel(), SUPPLY,
                         DoubleArgumentType.getDouble(context, "volts")); return 1; })));
@@ -76,10 +120,69 @@ final class PcbCreateTest {
         root.then(Commands.literal("check").then(Commands.argument("volts", DoubleArgumentType.doubleArg(-7, 7))
                 .executes(context -> check(context.getSource(), DoubleArgumentType.getDouble(context, "volts")))));
         root.then(Commands.literal("displays").executes(context -> displays(context.getSource())));
+        root.then(Commands.literal("proof").then(Commands.argument("phase", com.mojang.brigadier.arguments.StringArgumentType.word())
+                .executes(context -> {
+                    var level = context.getSource().getLevel();
+                    var phase = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "phase");
+                    var host = new ee.extras.pcb.PcbCpuDevice.HostApiImpl(new ee.extras.pcb.PcbCpuDevice(37, BOARD, level, device(level)));
+                    final String actual = Component.Serializer.fromJson(text(level, ANALOG_TARGET), level.registryAccess()).getString() + "/" + Component.Serializer.fromJson(text(level, SECOND_TARGET), level.registryAccess()).getString();
+                    switch (phase) {
+                        case "physical", "cold" -> {
+                            PcbExtraTest.check(actual.equals("5.00/0.00"), "physical readback " + actual);
+                            PcbExtraTest.check(host.readReg("first", "value", -1) == 0 && host.readReg("second", "value", -1) == 0, "cold registers zero");
+                        }
+                        case "write" -> {
+                            host.writeReg("first", "value", -1, 12);
+                            host.writeText("second", "AB");
+                        }
+                        case "shown" -> {
+                            PcbExtraTest.check(actual.equals("12.00/AB"), "shown " + actual);
+                            PcbExtraTest.check(host.readReg("first", "value", -1) == 12 && host.readReg("second", "value", -1) == 0, "shown reads");
+                        }
+                        case "zero" -> {
+                            host.writeReg("first", "value", -1, 0);
+                        }
+                        case "cleared" -> {
+                            PcbExtraTest.check(actual.equals("0.00/AB"), "cleared " + actual);
+                        }
+                        case "off" -> {
+                            PcbExtraTest.check(actual.equals("/"), "off " + actual);
+                            boolean rejected = false;
+                            try { host.writeReg("first", "value", -1, 5); } catch (IllegalStateException e) { rejected = true; }
+                            PcbExtraTest.check(rejected, "off rejects value write");
+                        }
+                        default -> throw new IllegalArgumentException("unknown phase " + phase);
+                    }
+                    context.getSource().sendSuccess(() -> Component.literal("CREATE PROOF OK " + phase + " " + actual), false);
+                    return 1;
+                })));
         root.then(Commands.literal("state").then(Commands.argument("value", com.mojang.brigadier.arguments.BoolArgumentType.bool())
                 .executes(context -> state(context.getSource(), com.mojang.brigadier.arguments.BoolArgumentType.getBool(context, "value")))));
         root.then(Commands.literal("blank").executes(context -> blank(context.getSource())));
         dispatcher.register(root);
+    }
+
+    static int createNamed(CommandSourceStack source) {
+        var level = source.getLevel();
+        DevTest.place(level, BOARD, Blocks.AIR.defaultBlockState());
+        var topology = namedTopology();
+        DevTest.place(level, BOARD, PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM, true));
+        var board = PcbItems.L3_BOARD.toStack();
+        PcbTopology.attach(board, topology);
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        ((PcbCircuitBlock) level.getBlockState(BOARD).getBlock()).setPlacedBy(level, BOARD, level.getBlockState(BOARD), player, board);
+        DevTest.place(level, SUPPLY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+        PcbExtraTest.check(DevTest.spoolWire(player, ee.extras.EeExtras.THIN_SINGLE_SPOOL.toStack(),
+                SUPPLY, 0, BOARD, 1), "земля внешнего источника");
+        PcbExtraTest.check(DevTest.spoolWire(player, ee.extras.EeExtras.THIN_SINGLE_SPOOL.toStack(),
+                SUPPLY, 1, BOARD, 0), "положительный провод");
+        power(level, SUPPLY, 5);
+        link(level, BOARD.north(), Direction.NORTH, ANALOG_TARGET, false);
+        link(level, BOARD.south(), Direction.SOUTH, STATE_TARGET, true);
+        link(level, BOARD.above(), Direction.UP, SECOND_TARGET, false);
+        ((DisplayLinkBlockEntity) level.getBlockEntity(BOARD.above())).getSourceConfig().putInt("Adapter", 1);
+        source.sendSuccess(() -> net.minecraft.network.chat.Component.literal("CREATE NAMED OK"), false);
+        return 1;
     }
 
     static int build(CommandSourceStack source) {

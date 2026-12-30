@@ -29,9 +29,9 @@ import java.util.Map;
  *   /pcpul3 build — плата L3 с CPU(модуль 0), клоком, ОЗУ, ПЗУ; питание и клок включены;
  *     программа записана в физическое ПЗУ.
  *   /pcpul3 clock — переключить клок.
- *   /pcpul3 report — состояние CPU: pc, ОЗУ[0..1], пины P0..P3, нагрузка, сгорание, ПЗУ загружено.
+ *   /pcpul3 report — состояние CPU: pc, пины P0..P3, нагрузка, сгорание, ПЗУ загружено.
  *   /pcpul3 save — сохранить NBT платы в журнал.
- *   /pcpul3 cold — потеря питания стирает ОЗУ, cold с питанием сохраняет данные. */
+ * Память данных (ОЗУ/NVRAM) проверяется сценой pcb-memory-live: модуль ОЗУ этой платы к питанию не подключён. */
 public final class PcbCpuL3Test {
     private static final BlockPos BOARD = new BlockPos(30, -60, 30);
     private static final BlockPos SUPPLY = BOARD.east(4);
@@ -132,7 +132,7 @@ public final class PcbCpuL3Test {
 
 
     private static int help(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("CPU L3: /pcpul3 build|clock|report|save|cold"), false);
+        source.sendSuccess(() -> Component.literal("CPU L3: /pcpul3 build|clock|report|save"), false);
         return 1;
     }
 
@@ -238,8 +238,6 @@ public final class PcbCpuL3Test {
             Object scroll = callObject(beSupply, "getBehaviour", com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour.TYPE);
             callObject(scroll, "setValue", 5000);
 
-            callDevice(dev, "setRamPowered", true);
-
             stage(source, "записываю программу в физическое ПЗУ и запускаю процессор");
             // Программа в физическое ПЗУ: x = 42; pin("P0", x); halt()
             String programSource = "x = 42\npin(\"P0\", x)\nhalt()";
@@ -318,15 +316,12 @@ public final class PcbCpuL3Test {
             int p1 = (int) callCpu(cpu, "pinOutput", 1);
             int p2 = (int) callCpu(cpu, "pinOutput", 2);
             int p3 = (int) callCpu(cpu, "pinOutput", 3);
-            int ram0 = (int) callDevice(dev, "ramReadDirect", 0);
-            int ram1 = (int) callDevice(dev, "ramReadDirect", 1);
             StringBuilder sb = new StringBuilder();
             sb.append("CPU L3: powered=").append(powered).append(" cpuPowered=").append(cpuPowered)
                     .append(" burnt=").append(burnt).append(" eepromLoaded=").append(eepromLoaded)
                     .append(" pc=").append(pc).append(" halted=").append(halted)
                     .append(" budget=").append(lastBudget).append(" watts=").append(String.format(java.util.Locale.ROOT, "%.2f", watts))
-                    .append(" pins=").append(p0).append(",").append(p1).append(",").append(p2).append(",").append(p3)
-                    .append(" ram0=").append(ram0).append(" ram1=").append(ram1);
+                    .append(" pins=").append(p0).append(",").append(p1).append(",").append(p2).append(",").append(p3);
             source.sendSuccess(() -> Component.literal(sb.toString()), false);
             System.out.println(sb);
             return 1;
@@ -343,22 +338,6 @@ public final class PcbCpuL3Test {
         callDevice(dev, "write", tag);
         System.out.println("CPU L3 save NBT: " + tag);
         sourceSuccess(level, "NBT платы сохранён в журнал");
-        return 1;
-    }
-
-    private static int coldTest(ServerLevel level, CommandSourceStack source) {
-        PcbCircuitDevice dev = device(level);
-        callDevice(dev, "ramWriteDirect", 0, 4242);
-        int before = (int) callDevice(dev, "ramReadDirect", 0);
-        check(before == 4242, "метка в ОЗУ до cold: " + before);
-        callDevice(dev, "setRamPowered", false);  // потеря питания стирает ОЗУ
-        int after = (int) callDevice(dev, "ramReadDirect", 0);
-        check(after == 0, "ОЗУ после потери питания: " + after + ", ожидалось 0");
-        callDevice(dev, "setRamPowered", true);   // питание возвращено
-        callDevice(dev, "ramWriteDirect", 0, 4242);
-        int cold0 = (int) callDevice(dev, "ramReadDirect", 0);
-        check(cold0 == 4242, "cold с питанием адрес 0 = " + cold0 + ", ожидалось 4242");
-        source.sendSuccess(() -> Component.literal("CPU L3 cold: потеря питания стирает ОЗУ, cold с питанием сохраняет — пройдено"), false);
         return 1;
     }
 
@@ -508,7 +487,6 @@ public final class PcbCpuL3Test {
                 .then(Commands.literal("build").executes(c -> build(c.getSource().getLevel(), c.getSource())))
                 .then(Commands.literal("clock").executes(c -> toggleClock(c.getSource().getLevel())))
                 .then(Commands.literal("report").executes(c -> report(c.getSource().getLevel(), c.getSource())))
-                .then(Commands.literal("save").executes(c -> saveNbt(c.getSource().getLevel())))
-                .then(Commands.literal("cold").executes(c -> coldTest(c.getSource().getLevel(), c.getSource()))));
+                .then(Commands.literal("save").executes(c -> saveNbt(c.getSource().getLevel()))));
     }
 }

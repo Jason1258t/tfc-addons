@@ -68,6 +68,9 @@ public final class ClientTest {
             case "insulator-chain" -> InsulatorChainScene.start();
             case PcbWorldScene.NAME -> PcbWorldScene.start();
             case "pcb-names-editor" -> PcbNamesEditorScene.start();
+            case "pcb-sim-editor" -> PcbSimEditorScene.start();
+            case "pcb-probe-library-1201" -> PcbSimEditorScene.startLibrary();
+            case "pcb-l1l2-editor" -> PcbL1L2EditorScene.start();
             default -> System.out.println("SCENE NOTE сцены " + SCENE + " в ee-extras нет");
         }
     }

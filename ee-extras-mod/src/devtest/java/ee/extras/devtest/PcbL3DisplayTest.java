@@ -209,13 +209,14 @@ public final class PcbL3DisplayTest {
     private static DisplayState state(ServerLevel level) {
         CompoundTag saved = new CompoundTag();
         device(level).write(saved);
-        CompoundTag display = saved.getCompound("L3Displays").getCompound(Integer.toString(DISPLAY_MODULE));
-        check(!display.isEmpty(), "в NBT устройства нет буфера дисплея " + DISPLAY_MODULE);
-        ListTag lines = display.getList("Lines", Tag.TAG_STRING);
+        // Устройство хранит буфер каждым якорем: L3Display<якорь> — четыре строки, курсор — массивами по якорю.
+        ListTag lines = saved.getList("L3Display" + DISPLAY_MODULE, Tag.TAG_STRING);
         check(lines.size() == 4, "в NBT " + lines.size() + " строк вместо четырёх");
         String[] text = new String[4];
         for (int row = 0; row < text.length; row++) text[row] = lines.getString(row);
-        return new DisplayState(text, display.getInt("CursorRow"), display.getInt("CursorCol"));
+        int[] rows = saved.getIntArray("L3DisplayCursorRow"), cols = saved.getIntArray("L3DisplayCursorCol");
+        check(DISPLAY_MODULE < rows.length && DISPLAY_MODULE < cols.length, "в NBT устройства нет курсора дисплея " + DISPLAY_MODULE);
+        return new DisplayState(text, rows[DISPLAY_MODULE], cols[DISPLAY_MODULE]);
     }
 
     private static PcbCpuDevice cpu(ServerLevel level) {

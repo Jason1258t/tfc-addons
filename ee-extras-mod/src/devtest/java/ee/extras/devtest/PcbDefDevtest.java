@@ -158,12 +158,13 @@ public final class PcbDefDevtest {
         }
 
         @Override
-        public void writeReg(String module, String reg, int index, int value) {
+        public int writeReg(String module, String reg, int index, int value) {
             if ("ram".equals(module)) {
                 arrays.computeIfAbsent(reg, k -> new HashMap<>()).put(index, value);
             } else {
                 regs.put(module + "." + reg, value);
             }
+            return 0;
         }
 
         @Override

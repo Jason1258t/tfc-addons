@@ -1,5 +1,15 @@
 {
   "scenes": {
+    "pcb-l1l2-editor": {
+      "shots": [
+        "l1-sensors-locked",
+        "l2-sensors-palette",
+        "l2-three-sensors-mounted",
+        "l2-rotation-contacts",
+        "l2-undo",
+        "l2-redo"
+      ]
+    },
     "insulator-anchors": {
       "shots": ["free-suspension", "first-string-selected", "anchored-span"],
       "profiles": [
@@ -66,6 +76,12 @@
         "bus-duplicate"
       ]
     },
+    "pcb-sim-editor": {
+      "shots": ["divider-voltage", "divider-current", "slider-voltage", "reset-editor"]
+    },
+    "pcb-probe-library-1201": {
+      "shots": ["diode-power", "led-power"]
+    },
     "pcb-acceptance": {
       "shots": [
         "knob",
@@ -81,6 +97,118 @@
     }
   },
   "chains": {
+    "pcb-l1l2-remaining": {
+      "note": "#1199: оставшиеся реальные comparator/physical sensor stimuli and fresh TFC editor frames; edge PASS не повторяется",
+      "steps": [
+        {
+          "name": "physical",
+          "kind": "server",
+          "cmd": [
+            "forceload add 0 0 47 47",
+            "pcblogic comparator",
+            "sleep 5",
+            "!pcbprotection state true 8 -60 24",
+            "pcblogic input 3",
+            "sleep 2",
+            "pcblogic expect 4.54545 0.0252252",
+            "pcbprotection power 0 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 2 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 8 12 -60 24",
+            "sleep 2",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 5 12 -60 24",
+            "sleep 3",
+            "pcbprotection short 0 3 8 -60 24",
+            "sleep 3",
+            "pcbprotection state false 8 -60 24",
+            "expect Meter=0±0.01",
+            "pcbprotection power 160 12 -60 24",
+            "sleep 3",
+            "pcbprotection state true 8 -60 24",
+            "forceload add 32 16 127 47",
+            "pcbsensor at 32 -60 32",
+            "pcbsensor isolated-temperature",
+            "sleep 3",
+            "pcbsensor physical temperature 15 25",
+            "pcbsensor expect-supply 5",
+            "pcbsensor heat 100",
+            "sleep 3",
+            "pcbsensor physical temperature 85 105",
+            "pcbsensor off",
+            "sleep 3",
+            "pcbsensor off-check",
+            "pcbsensor at 64 -60 32",
+            "pcbsensor isolated-light",
+            "sleep 4",
+            "pcbsensor physical light 0 1",
+            "pcbsensor expect-supply 5",
+            "pcbsensor bright",
+            "sleep 4",
+            "pcbsensor physical light 13 15",
+            "pcbsensor off",
+            "sleep 3",
+            "pcbsensor off-check",
+            "pcbsensor at 96 -60 32",
+            "pcbrotation isolated",
+            "sleep 4",
+            "pcbsensor physical rotation 127 129",
+            "pcbrotation check 128",
+            "pcbrotation speed 0",
+            "sleep 4",
+            "pcbsensor physical rotation -1 1",
+            "pcbrotation check 0",
+            "pcbrotation speed -128",
+            "sleep 4",
+            "pcbsensor physical rotation -129 -127",
+            "pcbrotation check -128",
+            "pcbsensor off",
+            "sleep 3",
+            "pcbsensor off-check"
+          ],
+          "failFast": true,
+          "expect": [
+            "PCB_LIFECYCLE_OK",
+            "PCB_SENSOR_PHYSICAL_OK temperature",
+            "PCB_SENSOR_PHYSICAL_OK light",
+            "PCB_SENSOR_PHYSICAL_OK rotation"
+          ],
+          "levelType": "minecraft:flat"
+        },
+        {
+          "name": "editor",
+          "kind": "client",
+          "scene": "pcb-l1l2-editor",
+          "shots": [
+            "l1-sensors-locked",
+            "l2-sensors-palette",
+            "l2-three-sensors-mounted",
+            "l2-rotation-contacts",
+            "l2-undo",
+            "l2-redo"
+          ]
+        }
+      ]
+    },
+    "pcb-l1l2-edge-editor": {
+      "note": "#1199: реальные кнопки меню L1 — монтаж на правом верхнем крае, поворот, undo/redo; незамкнутый чертёж нельзя собрать",
+      "steps": [
+        {
+          "name": "edge-editor",
+          "kind": "server",
+          "cmd": ["forceload add 16 16 31 31", "pcbmodules edge"],
+          "failFast": true,
+          "expect": ["PCB_L1L2_EDGE_EDITOR_OK"],
+          "levelType": "minecraft:flat"
+        }
+      ]
+    },
     "rectifier-restart": {
       "note": "выпрямители EE Extras: сборка и замер → рестарт на сохранённом мире → вход клиентом",
       "steps": [
@@ -3077,7 +3205,7 @@
       ]
     },
     "cpu-clock-eeprom": {
-      "note": "процессор L3: клок/питание → выполнение программы из физического ПЗУ → пины/ОЗУ → потеря/возврат питания и холод",
+      "note": "процессор L3: клок/питание → выполнение программы из физического ПЗУ → пины; память данных (ОЗУ/NVRAM, отключение питания, холодный рестарт) — цепочка pcb-memory-live",
       "steps": [
         {
           "name": "build",
@@ -3090,40 +3218,179 @@
           "save": true
         },
         {
-          "name": "cold",
-          "kind": "server",
-          "world": "build",
-          "timeout": 900,
-          "cmd": ["/pcpul3 cold"],
-          "failFast": true,
-          "expect": ["CPU L3 cold: потеря питания стирает ОЗУ, cold с питанием сохраняет — пройдено"],
-          "save": true
-        },
-        {
           "name": "client",
           "kind": "client",
-          "world": "cold",
+          "world": "build",
           "shots": 2
         }
       ]
     },
+    "pcb-cpu-binding-live": {
+      "note": "#1194: real placed L3 CPU named bindings + physical EE clock, physical EEPROM, wait/halt and bounds",
+      "classes": ["ee.extras.devtest.PcbCpuBindingLive", "ee.extras.devtest.PcbCpuBindingFixture"],
+      "steps": [
+        {
+          "name": "cpu",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "timeout": 420,
+          "cmd": ["forceload add 16 16 32 32", "pcbcpucontract build", "sleep 3", "pcbcpucontract run",
+                  "sleep 1", "pcbcpucontract waited", "sleep 6", "pcbcpucontract done",
+                  "sleep 2", "pcbcpucontract error"],
+          "failFast": true,
+          "expect": ["CPU_BINDING_PLACED", "CPU_BINDING_RUN", "CPU_BINDING_WAIT_OBSERVED pin0=128 pin1=0",
+                     "CPU_BINDING_DONE pins=128,370,611 timers=37,91 strip=317,611", "CPU_BINDING_LIVE_PASS"],
+          "save": true
+        }
+      ]
+    },
+    "pcb-memory-live": {
+      "note": "#1200: физическая память L3 — sentinel-значения в привязанных модулях, печать только на именованный дисплей, настоящее отключение питания (удаление батареи), холодный рестарт с питанием и без, чтение NVRAM до любой записи, продолжение CPU и переустановка программы",
+      "classes": ["ee.extras.devtest.PcbMemoryLive", "ee.extras.devtest.PcbMemoryFixture"],
+      "steps": [
+        {
+          "name": "power",
+          "kind": "server",
+          "levelType": "minecraft:flat",
+          "timeout": 900,
+          "cmd": ["forceload add 16 16 32 32", "pcbmemory build", "sleep 3",
+                  "pcbmemory sentinels", "sleep 6", "pcbmemory sentinels-check",
+                  "pcbmemory display", "sleep 3", "pcbmemory display-check",
+                  "pcbmemory cut", "sleep 3", "pcbmemory cut-check",
+                  "pcbmemory restore", "sleep 3", "pcbmemory restore-check", "sleep 2", "pcbmemory readback-check",
+                  "pcbmemory cycle-prepare", "sleep 3", "pcbmemory cycle-cut", "sleep 3",
+                  "pcbmemory restore", "sleep 3", "pcbmemory cycle-check",
+                  "pcbmemory counter", "sleep 6", "pcbmemory counter-snapshot", "save-all flush"],
+          "failFast": true,
+          "expect": ["MEM_L3_PLACED", "MEM_L3_SENTINELS ram1=1111 ram2=2222 nvram1=3333 nvram2=4444 selfcheck=1",
+                     "MEM_L3_DISPLAY d1=AB12345|   XY d2=empty cursor=1:5",
+                     "MEM_L3_CUT ram=0,0", "MEM_L3_READBACK", "MEM_L3_CYCLE_DISCARDED",
+                     "MEM_L3_SNAPSHOT generation=1"],
+          "save": true
+        },
+        {
+          "name": "resume",
+          "kind": "server",
+          "world": "power",
+          "save": true,
+          "timeout": 600,
+          "cmd": ["sleep 15", "pcbmemory resume-check", "sleep 2", "pcbmemory resume-rate", "sleep 2",
+                  "pcbmemory readback-check", "pcbmemory counter", "sleep 4", "pcbmemory reinstall-check",
+                  "pcbmemory cut", "sleep 3", "pcbmemory off-check", "save-all flush"],
+          "failFast": true,
+          "expect": ["MEM_L3_RESUMED generation=1", "MEM_L3_RESUME_RATE", "MEM_L3_READBACK", "MEM_L3_REINSTALLED generation=2", "MEM_L3_OFF ram=0"]
+        },
+        {
+          "name": "cold-off",
+          "kind": "server",
+          "world": "resume",
+          "timeout": 600,
+          "cmd": ["sleep 15", "pcbmemory cold-off-check", "pcbmemory restore", "sleep 3",
+                  "pcbmemory restore-check", "sleep 2", "pcbmemory pass"],
+          "failFast": true,
+          "expect": ["MEM_L3_COLD_OFF", "MEM_L3_READBACK", "MEM_L3_LIVE_PASS"]
+        }
+      ]
+    },
+    "pcb-memory-input-live": {
+      "note": "#1200: клавиатура и кнопка через настоящие тики CPU; число и строковый литерал печатаются раздельно",
+      "classes": ["ee.extras.devtest.PcbMemoryLive", "ee.extras.devtest.PcbMemoryFixture"],
+      "steps": [{
+        "name": "inputs", "kind": "server", "levelType": "minecraft:flat", "timeout": 600,
+        "cmd": ["forceload add 16 16 32 32", "pcbmemory input-build", "sleep 3", "pcbmemory input-press", "sleep 3",
+                "pcbmemory input-pressed-check", "pcbmemory input-release", "sleep 3", "pcbmemory input-release-check"],
+        "failFast": true,
+        "expect": ["MEM_L3_INPUT_PLACED", "MEM_L3_INPUT_PRESSED code=16 pressed=1 btn=1000 other=0 display=AB01XY1", "MEM_L3_INPUT_PASS released=0,0,0,0"]
+      }]
+    },
+    "pcb-memory-sensor-live": {
+      "note": "#1200: настоящие L3 температура/свет/оборот на именованных входах VM, прямое независимое измерение",
+      "classes": ["ee.extras.devtest.PcbMemoryLive", "ee.extras.devtest.PcbMemoryFixture"],
+      "steps": [{
+        "name": "sensors", "kind": "server", "levelType": "minecraft:flat", "timeout": 600,
+        "cmd": ["forceload add 16 16 32 32", "pcbmemory sensor-build", "sleep 3",
+                "pcbmemory sensor-cold-dark", "sleep 3", "pcbmemory sensor-read", "sleep 1", "pcbmemory sensor-check-cold",
+                "pcbmemory sensor-hot-bright", "sleep 3", "pcbmemory sensor-read", "sleep 1", "pcbmemory sensor-check-hot",
+                "pcbmemory sensor-forward", "sleep 3", "pcbmemory sensor-read", "sleep 1", "pcbmemory sensor-check-forward",
+                "pcbmemory sensor-reverse", "sleep 3", "pcbmemory sensor-read", "sleep 1", "pcbmemory sensor-check-reverse"],
+        "failFast": true,
+        "expect": ["MEM_L3_SENSOR_PLACED", "MEM_L3_SENSOR_HEAT_LIGHT cold-dark", "MEM_L3_SENSOR_HEAT_LIGHT hot-bright", "MEM_L3_SENSOR_ROTATION rpm=128.0", "MEM_L3_SENSOR_ROTATION rpm=-128.0"]
+      }]
+    },
     "pcb-cc-port": {
-      "note": "порт платы CC: Tweaked: подключение к плате, peripheral.find, чтение/запись шинных регистров",
+      "note": "#1202 CC hot-plug and Create L3 Display Link",
       "steps": [
         {
           "name": "build",
           "kind": "server",
+          "levelType": "minecraft:flat",
           "cmd": [
-            "forceload add 3 3 8 8",
-            "pcbmount",
-            "sleep 3",
+            "forceload add 0 0 15 15",
+            "forceload add 224 224 272 272",
+            "sleep 4",
             "pcbccport",
-            "sleep 3"
+            "pcbcreate named",
+            "sleep 7",
+            "pcbboot",
+            "sleep 8",
+            "pcbproof ready",
+            "pcbcreate proof physical",
+            "pcbcreate proof write",
+            "setblock 11 -59 5 minecraft:air",
+            "sleep 5",
+            "pcbproof gone",
+            "pcbcreate proof shown",
+            "pcbcreate proof zero",
+            "setblock 11 -59 5 ee_extras:pcb_cc_port[facing=north]",
+            "sleep 5",
+            "pcbproof back",
+            "pcbcreate proof cleared",
+            "setblock 11 -59 3 minecraft:air",
+            "pcbcreate supply 0",
+            "sleep 5",
+            "pcbproof off",
+            "pcbcreate proof off",
+            "setblock 11 -59 3 minecraft:redstone_block",
+            "pcbcreate supply 5",
+            "sleep 5",
+            "pcbcreate proof physical",
+            "pcbcreate proof write",
+            "sleep 5",
+            "pcbcreate proof shown"
           ],
           "failFast": true,
-          "expect": ["CC PORT PASS"],
-          "save": true,
-          "levelType": "minecraft:flat"
+          "expect": [
+            "CC SETUP OK",
+            "CC PROOF OK ready",
+            "CC PROOF OK gone",
+            "CC PROOF OK back",
+            "CC PROOF OK off",
+            "CREATE NAMED OK",
+            "CREATE PROOF OK physical",
+            "CREATE PROOF OK shown",
+            "CREATE PROOF OK cleared",
+            "CREATE PROOF OK off",
+            "PCB BOOT OK",
+            "CREATE PROOF OK write",
+            "CREATE PROOF OK zero",
+            "CREATE PROOF OK off[\\s\\S]*CREATE PROOF OK physical[\\s\\S]*CREATE PROOF OK write[\\s\\S]*CREATE PROOF OK shown"
+          ],
+          "save": true
+        },
+        {
+          "name": "restart",
+          "kind": "server",
+          "world": "build",
+          "cmd": [
+            "sleep 8",
+            "pcbproof cold",
+            "pcbcreate proof cold"
+          ],
+          "failFast": true,
+          "expect": [
+            "CC PROOF OK cold",
+            "CREATE PROOF OK cold"
+          ]
         }
       ]
     },
@@ -3186,7 +3453,7 @@
           "cmd": [
             "gamerule spawnChunkRadius 0",
             "setworldspawn 4096 100 4096",
-            "forceload add 4090 100 4102 110",
+            "forceload add 4080 4080 4111 4111",
             "sleep 5",
             "pcbl3names build-dup",
             "save-all flush"
@@ -3222,18 +3489,16 @@
           "levelType": "minecraft:flat",
           "cmd": [
             "gamerule spawnChunkRadius 0",
-            "setworldspawn 4096 100 4096",
-            "forceload add 23 -60 27 -60",
+            "setworldspawn 24 -60 20 0",
+            "forceload add 16 16 47 47",
             "sleep 5",
-            "pcbl3strip build",
-            "pcbl3strip addr5",
-            "pcbl3strip badname",
+            "pcbl3strip verify-compiled",
+            "sleep 3",
             "save-all flush"
           ],
           "failFast": true,
           "expect": [
-            "strip\\[5\\] — ошибка адреса за пределами 0\\.4 — подтверждена",
-            "неверное имя модуля — ошибка — подтверждена"
+            "PCB_L3_COMPILED_STRIP_PASS: индекс=1, секции=317/611, адрес 5=-2, nope=-1"
           ],
           "save": true
         },

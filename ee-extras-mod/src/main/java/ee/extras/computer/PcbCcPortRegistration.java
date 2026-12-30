@@ -33,12 +33,11 @@ public final class PcbCcPortRegistration {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
-        PcbCcPortBlock.BE_TYPE = PCB_CC_PORT_BE.get();
     }
 
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(PeripheralCapability.get(), PCB_CC_PORT_BE.get(),
-                (be, side) -> be == null ? null : new PcbCcPortPeripheral((PcbCcPortBlockEntity) be));
+                (be, side) -> be == null ? null : ((PcbCcPortBlockEntity) be).peripheral);
     }
 
     public static void addToTab(BuildCreativeModeTabContentsEvent event) {

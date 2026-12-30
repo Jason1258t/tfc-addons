@@ -18,11 +18,17 @@ final class PcbSensor {
     private double reading, fraction, upper=OPEN, lower=DIVIDER, output, supply, watts, amps, inputWatts, outputWatts, supplyRms, outputRms;
     private String source="нет данных";
     PcbSensor(Level level,BlockPos pos,int index){this.level=level;this.pos=pos;this.base=13000+3*index;}
+    static boolean temperatureKind(PcbCircuitDevice.Kind kind) {
+        return kind == PcbCircuitDevice.Kind.TEMPERATURE_SENSOR || kind == PcbCircuitDevice.Kind.L3_TEMPERATURE_SENSOR;
+    }
+    static boolean rotationKind(PcbCircuitDevice.Kind kind) {
+        return kind == PcbCircuitDevice.Kind.ROTATION_SENSOR || kind == PcbCircuitDevice.Kind.L3_ROTATION_SENSOR;
+    }
     void preTick(BridgeCollector collector,PcbCircuitDevice.Part p){
         readingValid=true;
-        temperature=p.kind()==PcbCircuitDevice.Kind.TEMPERATURE_SENSOR;
+        temperature=temperatureKind(p.kind());
         var face=level.getBlockState(pos).getValue(PcbCircuitBlock.FACING);
-        rotation=p.kind()==PcbCircuitDevice.Kind.ROTATION_SENSOR;
+        rotation=rotationKind(p.kind());
         if(rotation){
             BlockPos target=pos.relative(face.getOpposite());
             if(level.isLoaded(target) && level.getBlockEntity(target) instanceof com.simibubi.create.content.kinetics.base.KineticBlockEntity kinetic){
@@ -82,12 +88,11 @@ final class PcbSensor {
     /** Класс загружается только при установленном TFC. */
     private static final class Tfc {
         static Float heat(Level level, BlockPos pos, net.minecraft.core.Direction side) {
-            // TODO(#732): TFC не в списке compileOnly библиотек для локальной сборки; restore из TFC jar.
-            return null;
+            var heat = level.getCapability(net.dries007.tfc.common.capabilities.BlockCapabilities.HEAT, pos, side);
+            return heat == null ? null : heat.getTemperature();
         }
         static float air(Level level, BlockPos pos) {
-            // TODO(#732): TFC не в списке compileOnly библиотек для локальной сборки; restore из TFC jar.
-            return 0;
+            return net.dries007.tfc.util.climate.Climate.getInstantTemperature(level, pos);
         }
     }
 }

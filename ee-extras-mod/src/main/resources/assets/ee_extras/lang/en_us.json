@@ -447,6 +447,7 @@
   "item.ee_extras.l3_display": "L3 Display",
   "item.ee_extras.l3_timer": "L3 Timer",
   "item.ee_extras.l3_eeprom": "L3 EEPROM",
+  "item.ee_extras.l3_nvram": "L3 NVRAM (data memory)",
   "item.ee_extras.pcb_l3_button": "Addressable L3 Button",
   "item.ee_extras.pcb_l3_knob": "Addressable L3 Knob",
   "item.ee_extras.pcb_l3_temperature_sensor": "Addressable L3 Temperature Sensor",
@@ -468,5 +469,6 @@
   "ee_extras.pcb.module.l3_temperature_sensor": "Addressable L3 Temperature Sensor",
   "ee_extras.pcb.module.l3_light_sensor": "Addressable L3 Light Sensor",
   "ee_extras.pcb.module.l3_rotation_sensor": "Addressable L3 Rotation Sensor",
-  "ee_extras.pcb.module.l3_strip": "Addressable L3 Strip"
+  "ee_extras.pcb.module.l3_strip": "Addressable L3 Strip",
+  "ee_extras.pcb.module.l3_nvram": "L3 Data NVRAM"
 }

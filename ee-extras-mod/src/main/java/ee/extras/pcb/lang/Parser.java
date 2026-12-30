@@ -51,51 +51,51 @@ public final class Parser {
 
     /** Проверка графа вызовов функций: прямая и косвенная рекурсия отвергаются. */
     private void checkNoRecursion(Program program) throws LangError {
-        java.util.Map<String, java.util.Set<String>> calls = new java.util.HashMap<>();
+        // Функция -> (вызываемая функция -> строка вызова).
+        java.util.Map<String, java.util.Map<String, Integer>> calls = new java.util.HashMap<>();
         for (Def d : program.functions.values()) {
             calls.put(d.name, collectCalls(d.body));
         }
-        java.util.Map<String, Integer> state = new java.util.HashMap<>(); // 0=未,1=в стеке,2=готово
+        java.util.Map<String, Integer> state = new java.util.HashMap<>(); // 0=не посещена, 1=в стеке, 2=готово
         for (Def d : program.functions.values()) {
             if (state.getOrDefault(d.name, 0) == 0) {
-                visit(d.name, calls, state, new java.util.ArrayList<>(), program);
+                visit(d.name, calls, state, new java.util.ArrayList<>());
             }
         }
     }
 
     private void visit(String name,
-                       java.util.Map<String, java.util.Set<String>> calls,
+                       java.util.Map<String, java.util.Map<String, Integer>> calls,
                        java.util.Map<String, Integer> state,
-                       java.util.List<String> path,
-                       Program program) throws LangError {
+                       java.util.List<String> path) throws LangError {
         state.put(name, 1); // в стеке
         path.add(name);
-        for (String callee : calls.getOrDefault(name, java.util.Set.of())) {
-            int st = state.getOrDefault(callee, 0);
+        for (java.util.Map.Entry<String, Integer> callee : calls.getOrDefault(name, java.util.Map.of()).entrySet()) {
+            int st = state.getOrDefault(callee.getKey(), 0);
             if (st == 1) {
                 java.util.List<String> cycle = new java.util.ArrayList<>(path);
-                cycle.add(callee);
-                throw new LangError(
-                        "Рекурсивный вызов функций: " + String.join(" -> ", cycle), program.line);
+                cycle.add(callee.getKey());
+                // Строка того вызова, который замыкает цикл.
+                throw new LangError("Рекурсивный вызов функций: " + String.join(" -> ", cycle), callee.getValue());
             }
             if (st == 0) {
-                visit(callee, calls, state, path, program);
+                visit(callee.getKey(), calls, state, path);
             }
         }
         path.remove(path.size() - 1);
         state.put(name, 2); // готово
     }
 
-    /** Собрать имена функций, вызываемые из списка операторов (тела функции или блока). */
-    private java.util.Set<String> collectCalls(List<Stmt> stmts) {
-        java.util.Set<String> out = new java.util.HashSet<>();
+    /** Собрать вызовы функций из списка операторов (тела функции или блока): имя -> строка вызова. */
+    private java.util.Map<String, Integer> collectCalls(List<Stmt> stmts) {
+        java.util.Map<String, Integer> out = new java.util.HashMap<>();
         for (Stmt s : stmts) {
             collectCallsStmt(s, out);
         }
         return out;
     }
 
-    private void collectCallsStmt(Stmt s, java.util.Set<String> out) {
+    private void collectCallsStmt(Stmt s, java.util.Map<String, Integer> out) {
         if (s instanceof If iff) {
             collectCallsExpr(iff.condition, out);
             for (Stmt st : iff.thenBranch) collectCallsStmt(st, out);
@@ -122,14 +122,13 @@ public final class Parser {
         }
     }
 
-    private void collectCallsExpr(Expr e, java.util.Set<String> out) {
+    private void collectCallsExpr(Expr e, java.util.Map<String, Integer> out) {
         if (e == null) return;
         if (e instanceof Call c) {
             if (c.callee instanceof Primary p && p.kind == Primary.Kind.NAME) {
-                String fname = p.name;
                 // Только вызовы определённых пользователем функций, не встроенных.
-                if (program.functions.containsKey(fname)) {
-                    out.add(fname);
+                if (program.functions.containsKey(p.name)) {
+                    out.putIfAbsent(p.name, c.line);
                 }
             }
             for (Expr a : c.args) collectCallsExpr(a, out);
@@ -422,6 +421,7 @@ public final class Parser {
         consume(TokenType.RANGE);
         consume(TokenType.LPAREN);
         For f = new For(var.text, var.line);
+        if (check(TokenType.RPAREN)) throw new LangError("range принимает от 1 до 3 аргументов", var.line);
         f.rangeArgs.add(expression());
         if (check(TokenType.COMMA)) {
             advance();
@@ -429,6 +429,7 @@ public final class Parser {
             if (check(TokenType.COMMA)) {
                 advance();
                 f.rangeArgs.add(expression());
+                if (check(TokenType.COMMA)) throw new LangError("range принимает от 1 до 3 аргументов", var.line);
             }
         }
         consume(TokenType.RPAREN);
@@ -507,8 +508,22 @@ public final class Parser {
 
     /* ---------- выражения ---------- */
 
+    /** Глубина вложенности выражений: защищает стек рекурсивного спуска от исходника противника. */
+    private int expressionDepth = 0;
+
+    private void enterExpression() throws LangError {
+        if (++expressionDepth > LangLimits.MAX_EXPR_NESTING) {
+            throw new LangError("Слишком глубокая вложенность выражений (более " + LangLimits.MAX_EXPR_NESTING + ")", currentLine());
+        }
+    }
+
     private Expr expression() throws LangError {
-        return orExpr();
+        enterExpression();
+        try {
+            return orExpr();
+        } finally {
+            expressionDepth--;
+        }
     }
 
     private Expr orExpr() throws LangError {
@@ -531,8 +546,13 @@ public final class Parser {
 
     private Expr notExpr() throws LangError {
         if (check(TokenType.NOT)) {
-            Token op = advance();
-            return new Unary("not", notExpr(), op.line);
+            enterExpression();
+            try {
+                Token op = advance();
+                return new Unary("not", notExpr(), op.line);
+            } finally {
+                expressionDepth--;
+            }
         }
         return cmp();
     }
@@ -585,17 +605,14 @@ public final class Parser {
     }
 
     private Expr unary() throws LangError {
-        if (check(TokenType.MINUS)) {
-            Token op = advance();
-            return new Unary("-", unary(), op.line);
-        }
-        if (check(TokenType.TILDE)) {
-            Token op = advance();
-            return new Unary("~", unary(), op.line);
-        }
-        if (check(TokenType.NOT)) {
-            Token op = advance();
-            return new Unary("not", unary(), op.line);
+        if (check(TokenType.MINUS) || check(TokenType.TILDE) || check(TokenType.NOT)) {
+            enterExpression();
+            try {
+                Token op = advance();
+                return new Unary(op.type == TokenType.MINUS ? "-" : op.type == TokenType.TILDE ? "~" : "not", unary(), op.line);
+            } finally {
+                expressionDepth--;
+            }
         }
         return primary();
     }
@@ -618,6 +635,7 @@ public final class Parser {
                 advance();
                 return postfixCallKeyword(t.text, t.line);
             }
+            case RANGE -> throw new LangError("range допустим только в заголовке for", t.line);
             case LPAREN -> {
                 advance();
                 Expr e = expression();

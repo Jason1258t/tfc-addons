@@ -102,7 +102,7 @@ final class PcbModules {
         String pinLabel(int pin) { return pinType(pin).symbol + " " + pinName(pin); }
         String section() {
             return switch (kind) {
-                case L3_CPU, L3_RAM, L3_EEPROM -> "Вычисления";
+                case L3_CPU, L3_RAM, L3_EEPROM, L3_NVRAM -> "Вычисления";
                 case L3_KEYBOARD, L3_TIMER, L3_BUTTON, L3_KNOB -> "Управление";
                 case L3_DISPLAY -> "Индикация";
                 case BUTTON, SWITCH, THREE_POSITION_SWITCH, REDSTONE_IN, POTENTIOMETER, ROTARY_KNOB -> "Управление";
@@ -193,6 +193,7 @@ final class PcbModules {
             new Module(Kind.L3_ROTATION_SENSOR, "Адресуемый датчик вращения L3", "l3_rotation_sensor", 2, 2, 3),
             new Module(Kind.L3_CC_PORT, "Порт CC: Tweaked", "cc_port", 3, 2, 3),
             new Module(Kind.L3_STRIP, "Адресуемая полоса L3", "l3_strip", 2, 5, 3, 5),
+            new Module(Kind.L3_NVRAM, "NVRAM данных L3", "counter", 3, 2, 3),
     };
 
     private PcbModules() {}

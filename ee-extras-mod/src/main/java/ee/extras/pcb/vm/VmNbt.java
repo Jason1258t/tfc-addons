@@ -50,6 +50,8 @@ public final class VmNbt {
     private static final String VARIABLES = "variables";
     private static final String ARRAYS = "arrays";
     private static final String MODULES = "modules";
+    /** Порядок модулей: индекс маркера на стеке должен пережить сохранение (ключи NBT не упорядочены). */
+    private static final String MODULE_ORDER = "moduleOrder";
     private static final String RETURN_STACK = "returnStack";
     private static final String RETURN_SIZE = "returnSize";
     private static final String CALL_STACK = "callStack";
@@ -79,8 +81,11 @@ public final class VmNbt {
             arrs.putIntArray(e.getKey(), e.getValue());
         }
         Backend mods = out.compound(MODULES);
+        Backend order = out.compound(MODULE_ORDER);
+        int index = 0;
         for (String name : s.modules.keySet()) {
             mods.putString(name, name);
+            order.putString(Integer.toString(index++), name);
         }
         out.putInt(RETURN_SIZE, s.returnSize);
         if (s.returnSize > 0) {
@@ -114,7 +119,8 @@ public final class VmNbt {
             throw new InvalidNbt("отсутствует поле pc");
         }
         int pc = in.getInt(PC);
-        if (pc < 0 || pc >= bytecode.size()) {
+        // pc == длина программы — допустимое состояние: программа дошла до конца и остановлена.
+        if (pc < 0 || pc > bytecode.size()) {
             throw new InvalidNbt("неверный PC: " + pc + " (длина байткода " + bytecode.size() + ")");
         }
         s.pc = pc;
@@ -154,7 +160,14 @@ public final class VmNbt {
         }
 
         s.modules.clear();
-        if (in.contains(MODULES)) {
+        if (in.contains(MODULE_ORDER)) {
+            Backend order = in.compound(MODULE_ORDER);
+            for (int i = 0; order.contains(Integer.toString(i)); i++) {
+                String name = order.getString(Integer.toString(i));
+                s.modules.put(name, name);
+            }
+        } else if (in.contains(MODULES)) {
+            // Старое сохранение без порядка: имена те же, индексы маркеров восстановит устройство.
             Backend mods = in.compound(MODULES);
             for (String key : mods.keys()) {
                 s.modules.put(key, key);
@@ -175,6 +188,11 @@ public final class VmNbt {
                 throw new InvalidNbt("массив returnStack короче returnSize");
             }
             System.arraycopy(rs, 0, s.returnStack, 0, returnSize);
+            for (int i = 0; i < returnSize; i++) {
+                if (s.returnStack[i] < 0 || s.returnStack[i] > bytecode.size()) {
+                    throw new InvalidNbt("адрес возврата вне программы: " + s.returnStack[i]);
+                }
+            }
         }
 
         if (!in.contains(CALL_STACK_SIZE)) {
@@ -191,6 +209,9 @@ public final class VmNbt {
                 Backend f = calls.compound(Integer.toString(i));
                 VmState.CallFrame frame = new VmState.CallFrame();
                 frame.retAddr = f.getInt(RET_ADDR);
+                if (frame.retAddr < 0 || frame.retAddr > bytecode.size()) {
+                    throw new InvalidNbt("адрес возврата функции вне программы: " + frame.retAddr);
+                }
                 Backend locs = f.compound(LOCALS);
                 for (String key : locs.keys()) {
                     int v = locs.getInt(key);

@@ -1,62 +1,72 @@
 package ee.extras.pcb.lang;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.LinkedList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Компилятор AST → стековый байткод игрового языка L3 (doc:59 §6.1, doc:93 §12).
- * Не interprète, не VM, не шина, не NBT — только компиляция.
+ * Только компиляция: не интерпретирует, не знает о шине, VM и NBT.
  * <p>
- * Каждая инструкция имеет цену ({@link Opcode#cost}); общая цена — занимаемый
- * объём ПЗУ. Максимальная глубина стека выражений фиксируется (карта строк и
- * стек вычислений ведутся параллельно). int16 wrap на арифметике.
- * AND/OR компилируются с short-circuit переходами. break/continue/goto/gosub
- * génерируют прямые переходы к меткам. Переходы из циклов при пустом стеке
- * выражений обрабатываются корректно.
+ * Адреса меток — фактические индексы инструкций: метки верхнего уровня собираются при
+ * генерации, переходы к ним патчатся после. Переход из тела {@code def} наружу запрещён:
+ * кадр вызова нельзя покидать. Локальные имена функции — параметры и всё, чему тело
+ * присваивает; чтение локальной до присваивания даёт 0.
+ * <p>
+ * Выражение всегда оставляет на стеке ровно одно значение; значение оператора-выражения
+ * снимается ({@link Opcode#POP}), поэтому между операторами стек пуст. int16 wrap на арифметике;
+ * {@code and}/{@code or} — короткие: возвращают решающий операнд.
+ * Обращение к модулю ({@code name[...]}, {@code name.field}, {@code name.method(...)}) возможно
+ * только для модуля из контракта этой шины — иначе ошибка «нет модуля» с номером строки.
  */
 public final class Compiler {
+    /** Префикс скрытых переменных цикла for; такое имя не записать в исходнике. */
+    private static final String HIDDEN = "$for";
+    private static final Set<String> PINS = Set.of("P0", "P1", "P2", "P3");
+
     private final Program program;
     private final ModuleContract contract;
     private final Bytecode out = new Bytecode();
 
-    /** Метка -> индекс инструкции в байткоде (заполняется в первом проходе). */
+    /** Метка верхнего уровня -> индекс первой инструкции после неё. */
     private final Map<String, Integer> labelAddrs = new HashMap<>();
-    /** Метки, к которым есть неразрешённые переходы (для проверки отсутствующих). */
-    private final java.util.Set<String> referencedLabels = new java.util.HashSet<>();
 
-    /** Стек меток циклов: для break/continue — адреса начала и конца цикла. */
-    private final Deque<LoopCtx> loops = new LinkedList<>();
+    /** Переход, отправленный до того, как адрес метки стал известен. */
+    private record LabelJump(int index, String label) {}
+    private final List<LabelJump> labelJumps = new ArrayList<>();
 
-    /** Адрес возврата gosub для стека возвратов (очередь вложенных вызовов). */
-    private final Deque<Integer> returnAddrs = new LinkedList<>();
-
-    /** Текущая компилируемая функция def (null — верхний уровень программы). */
-    private Def currentFunc = null;
-    /** Имя функции -> адрес начала её тела в байткоде. */
-    private final Map<String, Integer> funcAddrs = new HashMap<>();
-    /** Имя функции -> индексы инструкций CALL_FUNC, требующих пропатчивания адреса тела. */
-    private final Map<String, List<Integer>> callFuncPatches = new HashMap<>();
-
-    /** Текущая максимальная глубина стека выражений. */
-    private int curStackDepth = 0;
-    /** Пиковая глубина стека. */
-    private int maxStackDepth = 0;
-
-    private static class LoopCtx {
-        final int startAddr; // адрес начала тела цикла (для continue)
-        int endAddr;         // адрес после цикла (для break) — заполняется патчем
+    /** Открытый цикл: условие, шаг (для continue) и незапатченные переходы break/continue. */
+    private static final class LoopCtx {
+        int startAddr;
+        int continueAddr;
+        int endAddr = -1;
         final List<Integer> breakPatches = new ArrayList<>();
         final List<Integer> continuePatches = new ArrayList<>();
 
-        LoopCtx(int startAddr) {
+        LoopCtx(int startAddr, int continueAddr) {
             this.startAddr = startAddr;
-            this.endAddr = -1;
+            this.continueAddr = continueAddr;
         }
     }
+    /** Циклы текущей функции; все циклы программы копятся отдельно для патчей после генерации. */
+    private final Deque<LoopCtx> loops = new ArrayDeque<>();
+    private final List<LoopCtx> allLoops = new ArrayList<>();
+
+    /** Текущая компилируемая функция (null — верхний уровень программы). */
+    private Def currentFunc;
+    /** Имя функции -> адрес начала её тела. */
+    private final Map<String, Integer> funcAddrs = new HashMap<>();
+    /** Имя функции -> индексы CALL_FUNC, ждущие адреса тела. */
+    private final Map<String, List<Integer>> callFuncPatches = new HashMap<>();
+
+    /** Приблизительная глубина стека выражений (только для отчёта). */
+    private int depth;
+    private int maxDepth;
 
     private Compiler(Program program, ModuleContract contract) {
         this.program = program;
@@ -71,75 +81,148 @@ public final class Compiler {
     }
 
     private void compile() throws CompilerError {
-        // Первый проход: расставить адреса меток (только верхний уровень;
-        // меток внутри тел функций def не бывает).
-        int pc = 0;
+        // Основной код: метки верхнего уровня получают фактические адреса.
         for (Stmt stmt : program.statements) {
-            if (stmt instanceof Label lbl) {
-                if (labelAddrs.containsKey(lbl.name)) {
-                    throw new CompilerError("Повторяющаяся метка: " + lbl.name, stmt.line);
-                }
-                labelAddrs.put(lbl.name, pc);
-            }
-            if (!(stmt instanceof Def)) {
-                pc += estimateSize(stmt);
-            }
+            if (!(stmt instanceof Def)) compileStmt(stmt);
         }
-        // Второй проход: сгенерировать основной код (без тел функций def).
-        for (Stmt stmt : program.statements) {
-            if (stmt instanceof Def) continue;
-            compileStmt(stmt);
-        }
-        // Третий проход: сгенерировать тела функций def (после основного кода).
+        // Тела функций def — после основного кода.
         for (Stmt stmt : program.statements) {
             if (stmt instanceof Def d) compileFuncBody(d);
         }
-        // Проверить, что все упомянутые метки определены.
-        for (String name : referencedLabels) {
-            if (!labelAddrs.containsKey(name)) {
-                throw new CompilerError("Неизвестная метка: " + name, -1);
-            }
+        patchLabels();
+        for (LoopCtx ctx : allLoops) {
+            for (int index : ctx.breakPatches) patch(index, Opcode.JMP, Math.max(ctx.endAddr, 0));
+            for (int index : ctx.continuePatches) patch(index, Opcode.JMP, ctx.continueAddr);
         }
-        // Пропатчить CALL_FUNC — адреса тел функций уже известны.
         patchCallFuncs();
-        // Заплаты break/continue — конец цикла уже известен после генерации.
-        patchLoops();
-        out.maxStackDepth = maxStackDepth;
-        if (out.totalCost > LangLimits.MAX_PROGRAM_INSTRUCTIONS) {
-            throw new CompilerError(
-                    "Программа слишком большая (" + out.totalCost + " > "
-                            + LangLimits.MAX_PROGRAM_INSTRUCTIONS + " инструкций байткода)",
-                    program.line);
+        out.maxStackDepth = maxDepth;
+        int size = Math.max(out.totalCost, out.instructions.size());
+        if (size > LangLimits.MAX_PROGRAM_INSTRUCTIONS) {
+            throw new CompilerError("Программа слишком большая (" + size + " > "
+                    + LangLimits.MAX_PROGRAM_INSTRUCTIONS + " инструкций байткода)", program.line);
+        }
+    }
+
+    /* ---------- генерация ---------- */
+
+    private void emit(Opcode op, int line, Object... operands) {
+        out.add(new Instruction(op, line, operands));
+        track(op, operands);
+    }
+
+    private int emitPlaceholder(Opcode op, int line, Object... operands) {
+        int index = out.instructions.size();
+        out.add(new Instruction(op, line, operands));
+        return index;
+    }
+
+    private void patch(int index, Opcode op, Object... operands) {
+        Instruction instr = out.get(index);
+        out.instructions.set(index, new Instruction(op, instr.line, operands));
+    }
+
+    /** Переход к метке: адрес подставляется после генерации, когда метка известна. */
+    private void jump(Opcode op, int line, String label, int... trailing) throws CompilerError {
+        Object[] operands = new Object[1 + trailing.length];
+        operands[0] = -1;
+        for (int i = 0; i < trailing.length; i++) operands[1 + i] = trailing[i];
+        labelJumps.add(new LabelJump(emitPlaceholder(op, line, operands), label));
+    }
+
+    private void patchLabels() throws CompilerError {
+        for (LabelJump jump : labelJumps) {
+            Integer address = labelAddrs.get(jump.label());
+            if (address == null) throw new CompilerError("Неизвестная метка: " + jump.label(), out.get(jump.index()).line);
+            Instruction instr = out.get(jump.index());
+            Object[] operands = instr.operands.toArray();
+            operands[0] = address;
+            out.instructions.set(jump.index(), new Instruction(instr.opcode, instr.line, operands));
         }
     }
 
     /** Пропатчить адреса тел функций во всех инструкциях вызова CALL_FUNC. */
     private void patchCallFuncs() throws CompilerError {
         for (Map.Entry<String, List<Integer>> e : callFuncPatches.entrySet()) {
-            String name = e.getKey();
-            Integer addr = funcAddrs.get(name);
-            if (addr == null) {
-                throw new CompilerError("Неизвестная функция: " + name, -1);
-            }
-            for (int idx : e.getValue()) {
-                Instruction instr = out.get(idx);
-                int argCount = (Integer) instr.operands.get(1);
-                int retAddr = (Integer) instr.operands.get(2);
-                List<Object> newOperands = new ArrayList<>();
-                newOperands.add(name);
-                newOperands.add(argCount);
-                newOperands.add(retAddr);
-                newOperands.add(addr);
-                // Имена параметров шли с индекса 3 в исходной инструкции.
-                for (int i = 3; i < instr.operands.size(); i++) {
-                    newOperands.add(instr.operands.get(i));
-                }
-                patch(idx, Opcode.CALL_FUNC, newOperands.toArray());
+            Integer address = funcAddrs.get(e.getKey());
+            if (address == null) throw new CompilerError("Неизвестная функция: " + e.getKey(), program.line);
+            for (int index : e.getValue()) {
+                Instruction instr = out.get(index);
+                // [имя, число аргументов, адрес возврата, адрес тела, параметры..., локальные...]
+                Object[] operands = instr.operands.toArray();
+                operands[3] = address;
+                out.instructions.set(index, new Instruction(Opcode.CALL_FUNC, instr.line, operands));
             }
         }
     }
 
-    /** Скомпилировать тело функции def и зарезервировать его адрес в байткоде. */
+    /* ---------- операторы ---------- */
+
+    private void compileStmt(Stmt stmt) throws CompilerError {
+        depth = 0;
+        if (stmt instanceof Label lbl) {
+            if (labelAddrs.putIfAbsent(lbl.name, out.instructions.size()) != null) {
+                throw new CompilerError("Повторяющаяся метка: " + lbl.name, stmt.line);
+            }
+            return;
+        }
+        if (stmt instanceof Def) return; // тело компилируется отдельно (compileFuncBody)
+        if (stmt instanceof Goto g) {
+            requireTopLevel(stmt, "goto");
+            jump(Opcode.JMP, g.line, g.label);
+            return;
+        }
+        if (stmt instanceof Gosub gs) {
+            requireTopLevel(stmt, "gosub");
+            jump(Opcode.GOSUB, gs.line, gs.label, out.instructions.size() + 1);
+            return;
+        }
+        if (stmt instanceof Return r) {
+            if (currentFunc != null) {
+                if (r.value != null) compileExpr(r.value);
+                else emit(Opcode.CONST_INT, r.line, 0);
+                emit(Opcode.RETURN_FUNC, r.line);
+            } else {
+                if (r.value != null) throw new CompilerError("return со значением допустим только внутри функции", stmt.line);
+                emit(Opcode.RETURN, r.line);
+            }
+            return;
+        }
+        if (stmt instanceof If iff) {
+            compileIf(iff);
+        } else if (stmt instanceof While w) {
+            compileWhile(w);
+        } else if (stmt instanceof For f) {
+            compileFor(f);
+        } else if (stmt instanceof Assign a) {
+            compileAssign(a);
+        } else if (stmt instanceof ExprStmt es) {
+            // halt() как оператор — отдельная команда без значения на стеке.
+            if (es.expr instanceof Call c && c.callee instanceof Primary p && p.kind == Primary.Kind.NAME
+                    && p.name.equals("halt") && c.args.isEmpty() && !program.functions.containsKey("halt")) {
+                emit(Opcode.HALT, es.line);
+            } else {
+                compileExpr(es.expr);
+                emit(Opcode.POP, es.line);
+            }
+        } else if (stmt instanceof Break b) {
+            LoopCtx loop = loops.peek();
+            if (loop == null) throw new CompilerError("break вне цикла", b.line);
+            loop.breakPatches.add(emitPlaceholder(Opcode.JMP, b.line, -1));
+        } else if (stmt instanceof Continue c) {
+            LoopCtx loop = loops.peek();
+            if (loop == null) throw new CompilerError("continue вне цикла", c.line);
+            loop.continuePatches.add(emitPlaceholder(Opcode.JMP, c.line, -1));
+        } else if (stmt instanceof Pass) {
+            emit(Opcode.NOP, stmt.line);
+        } else {
+            throw new CompilerError("Неизвестный оператор", stmt.line);
+        }
+    }
+
+    private void requireTopLevel(Stmt stmt, String what) throws CompilerError {
+        if (currentFunc != null) throw new CompilerError(what + " из функции недопустим: тело функции нельзя покидать", stmt.line);
+    }
+
     private void compileFuncBody(Def d) throws CompilerError {
         Def saved = currentFunc;
         currentFunc = d;
@@ -152,270 +235,197 @@ public final class Compiler {
         currentFunc = saved;
     }
 
-    /* ---------- отладка ---------- */
-
-    private void checkPcz() {
-        // Заглушка для будущей отладки PC.
-    }
-
-    private void pushStack(int delta) {
-        curStackDepth += delta;
-        if (curStackDepth > maxStackDepth) maxStackDepth = curStackDepth;
-    }
-
-    private void emit(Opcode op, int line, Object... operands) {
-        out.add(new Instruction(op, line, operands));
-        int delta = op.stackDelta;
-        curStackDepth += delta;
-        if (curStackDepth > maxStackDepth) {
-            maxStackDepth = curStackDepth;
-        }
-    }
-
-    private int emitPlaceholder(Opcode op, int line, Object... operands) {
-        int idx = out.instructions.size();
-        out.add(new Instruction(op, line, operands));
-        return idx;
-    }
-
-    private void patch(int idx, Opcode op, Object... operands) {
-        Instruction instr = out.get(idx);
-        // Пересоздаём инструкцию с новыми операндами (JMP/JZ/JNZ адрес).
-        out.instructions.set(idx, new Instruction(op, instr.line, operands));
-    }
-
-    /* ---------- оценка размера ---------- */
-
-    private static int estimateSize(Stmt stmt) {
-        return Parser.estimateStmt(stmt);
-    }
-
-    /* ---------- операторы ---------- */
-
-    private void compileStmt(Stmt stmt) throws CompilerError {
-        if (stmt instanceof Label lbl) {
-            return;
-        }
-        if (stmt instanceof Def d) {
-            // Тело функции компилируется отдельно (compileFuncBody), здесь не генерируем код.
-            return;
-        }
-        if (stmt instanceof Goto g) {
-            referencedLabels.add(g.label);
-            emit(Opcode.JMP, g.line, resolveLabel(g.label));
-            return;
-        }
-        if (stmt instanceof Gosub gs) {
-            referencedLabels.add(gs.label);
-            int retAddr = out.instructions.size() + 1;
-            emit(Opcode.GOSUB, gs.line, resolveLabel(gs.label), retAddr);
-            returnAddrs.push(retAddr);
-            return;
-        }
-        if (stmt instanceof Return r) {
-            if (r.value != null) {
-                compileExpr(r.value);
-            }
-            if (currentFunc != null) {
-                // return из функции def — возврат из кадра вызова со значением на стеке.
-                emit(Opcode.RETURN_FUNC, r.line);
-            } else {
-                // return из gosub — без значения, через стек возвратов.
-                if (returnAddrs.isEmpty()) {
-                    throw new CompilerError("return без вызова gosub", stmt.line);
-                }
-                emit(Opcode.RETURN, r.line);
-                returnAddrs.pop();
-            }
-            return;
-        }
-        if (stmt instanceof If iff) {
-            compileIf(iff);
-            return;
-        }
-        if (stmt instanceof While w) {
-            compileWhile(w);
-            return;
-        }
-        if (stmt instanceof For f) {
-            compileFor(f);
-            return;
-        }
-        if (stmt instanceof Assign a) {
-            compileAssign(a);
-            return;
-        }
-        if (stmt instanceof ExprStmt es) {
-            compileExpr(es.expr);
-            emit(Opcode.NOP, es.line);
-            return;
-        }
-        if (stmt instanceof Break b) {
-            if (loops.isEmpty()) {
-                throw new CompilerError("break вне цикла", b.line);
-            }
-            loops.peek().breakPatches.add(emitPlaceholder(Opcode.JMP, b.line));
-            return;
-        }
-        if (stmt instanceof Continue c) {
-            if (loops.isEmpty()) {
-                throw new CompilerError("continue вне цикла", c.line);
-            }
-            loops.peek().continuePatches.add(emitPlaceholder(Opcode.JMP, c.line));
-            return;
-        }
-        if (stmt instanceof Pass) {
-            emit(Opcode.NOP, stmt.line);
-            return;
-        }
-        throw new CompilerError("Неизвестный оператор", stmt.line);
-    }
-
+    /** Каждая выполненная ветка переходит за весь оператор; остальные условия не вычисляются. */
     private void compileIf(If iff) throws CompilerError {
+        List<Integer> endJumps = new ArrayList<>();
         compileExpr(iff.condition);
-        int jumpFalse = emitPlaceholder(Opcode.JZ, iff.condition.line);
+        int skipThen = emitPlaceholder(Opcode.JZ, iff.condition.line, -1);
         for (Stmt s : iff.thenBranch) compileStmt(s);
-        int jumpEnd = -1;
-        if (!iff.elifBranches.isEmpty() || !iff.elseBranch.isEmpty()) {
-            jumpEnd = emitPlaceholder(Opcode.JMP, iff.line);
-        }
-        patch(jumpFalse, Opcode.JZ, out.instructions.size());
-        for (int i = 0; i < iff.elifBranches.size(); i++) {
-            ElifBranch eb = iff.elifBranches.get(i);
+        endJumps.add(emitPlaceholder(Opcode.JMP, iff.line, -1));
+        patch(skipThen, Opcode.JZ, out.instructions.size());
+        for (ElifBranch eb : iff.elifBranches) {
             compileExpr(eb.condition);
-            int ejf = emitPlaceholder(Opcode.JZ, eb.condition.line);
+            int skipBody = emitPlaceholder(Opcode.JZ, eb.condition.line, -1);
             for (Stmt s : eb.body) compileStmt(s);
-            int ej = -1;
-            if (i + 1 < iff.elifBranches.size() || !iff.elseBranch.isEmpty()) {
-                ej = emitPlaceholder(Opcode.JMP, iff.line);
-            }
-            patch(ejf, Opcode.JZ, out.instructions.size());
-            if (ej >= 0) {
-                patch(ej, Opcode.JMP, out.instructions.size());
-            }
+            endJumps.add(emitPlaceholder(Opcode.JMP, eb.condition.line, -1));
+            patch(skipBody, Opcode.JZ, out.instructions.size());
         }
-        if (!iff.elseBranch.isEmpty()) {
-            for (Stmt s : iff.elseBranch) compileStmt(s);
-        }
-        if (jumpEnd >= 0) {
-            patch(jumpEnd, Opcode.JMP, out.instructions.size());
-        }
+        for (Stmt s : iff.elseBranch) compileStmt(s);
+        for (int index : endJumps) patch(index, Opcode.JMP, out.instructions.size());
     }
 
     private void compileWhile(While w) throws CompilerError {
         int start = out.instructions.size();
-        LoopCtx ctx = new LoopCtx(start);
+        LoopCtx ctx = new LoopCtx(start, start);
         loops.push(ctx);
+        allLoops.add(ctx);
         compileExpr(w.condition);
-        int jumpFalse = emitPlaceholder(Opcode.JZ, w.condition.line);
+        int exit = emitPlaceholder(Opcode.JZ, w.condition.line, -1);
         for (Stmt s : w.body) compileStmt(s);
         emit(Opcode.JMP, w.line, start);
-        patch(jumpFalse, Opcode.JZ, out.instructions.size());
+        patch(exit, Opcode.JZ, out.instructions.size());
         ctx.endAddr = out.instructions.size();
         loops.pop();
     }
 
+    /**
+     * for v in range([start,] stop[, step]). Предел вычисляется один раз, шаг — целый литерал либо
+     * выражение; служебные имена скрыты и различаются по уровню вложенности цикла. Предел
+     * проверяется до тела по следующему кандидату, поэтому после цикла переменная держит
+     * последнее пройденное значение (как в Python), а пустой цикл оставляет начальное.
+     */
     private void compileFor(For f) throws CompilerError {
-        int start = out.instructions.size();
-        LoopCtx ctx = new LoopCtx(start);
+        if (f.rangeArgs.isEmpty() || f.rangeArgs.size() > 3) {
+            throw new CompilerError("range принимает от 1 до 3 аргументов", f.line);
+        }
+        int nesting = loops.size();
+        String limit = HIDDEN + nesting + "limit", step = HIDDEN + nesting + "step", next = HIDDEN + nesting + "next";
+        boolean hasStart = f.rangeArgs.size() >= 2;
+        compileExpr(hasStart ? f.rangeArgs.get(0) : Primary.intLiteral(0, f.line));
+        emit(Opcode.STORE_VAR, f.line, f.variable);
+        emit(Opcode.LOAD_VAR, f.line, f.variable);
+        emit(Opcode.STORE_VAR, f.line, next);
+        compileExpr(f.rangeArgs.get(hasStart ? 1 : 0));
+        emit(Opcode.STORE_VAR, f.line, limit);
+        Expr stepExpr = f.rangeArgs.size() == 3 ? f.rangeArgs.get(2) : null;
+        Long literal = stepExpr == null ? 1L : null;
+        if (stepExpr instanceof Primary p && p.kind == Primary.Kind.INT) {
+            literal = wrapInt16(p.intValue);
+            if (literal == 0) throw new CompilerError("Шаг range не может быть нулём", f.line);
+        } else if (stepExpr != null) {
+            compileExpr(stepExpr);
+            emit(Opcode.STORE_VAR, f.line, step);
+        }
+        LoopCtx ctx = new LoopCtx(0, 0);
         loops.push(ctx);
-        Call rangeCall = new Call(Primary.name("range", f.line), f.line);
-        rangeCall.args.addAll(f.rangeArgs);
-        compileExpr(rangeCall);
-        compileAssign(new Assign(new Target(f.variable, f.line), "=", rangeCall, f.line));
+        allLoops.add(ctx);
+        emit(Opcode.JMP, f.line, -1);
+        int checkJump = out.instructions.size() - 1;
+        int body = out.instructions.size();
         for (Stmt s : f.body) compileStmt(s);
-        emit(Opcode.JMP, f.line, start);
+        ctx.continueAddr = out.instructions.size();
+        // next = v + step
+        emit(Opcode.LOAD_VAR, f.line, f.variable);
+        if (literal != null) emit(Opcode.CONST_INT, f.line, (int) (long) literal);
+        else emit(Opcode.LOAD_VAR, f.line, step);
+        emit(Opcode.ADD, f.line);
+        emit(Opcode.STORE_VAR, f.line, next);
+        ctx.startAddr = out.instructions.size();
+        patch(checkJump, Opcode.JMP, ctx.startAddr);
+        if (literal != null) {
+            // Постоянный шаг: выход при next >= stop (положительный) или next <= stop (отрицательный).
+            emit(Opcode.LOAD_VAR, f.line, next);
+            emit(Opcode.LOAD_VAR, f.line, limit);
+            emit(literal > 0 ? Opcode.GE : Opcode.LE, f.line);
+        } else {
+            // Знак шага неизвестен до выполнения: проверяем его на каждой итерации.
+            emit(Opcode.LOAD_VAR, f.line, step);
+            emit(Opcode.CONST_INT, f.line, 0);
+            emit(Opcode.LT, f.line);
+            int positive = emitPlaceholder(Opcode.JZ, f.line, -1);
+            emit(Opcode.LOAD_VAR, f.line, next);
+            emit(Opcode.LOAD_VAR, f.line, limit);
+            emit(Opcode.LE, f.line);
+            int test = emitPlaceholder(Opcode.JMP, f.line, -1);
+            patch(positive, Opcode.JZ, out.instructions.size());
+            emit(Opcode.LOAD_VAR, f.line, next);
+            emit(Opcode.LOAD_VAR, f.line, limit);
+            emit(Opcode.GE, f.line);
+            patch(test, Opcode.JMP, out.instructions.size());
+        }
+        int exit = emitPlaceholder(Opcode.JNZ, f.line, -1);
+        emit(Opcode.LOAD_VAR, f.line, next);
+        emit(Opcode.STORE_VAR, f.line, f.variable);
+        emit(Opcode.JMP, f.line, body);
+        patch(exit, Opcode.JNZ, out.instructions.size());
         ctx.endAddr = out.instructions.size();
         loops.pop();
     }
 
     private void compileAssign(Assign a) throws CompilerError {
+        boolean compound = !a.op.equals("=");
+        Opcode operation = switch (a.op) {
+            case "=" -> null;
+            case "+=" -> Opcode.ADD;
+            case "-=" -> Opcode.SUB;
+            case "*=" -> Opcode.MUL;
+            case "//=" -> Opcode.DIV;
+            case "%=" -> Opcode.MOD;
+            default -> throw new CompilerError("Неизвестное присваивание: " + a.op, a.line);
+        };
         if (a.target.index != null) {
-            // ram[expr] = value: стек должен быть [array, index, value].
-            // Компилируем массив, индекс, затем значение, потом STORE_INDEX.
-            bindName(a.target.name);
-            emit(Opcode.LOAD_VAR, a.value.line, a.target.name);
+            validateRegister(a.target.name, "[]", true, true, a.line);
+            emit(Opcode.LOAD_VAR, a.line, a.target.name);
             compileExpr(a.target.index);
+            if (compound) emit(Opcode.PEEK_INDEX, a.line);
             compileExpr(a.value);
+            if (compound) emit(operation, a.line);
             emit(Opcode.STORE_INDEX, a.value.line);
         } else if (a.target.field != null) {
-            // имя.поле = value: стек [объект, значение], потом STORE_FIELD.
-            bindName(a.target.name);
-            emit(Opcode.LOAD_VAR, a.value.line, a.target.name);
+            validateRegister(a.target.name, a.target.field, false, true, a.line);
+            emit(Opcode.LOAD_VAR, a.line, a.target.name);
+            if (compound) {
+                emit(Opcode.LOAD_VAR, a.line, a.target.name);
+                emit(Opcode.LOAD_FIELD, a.line, a.target.field);
+            }
             compileExpr(a.value);
-            if (a.value instanceof Primary p && p.kind == Primary.Kind.STRING) {
+            if (compound) {
+                emit(operation, a.line);
+                emit(Opcode.STORE_FIELD, a.value.line, a.target.field);
+            } else if (a.value instanceof Primary p && p.kind == Primary.Kind.STRING) {
                 emit(Opcode.STORE_TEXT_FIELD, a.value.line, a.target.field);
             } else {
                 emit(Opcode.STORE_FIELD, a.value.line, a.target.field);
             }
         } else {
-            // имя = value
-            bindName(a.target.name);
+            if (contract != null && contract.hasModule(a.target.name)) {
+                throw new CompilerError("Нельзя присвоить модуль шины: " + a.target.name, a.line);
+            }
+            if (compound) emit(Opcode.LOAD_VAR, a.line, a.target.name);
             compileExpr(a.value);
+            if (compound) emit(operation, a.line);
             emit(Opcode.STORE_VAR, a.value.line, a.target.name);
         }
-    }
-
-    private void bindName(String name) {
     }
 
     /* ---------- выражения ---------- */
 
     private void compileExpr(Expr e) throws CompilerError {
-        if (e instanceof Primary p) {
-            compilePrimary(p);
-            return;
+        if (e instanceof Primary p) compilePrimary(p);
+        else if (e instanceof Binary b) compileBinary(b);
+        else if (e instanceof Unary u) compileUnary(u);
+        else if (e instanceof Call c) compileCall(c);
+        else if (e instanceof Index ix) {
+            if (ix.array instanceof Primary p && p.kind == Primary.Kind.NAME) validateRegister(p.name, "[]", true, false, ix.line);
+            compileExpr(ix.array);
+            compileExpr(ix.index);
+            emit(Opcode.LOAD_INDEX, ix.line);
+        } else if (e instanceof Field fld) {
+            if (fld.object instanceof Primary p && p.kind == Primary.Kind.NAME) validateRegister(p.name, fld.name, false, false, fld.line);
+            compileExpr(fld.object);
+            emit(Opcode.LOAD_FIELD, fld.line, fld.name);
+        } else {
+            throw new CompilerError("Неизвестное выражение", e.line);
         }
-        if (e instanceof Binary b) {
-            compileBinary(b);
-            return;
-        }
-        if (e instanceof Unary u) {
-            compileUnary(u);
-            return;
-        }
-        if (e instanceof Call c) {
-            compileCall(c);
-            return;
-        }
-        if (e instanceof Index ix) {
-            compileIndex(ix);
-            return;
-        }
-        if (e instanceof Field fld) {
-            compileField(fld);
-            return;
-        }
-        throw new CompilerError("Неизвестное выражение", e.line);
     }
 
     private void compilePrimary(Primary p) throws CompilerError {
         switch (p.kind) {
-            case INT -> {
-                emit(Opcode.CONST_INT, p.line, wrapInt16(p.intValue));
-            }
-            case BOOL -> {
-                emit(Opcode.CONST_BOOL, p.line, p.boolValue ? 1 : 0);
-            }
-            case STRING -> {
-                emit(Opcode.CONST_STRING, p.line, out.stringIndex(p.stringValue));
-            }
-            case NAME -> {
-                bindName(p.name);
-                emit(Opcode.LOAD_VAR, p.line, p.name);
-            }
+            case INT -> emit(Opcode.CONST_INT, p.line, wrapInt16(p.intValue));
+            case BOOL -> emit(Opcode.CONST_BOOL, p.line, p.boolValue ? 1 : 0);
+            case STRING -> emit(Opcode.CONST_STRING, p.line, out.stringIndex(p.stringValue));
+            case NAME -> emit(Opcode.LOAD_VAR, p.line, p.name);
         }
     }
 
     private void compileBinary(Binary b) throws CompilerError {
-        String op = b.op;
-        if ("and".equals(op) || "or".equals(op)) {
+        if ("and".equals(b.op) || "or".equals(b.op)) {
             compileLogical(b);
             return;
         }
         compileExpr(b.left);
         compileExpr(b.right);
-        Opcode code = switch (op) {
+        Opcode code = switch (b.op) {
             case "+" -> Opcode.ADD;
             case "-" -> Opcode.SUB;
             case "*" -> Opcode.MUL;
@@ -430,25 +440,28 @@ public final class Compiler {
             case "&" -> Opcode.AND;
             case "|" -> Opcode.OR;
             case "^" -> Opcode.XOR;
-            default -> throw new CompilerError("Неизвестная операция: " + op, b.line);
+            default -> throw new CompilerError("Неизвестная операция: " + b.op, b.line);
         };
         emit(code, b.line);
     }
 
+    /** Короткие and/or: правая часть не вычисляется, если левая уже решила результат. */
     private void compileLogical(Binary b) throws CompilerError {
+        boolean and = "and".equals(b.op);
         compileExpr(b.left);
-        if ("and".equals(b.op)) {
-            int jumpFalse = emitPlaceholder(Opcode.JZ, b.line);
+        int decide = emitPlaceholder(Opcode.JZ, b.line, -1);
+        if (and) {
             compileExpr(b.right);
-            int jumpEnd = emitPlaceholder(Opcode.JMP, b.line);
-            patch(jumpFalse, Opcode.JZ, out.instructions.size());
-            patch(jumpEnd, Opcode.JMP, out.instructions.size());
+            int end = emitPlaceholder(Opcode.JMP, b.line, -1);
+            patch(decide, Opcode.JZ, out.instructions.size());
+            emit(Opcode.CONST_INT, b.line, 0);
+            patch(end, Opcode.JMP, out.instructions.size());
         } else {
-            int jumpTrue = emitPlaceholder(Opcode.JNZ, b.line);
+            emit(Opcode.CONST_INT, b.line, 1);
+            int end = emitPlaceholder(Opcode.JMP, b.line, -1);
+            patch(decide, Opcode.JZ, out.instructions.size());
             compileExpr(b.right);
-            int jumpEnd = emitPlaceholder(Opcode.JMP, b.line);
-            patch(jumpTrue, Opcode.JNZ, out.instructions.size());
-            patch(jumpEnd, Opcode.JMP, out.instructions.size());
+            patch(end, Opcode.JMP, out.instructions.size());
         }
     }
 
@@ -465,49 +478,140 @@ public final class Compiler {
 
     private void compileCall(Call c) throws CompilerError {
         if (c.callee instanceof Primary p && p.kind == Primary.Kind.NAME) {
-            String name = p.name;
-            if (program.functions.containsKey(name)) {
-                // Вызов пользовательской функции def: аргументы на стеке, CALL_FUNC создаёт кадр.
-                bindName(name);
-                for (Expr a : c.args) {
-                    compileExpr(a);
+            compileNamedCall(c, p.name);
+        } else if (c.callee instanceof Field fld && fld.object instanceof Primary p && p.kind == Primary.Kind.NAME) {
+            var module = module(p.name, c.line);
+            if (module != null) {
+                ModuleContract.Register reg = module.registers.get(fld.name);
+                if (reg == null || reg.indexed || reg.access == ModuleContract.Access.READ) {
+                    throw new CompilerError("Неизвестный метод модуля: " + p.name + "." + fld.name, c.line);
                 }
-                int retAddr = out.instructions.size() + 1;
-                List<Object> operands = new ArrayList<>();
-                operands.add(name);
-                operands.add(c.args.size());
-                operands.add(retAddr);
-                Def def = program.functions.get(name);
-                for (String pname : def.params) operands.add(pname);
-                int idx = emitPlaceholder(Opcode.CALL_FUNC, c.line, operands.toArray());
-                callFuncPatches.computeIfAbsent(name, k -> new ArrayList<>()).add(idx);
-                return;
             }
-            bindName(name);
-            for (Expr a : c.args) {
-                compileExpr(a);
-            }
-            emit(Opcode.CALL, c.line, name, c.args.size());
-        } else if (c.callee instanceof Field fld) {
             compileExpr(fld.object);
-            for (Expr a : c.args) {
-                compileExpr(a);
+            for (Expr a : c.args) compileExpr(a);
+            // Строковый литерал имеет индекс в пуле, но число с тем же значением — число.
+            if ("print".equals(fld.name) && c.args.size() == 1
+                    && c.args.get(0) instanceof Primary arg && arg.kind == Primary.Kind.STRING) {
+                emit(Opcode.CALL, c.line, fld.name, c.args.size(), true);
+            } else {
+                emit(Opcode.CALL, c.line, fld.name, c.args.size());
             }
-            emit(Opcode.CALL, c.line, fld.name, c.args.size());
         } else {
             throw new CompilerError("Недопустимый вызов", c.line);
         }
     }
 
-    private void compileIndex(Index ix) throws CompilerError {
-        compileExpr(ix.array);
-        compileExpr(ix.index);
-        emit(Opcode.LOAD_INDEX, ix.line);
+    /** Вызов по имени: функция def либо встроенная wait/halt/pin/print. */
+    private void compileNamedCall(Call c, String name) throws CompilerError {
+        Def def = program.functions.get(name);
+        if (def != null) {
+            if (c.args.size() != def.params.size()) {
+                throw new CompilerError("Неверное число аргументов функции " + name + ": " + c.args.size()
+                        + ", ожидалось " + def.params.size(), c.line);
+            }
+            for (Expr a : c.args) compileExpr(a);
+            Set<String> locals = localsOf(def);
+            List<Object> operands = new ArrayList<>();
+            operands.add(name);
+            operands.add(c.args.size());
+            operands.add(out.instructions.size() + 1);
+            operands.add(-1); // адрес тела — патчится после генерации
+            operands.addAll(def.params);
+            for (String local : locals) if (!def.params.contains(local)) operands.add(local);
+            callFuncPatches.computeIfAbsent(name, k -> new ArrayList<>()).add(emitPlaceholder(Opcode.CALL_FUNC, c.line, operands.toArray()));
+            return;
+        }
+        switch (name) {
+            case "wait" -> {
+                arity(c, 1, "wait");
+                compileArgs(c);
+                emit(Opcode.CALL, c.line, "wait", 1);
+            }
+            case "halt" -> {
+                arity(c, 0, "halt");
+                emit(Opcode.CALL, c.line, "halt", 0);
+            }
+            case "pin" -> {
+                if (c.args.size() < 1 || c.args.size() > 2) {
+                    throw new CompilerError("pin принимает имя вывода и, при записи, значение", c.line);
+                }
+                if (!(c.args.get(0) instanceof Primary pin) || pin.kind != Primary.Kind.STRING) {
+                    throw new CompilerError("Имя вывода pin — строковый литерал \"P0\" … \"P3\"", c.line);
+                }
+                if (!PINS.contains(pin.stringValue)) {
+                    throw new CompilerError("Неизвестный вывод " + pin.stringValue + ": доступны P0 … P3", c.line);
+                }
+                compileArgs(c);
+                emit(Opcode.CALL, c.line, "pin", c.args.size());
+            }
+            case "print" -> {
+                compileArgs(c);
+                emit(Opcode.CALL, c.line, "print", c.args.size());
+            }
+            case "range" -> throw new CompilerError("range допустим только в заголовке for", c.line);
+            default -> throw new CompilerError("Неизвестная функция: " + name, c.line);
+        }
     }
 
-    private void compileField(Field fld) throws CompilerError {
-        compileExpr(fld.object);
-        emit(Opcode.LOAD_FIELD, fld.line, fld.name);
+    private static void arity(Call c, int count, String name) throws CompilerError {
+        if (c.args.size() != count) {
+            throw new CompilerError(name + " принимает " + count + " аргумент" + (count == 1 ? "" : "а")
+                    + ", получено " + c.args.size(), c.line);
+        }
+    }
+
+    private void compileArgs(Call c) throws CompilerError {
+        for (Expr a : c.args) compileExpr(a);
+    }
+
+    /** Локальные имена функции: параметры и всё, чему тело присваивает, включая скрытые переменные for. */
+    private Set<String> localsOf(Def d) throws CompilerError {
+        Set<String> locals = new LinkedHashSet<>(d.params);
+        collectAssigned(d.body, 0, locals);
+        long visible = locals.stream().filter(name -> !name.startsWith(HIDDEN)).count();
+        if (visible > LangLimits.MAX_LOCALS_PER_FUNC) {
+            throw new CompilerError("Слишком много параметров и локальных переменных в функции " + d.name
+                    + " (" + visible + " > " + LangLimits.MAX_LOCALS_PER_FUNC + ")", d.line);
+        }
+        return locals;
+    }
+
+    private static void collectAssigned(List<Stmt> stmts, int nesting, Set<String> names) {
+        for (Stmt s : stmts) {
+            if (s instanceof Assign a) {
+                if (a.target.index == null && a.target.field == null) names.add(a.target.name);
+            } else if (s instanceof For f) {
+                names.add(f.variable);
+                names.add(HIDDEN + nesting + "limit");
+                names.add(HIDDEN + nesting + "step");
+                names.add(HIDDEN + nesting + "next");
+                collectAssigned(f.body, nesting + 1, names);
+            } else if (s instanceof While w) {
+                collectAssigned(w.body, nesting + 1, names);
+            } else if (s instanceof If i) {
+                collectAssigned(i.thenBranch, nesting, names);
+                for (ElifBranch eb : i.elifBranches) collectAssigned(eb.body, nesting, names);
+                collectAssigned(i.elseBranch, nesting, names);
+            }
+        }
+    }
+
+    /** Модуль шины этого CPU; null только когда контракт неизвестен (компиляция без шины). */
+    private ModuleContract.ModuleDef module(String name, int line) throws CompilerError {
+        if (contract == null) return null;
+        ModuleContract.ModuleDef def = contract.getModule(name);
+        if (def == null) throw new CompilerError("Нет модуля " + name + " на шине", line);
+        return def;
+    }
+
+    /** Обращение name.register проверяется по контракту шины: имя, регистр, индексность и право записи. */
+    private void validateRegister(String name, String register, boolean indexed, boolean write, int line) throws CompilerError {
+        ModuleContract.ModuleDef module = module(name, line);
+        if (module == null) return;
+        ModuleContract.Register reg = module.registers.get(register);
+        if (reg == null || reg.indexed != indexed || (write ? reg.access == ModuleContract.Access.READ : reg.access == ModuleContract.Access.WRITE)) {
+            throw new CompilerError("Недоступный регистр: " + name + "." + register, line);
+        }
     }
 
     private long wrapInt16(long v) {
@@ -516,23 +620,24 @@ public final class Compiler {
         return v;
     }
 
-    private int resolveLabel(String name) throws CompilerError {
-        Integer addr = labelAddrs.get(name);
-        if (addr == null) {
-            throw new CompilerError("Неизвестная метка: " + name, -1);
-        }
-        return addr;
-    }
-
-    private void patchLoops() {
-        for (LoopCtx ctx : loops) {
-            int end = ctx.endAddr >= 0 ? ctx.endAddr : out.instructions.size();
-            for (int idx : ctx.breakPatches) {
-                patch(idx, Opcode.JMP, end);
-            }
-            for (int idx : ctx.continuePatches) {
-                patch(idx, Opcode.JMP, ctx.startAddr);
-            }
-        }
+    /** Приблизительная глубина стека: между операторами стек пуст, поэтому отсчёт идёт от нуля. */
+    private void track(Opcode op, Object... operands) {
+        depth += switch (op) {
+            case CONST_INT, CONST_BOOL, CONST_STRING, LOAD_VAR, PEEK_INDEX -> 1;
+            case STORE_VAR, POP -> -1;
+            case STORE_FIELD, STORE_TEXT_FIELD -> -2;
+            case LOAD_INDEX -> -1;
+            case STORE_INDEX -> -3;
+            case JZ, JNZ -> -1;
+            case CALL_FUNC -> -((Number) operands[1]).intValue();
+            case CALL -> switch ((String) operands[0]) {
+                case "pin" -> ((Number) operands[1]).intValue() == 2 ? -2 : 0;
+                default -> -((Number) operands[1]).intValue();
+            };
+            case ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, AND, OR, XOR -> -1;
+            default -> 0;
+        };
+        depth = Math.max(depth, 0);
+        maxDepth = Math.max(maxDepth, depth);
     }
 }

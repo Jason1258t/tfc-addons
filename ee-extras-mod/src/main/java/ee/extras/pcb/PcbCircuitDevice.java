@@ -148,6 +148,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     private volatile int[] logicWords = new int[MAX_PARTS], logicInputs = new int[MAX_PARTS];
     private volatile java.util.List<PcbWiring.BusBinding> busBindings = java.util.List.of();
+    private boolean legacyBindingsMissing;
+    private boolean legacyBindingRecoveryTried;
     private volatile java.util.Map<Integer, PcbCpuDevice> cpus = new java.util.HashMap<>();
     private volatile long logicHigh, logicPowered;
     private static final double LOGIC_DRIVER_OHMS = 100;
@@ -174,9 +176,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private double measuredWatts;
     private Kind meterKind;
     private double meterValue;
-    /** Адресуемое ОЗУ модулей L3: ram[0..255] 16-битных знаковых слов по контракту шины. */
-    private volatile int[] ram = new int[256];
-    private volatile boolean ramPowered = false;
+    /** Адресуемая память данных по индексу детали: ОЗУ и энергонезависимая, отдельный экземпляр на модуль. */
+    private volatile PcbMemory[] memories = new PcbMemory[MAX_PARTS];
     /** Нажатие адресуемой кнопки L3 по индексу модуля: читается в текущем тике. */
     private volatile boolean[] l3ButtonPressed = new boolean[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Последнее измеренное значение адресуемого датчика L3 по индексу модуля: 0..1000, только чтение. */
@@ -193,8 +194,6 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private volatile int[] l3KeyboardCode = new int[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
     /** Клавиатура нажата в текущем тике: используется для сброса кода при отпускании клавиши. */
     private volatile boolean[] l3KeyboardPressedThisTick = new boolean[PcbTopology.CELLS * PcbTopology.MAX_LAYERS];
-    /** Код последней операции шины ОЗУ: 0 — ок, 1 — модуль не найден/не ОЗУ, 2 — адрес за пределами 0..255. */
-    private volatile int ramError = 0;
     /** Значения секций адресуемой полосы L3 по модулю: strip[0..4], 0 — выключена, 1..1000 — уровень яркости. */
     private volatile int[][] l3Strip = new int[MAX_PARTS][STRIP_SECTIONS];
     /** Число секций у адресуемой полосы 2×5. */
@@ -231,9 +230,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     public enum Kind {
         TRACE, RESISTOR, RELAY, BUTTON, SWITCH, LAMP, REDSTONE_IN, REDSTONE_OUT,
-        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB, L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR, L3_CC_PORT, L3_STRIP;
+        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB, L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR, L3_CC_PORT, L3_STRIP, L3_NVRAM;
 
-        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB || this == L3_TEMPERATURE_SENSOR || this == L3_LIGHT_SENSOR || this == L3_ROTATION_SENSOR || this == L3_CC_PORT || this == L3_STRIP; }
+        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB || this == L3_TEMPERATURE_SENSOR || this == L3_LIGHT_SENSOR || this == L3_ROTATION_SENSOR || this == L3_CC_PORT || this == L3_STRIP || this == L3_NVRAM; }
+
+        /** Адресуемая память данных: ОЗУ либо энергонезависимая (не ПЗУ программы). */
+        boolean memory() { return this == L3_RAM || this == L3_NVRAM; }
 
         boolean potentiometer() { return this == POTENTIOMETER || this == ROTARY_KNOB; }
 
@@ -329,6 +331,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     void setCircuit(List<Part> parts, Rating rating, int terminals, List<PcbWiring.BusBinding> bus) {
         busBindings = bus == null ? List.of() : List.copyOf(bus);
+        legacyBindingsMissing = false;
+        legacyBindingRecoveryTried = false;
         if (parts.size() > MAX_PARTS || parts.stream().anyMatch(part -> !part.valid()) || parts.stream().filter(part -> part.kind.supply()).count() > 1) {
             throw new IllegalArgumentException("Недопустимая схема платы");
         }
@@ -354,9 +358,6 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         resetL3Displays();
         java.util.Arrays.fill(l3KeyboardCode, 0);
         java.util.Arrays.fill(l3KeyboardPressedThisTick, false);
-        java.util.Arrays.fill(ram, 0);
-        ramPowered = false;
-        ramError = 0;
         for (int i = 0; i < l3Strip.length; i++) java.util.Arrays.fill(l3Strip[i], 0);
         stripError = 0;
         java.util.Arrays.fill(l3CreateValue, 0);
@@ -391,7 +392,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (part.kind == Kind.L3_CPU && part.moduleIndex >= 0) {
                 PcbCpuDevice existing = cpus.get(part.moduleIndex);
                 if (existing == null) existing = new PcbCpuDevice(part.moduleIndex, pos, level, this);
-                existing.registerDisplayModules();
+                existing.refreshModules();
                 next.put(part.moduleIndex, existing);
             }
         }
@@ -402,6 +403,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         stepUps = new PcbStepUpTransformer[MAX_PARTS];
         bridges = new PcbBridgeRectifier[MAX_PARTS];
         createInterfaces = new PcbCreateInterface[MAX_PARTS];
+        memories = new PcbMemory[MAX_PARTS];
+        for (int i = 0; i < parts.size(); i++) if (parts.get(i).kind.memory()) memories[i] = PcbMemory.create(parts.get(i).kind);
         for (int i = 0; i < parts.size(); i++) {
             if (parts.get(i).kind == Kind.CREATE_INTERFACE) createInterfaces[i] = new PcbCreateInterface(pos, i);
         }
@@ -510,6 +513,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (part.kind.sensor()) { sensors[i].preTick(collector,part); continue; }
             if (part.kind == Kind.VOLTAGE_REGULATOR) { regulators[i].preTick(collector,part); continue; }
             if (part.kind == Kind.BRIDGE_RECTIFIER) { bridges[i].preTick(collector,part); continue; }
+            if (part.kind.memory()) { memories[i].preTick(collector, part, pos); continue; } // память данных: нагрузка между П и З
             if (part.kind.busModule() && !part.kind.l3Sensor()) continue; // L3: пассивен, без электрики до отдельной задачи; датчики L3 измеряют реальное значение
             int branch = MAX_NODES + i;
             double sense = senseResistance(part);
@@ -613,6 +617,16 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof PcbCircuitBlock)) return;
         if (burnt || collectedBuilder != results.circuitBuilder || collectedCircuit != circuit) return;
+        // BlockEntity NBT may have loaded before its Level was set. Retry legacy routing once
+        // when the actual board is available, before any CPU tick, without replacing the circuit.
+        if (legacyBindingsMissing && !legacyBindingRecoveryTried
+                && level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) {
+            var topology=board.board().get(PcbItems.PCB_TOPOLOGY.get());
+            if (topology!=null && !topology.isEmpty()) {
+                legacyBindingRecoveryTried=true;
+                restoreLegacyBusBindings(topology);
+            }
+        }
         collectedBuilder = null;
         double watts = 0;
         double maxVoltage = 0, maxInsulationVoltage = 0;
@@ -632,6 +646,14 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         long nextFuses = blownFuses;
         for (int i = 0; i < current.parts.size(); i++) {
             Part part = current.parts.get(i);
+            if (part.kind.memory()) {
+                var measurement = memories[i].measure(results, part, pos);
+                invalidBridge |= !Double.isFinite(measurement.watts()) || !Double.isFinite(measurement.volts()) || !Double.isFinite(measurement.amps());
+                watts += measurement.watts();
+                maxVoltage = Math.max(maxVoltage, measurement.volts());
+                maxCurrent = Math.max(maxCurrent, measurement.amps());
+                continue;
+            }
             if (part.kind.busModule() && !part.kind.l3Sensor()) continue; // L3: пассивен, без электрики до отдельной задачи; датчики L3 измеряют реальное значение
             if (part.kind.supply()) {
                 onboardPower.postTick(results, part);
@@ -769,8 +791,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         overload = nextOverload;
         if (invalidBridge || maxVoltage > rating.volts + 1e-6 || maxInsulationVoltage > 480 + 1e-6 || overload >= OVERLOAD_TICKS) {
             burnt = true;
-            java.util.Arrays.fill(ram, 0);
-            ramPowered = false;
+            for (PcbMemory memory : memories) if (memory != null) memory.wipe();
             deviceSD.setDirty();
             level.setBlockAndUpdate(pos, state.setValue(PcbCircuitBlock.BURNT, true)
                     .setValue(PcbCircuitBlock.LIT, false).setValue(PcbCircuitBlock.OUTPUT, 0));
@@ -814,15 +835,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 controlPositions[component] = positions[i];
             }
             if (part.kind.busModule()) {
-                // Нагрузка модулей L3 шины; ОЗУ стирается при потере питания.
-                if (part.kind == Kind.L3_RAM) {
-                    measuredWatts += 0.25;
-                    maxCurrent = Math.max(maxCurrent, 0.05);
-                    if (!ramPowered) {
-                        java.util.Arrays.fill(ram, 0);
-                        deviceSD.setDirty();
-                    }
-                }
+                // Нагрузка модулей L3 шины; память данных учитывается отдельно по своим П/З.
                 if (part.kind == Kind.L3_BUTTON) {
                     // Фиксация нажатия в текущем тике (buttonExpiries[i] установлен interactComponent).
                     boolean pressed = now < buttonExpiries[i];
@@ -871,7 +884,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                     if (!l3KeyboardPressedThisTick[part.moduleIndex]) {
                         l3KeyboardCode[part.moduleIndex] = 0;
                     }
-                    l3KeyboardPressedThisTick[part.moduleIndex] = false;
+                    // Флаг события нужен CPU в этом же тике; погасим его только после tickCpus.
                     deviceSD.setDirty();
                 }
                 if (part.kind == Kind.L3_STRIP) {
@@ -1020,8 +1033,16 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 default -> { }
             }
         }
+        // Память данных: питание и циклы записи продвигаются до исполнения CPU этого тика.
+        for (int i = 0; i < current.parts.size(); i++) {
+            if (memories[i] != null) memories[i].update(memories[i].supplied());
+        }
         // L3 CPU: исполнение с клоком/питанием, публикация выходов P0..P3 (задержка 1 тик).
         int cpuWatts = tickCpus(results, current);
+        // Все CPU связной платы прочитали одно и то же событие; в следующем тике старый код сбросится.
+        for (Part part : current.parts) {
+            if (part.kind == Kind.L3_KEYBOARD) l3KeyboardPressedThisTick[part.moduleIndex] = false;
+        }
         watts += cpuWatts;
         if (level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) {
             board.setVisualStates(litIndicators, controlStates, controlPositions);
@@ -1039,14 +1060,6 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         indicatorVoltage = maxIndicatorVoltage;
         BlockState updated = state.setValue(PcbCircuitBlock.LIT, lit).setValue(PcbCircuitBlock.OUTPUT, output);
         if (updated != state) level.setBlockAndUpdate(pos, updated);
-        // При потере питания платы сбрасываем программный вывод адаптеров Create (.value/.text).
-        if (!powered) {
-            for (int i = 0; i < current.parts.size(); i++) {
-                if (current.parts.get(i).kind == Kind.CREATE_INTERFACE && createInterfaces[i] != null) {
-                    createInterfaces[i].clearProgrammatic();
-                }
-            }
-        }
     }
 
     /** Исполнить тик всех процессоров L3 с бюджетом от активных клоков. Возвращает нагрузку процессоров (ватт). */
@@ -1068,20 +1081,145 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         }
         for (PcbCpuDevice cpu : cpus.values()) {
             cpu.setPowered(powered); // питание платы
-            int spent = cpu.tick(totalBudget);
-            cpuWatts += Math.max(1, spent); // минимум 1 Вт при исполнении
+            cpu.tick(totalBudget);
+            cpuWatts += cpu.watts();
         }
         return cpuWatts;
     }
 
+    // Новый CPU-путь: по реальной привязке данной сети и Kind. Прямые readBusReg/writeBusReg ниже
+    // сохраняют прежний внешний контракт и ранее принятые devtest; это отдельный адресный API VM.
+    private long ccCallTime;
+    private int ccCallCount;
+
+    public int ccRead(String module, String reg, int index) {
+        if (index == 0 && !"[]".equals(reg) && !"cursor".equals(reg)) index = -1;
+        PcbCpuBus.Entry entry = ccBus().resolve(module, reg, index, false);
+        return readResolved(entry, module, reg, index);
+    }
+
+    public void ccWrite(String module, String reg, int index, int value) {
+        if (index == 0 && !"[]".equals(reg) && !"cursor".equals(reg)) index = -1;
+        PcbCpuBus.Entry entry = ccBus().resolve(module, reg, index, true);
+        writeResolved(entry, module, reg, index, value);
+    }
+
+    private PcbCpuBus ccBus() {
+        if (!powered || burnt) throw new IllegalStateException("CC bus unavailable");
+        long time = level.getGameTime();
+        if (ccCallTime != time) {
+            ccCallTime = time;
+            ccCallCount = 0;
+        }
+        if (++ccCallCount > 64) throw new IllegalStateException("CC bus call limit exceeded");
+        int portCount = 0;
+        PcbCpuBus bus = null;
+        for (Part p : circuit.parts) {
+            if (p.kind() == Kind.L3_CC_PORT) {
+                portCount++;
+                bus = new PcbCpuBus(circuit.parts, busBindings, p.moduleIndex(), Kind.L3_CC_PORT);
+            }
+        }
+        if (portCount != 1) throw new IllegalStateException("Expected exactly one L3_CC_PORT");
+        return bus;
+    }
+
+    PcbCpuBus cpuBus(int cpuAnchor) { return new PcbCpuBus(circuit.parts, busBindings, cpuAnchor); }
+
+    int readCpuBusReg(int cpuAnchor, String module, String reg, int index) {
+        PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, reg, index, false);
+        return readResolved(entry, module, reg, index);
+    }
+
+    private int readResolved(PcbCpuBus.Entry entry, String module, String reg, int index) {
+        // Эти массивы заполняются по якорю топологии; позиции и полоса — по индексу части.
+        int anchor = entry.anchor(), part = entry.partIndex();
+        return switch (entry.kind()) {
+            case L3_KNOB -> positions[part] * 10; // физическое положение 0..100 -> контракт шины 0..1000
+            case L3_BUTTON -> l3ButtonPressed[anchor] ? 1000 : 0;
+            case L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR -> l3SensorValue[anchor];
+            case L3_KEYBOARD -> "code".equals(reg) ? l3KeyboardCode[anchor] : l3KeyboardPressedThisTick[anchor] ? 1 : 0;
+            case L3_TIMER -> switch (reg) {
+                case "period" -> l3TimerPeriod[anchor];
+                case "left" -> l3TimerLeft[anchor];
+                case "done" -> l3TimerDone[anchor];
+                default -> throw new IllegalArgumentException("Нет регистра таймера: " + reg);
+            };
+            case L3_STRIP -> l3Strip[part][index];
+            case L3_RAM, L3_NVRAM -> "busy".equals(reg) ? (memories[part].busy() ? 1 : 0) : memories[part].read(module, index);
+            case CREATE_INTERFACE -> createInterfaces[part].programmaticValue();
+            default -> throw new IllegalArgumentException("Модель модуля не поддерживается CPU: " + entry.kind());
+        };
+    }
+
+    /** Возвращает число тиков, которое шина держит процессор после записи (цикл записи NVRAM). */
+    int writeCpuBusReg(int cpuAnchor, String module, String reg, int index, int value) {
+        PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, reg, index, true);
+        return writeResolved(entry, module, reg, index, value);
+    }
+
+    private int writeResolved(PcbCpuBus.Entry entry, String module, String reg, int index, int value) {
+        int stall = 0;
+        switch (entry.kind()) {
+            case L3_TIMER -> {
+                if (value < 1 || value > L3_TIMER_MAX_PERIOD) throw new IllegalArgumentException("Период таймера: 1..12000");
+                int anchor = entry.anchor();
+                l3TimerPeriod[anchor] = value;
+                l3TimerLeft[anchor] = value;
+                l3TimerDone[anchor] = 0;
+            }
+            case L3_STRIP -> l3Strip[entry.partIndex()][index] = Math.clamp(value,0,1000);
+            case L3_RAM, L3_NVRAM -> {
+                int part = entry.partIndex();
+                stall = memories[part].write(module, index, value);
+                if (memories[part].nonvolatile() && stall > 0) deviceSD.setDirty();
+            }
+            case L3_DISPLAY -> {
+                int display = entry.anchor();
+                switch (reg) {
+                    case "print" -> setDisplayPrint(display, Integer.toString(value));
+                    case "clear" -> clearDisplay(display);
+                    case "cursor" -> setDisplayCursor(display, value, index);
+                    default -> throw new IllegalArgumentException("Нет метода дисплея: " + reg);
+                }
+            }
+            case CREATE_INTERFACE -> {
+                if (!"value".equals(reg)) throw new IllegalArgumentException("Create интерфейс поддерживает только регистр value: " + module);
+                var adapter = createInterfaces[entry.partIndex()];
+                if (!adapter.powered()) throw new IllegalStateException("Create интерфейс не питется: " + module);
+                adapter.setProgrammaticValue(value);
+            }
+            default -> throw new IllegalArgumentException("Модуль только для чтения: " + module);
+        }
+        deviceSD.setDirty();
+        return stall;
+    }
+
+    void writeCpuCreateText(int cpuAnchor, String module, String text) {
+        PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, "text", -1, true);
+        if (entry.kind() != Kind.CREATE_INTERFACE) throw new IllegalArgumentException("Не Create интерфейс: " + module);
+        var adapter = createInterfaces[entry.partIndex()];
+        if (!adapter.powered()) throw new IllegalStateException("Create интерфейс не питется: " + module);
+        adapter.setProgrammaticText(text);
+    }
+
+    /** Строковый литерал проходит тот же scoped binding и write-only контракт, что число. */
+    void printCpuDisplayText(int cpuAnchor, String module, String text) {
+        PcbCpuBus.Entry entry = cpuBus(cpuAnchor).resolve(module, "print", -1, true);
+        if (entry.kind() != Kind.L3_DISPLAY) throw new IllegalArgumentException("Не дисплей: " + module);
+        setDisplayPrint(entry.anchor(), text);
+    }
+
     /** Чтение шинного регистра модуля через busBindings (для HostApi CPU и периферии CC). */
     public int readBusReg(int moduleIndex, String module, String reg, int index) {
-        if ("ram".equals(module)) {
-            // Адрес модуля на шине — ищем привязку по индексу модуля.
-            for (PcbWiring.BusBinding b : busBindings) {
-                if (b.moduleIndex() == moduleIndex && b.name().equals("ram")) {
-                    return 0; // RAM читается через отдельное устройство ОЗУ (#575)
-                }
+        // Память данных — только именованный модуль под питанием; общего массива платы больше нет.
+        for (PcbWiring.BusBinding b : busBindings) {
+            if (!b.name().equals(module) || b.moduleIndex() != moduleIndex || b.moduleIndex() >= circuit.parts.size()) continue;
+            if (!circuit.parts.get(b.moduleIndex()).kind.memory()) break;
+            try {
+                return memories[moduleIndex].read(module, index);
+            } catch (IllegalArgumentException e) {
+                return -1;
             }
         }
         if ("btn".equals(module) && "value".equals(reg)) {
@@ -1187,23 +1325,29 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             }
             return 0;
         }
-        return 0;
+        // Неизвестный модуль — ошибка имени, а не корректное нулевое значение регистра.
+        for (PcbWiring.BusBinding binding : busBindings) {
+            if (binding.name().equals(module)) return 0;
+        }
+        stripError = 1;
+        return -1;
     }
 
     /** Чтение шинного регистра модуля по имени (без moduleIndex) — для периферии порта CC.
      * Порт — отдельный блок в мире, не часть circuit.parts платы, у него нет moduleIndex,
      * поэтому ищет первую привязку busBindings только по имени модуля. */
     public int readBusRegByName(String module, String reg, int index) {
-        if ("ram".equals(module)) {
-            // ОЗУ — прямой доступ к массиву платы (readBusReg возвращает 0 для ram, см. #575).
-            return ramReadDirect(index);
-        }
         // Найти привязку по имени модуля (без проверки moduleIndex).
         PcbWiring.BusBinding binding = null;
         for (PcbWiring.BusBinding b : busBindings) {
             if (b.name().equals(module)) { binding = b; break; }
         }
         if (binding == null) return 0;
+        // Память данных доступна только по имени привязанного модуля и только под питанием.
+        if (binding.moduleIndex() < circuit.parts.size() && circuit.parts.get(binding.moduleIndex()).kind.memory()) {
+            PcbMemory memory = memories[binding.moduleIndex()];
+            try { return memory.read(module, index); } catch (IllegalArgumentException e) { return -1; }
+        }
         int mi = binding.moduleIndex();
         if ("btn".equals(module) && "value".equals(reg)) {
             if (mi >= 0 && mi < l3ButtonPressed.length && mi < circuit.parts.size()
@@ -1288,8 +1432,12 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     @Override
     public void read(CompoundTag tag) {
         super.read(tag);
+        busBindings = List.of();
+        legacyBindingsMissing = !tag.contains(PcbBusBindingsNbt.KEY);
+        legacyBindingRecoveryTried = false;
         onboardPower.read(tag.getCompound("OnboardPower"));
         circuit = new Circuit(List.of(), LEGACY_TERMINALS);
+        memories = new PcbMemory[MAX_PARTS];
         timerDue = new long[MAX_PARTS];
         windingHigh = 0;
         logicHigh = logicPowered = 0;
@@ -1316,11 +1464,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         } catch (IllegalArgumentException ignored) {
             rating = Rating.L1;
         }
-        // L3 шиневая память и модули
-        int[] savedRam = tag.getIntArray("Ram");
-        for (int i = 0; i < Math.min(savedRam.length, ram.length); i++) ram[i] = savedRam[i];
-        ramPowered = tag.getBoolean("RamPowered");
-        ramError = tag.getInt("RamError");
+        // L3 модули; память данных читается после разбора Circuit (ниже)
         var savedStrip = tag.getIntArray("L3Strip");
         int stripLen = Math.min(savedStrip.length, MAX_PARTS * STRIP_SECTIONS);
         for (int i = 0; i < stripLen; i++) l3Strip[i / STRIP_SECTIONS][i % STRIP_SECTIONS] = toInt16(savedStrip[i]);
@@ -1372,6 +1516,20 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         int terminals = tag.contains("Terminals") ? Math.clamp(tag.getInt("Terminals"), 0, MAX_TERMINALS) : LEGACY_TERMINALS;
         circuit = new Circuit(parts, terminals);
         resetStepUps(parts);
+        // Память данных — по индексу детали. Старое сохранение хранило один общий массив Ram
+        // на плату: он переходит в первый модуль ОЗУ, остальных модулей памяти не существовало.
+        CompoundTag savedMemories = tag.getCompound("Memories");
+        int[] legacyRam = tag.getIntArray("Ram");
+        boolean adopted = false;
+        for (int i = 0; i < parts.size(); i++) {
+            PcbMemory memory = memories[i];
+            if (memory == null) continue;
+            if (savedMemories.contains(Integer.toString(i))) memory.read(savedMemories.getCompound(Integer.toString(i)));
+            else if (!adopted && legacyRam.length > 0) {
+                memory.adopt(legacyRam);
+                adopted = true;
+            }
+        }
         for (int i = 0; i < parts.size(); i++) {
             if (createInterfaces[i] != null) createInterfaces[i].read(tag.getCompound("CreateInterfaces").getCompound(Integer.toString(i)));
         }
@@ -1384,6 +1542,8 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             if (circuit.reactive[i] instanceof CapacitorProperties capacitor && charges.get(i) instanceof net.minecraft.nbt.DoubleTag charge)
                 capacitor.lastVoltage = Math.clamp(charge.getAsDouble(), -rating.volts, rating.volts);
         }
+        // Restore names before creating/re-registering CPU modules.
+        busBindings = PcbBusBindingsNbt.read(tag, parts);
         // Восстановить устройства процессора L3 после загрузки мира (иначе карта cpus пуста).
         rebuildCpus(parts);
     }
@@ -1429,9 +1589,14 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         tag.putInt("CircuitVersion", PcbTopology.VERSION);
         tag.putInt("Terminals", circuit.terminals);
         tag.putLongArray("TimerDue", timerDue);
-        tag.putIntArray("Ram", ram);
-        tag.putBoolean("RamPowered", ramPowered);
-        tag.putInt("RamError", ramError);
+        CompoundTag savedMemories = new CompoundTag();
+        for (int i = 0; i < circuit.parts.size(); i++) {
+            if (memories[i] == null) continue;
+            CompoundTag memory = new CompoundTag();
+            memories[i].write(memory);
+            savedMemories.put(Integer.toString(i), memory);
+        }
+        tag.put("Memories", savedMemories);
         var stripTag = new int[MAX_PARTS * STRIP_SECTIONS];
         for (int i = 0; i < MAX_PARTS; i++)
             for (int s = 0; s < STRIP_SECTIONS; s++)
@@ -1497,6 +1662,13 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             partsSerialized.add(item);
         }
         tag.put("Circuit", partsSerialized);
+        // Preserve the absence marker until old topology has been authoritatively recovered.
+        if (!legacyBindingsMissing) PcbBusBindingsNbt.write(tag,busBindings);
+        else tag.remove(PcbBusBindingsNbt.KEY);
+    }
+
+    private static int toInt16(int value) {
+        return value << 16 >> 16;
     }
 
     private double signedVoltage(SimulationResults results, int a, int b) {
@@ -1595,6 +1767,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     /** Печать в текущей позиции с переносом строк и прокруткой; допустимые символы BMP, включая кириллицу. */
     void setDisplayPrint(int moduleIndex, String text) {
         if (!displayWritable(moduleIndex) || text == null || text.isEmpty()) return;
+        String[] lines = l3DisplayText[moduleIndex];
         int row = Math.clamp(l3DisplayCursorRow[moduleIndex], 0, DISPLAY_ROWS - 1);
         int col = Math.clamp(l3DisplayCursorCol[moduleIndex], 0, DISPLAY_MAX_COLS);
         for (int offset = 0; offset < text.length();) {
@@ -1606,14 +1779,20 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
                 col = 0;
             }
             if (row >= DISPLAY_ROWS) {
-                row = 0;
+                // Прокрутка: строки уходят вверх, нижняя начинается заново.
+                System.arraycopy(lines, 1, lines, 0, DISPLAY_ROWS - 1);
+                lines[DISPLAY_ROWS - 1] = "";
+                row = DISPLAY_ROWS - 1;
             }
-            l3DisplayText[moduleIndex][row] =
-                    l3DisplayText[moduleIndex][row].substring(0, col)
-                            + new String(Character.toChars(codePoint))
-                            + l3DisplayText[moduleIndex][row].substring(Math.min(col + 1, DISPLAY_MAX_COLS));
+            // Короткая строка дополняется пробелами до курсора: печать в пустую строку допустима.
+            String line = lines[row];
+            if (line.length() < col) line += " ".repeat(col - line.length());
+            lines[row] = line.substring(0, col) + new String(Character.toChars(codePoint))
+                    + (line.length() > col + 1 ? line.substring(col + 1) : "");
             col++;
         }
+        l3DisplayCursorRow[moduleIndex] = row;
+        l3DisplayCursorCol[moduleIndex] = col;
         deviceSD.setDirty();
     }
 
@@ -1668,16 +1847,21 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
      * Порт — отдельный блок в мире, не часть circuit.parts платы, у него нет moduleIndex,
      * поэтому ищет первую привязку busBindings только по имени модуля. */
     public void writeBusRegByName(String module, String reg, int index, int value) {
-        if ("ram".equals(module) && "[]".equals(reg)) {
-            ramWriteDirect(index, value);
-            return;
-        }
         // Найти привязку по имени модуля (без проверки moduleIndex).
         PcbWiring.BusBinding binding = null;
         for (PcbWiring.BusBinding b : busBindings) {
             if (b.name().equals(module)) { binding = b; break; }
         }
         if (binding == null) return;
+        if (binding.moduleIndex() < circuit.parts.size() && circuit.parts.get(binding.moduleIndex()).kind.memory()) {
+            // Внешняя запись в память данных: только под питанием и вне цикла записи NVRAM.
+            // Цикл записи NVRAM идёт своими тиками вместе с нагрузкой модуля.
+            try {
+                memories[binding.moduleIndex()].write(module, index, value);
+            } catch (IllegalArgumentException ignored) {
+            }
+            return;
+        }
         int mi = binding.moduleIndex();
         if ("create".equals(module) && "value".equals(reg)) {
             if (mi < 0 || mi >= circuit.parts.size()) return;
@@ -1726,9 +1910,22 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         }
     }
 
-    /** Загрузить состояние всех процессоров L3 из NBT платы. */
-    void loadAllCpuNbt(CompoundTag tag) {
-        var board = level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
+    /** Восстановить имена шины старого сохранения из точной топологии платы; true — таблица восстановлена. */
+    boolean restoreLegacyBusBindings(CompoundTag topology) {
+        if (!legacyBindingsMissing) return false;
+        var recovered = PcbBusBindingsNbt.fromTopology(topology, circuit.parts);
+        if (recovered.isEmpty()) return false;
+        busBindings = recovered;
+        legacyBindingsMissing = false;
+        for (PcbCpuDevice cpu : cpus.values()) cpu.refreshModules();
+        deviceSD.setDirty();
+        return true;
+    }
+
+    /** Загрузить состояние всех процессоров L3 из NBT платы; блок платы передаётся явно — при загрузке чанка он ещё не зарегистрирован в уровне. */
+    void loadAllCpuNbt(CompoundTag tag, PcbCircuitBlockEntity board) {
+        if (board != null && legacyBindingsMissing)
+            restoreLegacyBusBindings(board.board().get(PcbItems.PCB_TOPOLOGY.get()));
         ItemStack eeprom = board != null ? board.eeprom() : ItemStack.EMPTY;
         for (PcbCpuDevice cpu : cpus.values()) {
             if (cpu.program() == null) {
@@ -1738,9 +1935,10 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
         }
     }
 
-    private int findCpuModuleIndex() {
-        for (int i = 0; i < circuit.parts.size(); i++) {
-            if (circuit.parts.get(i).kind == Kind.L3_CPU) return i;
+    /** Якорь (индекс модуля топологии) первого процессора платы; -1, если процессора нет. */
+    private int cpuModuleAnchor() {
+        for (Part part : circuit.parts) {
+            if (part.kind == Kind.L3_CPU) return part.moduleIndex;
         }
         return -1;
     }
@@ -1767,86 +1965,111 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             List<Token> tokens = lexer.tokenize();
             Parser parser = new Parser(tokens);
             Program program = parser.parse();
-            return Compiler.compile(program, PcbCpuDevice.RAM_CONTRACT);
+            // Одно ПЗУ устанавливается всем CPU платы. Проверяем контракт каждого,
+            // чтобы общий исходник не был принят только по первой доступной сети.
+            Bytecode result = null;
+            for (PcbCpuDevice cpu : cpus.values()) {
+                Bytecode compiled = Compiler.compile(program, cpuBus(cpu.moduleIndex()).contract());
+                if (result == null) result = compiled;
+            }
+            // Без процессора на плате программа не имеет ни одной шины: любое обращение к модулю — ошибка.
+            return result == null ? Compiler.compile(program, new ModuleContract()) : result;
         } catch (LangError e) {
             throw new CompilerError(e.getMessage(), e.line);
         }
     }
 
-    /** Записать исходный код в предмет ПЗУ на плате и загрузить в CPU. */
+    /** Записать уже скомпилированную программу в чип ПЗУ на плате и загрузить в CPU (новая программа начинается с начала). */
+    private boolean writeEepromProgram(Bytecode compiled, String source) {
+        var board = level != null && level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
+        if (board == null) return false;
+        ItemStack eeprom = board.eeprom();
+        if (eeprom.isEmpty() || eeprom.getItem() != PcbItems.L3_EEPROM_ITEM.get()) return false;
+        ItemStack updatedEeprom = eeprom.copy();
+        updatedEeprom.set(PcbItems.EEPROM_SOURCE.get(), source);
+        board.setEeprom(updatedEeprom);
+        for (PcbCpuDevice cpu : cpus.values()) {
+            cpu.setProgram(compiled);
+            cpu.start();
+        }
+        board.setProgramSource(source);
+        return true;
+    }
+
+    /** То же для проверки без пакета: ошибка компиляции или отсутствие ПЗУ даёт false. */
     boolean writeEepromProgram(String source) {
         try {
-            Bytecode compiled = compileSource(source);
-            var board = level.getBlockEntity(pos) instanceof PcbCircuitBlockEntity be ? be : null;
-            if (board == null) return false;
-            ItemStack eeprom = board.eeprom();
-            if (eeprom.isEmpty() || eeprom.getItem() != PcbItems.L3_EEPROM_ITEM.get()) return false;
-            ItemStack updatedEeprom = eeprom.copy();
-            updatedEeprom.set(PcbItems.EEPROM_SOURCE.get(), source);
-            eeprom = updatedEeprom;
-            board.setEeprom(eeprom);
-            for (PcbCpuDevice cpu : cpus.values()) {
-                cpu.setProgram(compiled);
-                cpu.start();
-            }
-            board.setProgramSource(source);
-            return true;
+            return writeEepromProgram(compileSource(source), source);
         } catch (CompilerError e) {
             return false;
         }
     }
 
-    /** Прямое чтение слова из ОЗУ по индексу 0..255 (для HostApi CPU и периферии CC). */
-    public int ramReadDirect(int wordAddress) {
-        if (wordAddress < 0 || wordAddress > 255) return 0;
-        return ram[wordAddress];
+    /** Результат запроса к программе платы: успех либо русское сообщение со строкой. */
+    record ProgramResult(boolean ok, String error, int line) {
+        static final ProgramResult OK = new ProgramResult(true, null, -1);
     }
 
-    /** Прямая запись слова в ОЗУ по индексу 0..255 (для HostApi CPU и периферии CC). */
-    public void ramWriteDirect(int wordAddress, int value) {
-        if (wordAddress < 0 || wordAddress > 255) return;
-        ram[wordAddress] = toInt16(value);
-        deviceSD.setDirty();
-    }
-
-    /** Включить/выключить питание адресуемого ОЗУ. При выключении содержимое стирается. */
-    public void setRamPowered(boolean powered) {
-        ramPowered = powered;
-        if (!powered) {
-            java.util.Arrays.fill(ram, 0);
-            deviceSD.setDirty();
-        }
-    }
-
-    private int toInt16(int value) {
-        return value << 16 >> 16;
-    }
-
-    void handleProgramCode(Player player, BlockPos pos, String source) {
+    /** Скомпилировать и записать программу; ошибка компиляции видна отправителю с номером строки. */
+    ProgramResult installProgram(String source) {
+        Bytecode compiled;
         try {
-            Bytecode compiled = compileSource(source);
-            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, true, null, -1);
+            compiled = compileSource(source);
         } catch (CompilerError e) {
-            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, false, e.getMessage(), e.line);
+            return new ProgramResult(false, e.getMessage(), e.line);
+        }
+        return writeEepromProgram(compiled, source) ? ProgramResult.OK
+                : new ProgramResult(false, "В слоте процессора нет чипа ПЗУ или на плате нет процессора", -1);
+    }
+
+    /** Модуль памяти по индексу детали; null, если деталь не память (проверкам без игрового мира). */
+    PcbMemory memory(int partIndex) {
+        return partIndex >= 0 && partIndex < memories.length ? memories[partIndex] : null;
+    }
+
+    /** Состояние модуля памяти по индексу детали (для журнала стенда); null, если это не память. */
+    public String memoryStatus(int partIndex) {
+        PcbMemory memory = memory(partIndex);
+        return memory == null ? null : memory.status();
+    }
+
+    /** Слова модуля памяти по индексу детали (только чтение, для журнала/проверок); null, если это не память. */
+    public int[] memoryWords(int partIndex) {
+        PcbMemory memory = memory(partIndex);
+        return memory == null ? null : memory.snapshot();
+    }
+
+    /** Только компилировать: ПЗУ и состояние процессора не меняются. */
+    ProgramResult checkProgram(String source) {
+        try {
+            compileSource(source);
+            return ProgramResult.OK;
+        } catch (CompilerError e) {
+            return new ProgramResult(false, e.getMessage(), e.line);
         }
     }
 
-    void handleWriteEeprom(Player player, BlockPos pos, String source) {
-        boolean ok = writeEepromProgram(source);
-        if (!ok) {
-            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, false, "ПЗУ не найдено или процессор отсутствует на плате", -1);
-        } else {
-            PcbProgramPackets.sendCompileResult((ServerPlayer) player, -1, true, null, -1);
-        }
-    }
-
-    void handleCpuControl(Player player, BlockPos pos, int action) {
-        int cpuIndex = findCpuModuleIndex();
-        if (cpuIndex < 0) return;
+    /** Команда процессору первого CPU платы (пуск/стоп/сброс). */
+    ProgramResult cpuControl(int action) {
+        int anchor = cpuModuleAnchor();
+        if (anchor < 0) return new ProgramResult(false, "На плате нет процессора", -1);
         switch (action) {
-            case PcbProgramPackets.CPU_START -> startCpu(cpuIndex);
-            case PcbProgramPackets.CPU_STOP -> stopCpu(cpuIndex);
-            case PcbProgramPackets.CPU_RESET -> resetCpu(cpuIndex);
+            case PcbProgramPackets.CPU_START -> startCpu(anchor);
+            case PcbProgramPackets.CPU_STOP -> stopCpu(anchor);
+            case PcbProgramPackets.CPU_RESET -> resetCpu(anchor);
+            default -> {
+                return new ProgramResult(false, "Неизвестная команда процессора: " + action, -1);
+            }
         }
+        return ProgramResult.OK;
+    }
+
+    /** Состояние первого CPU платы для экрана программы; ошибка исполнения видна со строкой. */
+    PcbProgramPackets.CpuStatus cpuStatus(int container) {
+        int anchor = cpuModuleAnchor();
+        PcbCpuDevice cpu = cpus.get(anchor);
+        if (cpu == null) return new PcbProgramPackets.CpuStatus(container, false, false, false, 0, 0, 0, "На плате нет процессора", -1, null, -1);
+        return new PcbProgramPackets.CpuStatus(container, cpu.running(), cpu.halted(), cpu.errored(), cpu.pc(), cpu.lastBudget(),
+                cpu.waitTicks(), cpu.errorMessage(), cpu.errorLine(), cpu.loadError(), cpu.loadErrorLine());
     }
 }

@@ -7,17 +7,21 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Клиентский экран «Программа L3»: редактор кода, компиляция, запись ПЗУ,
- * управление CPU, просмотр памяти и пинов. Открывается от блока схемной платы.
- * Не использует AbstractContainerMenu с инвентарём — только Screen.
+ * управление CPU и показ ошибок. Открывается от блока схемной платы как экран
+ * серверного меню {@link PcbProgramMenu}: каждый запрос несёт идентификатор
+ * контейнера, ответы сервера применяются только к экрану того же контейнера.
  */
-public final class PcbProgramScreen extends Screen {
+public final class PcbProgramScreen extends Screen implements net.minecraft.client.gui.screens.inventory.MenuAccess<PcbProgramMenu> {
     private static final int WIDTH = 520;
     private static final int HEIGHT = 340;
 
+    private final PcbProgramMenu menu;
+    private final int containerId;
     private final net.minecraft.core.BlockPos boardPos;
 
     private EditBox codeInput;
@@ -37,10 +41,23 @@ public final class PcbProgramScreen extends Screen {
     private boolean cpuErrored = false;
     private int cpuPc = 0;
     private int cpuBudget = 0;
+    private String runtimeError = null;
 
-    public PcbProgramScreen(net.minecraft.core.BlockPos boardPos) {
+    public PcbProgramScreen(PcbProgramMenu menu, Inventory inventory, Component title) {
         super(Component.literal("Программа L3"));
-        this.boardPos = boardPos;
+        this.menu = menu;
+        this.containerId = menu.containerId;
+        this.boardPos = menu.pos();
+    }
+
+    /** Идентификатор открытого меню программы: ответы с другим значением игнорируются. */
+    int containerId() {
+        return containerId;
+    }
+
+    @Override
+    public PcbProgramMenu getMenu() {
+        return menu;
     }
 
     @Override
@@ -97,6 +114,11 @@ public final class PcbProgramScreen extends Screen {
         stopButton.render(graphics, mouseX, mouseY, partialTick);
         resetButton.render(graphics, mouseX, mouseY, partialTick);
 
+        // Ошибка исполнения, полученная от сервера.
+        if (runtimeError != null) {
+            graphics.drawString(font, Component.literal("Ошибка процессора: " + runtimeError), width / 2 - 240, height / 2 + 74, 0xFFE57C72, false);
+        }
+
         // Сообщение об ошибке компиляции.
         if (errorMessage != null) {
             int errX = width / 2 - 240;
@@ -121,7 +143,7 @@ public final class PcbProgramScreen extends Screen {
                 width / 2 - 240, stateY, 0xFFE3E9DE, false);
 
         // Подсказка памяти.
-        graphics.drawString(font, Component.literal("ОЗУ: 256 слов · P0..P3 — выводы процессора"),
+        graphics.drawString(font, Component.literal("Память данных — именованные модули ОЗУ/NVRAM на шине · P0..P3 — выводы процессора"),
                 width / 2 - 240, stateY + 14, 0xFF8A959E, false);
     }
 
@@ -143,6 +165,13 @@ public final class PcbProgramScreen extends Screen {
         return false;
     }
 
+    @Override
+    public void removed() {
+        super.removed();
+        // Меню закрывается вместе с экраном: дальнейшие запросы с этим контейнером сервер отвергнет.
+        if (this.minecraft != null && this.minecraft.player != null) this.minecraft.player.closeContainer();
+    }
+
     /* ---------- Обработчики действий ---------- */
 
     private void onCompile() {
@@ -153,8 +182,8 @@ public final class PcbProgramScreen extends Screen {
         }
         errorMessage = null;
         errorLine = -1;
-        // Отправляем исходный код на сервер для компиляции.
-        PacketDistributor.sendToServer(new PcbProgramPackets.ProgramCode(-1, boardPos.getX(), boardPos.getY(), boardPos.getZ(), source));
+        // Отправляем исходный код на сервер для компиляции от имени открытого меню.
+        PacketDistributor.sendToServer(new PcbProgramPackets.ProgramCode(containerId, boardPos.getX(), boardPos.getY(), boardPos.getZ(), source));
         setStatus("Код отправлен на компиляцию…", 0xFF8A959E);
     }
 
@@ -166,28 +195,38 @@ public final class PcbProgramScreen extends Screen {
         }
         errorMessage = null;
         errorLine = -1;
-        PacketDistributor.sendToServer(new PcbProgramPackets.WriteEeprom(-1, boardPos.getX(), boardPos.getY(), boardPos.getZ(), source));
+        PacketDistributor.sendToServer(new PcbProgramPackets.WriteEeprom(containerId, boardPos.getX(), boardPos.getY(), boardPos.getZ(), source));
         setStatus("Код отправлен на запись в ПЗУ…", 0xFF8A959E);
     }
 
     private void onCpuControl(int action) {
-        PacketDistributor.sendToServer(new PcbProgramPackets.CpuControl(-1, boardPos.getX(), boardPos.getY(), boardPos.getZ(), action));
-        switch (action) {
-            case PcbProgramPackets.CPU_START -> { cpuRunning = true; cpuErrored = false; setStatus("CPU запущен", 0xFF7FD97F); }
-            case PcbProgramPackets.CPU_STOP -> { cpuRunning = false; setStatus("CPU остановлен", 0xFFFFD56A); }
-            case PcbProgramPackets.CPU_RESET -> { cpuPc = 0; cpuBudget = 0; setStatus("CPU сброшен", 0xFF8A959E); }
-        }
+        // Состояние CPU показывает сервер в ответе; клиент ничего не предполагает.
+        PacketDistributor.sendToServer(new PcbProgramPackets.CpuControl(containerId, boardPos.getX(), boardPos.getY(), boardPos.getZ(), action));
+        setStatus("Команда отправлена…", 0xFF8A959E);
     }
 
-    /** Вызывается клиентским пакетом CompileResult (регистрируется в PcbClient). */
+    /** Результат компиляции или записи от сервера этого меню. */
     void onCompileResult(boolean ok, String error, int errorLine) {
-        this.errorMessage = error;
+        this.errorMessage = error == null || error.isEmpty() ? null : error;
         this.errorLine = errorLine;
         if (ok) {
             setStatus("Код скомпилирован без ошибок", 0xFF7FD97F);
         } else {
             setStatus("Ошибка компиляции", 0xFFE57C72);
         }
+    }
+
+    /** Фактическое состояние CPU от сервера: исполнение, остановка и ошибка исполнения со строкой. */
+    void onCpuStatus(PcbProgramPackets.CpuStatus status) {
+        cpuRunning = status.running() && !status.halted() && !status.errored();
+        cpuErrored = status.errored();
+        cpuPc = status.pc();
+        cpuBudget = status.budget();
+        runtimeError = status.errored()
+                ? (status.errorLine() >= 0 ? "строка " + status.errorLine() + ": " : "") + status.error()
+                : status.loadError() != null && !status.loadError().isEmpty()
+                ? "программа из ПЗУ не загружена: " + (status.loadErrorLine() >= 0 ? "строка " + status.loadErrorLine() + ": " : "") + status.loadError()
+                : null;
     }
 
     private void setStatus(String text, int color) {
