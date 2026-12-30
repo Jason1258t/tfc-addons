@@ -96,7 +96,7 @@ public final class GrowthD4 {
         return review.getUUID("GalleryToken");
     }
 
-    private static void confirm() throws ReflectiveOperationException {
+    static void confirm() throws ReflectiveOperationException {
         reject(LandBook.NONE);
         var first=review();
         require(!first.equals(review()),"duplicate gallery token");
@@ -116,7 +116,7 @@ public final class GrowthD4 {
                 && id.equals(YardLand.registered(level,CORE)),"replay");
     }
 
-    private static void trade() throws Exception {
+    static void trade(net.minecraft.server.level.ServerPlayer secondSeller) throws Exception {
         var core=context().core();
         long seed=CORE.asLong()^OWNER.getMostSignificantBits()^OWNER.getLeastSignificantBits();
         long time=level.getGameTime();
@@ -142,7 +142,13 @@ public final class GrowthD4 {
                             .getBaseCostA().getComponentsPatch().split().added());
             denied();
             near(npc.stallPos());
-            SalesD3.take(menu,merchant,owner,1);
+            if (secondSeller == owner) {
+                SalesD3.take(menu,merchant,owner,1);
+            } else {
+                secondSeller.setPos(owner.position());
+                merchant.setTradingPlayer(secondSeller);
+                SalesD3.take(new MerchantMenu(18,secondSeller.getInventory(),merchant),merchant,secondSeller,1);
+            }
         } finally { merchant.setTradingPlayer(null); }
         near(CORE);
         require(core.turnover()==2 && core.soldCategories().equals(Set.of("metal","wood")),"proof");
@@ -175,7 +181,7 @@ public final class GrowthD4 {
             require(SettlementService.balance(context())==64,"payroll reserve");
             var kitchen=KitchenReadiness.orders(owner,CORE);
             require(kitchen.ready() && kitchen.sold()==2,"kitchen "+kitchen);
-            trade();
+            trade(owner);
             confirm();
         }
         var id=YardLand.registered(level,CORE);

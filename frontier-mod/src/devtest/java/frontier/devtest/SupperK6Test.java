@@ -77,7 +77,7 @@ public final class SupperK6Test {
         return a;
     }
 
-    private static void fill(boolean again) throws Exception {
+    static void fill(boolean again) throws Exception {
         var pot=level.getBlockEntity(POT);
         if (again) pot.getClass().getMethod("extinguish",BlockState.class).invoke(pot,pot.getBlockState());
         var tank=(IFluidHandler)pot.getClass().getMethod("getInventory").invoke(pot);

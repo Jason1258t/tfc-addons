@@ -66,9 +66,12 @@ public final class FirstStepsTest {
             craft(level, "mailbox", 3, 3, plank, plank, plank, copper, "", copper, "", frame, "");
             for (String id : List.of("tfc:rope", "tfc:ceramic/bowl", "tfc:food/carrot", "tfc:food/cabbage"))
                 check(BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(id)), "missing item " + id);
-            src.sendSuccess(() -> Component.literal("FRONTIER GUIDE01 recipes=frame,core,planner,mailbox oak=planks registry=rope,bowl,carrot,cabbage"), false);
+            String marker = "FRONTIER GUIDE01 recipes=frame,core,planner,mailbox oak=planks registry=rope,bowl,carrot,cabbage";
+            System.out.println(marker);
+            src.sendSuccess(() -> Component.literal(marker), false);
             return 1;
         } catch (RuntimeException | AssertionError error) {
+            System.out.println("ASSERTFAIL FRONTIER GUIDE01 " + error);
             src.sendFailure(Component.literal("ASSERTFAIL FRONTIER GUIDE01 " + error.getMessage()));
             return 0;
         }

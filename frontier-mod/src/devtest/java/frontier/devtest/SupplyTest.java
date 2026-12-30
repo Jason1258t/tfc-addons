@@ -51,10 +51,13 @@ public final class SupplyTest {
         return new ItemStack(BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(name)).orElseThrow());
     }
     static void near(BlockPos pos) { owner.setPos(Vec3.atBottomCenterOf(pos.south(2))); }
-    static void bed(BlockPos pos) {
+    static void placeBed(ServerLevel level,BlockPos pos) {
         var b=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
         level.setBlock(pos,b.setValue(BedBlock.PART,BedPart.FOOT),2);
         level.setBlock(pos.east(),b.setValue(BedBlock.PART,BedPart.HEAD),2);
+    }
+    static void bed(BlockPos pos) {
+        placeBed(level,pos);
         SettlementService.registerHome(context(),pos);
     }
     static void plot(BlockPos soilPos) throws Exception {
