@@ -15,6 +15,11 @@ import net.minecraft.world.phys.Vec3;
 final class CourierWalk {
     private WeakReference<Mob> actor = new WeakReference<>(null);
     private PostRoute route;
+    private int mailSkill=-1;
+    void mailSkill(int value) {
+        mailSkill=value;
+        if (route!=null) route.mailPace(value);
+    }
     private VisitorIdentity identity;
     private BlockPos stand;
     private int attempts;
@@ -100,6 +105,7 @@ final class CourierWalk {
         if (route == null) {
             route = new PostRoute(level, mob, center, access.binding());
             route.guard(guard);
+            if (mailSkill>=0) route.mailPace(mailSkill);
             mob.goalSelector.addGoal(0, route);
         }
         route.request(stand, 60);

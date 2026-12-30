@@ -9,6 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.Mob;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -98,6 +99,35 @@ public final class MailMenu {
         actor.displayClientMessage(text,false);
     }
 
+    private static Mob nearby(ServerPlayer actor,SettlementRoster.Town town,UUID id) {
+        var l=actor.serverLevel();
+        if (!(l.getEntity(id) instanceof Mob mob) || !mob.isAlive() || mob.isRemoved() || mob.isPassenger()
+                || mob.distanceToSqr(actor)>36 || !actor.hasLineOfSight(mob)
+                || !CourierAccess.permitted(l,actor,new BlockPos[]{mob.blockPosition()})) return null;
+        var found=EasyNpcBridge.find(id,l);
+        return found.ok() && found.handle()!=null && EasyNpcBridge.entity(found.handle())==mob
+                && EasyNpcBridge.owned(SettlementService.identity(l,town,id),l,found.handle())?mob:null;
+    }
+
+    private static void equip(ServerPlayer actor,SettlementRoster.Town town,Offer o) {
+        var l=actor.serverLevel();
+        var p=town.residence(o.target);
+        require(MailStaff.eligible(p,town.owner()) && p.equals(o.employee),OLD);
+        MailStaff.requireIdle(CourierJob.pending(l,o.target),WarehouseVisit.pending(l,o.target) || LandDevelopment.pending(l,o.target),
+                KeeperLunch.pending(l,o.target) || MunicipalLunch.pending(l,o.target));
+        var mob=nearby(actor,town,o.target);
+        require(mob!=null,"Подойдите к работнику и своему ящику");
+        var inv=MailKit.inventory(mob);
+        require(inv!=null,OLD);
+        boolean give=o.action.equals("equip");
+        var held=actor.getMainHandItem();
+        var item=give?held:inv.getItem(26);
+        require(!item.isEmpty() && o.item.equals(item.save(l.registryAccess())),OLD);
+        var result=MailKit.exchange(inv,mob.getPersistentData(),actor.getUUID(),held,give);
+        actor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,result);
+        actor.containerMenu.broadcastChanges();
+    }
+
     private static void staff(ServerPlayer actor,MailboxBlock.Box box,MailRoutes book,Address own,Offer o) {
         var l=actor.serverLevel();
         var roster=SettlementRoster.get(l);
@@ -109,6 +139,7 @@ public final class MailMenu {
                 MailStaff.transfer(actor,town,o.employee,o.action.equals("courier")?PrivatePayroll.COURIER:PrivatePayroll.ROLE);
                 if (staff.posted.remove(o.target)) book.changed();
             }
+            case "equip","unequip" -> equip(actor,town,o);
             case "unpost" -> {
                 require(!MailRoutes.pending(l,o.target) && staff.posted.remove(o.target),OLD);
                 book.changed();
@@ -138,6 +169,17 @@ public final class MailMenu {
                         .append(MailStaff.name(p.profession())).append(" · "+BlockPos.of(p.work()).toShortString())
                         .append(button(actor,box,courier?Component.translatable("frontier.mail.to_keeper")
                                 :Component.translatable("frontier.mail.to_courier"),courier?"keeper":"courier",id,null,start/PAGE,p));
+                var mob=nearby(actor,town,id);
+                var inv=mob==null?null:MailKit.inventory(mob);
+                if (inv!=null) {
+                    var held=actor.getMainHandItem();
+                    var gear=inv.getItem(26);
+                    text.append(" · опыт "+MailKit.skill(mob.getPersistentData())+"/20");
+                    if (gear.isEmpty() && MailKit.wearable(held)!=MailKit.Kind.HANDS)
+                        text.append(button(actor,box,Component.literal("Выдать снаряжение"),"equip",id,held,start/PAGE,p));
+                    if (!gear.isEmpty() && MailKit.issued(mob.getPersistentData(),actor.getUUID()))
+                        text.append(button(actor,box,Component.literal("Забрать снаряжение"),"unequip",id,gear,start/PAGE,p));
+                }
             }
             if (staff.posted.contains(id))
                 text.append(button(actor,box,"Снять старое назначение","unpost",id,null,start/PAGE));
@@ -296,7 +338,7 @@ public final class MailMenu {
         } else {
             require(own!=null && own.owner.equals(actor.getUUID()) && o.pos.equals(own.pos),OLD);
             switch (o.action) {
-                case "staff","courier","keeper","unpost","relief_on","relief_off" -> {
+                case "staff","courier","keeper","equip","unequip","unpost","relief_on","relief_off" -> {
                     staff(actor,box,mail,own,o);
                     return;
                 }

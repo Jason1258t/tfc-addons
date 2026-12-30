@@ -162,6 +162,7 @@ final class MailCourier {
             if (t.beforePickup() && t.worker!=null) book.defer(t,l.getGameTime(),t.status);
             return;
         }
+        t.walk.mailSkill(MailKit.skill(a.mob().getPersistentData()));
         if (t.seal!=null) MailRescue.guard(l,book,t,a.mob());
         if (t.phase==Phase.RESCUE) {
             MailRescue.recover(l,book,t,a);
@@ -260,7 +261,7 @@ final class MailCourier {
             if (t.ticket==null) MailBag.tryLoad(l,book,t,a);
             if (!t.walk.arrived(l,a,dest.pos,t.stand)) { waiting(book,t,l.getGameTime()); return; }
         }
-        deliver(l,book,t,dest,direct,recipient,a.binding().form(),town);
+        deliver(l,book,t,dest,direct,recipient,a,town);
     }
 
     static void waiting(MailRoutes book,Trip t,long now) {
@@ -281,7 +282,8 @@ final class MailCourier {
     }
 
     private static void deliver(ServerLevel l,MailRoutes book,Trip t,Address dest,MailFunds.Change hand,ServerPlayer actor,
-                                SettlementResidency.Form payer,SettlementRoster.Town town) {
+                                CourierAccess access,SettlementRoster.Town town) {
+        var payer=access.binding().form();
         require(book.allowed(t) && dest.free(t.slot()) && dest.intact(l) && !t.cargo.isEmpty() && t.phase==Phase.OUT,"Сверьте адрес и груз");
         String note;
         if (t.ticket!=null) {
@@ -314,6 +316,7 @@ final class MailCourier {
         t.phase=Phase.HELD;
         book.changed();
         handover(book,t,dest,hand);
+        MailKit.delivered(access.mob().getPersistentData());
         if (hand!=null) actor.containerMenu.broadcastChanges();
         dest.note=(hand==null?"В ящике · ":"Вручено · ")+note;
         if (t.from!=null) book.boxes.get(t.from).note="Доставлено · "+t.id;

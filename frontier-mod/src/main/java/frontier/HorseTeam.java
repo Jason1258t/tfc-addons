@@ -46,13 +46,13 @@ public final class HorseTeam {
         return a.equals(marker(order,owner,c.getUUID(),hitch)) && b.equals(marker(order,owner,h.getUUID(),hitch));
     }
 
-    private static Object drawn(AbstractHorse h) throws ReflectiveOperationException {
+    static Entity drawn(Entity h) throws ReflectiveOperationException {
         var type = Class.forName("com.jusipat.astikorcartsredux.util.NiftyWorld");
         var instance = type.getMethod("get", Level.class).invoke(null,h.level());
-        return ((Optional<?>)type.getMethod("getDrawn",Entity.class).invoke(instance,h)).orElse(null);
+        return (Entity)((Optional<?>)type.getMethod("getDrawn",Entity.class).invoke(instance,h)).orElse(null);
     }
 
-    private static Entity pulling(Entity c) throws ReflectiveOperationException {
+    static Entity pulling(Entity c) throws ReflectiveOperationException {
         return (Entity)c.getClass().getMethod("getPulling").invoke(c);
     }
 

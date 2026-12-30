@@ -17,8 +17,11 @@ final class MailBag {
 
     record Load(int weight,long lifetime) {}
     static boolean fits(Load first,Load next,int steps) {
-        long margin=1200L+20L*steps;
-        return steps>0 && first.weight>0 && next.weight>0 && (long)first.weight+next.weight<=64
+        return fits(first,next,steps,new MailKit.Capacity(MailKit.Kind.BAG,64),20);
+    }
+    static boolean fits(Load first,Load next,int steps,MailKit.Capacity kit,int skill) {
+        long margin=MailKit.margin(steps,skill);
+        return steps>0 && first.weight>0 && next.weight>0 && (long)first.weight+next.weight<=kit.units()
                 && first.lifetime>margin && next.lifetime>margin;
     }
     static boolean passes(List<BlockPos> path,BlockPos first) {
@@ -119,7 +122,9 @@ final class MailBag {
                 if (order==null || !order.onTray(box) || order.expired(l,box)) return;
                 cargo=order.serving(box);
             }
-            if (!fits(measure(l,lead.cargo,lead.ticket!=null),measure(l,cargo,extra.ticket!=null),approach.steps())) return;
+            var kit=MailKit.inspect(mob,KitchenReadiness.detached(l,lead.cargo),KitchenReadiness.detached(l,cargo));
+            if (kit.units()==0 || !fits(measure(l,lead.cargo,lead.ticket!=null),measure(l,cargo,extra.ticket!=null),
+                    approach.steps(),kit,MailKit.skill(mob.getPersistentData()))) return;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unknown) {
             return; // A missing weight or lifetime only rules out this combination.
         }

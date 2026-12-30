@@ -27,6 +27,8 @@ public final class PostRoute extends Goal {
     void guard(java.util.function.Predicate<BlockPos> check) { guard=check; }
     private State state = State.DONE;
     private int dwell, remaining, still, plans;
+    private double pace=.72;
+    void mailPace(int experience) { pace=MailKit.pace(experience); }
     private long deadline;
 
     PostRoute(ServerLevel level, Mob mob, BlockPos book) {
@@ -167,6 +169,6 @@ public final class PostRoute extends Goal {
         var point = Vec3.atBottomCenterOf(steps.getFirst());
         double distance = point.distanceTo(mob.position());
         // Slow for turns, especially the 13/16-wide door opening.
-        mob.getMoveControl().setWantedPosition(point.x, point.y, point.z, Math.min(.72, distance * .87));
+        mob.getMoveControl().setWantedPosition(point.x, point.y, point.z, Math.min(pace, distance * .87));
     }
 }
