@@ -77,7 +77,8 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         if (current!=null && current!=seen && current.getString("Action").equals("HOME_"+waiting.action().name())) {
             // The same index addresses conflicts, builders and tenants on different pages.
             // A completed site can arrive on the very review that was cycling builders.
-            boolean reset=current.getBoolean("Success") && (waiting.action()!=Action.REVIEW
+            boolean reset=current.getBoolean("Success") && waiting.action()!=Action.REBIND
+                    && (waiting.action()!=Action.REVIEW
                     || choosingBuilder && (current.getBoolean("Complete")
                     || current.contains("Builders") && waiting.index()!=current.getInt("BuilderIndex")));
             seen=current;
@@ -205,7 +206,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
         if (waiting!=null) return;
         if (confirm!=null) {
             // Keep confirmation outside the original button for destructive actions.
-            boolean separate=confirm==Action.WRITE_OFF || confirm==Action.CLOSE_JOB || confirm==Action.RELEASE_HOME || confirm==Action.REHOUSE;
+            boolean separate=confirm==Action.REBIND || confirm==Action.WRITE_OFF || confirm==Action.CLOSE_JOB || confirm==Action.RELEASE_HOME || confirm==Action.REHOUSE;
             button(separate?134:8,204,separate?170:120,tr("undo"),()->{confirm=null;buttons();});
             button(separate?8:134,204,separate?120:170,Component.translatable("frontier.land.confirm"),()->{
                 if (seen!=getMenu().landPage()) send(draft);
@@ -244,7 +245,7 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
                     ()->select(View.STAFF,draft.facing(),draft.wood(),artisan?0:1))
                     .setTooltip(Tooltip.create(tr("switch_role")));
         }
-        if (free.length>0 && draft.view()==View.STAFF) {
+        if (free.length>0 && draft.view()==View.STAFF && !page.getBoolean("TreasurySelected")) {
             int index=-1;
             for (int i=0;i<free.length;i++) if (free[i]==bed.asLong()) index=i;
             int next=(index+1)%free.length;
@@ -382,7 +383,9 @@ final class HomeScreen extends Screen implements MenuAccess<FactoriaCoreMenu> {
             g.drawWordWrap(font,tr("withdraw_help"),x+10,y+60,291,INK);
         } else if (staff) {
             line(g,Component.literal("Б  "+draft.b().toShortString()),157,47,145,INK,mx,my);
-            g.drawWordWrap(font,tr("artisan".equals(page.getString("Role"))?"artisan_help":"instructions"),x+10,y+60,291,INK);
+            var help=page.getBoolean("TreasurySelected")?"rebind_help":
+                    "artisan".equals(page.getString("Role"))?"artisan_help":"instructions";
+            g.drawWordWrap(font,tr(help),x+10,y+60,291,INK);
             g.drawWordWrap(font,Component.literal(page.getString("Funds")),x+10,y+135,291,GREEN);
         } else if (page.contains("Corner")) {
             drawing(g);

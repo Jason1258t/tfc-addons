@@ -58,6 +58,11 @@ public final class HomeBook {
             if (q.action()!=REVIEW) {
                 require(old!=null && old.matches(q,c.town().id(),c.level().getGameTime()),CHANGED);
                 apply(c,q,old);
+                if (q.action()==REBIND) {
+                    out.putBoolean("TreasurySelected",true);
+                    out.putString("Funds","Казна "+q.b().toShortString()+" · "+old.staff().replacementFunds()+" spur");
+                    out.putString("Status","Новая казна назначена. Монеты остались в своих сундуках");
+                }
             } else {
                 require(q.signature()==0,CHANGED);
                 var token=UUID.randomUUID().getLeastSignificantBits();

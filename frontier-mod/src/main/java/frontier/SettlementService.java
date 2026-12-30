@@ -101,6 +101,10 @@ public final class SettlementService {
         WarehouseSupply.connected(actor,town.id(),work);
     }
 
+    static long replacementBalance(Context c,BlockPos pos) {
+        checkAssignment(c.level,pos,false);
+        return balance(c.level(),c.actor(),pos);
+    }
     public static void bindTreasury(Context c,BlockPos pos){
         if (!java.util.Objects.equals(c.town.treasury(),pos.asLong())) checkAssignment(c.level,pos,false);
         long value=balance(c.level(),c.actor(),pos);if(value<SettlementRoster.required(c.town.vacancies().size()))throw new IllegalArgumentException("insufficient physical funds for existing vacancies");

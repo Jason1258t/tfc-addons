@@ -26,10 +26,10 @@ final class HomeStaff {
 
     record Terms(Action action, String role, BlockPos point, BlockPos head, BlockEntity anchor, BlockEntity pillow,
                  Long treasury, BlockEntity cash, long funds, int wage, long required,
-                 SettlementRoster.Vacancy job, SettlementRoster.Resident person) {
+                 SettlementRoster.Vacancy job, SettlementRoster.Resident person, long replacementFunds) {
         void apply(Context c) {
             switch (action) {
-                case TREASURY -> SettlementService.bindTreasury(c,point);
+                case TREASURY, REBIND -> SettlementService.bindTreasury(c,point);
                 case BED -> SettlementService.registerHome(c,head);
                 case OPEN -> SettlementService.vacancy(c,role,head,point);
                 case INVITE -> SettlementService.invite(c,job.id());
@@ -154,8 +154,22 @@ final class HomeStaff {
                 action=TREASURY;
                 out.putString("Status","Назначьте отдельный сундук для выплат. Положите в него выручку от торговли");
             } else if (a.equals(till)) {
-                out.putString("Status","Казна назначена. Выберите другой рабочий сундук");
-                return null;
+                // Only an explicit pair of old A and new B can change the payer.
+                var target=q.b();
+                out.putBoolean("TreasurySelected",true);
+                if (!a.equals(target)) accessible(c,target);
+                if (a.equals(target) || !l.getBlockState(target).is(Blocks.CHEST)) {
+                    out.putString("Status","Для смены казны отметьте новый одиночный сундук точкой Б");
+                    return null;
+                }
+                require(!c.roster().claimed(target.asLong()),"Новый сундук уже занят");
+                TerritoryGuard.storage(c.actor(),t.id(),target,false);
+                long next=SettlementService.replacementBalance(c,target);
+                long reserve=SettlementRoster.required(t.vacancies().size());
+                out.putString("Status","В сундуке Б "+next+" spur. Резерв по вакансиям "+reserve+" spur");
+                require(next>=reserve,"Пополните сундук Б ещё на "+(reserve-next)+" spur");
+                return new Terms(REBIND,"",target,null,l.getBlockEntity(target),null,
+                        treasury,l.getBlockEntity(a),funds,wage,reserve,null,null,next);
             } else if (job==null) {
                 require(!c.roster().claimed(a.asLong()),"Сундук уже занят");
                 out.putBoolean("ChooseRole",true);
@@ -196,6 +210,6 @@ final class HomeStaff {
             }
         }
         return new Terms(action,role,a,head,l.getBlockEntity(a),head==null?null:l.getBlockEntity(head),
-                treasury,till==null?null:l.getBlockEntity(till),funds,wage,required,job,r);
+                treasury,till==null?null:l.getBlockEntity(till),funds,wage,required,job,r,0);
     }
 }

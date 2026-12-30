@@ -44,7 +44,7 @@ public final class Home18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-home18-test").requires(s->s.hasPermission(4));
-        for (String step:new String[]{"start","continue","reload","glass","admit","enlist","decree"}) cmd.then(Commands.literal(step).executes(c->{
+        for (String step:new String[]{"start","continue","reload","glass","admit","enlist","decree","rebind","rebound"}) cmd.then(Commands.literal(step).executes(c->{
             if (mode!=null) return 0;
             level=c.getSource().getServer().overworld();
             mode=step;result="RUNNING";
@@ -341,6 +341,10 @@ public final class Home18 {
         owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
         level.players().add(owner);
         near(CORE);
+        if (mode.equals("rebind") || mode.equals("rebound")) {
+            result=HomeTreasury18.run(mode.equals("rebound"));
+            return;
+        }
         if (admission()) {
             owner.containerMenu=new FactoriaCoreMenu(81,owner.getInventory(),CORE);
             admit();
