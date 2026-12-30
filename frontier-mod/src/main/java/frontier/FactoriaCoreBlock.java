@@ -113,6 +113,7 @@ public class FactoriaCoreBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity core)) return InteractionResult.FAIL;
         if (player.isShiftKeyDown()) {
             player.displayClientMessage(core.inspectMessage(), true);
+            if (player instanceof ServerPlayer actor) MailMenu.offerReturn(actor,pos);
             return InteractionResult.SUCCESS;
         }
         if (!core.canManage(player)) {

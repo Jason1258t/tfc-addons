@@ -128,6 +128,7 @@ final class MailCourier {
         var roster=SettlementRoster.get(l);
         var town=roster.town(dest.town);
         require(!roster.quarantined() && town!=null,"Проверьте поселение");
+        require(t.depot==null || town.core()==start.asLong(),"Проверьте адрес фактории");
         if (!dest.free(t.slot()) || !l.hasChunkAt(start) || src!=null && !src.intact(l)
                 || t.phase!=Phase.BACK && !dest.intact(l)) {
             if (t.phase==Phase.RESCUE) { t.walk.stop(); t.status="Ждём сверки адреса"; }
@@ -168,7 +169,8 @@ final class MailCourier {
         }
         if (t.worker==null) {
             var pickup=t.phase==Phase.COLLECT?dest.pos:start;
-            if (best(l,a,pickup).stand()==null) {
+            // The flat preview cannot step off an assigned bed. PostRoute owns that first step.
+            if (Math.abs(a.mob().getY()-pickup.getY())<=.01 && best(l,a,pickup).stand()==null) {
                 book.defer(t,l.getGameTime(),"Нет прохода к месту забора");
                 return;
             }
@@ -178,7 +180,7 @@ final class MailCourier {
         t.status="";
         if (t.phase==Phase.COLLECT) {
             if (!t.walk.arrived(l,a,dest.pos)) { waiting(book,t,l.getGameTime()); return; }
-            if (best(l,a,start).stand()==null) {
+            if ((t.depot==null?best(l,a,start).stand():MailReturns.stand(l,a,start))==null) {
                 book.defer(t,l.getGameTime(),"Нет пути к отправителю");
                 return;
             }
@@ -212,6 +214,11 @@ final class MailCourier {
             return;
         }
         if (t.phase==Phase.BACK) {
+            if (t.depot!=null) {
+                if (!MailReturns.arrived(l,a,t)) { waiting(book,t,l.getGameTime()); return; }
+                MailReturns.store(book,t);
+                return;
+            }
             if (!t.walk.arrived(l,a,start)) { t.status="Возврат · проверьте проход"; waiting(book,t,l.getGameTime()); return; }
             if (t.ticket==null) {
                 require(src.returned.isEmpty(),"Заберите прежний возврат");

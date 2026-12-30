@@ -20,6 +20,7 @@ public final class MailRoutes extends SettlementData {
     static final int RETRY_TICKS=200;
     final Map<UUID,Address> boxes=new LinkedHashMap<>();
     final Map<UUID,Trip> trips=new LinkedHashMap<>();
+    final Map<UUID,MailReturns.Stored> returnsAtCore=new LinkedHashMap<>();
     final HolderLookup.Provider lookup;
     MailRoutes(HolderLookup.Provider lookup) {this.lookup=lookup;}
     static MailRoutes get(ServerLevel l) {
@@ -38,6 +39,7 @@ public final class MailRoutes extends SettlementData {
         List<ItemStack> refund=List.of();
         UUID received,parcelId,sender;
         boolean declining;
+        MailReturns.Depot forward;
         long reminded=Long.MIN_VALUE;
         PizzaTicket lastSale,refundTicket;
         void refund(Trip t) {
@@ -59,7 +61,7 @@ public final class MailRoutes extends SettlementData {
         UUID receipt(Slot slot) {return slot==Slot.ORDER?received:parcelId;}
         void clear(Slot slot) {
             if (slot==Slot.ORDER) inbox=ItemStack.EMPTY;
-            else { parcel=ItemStack.EMPTY; parcelId=sender=null; declining=false; reminded=Long.MIN_VALUE; }
+            else { parcel=ItemStack.EMPTY; parcelId=sender=null; forward=null; declining=false; reminded=Long.MIN_VALUE; }
         }
         boolean intact(ServerLevel l) {
             return l.hasChunkAt(pos) && l.getBlockEntity(pos) instanceof MailboxBlock.Box b && !b.isRemoved()
@@ -78,6 +80,7 @@ public final class MailRoutes extends SettlementData {
                 n.put("Parcel",parcel.save(registry));
                 n.putUUID("ParcelId",parcelId);
                 if (sender!=null) n.putUUID("Sender",sender);
+                if (forward!=null) n.put("Forward",forward.write());
                 if (declining) n.putBoolean("Declined",true);
                 if (reminded!=Long.MIN_VALUE) n.putLong("Reminded",reminded);
             }
@@ -112,6 +115,7 @@ public final class MailRoutes extends SettlementData {
         boolean planned;
         boolean readyForPickup;
         long retryAt;
+        MailReturns.Depot depot;
 
         boolean beforePickup() { return phase==Phase.WAIT || phase==Phase.COLLECT; }
         boolean queued() { return beforePickup() && worker==null && retryAt==0; }
@@ -125,6 +129,7 @@ public final class MailRoutes extends SettlementData {
         Slot slot() {return ticket==null?Slot.PARCEL:Slot.ORDER;}
         int total() {return ticket==null?0:ticket.menu().price()+MailFunds.FEE;}
         BlockPos source(MailRoutes book) {
+            if (depot!=null) return depot.core();
             return ticket==null?book.boxes.get(from).pos:ticket.menu().point().store();
         }
         String label() {
@@ -149,6 +154,7 @@ public final class MailRoutes extends SettlementData {
                 n.putInt("Watch",watch);
                 n.putBoolean("Risk",risk);
             }
+            if (depot!=null) n.put("Depot",depot.write());
             if (retryAt!=0) n.putLong("RetryAt",retryAt);
             if (follows!=null) n.putUUID("Follows",follows);
             if (from!=null) n.putUUID("From",from);
@@ -182,6 +188,11 @@ public final class MailRoutes extends SettlementData {
                 "Сначала отключите прежний ящик в этом поселении");
         boxes.put(a.seal,a);
         changed();
+    }
+    void reconnect(Address a) {
+        register(a);
+        for (var dest:boxes.values())
+            if (dest.forward!=null && a.owner.equals(dest.sender) && a.town.equals(dest.town)) dest.forward=null;
     }
     void remove(Address a) {
         mutable();
@@ -247,7 +258,7 @@ public final class MailRoutes extends SettlementData {
     }
 
     boolean allowed(Trip t) {
-        return t.ticket!=null || boxes.get(t.to).rules.accepts(boxes.get(t.from).owner);
+        return t.ticket!=null || t.depot!=null || boxes.get(t.to).rules.accepts(boxes.get(t.from).owner);
     }
 
     void decline(Address a,UUID receipt) {
@@ -259,28 +270,34 @@ public final class MailRoutes extends SettlementData {
         changed();
     }
 
-    // Keep the stack at the recipient until the original sender has a free return slot.
+    // With no address, only an explicit departure can authorize a return through the town.
     void collect(Address dest) {
         if (!dest.declining || trips.size()>=LIMIT || trips.containsKey(dest.parcelId)) return;
         var src=address(dest.sender,dest.town);
-        if (src==null || src.pos.getY()!=dest.pos.getY() || outgoing(src.seal)!=null || !src.returned.isEmpty()) return;
-        var t=new Trip(dest.parcelId,src.seal,dest.seal,null,List.of(),dest.parcel);
+        var forward=dest.forward;
+        if (src==null) {
+            if (forward==null || MailReturns.full(this)) return;
+        } else if (src.pos.getY()!=dest.pos.getY() || outgoing(src.seal)!=null || !src.returned.isEmpty()) return;
+        var sender=dest.sender;
+        var t=new Trip(dest.parcelId,src==null?null:src.seal,dest.seal,null,List.of(),dest.parcel);
+        if (src==null) t.depot=forward;
         t.phase=Phase.COLLECT;
         dest.clear(Slot.PARCEL);
         try { add(t); }
         catch (RuntimeException bad) {
-            dest.parcel=t.cargo; dest.parcelId=t.id; dest.sender=src.owner; dest.declining=true;
+            dest.parcel=t.cargo; dest.parcelId=t.id; dest.sender=sender; dest.forward=forward; dest.declining=true;
             throw bad;
         }
         dest.note="Оформлен обратный рейс";
-        src.note="Получатель отказался от посылки";
+        if (src!=null) src.note="Получатель отказался от посылки";
     }
 
     void stopCollection(Trip t) {
         require(t.phase==Phase.COLLECT && trips.get(t.id)==t,"Проверьте обратный рейс");
         var dest=boxes.get(t.to);
         require(dest.free(Slot.PARCEL),"Посылка уже возвращена");
-        dest.parcel=t.cargo; dest.parcelId=t.id; dest.sender=boxes.get(t.from).owner;
+        dest.parcel=t.cargo; dest.parcelId=t.id; dest.forward=t.depot!=null && address(t.depot.owner(),dest.town)==null?t.depot:null;
+        dest.sender=t.depot==null?boxes.get(t.from).owner:t.depot.owner();
         dest.note="Возврат остановлен. Посылка осталась в ящике";
         close(t);
     }
@@ -346,11 +363,12 @@ public final class MailRoutes extends SettlementData {
         require((t.phase==Phase.WAIT || t.phase==Phase.COLLECT || t.phase==Phase.HELD || t.phase==Phase.RESCUE || t.worker!=null || t.follows!=null)
                 && (t.worker==null || !t.worker.equals(LandBook.NONE) && t.job!=null && !t.job.equals(LandBook.NONE)),
                 "Сверьте назначение курьера");
-        require(!trips.containsKey(t.id) && !t.id.equals(LandBook.NONE) && dest!=null && trips.size()<LIMIT
+        require(!returnsAtCore.containsKey(t.id) && !trips.containsKey(t.id) && !t.id.equals(LandBook.NONE) && dest!=null && trips.size()<LIMIT
                 && (t.worker==null)==(t.job==null) && (t.worker==null || trips.values().stream().noneMatch(o->t.worker.equals(o.worker))),
                 "Сверьте почтовый рейс");
         require(t.phase!=Phase.COLLECT || t.ticket==null && t.seal==null,"Проверьте отказ");
-        if (t.ticket==null) {
+        if (t.depot!=null) MailReturns.validate(this,t,dest);
+        else if (t.ticket==null) {
             var src=boxes.get(t.from);
             require(src!=null && src.town.equals(dest.town) && src.returned.isEmpty() && outgoing(t.from)==null
                     && MailMenu.sendable(t.cargo) && t.purse.isEmpty(),"Сверьте отправление");
@@ -428,6 +446,11 @@ public final class MailRoutes extends SettlementData {
         var addresses=new ListTag(); var orders=new ListTag();
         boxes.values().forEach(a->addresses.add(a.save(lookup)));
         trips.values().forEach(t->orders.add(t.save(lookup)));
+        if (!returnsAtCore.isEmpty()) {
+            var returns=new ListTag();
+            returnsAtCore.forEach((id,entry)->returns.add(entry.write(id,lookup)));
+            root.put("Returns",returns);
+        }
         root.putInt("MailVersion",2);
         root.put("Addresses",addresses); root.put("Trips",orders);
         return root;
@@ -470,6 +493,11 @@ public final class MailRoutes extends SettlementData {
                     if (n.hasUUID("Sender")) {
                         a.sender=n.getUUID("Sender");
                         require(!a.sender.equals(a.owner) && !a.sender.equals(LandBook.NONE),"Проверьте отправителя");
+                        if (n.contains("Forward")) {
+                            a.forward=MailReturns.Depot.read(n.getCompound("Forward"));
+                            a.forward.check(a);
+                            require(a.sender.equals(a.forward.owner()),"Проверьте владельца возврата");
+                        }
                         a.declining=n.getBoolean("Declined");
                     }
                     require(parcelIds.add(a.parcelId) && !a.parcelId.equals(LandBook.NONE) && MailMenu.sendable(a.parcel),"Сверьте посылку");
@@ -492,6 +520,14 @@ public final class MailRoutes extends SettlementData {
                         "Сверьте заказ и возврат");
                 book.register(a);
             }
+            for (var a:book.boxes.values()) if (a.forward!=null)
+                require(book.address(a.sender,a.town)==null,"Отправитель уже подключил ящик");
+            if (root.contains("Returns")) for (var tag:rows(root,"Returns",LIMIT)) {
+                var n=(CompoundTag)tag;
+                var id=n.getUUID("Receipt");
+                require(!id.equals(LandBook.NONE) && parcelIds.add(id),"Повтор квитанции возврата");
+                book.returnsAtCore.put(id,new MailReturns.Stored(MailReturns.Depot.read(n),stack(n,"Cargo",lookup)));
+            }
             for (var tag:rows(root,"Trips",LIMIT)) {
                 var n=(CompoundTag)tag;
                 var ticket=n.contains("Ticket")?PizzaTicket.read(n.getCompound("Ticket")):null;
@@ -500,6 +536,7 @@ public final class MailRoutes extends SettlementData {
                         n.contains("Cargo")?stack(n,"Cargo",lookup):ItemStack.EMPTY);
                 require(!parcelIds.contains(t.id),"Посылка уже доставлена");
                 t.phase=Phase.valueOf(n.getString("Phase"));
+                if (n.contains("Depot")) t.depot=MailReturns.Depot.read(n.getCompound("Depot"));
                 if (n.contains("RetryAt")) t.retryAt=number(n,"RetryAt");
                 if (n.hasUUID("Follows")) t.follows=n.getUUID("Follows");
                 if (n.hasUUID("Worker")) { t.worker=n.getUUID("Worker"); t.job=n.getUUID("Job"); }
@@ -512,7 +549,7 @@ public final class MailRoutes extends SettlementData {
             require(root.equals(book.save(new CompoundTag(),lookup)),"Сверьте журнал почты");
             book.setDirty(upgraded);
         } catch (RuntimeException damaged) {
-            book.boxes.clear(); book.trips.clear(); book.quarantine(original,damaged);
+            book.boxes.clear(); book.trips.clear(); book.returnsAtCore.clear(); book.quarantine(original,damaged);
         }
         return book;
     }

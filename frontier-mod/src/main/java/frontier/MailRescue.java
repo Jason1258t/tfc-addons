@@ -211,6 +211,10 @@ public final class MailRescue {
         var extra=MailBag.companion(book,t);
         if (extra!=null) refund(book,extra,reason);
         var dest=book.boxes.get(t.to);
+        if (t.depot!=null) {
+            MailReturns.store(book,t);
+            return;
+        }
         if (t.ticket==null) {
             var src=book.boxes.get(t.from);
             require(src.returned.isEmpty(),"Заберите прежний возврат");

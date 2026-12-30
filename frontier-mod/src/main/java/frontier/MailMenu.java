@@ -180,7 +180,7 @@ public final class MailMenu {
                         +" · "+own.lastSale.menu().price()+" + "+MailFunds.FEE+" spur");
                 text.append("\nПосылка · ");
                 if (parcel!=null) {
-                    text.append(parcel.label()+" · от "+mail.boxes.get(parcel.from).name);
+                    text.append(parcel.label()+(parcel.depot!=null?" · в факторию":" · от "+mail.boxes.get(parcel.from).name));
                     if (parcel.phase==Phase.COLLECT)
                         text.append(button(actor,box,"Оставить в ящике","keep",parcel.id,null));
                 }
@@ -222,8 +222,11 @@ public final class MailMenu {
                 var town=SettlementRoster.get(actor.serverLevel()).town(own.town);
                 if (town!=null && own.owner.equals(town.owner())) text.append(button(actor,box,"Курьеры","staff",null,null));
                 text.append(button(actor,box,"Обновить","view",null,null));
-                if (order==null && parcel==null && out==null && own.free() && own.returned.isEmpty())
+                if (order==null && parcel==null && out==null && own.free() && own.returned.isEmpty()) {
                     text.append(button(actor,box,"Отключить","remove",null,null));
+                    if (town!=null && mail.boxes.values().stream().anyMatch(a->own.owner.equals(a.sender) && own.town.equals(a.town)))
+                        text.append(button(actor,box,"Уезжаю · отключить, возвраты в факторию","depart",town.id(),null));
+                }
             }
             actor.displayClientMessage(text,false);
         } catch (IllegalArgumentException | IllegalStateException failure) {
@@ -231,10 +234,51 @@ public final class MailMenu {
         }
     }
 
+    private static MailReturns.Depot depot(ServerPlayer actor,BlockPos pos) {
+        var l=actor.serverLevel();
+        var roster=SettlementRoster.get(l);
+        var town=roster.town(pos.asLong());
+        require(actor.isAlive() && !actor.isSpectator() && actor.mayBuild() && actor.distanceToSqr(pos.getCenter())<=36
+                && l.hasChunkAt(pos) && l.mayInteract(actor,pos) && CourierAccess.permitted(l,actor,new BlockPos[]{pos})
+                && !roster.quarantined() && town!=null && l.getBlockEntity(pos) instanceof FactoriaCoreBlockEntity be
+                && !be.isRemoved() && be.isFormed() && town.owner().equals(be.owner()),"Подойдите к действующей фактории");
+        return new MailReturns.Depot(actor.getUUID(),town.id(),pos);
+    }
+
+    static void offerReturn(ServerPlayer actor,BlockPos pos) {
+        var l=actor.serverLevel();
+        var mail=MailRoutes.get(l);
+        if (mail.quarantined() || mail.returnsAtCore.isEmpty()) return;
+        MailReturns.Depot claimant;
+        try { claimant=depot(actor,pos); }
+        catch (IllegalArgumentException | IllegalStateException unavailable) { return; }
+        for (var entry:mail.returnsAtCore.entrySet()) {
+            if (!entry.getValue().depot().equals(claimant)) continue;
+            var item=entry.getValue().cargo();
+            var o=new Offer(UUID.randomUUID(),l.dimension().location().toString(),l.getGameTime()+1200,pos,
+                    claimant.town(),"depot",entry.getKey(),null,0,null);
+            pages.remove(actor);
+            page(actor).add(o);
+            actor.displayClientMessage(Component.literal("Возврат · ").append(item.getHoverName())
+                    .append(" × "+item.getCount()+" ").append(SupperMenu.click(Component.literal("[Забрать в фактории]"),
+                            "/frontier-mail "+o.nonce())),false);
+            return;
+        }
+    }
+
     private static void act(ServerPlayer actor,UUID nonce) {
         var l=actor.serverLevel();
         var o=page(actor).take(nonce);
         require(o.world.equals(l.dimension().location().toString()) && l.getGameTime()<o.until,OLD);
+        if (o.action.equals("depot")) {
+            var claimant=depot(actor,o.pos);
+            require(claimant.town().equals(o.seal),"Сверьте поселение");
+            MailReturns.claim(MailRoutes.get(l),claimant,o.target,actor.getInventory());
+            actor.containerMenu.broadcastChanges();
+            actor.displayClientMessage(Component.literal("Возврат получен · "+o.target),false);
+            offerReturn(actor,o.pos);
+            return;
+        }
         var box=physical(actor,o.pos);
         require(o.seal.equals(box.seal),OLD);
         var mail=MailRoutes.get(l);
@@ -248,7 +292,7 @@ public final class MailMenu {
                     && Math.abs(BlockPos.of(town.core()).getY()-o.pos.getY())<=32,
                     "Поставьте ящик в границах поселения на своём участке или свободном месте рядом с дорогой");
             require(FreeFarmCounter.unclaimed(l,o.pos),"Для курьера нужен ящик за пределами привата FTB Chunks");
-            mail.register(new Address(o.seal,actor.getUUID(),id,o.pos,actor.getGameProfile().getName()));
+            mail.reconnect(new Address(o.seal,actor.getUUID(),id,o.pos,actor.getGameProfile().getName()));
         } else {
             require(own!=null && own.owner.equals(actor.getUUID()) && o.pos.equals(own.pos),OLD);
             switch (o.action) {
@@ -306,6 +350,13 @@ public final class MailMenu {
                     own.note=refund?"Резерв возвращён":"Получено";
                     mail.changed();
                     actor.containerMenu.broadcastChanges();
+                }
+                case "depart" -> {
+                    var roster=SettlementRoster.get(l);
+                    var town=roster.town(own.town);
+                    require(own.intact(l) && !roster.quarantined() && town!=null && own.town.equals(o.target),OLD);
+                    MailReturns.depart(mail,own,BlockPos.of(town.core()));
+                    actor.displayClientMessage(Component.literal("За возвратом нажмите с приседанием на ядро этой фактории"),false);
                 }
                 case "remove" -> mail.remove(own);
                 case "view" -> {}
