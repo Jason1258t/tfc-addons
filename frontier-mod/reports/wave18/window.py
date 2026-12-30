@@ -1,0 +1,88 @@
+"""Review a proposed second Frontier window locally. This command never submits jobs."""
+import argparse
+import json
+from pathlib import Path
+from candidate import ROOT, git, inventory, require, sha
+
+FRAGMENTS = ("f18/cellar-gate", "k18/mail-journey", "k18/mail-bag")
+PENDING = ("frontier-milk-cart-book18", "frontier-kitchen-pair18", "frontier-cold18")
+INDUSTRY = Path.home() / ".local/share/forge-spirits/industry-handoff-20261229/industry-column-tfc"
+COLD = {
+    "destroy_bridge": ("destroy-bridge-0.2.1.jar", "0b201969c79e7a7531cd8f3691345c1ba440a0546ad8bd7f8ecc4a69083c7de2"),
+    "destroy_extras": ("destroy-extras-0.13.2.jar", "015554ed44dc6451b6ff0c709cdec5344e12b21a54b1bc5944280ce210052b77"),
+}
+
+
+def read(path):
+    def unique(pairs):
+        table = dict(pairs)
+        require(len(table) == len(pairs), f"duplicate key in {path}")
+        return table
+    return json.loads(path.read_text(), object_pairs_hook=unique)
+
+
+def cold_inputs(guide, directory):
+    peer = read(directory / "raised-20261230/candidate.json")
+    require((peer["snapshot"], peer["manifest"]) == (guide["snapshot"], guide["manifestSha256"]),
+            "different Industry snapshot")
+    extras = {}
+    for mod, (name, expected) in COLD.items():
+        path = directory / "a16cf929" / name
+        require(sha(path) == expected == peer["runtime"][mod], f"Industry artifact changed: {name}")
+        extras[str(path)] = expected
+    return extras
+
+
+def review(record, industry):
+    frozen = read(record)
+    require(frozen == inventory(frozen["commit"]), "candidate differs from inventory")
+    state = ROOT / "stand.json"
+    chains = read(state)["chains"]
+    extra = {}
+    for path in FRAGMENTS:
+        fragment = ROOT / "reports" / (path + ".json")
+        for name, spec in read(fragment).items():
+            require(name not in extra, "duplicate declaration " + name)
+            if name in frozen["unregistered"]:
+                require(sha(fragment) == frozen["unregistered"][name], "changed fragment " + name)
+            else:
+                require(name in chains and chains[name] == spec, "unverified chain " + name)
+            extra[name] = spec
+    require(frozen["unregistered"].keys() <= extra.keys(), "missing declaration")
+    # Only the reviewed fragments may be added to the operator's previous manifest.
+    original = json.loads(git("show", frozen["commit"] + ":frontier-mod/stand.json"))
+    combined = read(state)
+    for name in frozen["unregistered"]:
+        if name in combined["chains"]:
+            require(combined["chains"].pop(name) == extra[name], "registered version differs " + name)
+    require(combined == original, "other stand inputs changed")
+    require(not (extra.keys() & set(PENDING)), "pending chain declared twice")
+    industry_mods = cold_inputs(frozen["guide"], industry) if industry else None
+    plan = {}
+    for name, spec in {**extra, **{key: chains[key] for key in PENDING}}.items():
+        if name == "frontier-cold18" and not industry_mods:
+            continue
+        parents = set()
+        steps = []
+        for step in spec["steps"]:
+            key = step["name"]
+            require(step["kind"] == "server" and "ASSERTFAIL" in step["failOn"] and step["expect"], key)
+            require(key not in steps and step["cmd"] and step["timeout"] > 0, key)
+            if "world" in step:
+                require(step["world"] in parents and "levelType" not in step, key)
+            else:
+                require(not steps and step["levelType"] == "minecraft:flat", key)
+            if step["save"]:
+                parents.add(key)
+            steps.append(key)
+        plan[name] = dict(registered=name in chains, steps=steps,
+                          extraMods=industry_mods if name == "frontier-cold18" else {})
+    return dict(previewOnly=True, commit=frozen["commit"], manifest=sha(state), chains=plan)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("inventory", type=Path)
+    parser.add_argument("--industry", type=Path, nargs="?", const=INDUSTRY, help="also review the separate cold profile")
+    args = parser.parse_args()
+    print(json.dumps(review(args.inventory, args.industry), indent=2))
