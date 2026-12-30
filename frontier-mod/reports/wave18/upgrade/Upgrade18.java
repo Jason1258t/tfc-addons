@@ -97,10 +97,13 @@ public final class Upgrade18 {
         System.out.println(LOG+"PATH unlocked=15 roundtrip=25 detached=true other=empty");
     }
 
-    private static ItemStack take(String name,int count,Object... ingredients) {
+    private static void take(String name,int count,Object a,Object b,Object c,
+                                  Object d,Object e,Object f,Object g,Object h,Object i9) {
+        Object[] ingredients={a,b,c,d,e,f,g,h,i9};
         var menu=new CraftingMenu(71,owner.getInventory(),ContainerLevelAccess.create(level,CORE.above(12)));
         owner.containerMenu=menu;
-        require(menu.stillValid(owner) && ingredients.length==9 && owner.getInventory().isEmpty(),"craft inventory");
+        require(menu.stillValid(owner),"bench out of reach "+name);
+        require(owner.getInventory().isEmpty(),"unexpected inventory before "+name);
         for(int i=0;i<9;i++) {
             var v=ingredients[i];
             if (v instanceof String s && s.isEmpty()) continue;
@@ -119,19 +122,20 @@ public final class Upgrade18 {
         for(int i=0;i<=9;i++) require(menu.getSlot(i).getItem().isEmpty(),"unspent "+name+" "+i);
         menu.setCarried(ItemStack.EMPTY);
         owner.containerMenu=owner.inventoryMenu;
-        return out;
+        System.out.println(LOG+"TAKE "+name+" count="+count+" slots=empty");
     }
 
     private static void bench() {
         String p="tfc:wood/planks/oak",r="tfc:metal/rod/wrought_iron",s="minecraft:paper";
         String c="tfc:metal/sheet/copper",b="tfc:burlap_cloth";
-        var frames=take("factoria_frame",4,p,p,p,r,"",r,p,p,p);
-        take("factoria_roof",3,b,b,b,r,"","","","");
+        // The frame passed before afc9 failed on the next row. Do not craft it again.
+        var frames=item("frontier:factoria_frame").copyWithCount(2);
+        take("factoria_roof",3,b,b,b,r,"",r,"","","");
         take("factoria_core",1,r,s,r,p,frames.split(1),p,p,p,p);
         take("market_planner",1,"",s,"",s,r,s,"",s,"");
         take("mailbox",1,p,p,p,c,"",c,"",frames.split(1),"");
-        require(frames.getCount()==2 && owner.getInventory().isEmpty(),"unexpected return");
-        System.out.println(LOG+"CRAFT resultSlot=5 consumed=true frame=4 roof=3 core=1 planner=1 mailbox=1 framesLeft=2");
+        require(frames.isEmpty() && owner.getInventory().isEmpty(),"unexpected return");
+        System.out.println(LOG+"CRAFT resultSlot=4 consumed=true roof=3 core=1 planner=1 mailbox=1 suppliedFrames=2 framesLeft=0");
     }
 
     private static void yard(UUID id) {
@@ -154,6 +158,14 @@ public final class Upgrade18 {
             var proof=chest(TARGET).getPersistentData().getCompound(GuidePair18.KEY).copy();
             var id=proof.getUUID("Yard");
             yard(id);
+            boolean validBook=false;
+            try {
+                book(proof.getCompound("Book"));
+                validBook=true;
+            } catch(Exception | AssertionError failure) {
+                System.out.println("ASSERTFAIL "+LOG+"book "+failure);
+                failure.printStackTrace();
+            }
             var table=CORE.above(12);
             require(level.isEmptyBlock(table) && level.setBlock(table,Blocks.CRAFTING_TABLE.defaultBlockState(),3),"bench");
             near(table);
@@ -163,9 +175,9 @@ public final class Upgrade18 {
                 level.removeBlock(table,false);
                 near(CORE);
             }
-            book(proof.getCompound("Book"));
             yard(id);
             require(proof.equals(chest(TARGET).getPersistentData().getCompound(GuidePair18.KEY)),"changed proof");
+            require(validBook,"book incomplete");
             System.out.println(LOG+"PASS yard=II turnover=2 wage=64 reserve=64 source=unchanged id="+id);
         } catch(Throwable ex) {
             System.out.println("ASSERTFAIL "+LOG+ex);

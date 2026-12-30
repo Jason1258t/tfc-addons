@@ -50,15 +50,15 @@ def plan():
                 failOn=['ASSERTFAIL'],resultMode='metadata')
 
 
-def events(raw):
+def events(raw,markers=MARKERS):
     rows=[line for line in raw.splitlines() if line.startswith('[')]
     require(not any('ASSERTFAIL' in s or 'MixinApplyError' in s for s in rows),'probe error')
     seen=[(i,s) for i,s in enumerate(rows) if 'FRONTIER UPGRADE18 ' in s]
-    require(len(seen)==4,'missing or duplicate marker')
-    for n,((_,s),(method,expected)) in enumerate(zip(seen,MARKERS)):
+    require(len(seen)==len(markers),'missing or duplicate marker')
+    for n,((_,s),(method,expected)) in enumerate(zip(seen,markers)):
         origin,body=s.split('FRONTIER UPGRADE18 ',1)
         require('[Server thread/INFO]' in origin and f'frontier.devtest.Upgrade18:{method}:' in origin,'source')
-        if n<3:
+        if n<len(markers)-1:
             require(body==expected,'unexpected '+method)
         else:
             require(body.startswith(expected),'yard')
@@ -70,7 +70,7 @@ def events(raw):
     return str(yard)
 
 
-def audit(spec,req,receipt,meta,log):
+def audit(spec,req,receipt,meta,log,*,markers=MARKERS):
     query=read(req)
     record=meta.read_text()
     raw=log.read_text()
@@ -78,7 +78,7 @@ def audit(spec,req,receipt,meta,log):
     require(match,'receipt')
     job=match[1]
     require(job!=WORLD and record.startswith('Задание '+job+' ') and 'Задание '+job+', журнал latest:' in raw
-            and KEY in record and 'после задания '+WORLD in record and 'Приёмка: ПРОЙДЕНА.' in record
+            and spec["requestKey"] in record and 'после задания '+WORLD in record and 'Приёмка: ПРОЙДЕНА.' in record
             and re.findall(r'^мир: копия (\S+)',record,re.M)==[WORLD] and 'мир сохранён:' not in record
             and spec['snapshot'] in record and spec['manifest'] in record,'job or copy')
     for k in ('requestKey','worldJob','after','snapshot','commands','resultMode','failOn','kind','saveWorld'):
@@ -87,7 +87,7 @@ def audit(spec,req,receipt,meta,log):
             and len(query['mods'])==5 and set(query['mods'])=={str(ROOT/p) for p in spec['mods']},'world or profile')
     for path,digest in spec['mods'].items():
         require(Path(path).name+' '+digest in record,'wrong JAR '+path)
-    return dict(job=job,after=WORLD,yard=events(raw),sha256={p.name:sha(p) for p in (req,receipt,meta,log)})
+    return dict(job=job,after=WORLD,yard=events(raw,markers),sha256={p.name:sha(p) for p in (req,receipt,meta,log)})
 
 
 if __name__=='__main__':

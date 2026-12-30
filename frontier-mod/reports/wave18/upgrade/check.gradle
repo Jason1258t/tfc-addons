@@ -11,7 +11,7 @@ allprojects {
             source project.file('reports/wave18/upgrade/Upgrade18.java')
             options.compilerArgs.add("-Xlint:deprecation")
             classpath=project.files(game,test,sourceSets.main.compileClasspath)
-            destinationDirectory=layout.buildDirectory.dir('upgrade-probe/classes')
+            destinationDirectory=layout.buildDirectory.dir('upgrade-remainder/classes')
         }
         tasks.register('upgradeProbe',Jar) {
             dependsOn compile
@@ -19,7 +19,7 @@ allprojects {
             manifest.from(project.zipTree(test).matching { include 'META-INF/MANIFEST.MF' }.singleFile)
             from compile.flatMap { it.destinationDirectory }
             archiveFileName='frontier-0.1.0-beta.1-devtest.jar'
-            destinationDirectory=layout.buildDirectory.dir('upgrade-probe/probe')
+            destinationDirectory=layout.buildDirectory.dir('upgrade-remainder/probe')
             preserveFileTimestamps=false
             reproducibleFileOrder=true
             duplicatesStrategy=DuplicatesStrategy.FAIL
