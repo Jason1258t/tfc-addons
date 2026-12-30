@@ -7,6 +7,8 @@ import static tfc.destroy.extras.devtest.PolymerStartTest.*;
 import static tfc.destroy.extras.devtest.ScrapCraftTest.require;
 import static tfc.destroy.extras.devtest.ScrapCraftTest.stack;
 
+import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
+import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
@@ -35,6 +37,7 @@ import tfc.destroy.extras.recipe.MetallurgyRecipe;
 @EventBusSubscriber(modid = DestroyExtrasTest.MOD_ID)
 public final class PolymerBatchTest {
     private static final BlockPos PROCESSOR = new BlockPos(22, -49, 8);
+    private static final BlockPos BATTERY = PROCESSOR.east(2);
     private static final ResourceLocation RECIPE = DestroyExtras.rl("industry/polymer_start");
     private static final List<String> STEPS = List.of("build", "short", "feed", "power", "transfer", "wire", "balance");
 
@@ -94,17 +97,28 @@ public final class PolymerBatchTest {
                         && machine.progress == 0 && machine.batches == 0 && machine.output.isEmpty()
                         && machine.secondaryOutput.isEmpty() && machine.items.getStackInSlot(0).getCount() == 1
                         && machine.items.getStackInSlot(1).getCount() == 1, "расход до полной партии");
+                    var before = sourceVoltage(level);
+                    require(Double.isFinite(before), "нет источника EE " + BATTERY);
                     require(level.getCapability(Capabilities.FluidHandler.BLOCK, PROCESSOR, WEST).fill(gas.split(1), EXECUTE) == 1, "долив");
                     state.put("Reserve", gas.save(level.registryAccess()));
-                    yield "shortRejected=1 reserve=" + gas.getAmount() + " etheneIn=" + amount(machine.input.getFluid(), ETHENE);
+                    // Как в RecoveryTest.load, задаём номинал после инициализации блоков и загрузки.
+                    M13Test.power(level, BATTERY, 600);
+                    yield "shortRejected=1 reserve=" + gas.getAmount() + " etheneIn=" + amount(machine.input.getFluid(), ETHENE)
+                        + " sourceBefore=" + before + " sourceSet=" + sourceVoltage(level);
                 }
                 case "power" -> {
-                    var volts = machine.device().measuredVoltage();
-                    var amps = machine.device().measuredCurrent();
+                    var device = machine.device();
+                    double volts = device == null ? Double.NaN : device.measuredVoltage();
+                    double amps = device == null ? Double.NaN : device.measuredCurrent();
+                    String reading = "source=" + sourceVoltage(level) + " V=" + volts + " A=" + amps
+                        + " progress=" + machine.progress + " batches=" + machine.batches + " " + machine.status()
+                        + " " + machine.recipeId() + " gas=" + machine.input.getFluidAmount()
+                        + " water=" + machine.reagent.getFluidAmount() + " east=" + machine.output.getFluidAmount()
+                        + " south=" + machine.secondaryOutput.getFluidAmount();
                     require(RECIPE.equals(machine.recipeId()) && machine.status() == MetallurgyStatus.RUNNING
                         && machine.progress > 0 && machine.batches == 0 && Math.abs(volts - 600) < 1
-                        && Math.abs(amps - 8) < .2, "питание " + machine.recipeId() + " " + machine.status());
-                    yield "progress=" + machine.progress + " V=" + volts + " A=" + amps;
+                        && Math.abs(amps - 8) < .2, reading);
+                    yield reading;
                 }
                 case "transfer" -> {
                     var east = level.getCapability(Capabilities.FluidHandler.BLOCK, PROCESSOR, EAST);
@@ -158,6 +172,11 @@ public final class PolymerBatchTest {
             src.sendFailure(Component.literal("PE1252 ASSERTFAIL " + step + " " + error + " " + error.getStackTrace()[0]));
             return 0;
         }
+    }
+
+    private static double sourceVoltage(ServerLevel level) {
+        var battery = DevicesSavedData.load(level).getDevice(BATTERY, CreativeBatteryDevice.class);
+        return battery == null ? Double.NaN : battery.voltage;
     }
 
     private static void empty(MetallurgicalProcessorBlockEntity p) {
