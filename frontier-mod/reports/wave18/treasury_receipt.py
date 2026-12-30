@@ -11,15 +11,15 @@ from treasury_1205 import plan, read
 JOB = r'\d{8}-\d{6}-[0-9a-f]{4}'
 
 
-def events(raw, marker, previous=None):
+def events(raw, marker, previous=None, prefix='FRONTIER HOME18 ', source_class='Home18'):
     rows=[s for s in raw.splitlines() if s.startswith('[')]
     require(not any('ASSERTFAIL' in s or 'MixinApplyError' in s for s in rows),'failed run')
-    results=[(i,s) for i,s in enumerate(rows) if 'FRONTIER HOME18 ' in s and ' tick=' not in s]
+    results=[(i,s) for i,s in enumerate(rows) if prefix in s and ' tick=' not in s]
     require(len(results)==1,'missing or duplicate result')
     i,line=results[0]
-    source,body=line.split('FRONTIER HOME18 ',1)
-    require('[Server thread/INFO]' in source and 'frontier.devtest.Home18:tick:' in source,'wrong source')
-    match=re.fullmatch(re.escape(marker)+r'([0-9a-f-]{36})','FRONTIER HOME18 '+body)
+    source,body=line.split(prefix,1)
+    require('[Server thread/INFO]' in source and f'frontier.devtest.{source_class}:tick:' in source,'wrong source')
+    match=re.fullmatch(re.escape(marker)+r'([0-9a-f-]{36})',prefix+body)
     require(match,'unexpected balance, contract or outcome')
     worker=UUID(match[1])
     require(worker.int and (previous is None or worker==previous),'wrong worker')
@@ -29,9 +29,11 @@ def events(raw, marker, previous=None):
     return worker
 
 
-def audit(paths):
+def audit(paths,spec=None,prefix='FRONTIER HOME18 ',source_class='Home18'):
     require(len(paths) in (4,8),'one or two complete groups')
-    spec=plan()
+    if spec is None:
+        spec=plan()
+    first=spec['steps'][0]['name']
     accepted={}
     worker=None
     for i in range(len(paths)//4):
@@ -50,15 +52,15 @@ def audit(paths):
                 and query['resultMode']=='metadata' and 'Приёмка: ПРОЙДЕНА.' in record,'request or result')
         check=dict(mods=spec['mods'],save=step['saveWorld'])
         if i:
-            origin=accepted['rebind'][0]
+            origin=accepted[first][0]
             require(origin!=job and 'после задания '+origin in record and 'levelType' not in query,'wrong copy')
-            check['world']='rebind'
+            check['world']=first
         else:
             require(query['levelType']==spec['levelType'] and 'после задания ' not in record,'fresh flat world')
         parent(check,accepted,query,record)
-        worker=events(raw,step['expect'][0],worker)
+        worker=events(raw,step['expect'][0],worker,prefix,source_class)
         accepted[step['name']]=(job,step['saveWorld'])
-        print(step['name'],job,'worker',worker,'request SHA256',sha(req))
+        print(step['name'],job,'uuid',worker,'request SHA256',sha(req))
 
 
 if __name__=='__main__':
