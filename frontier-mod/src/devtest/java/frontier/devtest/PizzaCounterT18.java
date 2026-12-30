@@ -35,7 +35,7 @@ public final class PizzaCounterT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-counter18-test").requires(s->s.hasPermission(4));
-        for (String name:new String[]{"park","claim","shelf","cold","thaw"}) cmd.then(Commands.literal(name).executes(c->{
+        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns"}) cmd.then(Commands.literal(name).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             level=c.getSource().getServer().overworld();
             mode=name;
@@ -179,7 +179,7 @@ public final class PizzaCounterT18 {
         if (ticks==90) {
             owner=FakePlayerFactory.get(level,new GameProfile(OWNER,"FrontierBoss"));
             level.players().add(owner);
-            if (!mode.equals("claim") && !mode.equals("thaw")) {
+            if (!mode.equals("claim") && !mode.equals("thaw") && !mode.equals("returns")) {
                 StandCalendar.set(level,1200);
                 PizzaOrderT18.setup();
             }
@@ -192,11 +192,12 @@ public final class PizzaCounterT18 {
             }
         }
         if (ticks<155) return;
-        if (ticks==155 && !mode.equals("claim") && !mode.equals("thaw")) {
+        if (ticks==155 && !mode.equals("claim") && !mode.equals("thaw") && !mode.equals("returns")) {
             send(owner,"open");
             send(owner,"pizza post");
         }
         switch (mode) {
+            case "mail","returns" -> MailJourneyT18.step();
             case "park" -> park();
             case "claim" -> claim();
             default -> PizzaStorageT18.step();
