@@ -36,7 +36,7 @@ import tfc.destroy.extras.separation.SeparationRecipe;
 /** Новый пустой мир. Только выходы рецептов колонны, никаких заданных концентраций или записи в баки. */
 @EventBusSubscriber(modid = DestroyExtrasTest.MOD_ID)
 public final class PolymerStartTest {
-    private static final BlockPos VAT = new BlockPos(8, -54, 9);
+    static final BlockPos VAT = new BlockPos(8, -54, 9);
     private static final List<String> STEPS = List.of("build", "gas", "water", "read");
     private static final List<String> RAW = List.of("empty", "raw", "balance", "observe");
 
@@ -156,7 +156,7 @@ public final class PolymerStartTest {
         }
     }
 
-    private static VatControllerBlockEntity chamber(ServerLevel level, BlockPos pos, boolean build) {
+    static VatControllerBlockEntity chamber(ServerLevel level, BlockPos pos, boolean build) {
         if (build) {
             var min = pos.offset(-1, -1, -2);
             var max = pos.offset(1, 1, 0);
@@ -208,13 +208,13 @@ public final class PolymerStartTest {
         return Objects.requireNonNull(level.getCapability(Capabilities.FluidHandler.BLOCK, VAT.north(2), Direction.NORTH));
     }
 
-    private static void fill(ServerLevel level, FluidStack feed) {
+    static void fill(ServerLevel level, FluidStack feed) {
         var port = port(level);
         int n = feed.getAmount();
         require(port.fill(feed.copy(), SIMULATE) == n && port.fill(feed, EXECUTE) == n, "port rejected " + n);
     }
 
-    private static FluidStack output(ServerLevel level, String name, int index, int size) {
+    static FluidStack output(ServerLevel level, String name, int index, int size) {
         var recipe = (SeparationRecipe) level.getRecipeManager().byKey(DestroyExtras.rl("separation/" + name))
             .orElseThrow().value();
         var stack = recipe.outputs().get(index);
@@ -224,13 +224,13 @@ public final class PolymerStartTest {
         return stack;
     }
 
-    private static double amount(FluidStack stack, LegacySpecies species) {
+    static double amount(FluidStack stack, LegacySpecies species) {
         if (stack.isEmpty()) return 0;
         var tag = Objects.requireNonNull(stack.get(DestroyDataComponents.MIXTURE));
         return (double) LegacyMixture.readNBT(tag.copy()).getConcentrationOf(species) * stack.getAmount();
     }
 
-    private static double quantity(VatControllerBlockEntity vat, LegacySpecies species) {
+    static double quantity(VatControllerBlockEntity vat, LegacySpecies species) {
         return amount(vat.getLiquidTankContents(), species) + amount(vat.getGasTankContents(), species);
     }
 

@@ -41,7 +41,8 @@ final class BoardPages {
             .getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get()).stream()
             .map(RecipeHolder::id).collect(Collectors.toSet());
         boolean bayer = ModList.get().isLoaded("tfc_ie_addon");
-        if (ids.size() != (bayer ? 24 : 23) || ids.contains(DestroyExtras.rl("metallurgy/bayer_digest")) != bayer
+        if (ids.size() != (bayer ? 29 : 24) || ids.contains(DestroyExtras.rl("metallurgy/bayer_digest")) != bayer
+                || !ids.contains(DestroyExtras.rl("industry/polymer_start"))
                 || !ids.contains(DestroyExtras.rl("metallurgy/regenerate_etchant"))
                 || !ids.contains(DestroyExtras.rl("metallurgy/regenerate_etchant_l1"))) {
             throw new IllegalStateException("Набор металлургии " + ids);
@@ -139,6 +140,12 @@ final class BoardPages {
             page -> page instanceof RecipeHolder<?> h ? h.id() : category.getRegistryName(page), page -> page));
         var ids = metallurgyIds();
         scene.check("JEI металлургия " + pages.size() + "/" + ids.size(), pages.keySet().equals(ids));
+        var starter = manager.getRecipeIngredients(category, pages.get(DestroyExtras.rl("industry/polymer_start")));
+        var split = starter.getIngredients(RecipeIngredientRole.OUTPUT).stream()
+            .map(i -> i.getIngredient(NeoForgeTypes.FLUID_STACK).orElseThrow()).toList();
+        scene.check("JEI старт полимера, два раздельных выхода", split.size() == 2
+            && Math.abs(amount(volume(split, 250), AIBN) - 1) < .001
+            && Math.abs(amount(volume(split, 100), ETHENE) - 10) < .001);
         var page = pages.get(DestroyExtras.rl("metallurgy/regenerate_etchant_l1"));
         var slots = manager.getRecipeIngredients(category, page);
         var in = slots.getIngredients(RecipeIngredientRole.INPUT).stream()

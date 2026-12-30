@@ -250,8 +250,9 @@ final class M13Test {
         reset();
         var recipes = c.getSource().getLevel().getRecipeManager().getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get());
         boolean bayer = net.neoforged.fml.ModList.get().isLoaded("tfc_ie_addon");
-        int expected = bayer ? 24 : 23;
+        int expected = bayer ? 29 : 24;
         check(c, recipes.size() == expected
+            && recipes.stream().anyMatch(h -> h.id().equals(DestroyExtras.rl("industry/polymer_start")))
             && recipes.stream().anyMatch(h -> h.id().equals(DestroyExtras.rl("metallurgy/bayer_digest"))) == bayer
             && recipe(c.getSource().getLevel(), "regenerate_etchant").regeneration()
             && recipe(c.getSource().getLevel(), "regenerate_etchant_l1").regeneration(),

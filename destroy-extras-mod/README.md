@@ -288,6 +288,10 @@ API сверено по jar Create 6.0.10 (`FluidHelper`, `ArmInteractionPointTy
 жидкости и молекулы не добавляются. Произвольная devtest-маска и старый одноразовый маршрут L1 сохраняют прежнее
 поведение. Металлизация via и финальная сборка выполняются затем в EE Extras.
 
+## Первая партия полимера
+
+Для старта без готового PE добавлен отдельный игровой рецепт [industry/polymer_start](src/main/resources/data/destroy_extras/recipe/industry/polymer_start.json). Это кандидат для проверки на сервере. Плата, порты и критерии описаны в [маршруте первой партии](../industry/chemistry/wave1/polymers/README.md#первая-партия-в-процессоре). Ранний провод из AFC остаётся доступен независимо от этого маршрута.
+
 ## M13: химическая металлургия и алюминий
 
 Блок `destroy_extras:metallurgical_processor` выполняет datapack-рецепты `destroy_extras:metallurgy`: два предметных

@@ -31,7 +31,7 @@ import tfc.destroy.extras.DestroyExtras;
 /** B2. Separate board controls from the five batches made with the cheapest foil input. */
 final class ScrapCraftTest {
     private static final String SCRAP = "destroy_extras:electronic_scrap";
-    private static final BlockPos TABLE = new BlockPos(4, -49, 39);
+    static final BlockPos TABLE = new BlockPos(4, -49, 39);
     private final ServerLevel level;
     private final FakePlayer player;
     private final Consumer<String> log;
@@ -65,19 +65,23 @@ final class ScrapCraftTest {
     }
 
     private ItemStack craft(String path, List<ItemStack> items, String output) {
+        var result = takeCraft(DestroyExtras.rl("survival/" + path), items, output, 1);
+        require(result.get(PcbItems.PCB_TOPOLOGY.get()) == null, "pattern on output");
+        return result;
+    }
+
+    ItemStack takeCraft(ResourceLocation id, List<ItemStack> items, String output, int count) {
         var manager = level.getRecipeManager();
         var input = CraftingInput.of(items.size() > 3 ? 3 : items.size(), items.size() > 3 ? 3 : 1, items);
         var matches = manager.getRecipesFor(RecipeType.CRAFTING, input, level);
-        var id = DestroyExtras.rl("survival/" + path);
         require(matches.size() == 1 && matches.getFirst().id().equals(id), id + " matches=" + matches);
         var menu = new CraftingMenu(1, player.getInventory(), ContainerLevelAccess.create(level, TABLE));
         for (int i = 0; i < items.size(); i++) menu.getSlot(i + 1).set(items.get(i));
         menu.slotsChanged(menu.getSlot(1).container);
         for (int i = 0; i < items.size(); i++)
-            require(ItemStack.matches(menu.getSlot(i + 1).getItem(), items.get(i)), "preview " + path);
-        var result = take(menu, output, 1);
-        for (int i = 0; i <= 9; i++) require(menu.getSlot(i).getItem().isEmpty(), "remaining " + path + "/" + i);
-        require(result.get(PcbItems.PCB_TOPOLOGY.get()) == null, "pattern on output");
+            require(ItemStack.matches(menu.getSlot(i + 1).getItem(), items.get(i)), "preview " + id);
+        var result = take(menu, output, count);
+        for (int i = 0; i <= 9; i++) require(menu.getSlot(i).getItem().isEmpty(), "remaining " + id + "/" + i);
         return result;
     }
 
