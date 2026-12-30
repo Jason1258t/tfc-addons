@@ -292,14 +292,19 @@ final class M13Test {
     private static int build(CommandContext<CommandSourceStack> c) {
         reset();
         ServerLevel level = c.getSource().getLevel();
-        place(level, PROCESS, DestroyExtras.METALLURGY_BLOCK.get().defaultBlockState());
-        place(level, BATTERY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
-        place(level, SOURCE, DestroyExtrasTest.SOURCE_BLOCK.get().defaultBlockState());
-        wire(level, BATTERY, 0, PROCESS, 0);
-        wire(level, BATTERY, 1, PROCESS, 1);
-        power(level, 600);
+        install(level, PROCESS);
         check(c, level.getBlockEntity(PROCESS) instanceof MetallurgicalProcessorBlockEntity, "процессор и EE-узлы установлены");
         return report(c);
+    }
+
+    static void install(ServerLevel level, BlockPos processor) {
+        BlockPos battery = processor.east(2);
+        place(level, processor, DestroyExtras.METALLURGY_BLOCK.get().defaultBlockState());
+        place(level, battery, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+        place(level, processor.west(2), DestroyExtrasTest.SOURCE_BLOCK.get().defaultBlockState());
+        wire(level, battery, 0, processor, 0);
+        wire(level, battery, 1, processor, 1);
+        power(level, battery, 600);
     }
 
     private static int load(CommandContext<CommandSourceStack> c, String testCase) {
@@ -366,18 +371,22 @@ final class M13Test {
     /** Измерение обеих сторон. Наличие выхода не означает сохранения металла. */
     private static int balance(CommandContext<CommandSourceStack> c) {
         var level = c.getSource().getLevel();
-        var p = process(level);
-        say(c, "REG tick=" + level.getGameTime() + " recipe=" + p.recipeId() + " batches=" + p.batches
+        reportBalance(level, PROCESS, line -> say(c, line));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    static void reportBalance(ServerLevel level, BlockPos pos, java.util.function.Consumer<String> out) {
+        var p = (MetallurgicalProcessorBlockEntity) level.getBlockEntity(pos);
+        out.accept("REG tick=" + level.getGameTime() + " recipe=" + p.recipeId() + " batches=" + p.batches
             + " progress=" + p.progress + " volts=" + (p.device() == null ? 0 : p.device().measuredVoltage()));
         for (var tank : List.of(p.input, p.reagent, p.output, p.secondaryOutput)) {
             var stack = tank.getFluid();
             String role = tank == p.input ? "input" : tank == p.reagent ? "chlorine" : tank == p.output ? "return" : "side";
-            say(c, "REG " + role + " mb=" + stack.getAmount()
+            out.accept("REG " + role + " mb=" + stack.getAmount()
                 + " FeIII=" + EtchingChemistry.moles(stack, DestroyMolecules.IRON_III)
                 + " FeII=" + EtchingChemistry.moles(stack, DestroyMolecules.IRON_II)
                 + " CuII=" + EtchingChemistry.moles(stack, DestroyMolecules.COPPER_II));
         }
-        return Command.SINGLE_SUCCESS;
     }
 
     private static int assertCase(CommandContext<CommandSourceStack> c, String testCase) {
@@ -467,7 +476,10 @@ final class M13Test {
     }
     private static int power(CommandContext<CommandSourceStack> c, double volts) { power(c.getSource().getLevel(), volts); return Command.SINGLE_SUCCESS; }
     private static void power(ServerLevel level, double volts) {
-        CreativeBatteryDevice b = DevicesSavedData.load(level).getDevice(BATTERY, CreativeBatteryDevice.class);
+        power(level, BATTERY, volts);
+    }
+    static void power(ServerLevel level, BlockPos battery, double volts) {
+        CreativeBatteryDevice b = DevicesSavedData.load(level).getDevice(battery, CreativeBatteryDevice.class);
         b.voltage = volts; b.acFrequency = 0; DevicesSavedData.load(level).setDirty();
     }
     private static void wire(ServerLevel level, BlockPos a, int na, BlockPos b, int nb) {

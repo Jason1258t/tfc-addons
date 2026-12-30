@@ -68,10 +68,7 @@ import tfc.destroy.extras.recipe.MembraneElectrolysisRecipe;
 public final class ReactorTest {
     private static final List<String> STAGES = List.of("build", "feed", "gases", "uv", "cool", "iron",
         "analyse", "load", "start", "second", "result");
-    private static final BlockPos M2 = new BlockPos(6, -57, 8), UV = new BlockPos(18, -57, 8),
-        BASIC = new BlockPos(30, -57, 8), H = new BlockPos(6, -57, 20), CL = H.east(8),
-        FE = H.east(16), BATH = H.east(24), WATER_TANK = H.east(30), WASTE = BATH.below(3),
-        AIR = H.east(34);
+    private final BlockPos M2, UV, BASIC, H, CL, FE, BATH, WATER_TANK, WASTE, AIR, PROCESSOR;
     private static final ResourceLocation SAVE = ResourceLocation.fromNamespaceAndPath(DestroyExtrasTest.MOD_ID, "pcb");
     private final CommandSourceStack source;
     private final ServerLevel level;
@@ -81,6 +78,19 @@ public final class ReactorTest {
         this.source = source;
         level = source.getLevel();
         data = level.getServer().getCommandStorage().get(SAVE).copy();
+        // Старые сохранения стенда без высоты остаются на прежних координатах.
+        int y = data.contains("RigY") ? data.getInt("RigY") : data.getInt("Index") == 0 ? -49 : -57;
+        M2 = new BlockPos(6, y, 8);
+        UV = M2.east(12);
+        BASIC = M2.east(24);
+        H = M2.south(12);
+        CL = H.east(8);
+        FE = H.east(16);
+        BATH = H.east(24);
+        WATER_TANK = H.east(30);
+        WASTE = BATH.below(3);
+        AIR = H.east(34);
+        PROCESSOR = WASTE.north(10);
     }
 
     @SubscribeEvent
@@ -99,6 +109,14 @@ public final class ReactorTest {
                 mounts(stage.equals("remounts"));
                 say("END " + stage + " passed=1");
                 return 1;
+            } else if (stage.equals("station") || stage.equals("balance")) {
+                check(index == STAGES.size(), "incomplete run");
+                if (stage.equals("station")) {
+                    for (var pos : List.of(PROCESSOR, PROCESSOR.west(2), PROCESSOR.east(2)))
+                        check(level.isLoaded(pos) && level.isEmptyBlock(pos), "M13 occupied " + pos);
+                    M13Test.install(level, PROCESSOR);
+                }
+                M13Test.reportBalance(level, PROCESSOR, this::say);
             } else if (stage.equals("gas") || stage.equals("ammonia")) {
                 check(index == STAGES.size(), "incomplete run");
                 if (stage.equals("gas")) gas(); else ammonia();
@@ -148,8 +166,21 @@ public final class ReactorTest {
     }
 
     private void build() {
-        for (BlockPos p : BlockPos.betweenClosed(4, -60, 3, 41, -55, 21))
-            check(level.isLoaded(p) && level.isEmptyBlock(p), "need empty loaded area " + p);
+        var old = new BlockPos(4, -60, 3);
+        boolean oldLoaded = level.isLoaded(old);
+        // Дожидаемся только чанков, запрошенных сценарием через forceload. Не создаём новых билетов.
+        for (int x = 0; x <= 2; x++) for (int z = 0; z <= 1; z++) {
+            if (level.getForcedChunks().contains(net.minecraft.world.level.ChunkPos.asLong(x, z)))
+                level.getChunk(x, z);
+        }
+        say("site y=" + M2.getY() + " oldLoaded=" + oldLoaded
+            + " oldState=" + (level.isLoaded(old) ? level.getBlockState(old) : "unloaded"));
+        // Включаем место для баков четвёртой партии. Не расчищаем постройки и рельеф.
+        for (BlockPos p : BlockPos.betweenClosed(M2.offset(-3, -3, -6), AIR.offset(1, 2, 4))) {
+            if (!level.isLoaded(p)) throw new IllegalStateException("unloaded " + p);
+            if (!level.isEmptyBlock(p)) throw new IllegalStateException("occupied " + p + " " + level.getBlockState(p));
+        }
+        data.putInt("RigY", M2.getY());
         check(DestroyExtrasTest.buildIndustrial(level, M2, SOUTH), "M2 formation");
         form(UV, Reactors.UV);
         form(BASIC, Reactors.BASIC);
@@ -176,7 +207,7 @@ public final class ReactorTest {
         check(template.createStructure(level, cell, SOUTH, null), "reactor formation " + cell);
     }
 
-    private static BlockPos m2Power() { return ElectrolyzerRig.power(M2, SOUTH); }
+    private BlockPos m2Power() { return ElectrolyzerRig.power(M2, SOUTH); }
 
     private void power(BlockPos pos, int volts) {
         var devices = DevicesSavedData.load(level);
@@ -412,7 +443,6 @@ public final class ReactorTest {
     }
 
     /** После штатной загрузки и до дальнейших экспериментов с продуктами. */
-    private static final BlockPos PROCESSOR = new BlockPos(30, -60, 10);
 
     private void recycle(String step) {
         var p = (tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlockEntity) level.getBlockEntity(PROCESSOR);
@@ -428,6 +458,7 @@ public final class ReactorTest {
         var anode = port(ElectrolyzerRig.world(M2, SOUTH, 2, 2, 1), UP);
         switch (step) {
             case "supply" -> {
+                M13Test.power(level, PROCESSOR.east(2), 600);
                 check(!data.contains("Supply") && amount(anode) == 200 && amount(port(CL, EAST)) == 0
                     && amount(port(CL, WEST)) == 0, "source before analysis");
                 var actual = move(anode, port(CL, WEST), 50);
