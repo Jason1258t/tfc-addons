@@ -126,17 +126,18 @@ public final class HomeResidenceProbe {
         var initial=image(c);
         var old=Home18.offer(draft,HomeRequest.Action.MOVE);
         var restore=new java.util.LinkedHashMap<BlockPos,BlockState>();
+        // Changing one door half can update its partner before the next write.
+        barrier.keySet().forEach(p->restore.put(p,l.getBlockState(p)));
         try {
-            barrier.forEach((p,state)->{
-                restore.put(p,l.getBlockState(p));
-                check(l.setBlock(p,state,Block.UPDATE_CLIENTS),"barrier "+p);
-            });
+            barrier.forEach((p,state)->l.setBlock(p,state,Block.UPDATE_CLIENTS));
+            barrier.forEach((p,state)->check(l.getBlockState(p).equals(state),"barrier "+p));
             var rejected=HomeBook.page(c.actor(),old);
             check(!rejected.getBoolean("Success") && rejected.getString("Error").startsWith(reason),"wrong denial "+rejected);
             var view=Home18.page(draft);
             check(!view.contains("Signature") && view.getString("Status").contains(reason),"blocked card "+view);
         } finally {
             restore.forEach((p,state)->l.setBlock(p,state,Block.UPDATE_CLIENTS));
+            restore.forEach((p,state)->check(l.getBlockState(p).equals(state),"restore barrier "+p));
         }
         check(!HomeBook.page(c.actor(),old).getBoolean("Success") && initial.equals(image(c)),"stale move or changed ledger");
     }
