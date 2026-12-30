@@ -1,6 +1,6 @@
 allprojects {
     afterEvaluate {
-        def suites = [pizzaOrder:'PizzaOrderChecks',mail:'MailChecks',rescue:'RescueChecks',inbox:'InboxChecks',dispatch:'DispatchChecks',staff:'StaffChecks',queue:'QueueChecks',returns:'ReturnChecks',kit:'KitChecks',hold:'HoldChecks']
+        def suites = [pizzaOrder:'PizzaOrderChecks',mail:'MailChecks',rescue:'RescueChecks',inbox:'InboxChecks',dispatch:'DispatchChecks',staff:'StaffChecks',queue:'QueueChecks',returns:'ReturnChecks',kit:'KitChecks',hold:'HoldChecks',keep:'KeepChecks']
         tasks.register('compilePizzaOrderChecks', JavaCompile) {
             dependsOn tasks.named('classes')
             source(suites.values().collect { project.file("reports/k18/${it}.java") })

@@ -292,6 +292,22 @@ public final class MailRoutes extends SettlementData {
         if (src!=null) src.note="Получатель отказался от посылки";
     }
 
+    // A refusal can wait for the sender's address before the collection trip exists.
+    void keep(Address a,UUID receipt) {
+        mutable();
+        require(boxes.get(a.seal)==a && receipt!=null,"Проверьте ящик получателя");
+        var trip=trips.get(receipt);
+        if (trip!=null) {
+            require(a.seal.equals(trip.to),"Проверьте получателя возврата");
+            stopCollection(trip);
+            return;
+        }
+        require(a.declining && receipt.equals(a.parcelId) && !a.parcel.isEmpty(),"Отказ уже изменился");
+        a.declining=false;
+        a.note="Отказ отменён. Посылка осталась в ящике";
+        changed();
+    }
+
     void stopCollection(Trip t) {
         require(t.phase==Phase.COLLECT && trips.get(t.id)==t,"Проверьте обратный рейс");
         var dest=boxes.get(t.to);

@@ -231,7 +231,8 @@ public final class MailMenu {
                     var src=own.sender==null?null:mail.address(own.sender,own.town);
                     if (src!=null) text.append(" · от "+src.name);
                     text.append(button(actor,box,"Забрать посылку","parcel",own.parcelId,own.parcel));
-                    if (own.declining) text.append(" · ждёт возврата");
+                    if (own.declining) text.append(" · ждёт возврата")
+                            .append(button(actor,box,"Оставить в ящике","keep",own.parcelId,null));
                     else if (own.sender!=null) text.append(button(actor,box,"Отказаться","decline",own.parcelId,own.parcel));
                 }
                 else text.append("свободно");
@@ -369,9 +370,8 @@ public final class MailMenu {
                     mail.decline(own,o.target);
                 }
                 case "keep" -> {
-                    var t=mail.trips.get(o.target);
-                    require(t!=null && t.phase==Phase.COLLECT && own.seal.equals(t.to) && own.intact(l),OLD);
-                    mail.stopCollection(t);
+                    require(own.intact(l),OLD);
+                    mail.keep(own,o.target);
                 }
                 case "cancel" -> {
                     var t=mail.trips.get(o.target);
