@@ -12,10 +12,42 @@ from followups_1198 import plan
 TARGET = '752d1e6b-1f0e-4ecc-894e-4e26fe889273'
 
 
-def validate(lines):
+def observations(lines, groups):
     require('CRASH_READY' not in lines and 'ASSERTFAIL' not in lines, 'wrong mode or failed command')
-    events = [line.split('FRONTIER VISIT18 ',1)[1] for line in lines.splitlines()
-              if 'FRONTIER VISIT18 ' in line and 'FRONTIER VISIT18 id=' not in line]
+    seed = (HERE/'seed-075d.txt').read_text().splitlines()[2:]
+    require(len(seed)==6 and len(set(seed))==6 and seed[0].startswith('id='+TARGET+' '), 'seed identities')
+    events = []
+    pending = []
+    for line in lines.splitlines():
+        if 'FRONTIER VISIT18 ' not in line:
+            continue
+        row = line.split('FRONTIER VISIT18 ',1)[1]
+        if row.startswith('id='):
+            pending.append(row)
+        else:
+            require(pending == (seed if len(events) in groups else []), 'unexpected identity group before '+row)
+            pending.clear()
+            events.append(row)
+    require(not pending, 'extra identities')
+    ticks = [int(value) for row in events for value in re.findall(r' tick=(\d+)$',row)]
+    require(ticks == sorted(ticks), 'reversed game time')
+    return events
+
+
+def validate_carry(lines):
+    events = observations(lines,{0,1,3,4,5})
+    require(len(events)==6,'missing or duplicate events')
+    before, control, attempt, stopped, after, release = events
+    times = [re.fullmatch('check '+COHORT+r' tick=(\d+)',event) for event in (before,after)]
+    require(all(times) and int(times[1][1])-int(times[0][1])>=200, 'missing follow-up')
+    require(control=='carry control=chest pickup=1 place=1', 'no positive control')
+    require(re.fullmatch(r'carry actor=foreign carrying=false source=.+ claims=3',attempt), 'foreign pickup')
+    require(re.fullmatch(r'carry foreign=blocked private=kept roster=6 tick=\d+',stopped), 'state loss')
+    require(re.fullmatch(r'release fixtureTickets=0 tick=\d+',release), 'ticket not released')
+
+
+def validate(lines):
+    events = observations(lines,{0,1,3})
     require(len(events)==5,'missing or duplicate events')
     check, original, checkpoint, updated, done = events
     require(re.fullmatch('check '+COHORT+r' tick=\d+',check),'wrong cohort')
@@ -30,11 +62,11 @@ def validate(lines):
     return proc
 
 
-def audit(request, receipt, metadata, marker):
+def audit(request, receipt, metadata, marker, name='disk'):
     seed=absence()
     require(check(seed['steps'][0],{},seed)[:2]==(SEED,'passed'),'seed receipt')
     spec=plan()
-    step=next(s for s in spec['steps'] if s['name']=='disk')
+    step=next(s for s in spec['steps'] if s['name']==name)
     req=read(request)
     meta=metadata.read_text()
     raw=marker.read_text()
@@ -44,15 +76,23 @@ def audit(request, receipt, metadata, marker):
     require(meta.startswith('Задание '+job+' ') and 'Задание '+job+',' in raw and
             'Приёмка: ПРОЙДЕНА.' in meta and spec['manifest'] in meta and
             req['snapshot']==spec['snapshot'] and req['requestKey'] in meta,'wrong job or snapshot')
+    require('после задания '+SEED in meta and 'мир сохранён:' not in meta and 'levelType' not in req
+            and req.get('resultMode')=='metadata' and 'frontier.visit18.disposable' not in request.read_text(),
+            'wrong mode or chain')
     require(req['kind']=='server' and req['commands']==step['cmd'] and req['failOn']==['ASSERTFAIL'],
             'unexpected commands')
     parent(step,{'seed':(SEED,True)},req,meta)
-    require((HERE/'seed-075d.txt').read_text().splitlines()[2].startswith('id='+TARGET+' '),'wrong seed trader')
-    proc=validate('\n'.join(line for line in raw.splitlines() if line.startswith('[')))
-    print('normal readback verified',job,proc,TARGET)
+    lines='\n'.join(line for line in raw.splitlines() if line.startswith('['))
+    if name=='carry':
+        validate_carry(lines)
+        print('carry markers verified',job)
+    else:
+        print('disk markers verified',job,validate(lines),TARGET,'check clean shutdown separately')
 
 
 if __name__=='__main__':
-    if len(sys.argv)!=5:
-        raise SystemExit('disk_receipt.py request.json receipt.txt metadata.txt markers.txt')
-    audit(*map(Path,sys.argv[1:]))
+    carry = sys.argv[1:2]==['--carry']
+    paths = sys.argv[2:] if carry else sys.argv[1:]
+    if len(paths)!=4:
+        raise SystemExit('disk_receipt.py [--carry] request.json receipt.txt metadata.txt markers.txt')
+    audit(*map(Path,paths),name='carry' if carry else 'disk')

@@ -11,13 +11,18 @@ from candidate import require, sha
 from economy_1204 import JAR, PATH, COINS
 
 OBSERVED = re.compile(r'FRONTIER RECIPES18 OBSERVED recipes=(\d+) items=(\d+) fluids=(\d+) blocks=(\d+) '
-                      r'codecErrors=(\d+) previewErrors=(\d+) size=(\d+) sha256=([0-9a-f]{64})')
+                      r'codecErrors=(\d+) previewErrors=(\d+) size=(\d+) sha256=([0-9a-f]{64})$')
 
 
 def ingest(file, log):
-    match = set(OBSERVED.findall(log))
-    require('ASSERTFAIL' not in log and len(match)==1, 'ambiguous collection')
-    *counts, length, digest = match.pop()
+    # stand_log echoes the search expression in its header. Only count actual log rows.
+    lines = [line for line in log.splitlines() if not line.startswith('Задание ')]
+    markers = [line for line in lines if 'FRONTIER RECIPES18 OBSERVED' in line]
+    require(not any('ASSERTFAIL' in line for line in lines) and len(markers)==1, 'ambiguous collection')
+    match = OBSERVED.search(markers[0])
+    require(match and markers[0].count('FRONTIER RECIPES18 OBSERVED')==1, 'invalid marker')
+    *counts, length, digest = match.groups()
+    require(0 < int(length) <= 2*1024*1024 and all(int(n)>0 for n in counts[:4]), 'invalid size or empty registry')
     require(file.is_file() and not file.is_symlink() and file.stat().st_size==int(length)
             and sha(file)==digest, 'export mismatch')
     recipes = {}
