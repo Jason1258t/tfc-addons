@@ -40,10 +40,12 @@ public final class PolymerStartTest {
     private static final List<String> STEPS = List.of("build", "gas", "water", "read");
     private static final List<String> RAW = List.of("empty", "raw", "balance", "observe");
 
+    private static final List<String> WET = List.of("vessel", "prime", "inject", "measure");
+
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("industrypolymer").requires(s -> s.hasPermission(2));
-        for (String stage : java.util.stream.Stream.concat(STEPS.stream(), RAW.stream()).toList()) root.then(Commands.literal(stage).executes(c -> run(c.getSource(), stage)));
+        for (String stage : java.util.stream.Stream.of(STEPS, RAW, WET).flatMap(List::stream).toList()) root.then(Commands.literal(stage).executes(c -> run(c.getSource(), stage)));
         event.getDispatcher().register(root);
     }
 
@@ -58,7 +60,10 @@ public final class PolymerStartTest {
             var id = DestroyExtras.rl("test/polymer");
             var state = storage.get(id).copy();
             boolean rawPath = RAW.contains(stage);
-            int step = (rawPath ? RAW : STEPS).indexOf(stage);
+            boolean wetPath = WET.contains(stage);
+            int step = (wetPath ? WET : rawPath ? RAW : STEPS).indexOf(stage);
+            if (step == 0) state.putBoolean("WetPath", wetPath);
+            require(state.getBoolean("WetPath") == wetPath, "wrong scenario");
             if (step == 0) state.putBoolean("RawPath", rawPath);
             require(state.getBoolean("RawPath") == rawPath, "wrong scenario");
             require(level == level.getServer().overworld() && state.getInt("Step") == step, stage);
@@ -79,9 +84,9 @@ public final class PolymerStartTest {
             var gas = output(level, "crude_oil", 4, 1000);
             var acid = output(level, "borax", 0, 500);
             switch (stage) {
-                case "build", "empty" -> {
+                case "build", "empty", "vessel" -> {
                     require(quantity(vat, PROPENE) == 0 && quantity(vat, ISOPROPANOL) == 0, "dirty vat");
-                    if (!rawPath) checkProducts(source);
+                    if (!rawPath && !wetPath) checkProducts(source);
                 }
                 case "gas" -> {
                     var split = Objects.requireNonNull(SeparationRecipe.find(level, "column", gas));
@@ -102,6 +107,24 @@ public final class PolymerStartTest {
                     require(portActual == 0 && vatSim == 0 && rawSim == 1000, "recheck fraction boundary");
                     fill(level, gas.copyWithAmount(250));
                 }
+                case "prime" -> {
+                    require(amount(acid, WATER) > 0 && amount(acid, PROTON) > 0
+                        && amount(acid, PROPENE) == 0, "borax feed");
+                    fill(level, acid);
+                    source.sendSystemMessage(Component.literal("POLY primed=500"));
+                }
+                case "inject" -> {
+                    report(source, vat);
+                    require(quantity(vat, WATER) > 0 && quantity(vat, PROTON) > 0, "empty aqueous phase");
+                    for (var species : List.of(PROPENE, METHANE, ETHENE, BUTADIENE, ISOPROPANOL, ACETONE))
+                        require(quantity(vat, species) == 0, "unexpected " + species.getFullID());
+                    var input = gas.copyWithAmount(250);
+                    for (var species : List.of(PROPENE, METHANE, ETHENE, BUTADIENE))
+                        require(amount(input, species) > 0, "gas lacks " + species.getFullID());
+                    double target = amount(input, PROPENE);
+                    fill(level, input);
+                    source.sendSystemMessage(Component.literal("POLY injected=250 propeneIn=" + target));
+                }
                 case "raw" -> {
                     require(amount(gas, CYCLOHEXENE) == 0, "side product already present");
                     fill(level, gas.copyWithAmount(250));
@@ -118,7 +141,7 @@ public final class PolymerStartTest {
                     require(amount(acid, WATER) > 0 && amount(acid, PROTON) > 0, "borax feed");
                     fill(level, acid);
                 }
-                case "read", "observe" -> {
+                case "read", "observe", "measure" -> {
                     report(source, vat);
                     double alcohol = quantity(vat, ISOPROPANOL);
                     require(alcohol > 0 && quantity(vat, PROPENE) < amount(gas, PROPENE) / 4, "no conversion");
