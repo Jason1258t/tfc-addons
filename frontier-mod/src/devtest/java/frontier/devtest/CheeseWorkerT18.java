@@ -45,7 +45,9 @@ public final class CheeseWorkerT18 {
     private static final BlockPos WORK=BASE.offset(12,0,1), BARREL=WORK.east(10);
     private static final BlockPos SALT_BARREL=BARREL.south(4), VAT=WORK.south(12).east(5);
     private static MilkVat vat;
-    private static boolean milkMode,picked,drawn,poured,returned;
+    private static boolean milkMode,picked,drawn,poured,returned,journey;
+    private static UUID milkReceipt,milkWorker;
+    private static Tag returnedBarrel;
     private static final String SALT="tfc:salt_water",WHEEL="firmalife:gouda_wheel";
     private static boolean wheelMode,wheelReady,released;
     private static final BlockPos CELLAR=BASE.offset(17,0,10), FLOOR=CELLAR.below(), DOOR=CELLAR.north(2);
@@ -61,7 +63,7 @@ public final class CheeseWorkerT18 {
     private static long wheelTick=-1;
     private static ItemStack sourceCurds,head;
     private static NetworkBookF16 book;
-    private static String result;
+    private static String result,milkProof,cellarProof;
     private static UUID vacancy,order;
     private static Object clock;
     private static CompoundTag original;
@@ -79,20 +81,23 @@ public final class CheeseWorkerT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-cheese-worker18-test").requires(src->src.hasPermission(4));
-        for (String mode:new String[]{"start","wheel","milk","cellar","service","refill","manual"}) cmd.then(Commands.literal(mode).executes(c->{
+        for (String mode:new String[]{"start","wheel","milk","cellar","service","refill","manual","journey"}) cmd.then(Commands.literal(mode).executes(c->{
             boolean resume=mode.equals("refill");
             if (result!=null || ticks!=0 || resume==SettlementRoster.get(c.getSource().getServer().overworld()).towns().isEmpty()) return 0;
             refill=resume;
-            manual=mode.equals("manual");
+            journey=mode.equals("journey");
+            manual=journey || mode.equals("manual");
             serviceMode=refill || manual || mode.equals("service");
             cellarMode=serviceMode || mode.equals("cellar");
             wheelMode=cellarMode || mode.equals("wheel");
-            milkMode=mode.equals("milk");
+            milkMode=journey || mode.equals("milk");
             result="RUNNING";
-            c.getSource().sendSuccess(()->Component.literal(LOG+(serviceMode?"START "+mode:cellarMode?"START cellar":wheelMode?"START wheel":milkMode?"START milk":"START")),false);
+            c.getSource().sendSuccess(()->Component.literal(LOG+(journey?"START journey":serviceMode?"START "+mode:cellarMode?"START cellar":wheelMode?"START wheel":milkMode?"START milk":"START")),false);
             return 1;
         }));
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
+            if (milkProof!=null) c.getSource().sendSuccess(()->Component.literal(milkProof),false);
+            if (cellarProof!=null) c.getSource().sendSuccess(()->Component.literal(cellarProof),false);
             c.getSource().sendSuccess(()->Component.literal(LOG+result+" ticks="+ticks),false);
             return result!=null && result.startsWith("PASS ")?1:0;
         })));
@@ -136,7 +141,9 @@ public final class CheeseWorkerT18 {
         require(ItemStack.matches(box.getItem(0),item(RENNET).copyWithCount(rennet))
                 && ItemStack.matches(box.getItem(1),item(CLOTH).copyWithCount(cloth)),"unexpected supplies "+box.getItem(0)+" "+box.getItem(1));
         require(ItemStack.matches(box.getItem(3),fourth),"fourth slot "+box.getItem(3));
-        for (int i=4;i<box.getContainerSize();i++) require(box.getItem(i).isEmpty(),"unexpected output "+i);
+        if (returnedBarrel!=null) verifyJourney();
+        for (int i=returnedBarrel==null?4:5;i<box.getContainerSize();i++)
+            require(box.getItem(i).isEmpty(),"unexpected output "+i);
     }
     private static LandBook.Request staff(LandBook.Action action,long signature) {
         return new LandBook.Request(MENU,action,WORK,WORK,WORK,LandBook.NONE,signature,1);
@@ -263,6 +270,7 @@ public final class CheeseWorkerT18 {
     }
 
     private static void signMilk() throws Exception {
+        if (journey) rate(0f,true); // Do not advance the calendar during the added transport leg.
         var page=milkList();
         require(page.getString("Phase").equals("FREE") && !page.contains("Order")
                 && endpoint(page,"Sources",VAT,10000) && endpoint(page,"Receivers",BARREL,0),"milk endpoints "+page);
@@ -338,7 +346,29 @@ public final class CheeseWorkerT18 {
         available(true);
         quote();
         contents("minecraft:milk",4000,0);
-        result="PASS milk=4000 reserve=6000 stale=blocked cancelled=true empty=true cheese=ready";
+        if (journey) {
+            milkReceipt=order;
+            milkWorker=worker;
+            returnedBarrel=chest(WORK).getItem(4).save(level.registryAccess()).copy();
+            milkMode=false;
+            last="";
+            restartWalk();
+            sign(); // same worker, same receiving barrel, no second fill
+            require(!milkReceipt.equals(order),"milk and curd receipts must differ");
+            milkProof=LOG+"CHECKPOINT milk=4000 reserve=6000 stale=blocked cancelled=true empty=true cheese=ready"
+                    +" worker="+worker+" milkOrder="+milkReceipt+" curdOrder="+order;
+            System.out.println(milkProof);
+        } else result="PASS milk=4000 reserve=6000 stale=blocked cancelled=true empty=true cheese=ready";
+    }
+
+    private static void verifyJourney() {
+        require(milkWorker.equals(worker) && picked && drawn && poured && returned,"different milk carrier");
+        emptyCarrier();
+        require(returnedBarrel.equals(chest(WORK).getItem(4).save(level.registryAccess())),"carrier changed");
+        var reserve=vat.tank().getFluidInTank(0);
+        require(level.getBlockEntity(VAT)==vat && vat.capacity()==10000 && reserve.getAmount()==6000
+                && BuiltInRegistries.FLUID.getKey(reserve.getFluid()).toString().equals("minecraft:milk"),"milk reserve changed");
+        require(barrel==level.getBlockEntity(BARREL) && !barrel.isRemoved(),"changed receiving barrel");
     }
 
     private static boolean hire() throws Exception {
@@ -980,8 +1010,9 @@ public final class CheeseWorkerT18 {
                     require(room.tracked(CELLAR) && SettlementService.balance(context())==128
                             && SettlementPayroll.get(level).account(worker).paidTotal()==64,"room or wages");
                     if (serviceMode) {
-                        System.out.println(LOG+"CHECKPOINT cellar=RIPEN count=4 aging=true door=open stale=blocked"
-                                +" replay=blocked once=true walk=true wheel="+order+" cellar="+cellarOrder);
+                        cellarProof=LOG+"CHECKPOINT cellar=RIPEN count=4 aging=true door=open stale=blocked"
+                                +" replay=blocked once=true walk=true wheel="+order+" cellar="+cellarOrder;
+                        System.out.println(cellarProof);
                         service=new CheeseServiceT18(book,MENU,WORK,CELLAR,clock);
                         service.begin(cellarOrder);
                         return;
@@ -1016,11 +1047,23 @@ public final class CheeseWorkerT18 {
                 service.restore();
                 npc=level.getEntity(worker).position();
             } else if (ticks==90) setup();
-            if (ticks>=(refill?2000:manual?6400:serviceMode?7800:cellarMode?5400:wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
+            if (ticks>=(journey?9400:refill?2000:manual?6400:serviceMode?7800:cellarMode?5400:wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
             if (cellarMode && (service!=null || cellarOrder!=null)) logRoute();
             if (service!=null) {
                 walk();
                 result=service.step(npc,manual);
+                if (journey && result.startsWith("PASS ")) {
+                    verifyJourney();
+                    contents("firmalife:whey",4000,0);
+                    // Freshness was verified at placement. The 696000-tick aging step may spoil the spare.
+                    var spare=chest(WORK).getItem(2);
+                    require(spare.getCount()==1 && spare.is(sourceCurds.getItem()),"missing spare curd");
+                    require(milkReceipt!=null && curdOrder!=null && cellarOrder!=null && passedDoor && placements==1,
+                            "broken chain of receipts");
+                    require(java.util.Set.of(milkReceipt,curdOrder,order,cellarOrder).size()==4,"duplicate receipt");
+                    result+=" journey=linked milk=4000 reserve=6000 whey=4000 curds=1 carrier=returned worker="+worker
+                            +" milkOrder="+milkReceipt+" curdOrder="+curdOrder+" wheel="+order+" cellar="+cellarOrder;
+                }
             } else if (order==null) {
                 if (ticks%10!=0 || !hire()) return;
                 if (milkMode) signMilk();

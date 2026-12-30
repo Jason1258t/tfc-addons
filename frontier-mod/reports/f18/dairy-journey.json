@@ -1,0 +1,20 @@
+{
+  "frontier-dairy-journey18": {
+    "steps": [
+      {
+        "name": "journey",
+        "kind": "server",
+        "levelType": "minecraft:flat",
+        "save": true,
+        "cmd": ["frontier-cheese-worker18-test journey", "sleep 490", "frontier-cheese-worker18-test report"],
+        "expect": [
+          "FRONTIER CHEESEWORKER18 CHECKPOINT milk=4000 reserve=6000 stale=blocked cancelled=true empty=true cheese=ready",
+          "FRONTIER CHEESEWORKER18 CHECKPOINT cellar=RIPEN count=4 aging=true door=open stale=blocked replay=blocked once=true walk=true",
+          "FRONTIER CHEESEWORKER18 PASS manual=1 remaining=3 credited=0 lost=true stale=blocked cleared=true replay=blocked accelerated=true journey=linked milk=4000 reserve=6000 whey=4000 curds=1 carrier=returned worker="
+        ],
+        "failOn": ["ASSERTFAIL", "FRONTIER CHEESEWORKER18 FAIL"],
+        "timeout": 1800
+      }
+    ]
+  }
+}
