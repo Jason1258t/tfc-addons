@@ -1,0 +1,28 @@
+import java.security.MessageDigest
+allprojects {
+    afterEvaluate {
+        def base=project.file('build/wave18/ae80caf6')
+        def game=new File(base,'frontier-0.1.0-beta.1.jar')
+        def test=new File(base,'frontier-0.1.0-beta.1-devtest.jar')
+        def digest={ f -> MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+        assert digest(game)=='5d5f57016028046a8920e465c9b88a0ad7fd6c8f2b92f185b503ada8138268e4'
+        assert digest(test)=='b5f3679a405768b8ac8a2d1952e70006c8876a081b45679bf968eefdb715926d'
+        def compile=tasks.register('compileUpgradeProbe',JavaCompile) {
+            source project.file('reports/wave18/upgrade/Upgrade18.java')
+            options.compilerArgs.add("-Xlint:deprecation")
+            classpath=project.files(game,test,sourceSets.main.compileClasspath)
+            destinationDirectory=layout.buildDirectory.dir('upgrade-probe/classes')
+        }
+        tasks.register('upgradeProbe',Jar) {
+            dependsOn compile
+            from(project.zipTree(test)) { exclude 'META-INF/MANIFEST.MF' }
+            manifest.from(project.zipTree(test).matching { include 'META-INF/MANIFEST.MF' }.singleFile)
+            from compile.flatMap { it.destinationDirectory }
+            archiveFileName='frontier-0.1.0-beta.1-devtest.jar'
+            destinationDirectory=layout.buildDirectory.dir('upgrade-probe/probe')
+            preserveFileTimestamps=false
+            reproducibleFileOrder=true
+            duplicatesStrategy=DuplicatesStrategy.FAIL
+        }
+    }
+}
