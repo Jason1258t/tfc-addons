@@ -325,6 +325,10 @@ public final class MetalsTest {
     private void craft(String recipe, int width, String output, int count, String... ids) {
         var grid = CraftingInput.of(width, ids.length / width, java.util.Arrays.stream(ids)
             .map(s -> s.isEmpty() ? ItemStack.EMPTY : stack(s, 1)).toList());
+        craft(recipe, output, count, grid);
+    }
+
+    private void craft(String recipe, String output, int count, CraftingInput grid) {
         var results = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, grid, level);
         var selected = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, level)
             .orElseThrow(() -> new IllegalStateException("missing " + recipe));
@@ -333,14 +337,41 @@ public final class MetalsTest {
         require(ItemStack.matches(product, stack(output, count)) && selected.id().equals(id(recipe)), recipe);
     }
 
+    private void copperWire() {
+        var grid = CraftingInput.of(1, 1, List.of(stack("tfc:metal/ingot/copper", 1)));
+        var recipes = level.getRecipeManager();
+        var matches = recipes.getRecipesFor(RecipeType.CRAFTING, grid, level);
+        var selected = recipes.getRecipeFor(RecipeType.CRAFTING, grid, level).orElseThrow();
+        var nuggets = selected.value().assemble(grid, level.registryAccess());
+        say("B1 copper " + selected.id() + " candidates=" + matches.stream().map(h -> h.id()).toList()
+            + " -> " + nuggets);
+        // Both Create and IE can unpack the same ingot. Check every loaded output, then use the actual winner.
+        for (var holder : matches) {
+            var out = holder.value().assemble(grid, level.registryAccess());
+            require(out.getCount() == 9 && (out.is(stack("create:copper_nugget", 1).getItem())
+                || out.is(stack("immersiveengineering:nugget_copper", 1).getItem())), holder.id() + " " + out);
+        }
+        var input = CraftingInput.of(1, 3, List.of(nuggets.split(1), nuggets.split(1), nuggets.split(1)));
+        craft("electroenergetics:crafting/copper_wire", "electroenergetics:copper_wire", 1, input);
+        require(nuggets.getCount() == 6, "copper remainder");
+    }
+
     private void entry() {
         String ee = "electroenergetics:", prefix = ee + "crafting/";
         String alloy = "create:andesite_alloy", shaft = "create:shaft", copper = "create:copper_sheet";
         String spool = ee + "copper_wire_spool", wire = ee + "copper_wire", conn = ee + "connector";
         String iron = "tfc:metal/sheet/wrought_iron", steel = "tfc:metal/sheet/steel";
         String casing = "create:copper_casing", tank = "create:fluid_tank", electrode = "immersiveengineering:graphite_electrode";
-        String nugget = "immersiveengineering:nugget_copper";
-        craft(prefix + "copper_wire", 1, wire, 1, nugget, nugget, nugget);
+        copperWire();
+        String industrial = "create:industrial_iron_block";
+        var cut = level.getRecipeManager().byKey(id("create:industrial_iron_block_from_ingots_iron_stonecutting"))
+            .orElseThrow().value();
+        require(cut.getIngredients().getFirst().test(stack("tfc:metal/ingot/wrought_iron", 1))
+            && ItemStack.matches(cut.getResultItem(level.registryAccess()), stack(industrial, 2)), "industrial iron");
+        craft(prefix + "magnet_block", 3, ee + "magnet", 4,
+            "", industrial, "", industrial, alloy, industrial, "", industrial, "");
+        craft(prefix + "commutator", 3, ee + "commutator", 1,
+            alloy, shaft, alloy, copper, shaft, copper, alloy, shaft, alloy);
         craft(prefix + "copper_wire_spool", 3, spool, 1, "", wire, "", wire, ee + "empty_spool", wire, "", wire, "");
         craft(prefix + "alternator_rotor", 3, ee + "alternator_rotor", 1, spool, alloy, spool, alloy, shaft, alloy, spool, alloy, spool);
         craft(prefix + "alternator_brushes", 3, ee + "alternator_brushes", 1,
