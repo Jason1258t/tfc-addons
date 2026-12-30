@@ -1,4 +1,14 @@
-# Frontier · «Первое поселение» · 30 декабря 2026, 12:43 МСК
+# Frontier · «Первое поселение» · 30 декабря, смена от ed9fb604
+
+[Ведущий](codex://threads/01a2c65e-b6b2-7e13-af90-a7881c41c6ae) принял test/frontier-wave18-integration в Frontier-wave7-test. [Регистрация](wave18/HANDOFF.md#координация) и DAIRY18-OWNER.md. Удалённая очередь у [оператора](codex://threads/01a2c61a-9652-7c90-9343-15e5c07f180e). Без main и выпуска.
+
+* BAKE принят полностью. На 2a95403c штатная загрузка 20261230-093824-d4fa → 20261230-094255-c5d8. В serve.proof.json совпали parent, снимок и маркер sold=1 rest=3/2/3 reload=true replay=blocked paid=48 moves=86 ticks=4335. Серверный FakePlayer. Не повторять. CHEESE stock 20261230-095818-b0c6 у оператора. Входы заморожены.
+* GUIDE01 ea3e6cd3 уже предок через a2352e36. Сверена дельта аудита и life по 4Б и 5В. BOOK и PATH ждут общей сборки и двух игроков.
+* Арт 78157e79 → 4b287da9 → 929ecd92 принят на ea514640, Git-деревья идентичны. Исходная серия до переноса на ed9fb604 сохранена в истории. В JAR не включать архивный worker_cook от villager. До исключения этого резервного файла прошли easyNpcContractTest с четырьмя roundtrip, MCP resources_check без ошибок, предупреждение о семи резервных моделях. 19 Classic проверены локальным рендером. Смена одежды и подтверждение в мире остаются отдельно.
+* [Проверка 120](k18/counter.md) подготовлена в devtest. Вход пока отдельно от stand.json.
+
+## Архив передачи от 12:43
+
 
 **Интеграция почты, жилья и общей проверки сыроварения.** [Ведущий релиза](codex://threads/01a2c619-e868-7e31-ab12-17b7663c02df) принял роль от `357cf7e7`. Дерево `/Users/ivan/vscodeProjects/Frontier-wave7-test`, ветка `test/frontier-wave18-integration`. Код `962714648bc144b27495a8bc631e3701f8b63328`, последняя правка devtest `9516a5629c1775ec863026bacd4407c186a73444`. Состояние дерева и полный HEAD в `~/.local/share/forge-spirits/industry-handoff-20261229/DAIRY18-OWNER.md`. При продолжении сверить ветку, HEAD, status, worktree list, df и [владение](wave18/HANDOFF.md#координация). Не трогать дерево арта. Первый выпуск I–II, этапы 0–6, без расширения v0.1.0, main и публикации. Без Minecraft на Mac. Полный CI один раз на итоговом кандидате, ещё не запускался.
 

@@ -27,7 +27,7 @@ final class KitchenVesselF7 {
         if (!good) throw new AssertionError("F7 "+message);
     }
 
-    private static IItemHandler vessel(ItemStack stack) {
+    static IItemHandler vessel(ItemStack stack) {
         try {
             var handler=(IItemHandler)Class.forName(TFC+"mold.Vessel").getMethod("get",ItemStack.class).invoke(null,stack);
             require(handler!=null && handler.getSlots()==4,"small vessel handler");

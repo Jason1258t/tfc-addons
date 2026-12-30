@@ -1,0 +1,14 @@
+{
+  "frontier-counter18": {
+    "steps": [
+      {"name":"park","kind":"server","levelType":"minecraft:flat","save":true,
+       "cmd":["frontier-counter18-test park","sleep 16","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 SAVED ready=2 vessel=1 legacy=migrated active=1 paid=0"],
+       "failOn":["ASSERTFAIL"],"timeout":1800},
+      {"name":"claim","kind":"server","world":"park","save":true,
+       "cmd":["frontier-counter18-test claim","sleep 16","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS reload=true reverse=true vessel=empty swap=blocked replay=blocked paid=96 active=1"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  }
+}
