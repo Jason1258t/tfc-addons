@@ -1,0 +1,342 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "frontier_first_settlement"
+	group: "47652EC60BA7B927"
+	icon: { count: 1, id: "minecraft:book" }
+	id: "435852C03BB6A5C5"
+	images: [ ]
+	order_index: 18
+	quest_links: [ ]
+	quests: [
+		{
+			icon: { count: 1, id: "minecraft:map" }
+			id: "2359463898171ED7"
+			rewards: [ ]
+			tasks: [{
+				id: "40D98B84AAA08C1E"
+				type: "checkmark"
+			}]
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2359463898171ED7"]
+			icon: { count: 1, id: "frontier:factoria_core" }
+			id: "738E62A4F7C82F64"
+			rewards: [ ]
+			tasks: [
+				{
+					id: "69C63921DE4ADDAE"
+					item: { count: 1, id: "frontier:factoria_core" }
+					type: "item"
+				}
+				{
+					id: "22413302EA513178"
+					item: { count: 1, id: "frontier:market_planner" }
+					type: "item"
+				}
+			]
+			x: 2.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["738E62A4F7C82F64"]
+			icon: { count: 1, id: "minecraft:compass" }
+			id: "0EDC995D4F27857A"
+			rewards: [ ]
+			tasks: [{
+				id: "24969FE668065DB1"
+				type: "checkmark"
+			}]
+			x: 4.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["0EDC995D4F27857A"]
+			icon: { count: 1, id: "tfc:rope" }
+			id: "278BC7A4EE236E70"
+			rewards: [ ]
+			tasks: [{
+				id: "2A5437E7EB8A831C"
+				type: "checkmark"
+			}]
+			x: 6.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["0EDC995D4F27857A"]
+			icon: { count: 1, id: "minecraft:white_bed" }
+			id: "1C1F4ED30CBCF473"
+			rewards: [ ]
+			tasks: [{
+				id: "4DDB41D8D37C2351"
+				type: "checkmark"
+			}]
+			x: 6.0d
+			y: 2.0d
+		}
+		{
+			dependencies: [
+				"278BC7A4EE236E70"
+				"1C1F4ED30CBCF473"
+			]
+			icon: { count: 1, id: "minecraft:book" }
+			id: "1F61F6BBB9D3CEE9"
+			rewards: [ ]
+			tasks: [{
+				id: "5D1411C68A1EE2C6"
+				type: "checkmark"
+			}]
+			x: 8.0d
+			y: 1.0d
+		}
+		{
+			dependencies: ["1F61F6BBB9D3CEE9"]
+			icon: { count: 1, id: "tfc:ceramic/bowl" }
+			id: "3498AF5E64F7BFF7"
+			rewards: [ ]
+			tasks: [{
+				id: "23C849C702AD49BF"
+				type: "checkmark"
+			}]
+			x: 10.0d
+			y: 1.0d
+		}
+		{
+			dependencies: ["278BC7A4EE236E70"]
+			icon: { count: 1, id: "tfc:metal/ingot/copper" }
+			id: "5D2930F1FA50CCE7"
+			rewards: [ ]
+			tasks: [{
+				id: "23F1C10D861D3217"
+				type: "checkmark"
+			}]
+			x: 8.0d
+			y: -2.0d
+		}
+		{
+			dependencies: ["0EDC995D4F27857A"]
+			icon: { count: 1, id: "minecraft:chest" }
+			id: "2E0AF16D3B8EA87E"
+			rewards: [ ]
+			tasks: [{
+				id: "4222699EF97B1F62"
+				type: "checkmark"
+			}]
+			x: 10.0d
+			y: -2.0d
+		}
+		{
+			dependencies: [
+				"3498AF5E64F7BFF7"
+				"5D2930F1FA50CCE7"
+				"2E0AF16D3B8EA87E"
+			]
+			icon: { count: 1, id: "minecraft:oak_door" }
+			id: "36C6E5CABFEAC001"
+			rewards: [ ]
+			tasks: [{
+				id: "348A330DF2FA93AA"
+				type: "checkmark"
+			}]
+			x: 12.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["278BC7A4EE236E70"]
+			icon: { count: 1, id: "minecraft:oak_planks" }
+			id: "07A27C1534C5D1D3"
+			rewards: [ ]
+			tasks: [{
+				id: "6C6441F07FED3A04"
+				type: "checkmark"
+			}]
+			x: 8.0d
+			y: 4.0d
+		}
+		{
+			dependencies: [
+				"07A27C1534C5D1D3"
+				"1F61F6BBB9D3CEE9"
+			]
+			icon: { count: 1, id: "minecraft:oak_stairs" }
+			id: "57CBC43D8D1A995B"
+			rewards: [ ]
+			tasks: [{
+				id: "574C4F9BBB0285C1"
+				type: "checkmark"
+			}]
+			x: 10.0d
+			y: 4.0d
+		}
+		{
+			dependencies: [
+				"36C6E5CABFEAC001"
+				"57CBC43D8D1A995B"
+			]
+			icon: { count: 1, id: "minecraft:lantern" }
+			id: "7C46BC0216964C2F"
+			rewards: [ ]
+			tasks: [{
+				id: "45058DEFF43DBD7D"
+				type: "checkmark"
+			}]
+			x: 14.0d
+			y: 2.0d
+		}
+		{
+			dependencies: ["1F61F6BBB9D3CEE9"]
+			icon: { count: 1, id: "tfc:food/carrot" }
+			id: "21D3AA1BF6D64165"
+			rewards: [ ]
+			tasks: [{
+				id: "0DE2785949E1ABAC"
+				type: "checkmark"
+			}]
+			x: 10.0d
+			y: 6.0d
+		}
+		{
+			dependencies: ["21D3AA1BF6D64165"]
+			icon: { count: 1, id: "tfc:food/cabbage" }
+			id: "5D8EF3CF2787165D"
+			rewards: [ ]
+			tasks: [{
+				id: "03CDC777B32DFD5A"
+				type: "checkmark"
+			}]
+			x: 12.0d
+			y: 6.0d
+		}
+		{
+			dependencies: ["3498AF5E64F7BFF7"]
+			icon: { count: 1, id: "minecraft:campfire" }
+			id: "77C49AFA65FD6A9D"
+			rewards: [ ]
+			tasks: [{
+				id: "47AE7B68AFE59D18"
+				type: "checkmark"
+			}]
+			x: 12.0d
+			y: 4.0d
+		}
+		{
+			dependencies: ["36C6E5CABFEAC001"]
+			icon: { count: 1, id: "minecraft:bucket" }
+			id: "04E2B907AC5BD1C6"
+			rewards: [ ]
+			tasks: [{
+				id: "62776BF159467BCB"
+				type: "checkmark"
+			}]
+			x: 14.0d
+			y: 6.0d
+		}
+		{
+			dependencies: [
+				"04E2B907AC5BD1C6"
+				"77C49AFA65FD6A9D"
+			]
+			icon: { count: 1, id: "minecraft:barrel" }
+			id: "61C57FF6473474EF"
+			rewards: [ ]
+			tasks: [{
+				id: "017725542F88E531"
+				type: "checkmark"
+			}]
+			x: 16.0d
+			y: 5.0d
+		}
+		{
+			dependencies: ["278BC7A4EE236E70"]
+			icon: { count: 1, id: "minecraft:crafting_table" }
+			id: "373787E1601A2AA2"
+			rewards: [ ]
+			tasks: [{
+				id: "7D04405B3BBF70DD"
+				type: "checkmark"
+			}]
+			x: 6.0d
+			y: 4.0d
+		}
+		{
+			dependencies: ["36C6E5CABFEAC001"]
+			icon: { count: 1, id: "frontier:mailbox" }
+			id: "44894ED85921F0D1"
+			rewards: [ ]
+			tasks: [{
+				id: "076AAB4AD22BE06E"
+				type: "checkmark"
+			}]
+			x: 14.0d
+			y: -2.0d
+		}
+		{
+			dependencies: ["44894ED85921F0D1"]
+			icon: { count: 1, id: "minecraft:paper" }
+			id: "4382CF470DABA962"
+			rewards: [ ]
+			tasks: [{
+				id: "04FA97FB4CE5B525"
+				type: "checkmark"
+			}]
+			x: 16.0d
+			y: -2.0d
+		}
+		{
+			dependencies: [
+				"44894ED85921F0D1"
+				"61C57FF6473474EF"
+			]
+			icon: { count: 1, id: "minecraft:bread" }
+			id: "7E45A88CFBE57985"
+			rewards: [ ]
+			tasks: [{
+				id: "33498E8E67529B31"
+				type: "checkmark"
+			}]
+			x: 18.0d
+			y: 2.0d
+		}
+		{
+			dependencies: ["1F61F6BBB9D3CEE9"]
+			icon: { count: 1, id: "minecraft:clock" }
+			id: "3D7537D02026001E"
+			rewards: [ ]
+			tasks: [{
+				id: "31C5E1BA68795B90"
+				type: "checkmark"
+			}]
+			x: 10.0d
+			y: 3.0d
+		}
+		{
+			dependencies: ["3D7537D02026001E"]
+			icon: { count: 1, id: "minecraft:oak_door" }
+			id: "413CF3CF079FD487"
+			rewards: [ ]
+			tasks: [{
+				id: "306087B8EE063AA6"
+				type: "checkmark"
+			}]
+			x: 12.0d
+			y: 3.0d
+		}
+		{
+			dependencies: [
+				"5D2930F1FA50CCE7"
+				"5D8EF3CF2787165D"
+			]
+			icon: { count: 1, id: "minecraft:carrot" }
+			id: "58534E5B9AE45886"
+			rewards: [ ]
+			tasks: [{
+				id: "644A997915028E0F"
+				type: "checkmark"
+			}]
+			x: 14.0d
+			y: 8.0d
+		}
+	]
+}
