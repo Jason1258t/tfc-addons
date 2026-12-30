@@ -3,6 +3,8 @@ package tfc.destroy.extras.devtest;
 import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
 
 import com.george_vi.electroenergetics.CEEBlocks;
+import com.george_vi.electroenergetics.content.creative_battery.CreativeBatteryDevice;
+import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
 import com.george_vi.electroenergetics.content.rotor.StatorBlock;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
@@ -95,7 +97,6 @@ public final class MetalsTest {
                     continue;
                 }
                 M13Test.install(level, center);
-                M13Test.power(level, center.east(2), 240);
             }
             level.setBlockAndUpdate(mill.below(), Blocks.STONE.defaultBlockState());
             level.setBlockAndUpdate(mill, BuiltInRegistries.BLOCK.get(id("tfc:quern")).defaultBlockState());
@@ -106,10 +107,19 @@ public final class MetalsTest {
         var quern = (QuernBlockEntity) level.getBlockEntity(mill);
         String label = grade.name + "/" + sample + " " + p.status() + " id=" + p.recipeId()
             + " batches=" + p.batches + " progress=" + p.progress + " input=" + p.input.getFluidAmount()
-            + " output=" + p.output.getFluidAmount();
+            + " output=" + p.output.getFluidAmount()
+            + (p.device() == null ? " no device" : " V=" + p.device().measuredVoltage() + " I=" + p.device().measuredCurrent())
+            + (generator ? " rpm=" + motor(pos).getSpeed() : " source=" + batteryVoltage(pos));
         var digest = (MetallurgyRecipe) level.getRecipeManager().byKey(grade.digest()).orElseThrow().value();
         switch (step) {
             case "feed" -> {
+                // Configure after block initialization, as in the M13 digest and wash fixtures.
+                if (generator) motor(pos).generatedSpeed.setValue(56);
+                else {
+                    if (grade.name.equals("small") && sample == 3) say("B1 before feed " + label);
+                    M13Test.power(level, pos.east(2), 240);
+                }
+                M13Test.power(level, side.east(2), 240);
                 quern.setHandstoneFromOutsideWorld();
                 quern.getInventory().setStackInSlot(1, grade.ore());
                 require(quern.startGrinding(), label + " quern");
@@ -121,6 +131,7 @@ public final class MetalsTest {
                 if (sample == 2) p.items.setStackInSlot(3, new ItemStack(DestroyExtras.RED_MUD.get(), 65 - n));
             }
             case "release" -> {
+                if (sample == 3) say("B1 loaded " + label);
                 require(p.batches == 0 && p.items.getStackInSlot(sample % 2).is(grade.ore().getItem()), label);
                 if (sample == 0) {
                     require(p.status() == MetallurgyStatus.IDLE && p.progress == 0 && p.input.getFluidAmount() == volume - 1, label);
@@ -387,6 +398,10 @@ public final class MetalsTest {
         require(blank.getIngredients().size() == 2 && blank.getIngredients().get(0).test(stack("immersiveengineering:fiberboard", 1))
             && blank.getIngredients().get(1).test(stack(copper, 1))
             && blank.getResultItem(level.registryAccess()).is(stack("ee_extras:l1_board_blank", 1).getItem()), "L1 input");
+    }
+
+    private double batteryVoltage(BlockPos pos) {
+        return DevicesSavedData.load(level).getDevice(pos.east(2), CreativeBatteryDevice.class).voltage;
     }
 
     private CreativeMotorBlockEntity motor(BlockPos pos) {
