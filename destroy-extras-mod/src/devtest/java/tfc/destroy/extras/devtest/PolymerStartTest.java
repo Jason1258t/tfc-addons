@@ -1,0 +1,181 @@
+package tfc.destroy.extras.devtest;
+
+import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.*;
+import static petrolpark.mc.destroy.chemistry.legacy.index.DestroyGenericReactions.*;
+import static petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules.*;
+
+import java.util.List;
+import java.util.Objects;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import petrolpark.mc.destroy.DestroyBlocks;
+import petrolpark.mc.destroy.DestroyDataComponents;
+import petrolpark.mc.destroy.chemistry.legacy.LegacyFunctionalGroup;
+import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
+import petrolpark.mc.destroy.chemistry.legacy.LegacySpecies;
+import petrolpark.mc.destroy.chemistry.legacy.genericreaction.GenericReactant;
+import petrolpark.mc.destroy.chemistry.legacy.genericreaction.SingleGroupGenericReaction;
+import petrolpark.mc.destroy.core.chemistry.vat.VatControllerBlock;
+import petrolpark.mc.destroy.core.chemistry.vat.VatControllerBlockEntity;
+import tfc.destroy.extras.DestroyExtras;
+import tfc.destroy.extras.fluids.ProcessFraction;
+import tfc.destroy.extras.separation.SeparationRecipe;
+
+/** Новый пустой мир. Только выходы рецептов колонны, никаких заданных концентраций или записи в баки. */
+@EventBusSubscriber(modid = DestroyExtrasTest.MOD_ID)
+public final class PolymerStartTest {
+    private static final BlockPos VAT = new BlockPos(8, -54, 9);
+    private static final List<String> STEPS = List.of("build", "gas", "water", "read");
+
+    @SubscribeEvent
+    public static void register(RegisterCommandsEvent event) {
+        var root = Commands.literal("industrypolymer").requires(s -> s.hasPermission(2));
+        for (String stage : STEPS) root.then(Commands.literal(stage).executes(c -> run(c.getSource(), stage)));
+        event.getDispatcher().register(root);
+    }
+
+    private static void require(boolean valid, String why) {
+        if (!valid) throw new IllegalStateException(why);
+    }
+
+    private static int run(CommandSourceStack source, String stage) {
+        try {
+            var level = source.getLevel();
+            var storage = level.getServer().getCommandStorage();
+            var id = DestroyExtras.rl("test/polymer");
+            var state = storage.get(id).copy();
+            int step = STEPS.indexOf(stage);
+            require(level == level.getServer().overworld() && state.getInt("Step") == step, stage);
+            if (step > 0) require(level.getGameTime() > state.getLong("Tick"), "wait for port");
+            if (stage.equals("build")) {
+                var min = VAT.offset(-1, -1, -2);
+                var max = VAT.offset(1, 1, 0);
+                for (var p : BlockPos.betweenClosed(min, max)) require(level.isEmptyBlock(p), "occupied " + p);
+                for (var p : BlockPos.betweenClosed(min, max))
+                    if (!p.equals(VAT.north()) && !p.equals(VAT))
+                        level.setBlockAndUpdate(p, Blocks.NETHERITE_BLOCK.defaultBlockState());
+                level.setBlockAndUpdate(VAT, DestroyBlocks.VAT_CONTROLLER.getDefaultState()
+                    .setValue(VatControllerBlock.FACING, Direction.SOUTH));
+            }
+            var vat = (VatControllerBlockEntity) Objects.requireNonNull(level.getBlockEntity(VAT));
+            if (step == 0 && vat.getVatOptional().isEmpty()) vat.tryMakeVat();
+            require(vat.getVatOptional().isPresent(), "vat");
+            var gas = output(level, "crude_oil", 4, 1000);
+            var acid = output(level, "borax", 0, 500);
+            switch (stage) {
+                case "build" -> {
+                    require(quantity(vat, PROPENE) == 0 && quantity(vat, ISOPROPANOL) == 0, "dirty vat");
+                    checkProducts();
+                }
+                case "gas" -> {
+                    var split = Objects.requireNonNull(SeparationRecipe.find(level, "column", gas));
+                    var cuts = split.outputs();
+                    require(cuts.stream().map(FluidStack::getAmount).toList().equals(List.of(431, 114, 363, 92)), "cuts");
+                    var cut = cuts.get(1);
+                    require(cut.is(ProcessFraction.FRACTION.fluid()) && Math.abs(amount(cut, PROPENE)
+                        - amount(gas, PROPENE)) < .001, "propene cut");
+                    var port = port(level);
+                    int portSim = port.fill(cut.copy(), SIMULATE);
+                    int vatSim = vat.addFluid(cut.copy(), SIMULATE);
+                    int rawSim = vat.addFluid(gas.copy(), SIMULATE);
+                    source.sendSystemMessage(Component.literal("POLY cut=" + BuiltInRegistries.FLUID.getKey(cut.getFluid())
+                        + " mB=" + cut.getAmount() + " portSim=" + portSim
+                        + " vatSim=" + vatSim + " rawSim=" + rawSim));
+                    require(portSim == 0 && vatSim == 0 && rawSim == 1000, "recheck fraction boundary");
+                    fill(level, gas.copyWithAmount(250));
+                }
+                case "water" -> {
+                    report(source, vat);
+                    for (var species : List.of(PROPENE, METHANE, ETHENE, BUTADIENE)) {
+                        double expected = amount(gas, species) / 4;
+                        require(expected > 0 && Math.abs(quantity(vat, species) - expected) < .001, species.getFullID());
+                    }
+                    require(quantity(vat, ISOPROPANOL) == 0, "alcohol before water");
+                    require(amount(acid, WATER) > 0 && amount(acid, PROTON) > 0, "borax feed");
+                    fill(level, acid);
+                }
+                case "read" -> {
+                    report(source, vat);
+                    double alcohol = quantity(vat, ISOPROPANOL);
+                    require(alcohol > 0 && quantity(vat, PROPENE) < amount(gas, PROPENE) / 4, "no conversion");
+                }
+            }
+            state.putInt("Step", step + 1);
+            state.putLong("Tick", level.getGameTime());
+            storage.set(id, state);
+            source.sendSystemMessage(Component.literal("POLY " + stage + " tick=" + level.getGameTime() + " passed=1"));
+            return 1;
+        } catch (Exception | LinkageError error) {
+            source.sendSystemMessage(Component.literal("POLY ASSERTFAIL " + stage + " " + error));
+            error.printStackTrace();
+            return 0;
+        }
+    }
+
+    private static IFluidHandler port(ServerLevel level) {
+        return Objects.requireNonNull(level.getCapability(Capabilities.FluidHandler.BLOCK, VAT.north(2), Direction.NORTH));
+    }
+
+    private static void fill(ServerLevel level, FluidStack feed) {
+        var port = port(level);
+        int n = feed.getAmount();
+        require(port.fill(feed.copy(), SIMULATE) == n && port.fill(feed, EXECUTE) == n, "port rejected " + n);
+    }
+
+    private static FluidStack output(ServerLevel level, String name, int index, int size) {
+        var recipe = (SeparationRecipe) level.getRecipeManager().byKey(DestroyExtras.rl("separation/" + name))
+            .orElseThrow().value();
+        var stack = recipe.outputs().get(index);
+        require(recipe.machine().equals("column") && stack.getAmount() == size, name);
+        for (var species : List.of(ISOPROPANOL, ACETONE, ACETONE_CYANOHYDRIN, HYDRAZINE, AIBN))
+            require(amount(stack, species) == 0, "unexpected intermediate " + species.getFullID());
+        return stack;
+    }
+
+    private static double amount(FluidStack stack, LegacySpecies species) {
+        if (stack.isEmpty()) return 0;
+        var tag = Objects.requireNonNull(stack.get(DestroyDataComponents.MIXTURE));
+        return (double) LegacyMixture.readNBT(tag.copy()).getConcentrationOf(species) * stack.getAmount();
+    }
+
+    private static double quantity(VatControllerBlockEntity vat, LegacySpecies species) {
+        return amount(vat.getLiquidTankContents(), species) + amount(vat.getGasTankContents(), species);
+    }
+
+    private static void report(CommandSourceStack source, VatControllerBlockEntity vat) {
+        var report = new StringBuilder("POLY total");
+        for (var species : List.of(METHANE, ETHENE, PROPENE, BUTADIENE, WATER, PROTON, ISOPROPANOL, ACETONE, AIBN))
+            report.append(' ').append(species.getFullID()).append('=').append(quantity(vat, species));
+        source.sendSystemMessage(Component.literal(report.toString()));
+        require(quantity(vat, AIBN) == 0, "unexpected AIBN");
+    }
+
+    // Сравниваем именно объекты реестра, а не формулы или примеры JEI.
+    private static void checkProducts() {
+        generated(PROPENE, ALKENE_HYDROLYSIS, ISOPROPANOL);
+        generated(ISOPROPANOL, ALCOHOL_OXIDATION, ACETONE);
+        generated(ACETONE, CYANIDE_NUCLEOPHILIC_ADDITION, ACETONE_CYANOHYDRIN);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <G extends LegacyFunctionalGroup<G>> void generated(LegacySpecies input,
+            SingleGroupGenericReaction<G> rule, LegacySpecies expected) {
+        var groups = input.getFunctionalGroups();
+        require(groups.size() == 1, input.getFullID());
+        var reaction = rule.generateReaction(new GenericReactant<>(input, (G) groups.getFirst()));
+        require(reaction != null && reaction.getProducts().stream().anyMatch(product -> product == expected),
+            input.getFullID() + " -> " + expected.getFullID());
+    }
+}
