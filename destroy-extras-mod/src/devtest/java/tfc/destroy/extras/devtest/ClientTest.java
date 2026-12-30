@@ -40,12 +40,15 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
-        if ("industry-board".equals(requested)) {
+        if ("industry-board".equals(requested) || "industry-board-pages".equals(requested)) {
             scene = new Scene(requested);
-            scene.ticks(600).client("JEI ручная маска", () -> BoardPages.mask(scene))
+            scene.ticks(600).client("EMI ручная маска", () -> BoardPages.mask(scene))
                 .ticks(30).client("Окно маски", () -> check("Открыта маска", recipeScreen())).shot("mask-l1")
                 .client("Закрыть рецепт маски", () -> mc().setScreen(null))
-                .ticks(10).client("JEI оборот раствора", () -> BoardPages.regeneration(scene))
+                .ticks(10).client("EMI оборот раствора", () -> {
+                    if ("industry-board-pages".equals(requested)) BoardPages.showReturn(scene);
+                    else BoardPages.regeneration(scene);
+                })
                 .ticks(30).client("Окно возврата", () -> check("Открыт возврат", recipeScreen())).shot("return-l1")
                 .client("Закрыть возврат", () -> mc().setScreen(null));
             Scene.launch(scene::start);

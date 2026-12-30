@@ -2,12 +2,15 @@ package tfc.destroy.extras.devtest;
 
 import static petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules.*;
 
+import dev.emi.emi.api.EmiApi;
+import dev.emi.emi.api.recipe.EmiRecipe;
+import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.jemi.JemiRecipe;
 import ee.extras.pcb.PcbItems;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import mezz.jei.api.constants.RecipeTypes;
-import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
@@ -63,21 +66,36 @@ final class BoardPages {
             && !bath.validMask(new ItemStack(PcbItems.L1_MASK.get()))
             && board.is(PcbItems.L1_BOARD.get()) && topology.equals(board.get(PcbItems.PCB_TOPOLOGY.get())));
 
-        var jei = Internal.getJeiRuntime();
-        var manager = jei.getRecipeManager();
-        var category = manager.getRecipeCategory(RecipeTypes.CRAFTING);
-        var pages = manager.createRecipeLookup(RecipeTypes.CRAFTING).get()
-            .filter(page -> holder.id().equals(page.id())).toList();
-        var slots = manager.getRecipeIngredients(category, pages.getFirst());
-        var outputs = slots.getIngredients(RecipeIngredientRole.OUTPUT).stream()
-            .map(i -> i.getIngredient(VanillaTypes.ITEM_STACK).orElseThrow()).toList();
-        var inputs = slots.getIngredients(RecipeIngredientRole.INPUT).stream()
-            .map(i -> i.getIngredient(VanillaTypes.ITEM_STACK).orElseThrow()).toList();
-        scene.check("JEI рецепт ручной маски совпадает с верстаком", pages.size() == 1
-            && inputs.size() == 2 && inputs.stream().anyMatch(i -> i.is(Items.PAPER))
+        // EMI обслуживает обычный верстак сам. В JEI категория может не содержать этой страницы.
+        var jei = Internal.getJeiRuntime().getRecipeManager();
+        var count = jei.createRecipeLookup(RecipeTypes.CRAFTING).get().filter(p -> p.id().equals(holder.id())).count();
+        scene.note("JEI crafting " + holder.id() + " count=" + count);
+        var page = exactPage(holder.id());
+        var inputs = page.getInputs().stream()
+            .flatMap(i -> i.getEmiStacks().stream()).map(EmiStack::getItemStack).toList();
+        var outputs = page.getOutputs().stream().map(EmiStack::getItemStack).toList();
+        scene.check("EMI рецепт ручной маски совпадает с верстаком " + page.getId(),
+            inputs.size() == 2 && inputs.stream().anyMatch(i -> i.is(Items.PAPER))
             && inputs.stream().anyMatch(i -> i.is(Items.BLACK_DYE))
             && outputs.size() == 1 && ItemStack.matches(mask, outputs.getFirst()));
-        jei.getRecipesGui().showRecipes(category, pages, List.of());
+        EmiApi.displayRecipe(page);
+    }
+
+    private static EmiRecipe exactPage(ResourceLocation id) {
+        var pages = EmiApi.getRecipeManager().getRecipes().stream()
+            .filter(p -> id.equals(p.getId()) || p instanceof JemiRecipe<?> jemi
+                && (id.equals(jemi.originalId) || jemi.recipe instanceof RecipeHolder<?> h && id.equals(h.id())))
+            .toList();
+        if (pages.size() != 1) throw new IllegalStateException("EMI " + id + " count=" + pages.size());
+        return pages.getFirst();
+    }
+
+    static void showReturn(Scene scene) {
+        var id = DestroyExtras.rl("metallurgy/regenerate_etchant_l1");
+        var page = exactPage(id);
+        scene.check("EMI страница " + id + " " + page.getId(),
+            ExtrasRecipeTypes.METALLURGY_ID.equals(page.getCategory().getId()));
+        EmiApi.displayRecipe(page);
     }
 
     static void regeneration(Scene scene) {
@@ -108,7 +126,7 @@ final class BoardPages {
             && inventory(main, 9, 0, 0) && inventory(copper, 0, 0, 3)
             && Math.abs(amount(feed, CHLORIDE) + 6 - amount(main, CHLORIDE) - amount(copper, CHLORIDE)) < .001
             && Math.abs(amount(feed, WATER) - amount(main, WATER) - amount(copper, WATER)) < .005);
-        jei.getRecipesGui().showRecipes(category, List.of(page), List.of());
+        showReturn(scene);
     }
 
     private static FluidStack volume(List<FluidStack> fluids, int amount) {
