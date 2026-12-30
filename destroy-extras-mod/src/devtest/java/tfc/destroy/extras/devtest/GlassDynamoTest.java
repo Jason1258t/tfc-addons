@@ -7,6 +7,8 @@ import com.simibubi.create.content.kinetics.crusher.CrushingWheelControllerBlock
 import com.simibubi.create.content.kinetics.fan.EncasedFanBlockEntity;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
+import com.simibubi.create.content.kinetics.saw.SawBlock;
+import com.simibubi.create.content.kinetics.saw.SawBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinBlock;
 import com.simibubi.create.content.processing.recipe.StandardProcessingRecipe;
 import com.simibubi.create.content.processing.basin.BasinBlockEntity;
@@ -68,6 +70,7 @@ final class GlassDynamoTest {
     private static final String FIBER = "destroy:carbon_fiber", CARBIDE = "destroy:calcium_carbide";
     private static final BlockPos WHEELS = new BlockPos(6, -45, 6), PRESS = WHEELS.east(8), ALLOY_MIX = PRESS.east(8);
     private static final BlockPos MIX = WHEELS.south(9), NA = PRESS.south(9), ARC = ALLOY_MIX.south(9);
+    private static final BlockPos SAW = ARC.east(10);
     private static final BlockPos PIPE = MIX.south(9), COLD = NA.south(9), TABLE = ARC.south(9);
     // После девятой порции пресс может сразу упаковать волокна. Собираем по три с каждого.
     private static final List<BlockPos> PRESSES = List.of(PRESS, PRESS.east(16), PRESS.east(22));
@@ -77,7 +80,7 @@ final class GlassDynamoTest {
 
     static void commands(RegisterCommandsEvent event) {
         var root = Commands.literal("industryglass").requires(source -> source.hasPermission(2));
-        for (String stage : List.of("rig", "audit", "feed", "mix", "blow", "supply", "melt", "draw", "reverse", "cylinder", "drive", "arc", "carbide")) {
+        for (String stage : List.of("rig", "audit", "feed", "mix", "blow", "supply", "melt", "draw", "reverse", "cylinder", "forge", "stock", "saw", "drive", "arc", "carbide")) {
             root.then(Commands.literal(stage).executes(ctx -> {
                 var source = ctx.getSource();
                 var test = new GlassDynamoTest(source.getLevel());
@@ -113,6 +116,9 @@ final class GlassDynamoTest {
             case "draw" -> draw(true);
             case "reverse" -> reverse();
             case "cylinder" -> cylinder();
+            case "forge" -> forge();
+            case "stock" -> stock(false);
+            case "saw" -> saw();
             case "drive" -> drive();
             case "carbide" -> carbide();
             default -> throw new IllegalArgumentException(stage);
@@ -266,13 +272,25 @@ final class GlassDynamoTest {
     }
 
     private void rig() {
-        place(TABLE, Blocks.CRAFTING_TABLE.defaultBlockState());
+        forge();
         for (var side : List.of(Direction.EAST, Direction.WEST)) {
             var pos = WHEELS.relative(side);
             place(pos, AllBlocks.CRUSHING_WHEEL.getDefaultState().setValue(BlockStateProperties.AXIS, Direction.Axis.Z));
             motor(pos.north(), Direction.SOUTH, side == Direction.EAST ? 128 : -128);
         }
         place(WHEELS.below(2), Blocks.STONE.defaultBlockState());
+        mixer(MIX, COAL);
+        mixer(NA, COAL);
+        basinSite(COLD, null);
+    }
+
+    private void forge() {
+        place(TABLE, Blocks.CRAFTING_TABLE.defaultBlockState());
+        for (int x = -3; x <= 3; x++) for (int z = -2; z <= 2; z++)
+            place(SAW.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+        place(SAW, AllBlocks.MECHANICAL_SAW.getDefaultState().setValue(SawBlock.FACING, Direction.UP)
+            .setValue(SawBlock.AXIS_ALONG_FIRST_COORDINATE, false));
+        motor(SAW.north(), Direction.SOUTH, 128);
         for (var pos : PRESSES) {
             basinSite(pos, "create:blaze_cake");
             place(pos.above(2), AllBlocks.MECHANICAL_PRESS.getDefaultState()
@@ -280,21 +298,15 @@ final class GlassDynamoTest {
             motor(pos.above(2).north(), Direction.SOUTH, 128);
         }
         mixer(ALLOY_MIX, null);
-        mixer(MIX, COAL);
-        mixer(NA, COAL);
-        basinSite(COLD, null);
         basinSite(ARC, null);
         log("fixtures=motors,burners");
     }
 
-    // Короткое продолжение в свежем мире. Производим только известковую партию и заготовки.
+    // Короткое продолжение в свежем мире. Производим только известковую партию.
     private void supply() {
         var wheels = (CrushingWheelControllerBlockEntity)level.getBlockEntity(WHEELS);
         require(wheels.inventory.insertItem(0, item("tfc_ie_addon:mineral/quartz_shard", 3), false).isEmpty(), "shards");
-        for (var pos : PRESSES) insert(pos, item("tfc:burlap_cloth", 3), item("tfc:powder/graphite", 3));
-        var nuggets = craft("minecraft:iron_nugget", 9, List.of(item(IRON)));
-        insert(ALLOY_MIX, item("tfc:rock/loose/andesite", 6), nuggets.split(6));
-        log("shards=3 cloth=9 graphite=9 spareNuggets=" + nuggets.getCount());
+        log("shards=3");
     }
 
     private void melt() {
@@ -317,10 +329,21 @@ final class GlassDynamoTest {
         log("shards=6 crushing=" + crushing + " selected=" + selected);
         require(selected.toString().equals("destroy:crushing/quartz") && crushing.equals(List.of(selected)), "quartz");
 
+        stock(true);
+    }
+
+    private void stock(boolean auditIron) throws ReflectiveOperationException {
         for (var pos : PRESSES) {
             insert(pos, item("tfc:burlap_cloth", 3), item("tfc:powder/graphite", 3));
             selected(pos, PREFIX + "carbon_fiber");
         }
+        var nuggets = auditIron ? checkIron() : craft("minecraft:iron_nugget", 9, List.of(item(IRON)));
+        insert(ALLOY_MIX, item("tfc:rock/loose/andesite", 5), nuggets.split(5));
+        selected(ALLOY_MIX, "create:mixing/andesite_alloy");
+        log("ironIn=100 ironNuggets=9 spareNuggets=" + nuggets.getCount());
+    }
+
+    private ItemStack checkIron() {
         // Один слиток цинка имеет два рецепта 1×1. Проверяем всю выдачу для кованого железа.
         var iron = List.of(item(IRON));
         var input = CraftingInput.of(1, 1, iron);
@@ -340,9 +363,7 @@ final class GlassDynamoTest {
         var nuggets = craft("minecraft:iron_nugget", 9, iron);
         require(ItemStack.matches(expected, nuggets), "different crafted nuggets");
         log("ironRecipes=2 distinctOutputs=1 remainder=0");
-        insert(ALLOY_MIX, item("tfc:rock/loose/andesite", 6), nuggets.split(6));
-        selected(ALLOY_MIX, "create:mixing/andesite_alloy");
-        log("ironIn=100 ironNuggets=9 spareNuggets=" + nuggets.getCount());
+        return nuggets;
     }
 
     private ItemStack take(BlockPos pos, String id, int count) {
@@ -386,12 +407,26 @@ final class GlassDynamoTest {
         log("legacyGlass=2 rejected=cold,2silica,noFourth,noBorax spareSilica=" + powder.getCount());
     }
 
+    private void saw() throws ReflectiveOperationException {
+        var saw = (SawBlockEntity)level.getBlockEntity(SAW);
+        var out = basin(ALLOY_MIX).getOutputInventory();
+        var input = out.extractItem(0, 1, false);
+        require(input.is(item(ALLOY).getItem()) && out.getStackInSlot(0).getCount() == 4, "alloy yield");
+        require(Math.abs(saw.getSpeed()) == 128 && saw.inventory.insertItem(0, input, false).isEmpty(),
+            "saw rpm=" + saw.getSpeed());
+        // Список самой пилы учитывает камнерезные рецепты и сборку по операциям.
+        var lookup = SawBlockEntity.class.getDeclaredMethod("getRecipes");
+        lookup.setAccessible(true);
+        var recipes = (List<?>)lookup.invoke(saw);
+        var ids = recipes.stream().map(h -> ((net.minecraft.world.item.crafting.RecipeHolder<?>)h).id().toString()).toList();
+        log("alloy=5 saw=" + ids + " rpm=" + saw.getSpeed());
+        require(ids.equals(List.of("create:cutting/andesite_alloy")), "saw recipes");
+    }
+
     private void drive() throws ReflectiveOperationException {
-        var alloy = take(ALLOY_MIX, ALLOY, 6);
-        var shaftGrid = List.of(alloy.split(1), ItemStack.EMPTY, ItemStack.EMPTY, alloy.split(1),
-            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
-        craftMatches("create:crafting/kinetics/shaft", shaftGrid);
-        var shafts = craft("create:shaft", 8, shaftGrid);
+        var alloy = take(ALLOY_MIX, ALLOY, 4);
+        var shafts = drops(SAW, "create:shaft", 6, 6);
+        log("shafts=" + shafts.getCount());
         var grid = new ArrayList<>(List.of(alloy.split(1), shafts.split(1), alloy.split(1), item(COPPER),
             item("minecraft:raw_iron"), item(COPPER), alloy.split(1), item(COAL), alloy.split(1)));
         craftMatches("destroy:crafting/dynamo", grid);
@@ -404,7 +439,7 @@ final class GlassDynamoTest {
         grid.set(4, item(IRON));
         craftMatches(PREFIX + "dynamo", grid);
         var dynamo = craft("destroy:dynamo", 1, grid);
-        log("dynamo=1 centerFe=100 totalFeIn=200 alloy=6 spareShaft=" + shafts.getCount());
+        log("dynamo=1 centerFe=100 totalFeIn=200 alloy=5 spareShaft=" + shafts.getCount());
         placeItem(ARC.above(2), dynamo);
         motor(ARC.above(3), Direction.DOWN, 128);
         insert(ARC, item(COAL), item(LIME));
