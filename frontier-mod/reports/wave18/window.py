@@ -9,8 +9,8 @@ ACCEPTED = {"frontier-cellar-gate18": "20261230-120300-19da"}
 PENDING = ("frontier-milk-cart-book18", "frontier-kitchen-pair18", "frontier-cold18")
 INDUSTRY = Path.home() / ".local/share/forge-spirits/industry-handoff-20261229/industry-column-tfc"
 COLD = {
-    "destroy_bridge": ("destroy-bridge-0.2.1.jar", "0b201969c79e7a7531cd8f3691345c1ba440a0546ad8bd7f8ecc4a69083c7de2"),
-    "destroy_extras": ("destroy-extras-0.13.2.jar", "015554ed44dc6451b6ff0c709cdec5344e12b21a54b1bc5944280ce210052b77"),
+    "destroy_bridge": ("a16cf929/destroy-bridge-0.2.1.jar", "0b201969c79e7a7531cd8f3691345c1ba440a0546ad8bd7f8ecc4a69083c7de2"),
+    "destroy_extras": ("pages-27/destroy-extras-0.13.2.jar", "c86504852140e4da1cb54a4c048873ee26bb27c7c7992e8d5298591ad4d518f2"),
 }
 
 
@@ -23,13 +23,16 @@ def read(path):
 
 
 def cold_inputs(guide, directory):
-    peer = read(directory / "raised-20261230/candidate.json")
+    peer = read(directory / "common-779513c4.json")
+    require(peer["gameCommit"] == "779513c4fef33129e12053430c80737a028ce781", "Industry revision changed")
     require((peer["snapshot"], peer["manifest"]) == (guide["snapshot"], guide["manifestSha256"]),
             "different Industry snapshot")
     extras = {}
     for mod, (name, expected) in COLD.items():
-        path = directory / "a16cf929" / name
-        require(sha(path) == expected == peer["runtime"][mod], f"Industry artifact changed: {name}")
+        artifact = peer["artifacts"][mod]
+        path = directory / name
+        require(artifact["path"] == name and sha(path) == expected == artifact["sha256"],
+                f"Industry artifact changed: {name}")
         extras[str(path)] = expected
     return extras
 
