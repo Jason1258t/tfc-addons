@@ -6,6 +6,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from candidate import sha
+from absence_1198 import PREFIX
+from absence_review import verify
 from disk_receipt import COHORT, HERE, TARGET, validate, validate_carry
 from recipe_evidence import ingest
 
@@ -43,6 +45,20 @@ class ReceiptTests(unittest.TestCase):
                 validate_carry(self.carry.replace(key,'bad',1))
         with self.assertRaises(ValueError):
             validate_carry(self.carry.replace('tick=601','tick=410'))
+
+    def test_release_can_share_only_the_last_tick(self):
+        step=dict(name='nonumback',world='nonum',save=False,
+                  cmd=['sleep 10',PREFIX+'check','sleep 15',PREFIX+'check',PREFIX+'release'])
+        def event(time, action):
+            return f'[30Dec2026 17:38:{time}] [Server thread/INFO] [STDOUT/]: [VisitProbe18:45]: FRONTIER VISIT18 {action}'
+        check='check '+COHORT+' tick='
+        release=event('39.098','release fixtureTickets=0 tick=1348')
+        raw='\n'.join([event('24.078',check+'1047'),event('39.093',check+'1348'),release])
+        self.assertEqual(verify(raw,step),[1047,1348,1348])
+        for bad in (raw.replace('1047','1149'),raw.replace('39.098','39.092'),raw.replace('39.098','39.093'),
+                    raw.replace('fixtureTickets=0','fixtureTickets=1'),raw+'\nASSERTFAIL',raw+'\n'+release):
+            with self.assertRaises(ValueError):
+                verify(bad,step)
 
     def test_recipe_log(self):
         rows = [dict(kind=k,id='fixture:id',members=[]) for k in ('item','block','fluid')]
