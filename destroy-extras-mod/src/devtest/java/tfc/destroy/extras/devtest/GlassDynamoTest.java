@@ -303,11 +303,22 @@ final class GlassDynamoTest {
         // Один слиток цинка имеет два рецепта 1×1. Проверяем всю выдачу для кованого железа.
         var iron = List.of(item(IRON));
         var input = CraftingInput.of(1, 1, iron);
-        var ids = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, level).stream()
-            .map(h -> h.id().toString()).toList();
+        var matches = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, level);
+        var ids = matches.stream().map(h -> h.id().toString()).sorted().toList();
         log("iron=" + ids);
-        require(ids.equals(List.of("kubejs:crafting/iron_nugget_from_wrought_iron")), "iron conversion");
+        require(ids.equals(List.of("kubejs:crafting/iron_nugget_from_wrought_iron", "minecraft:iron_nugget")),
+            "unexpected iron recipe");
+        // TFC-IE и KubeJS дают один и тот же результат. Сравниваем и компоненты, и остатки.
+        var expected = item("minecraft:iron_nugget", 9);
+        for (var holder : matches) {
+            var output = holder.value().assemble(input, level.registryAccess());
+            require(ItemStack.matches(expected, output)
+                && holder.value().getRemainingItems(input).stream().allMatch(ItemStack::isEmpty),
+                "competing iron output=" + holder.id() + " " + output);
+        }
         var nuggets = craft("minecraft:iron_nugget", 9, iron);
+        require(ItemStack.matches(expected, nuggets), "different crafted nuggets");
+        log("ironRecipes=2 distinctOutputs=1 remainder=0");
         insert(ALLOY_MIX, item("tfc:rock/loose/andesite", 6), nuggets.split(6));
         selected(ALLOY_MIX, "create:mixing/andesite_alloy");
         log("ironIn=100 ironNuggets=9 spareNuggets=" + nuggets.getCount());
