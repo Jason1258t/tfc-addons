@@ -92,7 +92,8 @@ def surplus(root):
     print("PASS harvest=8 kept=2 shelf=5 sold=1 farm=3 tax=10% next=5%")
 
 
-def purchase(root, phases, actions):
+def purchase(root, phases, actions, *, model):
+    assert model in ("villager", "humanoid")
     files, blocks, ledger, shelf = load(root)
     rows = ledger["History"]
     assert [r["Action"] for r in rows] == actions.split()
@@ -108,7 +109,7 @@ def purchase(root, phases, actions):
     assert register["NeoForgeData"]["FrontierKitchenPurchase"] == {k:v for k,v in last.items() if k not in ("Wallet", "Held")}
     assert uid(last["Order"]) in (root / "rcon.txt").read_text()
     staff = {uid(last["Worker"]), uid(last["Counter"]["Cook"])}
-    present = {uid(e["UUID"]) for e in entities(root / "world") if e["id"] == "easy_npc:villager"}
+    present = {uid(e["UUID"]) for e in entities(root / "world") if e["id"] == f"easy_npc:{model}"}
     assert len(staff) == 2 and staff | {uid(ledger["Owner"])} <= present
     payroll = nbtlib.load(files / "frontier_settlement_payroll.dat")["data"]
     assert not payroll["Quarantined"] and len(payroll["Accounts"]) == 2
@@ -159,10 +160,10 @@ def purchase(root, phases, actions):
 
 def verify(queue):
     surplus(run(queue,"112711-9137",DEV))
-    purchase(run(queue,"112717-b8e9",DEV),"CANCELLED DELIVERED","STOCK RESERVE CANCEL RESERVE BUY")
-    base, history = purchase(run(queue,"112849-6794",RELOAD),"FUNDED","STOCK RESERVE")
+    purchase(run(queue,"112717-b8e9",DEV),"CANCELLED DELIVERED","STOCK RESERVE CANCEL RESERVE BUY", model="villager")
+    base, history = purchase(run(queue,"112849-6794",RELOAD),"FUNDED","STOCK RESERVE", model="villager")
     for key, phase, outcome in [("112855-9019","DELIVERED","BUY"), ("112900-4ecf","CANCELLED","CANCEL RECALL")]:
-        branch, rows = purchase(run(queue,key,RELOAD),phase,"STOCK RESERVE "+outcome)
+        branch, rows = purchase(run(queue,key,RELOAD),phase,"STOCK RESERVE "+outcome, model="villager")
         assert rows[:2] == history
         for field in ("Order","Counter","Quote","Job","Worker"):
             assert branch[field] == base[field]

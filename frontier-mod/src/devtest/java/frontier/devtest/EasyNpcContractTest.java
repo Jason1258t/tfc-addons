@@ -139,6 +139,7 @@ public final class EasyNpcContractTest {
                     VisitorRules.ROLE_GUEST, "guest_job_seeker")) {
                 checkSkin(loader, role);
             }
+            checkWardrobe(loader);
             Object despawned = enumConstant(removal, "DESPAWNED");
             Object restorable = removal.getMethod("isRestorableReason").invoke(despawned);
             check(Boolean.TRUE.equals(restorable), "DESPAWNED восстанавливаем причиной, поэтому нужен delete");
@@ -195,6 +196,43 @@ public final class EasyNpcContractTest {
             }
             System.out.println("FRONTIER SKIN ROUNDTRIP PASS " + expected);
         }
+    }
+
+    private static void checkWardrobe(ClassLoader loader) throws Exception {
+        var type=load(loader,"de.markusbordihn.easynpc.data.skin.SkinDataEntry");
+        var api=load(loader,"de.markusbordihn.easynpc.entity.easynpc.data.SkinDataCapable");
+        check(require(api,"getSkinDataEntry").getReturnType()==type,"skin getter");
+        require(api,"setSkinDataEntry",type);
+        var target=Class.forName("frontier.ResidentClothes").getDeclaredMethod("target",String.class,String.class,int.class);
+        target.setAccessible(true);
+        var ctor=type.getConstructor(CompoundTag.class);
+        var base="frontier:textures/entity/humanoid/";
+        var applicant=base+"guest_job_seeker.png";
+        var faces=new java.util.HashSet<String>();
+        for (int seed=-9;seed<=9;seed++) {
+            var original=(String)target.invoke(null,applicant,"applicant",seed);
+            check(faces.add(original),"distinct face");
+            String prefix=original.substring(0,original.lastIndexOf('/')+1);
+            String current=original;
+            for (String job:java.util.List.of("warehouse_keeper","courier","warehouse_keeper")) {
+                var next=(String)target.invoke(null,current,job,seed+1);
+                check(next.equals(prefix+job+".png"),"face changed after transfer");
+                var n=new CompoundTag();
+                n.putString("Type","RESOURCE_LOCATION");
+                n.putString("Texture",next);
+                n.putBoolean("DisableLayers",false);
+                var decoded=ctor.newInstance(require(type,"createTag").invoke(ctor.newInstance(n)));
+                current=require(type,"texture").invoke(decoded).toString();
+                check(next.equals(current),"lost face after save");
+            }
+            for (var job:frontier.SettlementRoles.get().labels().keySet())
+                check(loader.getResource("assets/frontier/"+ResourceLocation.parse(
+                        (String)target.invoke(null,original,job,seed)).getPath())!=null,"missing "+job);
+        }
+        check(target.invoke(null,base+"trader_supplier.png","cook",0)==null
+                && target.invoke(null,"frontier:textures/entity/guest_job_seeker.png","cook",0)==null
+                && target.invoke(null,applicant,"other",0)==null,"unrelated skin");
+        System.out.println("FRONTIER WARDROBE PASS faces="+faces.size()+" transitions=57");
     }
 
     private static Class<?> load(ClassLoader loader, String name) throws ClassNotFoundException {

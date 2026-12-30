@@ -296,6 +296,7 @@ public final class SettlementService {
                     var entity=EasyNpcBridge.entity(found.handle());
                     if (entity==null || entity.isRemoved() || !entity.isAlive() || !entity.getUUID().equals(p.npc())) return false;
                     entity.setCustomName(Component.literal("Самостоятельный фермер"));
+                    ResidentClothes.wear(entity,"farmer");
                     return true;
                 }
             });
@@ -360,6 +361,7 @@ public final class SettlementService {
             j.book.open(c.town.core(),npc,day(c.level));
             c.roster.transition(c.town,npc,SettlementRoster.Phase.INVITED,SettlementRoster.Phase.HIRED);
         });
+        ResidentClothes.wear(EasyNpcBridge.entity(found.handle()),v.role());
     }
     public static void move(Context c,UUID vacancy,BlockPos bed){
         var head=bedHead(c.level,bed);

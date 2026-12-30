@@ -54,6 +54,7 @@ final class MailStaff {
         else require(SettlementService.available(l,town.vacancy(town.resident(id).vacancy())),
                 "Проверьте койку и рабочее место");
         c.roster().transferLogistics(town,expected,role);
+        ResidentClothes.wear(npc,role);
         if (expected.form()==PRIVATE) npc.setCustomName(name(role));
     }
 

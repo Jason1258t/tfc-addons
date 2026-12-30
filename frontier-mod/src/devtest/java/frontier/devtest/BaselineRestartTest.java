@@ -85,6 +85,18 @@ public final class BaselineRestartTest {
         }
     }
 
+    static String outfit(ServerLevel level,UUID id,String job) {
+        var npc=level.getEntity(id);
+        check(npc!=null && id.equals(npc.getUUID()) && BuiltInRegistries.ENTITY_TYPE.getKey(npc.getType())
+                .equals(ResourceLocation.parse("easy_npc:humanoid")),"Classic identity "+id);
+        var tag=npc.saveWithoutId(new CompoundTag()).getCompound("SkinData");
+        var texture=tag.getString("Texture");
+        check("RESOURCE_LOCATION".equals(tag.getString("Type")) && !tag.getBoolean("DisableLayers")
+                && texture.startsWith("frontier:textures/entity/humanoid/wardrobe/")
+                && texture.endsWith("/"+job+".png"),"Classic outfit "+job+" "+tag);
+        return texture.substring(0,texture.lastIndexOf('/'));
+    }
+
     private static void hire(ServerLevel level, ServerPlayer owner, FactoriaCoreBlockEntity core) {
         var pos = core.getBlockPos();
         var foot = pos.offset(-6, -1, -5);
@@ -105,11 +117,14 @@ public final class BaselineRestartTest {
         SettlementService.bindTreasury(context, cash);
         var vacancy = SettlementService.vacancy(context, "artisan", foot, work);
         var npc = SettlementService.invite(context, vacancy.id());
+        String identity=outfit(level,npc,"applicant");
         SettlementService.hire(context, npc);
+        check(identity.equals(outfit(level,npc,"artisan")),"face changed on hire");
         ResidentRoutines.configure(context, ResidentRoutineData.PointKind.LEISURE, leisure);
         var account = SettlementPayroll.get(level).account(npc);
         check(account.paidTotal() == 0 && SettlementService.balance(context) == 192, "free hire day");
         var expected = new CompoundTag();
+        expected.putString("FrontierFace",identity);
         expected.putString("FrontierNpcType", "easy_npc:humanoid");
         expected.putUUID("Process", PROCESS);
         expected.putUUID("Resident", npc);
@@ -157,6 +172,8 @@ public final class BaselineRestartTest {
         // A pre-Classic fixture lacks this marker. Both original UUIDs must keep its exact type.
         String model = expected.contains("FrontierNpcType") ? "easy_npc:humanoid" : "easy_npc:villager";
         if (expected.contains("FrontierNpcType")) check(model.equals(expected.getString("FrontierNpcType")), "fixture model");
+        if (expected.contains("FrontierFace"))
+            check(expected.getString("FrontierFace").equals(outfit(level,npc,"artisan")),"face changed on reload");
         var nearby = new java.util.ArrayList<UUID>();
         for (var e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(32))) {
             String type = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();

@@ -100,3 +100,5 @@ tasks.withType(Jar).configureEach {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
 }
+
+apply from: 'art/release18/people/wardrobe.gradle'

@@ -121,6 +121,8 @@ public final class EasyNpcBridge {
             Object navigation = api.navigation.invoke(raw);
             if (navigation == null) return Optional.empty();
             api.setHome.invoke(navigation, BlockPos.containing(position));
+            if (preset.equals(SettlementService.APPLICANT))
+                ResidentClothes.wear(entity(new Handle(id.npc(),raw)),"applicant");
             return Optional.of(new Handle(id.npc(), raw));
         } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
             LOGGER.warn("Easy NPC spawn failed for preset {}: {}", preset, error.toString());

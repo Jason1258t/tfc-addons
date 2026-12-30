@@ -250,6 +250,7 @@ public final class PrivateEmployment {
         if (e==null) return false;
         e.setCustomName(MailStaff.name(a.person().profession()));
         SettlementRoster.get(level).updatePrivate(town,a,a.transition(State.ACTIVE));
+        ResidentClothes.wear(e,a.person().profession());
         return true;
     }
 

@@ -59,6 +59,10 @@ final class HomeDiskChecks {
 
     /** The yard and both approaches are in these four chunks. Entity regions are separate from block palettes. */
     Map<UUID,CompoundTag> entities() throws Exception {
+        // Original HOME18 worlds predate Classic. Pin the expected generation at fixture creation.
+        var model=System.getProperty("homeNpcModel","villager");
+        check(Set.of("villager","humanoid").contains(model),"unknown HOME18 NPC generation");
+        var expected="easy_npc:"+model;
         var npcs=new HashMap<UUID,CompoundTag>();
         for(int x=100;x<=101;x++) for(int z=99;z<=100;z++) {
             var chunk=region("entities",x,z);
@@ -66,7 +70,7 @@ final class HomeDiskChecks {
             check(Arrays.equals(chunk.getIntArray("Position"),new int[]{x,z}),"shifted entity chunk");
             for(var elem:chunk.getList("Entities",Tag.TAG_COMPOUND)) {
                 var tag=(CompoundTag)elem;
-                if(tag.getString("id").equals("easy_npc:villager")) {
+                if(tag.getString("id").equals(expected)) {
                     var uuid=tag.getUUID("UUID");
                     check(npcs.put(uuid,tag)==null,"duplicate resident "+uuid);
                 }

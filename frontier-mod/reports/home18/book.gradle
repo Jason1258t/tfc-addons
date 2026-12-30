@@ -35,6 +35,7 @@ allprojects {
             maxHeapSize = "384m"
             classpath = files(target, sourceSets.main.runtimeClasspath)
             mainClass = 'frontier.HomeDiskChecks'
+            if (project.hasProperty('homeNpcModel')) systemProperty 'homeNpcModel', project.property('homeNpcModel')
             if (project.hasProperty("homeFaults")) systemProperty "homeFaults", project.file(project.property("homeFaults")).absolutePath
             if (project.hasProperty("homeWorlds")) args project.property("homeWorlds").split(',').toList()
             else if (project.hasProperty("yardData")) args 'yard',file(project.property("yardData")).parent
