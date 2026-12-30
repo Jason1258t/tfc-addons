@@ -296,10 +296,14 @@ final class HomeDiskChecks {
     }
 
     void bed(BlockPos head) throws Exception {
+        bed(head,Direction.EAST);
+    }
+
+    void bed(BlockPos head,Direction facing) throws Exception {
         var bed=state(head).getString("Name");
         check(bed.endsWith("_bed"),"bed missing "+head);
-        expect(head,bed,Map.of("part","head","facing","east"));
-        expect(head.west(),bed,Map.of("part","foot","facing","east"));
+        expect(head,bed,Map.of("part","head","facing",facing.getSerializedName()));
+        expect(head.relative(facing.getOpposite()),bed,Map.of("part","foot","facing",facing.getSerializedName()));
     }
 
     static void hammer(CompoundTag box,int damage) {
@@ -499,6 +503,10 @@ final class HomeDiskChecks {
 
     private void assignedBed(Map<UUID,CompoundTag> npcs,SettlementRoster.Town town,UUID worker,BlockPos head) throws Exception {
         bed(head);
+        assignment(npcs,town,worker,head);
+    }
+
+    private void assignment(Map<UUID,CompoundTag> npcs,SettlementRoster.Town town,UUID worker,BlockPos head) throws Exception {
         check(worker.equals(HomeResidence.occupant(town,head)) && !town.freeHome(head.asLong()),"bed assignment "+worker);
         var entity=npcs.get(worker);
         check(entity!=null,"missing NPC "+worker);
@@ -631,7 +639,8 @@ final class HomeDiskChecks {
                 && proof.getLong("Treasury")==TILL.asLong()
                 && journal.book.compatible(CORE.asLong(),SettlementPayroll.readSnapshot(proof)),"cash journal");
         if (admit) {
-            assignedBed(npcs,town,artisan.npc(),plan.head());
+            bed(plan.head(),plan.front().getOpposite());
+            assignment(npcs,town,artisan.npc(),plan.head());
             check(artisan.profession().equals("artisan") && artisan.bed()==plan.head().asLong()
                     && artisan.npc().equals(HomeResidence.occupant(town,plan.head())),"artisan role or bedroom");
             if (mode.equals("enlist")) {
@@ -701,7 +710,7 @@ final class HomeDiskChecks {
                     job.work()==FIRST.asLong()?OLD_HEAD:EXTRA.east());
         check(land.home(land.at(OAK.head()).id()).equals(OAK) && !town.homes().contains(BIRCH.head().asLong())
                 && BIRCH.layout().stream().allMatch(cell->land.at(cell.pos())==null),"wrong plot released");
-        bed(BIRCH.head());
+        bed(BIRCH.head(),BIRCH.front().getOpposite());
         check(journal.book.paidTotal(CORE.asLong())==256 && coins(TILL)==64
                 && !chest(FIRST).getCompound("NeoForgeData").contains(HomeBuild.STAMP),"pay or stock stamp");
         hammer(chest(FIRST),109);

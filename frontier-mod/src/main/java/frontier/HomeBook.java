@@ -414,8 +414,17 @@ public final class HomeBook {
     private static String describe(Context c,UUID npc) {
         var r=c.town().resident(npc);
         var v=r==null?null:c.town().vacancy(r.vacancy());
-        String role=v==null?(c.town().independent(npc)!=null?"Фермер":"Частный кладовщик"):
-                SettlementRoles.get().labels().getOrDefault(v.role(),v.role());
+        String role;
+        if (v!=null) role=SettlementRoles.get().labels().getOrDefault(v.role(),v.role());
+        else {
+            var person=c.town().residence(npc);
+            require(person!=null,CHANGED);
+            role=person.form()==SettlementResidency.Form.INDEPENDENT?"Фермер":privateTitle(person.profession());
+        }
         return role+" "+npc.toString().substring(0,8);
+    }
+
+    static String privateTitle(String profession) {
+        return "courier".equals(profession)?"Частный курьер":"Частный кладовщик";
     }
 }
