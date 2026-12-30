@@ -1,0 +1,8 @@
+20261230-155803-d5bb latest · FRONTIER VISIT18 id= · 24/24 · six, release, check, remove
+Повтор последовательности 4 раза, все поля совпадают. По одной строке на UUID.
+id=717fe69e-d6b0-4c4a-aa4d-7cb7256b0dbc marker=frontier:visitor/5904e748-105c-3ed6-98d0-8cd6b427078a stall=BlockPos{x=3205, y=199, z=3207} leave=30795
+id=7ad69263-c40c-4e6b-9a36-d699efc4b212 marker=frontier:visitor/2bb4e628-4613-361e-a3a0-a82b81996ad6 stall=BlockPos{x=3205, y=199, z=3206} leave=30795
+id=5b48dcf7-ecde-40ba-9c69-db97e2fc052f marker=frontier:visitor/775c01a3-ee53-35ee-b91c-5d5c031dec27 stall=BlockPos{x=3205, y=199, z=3208} leave=30795
+id=b747a0da-c403-4fab-ad99-f285ad0a75c4 marker=frontier:visitor/79700ce6-3e86-32ef-99fe-419b8d810ebd stall=null leave=24511
+id=ed35c0a5-b7d7-4a01-97bb-63f9470b5b59 marker=frontier:visitor/3b9a3acd-5ba0-3adc-aa9d-9b3af0bbb27d stall=null leave=24511
+id=ae2e8cec-7b77-47a9-af78-1aed62033485 marker=frontier:visitor/f7f97b20-2acd-3322-a75e-e42371ea9241 stall=null leave=24511
