@@ -252,6 +252,7 @@ public final class MilkCartT18 {
             require(after.getString("Phase").equals("CANCELLED") && amount(TAP)==30000 && amount(TARGET)==30000,
                     "cancelled rebooking "+after);
             parked(after);
+            System.out.println(LOG+"retained tick="+clock+" parked=3 cycle=0 milk=30000+30000");
         }
         rebook(candidate,cancel);
     }
@@ -281,7 +282,11 @@ public final class MilkCartT18 {
         require(HorseTeam.attached(rig.horse(),cart()) && parking.equals(rack.getUUID("Order"))
                 && rig.horse().getUUID().equals(rack.getUUID("Horse")) && cart().getUUID().equals(rack.getUUID("Cart"))
                 && MilkCart.barrelCount(cart())==3 && items.size()==3,"wrong rack "+rack);
-        if (rounds>0 && stage>=2) require(rack.getInt("Cycle")>0,"missing second fill "+rack);
+        // takeHome increments the long counter only on the second DRAW -> HAUL.
+        // Cancellation at the dock and the subsequent PICKUP must keep the original empty rack.
+        boolean reused=rounds==1 && stage>=PHASES.indexOf("HAUL");
+        require(reused ? rack.contains("Cycle",Tag.TAG_LONG) && rack.getLong("Cycle")==1L
+                        : !rack.contains("Cycle"), "wrong rack cycle at "+rounds+"/"+stage+" "+rack.getLong("Cycle"));
         var previous=full?manifests:emptyRack;
         if (previous!=null) {
             require(previous.equals(items),"cargo changed "+items);
@@ -364,6 +369,9 @@ public final class MilkCartT18 {
         if (rounds==0) {
             require(listed(page,"Receivers",TARGET,30000),"missing receiver "+page);
             rounds++;
+            // The first DONE is not a phase of the next quote. dispatch inspects the
+            // cancelled reservation before rebook starts monitoring the next order.
+            stage=PHASES.indexOf("PICKUP");
             dispatch();
             return;
         }
