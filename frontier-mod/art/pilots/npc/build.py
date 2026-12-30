@@ -13,7 +13,7 @@ textures = root / 'assets/frontier/textures/entity'
 active = {'trader_supplier': merchants, 'trader_broker': merchants, 'guest_traveler': guests,
           'guest_job_seeker': guests}
 studies = {
-    labor: ['worker_cheesemaker', 'worker_farmer', 'worker_builder', 'worker_courier'],
+    labor: ['worker_cheesemaker', 'worker_farmer', 'worker_builder', 'worker_courier', 'worker_cook'],
     trades: ['worker_animal_keeper', 'worker_artisan', 'worker_distiller', 'worker_stockkeeper'],
     travelers: ['guest_wanderer', 'guest_pilgrim', 'trader_supplier_caravan', 'trader_broker_caravan',
                 'trader_contractor', 'trader_schematic'],
