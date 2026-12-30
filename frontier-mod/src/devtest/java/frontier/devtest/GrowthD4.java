@@ -43,7 +43,7 @@ public final class GrowthD4 {
         })));
     }
 
-    private static void build() {
+    static void build() {
         var origin=context().core().postLayout().anchor();
         var matrix=BlockPalette.load(level);
         var kept=new HashMap<BlockPos,BlockState>();

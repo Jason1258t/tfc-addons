@@ -10,5 +10,25 @@
        "expect":["FRONTIER COUNTER18 PASS reload=true reverse=true vessel=empty swap=blocked replay=blocked paid=96 active=1"],
        "failOn":["ASSERTFAIL"],"timeout":1800}
     ]
+  },
+  "frontier-shelf18": {
+    "steps": [
+      {"name":"shelf","kind":"server","levelType":"minecraft:flat","save":true,
+       "cmd":["frontier-counter18-test shelf","sleep 18","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS tier=II shelf=empty paid=48 date=kept foreign=blocked climate="],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  },
+  "frontier-cold18": {
+    "steps": [
+      {"name":"cold","kind":"server","levelType":"minecraft:flat","save":true,
+       "cmd":["frontier-counter18-test cold","sleep 38","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 SAVED tier=II slots=9 full=true cold=1/4 off=1 paid=0"],
+       "failOn":["ASSERTFAIL"],"timeout":1800},
+      {"name":"thaw","kind":"server","world":"cold","save":true,
+       "cmd":["frontier-counter18-test thaw","sleep 18","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS slots=9 reload=true sold=1 slot=8 paid=48 foreign=blocked rotten=retained discard=free"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
   }
 }
