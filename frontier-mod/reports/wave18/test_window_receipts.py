@@ -90,6 +90,19 @@ class ReceiptTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 events(bad,True,identity)
 
+    def test_observed_allocation_identities(self):
+        from allocation_receipt import cohort
+        source='[t] [Server thread/INFO] [frontier.devtest.VisitProbe18:check:1]: FRONTIER VISIT18 '
+        ids=(HERE/'seed-075d.txt').read_text().splitlines()[2:]
+        steps=[source+line for action in ('check','check','release') for line in ids+[action+' tick=300']]
+        raw='\n'.join(steps+['[t] Stopping server','[t] All dimensions are saved'])
+        cohort(raw)
+        for malformed in (raw.replace('leave=', 'missing=',1), raw.replace(ids[-1],ids[0],1),
+                          raw.replace('VisitProbe18:', 'Other:',1),raw.replace('Stopping server',''),
+                          raw.replace('release tick=', 'check tick='),raw+'\n[t] ASSERTFAIL'):
+            with self.assertRaises(ValueError):
+                cohort(malformed)
+
     def test_allocation_series(self):
         def sample(row):
             return '[fixture] [Server thread/INFO] [VisitAllocation18:0]: FRONTIER ALLOC18 '+row
