@@ -9,6 +9,7 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 
 import static frontier.devtest.MailBagT18.*;
@@ -24,6 +25,30 @@ final class MailRescueT18 {
     static UUID marker;
     static int accident;
     static AreaEffectCloud hazard;
+
+    // A paid keeper on the dispatch floor can take the second ticket before the private
+    // courier reaches the tray. Stage the spare one floor up until both seals are on one trip.
+    private static final BlockPos LANDING = BASE.offset(17, 0, 9);
+    private static void standby(boolean waiting) {
+        var spare = (Mob)level.getEntity(backup);
+        require(spare != null && spare.isAlive() && !spare.isPassenger(), "missing backup");
+        if (waiting) {
+            require(!spare.isNoAi() && level.isEmptyBlock(LANDING) && level.isEmptyBlock(LANDING.above())
+                    && level.isEmptyBlock(LANDING.above(2)), "standby location");
+            spare.getNavigation().stop();
+            spare.setNoAi(true);
+            level.setBlockAndUpdate(LANDING, Blocks.STONE.defaultBlockState());
+        } else {
+            require(spare.isNoAi() && spare.blockPosition().equals(LANDING.above())
+                    && level.getBlockState(LANDING).is(Blocks.STONE)
+                    && !frontier.CourierJob.pending(level, backup), "backup already dispatched");
+            level.setBlockAndUpdate(LANDING, Blocks.AIR.defaultBlockState());
+        }
+        var pos = waiting ? LANDING.above() : LANDING;
+        spare.moveTo(pos.getX()+.5, pos.getY(), pos.getZ()+.5, 0, 0);
+        spare.setDeltaMovement(0,0,0);
+        if (!waiting) spare.setNoAi(false);
+    }
 
     static void fall(UUID id) {
         var carrier=(Mob)level.getEntity(id);
@@ -59,6 +84,7 @@ final class MailRescueT18 {
         if (phase==0) {
             if (SettlementPayroll.get(level).paidTotal(CORE.asLong())<128) return;
             require(cash()==64 && SettlementPayroll.get(level).account(backup).paidTotal()==64,"backup payroll");
+            standby(true);
             MailBagT18.setup();
             phase=1;
             return;
@@ -70,7 +96,12 @@ final class MailRescueT18 {
                 +" state="+lead.getString("Phase")+" watch="+lead.getInt("Watch")+" note="+address(book,0).getString("Note"));
         if (phase==1) {
             if (!"OUT".equals(lead.getString("Phase"))) return;
-            checkPair(lead,trips.getCompound(1));
+            var extra=trips.getCompound(1);
+            System.out.println(LOG+mode+" dispatch lead="+lead.getString("Phase")+" second="+extra.getString("Phase")
+                    +" primary="+worker.equals(lead.getUUID("Worker"))+" linked="+extra.hasUUID("Follows")
+                    +" separate="+extra.hasUUID("Worker"));
+            checkPair(lead,extra);
+            standby(false);
             fall(worker);
             accident=ticks;
             book=journal();
@@ -80,6 +111,8 @@ final class MailRescueT18 {
             require("RESCUE".equals(lead.getString("Phase")) && worker.equals(seal.getUUID("Lost"))
                     && "minecraft:fall".equals(seal.getString("Cause")) && lead.getInt("Watch")==0,
                     "no fall seal "+address(book,0).getString("Note"));
+            System.out.println(LOG+mode+" sealed site="+BlockPos.of(seal.getLong("Site")).toShortString()
+                    +" backup="+level.getEntity(backup).blockPosition().toShortString());
             marker=seal.getUUID("Marker");
             markers(1);
             phase=2;
