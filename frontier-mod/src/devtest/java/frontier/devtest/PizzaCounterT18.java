@@ -71,14 +71,20 @@ public final class PizzaCounterT18 {
     }
 
     // Isolate the serving boundary. Never ship this helper in main or install it on a live world.
-    // The accepted oven scenario covers the work before deliver(). No edits to SavedData or the sale journal.
+    // The accepted oven scenario covers baking. Build the equivalent RETURN witness before
+    // invoking the real delivery code. Leave tray validation and the sale journal untouched.
     static UUID portion(int index) throws Exception {
         UUID id=order(index);
         var get=PizzaOrders.class.getDeclaredMethod("get",ServerLevel.class);
         var at=PizzaOrders.class.getDeclaredMethod("at",BlockPos.class);
         get.setAccessible(true);
         at.setAccessible(true);
-        var run=at.invoke(get.invoke(null,level),TARGET);
+        var orders=get.invoke(null,level);
+        var run=at.invoke(orders,TARGET);
+        var box=chest(TARGET);
+        var consistent=PizzaOrders.class.getDeclaredMethod("consistent",ChestBlockEntity.class);
+        consistent.setAccessible(true);
+        require((boolean)consistent.invoke(orders,box),"stale pickup "+index);
         var cargo=run.getClass().getDeclaredField("cargo");
         cargo.setAccessible(true);
         var slot=Class.forName("frontier.PizzaCargo$Slot");
@@ -87,12 +93,34 @@ public final class PizzaCounterT18 {
         var put=cargo.getType().getDeclaredMethod("put",slot,ItemStack.class);
         put.setAccessible(true);
         put.invoke(cargo.get(run),dish.get(null),new GoudaMenuT18(level).fresh(PIZZA));
+        require(!(boolean)consistent.invoke(orders,box),"unrecorded cargo accepted");
+        var peel=slot.getDeclaredField("PEEL");
+        peel.setAccessible(true);
+        var tool=item("firmalife:peel").getItem();
+        int atSlot=0;
+        while (atSlot<box.getContainerSize() && !box.getItem(atSlot).is(tool)) atSlot++;
+        require(atSlot<box.getContainerSize() && box.countItem(tool)==1,"missing peel "+index);
+        put.invoke(cargo.get(run),peel.get(null),box.removeItemNoUpdate(atSlot));
+        var phase=run.getClass().getDeclaredField("phase");
+        phase.setAccessible(true);
+        var returning=phase.getType().getDeclaredField("RETURN");
+        returning.setAccessible(true);
+        phase.set(run,returning.get(null));
+        var validate=run.getClass().getDeclaredMethod("validate");
+        validate.setAccessible(true);
+        validate.invoke(run);
         var deliver=run.getClass().getDeclaredMethod("deliver",ServerLevel.class,ChestBlockEntity.class);
         var save=run.getClass().getDeclaredMethod("saveTo",ChestBlockEntity.class);
         deliver.setAccessible(true);
         save.setAccessible(true);
-        deliver.invoke(run,level,chest(TARGET));
-        save.invoke(run,chest(TARGET));
+        save.invoke(run,box);
+        var active=data().getCompound(ACTIVE);
+        require("RETURN".equals(active.getString("Phase")) && id.equals(receipt(active))
+                && (boolean)consistent.invoke(orders,box) && box.countItem(tool)==0,"return witness "+index);
+        deliver.invoke(run,level,box);
+        save.invoke(run,box);
+        validate.invoke(run);
+        require((boolean)consistent.invoke(orders,box) && box.countItem(tool)==1,"return not settled "+index);
         require(!data().contains(ACTIVE) && ready(id).getString("Phase").equals("READY"),"delivery "+index);
         return id;
     }

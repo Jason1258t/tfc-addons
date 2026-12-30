@@ -219,6 +219,24 @@ public final class PizzaOrderChecks {
         check(!cooking.quarantined() && cooking.byCook(cook)==cooking.find(second) && cooking.consistent(chest));
         var run=cooking.find(second);
         var dish=new ItemStack(pizza);
+        // 111801-0a85: adding the test dish without updating the pickup witness must fail.
+        run.cargo.put(DISH,dish);
+        check(!cooking.consistent(chest) && cooking.find(ticket).onTray(chest));
+        reject(run::validate);
+        run.phase=PizzaOrders.Phase.RETURN;
+        reject(run::validate);
+        chest.setItem(8,new ItemStack(Items.WOODEN_SHOVEL));
+        run.cargo.put(PEEL,chest.removeItemNoUpdate(8));
+        run.validate();
+        check(!cooking.consistent(chest));
+        run.saveTo(chest);
+        check(cooking.consistent(chest) && chest.getItem(8).isEmpty()
+                && cooking.waiting(store).stream().allMatch(r->r.onTray(chest)));
+        var staged=PizzaOrders.load(cooking.save(new CompoundTag(),lookup),lookup);
+        check(!staged.quarantined() && staged.consistent(chest)
+                && staged.find(second).phase==PizzaOrders.Phase.RETURN && staged.find(second).cargo.has(PEEL));
+        chest.setItem(8,run.cargo.get(PEEL));
+        run.cargo=new PizzaCargo();
         PizzaSale.stamp(dish,second);
         chest.setItem(4,dish);
         run.phase=PizzaOrders.Phase.READY;
