@@ -37,7 +37,7 @@ public final class VisitProbe18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-visits18").requires(s->s.hasPermission(4));
-        for (String action:List.of("load","baseline","six","check","release","away","absent","remove","retired","checkpoint","interrupt","recovered")) {
+        for (String action:List.of("load","baseline","six","check","release","away","absent","remove","retired","checkpoint","readback","carry","interrupt","recovered")) {
             cmd.then(Commands.literal(action).executes(c->{
                 try {
                     var level=c.getSource().getLevel();
@@ -167,7 +167,7 @@ public final class VisitProbe18 {
     private static final UUID PROCESS=UUID.randomUUID();
     private static final String PROOF="Visit18Checkpoint";
 
-    private static String checkpoint(ServerLevel level) {
+    private static String checkpoint(ServerLevel level) throws Exception {
         inventory(level,true);
         var c=core(level);
         require(!c.getPersistentData().contains(PROOF),"checkpoint already exists");
@@ -184,13 +184,33 @@ public final class VisitProbe18 {
         c.getPersistentData().put(PROOF,proof);
         c.setChanged();
         require(level.getServer().saveEverything(true,true,true),"flush failed");
+        readBack(level,null);
         return "flushed=6 process="+PROCESS+" target="+proof.getUUID("Npc0");
     }
 
-    /** Never stop a server from the mod. Only a separately authorised supervisor can interrupt it. */
-    private static String interrupt(ServerLevel level) throws Exception {
-        require(Boolean.getBoolean("frontier.visit18.disposable") && level==level.getServer().overworld(),
-                "isolated fault profile required");
+    // SavedData.save schedules IO on NeoForge 21.1.251. setDirty(false) is not a disk acknowledgement.
+    private static void readBack(ServerLevel level,VisitorIdentity retiring) throws Exception {
+        net.neoforged.neoforge.common.IOUtilities.waitUntilIOWorkerComplete();
+        var path=level.getServer().getWorldPath(LevelResource.ROOT).resolve("data/frontier_visitor_recovery.dat");
+        var saved=NbtIo.readCompressed(path,NbtAccounter.create(8L<<20)).getCompound("data");
+        var rows=saved.getList("Intents",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        require(expected.size()==6 && rows.size()==6,"expected six disk records, found "+rows.size());
+        var copy=VisitorRecoveryRegistry.load(saved,level.registryAccess());
+        var live=VisitorRecoveryRegistry.get(level);
+        for (var id:expected) {
+            var intent=copy.get(id.npc());
+            require(intent!=null && intent.id().equals(id),"invalid identity on disk "+id.npc());
+            require(intent.retiring()==id.equals(retiring),"retirement mismatch "+id.npc()+" disk="+intent.retiring());
+            require(intent.equals(live.get(id.npc())),"different stall or live intent "+id.npc());
+        }
+        System.out.println(LOG+"disk rows=6 retiring="+(retiring==null?0:1)+" process="+PROCESS
+                +" target="+(retiring==null?"none":retiring.npc()));
+    }
+
+    /** A normal test run may exercise the write and verify it, without arming a crash signal. */
+    private static String retirement(ServerLevel level,boolean interrupt) throws Exception {
+        require(Boolean.getBoolean("frontier.visit18.disposable")==interrupt && level==level.getServer().overworld(),
+                "wrong disposable mode");
         inventory(level,true);
         var proof=core(level).getPersistentData().getCompound(PROOF);
         require(PROCESS.equals(proof.getUUID("Process")),"same checkpoint JVM required");
@@ -199,18 +219,59 @@ public final class VisitProbe18 {
         var recovery=VisitorRecoveryRegistry.get(level);
         require(recovery.markRetiring(target),"retirement refused");
         level.getDataStorage().save();
-        var path=level.getServer().getWorldPath(LevelResource.ROOT).resolve("data/frontier_visitor_recovery.dat");
-        var saved=NbtIo.readCompressed(path,NbtAccounter.create(8L<<20)).getCompound("data");
-        var copy=VisitorRecoveryRegistry.load(saved,level.registryAccess());
-        for (var id:expected) {
-            var intent=copy.get(id.npc());
-            require(intent!=null && intent.id().equals(id) && intent.retiring()==id.equals(target)
-                    && intent.equals(recovery.get(id.npc())),"retirement not on disk");
-        }
+        readBack(level,target);
+        if (!interrupt) return "verified=6 retiring=1 target="+target.npc()+" process="+PROCESS;
         System.out.println(LOG+"CRASH_READY process="+PROCESS+" trader="+target.npc()+" marker="+target.marker());
         System.out.flush();
         Thread.sleep(8000);
         throw new IllegalStateException("missed crash window, do not accept a normal stop");
+    }
+
+    // Exercise normal right-click events, including Carry On's BreakEvent and placement callbacks.
+    // Key state and the survival actor are server fixtures; this is not a network GUI test.
+    private static boolean carryClick(net.minecraft.server.level.ServerPlayer player,BlockPos pos,
+                                      net.minecraft.core.Direction side) throws Exception {
+        var manager=Class.forName("tschipp.carryon.common.carry.CarryOnDataManager");
+        var type=net.minecraft.world.entity.player.Player.class;
+        var get=manager.getMethod("getCarryData",type);
+        var data=get.invoke(null,player);
+        data.getClass().getMethod("setKeyPressed",boolean.class).invoke(data,true);
+        manager.getMethod("setCarryData",type,data.getClass()).invoke(null,player,data);
+        // CarryOnDataManager stamps the input tick. PickupHandler rejects same-tick pickup.
+        player.tickCount++;
+        require(player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()
+                && !player.isCreative() && !player.isSpectator(),"unexpected actor");
+        var hit=new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos)
+                .add(Vec3.atLowerCornerOf(side.getNormal()).scale(.5)),side,pos,false);
+        player.gameMode.useItemOn(player,player.serverLevel(),player.getMainHandItem(),
+                net.minecraft.world.InteractionHand.MAIN_HAND,hit);
+        var after=get.invoke(null,player);
+        return (boolean)after.getClass().getMethod("isCarrying").invoke(after);
+    }
+
+    private static String carry(ServerLevel level) throws Exception {
+        inventory(level,true);
+        var player=FakePlayerFactory.get(level,new GameProfile(new UUID(1198,2),"VisitOther"));
+        var control=SITE.north(4).below();
+        require(level.isEmptyBlock(control) && level.setBlockAndUpdate(control,Blocks.CHEST.defaultBlockState()),
+                "control site");
+        player.setPos(Vec3.atBottomCenterOf(control.east(2)));
+        player.setShiftKeyDown(true);
+        var up=net.minecraft.core.Direction.UP;
+        require(carryClick(player,control,up) && level.isEmptyBlock(control),"pickup positive control");
+        require(!carryClick(player,control.below(),up) && level.getBlockState(control).is(Blocks.CHEST),
+                "placement positive control");
+        System.out.println(LOG+"carry control=chest pickup=1 place=1");
+        player.setPos(Vec3.atBottomCenterOf(SITE.north(2).below()));
+        require(level.getBlockEntity(SITE) instanceof FactoriaCoreBlockEntity,"core lost before pickup");
+        boolean taken=carryClick(player,SITE,net.minecraft.core.Direction.NORTH);
+        System.out.println(LOG+"carry actor=foreign carrying="+taken+" source="+level.getBlockState(SITE)
+                +" claims="+MarketStallRegistry.get(level).claimsForCore(SITE).size());
+        privateStall(level);
+        require(!taken && level.getBlockEntity(SITE) instanceof FactoriaCoreBlockEntity,
+                "foreign pickup of active core");
+        inventory(level,true);
+        return "foreign=blocked private=kept roster=6";
     }
 
     private static String recovered(ServerLevel level) {
@@ -252,7 +313,9 @@ public final class VisitProbe18 {
     private static String run(ServerLevel level,String action) throws Exception {
         switch (action) {
             case "checkpoint" -> { return checkpoint(level); }
-            case "interrupt" -> { return interrupt(level); }
+            case "carry" -> { return carry(level); }
+            case "readback" -> { return retirement(level,false); }
+            case "interrupt" -> { return retirement(level,true); }
             case "recovered" -> { return recovered(level); }
             case "load" -> {
                 require(level.setChunkForced(CHUNK,CHUNK,true),"ticket already held");
