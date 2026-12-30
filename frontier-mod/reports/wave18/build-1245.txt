@@ -1,0 +1,23 @@
+Temurin 21.0.12.1+1-LTS / Gradle 8.14.3 / macOS / 5a518824
+gradle.beforeProject { p -> p.layout.buildDirectory.set(new File(System.getenv("FRONTIER_CHECK_DIR"),"out")) }
+./gradlew --offline --max-workers=1 -I "$FRONTIER_CHECK_DIR/scope.gradle" build --console=plain
+> Task :createMinecraftArtifacts
+> Task :compileJava
+10 warnings
+> Task :frontierWardrobe
+> Task :processResources
+> Task :classes
+> Task :jarJar NO-SOURCE
+> Task :jar
+> Task :assemble
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+> Task :check UP-TO-DATE
+> Task :build
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+BUILD SUCCESSFUL in 10s
+5 actionable tasks: 5 executed
+SHA256 output.log a901ecb6031b3d55fa1466b2c0c3302c16f36f060e2cc0cbd6004c7914f35a97
+SHA256 frontier-0.1.0-beta.1.jar 5d5f57016028046a8920e465c9b88a0ad7fd6c8f2b92f185b503ada8138268e4
