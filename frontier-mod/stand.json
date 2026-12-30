@@ -74,6 +74,82 @@
     }
   },
   "chains": {
+    "frontier-cellar-gate18": {
+      "steps": [
+        {"name":"passage","kind":"server","levelType":"minecraft:flat","save":false,
+         "cmd":["frontier-cheese-worker18-test passage","sleep 55","frontier-cheese-worker18-test report"],
+         "expect":["FRONTIER CHEESEWORKER18 PASS passage closed=blocked market=blocked unloaded=blocked open=planned flags=restored"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-mail-journey18": {
+      "steps": [
+        {"name":"mail","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-counter18-test mail","sleep 225","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 SAVED mail=offline gate=retry busy=blocked slots=2 treasury=retry paid=48+8 depot=1 moves="],
+         "failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"returns","kind":"server","world":"mail","save":true,
+         "cmd":["frontier-counter18-test returns","sleep 18","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS mail=reload face=kept xp=2 wage=64 pizza=1 sticks=3 full=blocked foreign=blocked replay=blocked paid=48+8"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-mail-queue18": {
+      "steps": [
+        {"name":"queue","kind":"server","levelType":"minecraft:flat","save":false,
+         "cmd":["frontier-counter18-test queue","sleep 280","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS queue=parcel,pizza,parcel relief=off,on,off busy=kept paid=48+8 keep=cancelled automatic=keeper"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-mail-bag18": {
+      "steps": [
+        {"name":"bag","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-counter18-test bag","sleep 145","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 SAVED bag=2 private=true gear=returned promotion=true first=56 death=forced refunds=1"],
+         "failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"loss","kind":"server","world":"bag","save":true,
+         "cmd":["frontier-counter18-test loss","sleep 18","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS bag=reload first=issued second=refunded refund=56 kitchen=56 city=0 replay=blocked"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-mail-hold18": {
+      "steps": [
+        {"name":"hold","kind":"server","levelType":"minecraft:flat","save":true,
+         "cmd":["frontier-counter18-test hold","sleep 145","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 SAVED hold=2 blocked=after-pickup retry=200 kitchen=0 city=0"],
+         "failOn":["ASSERTFAIL"],"timeout":1800},
+        {"name":"unblock","kind":"server","world":"hold","save":true,
+         "cmd":["frontier-counter18-test unblock","sleep 50","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS hold=reload pair=retained retry=200 early=blocked death=forced refunds=56+56 paid=0 replay=blocked"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-mail-kit18": {
+      "steps": [
+        {"name":"kit","kind":"server","levelType":"minecraft:flat","save":false,
+         "cmd":["frontier-counter18-test kit","sleep 18","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS kit=capacity hands=0 bag=64 carts=10,45 copies=0 backpack="],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-mail-rescue18": {
+      "steps": [
+        {"name":"rescue","kind":"server","levelType":"minecraft:flat","save":false,
+         "cmd":["frontier-counter18-test rescue","sleep 170","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS rescue=fall seals=1 quiet=60 takeover=1 second=blocked refunds=56+56 paid=0 replay=blocked"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
+    "frontier-mail-danger18": {
+      "steps": [
+        {"name":"danger","kind":"server","levelType":"minecraft:flat","save":false,
+         "cmd":["frontier-counter18-test danger","sleep 170","frontier-counter18-test report"],
+         "expect":["FRONTIER COUNTER18 PASS danger=cloud seals=1 takeover=0 refunds=56+56 paid=0 replay=blocked"],
+         "failOn":["ASSERTFAIL"],"timeout":1800}
+      ]
+    },
     "frontier-dairy-journey18": {
       "steps": [
         {
