@@ -28,7 +28,7 @@ import static frontier.devtest.SupplyTest.*;
 
 /** Disposable II storage fixture. No dependency on Industry in the baseline profile. */
 final class PizzaStorageT18 {
-    static final BlockPos SITE=TARGET.east(), BATTERY=SITE.south(3);
+    static final BlockPos SITE=TARGET.east(), BATTERY=SITE.north(3);
     static final String FRIDGE="destroy_extras:refrigerator", EE="com.george_vi.electroenergetics.";
     static int since;
     static long start,date;
@@ -138,10 +138,15 @@ final class PizzaStorageT18 {
         var copper=call(ee("CEEWireTypes").getField("COPPER").get(null),"get");
         var node=ee("foundation.nodes.InWorldNode").getConstructor(int.class,BlockPos.class);
         for (int i=0;i<2;i++) call(grid,"connect",node.newInstance(i,BATTERY),node.newInstance(i,SITE),copper);
+        // A rounded TFC creation date may still be in the future. The cabinet correctly
+        // ignores such food. Use a dated batch before handing it to the real serving path.
+        clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        start=(long)call(clock,"getTicks");
+        date=Math.max(0,start-1000);
         var proof=new CompoundTag();
         proof.putUUID("Process",PROCESS);
         for (int i=0;i<9;i++) {
-            var id=portion(i);
+            var id=portion(i,date);
             send(owner,"pizza chill");
             require(ready(id).getInt("Slot")==40+i && labelled(port().getStackInSlot(i),id),"slot "+i);
             proof.putUUID("Id"+i,id);
@@ -150,18 +155,44 @@ final class PizzaStorageT18 {
         require(SupperK6Test.menuActions(owner).stream().noneMatch(s->s.startsWith("/frontier-supper pizza chill ")),"full");
         data().put(PROOF,proof);
         chest(TARGET).setChanged();
-        clock=Class.forName("net.dries007.tfc.util.calendar.Calendars").getField("SERVER").get(null);
+        require(current()==date && !lit(),"initial food or power");
         clock.getClass().getMethod("setCalendarTickRate",float.class).invoke(clock,1f);
         clock.getClass().getMethod("setPlayersLoggedOn",boolean.class).invoke(clock,true);
-        power(120);
+        since=-3;
+    }
+
+    static void readings(String phase) throws Exception {
+        var grid=call(ee("simulation.infrastructure.InfrastructureSavedData"),"load",level);
+        var node=ee("foundation.nodes.InWorldNode").getConstructor(int.class,BlockPos.class);
+        for (int i=0;i<2;i++)
+            require((boolean)call(grid,"isConnected",node.newInstance(i,BATTERY),node.newInstance(i,SITE)),"wire "+i);
+        var battery=ee("content.creative_battery.CreativeBatteryDevice");
+        var source=call(call(ee("devices.device.DevicesSavedData"),"load",level),"getDevice",BATTERY,battery);
+        var device=call(level.getBlockEntity(SITE),"device");
+        require(source!=null && device!=null,"missing EE device "+source+" / "+device);
+        System.out.println(LOG+"fridge "+phase+" tick="+ticks+" set="+battery.getField("voltage").get(source)
+                +" V="+call(device,"measuredVoltage")+" A="+call(device,"measuredCurrent")
+                +" lit="+lit()+" date="+current()+" now="+call(clock,"getTicks"));
+        if (lit()) require((boolean)call(device,"hasWorkingPower"),"lit without power");
     }
 
     static long current() { return food(port().getStackInSlot(0)).getLong("creation_date"); }
     static void monitor() throws Exception {
         require(ticks<600,"power timeout "+since);
         long now=(long)call(clock,"getTicks");
-        if (since==0) {
-            if (!lit()) return;
+        // As in Industry ColdTest, let EE register both devices at zero load voltage first.
+        if (since==-3) {
+            require(!lit() && current()==date,"cooled before power");
+            if (now-start<20) return;
+            readings("baseline");
+            power(120);
+            since=0;
+        } else if (since==0) {
+            if (!lit()) {
+                if (ticks==220 || ticks==599) readings("waiting");
+                return;
+            }
+            readings("on");
             since=ticks;
             start=now;
             date=current();
@@ -169,6 +200,7 @@ final class PizzaStorageT18 {
             require(lit(),"power interrupted");
             if (now-start<40) return;
             require(current()-date==now-start-(now/4-start/4),"quarter age "+start+" "+now+" "+date+" "+current());
+            readings("quarter");
             power(0);
             since=-1;
         } else if (!lit()) {
@@ -178,6 +210,7 @@ final class PizzaStorageT18 {
                 date=current();
             } else if (now-start>=40) {
                 require(current()==date && count(SPUR)==0,"unpowered age");
+                readings("off");
                 data().getCompound(PROOF).putLong("Date",date);
                 chest(TARGET).setChanged();
                 result="SAVED tier=II slots=9 full=true cold=1/4 off=1 paid=0";

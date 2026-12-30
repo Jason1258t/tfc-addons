@@ -74,6 +74,10 @@ public final class PizzaCounterT18 {
     // The accepted oven scenario covers baking. Build the equivalent RETURN witness before
     // invoking the real delivery code. Leave tray validation and the sale journal untouched.
     static UUID portion(int index) throws Exception {
+        return portion(index,-1L);
+    }
+
+    static UUID portion(int index,long creation) throws Exception {
         UUID id=order(index);
         var get=PizzaOrders.class.getDeclaredMethod("get",ServerLevel.class);
         var at=PizzaOrders.class.getDeclaredMethod("at",BlockPos.class);
@@ -92,7 +96,10 @@ public final class PizzaCounterT18 {
         dish.setAccessible(true);
         var put=cargo.getType().getDeclaredMethod("put",slot,ItemStack.class);
         put.setAccessible(true);
-        put.invoke(cargo.get(run),dish.get(null),new GoudaMenuT18(level).fresh(PIZZA));
+        var cooked=new GoudaMenuT18(level).fresh(PIZZA);
+        if (creation>=0) Class.forName("net.dries007.tfc.common.component.food.FoodCapability")
+                .getMethod("setCreationDate",ItemStack.class,long.class).invoke(null,cooked,creation);
+        put.invoke(cargo.get(run),dish.get(null),cooked);
         require(!(boolean)consistent.invoke(orders,box),"unrecorded cargo accepted");
         var peel=slot.getDeclaredField("PEEL");
         peel.setAccessible(true);
