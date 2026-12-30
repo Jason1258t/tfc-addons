@@ -35,7 +35,7 @@ public final class PizzaCounterT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-counter18-test").requires(s->s.hasPermission(4));
-        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns","bag","loss","hold","unblock","queue","kit","tow","towed","rescue","danger"}) cmd.then(Commands.literal(name).executes(c->{
+        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns","bag","loss","hold","unblock","queue","kit","tow","towed","handover","handback","rescue","danger"}) cmd.then(Commands.literal(name).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             level=c.getSource().getServer().overworld();
             mode=name;
@@ -216,7 +216,7 @@ public final class PizzaCounterT18 {
     }
 
     static void run() throws Exception {
-        boolean freshWorld=!java.util.Set.of("claim","thaw","returns","loss","unblock","towed").contains(mode);
+        boolean freshWorld=!java.util.Set.of("claim","thaw","returns","loss","unblock","towed","handback").contains(mode);
         if (++ticks==1) chunks(true);
         if (ticks<90) return;
         if (ticks==90) {
@@ -245,7 +245,7 @@ public final class PizzaCounterT18 {
             case "hold","unblock" -> MailHoldT18.step();
             case "queue" -> MailQueueT18.step();
             case "kit" -> MailKitT18.step();
-            case "tow","towed" -> MailTowT18.step();
+            case "tow","towed","handover","handback" -> MailTowT18.step();
             case "rescue","danger" -> MailRescueT18.step();
             case "park" -> park();
             case "claim" -> claim();

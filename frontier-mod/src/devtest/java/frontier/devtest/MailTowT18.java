@@ -5,6 +5,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -21,7 +22,7 @@ import static frontier.devtest.SupplyTest.*;
 final class MailTowT18 {
     private static final String PROOF_KEY="FrontierTowFixture", XP="FrontierMailDelivered";
     private static UUID cart;
-    private static Vec3 loadedCart, loadedMob;
+    private static Vec3 loadedCart, loadedMob, previousCart;
     private static int motion;
 
     private static boolean gate(Entity vehicle,Mob mob,String name) throws Exception {
@@ -102,7 +103,55 @@ final class MailTowT18 {
                 +" tame="+(mob instanceof net.minecraft.world.entity.TamableAnimal t?t.isTame():"n/a")
                 +" mob="+mob.getClass().getName()+" type="+net.minecraft.world.entity.EntityType.getKey(mob.getType())
                 +" worker="+worker+" cart="+cart);
-        vehicle.getClass().getMethod("setPulling",Entity.class).invoke(vehicle,mob);
+        var hitch=vehicle.getClass().getMethod("setPulling",Entity.class);
+        if (mode.equals("handover")) {
+            require(!gate(vehicle,mob,"canPull"),"unsigned courier allowed");
+            // Give the foreign actor the real cart first so an ownership failure cannot be
+            // explained by checking a cart already in use by someone else.
+            guest().setPos(mob.position());
+            hitch.invoke(vehicle,guest());
+            require(vehicle.getClass().getMethod("getPulling").invoke(vehicle)==guest(),"guest attach");
+            require(!request("offer",guest(),vehicle,mob),"foreign offer accepted");
+            hitch.invoke(vehicle,(Object)null);
+            require(vehicle.getClass().getMethod("getPulling").invoke(vehicle)==null,"guest release");
+            System.out.println(LOG+"handover unsigned=blocked foreignAttached=1 foreignOffer=blocked");
+            return;
+        }
+        hitch.invoke(vehicle,mob);
+        sendPair(vehicle,mob);
+    }
+
+    private static boolean request(String action,ServerPlayer actor,Entity vehicle,Mob mob) throws Exception {
+        return (boolean)Class.forName("frontier.PostalHitch")
+                .getMethod(action,ServerPlayer.class,Entity.class,Entity.class).invoke(null,actor,vehicle,mob);
+    }
+
+    private static void offer() throws Exception {
+        var vehicle=level.getEntity(cart);
+        var mob=(Mob)level.getEntity(worker);
+        require(vehicle!=null && mob!=null,"missing pair before offer");
+        owner.setPos(mob.position());
+        var hitch=vehicle.getClass().getMethod("setPulling",Entity.class);
+        hitch.invoke(vehicle,owner);
+        require(vehicle.getClass().getMethod("getPulling").invoke(vehicle)==owner,"owner attach");
+        require(request("offer",owner,vehicle,mob),"owner offer");
+        hitch.invoke(vehicle,(Object)null);
+        require(vehicle.getClass().getMethod("getPulling").invoke(vehicle)==null,"owner release");
+        System.out.println(LOG+"handover owner=attached offered=1 released=1");
+    }
+
+    private static void confirm() throws Exception {
+        var vehicle=level.getEntity(cart);
+        var mob=(Mob)level.getEntity(worker);
+        require(vehicle!=null && mob!=null,"missing pair before handover");
+        require(!request("confirm",guest(),vehicle,mob),"foreign confirmation");
+        require(request("confirm",owner,vehicle,mob),"owner confirmation");
+        require(!request("confirm",owner,vehicle,mob),"replayable confirmation");
+        System.out.println(LOG+"handover confirmed=1 foreign=blocked replay=blocked");
+        sendPair(vehicle,mob);
+    }
+
+    private static void sendPair(Entity vehicle,Mob mob) throws Exception {
         trace("after",vehicle,mob);
         linked();
         first=ship(0);
@@ -147,8 +196,14 @@ final class MailTowT18 {
     }
 
     static void step() throws Exception {
-        if (mode.equals("towed")) { restore(); return; }
+        if (mode.equals("towed") || mode.equals("handback")) { restore(); return; }
         if (ticks==155) { start(); return; }
+        // setPulling(null) leaves NiftyWorld's old reverse index until its next tick.
+        if (mode.equals("handover") && ticks<=159) {
+            if (ticks==157) offer();
+            if (ticks==159) confirm();
+            return;
+        }
         require(ticks<2600,"tow timeout");
         var mob=linked();
         var vehicle=level.getEntity(cart);
@@ -162,8 +217,11 @@ final class MailTowT18 {
                 loadedMob=mob.position();
             }
         }
-        if (loadedCart!=null && !trips.isEmpty() && loadedCart.distanceToSqr(vehicle.position())>=1
-                && loadedMob.distanceToSqr(mob.position())>=1) motion++;
+        if (loadedCart!=null && !trips.isEmpty() && previousCart!=null
+                && previousCart.distanceToSqr(vehicle.position())>1e-6
+                && loadedCart.distanceToSqr(vehicle.position())>=1 && loadedMob.distanceToSqr(mob.position())>=1)
+            motion++;
+        previousCart=vehicle.position();
         if (!trips.isEmpty()) return;
         delivered(book,mob);
         require(motion>=2,"no sustained loaded displacement");

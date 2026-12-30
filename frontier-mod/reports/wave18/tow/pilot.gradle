@@ -1,0 +1,35 @@
+// Explicit isolated build only. Do not modify the ordinary jar or its resources.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+allprojects {
+    afterEvaluate {
+        def root = layout.buildDirectory.dir('postal-pilot')
+        def compilePilot = tasks.register('compilePostalPilot', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source project.fileTree('reports/wave18/tow') { include '*.java' }
+            classpath = files(sourceSets.main.output, sourceSets.main.compileClasspath)
+            destinationDirectory = root.map { it.dir('classes') }
+        }
+        def config = tasks.register('postalPilotConfig') {
+            def original = project.file('src/main/resources/frontier.mixins.json')
+            def target = root.map { it.file('config/frontier.mixins.json') }
+            inputs.file(original)
+            outputs.file(target)
+            doLast {
+                def doc = new JsonSlurper().parse(original)
+                doc.mixins.add('PostalHitchMixin')
+                target.get().asFile.text = JsonOutput.prettyPrint(JsonOutput.toJson(doc)) + '\n'
+            }
+        }
+        tasks.register('postalPilotJar', Jar) {
+            dependsOn compilePilot, config
+            archiveBaseName = 'frontier'
+            destinationDirectory = root.map { it.dir('libs') }
+            duplicatesStrategy = DuplicatesStrategy.FAIL
+            from(sourceSets.main.output) { exclude 'frontier.mixins.json' }
+            from(compilePilot.flatMap { it.destinationDirectory })
+            from(root.map { it.dir('config') })
+        }
+    }
+}
