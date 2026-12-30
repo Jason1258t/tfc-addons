@@ -4,12 +4,14 @@ Use --preview-base to audit a base cache without falsely reporting a completed c
 import argparse
 from hashlib import sha256
 import json
+import stat
 import sys
 from pathlib import Path
 
 SNAPSHOT = '20261117-180033-6dff'
 MANIFEST = '283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029'
-ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+PROFILE = '46b0f2a8f4ebe70dc1d193c18399f44f1e17e083338f37aefd71854d8ce8e9aa'
 
 
 def digest(path):
@@ -35,7 +37,7 @@ def expected(manifest, base=False):
     if (m['id'],m['mc'],m['loader']) != (SNAPSHOT,'1.21.1','neoforge-21.1.251'):
         raise ValueError('wrong profile')
     rows = {r['path']:r['sha256'] for r in m['files'] if r['kind'] in {'config','kubejs','mod'}}
-    record = json.loads((ROOT/'reports/wave18/c43e17af.json').read_bytes())
+    record = json.loads((HERE/'c43e17af.json').read_bytes())
     if record['main']!={'frontier-0.1.0-beta.1.jar':'966a4623849f29cce032150a860703e40c0690c19b1f53bcb1969011732b8794'}:
         raise ValueError('wrong hand-cart candidate')
     guide = record['guide']
@@ -51,23 +53,68 @@ def expected(manifest, base=False):
     return rows
 
 
+def portable(data):
+    # Only allow the frozen list. Never interpret paths supplied by another list.
+    if sha256(data).hexdigest()!=PROFILE:
+        raise ValueError('wrong client list, expected unmodified 2644-line UTF-8 file with LF')
+    rows = {line[66:]:line[:64] for line in data.decode('utf-8').splitlines()}
+    if len({name.casefold() for name in rows})!=2644 or checksums(rows)!=data:
+        raise ValueError('ambiguous paths')
+    return rows
+
+
+def delta(rows, base):
+    changes = {name:value for name,value in rows.items() if base.get(name)!=value}
+    folders = HERE.parents[1]/'build'
+    if len(changes)!=6 or base.keys()-rows.keys():
+        raise ValueError('unexpected changes')
+    for name,value in changes.items():
+        path = Path(name)
+        if path.name=='frontier-0.1.0-beta.1.jar':
+            file = folders/'wave18/c43e17af'/path.name
+        elif name.startswith('mods/'):
+            file = folders/'d1-overlay'/path
+        else:
+            file = folders/'wave18/guide01-6dff'/path
+        if linked(file) or digest(file)!=value:
+            raise ValueError('incorrect delta '+name)
+    return changes
+
+
+def linked(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    # Include Windows junctions on Python versions without Path.is_junction.
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info,'st_file_attributes',0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
 def compare(rows, root):
     errors = []
-    # Reject an indirect path to the live profile before touching anything below it.
-    def linked(path):
-        return path.is_symlink() or getattr(path,'is_junction',lambda:False)()
-    parents = {parent for name in rows for parent in Path(name).parents}
+    # Check ancestors before reading any expected content. Do not follow extra junctions either.
+    root = root.absolute()
+    parents = {parent for name in rows for parent in (root/name).parents}
     for path in sorted(parents, key=lambda p:(len(p.parts),p)):
-        if linked(root/path):
-            return ['linked directory '+path.as_posix()]
+        if linked(path):
+            return ['linked directory '+str(path)]
     for name,value in sorted(rows.items()):
         file = root/name
-        if not file.is_file() or file.is_symlink() or digest(file) != value:
+        if linked(file) or not file.is_file() or digest(file)!=value:
             errors.append('missing or changed '+name)
-    for folder in ('mods','config/ftbquests/quests','kubejs'):
-        for file in sorted((root/folder).rglob('*')):
+    pending = [root/folder for folder in ('mods','config/ftbquests/quests','kubejs')]
+    while pending:
+        folder = pending.pop()
+        if not folder.is_dir() or linked(folder):
+            errors.append('wrong directory '+str(folder))
+            continue
+        for file in sorted(folder.iterdir()):
             name = file.relative_to(root).as_posix()
-            if linked(file) or file.is_file() and name not in rows:
+            if linked(file):
+                errors.append('linked '+name)
+            elif file.is_dir():
+                pending.append(file)
+            elif name not in rows:
                 errors.append('unexpected '+name)
     return errors
 
@@ -78,12 +125,21 @@ if __name__ == '__main__':
     parser.add_argument('--root',type=Path,help='inspect one unpacked full client before launch')
     parser.add_argument('--preview-base',action='store_true')
     parser.add_argument('--checksums',action='store_true',help='emit the portable UTF-8 SHA list with LF only')
+    parser.add_argument('--from-checksums',action='store_true',help='use the pinned full list instead of the manifest')
+    parser.add_argument('--delta',action='store_true',help='verify and print the six release files at the source')
     args=parser.parse_args()
+    if args.from_checksums and (not args.root or args.preview_base or args.checksums or args.delta):
+        parser.error('use the full list with --from-checksums --root <client> only')
+    if args.delta and (args.root or args.preview_base or args.checksums):
+        parser.error('use --delta only with the 6dff manifest')
     if args.checksums and args.root:
         parser.error('use --root separately to verify an installed client')
-    rows=expected(args.manifest,args.preview_base)
-    if not args.preview_base and (len(rows)!=2644 or table_hash(rows)!='46b0f2a8f4ebe70dc1d193c18399f44f1e17e083338f37aefd71854d8ce8e9aa'):
+    rows=portable(args.manifest.read_bytes()) if args.from_checksums else expected(args.manifest,args.preview_base)
+    if not args.preview_base and (len(rows)!=2644 or table_hash(rows)!=PROFILE):
         raise ValueError('unexpected full profile')
+    if args.delta:
+        sys.stdout.buffer.write(checksums(delta(rows,expected(args.manifest,True))))
+        raise SystemExit(0)
     if args.checksums:
         sys.stdout.buffer.write(checksums(rows))
         raise SystemExit(0)
