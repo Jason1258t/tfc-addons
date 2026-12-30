@@ -51,7 +51,7 @@ public final class CheeseWorkerT18 {
     private static final String SALT="tfc:salt_water",WHEEL="firmalife:gouda_wheel";
     private static boolean wheelMode,wheelReady,released;
     private static final BlockPos CELLAR=BASE.offset(17,0,10), FLOOR=CELLAR.below(), DOOR=CELLAR.north(2);
-    private static boolean cellarMode,passedDoor;
+    private static boolean cellarMode,passedDoor,passage;
     private static boolean serviceMode,refill,manual;
     private static CheeseServiceT18 service;
     private static int placements;
@@ -81,10 +81,11 @@ public final class CheeseWorkerT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent e) {
         var cmd=Commands.literal("frontier-cheese-worker18-test").requires(src->src.hasPermission(4));
-        for (String mode:new String[]{"start","wheel","milk","cellar","service","refill","manual","journey"}) cmd.then(Commands.literal(mode).executes(c->{
+        for (String mode:new String[]{"start","wheel","milk","cellar","service","refill","manual","journey","passage"}) cmd.then(Commands.literal(mode).executes(c->{
             boolean resume=mode.equals("refill");
             if (result!=null || ticks!=0 || resume==SettlementRoster.get(c.getSource().getServer().overworld()).towns().isEmpty()) return 0;
             refill=resume;
+            passage=mode.equals("passage");
             journey=mode.equals("journey");
             manual=journey || mode.equals("manual");
             serviceMode=refill || manual || mode.equals("service");
@@ -92,7 +93,7 @@ public final class CheeseWorkerT18 {
             wheelMode=cellarMode || mode.equals("wheel");
             milkMode=journey || mode.equals("milk");
             result="RUNNING";
-            c.getSource().sendSuccess(()->Component.literal(LOG+(journey?"START journey":serviceMode?"START "+mode:cellarMode?"START cellar":wheelMode?"START wheel":milkMode?"START milk":"START")),false);
+            c.getSource().sendSuccess(()->Component.literal(LOG+(passage?"START passage":journey?"START journey":serviceMode?"START "+mode:cellarMode?"START cellar":wheelMode?"START wheel":milkMode?"START milk":"START")),false);
             return 1;
         }));
         e.getDispatcher().register(cmd.then(Commands.literal("report").executes(c->{
@@ -1065,6 +1066,17 @@ public final class CheeseWorkerT18 {
                     result+=" journey=linked milk=4000 reserve=6000 whey=4000 curds=1 carrier=returned worker="+worker
                             +" milkOrder="+milkReceipt+" curdOrder="+curdOrder+" wheel="+order+" cellar="+cellarOrder;
                 }
+            } else if (passage) {
+                if (ticks==90) {
+                    buildCellar();
+                    SettlementService.invite(context(),vacancy);
+                    require(hire(),"no cheesemaker");
+                }
+                if (ticks>850) throw new AssertionError("no level approach to test gates");
+                if (!CellarGateT18.probe(DOOR)) return;
+                supplies(3);
+                contents("minecraft:milk",4000,0);
+                result="PASS passage closed=blocked market=blocked unloaded=blocked open=planned flags=restored";
             } else if (order==null) {
                 if (ticks%10!=0 || !hire()) return;
                 if (milkMode) signMilk();
