@@ -9,6 +9,7 @@ import com.simibubi.create.content.kinetics.simpleRelays.CogWheelBlock;
 import com.simibubi.create.content.processing.basin.BasinBlock;
 import com.simibubi.create.content.processing.basin.BasinBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinRecipe;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,6 +19,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import petrolpark.mc.destroy.DestroyDataComponents;
+import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
+import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
 
 import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
 
@@ -44,6 +48,10 @@ final class SeparationMixer {
         var port = w.getCapability(Capabilities.FluidHandler.BLOCK, pos, Direction.UP);
         if (port == null) throw new IllegalStateException("Нет входа чаши " + pos);
         return port;
+    }
+
+    private static LegacyMixture mixture(FluidStack sample) {
+        return LegacyMixture.readNBT(sample.get(DestroyDataComponents.MIXTURE).copy());
     }
 
     // Две порции одной фракции могут объединиться в одном баке. Сверяем объём и компоненты до и после пробы.
@@ -79,6 +87,11 @@ final class SeparationMixer {
         var t = recipe.getFluidIngredients().get(0);
         var x = recipe.getFluidIngredients().get(1);
         boolean tt = t.test(toluene), tx = t.test(xylenes), xt = x.test(toluene), xx = x.test(xylenes);
+        // Контроль на копиях: после смешения равных объёмов обе концентрации ниже порогов.
+        var blend = LegacyMixture.mix(Map.of(mixture(xylenes), 50d, mixture(toluene), 50d));
+        var sample = MixtureFluid.of(50, blend);
+        boolean premixed = control(w, recipe, sample, sample);
+        boolean blendT = t.test(sample), blendX = x.test(sample);
         var result = recipe.getFluidResults().getFirst();
 
         w.setBlockAndUpdate(BASIN.above(), Blocks.AIR.defaultBlockState());
@@ -93,20 +106,26 @@ final class SeparationMixer {
         var basin = basin(w, BASIN);
         var port = port(w, BASIN);
         if (!basin.isEmpty()) throw new IllegalStateException("Непустая чаша");
-        int xIn = port.fill(xylenes, EXECUTE);
-        int tIn = port.fill(toluene, EXECUTE);
+        int xIn = port.fill(xylenes.copy(), EXECUTE);
+        int tIn = port.fill(toluene.copy(), EXECUTE);
         boolean pair = BasinRecipe.match(basin, recipe);
         var input = basin.inputTank.getCapability();
-        boolean separate = input.getTanks() == 2 && (
-            (FluidStack.matches(input.getFluidInTank(0), xylenes) && FluidStack.matches(input.getFluidInTank(1), toluene))
-            || (FluidStack.matches(input.getFluidInTank(1), xylenes) && FluidStack.matches(input.getFluidInTank(0), toluene)));
+        var layout = BasinInputs.inspect(input.getTanks(), input::getFluidInTank, FluidStack::isEmpty,
+            stack -> FluidStack.matches(stack, xylenes), stack -> FluidStack.matches(stack, toluene));
+        boolean separate = layout.separate();
+        boolean outputEmpty = basin.getTanks().getSecond().isEmpty();
         boolean ok = t.amount() == 50 && x.amount() == 50 && tt && !tx && !xt && xx && !sameX && !sameT
+                && !premixed && !blendT && !blendX && outputEmpty
                 && xIn == 50 && tIn == 50 && pair && reverse && separate && id(result).equals(GASOLINE) && result.getAmount() == 100;
-        motor.generatedSpeed.setValue(128);
-        basin.notifyChangeOfContents();
+        if (ok) {
+            motor.generatedSpeed.setValue(128);
+            basin.notifyChangeOfContents();
+        }
         return "mixReady=" + (ok ? "PASS" : "FAIL") + " recipe=" + RECIPE + " xIn=" + xIn + " tIn=" + tIn
             + " tAcceptT=" + tt + " tAcceptX=" + tx + " xAcceptT=" + xt + " xAcceptX=" + xx
             + " sameX=" + sameX + " sameT=" + sameT + " pair=" + pair + " reverse=" + reverse + " separate=" + separate
+            + " tanks=" + layout.tanks() + " occupied=" + layout.occupied() + " xSlot=" + layout.xSlot() + " tSlot=" + layout.tSlot()
+            + " premixed=" + premixed + " blendT=" + blendT + " blendX=" + blendX + " outputEmpty=" + outputEmpty
             + " result=" + id(result) + "*" + result.getAmount();
     }
 

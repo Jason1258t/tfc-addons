@@ -165,3 +165,13 @@ tasks.register('industryStandJar', Jar) {
         assert files.matching { include '**/ColumnLineTest.class' }.files.size() == 1
     }
 }
+
+// Контракт входов чаши из devtest без запуска Minecraft.
+sourceSets.test.compileClasspath += sourceSets.devtest.output.classesDirs
+def checkBasinInputs = tasks.register('checkBasinInputs', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.output + sourceSets.devtest.output.classesDirs
+    mainClass = 'tfc.destroy.extras.devtest.BasinInputsCheck'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+tasks.named('check') { dependsOn checkBasinInputs }
