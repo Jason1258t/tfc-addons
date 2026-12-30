@@ -121,7 +121,7 @@ public final class EasyNpcContractTest {
                     var root = TagParser.parseTag(new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
                     var data = root.getCompound("data");
                     check(root.contains("PresetMetadata", Tag.TAG_COMPOUND)
-                            && "easy_npc:villager".equals(data.getString("id"))
+                            && "easy_npc:humanoid".equals(data.getString("id"))
                             && data.getInt("EasyNPCVersion") == 3, "minimal wrapper " + role);
                     check(!data.contains("TradingData") && !data.contains("ActionData"), "нет чужих лотов/команд " + role);
                     var objectives = data.getCompound("ObjectiveData").getList("ObjectiveDataSet", Tag.TAG_COMPOUND);
@@ -164,7 +164,7 @@ public final class EasyNpcContractTest {
     /** Exercise the pinned mod's NBT decoder and persistence without creating a world or loading a renderer. */
     private static void checkSkin(ClassLoader loader, String role) throws Exception {
         String preset = "/data/frontier/easy_npc/preset/" + role + ".npc.snbt";
-        String texture = "textures/entity/" + role + ".png";
+        String texture = "textures/entity/humanoid/" + role + ".png";
         ResourceLocation expected = ResourceLocation.fromNamespaceAndPath("frontier", texture);
         try (InputStream input = EasyNpcContractTest.class.getResourceAsStream(preset);
                 InputStream image = EasyNpcContractTest.class.getResourceAsStream("/assets/frontier/" + texture)) {
@@ -174,8 +174,14 @@ public final class EasyNpcContractTest {
                     "нужна развёртка 64x64 с альфа-каналом: " + role);
             var root = TagParser.parseTag(new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
             var data = root.getCompound("data");
-            check("easy_npc:villager".equals(data.getString("id")), "неподходящая модель " + role);
+            var metadata = root.getCompound("PresetMetadata");
+            check("easy_npc:humanoid".equals(metadata.getString("entityTypeId"))
+                    && "easy_npc:humanoid".equals(data.getString("id")), "модель человека " + role);
+            check("STEVE".equals(metadata.getString("variantType")) && "STEVE".equals(data.getString("VariantType"))
+                    && !data.contains("VillagerData"), "Classic без полей жителя " + role);
             var skin = data.getCompound("SkinData");
+            check(skin.contains("DisableLayers", Tag.TAG_BYTE) && !skin.getBoolean("DisableLayers"),
+                    "нужен второй слой скина " + role);
             var type = load(loader, "de.markusbordihn.easynpc.data.skin.SkinDataEntry");
             var decode = type.getConstructor(CompoundTag.class);
             Object entry = decode.newInstance(skin);
@@ -183,7 +189,7 @@ public final class EasyNpcContractTest {
                 check("RESOURCE_LOCATION".equals(((Enum<?>) require(type, "type").invoke(entry)).name()),
                         "не локальный ресурс " + role);
                 check(expected.equals(require(type, "texture").invoke(entry)), "неверный путь скина " + role);
-                check(Boolean.TRUE.equals(require(type, "disableLayers").invoke(entry)), "слои профессии " + role);
+                check(Boolean.FALSE.equals(require(type, "disableLayers").invoke(entry)), "внешний слой игрока отключён " + role);
                 check("".equals(require(type, "url").invoke(entry)), "неожиданный URL " + role);
                 if (pass == 0) entry = decode.newInstance(require(type, "createTag").invoke(entry));
             }
