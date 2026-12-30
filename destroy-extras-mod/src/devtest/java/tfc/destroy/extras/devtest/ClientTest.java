@@ -40,6 +40,17 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("industry-board".equals(requested)) {
+            scene = new Scene(requested);
+            scene.ticks(600).client("JEI ручная маска", () -> BoardPages.mask(scene))
+                .ticks(30).client("Окно маски", () -> check("Открыта маска", recipeScreen())).shot("mask-l1")
+                .client("Закрыть рецепт маски", () -> mc().setScreen(null))
+                .ticks(10).client("JEI оборот раствора", () -> BoardPages.regeneration(scene))
+                .ticks(30).client("Окно возврата", () -> check("Открыт возврат", recipeScreen())).shot("return-l1")
+                .client("Закрыть возврат", () -> mc().setScreen(null));
+            Scene.launch(scene::start);
+            return;
+        }
         if ("industry-process".equals(requested)) {
             scene = new Scene(requested);
             scene.ticks(600).client("JEI химические процессы", () -> {
@@ -93,7 +104,7 @@ public final class ClientTest {
                 jei("metallurgy");
                 var manager = Internal.getJeiRuntime().getRecipeManager();
                 var type = manager.getRecipeType(DestroyExtras.rl("metallurgy")).orElseThrow();
-                check("JEI: все 23 рецепта процессора", manager.createRecipeLookup(type).get().count() == 23);
+                check("JEI: все рецепты процессора", manager.createRecipeLookup(type).get().count() == BoardPages.metallurgyIds().size());
             });
             scene.ticks(35).client("окно JEI", () -> check("открыт список JEI", recipeScreen())).shot("jei");
             scene.client("EMI металлургия", () -> {
@@ -102,7 +113,7 @@ public final class ClientTest {
                 var manager = EmiApi.getRecipeManager();
                 var category = manager.getCategories().stream()
                     .filter(v -> DestroyExtras.rl("metallurgy").equals(v.getId())).findFirst().orElseThrow();
-                check("EMI: все 23 рецепта процессора", manager.getRecipes(category).size() == 23);
+                check("EMI: все рецепты процессора", manager.getRecipes(category).size() == BoardPages.metallurgyIds().size());
             });
             scene.ticks(35).client("окно EMI", () -> check("открыт список EMI", recipeScreen())).shot("emi");
             scene.client("закрыть рецепты", () -> mc().setScreen(null));
