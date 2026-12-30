@@ -65,8 +65,8 @@ final class GlassDynamoTest {
     private static final String GLASS = "borosilicate_glass", SODA = GLASS + "_from_sodium";
     private static final String CYLINDER = "destroy:glassblowing/measuring_cylinder";
     private static final String FIBER = "destroy:carbon_fiber", CARBIDE = "destroy:calcium_carbide";
-    private static final BlockPos WHEELS = new BlockPos(6, -45, 6), PRESS = WHEELS.east(8), ZINC = PRESS.east(8);
-    private static final BlockPos MIX = WHEELS.south(9), NA = PRESS.south(9), ARC = ZINC.south(9);
+    private static final BlockPos WHEELS = new BlockPos(6, -45, 6), PRESS = WHEELS.east(8), ALLOY_MIX = PRESS.east(8);
+    private static final BlockPos MIX = WHEELS.south(9), NA = PRESS.south(9), ARC = ALLOY_MIX.south(9);
     private static final BlockPos PIPE = MIX.south(9), COLD = NA.south(9), TABLE = ARC.south(9);
     // После девятой порции пресс может сразу упаковать волокна. Собираем по три с каждого.
     private static final List<BlockPos> PRESSES = List.of(PRESS, PRESS.east(16), PRESS.east(22));
@@ -76,7 +76,7 @@ final class GlassDynamoTest {
 
     static void commands(RegisterCommandsEvent event) {
         var root = Commands.literal("industryglass").requires(source -> source.hasPermission(2));
-        for (String stage : List.of("setup", "feed", "mix", "arc", "blow", "result")) {
+        for (String stage : List.of("rig", "audit", "feed", "mix", "blow", "cylinder", "drive", "arc", "carbide")) {
             root.then(Commands.literal(stage).executes(ctx -> {
                 var source = ctx.getSource();
                 var test = new GlassDynamoTest(source.getLevel());
@@ -101,12 +101,15 @@ final class GlassDynamoTest {
 
     private void run(String stage) throws ReflectiveOperationException {
         switch (stage) {
-            case "setup" -> setup();
+            case "rig" -> rig();
+            case "audit" -> audit();
             case "feed" -> feed();
             case "mix" -> mix();
             case "arc" -> arc();
             case "blow" -> blow();
-            case "result" -> result();
+            case "cylinder" -> cylinder();
+            case "drive" -> drive();
+            case "carbide" -> carbide();
             default -> throw new IllegalArgumentException(stage);
         }
     }
@@ -226,12 +229,11 @@ final class GlassDynamoTest {
         log(tag + "=" + member);
     }
 
-    private void setup() {
+    private void audit() {
         singletonTag("c:raw_materials/iron", "minecraft:raw_iron");
         singletonTag("c:raw_materials/borax", "destroy:borax");
         singletonTag("c:dusts/lime", "destroy:quicklime");
         singletonTag("c:dusts/silica", SILICA);
-        place(TABLE, Blocks.CRAFTING_TABLE.defaultBlockState());
         var casting = (CastingRecipe)recipe("tfc:casting/wrought_iron_ingot");
         var cost = casting.getFluidIngredient();
         var sheet = HeatingRecipe.getRecipe(item(SHEET)).assembleFluid(item(SHEET));
@@ -243,6 +245,19 @@ final class GlassDynamoTest {
                 "destroy:mixing/" + GLASS, "destroy:mixing/" + SODA, "destroy:crafting/dynamo",
                 "destroy:arc_furnace/calcium_carbide", "destroy:crushing/quartz")) recipe(id);
         log("loaded=13");
+        String diamond = "destroy:compacting/diamond";
+        probe(PRESS, diamond, true, item("destroy:nanodiamonds", 5), item("destroy:borax"));
+        probe(PRESS, diamond, false, item("destroy:nanodiamonds", 5), item(BORAX));
+        probe(PRESS, diamond, false, item("destroy:nanodiamonds", 4), item("destroy:borax"));
+        probe(MIX, diamond, false, item("destroy:nanodiamonds", 5), item("destroy:borax"));
+        require(recipe(diamond).getResultItem(level.registryAccess()).is(net.minecraft.world.item.Items.DIAMOND), diamond);
+        log("diamond=5+destroy:borax@superheated rejected=tfc_borax,4,heated");
+        probe(PRESS, "destroy:compacting/carbon_fiber", true, item("destroy:polyacrylonitrile"));
+        probe(MIX, PREFIX + "carbon_fiber", false, item("tfc:burlap_cloth"), item("tfc:powder/graphite"));
+    }
+
+    private void rig() {
+        place(TABLE, Blocks.CRAFTING_TABLE.defaultBlockState());
         for (var side : List.of(Direction.EAST, Direction.WEST)) {
             var pos = WHEELS.relative(side);
             place(pos, AllBlocks.CRUSHING_WHEEL.getDefaultState().setValue(BlockStateProperties.AXIS, Direction.Axis.Z));
@@ -255,7 +270,7 @@ final class GlassDynamoTest {
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
             motor(pos.above(2).north(), Direction.SOUTH, 128);
         }
-        mixer(ZINC, null);
+        mixer(ALLOY_MIX, null);
         mixer(MIX, COAL);
         mixer(NA, COAL);
         basinSite(COLD, null);
@@ -277,23 +292,21 @@ final class GlassDynamoTest {
         log("shards=6 crushing=" + crushing + " selected=" + selected);
         require(selected.toString().equals("destroy:crushing/quartz") && crushing.equals(List.of(selected)), "quartz");
 
-        String diamond = "destroy:compacting/diamond";
-        probe(PRESS, diamond, true, item("destroy:nanodiamonds", 5), item("destroy:borax"));
-        probe(PRESS, diamond, false, item("destroy:nanodiamonds", 5), item(BORAX));
-        probe(PRESS, diamond, false, item("destroy:nanodiamonds", 4), item("destroy:borax"));
-        probe(MIX, diamond, false, item("destroy:nanodiamonds", 5), item("destroy:borax"));
-        require(recipe(diamond).getResultItem(level.registryAccess()).is(net.minecraft.world.item.Items.DIAMOND), diamond);
-        log("diamond=5+destroy:borax@superheated rejected=tfc_borax,4,heated");
-        probe(PRESS, "destroy:compacting/carbon_fiber", true, item("destroy:polyacrylonitrile"));
-        probe(MIX, PREFIX + "carbon_fiber", false, item("tfc:burlap_cloth"), item("tfc:powder/graphite"));
         for (var pos : PRESSES) {
             insert(pos, item("tfc:burlap_cloth", 3), item("tfc:powder/graphite", 3));
             selected(pos, PREFIX + "carbon_fiber");
         }
-        var nuggets = craft("create:zinc_nugget", 9, List.of(item("tfc:metal/ingot/zinc")));
-        insert(ZINC, item("tfc:rock/loose/andesite", 6), nuggets.split(6));
-        selected(ZINC, "create:mixing/andesite_alloy_from_zinc");
-        log("spareZinc=" + nuggets.getCount());
+        // Один слиток цинка имеет два рецепта 1×1. Проверяем всю выдачу для кованого железа.
+        var iron = List.of(item(IRON));
+        var input = CraftingInput.of(1, 1, iron);
+        var ids = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, level).stream()
+            .map(h -> h.id().toString()).toList();
+        log("iron=" + ids);
+        require(ids.equals(List.of("kubejs:crafting/iron_nugget_from_wrought_iron")), "iron conversion");
+        var nuggets = craft("minecraft:iron_nugget", 9, iron);
+        insert(ALLOY_MIX, item("tfc:rock/loose/andesite", 6), nuggets.split(6));
+        selected(ALLOY_MIX, "create:mixing/andesite_alloy");
+        log("ironIn=100 ironNuggets=9 spareNuggets=" + nuggets.getCount());
     }
 
     private ItemStack take(BlockPos pos, String id, int count) {
@@ -335,7 +348,10 @@ final class GlassDynamoTest {
             selected(pos, PREFIX + name);
         }
         log("legacyGlass=2 rejected=cold,2silica,noFourth,noBorax spareSilica=" + powder.getCount());
-        var alloy = take(ZINC, ALLOY, 6);
+    }
+
+    private void drive() throws ReflectiveOperationException {
+        var alloy = take(ALLOY_MIX, ALLOY, 6);
         var shafts = craft("create:shaft", 8, List.of(alloy.split(1), ItemStack.EMPTY, ItemStack.EMPTY, alloy.split(1)));
         var grid = new ArrayList<>(List.of(alloy.split(1), shafts.split(1), alloy.split(1), item(COPPER),
             item("minecraft:raw_iron"), item(COPPER), alloy.split(1), item(COAL), alloy.split(1)));
@@ -349,7 +365,7 @@ final class GlassDynamoTest {
         grid.set(4, item(IRON));
         craftMatches(PREFIX + "dynamo", grid);
         var dynamo = craft("destroy:dynamo", 1, grid);
-        log("dynamo=1 consumedFe=100 alloy=6 spareShaft=" + shafts.getCount());
+        log("dynamo=1 centerFe=100 totalFeIn=200 alloy=6 spareShaft=" + shafts.getCount());
         placeItem(ARC.above(2), dynamo);
         motor(ARC.above(3), Direction.DOWN, 128);
         insert(ARC, item(COAL), item(LIME));
@@ -435,13 +451,16 @@ final class GlassDynamoTest {
         log("pipeFe=1200 dose=250 remaining=750 rejected=empty,repeat progress=0");
     }
 
-    private void result() {
+    private void cylinder() {
         var pipe = (BlowpipeBlockEntity)level.getBlockEntity(PIPE);
         var fan = (KineticBlockEntity)level.getBlockEntity(PIPE.west(2));
         log("fan=" + fan.getSpeed() + " progress=" + pipe.progress + " tank=" + pipe.getFluid().getAmount());
         require(pipe.getFluid().isEmpty() && pipe.progress == 0 && glass(MIX) == 750 && glass(NA) == 1000, "blowing");
         drops(PIPE, "destroy:measuring_cylinder", 1, 1);
         log("destroy:measuring_cylinder=1");
+    }
+
+    private void carbide() {
         take(ARC, CARBIDE, 1);
         log("destroy:calcium_carbide=1 remainder=0");
     }
