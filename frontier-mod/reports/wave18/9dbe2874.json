@@ -1,0 +1,32 @@
+{
+  "commit": "9dbe28743cebaf0891e771515cca11240bdd0d23",
+  "main": {
+    "frontier-0.1.0-beta.1.jar": "6f4fc86bc01ea028d1e330d925afafdc383ac7c8c206068298c0dfe91e291f41"
+  },
+  "devtest": {
+    "frontier-0.1.0-beta.1-devtest.jar": "2e66ee3af762b5d23be7595a62c48da8ceb712e6c345c3a3f6171b31a01c6d5f"
+  },
+  "dependencies": {
+    "CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar": "d33a33b46f923462ae6806a024851afaefa473ced0e95bf405f8ebc13abce767",
+    "easy_npc-neoforge-1.21.1-7.20.0.jar": "b64cb27539108c4874274f4813bdb1622b873fff2e760aad34e6954d4625a4c1",
+    "easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar": "4bcdf7c21d096e64ca9de3e1523d8254412766449566f47461e0accd25c13dda"
+  },
+  "guide": {
+    "snapshot": "20261117-180033-6dff",
+    "manifestSha256": "283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029",
+    "filesBefore": 46,
+    "bookBeforeSha256": "8cea9b6edda929c79f91fb46295fc3fc8909070e88a00265c0cd543c84fd9ac8",
+    "ruBeforeSha256": "7a7303ea9bfce341213c02d55a5632b1099288b7345cd393d56c5ff7a5a73e6f",
+    "overlay": {
+      "config/ftbquests/quests/chapters/frontier_first_settlement.snbt": "73be6a645aca945b036902dc61805c5d561e39260834408cecb3ef4306e93c79",
+      "config/ftbquests/quests/lang/ru_ru.snbt": "ff7b82f93304bb79063eb4e4e84e5d88019d3ddff567aaa78945de19de3c1640"
+    },
+    "filesAfter": 47,
+    "bookAfterSha256": "b07b365f0ba525149721ea7ef82134794b84f4b621b5861a7e744947e580e7f2",
+    "chapter": "435852C03BB6A5C5",
+    "quests": 25,
+    "keys": 76
+  },
+  "standSha256": "eeb09c51a4b792389895c085d80af6be1d81252332abf4add0860c766be19c41",
+  "unregistered": {}
+}
