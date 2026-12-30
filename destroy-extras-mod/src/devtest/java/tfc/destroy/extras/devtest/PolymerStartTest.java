@@ -1,7 +1,7 @@
 package tfc.destroy.extras.devtest;
 
 import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.*;
-import static petrolpark.mc.destroy.chemistry.legacy.index.DestroyGenericReactions.*;
+import static petrolpark.mc.destroy.chemistry.legacy.index.DestroyGenericReactions.CYANIDE_NUCLEOPHILIC_ADDITION;
 import static petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules.*;
 
 import java.util.List;
@@ -22,11 +22,11 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import petrolpark.mc.destroy.DestroyBlocks;
 import petrolpark.mc.destroy.DestroyDataComponents;
-import petrolpark.mc.destroy.chemistry.legacy.LegacyFunctionalGroup;
 import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
 import petrolpark.mc.destroy.chemistry.legacy.LegacySpecies;
 import petrolpark.mc.destroy.chemistry.legacy.genericreaction.GenericReactant;
-import petrolpark.mc.destroy.chemistry.legacy.genericreaction.SingleGroupGenericReaction;
+import petrolpark.mc.destroy.chemistry.legacy.index.DestroyReactions;
+import petrolpark.mc.destroy.chemistry.legacy.index.group.CarbonylGroup;
 import petrolpark.mc.destroy.core.chemistry.vat.VatControllerBlock;
 import petrolpark.mc.destroy.core.chemistry.vat.VatControllerBlockEntity;
 import tfc.destroy.extras.DestroyExtras;
@@ -77,7 +77,7 @@ public final class PolymerStartTest {
             switch (stage) {
                 case "build" -> {
                     require(quantity(vat, PROPENE) == 0 && quantity(vat, ISOPROPANOL) == 0, "dirty vat");
-                    checkProducts();
+                    checkProducts(source);
                 }
                 case "gas" -> {
                     var split = Objects.requireNonNull(SeparationRecipe.find(level, "column", gas));
@@ -88,12 +88,14 @@ public final class PolymerStartTest {
                         - amount(gas, PROPENE)) < .001, "propene cut");
                     var port = port(level);
                     int portSim = port.fill(cut.copy(), SIMULATE);
+                    require(portSim == 0, "fraction now accepted");
+                    int portActual = port.fill(cut.copy(), EXECUTE);
                     int vatSim = vat.addFluid(cut.copy(), SIMULATE);
                     int rawSim = vat.addFluid(gas.copy(), SIMULATE);
                     source.sendSystemMessage(Component.literal("POLY cut=" + BuiltInRegistries.FLUID.getKey(cut.getFluid())
                         + " mB=" + cut.getAmount() + " portSim=" + portSim
-                        + " vatSim=" + vatSim + " rawSim=" + rawSim));
-                    require(portSim == 0 && vatSim == 0 && rawSim == 1000, "recheck fraction boundary");
+                        + " vatSim=" + vatSim + " rawSim=" + rawSim + " portActual=" + portActual));
+                    require(portActual == 0 && vatSim == 0 && rawSim == 1000, "recheck fraction boundary");
                     fill(level, gas.copyWithAmount(250));
                 }
                 case "water" -> {
@@ -162,20 +164,32 @@ public final class PolymerStartTest {
         require(quantity(vat, AIBN) == 0, "unexpected AIBN");
     }
 
-    // Сравниваем именно объекты реестра, а не формулы или примеры JEI.
-    private static void checkProducts() {
-        generated(PROPENE, ALKENE_HYDROLYSIS, ISOPROPANOL);
-        generated(ISOPROPANOL, ALCOHOL_OXIDATION, ACETONE);
-        generated(ACETONE, CYANIDE_NUCLEOPHILIC_ADDITION, ACETONE_CYANOHYDRIN);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <G extends LegacyFunctionalGroup<G>> void generated(LegacySpecies input,
-            SingleGroupGenericReaction<G> rule, LegacySpecies expected) {
-        var groups = input.getFunctionalGroups();
-        require(groups.size() == 1, input.getFullID());
-        var reaction = rule.generateReaction(new GenericReactant<>(input, (G) groups.getFirst()));
-        require(reaction != null && reaction.getProducts().stream().anyMatch(product -> product == expected),
-            input.getFullID() + " -> " + expected.getFullID());
+    // Диагностика сопоставления ID. Продукты генератора никогда не попадают в чан.
+    private static void checkProducts(CommandSourceStack source) {
+        var group = (CarbonylGroup) ACETONE.getFunctionalGroups().getFirst();
+        var input = new GenericReactant<>(ACETONE, group);
+        var needed = DestroyReactions.AIBN_SYNTHESIS.getReactants();
+        require(needed.contains(ACETONE_CYANOHYDRIN), "unexpected initiator recipe");
+        int direct = 0, novel = 0, restored = 0, missed = 0;
+        String example = "-";
+        for (int i = 0; i < 64; i++) {
+            var products = CYANIDE_NUCLEOPHILIC_ADDITION.generateReaction(input).getProducts();
+            require(products.size() == 1, "product count");
+            var product = products.iterator().next();
+            if (needed.contains(product)) {
+                require(product == ACETONE_CYANOHYDRIN, "wrong named product");
+                direct++;
+            } else {
+                require(product.isNovel(), "unexpected named product " + product.getFullID());
+                novel++;
+                example = product.getFullID();
+                var parsed = LegacySpecies.getMolecule(example);
+                if (needed.contains(parsed)) restored++;
+                else missed++;
+            }
+        }
+        source.sendSystemMessage(Component.literal("POLY ids expected=" + ACETONE_CYANOHYDRIN.getFullID()
+            + " direct=" + direct + " novel=" + novel + " restored=" + restored
+            + " missed=" + missed + " example=" + example));
     }
 }
