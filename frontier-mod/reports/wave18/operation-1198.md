@@ -1,5 +1,7 @@
 # #1198 · шесть посетителей в изолированном мире
 
+[Сводка с SHA, исходными профилями и границами доказательств](evidence-1198.md). Ниже хронология.
+
 [Вход](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight/1198-issued.json) SHA 06ebbefda95680a25fe71eff620498940fbcca2092f23247e184d66c354dfc47. Единственное использование FR18-VISIT-8a95ac2e-1198-01 после d5bb. Проверены [пять SHA](8a95ac2e.json), 6dff, 240 серверных JAR, PrivateNetwork, SHA запуска, совпадение PID 2941312, два профиля. [Вердикт](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight/1198-verdict.json) SHA 92a4a2713fcf179b35bbf2e80637b56a9997283e669bd4f2274634b97ff6c436. Артефакты и данные остались у оператора. Публикаций нет.
 
 ## spark 1.10.124
