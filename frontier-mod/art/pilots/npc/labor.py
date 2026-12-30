@@ -144,52 +144,7 @@ def _build(img):
            '000000 00000000 000000 00000000')
 
 
-def _cook(img):
-    # Tied kerchief, linen sleeves, fire-darkened bib and checked hip towel.
-    _paint(img, 40, 0,
-           'pPLLLLPp', 'PLLWWLLP', 'PLWLLWLP', 'PLLLLLLP',
-           'pPLLLLPP', 'pPPLLLPp', 'ppPPLPpp', 'pppppppp')
-    _paint(img, 32, 8,
-           'pPLLLLPP PLLWLLLP PPLLLLPp pPPLLLPp',
-           'pPppPPPL LLLLLLLL LPPPppPp ppPLLPPp',
-           'rRRRrrRR RRhhRRRR RRrrRRRr rrRRRRrr',
-           'nrrrrrrn rrrrrrrr nrrrrrrn rrRnnRrr',
-           '........ ........ ........ ..rRnr..',
-           '........ ........ ........ ..rn.Rr.')
-    _paint(img, 6, 38, *['rLLPPLLr rLLPPLLr'] * 6)
-    _paint(img, 0, 44,
-           'rrrRRr rRrLLrRr rRRrrr rRRRRRRr',
-           'rrrRrr rRRrrRRr rrRrrr rrRrrRrr',
-           'rrrrrr rPrnnrPr rrrrrr rrrrRrrr',
-           'rrrRrr rPLLLLPr rrRrrr rrrRRrrr',
-           'rrRrrr rPIIIIPr rrrRrr rrRrrRrr',
-           'rrRrrr rPIiiIPr rrrRrr rRrrrrRr',
-           'rRrrrr rPIiiIPr rrrrRr RrrrrrrR',
-           'rrrrrr rPIIIIPR rrrrrr RrrrrrrR',
-           'nrrrrr rPIIIIPR rrrrrn rrrrrrrr',
-           'pppppp pppppppp pppppp pppppppp',
-           'PPPPPP PLLLLLLP PPPPPP PPLPPLPP',
-           'rLLLPI IIIIIIII Irrrrr rLPssPLr',
-           'rLhhPI IIIiiIiI IrrRrr rPssssPr',
-           'rLhhPI IIIiiIiI IrrRrr rPssssPr',
-           'rLLLPI IIIiiIiI IRRrrr rPssssPr',
-           'rPrrpI IIIiiIiI IRRrrr rPssssPr',
-           'rPLLpI IIIiiIiI Irrrrr rPssssPr',
-           'rPPppI IIIiiIiI Irrrrr rPssssPr',
-           'nrrrrr iiiiiiii rrrrrn rrssssrr',
-           'nrrrrr rrrrrrrr rrrrrn rrrrrrrr')
-    # Wrap the towel around the corner so it shows below the hands.
-    _paint(img, 6, 55, 'LLII', 'hhLL', 'hhLL', 'LLhh', 'LLhh', 'hhLL', 'hhLL')
-    _paint(img, 48, 22, *['PLLP'] * 4)
-    _paint(img, 44, 26,
-           'pPLL LLLP LLPp pPLp', 'PPLL LWWL LLPP pPLP',
-           'PLLL LWLL LLPP PLLP', 'PLLL LLLL LLLP PLLP',
-           'PPPL LLLP LPPP PPPP', 'ppPP PPPP PPpp pppp',
-           'rRRr RRRR rRRr rRRr', 'nrrn rrrr nrrn nrrn')
-
-
 _PATTERNS = {
-    'worker_cook': ('guest_job_seeker', guests, _cook),
     'worker_farmer': ('guest_job_seeker', guests, _farm),
     'worker_cheesemaker': ('trader_broker', merchants, _cheese),
     'worker_courier': ('trader_supplier', merchants, _post),
