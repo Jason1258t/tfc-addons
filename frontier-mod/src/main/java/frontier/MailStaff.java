@@ -49,6 +49,7 @@ final class MailStaff {
         var npc=EasyNpcBridge.entity(found.handle());
         require(npc!=null && npc.isAlive() && !npc.isRemoved() && !npc.isPassenger() && npc==l.getEntity(id),
                 "Работник сейчас недоступен");
+        require(!PostalHitch.assigned(npc),"Сначала отцепите тележку курьера");
         if (expected.form()==PRIVATE)
             require(PrivateEmployment.live(l,town,town.privateAccounts.get(id))==npc,"Проверьте рабочий сундук и кассу");
         else require(SettlementService.available(l,town.vacancy(town.resident(id).vacancy())),

@@ -20,7 +20,7 @@ import static frontier.Territory.require;
 public final class MailMenu {
     private MailMenu() {}
     record Offer(UUID nonce,String world,long until,BlockPos pos,UUID seal,String action,UUID target,CompoundTag item,int page,
-                         SettlementResidency.Person employee) {}
+                         SettlementResidency.Person employee,UUID cart) {}
     static final class Page {
         private final Map<UUID,Offer> actions=new HashMap<>();
         void add(Offer offer) { actions.put(offer.nonce,offer); }
@@ -52,9 +52,13 @@ public final class MailMenu {
     }
     private static Component button(ServerPlayer a,MailboxBlock.Box box,Component label,String action,UUID target,
                                     ItemStack item,int page,SettlementResidency.Person employee) {
+        return button(a,box,label,action,target,item,page,employee,null);
+    }
+    private static Component button(ServerPlayer a,MailboxBlock.Box box,Component label,String action,UUID target,
+                                    ItemStack item,int page,SettlementResidency.Person employee,UUID cart) {
         var l=a.serverLevel();
         var o=new Offer(UUID.randomUUID(),l.dimension().location().toString(),l.getGameTime()+1200,box.getBlockPos(),
-                box.seal,action,target,item==null?null:(CompoundTag)item.save(l.registryAccess()),page,employee);
+                box.seal,action,target,item==null?null:(CompoundTag)item.save(l.registryAccess()),page,employee,cart);
         page(a).add(o);
         return Component.literal(" [").append(SupperMenu.click(label,"/frontier-mail "+o.nonce())).append("]");
     }
@@ -140,6 +144,7 @@ public final class MailMenu {
                 if (staff.posted.remove(o.target)) book.changed();
             }
             case "equip","unequip" -> equip(actor,town,o);
+            case "hitch","unhitch" -> PostalHitch.apply(actor,town,o);
             case "unpost" -> {
                 require(!MailRoutes.pending(l,o.target) && staff.posted.remove(o.target),OLD);
                 book.changed();
@@ -170,6 +175,15 @@ public final class MailMenu {
                         .append(button(actor,box,courier?Component.translatable("frontier.mail.to_keeper")
                                 :Component.translatable("frontier.mail.to_courier"),courier?"keeper":"courier",id,null,start/PAGE,p));
                 var mob=nearby(actor,town,id);
+                if (courier && mob!=null) {
+                    var attached=PostalHitch.preview(actor,mob,false);
+                    var cart=attached==null?PostalHitch.preview(actor,mob,true):attached;
+                    if (cart!=null) {
+                        var label=attached==null?Component.translatable("frontier.mail.hitch")
+                                :Component.translatable("frontier.mail.unhitch");
+                        text.append(button(actor,box,label,attached==null?"hitch":"unhitch",id,null,start/PAGE,p,cart));
+                    }
+                }
                 var inv=mob==null?null:MailKit.inventory(mob);
                 if (inv!=null) {
                     var held=actor.getMainHandItem();
@@ -299,7 +313,7 @@ public final class MailMenu {
             if (!entry.getValue().depot().equals(claimant)) continue;
             var item=entry.getValue().cargo();
             var o=new Offer(UUID.randomUUID(),l.dimension().location().toString(),l.getGameTime()+1200,pos,
-                    claimant.town(),"depot",entry.getKey(),null,0,null);
+                    claimant.town(),"depot",entry.getKey(),null,0,null,null);
             pages.remove(actor);
             page(actor).add(o);
             actor.displayClientMessage(Component.literal("Возврат · ").append(item.getHoverName())
@@ -339,7 +353,7 @@ public final class MailMenu {
         } else {
             require(own!=null && own.owner.equals(actor.getUUID()) && o.pos.equals(own.pos),OLD);
             switch (o.action) {
-                case "staff","courier","keeper","equip","unequip","unpost","relief_on","relief_off" -> {
+                case "staff","courier","keeper","equip","unequip","hitch","unhitch","unpost","relief_on","relief_off" -> {
                     staff(actor,box,mail,own,o);
                     return;
                 }

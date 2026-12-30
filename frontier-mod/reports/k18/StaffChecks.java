@@ -35,16 +35,22 @@ public final class StaffChecks {
         check(clicks.equals(List.of("/frontier-supper order")));
         var page=new MailMenu.Page();
         var box=BlockPos.of(p(11));
-        var open=new MailMenu.Offer(id(700),"minecraft:overworld",1200,box,id(710),"staff",null,null,0,null);
-        var back=new MailMenu.Offer(id(701),open.world(),1200,box,open.seal(),"view",null,null,0,null);
+        var open=new MailMenu.Offer(id(700),"minecraft:overworld",1200,box,id(710),"staff",null,null,0,null,null);
+        var back=new MailMenu.Offer(id(701),open.world(),1200,box,open.seal(),"view",null,null,0,null,null);
         page.add(open);
         page.add(back);
         check(page.take(open.nonce())==open);
-        var transfer=new MailMenu.Offer(id(702),open.world(),1200,box,open.seal(),"courier",city,null,0,keeper);
+        var transfer=new MailMenu.Offer(id(702),open.world(),1200,box,open.seal(),"courier",city,null,0,keeper,null);
         page.add(transfer);
         reject(()->page.take(back.nonce()));
         check(page.take(transfer.nonce()).employee().equals(keeper));
         reject(()->page.take(transfer.nonce()));
+        var hitch=new MailMenu.Offer(id(703),open.world(),1200,box,open.seal(),"hitch",city,null,0,keeper,id(720));
+        page.add(hitch);
+        var other=new MailMenu.Page();
+        reject(()->other.take(hitch.nonce()));
+        check(page.take(hitch.nonce()).cart().equals(id(720)));
+        reject(()->page.take(hitch.nonce()));
         for (int mask=1;mask<8;mask++) {
             int busy=mask;
             reject(()->MailStaff.requireIdle((busy&1)!=0,(busy&2)!=0,(busy&4)!=0));

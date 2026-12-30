@@ -5,7 +5,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -18,10 +17,11 @@ import static frontier.devtest.PizzaOrderT18.click;
 import static frontier.devtest.PizzaOrderT18.count;
 import static frontier.devtest.SupplyTest.*;
 
-/** Disposable variant only. Astikor controls the hitch and movement. Cargo stays in MailRoutes. */
+/** Disposable worlds only. Astikor controls the hitch and movement. Cargo stays in MailRoutes. */
 final class MailTowT18 {
     private static final String PROOF_KEY="FrontierTowFixture", XP="FrontierMailDelivered";
     private static UUID cart;
+    private static String handover;
     private static Vec3 loadedCart, loadedMob, previousCart;
     private static int motion;
 
@@ -72,8 +72,8 @@ final class MailTowT18 {
         var entry=config.getClass().getField("pullEntities").get(config);
         var allowed=entry.getClass().getMethod("get").invoke(entry);
         System.out.println(LOG+"tow config="+file.getFileName()+" sha256="+sha+" pull_animals="+allowed);
-        require(sha.equals("a2014ad69701a7f6ee01ec804da8cfd1f0b72dcf92c01fff8512d0523ed96c91")
-                && java.util.List.of("minecraft:player","easy_npc:humanoid").equals(allowed),"wrong Astikor variant");
+        require(sha.equals("311625af2a2b7fd3a519951d5c2911ecadced5c169bc9b7f9361afa4274e4965")
+                && java.util.List.of("minecraft:player").equals(allowed),"not the ordinary 6dff hand cart policy");
     }
 
     private static void start() throws Exception {
@@ -111,7 +111,10 @@ final class MailTowT18 {
             guest().setPos(mob.position());
             hitch.invoke(vehicle,guest());
             require(vehicle.getClass().getMethod("getPulling").invoke(vehicle)==guest(),"guest attach");
-            require(!request("offer",guest(),vehicle,mob),"foreign offer accepted");
+            var preview=Class.forName("frontier.PostalHitch").getDeclaredMethod("preview",
+                    net.minecraft.server.level.ServerPlayer.class,Mob.class,boolean.class);
+            preview.setAccessible(true);
+            require(preview.invoke(null,guest(),mob,true)==null,"foreign offer accepted");
             hitch.invoke(vehicle,(Object)null);
             require(vehicle.getClass().getMethod("getPulling").invoke(vehicle)==null,"guest release");
             System.out.println(LOG+"handover unsigned=blocked foreignAttached=1 foreignOffer=blocked");
@@ -119,11 +122,6 @@ final class MailTowT18 {
         }
         hitch.invoke(vehicle,mob);
         sendPair(vehicle,mob);
-    }
-
-    private static boolean request(String action,ServerPlayer actor,Entity vehicle,Mob mob) throws Exception {
-        return (boolean)Class.forName("frontier.PostalHitch")
-                .getMethod(action,ServerPlayer.class,Entity.class,Entity.class).invoke(null,actor,vehicle,mob);
     }
 
     private static void offer() throws Exception {
@@ -134,7 +132,10 @@ final class MailTowT18 {
         var hitch=vehicle.getClass().getMethod("setPulling",Entity.class);
         hitch.invoke(vehicle,owner);
         require(vehicle.getClass().getMethod("getPulling").invoke(vehicle)==owner,"owner attach");
-        require(request("offer",owner,vehicle,mob),"owner offer");
+        open(owner,FROM);
+        choose(owner,"staff");
+        handover=button(owner,"hitch",worker);
+        require(click(guest(),handover)==0,"foreign confirmation");
         hitch.invoke(vehicle,(Object)null);
         require(vehicle.getClass().getMethod("getPulling").invoke(vehicle)==null,"owner release");
         System.out.println(LOG+"handover owner=attached offered=1 released=1");
@@ -144,10 +145,9 @@ final class MailTowT18 {
         var vehicle=level.getEntity(cart);
         var mob=(Mob)level.getEntity(worker);
         require(vehicle!=null && mob!=null,"missing pair before handover");
-        require(!request("confirm",guest(),vehicle,mob),"foreign confirmation");
-        require(request("confirm",owner,vehicle,mob),"owner confirmation");
-        require(!request("confirm",owner,vehicle,mob),"replayable confirmation");
-        System.out.println(LOG+"handover confirmed=1 foreign=blocked replay=blocked");
+        require(click(owner,handover)==1 && click(owner,handover)==0,"owner confirmation or replay");
+        require(click(owner,button(owner,"keeper",worker))==0,"role changed with attached cart");
+        System.out.println(LOG+"handover confirmed=1 foreign=blocked replay=blocked transfer=blocked");
         sendPair(vehicle,mob);
     }
 

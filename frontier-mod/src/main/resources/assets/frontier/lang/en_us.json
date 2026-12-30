@@ -3,6 +3,8 @@
   "frontier.mail.keeper": "Warehouse keeper",
   "frontier.mail.to_courier": "Transfer to mail service",
   "frontier.mail.to_keeper": "Return to warehouse",
+  "frontier.mail.hitch": "Unhitch your cart, then click here to hand it to the courier",
+  "frontier.mail.unhitch": "Unhitch the courier’s cart",
   "frontier.mail.staff": "Transfers keep the bed, contract and earnings. Private couriers deliver kitchen orders. A free keeper handles mail until the town hires a courier.",
   "block.frontier.mailbox": "Mailbox",
   "block.frontier.milk_vat": "Milk Vat Tap",
