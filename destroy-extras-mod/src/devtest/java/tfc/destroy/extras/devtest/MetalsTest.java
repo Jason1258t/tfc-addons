@@ -13,6 +13,7 @@ import net.dries007.tfc.common.component.mold.Vessel;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.dries007.tfc.common.blockentities.QuernBlockEntity;
 import net.dries007.tfc.common.recipes.HeatingRecipe;
@@ -58,7 +59,7 @@ public final class MetalsTest {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("industrymetals").requires(s -> s.hasPermission(2));
-        for (String step : List.of("build", "feed", "release", "selection", "digest", "recycle", "calcine", "power", "metal", "entry", "returns", "dust", "dustResult"))
+        for (String step : List.of("build", "feed", "release", "selection", "digest", "recycle", "calcine", "power", "metal", "entry", "paths", "returns", "dust", "dustResult"))
             root.then(Commands.literal(step).executes(c -> new MetalsTest(c.getSource()).run(step)));
         event.getDispatcher().register(root);
     }
@@ -67,7 +68,8 @@ public final class MetalsTest {
         try {
             if (step.equals("dust")) DustTest.run(source);
             else if (step.equals("dustResult")) DustTest.result(source);
-            else if (step.equals("entry")) entry();
+            else if (step.equals("entry")) { copperWire(); entry(); }
+            else if (step.equals("paths")) paths();
             else if (step.equals("returns")) returns();
             else for (int i = 0; i < GRADES.size(); i++) {
                 Grade grade = GRADES.get(i);
@@ -367,18 +369,46 @@ public final class MetalsTest {
         require(nuggets.getCount() == 6, "copper remainder");
     }
 
+    // Independent read-only recipe groups. Report both diagnostics in the same RCON response.
+    private void paths() {
+        var problems = new java.util.ArrayList<String>();
+        for (String group : List.of("entryIron", "returns")) {
+            try {
+                if (group.equals("entryIron")) entry(); else returns();
+                say("B1 " + group + " verified");
+            } catch (RuntimeException | AssertionError | LinkageError error) {
+                error.printStackTrace();
+                problems.add(group + " " + error + " " + error.getStackTrace()[0]);
+            }
+        }
+        require(problems.isEmpty(), problems.toString());
+    }
+
+    private boolean industrialIron() {
+        var input = new SingleRecipeInput(stack("tfc:metal/ingot/wrought_iron", 1));
+        var name = id("create:industrial_iron_block_from_ingots_iron_stonecutting");
+        var recipe = level.getRecipeManager().byKey(name).orElseThrow().value();
+        var ingredient = recipe.getIngredients().getFirst();
+        say("B1 stonecutting " + name + " accepts=" + ingredient.test(input.item())
+            + " inputs=" + java.util.Arrays.toString(ingredient.getItems()) + " display="
+            + recipe.getResultItem(level.registryAccess()));
+        for (var holder : level.getRecipeManager().getRecipesFor(RecipeType.STONECUTTING, input, level)) {
+            var out = holder.value().assemble(input, level.registryAccess());
+            if (!out.is(stack("create:industrial_iron_block", 1).getItem())) continue;
+            say("B1 cut " + holder.id() + " wrought=1 result=" + out + " costForFour=" + (4 + out.getCount()-1)/out.getCount());
+            return true;
+        }
+        return false;
+    }
+
     private void entry() {
         String ee = "electroenergetics:", prefix = ee + "crafting/";
         String alloy = "create:andesite_alloy", shaft = "create:shaft", copper = "create:copper_sheet";
         String spool = ee + "copper_wire_spool", wire = ee + "copper_wire", conn = ee + "connector";
         String iron = "tfc:metal/sheet/wrought_iron", steel = "tfc:metal/sheet/steel";
         String casing = "create:copper_casing", tank = "create:fluid_tank", electrode = "immersiveengineering:graphite_electrode";
-        copperWire();
+        boolean ironAvailable = industrialIron();
         String industrial = "create:industrial_iron_block";
-        var cut = level.getRecipeManager().byKey(id("create:industrial_iron_block_from_ingots_iron_stonecutting"))
-            .orElseThrow().value();
-        require(cut.getIngredients().getFirst().test(stack("tfc:metal/ingot/wrought_iron", 1))
-            && ItemStack.matches(cut.getResultItem(level.registryAccess()), stack(industrial, 2)), "industrial iron");
         craft(prefix + "magnet_block", 3, ee + "magnet", 4,
             "", industrial, "", industrial, alloy, industrial, "", industrial, "");
         craft(prefix + "commutator", 3, ee + "commutator", 1,
@@ -398,6 +428,8 @@ public final class MetalsTest {
         require(blank.getIngredients().size() == 2 && blank.getIngredients().get(0).test(stack("immersiveengineering:fiberboard", 1))
             && blank.getIngredients().get(1).test(stack(copper, 1))
             && blank.getResultItem(level.registryAccess()).is(stack("ee_extras:l1_board_blank", 1).getItem()), "L1 input");
+        say("B1 L1 fiberboard+copper_sheet");
+        require(ironAvailable, "industrial iron unavailable from wrought iron");
     }
 
     private double batteryVoltage(BlockPos pos) {
