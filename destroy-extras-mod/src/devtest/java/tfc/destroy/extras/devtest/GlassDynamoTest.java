@@ -15,6 +15,7 @@ import com.simibubi.create.content.processing.basin.BasinBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinOperatingBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinRecipe;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
+import com.simibubi.create.foundation.blockEntity.behaviour.filtering.FilteringBehaviour;
 import java.util.ArrayList;
 import java.util.List;
 import net.dries007.tfc.common.recipes.CastingRecipe;
@@ -409,6 +410,12 @@ final class GlassDynamoTest {
 
     private void saw() throws ReflectiveOperationException {
         var saw = (SawBlockEntity)level.getBlockEntity(SAW);
+        // Образец для фильтра — копия результата из RecipeManager, в инвентари он не попадает.
+        var filter = saw.getBehaviour(FilteringBehaviour.TYPE);
+        var icon = recipe("create:cutting/andesite_alloy").getResultItem(level.registryAccess()).copyWithCount(1);
+        require(icon.is(item("create:shaft").getItem()) && filter.setFilter(icon) && saw.inventory.isEmpty(), "saw filter");
+        require(level.getEntitiesOfClass(ItemEntity.class, new AABB(SAW).inflate(3, 4, 3)).isEmpty(), "saw drops before");
+        log("filter=create:shaft before=0");
         var out = basin(ALLOY_MIX).getOutputInventory();
         var input = out.extractItem(0, 1, false);
         require(input.is(item(ALLOY).getItem()) && out.getStackInSlot(0).getCount() == 4, "alloy yield");
