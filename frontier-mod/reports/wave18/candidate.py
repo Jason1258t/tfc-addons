@@ -40,6 +40,9 @@ def inventory(head):
         for clazz in ("MailJourneyT18", "MailBagT18", "CellarGateT18", "PizzaStorageT18", "FirstStepsTest",
                       "CheeseWorkerT18", "MilkCartT18", "PizzaCounterT18"):
             require(f"frontier/devtest/{clazz}.class" in tests.namelist(), clazz)
+        commands = tests.read("frontier/devtest/PizzaCounterT18.class")
+        mail = {name: tests.read(name) for name in tests.namelist()
+                if name.startswith("frontier/devtest/Mail") and name.endswith("T18.class")}
         resources = "src/main/resources/"
         paths = git("ls-tree", "-r", "--name-only", commit, "--", resources).decode().splitlines()
         for path in paths:
@@ -65,9 +68,17 @@ def inventory(head):
     extra = {}
     for path in ("reports/f18/cellar-gate.json", "reports/k18/mail-journey.json", "reports/k18/mail-bag.json"):
         for name, spec in json.loads(read(path)).items():
-            if name == "frontier-mail-hold18":
-                with zipfile.ZipFile(dev) as tests:
-                    require("frontier/devtest/MailHoldT18.class" in tests.namelist(), name)
+            if name.startswith("frontier-mail-"):
+                test = "frontier/devtest/Mail" + name.removeprefix("frontier-mail-").removesuffix("18").title() + "T18.class"
+                require(test in mail, name)
+                for step in spec["steps"]:
+                    mode = step["name"]
+                    require(step["cmd"][0] == "frontier-counter18-test " + mode
+                            and step["cmd"][-1] == "frontier-counter18-test report"
+                            and mode.encode() in commands, "mail command " + mode)
+                    for marker in step["expect"]:
+                        require(marker.startswith("FRONTIER COUNTER18 ")
+                                and marker.removeprefix("FRONTIER COUNTER18 ").encode() in mail[test], marker)
             if name in pinned:
                 require(spec == pinned[name], "descriptor drift " + name)
             else:

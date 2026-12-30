@@ -35,7 +35,7 @@ public final class PizzaCounterT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-counter18-test").requires(s->s.hasPermission(4));
-        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns","bag","loss","hold","unblock"}) cmd.then(Commands.literal(name).executes(c->{
+        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns","bag","loss","hold","unblock","queue"}) cmd.then(Commands.literal(name).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             level=c.getSource().getServer().overworld();
             mode=name;
@@ -201,6 +201,7 @@ public final class PizzaCounterT18 {
             case "mail","returns" -> MailJourneyT18.step();
             case "bag","loss" -> MailBagT18.step();
             case "hold","unblock" -> MailHoldT18.step();
+            case "queue" -> MailQueueT18.step();
             case "park" -> park();
             case "claim" -> claim();
             default -> PizzaStorageT18.step();

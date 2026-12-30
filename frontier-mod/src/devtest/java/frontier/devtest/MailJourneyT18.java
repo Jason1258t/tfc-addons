@@ -40,13 +40,15 @@ final class MailJourneyT18 {
         f.setAccessible(true);
         return f.get(o);
     }
-    static String button(ServerPlayer actor,String action) throws Exception {
+    static String button(ServerPlayer actor,String action) throws Exception { return button(actor,action,null); }
+    static String button(ServerPlayer actor,String action,UUID target) throws Exception {
         var page=((Map<?,?>)field(null,MailMenu.class,"pages")).get(actor);
         require(page!=null,"missing mail page for "+action);
         var actions=(Map<?,?>)field(page,page.getClass(),"actions");
         for (var entry:actions.entrySet()) {
             var offer=entry.getValue();
-            if (action.equals(field(offer,offer.getClass(),"action"))) return "/frontier-mail "+entry.getKey();
+            if (action.equals(field(offer,offer.getClass(),"action"))
+                    && (target==null || target.equals(field(offer,offer.getClass(),"target")))) return "/frontier-mail "+entry.getKey();
         }
         throw new AssertionError("mail button "+action+" absent");
     }
@@ -102,7 +104,7 @@ final class MailJourneyT18 {
     static void transfer(String action,String role,boolean allow) throws Exception {
         open(owner,FROM);
         choose(owner,"staff");
-        var command=button(owner,action);
+        var command=button(owner,action,worker);
         var wages=SettlementPayroll.get(level).account(worker);
         require(click(guest(),command)==0 && click(owner,command)==(allow?1:0) && click(owner,command)==0,
                 "assignment "+action+" allow="+allow);

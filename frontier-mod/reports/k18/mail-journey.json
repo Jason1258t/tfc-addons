@@ -10,5 +10,13 @@
        "expect":["FRONTIER COUNTER18 PASS mail=reload face=kept xp=2 wage=64 pizza=1 sticks=3 full=blocked foreign=blocked replay=blocked paid=48+8"],
        "failOn":["ASSERTFAIL"],"timeout":1800}
     ]
+  },
+  "frontier-mail-queue18": {
+    "steps": [
+      {"name":"queue","kind":"server","levelType":"minecraft:flat","save":false,
+       "cmd":["frontier-counter18-test queue","sleep 280","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS queue=parcel,pizza,parcel relief=off,on,off busy=kept paid=48+8 keep=cancelled automatic=keeper"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
   }
 }
