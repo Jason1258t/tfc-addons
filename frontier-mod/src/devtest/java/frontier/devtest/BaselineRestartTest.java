@@ -110,6 +110,7 @@ public final class BaselineRestartTest {
         var account = SettlementPayroll.get(level).account(npc);
         check(account.paidTotal() == 0 && SettlementService.balance(context) == 192, "free hire day");
         var expected = new CompoundTag();
+        expected.putString("FrontierNpcType", "easy_npc:humanoid");
         expected.putUUID("Process", PROCESS);
         expected.putUUID("Resident", npc);
         expected.putUUID("Vacancy", vacancy.id());
@@ -153,9 +154,16 @@ public final class BaselineRestartTest {
         check(town.residents().size() == 1 && town.vacancies().size() == 1 && town.homes().size() == 1
                 && town.resident(npc).phase() == SettlementRoster.Phase.HIRED
                 && town.resident(npc).vacancy().equals(expected.getUUID("Vacancy")), "one original hire");
-        var nearby = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(32)).stream()
-                .filter(e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("easy_npc:villager"))
-                .map(LivingEntity::getUUID).toList();
+        // A pre-Classic fixture lacks this marker. Both original UUIDs must keep its exact type.
+        String model = expected.contains("FrontierNpcType") ? "easy_npc:humanoid" : "easy_npc:villager";
+        if (expected.contains("FrontierNpcType")) check(model.equals(expected.getString("FrontierNpcType")), "fixture model");
+        var nearby = new java.util.ArrayList<UUID>();
+        for (var e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(32))) {
+            String type = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+            if (!type.equals("easy_npc:villager") && !type.equals("easy_npc:humanoid")) continue;
+            check(model.equals(type), "expected " + model + " for " + e.getUUID() + ", found " + type);
+            nearby.add(e.getUUID());
+        }
         check(nearby.size() == 2 && !trader.equals(npc) && nearby.containsAll(List.of(npc, trader)), "NPC census " + nearby);
         for (var id : nearby) {
             var identity = new VisitorIdentity(id, core.owner(), level.dimension().location().toString(), pos);
