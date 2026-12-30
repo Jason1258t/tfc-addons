@@ -42,6 +42,25 @@ with TemporaryDirectory() as tmp:
         assert recycle["components"] == wash["components"] != feed["components"]
         assert recycle["amount"] + wash["amount"] <= digest["ingredients"][1]["amount"]
     assert read("hall_heroult")["results"][0]["amount"] * 20 == 100
+    # Yield is attached only to individual, non-recyclable ore IDs.
+    grades = {"small": 10, "poor": 10, "normal": 20, "rich": 30}
+    assert sorted(p.stem for p in generated.glob("bayer_digest*.json")) == sorted(
+        ["bayer_digest"] + ["bayer_digest_" + g for g in grades])
+    assert digest["ingredients"][0] == {"item": "tfc_ie_addon:powder/bauxite"}
+    assert digest["ingredients"][1]["amount"] == feed["amount"] == 250
+    unit = read("hall_heroult")["results"][0]["amount"]
+    for grade, direct in grades.items():
+        ore = read("bayer_digest_" + grade)
+        batches = (direct + 5) // unit
+        volume = 250 * batches
+        assert ore == {**digest,
+            "ingredients": [{"item": f"tfc_ie_addon:ore/{grade}_bauxite"},
+                            {**digest["ingredients"][1], "amount": volume}],
+            "results": [{**digest["results"][0], "count": batches}, {**feed, "amount": volume}],
+            "processing_time": 300 * batches}
+        assert batches * unit == direct + 5
+        assert batches * (seeded["results"][1]["amount"] + wash["amount"]) == volume
+        assert normal["results"][1]["amount"] - seeded["results"][1]["amount"] == -25
     for recipe in generated.glob("*.json"):
         if recipe.read_bytes() != (addon / recipes / recipe.name).read_bytes():
             sys.exit(f"Generated recipe differs from {recipe.name}")

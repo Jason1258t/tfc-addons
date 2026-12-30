@@ -83,6 +83,13 @@ recipe("precipitate_nickel", [], [salt("nickel_ion", "sulfate"), molecule("sulfi
 recipe("dissolve_nickel_sulfide", [f"{NS}:nickel_sulfide"], [salt("proton", "sulfate")], [], [fluid("nickel_sulfate", solutions["nickel"]), sulfide], time=200, voltage=240, current=4)
 aluminate = fluid("sodium_aluminate", naoh)
 recipe("bayer_digest", ["tfc_ie_addon:powder/bauxite"], [salt("sodium_ion", "hydroxide")], [f"{NS}:red_mud"], [aluminate], time=300, voltage=240, current=6, requires_mod="tfc_ie_addon")
+# Only mined bauxite gets the extra portion. Never apply this to powder or a broad ore tag.
+for grade, portions in (("small", 3), ("poor", 3), ("normal", 5), ("rich", 7)):
+    volume = 250 * portions
+    recipe(f"bayer_digest_{grade}", [f"tfc_ie_addon:ore/{grade}_bauxite"],
+           [salt("sodium_ion", "hydroxide", volume)], [{"id": f"{NS}:red_mud", "count": portions}],
+           [fluid("sodium_aluminate", naoh, volume)], time=300 * portions, voltage=240, current=6,
+           requires_mod="tfc_ie_addon")
 recipe("bayer_precipitation", [], [exact(aluminate)], [f"{NS}:aluminum_hydroxide"], [fluid("recovered_sodium_hydroxide", naoh, 200)], time=400, voltage=240, current=2, priority=-10)
 recipe("bayer_precipitation_seeded", [], [exact(aluminate)], [f"{NS}:aluminum_hydroxide"], [fluid("recovered_sodium_hydroxide", naoh, 225)], time=200, voltage=240, current=2, catalyst=f"{NS}:aluminum_hydroxide", priority=-9)
 recipe("calcination", [f"{NS}:aluminum_hydroxide"], item_results=[f"{NS}:alumina"], fluid_results=[{"id": "minecraft:water", "amount": 50}], time=300, voltage=600, current=6)

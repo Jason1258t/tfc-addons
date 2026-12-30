@@ -482,7 +482,7 @@ final class M13Test {
         CreativeBatteryDevice b = DevicesSavedData.load(level).getDevice(battery, CreativeBatteryDevice.class);
         b.voltage = volts; b.acFrequency = 0; DevicesSavedData.load(level).setDirty();
     }
-    private static void wire(ServerLevel level, BlockPos a, int na, BlockPos b, int nb) {
+    static void wire(ServerLevel level, BlockPos a, int na, BlockPos b, int nb) {
         for (BlockPos pos : new BlockPos[] {a, b}) if (level.getBlockState(pos).getBlock() instanceof ElectricalDeviceBlock<?> block) block.ensureNodesExist(level, pos, level.getBlockState(pos));
         InfrastructureSavedData.load(level).connect(new InWorldNode(na, a), new InWorldNode(nb, b), CEEWireTypes.COPPER.get());
     }
