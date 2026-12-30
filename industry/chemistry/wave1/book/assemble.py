@@ -17,7 +17,7 @@ BASE = {
 }
 REVIEWED = {
     CHAPTER: "a38361a93bf5ccb70e8a6d0dec862a061af899938590caff93b026357f5d30cf",
-    LANG: "20a424ba9bcbf3dd87fea39f1ab293b09468ff589899ef396fc6614ce87885ab",
+    LANG: "347dc083e28cd9e19dd4f46d0151e189323765ac9effff6c8af80ed4d2a3eaa1",
 }
 
 
@@ -43,9 +43,22 @@ def descriptions(text):
     seen = set()
     for entry in spec["quests"]:
         key = entry["id"]
-        if not re.fullmatch("[0-9A-F]{16}", key) or key in seen or set(entry) != {"id", "desc"}:
+        if not re.fullmatch("[0-9A-F]{16}", key) or key in seen or set(entry) - {"id", "desc", "title", "tasks"}:
             raise ValueError(key)
         seen.add(key)
+        if "title" in entry:
+            # Only the HCl checkmark changes its wording. Keep the task itself in the original chapter.
+            task, = entry["tasks"]
+            if key != "3F2B5EDE36EC1393" or task["id"] != "00AB2888DB83E5DF" or task["type"] != "checkmark":
+                raise ValueError("Unexpected checkmark")
+            for label, title in [(f"quest.{key}.title", entry["title"]), (f"task.{task['id']}.title", task["title"])]:
+                prefix = f"\t{label}: "
+                text, count = re.subn("^" + re.escape(prefix) + r'"[^\n]*"$',
+                                      lambda _: prefix + json.dumps(title, ensure_ascii=False), text, flags=re.MULTILINE)
+                if count != 1:
+                    raise ValueError(label)
+        elif "tasks" in entry:
+            raise ValueError("Unexpected tasks")
         line = f"\tquest.{key}.quest_desc: "
         values = [json.dumps(s, ensure_ascii=False) for s in entry["desc"]]
         replacement = line + "[\n" + "".join("\t\t" + s + "\n" for s in values) + "\t]"
@@ -79,4 +92,4 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     assemble(args.pack, args.output)
-    print("Both files match the 36-quest MCP readback.")
+    print("Both files match the pinned 36-quest overlay.")
