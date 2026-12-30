@@ -19,11 +19,11 @@ final class SupperMenu {
     private SupperMenu() {}
 
     static Component click(String name,String cmd) {
-        return click(Component.literal(name),cmd);
+        return click(Component.literal(" ["+name+"]"),cmd);
     }
 
     static Component click(Component name,String cmd) {
-        return Component.literal(" [").append(name).append("]").withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
+        return name.copy().withStyle(s->s.withColor(ChatFormatting.DARK_GREEN)
                 .withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,cmd)));
     }
 

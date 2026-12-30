@@ -419,12 +419,8 @@ public final class HomeBook {
         else {
             var person=c.town().residence(npc);
             require(person!=null,CHANGED);
-            role=person.form()==SettlementResidency.Form.INDEPENDENT?"Фермер":privateTitle(person.profession());
+            role=person.form()==SettlementResidency.Form.INDEPENDENT?"Фермер":PrivatePayroll.privateTitle(person.profession());
         }
         return role+" "+npc.toString().substring(0,8);
-    }
-
-    static String privateTitle(String profession) {
-        return "courier".equals(profession)?"Частный курьер":"Частный кладовщик";
     }
 }

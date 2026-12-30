@@ -26,6 +26,13 @@ public final class StaffChecks {
     }
 
     static void menu(SettlementResidency.Person keeper) {
+        // The supper counter counts clickable text runs, including inherited events.
+        var clicks=new java.util.ArrayList<String>();
+        SupperMenu.click("Заказать","/frontier-supper order").visit((style,text)->{
+            if (style.getClickEvent()!=null) clicks.add(style.getClickEvent().getValue());
+            return java.util.Optional.empty();
+        },net.minecraft.network.chat.Style.EMPTY);
+        check(clicks.equals(List.of("/frontier-supper order")));
         var page=new MailMenu.Page();
         var box=BlockPos.of(p(11));
         var open=new MailMenu.Offer(id(700),"minecraft:overworld",1200,box,id(710),"staff",null,null,0,null);

@@ -13,13 +13,14 @@ final class PrivatePayroll {
     static final String COURIER="courier";
     static boolean logistics(String role) { return ROLE.equals(role) || COURIER.equals(role); }
 
+    static String privateTitle(String role) { return COURIER.equals(role) ? "Частный курьер" : "Частный кладовщик"; }
     enum State { ARRIVING, ACTIVE, RETIRING, CLOSED }
 
     record Account(Person person, State state, long last, int worked, long paid, long owed, LunchLedger lunches) {
         Account(Person person, State state, long last, int worked, long paid, long owed) {
             this(person,state,last,worked,paid,owed,LunchLedger.EMPTY);
         }
-        String title() { return COURIER.equals(person.profession()) ? "Частный курьер" : "Частный кладовщик"; }
+        String title() { return privateTitle(person.profession()); }
         long balance() { return paid-lunches.spent(); }
         Account lunch(LunchLedger next) {
             lunches.requireTransition(next,balance());

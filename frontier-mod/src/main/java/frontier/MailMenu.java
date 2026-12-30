@@ -55,7 +55,7 @@ public final class MailMenu {
         var o=new Offer(UUID.randomUUID(),l.dimension().location().toString(),l.getGameTime()+1200,box.getBlockPos(),
                 box.seal,action,target,item==null?null:(CompoundTag)item.save(l.registryAccess()),page,employee);
         page(a).add(o);
-        return SupperMenu.click(label,"/frontier-mail "+o.nonce());
+        return Component.literal(" [").append(SupperMenu.click(label,"/frontier-mail "+o.nonce())).append("]");
     }
 
     static boolean sendable(ItemStack s) {

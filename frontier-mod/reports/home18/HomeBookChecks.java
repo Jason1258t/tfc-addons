@@ -228,8 +228,8 @@ public final class HomeBookChecks {
         System.out.println("PASS D4 disk id="+id+" yard=1521 hired="+town.residents().size()+" paid=64 collision=denied new=reserved/cancelled");
     }
     public static void main(String[] args) throws Exception {
-        check(HomeBook.privateTitle("courier").equals("Частный курьер")
-                && HomeBook.privateTitle(PrivatePayroll.ROLE).equals("Частный кладовщик"),"private tenant titles");
+        check(PrivatePayroll.privateTitle("courier").equals("Частный курьер")
+                && PrivatePayroll.privateTitle(PrivatePayroll.ROLE).equals("Частный кладовщик"),"private tenant titles");
         protocol();
         withdraw();
         if (args.length==1) yard(Path.of(args[0]));
