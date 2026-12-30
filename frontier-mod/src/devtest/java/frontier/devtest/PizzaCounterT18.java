@@ -35,7 +35,7 @@ public final class PizzaCounterT18 {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var cmd=Commands.literal("frontier-counter18-test").requires(s->s.hasPermission(4));
-        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns","bag","loss"}) cmd.then(Commands.literal(name).executes(c->{
+        for (String name:new String[]{"park","claim","shelf","cold","thaw","mail","returns","bag","loss","hold","unblock"}) cmd.then(Commands.literal(name).executes(c->{
             if (mode!=null || ticks!=0) return 0;
             level=c.getSource().getServer().overworld();
             mode=name;
@@ -174,7 +174,7 @@ public final class PizzaCounterT18 {
     }
 
     static void run() throws Exception {
-        boolean freshWorld=!java.util.Set.of("claim","thaw","returns","loss").contains(mode);
+        boolean freshWorld=!java.util.Set.of("claim","thaw","returns","loss","unblock").contains(mode);
         if (++ticks==1) for (int x=100;x<=101;x++) for (int z=99;z<=100;z++) level.setChunkForced(x,z,true);
         if (ticks<90) return;
         if (ticks==90) {
@@ -200,6 +200,7 @@ public final class PizzaCounterT18 {
         switch (mode) {
             case "mail","returns" -> MailJourneyT18.step();
             case "bag","loss" -> MailBagT18.step();
+            case "hold","unblock" -> MailHoldT18.step();
             case "park" -> park();
             case "claim" -> claim();
             default -> PizzaStorageT18.step();

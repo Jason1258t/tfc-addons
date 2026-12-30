@@ -65,6 +65,9 @@ def inventory(head):
     extra = {}
     for path in ("reports/f18/cellar-gate.json", "reports/k18/mail-journey.json", "reports/k18/mail-bag.json"):
         for name, spec in json.loads(read(path)).items():
+            if name == "frontier-mail-hold18":
+                with zipfile.ZipFile(dev) as tests:
+                    require("frontier/devtest/MailHoldT18.class" in tests.namelist(), name)
             if name in pinned:
                 require(spec == pinned[name], "descriptor drift " + name)
             else:

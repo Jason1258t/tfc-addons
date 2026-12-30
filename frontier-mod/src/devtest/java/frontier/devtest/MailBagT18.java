@@ -129,6 +129,21 @@ final class MailBagT18 {
         result="PASS bag=reload first=issued second=refunded refund=56 kitchen=56 city=0 replay=blocked";
     }
 
+    static void checkPair(CompoundTag lead,CompoundTag tail) {
+        require(first.equals(lead.getUUID("Id")) && second.equals(tail.getUUID("Id"))
+                && worker.equals(lead.getUUID("Worker")) && worker.equals(lead.getUUID("Job"))
+                && !tail.hasUUID("Worker") && tail.hasUUID("Follows") && first.equals(tail.getUUID("Follows"))
+                && lead.contains("Cargo") && tail.contains("Cargo") && count(SPUR)==0,"missing second stop "+tail.getString("Phase"));
+        require("OUT".equals(lead.getString("Phase")) && "OUT".equals(tail.getString("Phase"))
+                && !tail.hasUUID("Job") && !tail.contains("RetryAt") && !tail.contains("Recovery")
+                && ready(first).isEmpty() && ready(second).isEmpty() && cash()==64,"two active deliveries");
+        for (var entry:new CompoundTag[]{lead,tail}) {
+            var cargo=ItemStack.parse(level.registryAccess(),entry.getCompound("Cargo")).orElseThrow();
+            require(labelled(cargo,entry.getUUID("Id")) && !entry.getList("Coins",Tag.TAG_COMPOUND).isEmpty(),
+                    "cargo or reserve changed");
+        }
+    }
+
     static void step() throws Exception {
         if (mode.equals("loss")) { restore(); return; }
         if (ticks==155) { setup(); return; }
@@ -139,10 +154,7 @@ final class MailBagT18 {
                 +" status="+MailJourneyT18.status(first)+" phase="+lead.getString("Phase"));
         if (trips.size()==2 && "OUT".equals(lead.getString("Phase"))) {
             var tail=trips.getCompound(1);
-            require(first.equals(lead.getUUID("Id")) && second.equals(tail.getUUID("Id"))
-                    && worker.equals(lead.getUUID("Worker")) && worker.equals(lead.getUUID("Job"))
-                    && !tail.hasUUID("Worker") && tail.hasUUID("Follows") && first.equals(tail.getUUID("Follows"))
-                    && lead.contains("Cargo") && tail.contains("Cargo") && count(SPUR)==0,"missing second stop "+tail.getString("Phase"));
+            checkPair(lead,tail);
             paired=true;
         } else if (trips.size()==1) {
             require(paired && second.equals(lead.getUUID("Id")) && worker.equals(lead.getUUID("Worker"))
