@@ -4,6 +4,7 @@ Use --preview-base to audit a base cache without falsely reporting a completed c
 import argparse
 from hashlib import sha256
 import json
+import sys
 from pathlib import Path
 
 SNAPSHOT = '20261117-180033-6dff'
@@ -19,8 +20,12 @@ def digest(path):
     return h.hexdigest()
 
 
+def checksums(rows):
+    return ''.join(f'{rows[name]}  {name}\n' for name in sorted(rows)).encode('utf-8')
+
+
 def table_hash(rows):
-    return sha256(''.join(f'{rows[name]}  {name}\n' for name in sorted(rows)).encode()).hexdigest()
+    return sha256(checksums(rows)).hexdigest()
 
 
 def expected(manifest, base=False):
@@ -48,6 +53,13 @@ def expected(manifest, base=False):
 
 def compare(rows, root):
     errors = []
+    # Reject an indirect path to the live profile before touching anything below it.
+    def linked(path):
+        return path.is_symlink() or getattr(path,'is_junction',lambda:False)()
+    parents = {parent for name in rows for parent in Path(name).parents}
+    for path in sorted(parents, key=lambda p:(len(p.parts),p)):
+        if linked(root/path):
+            return ['linked directory '+path.as_posix()]
     for name,value in sorted(rows.items()):
         file = root/name
         if not file.is_file() or file.is_symlink() or digest(file) != value:
@@ -55,7 +67,7 @@ def compare(rows, root):
     for folder in ('mods','config/ftbquests/quests','kubejs'):
         for file in sorted((root/folder).rglob('*')):
             name = file.relative_to(root).as_posix()
-            if file.is_symlink() or file.is_file() and name not in rows:
+            if linked(file) or file.is_file() and name not in rows:
                 errors.append('unexpected '+name)
     return errors
 
@@ -65,8 +77,16 @@ if __name__ == '__main__':
     parser.add_argument('manifest',type=Path)
     parser.add_argument('--root',type=Path,help='inspect one unpacked full client before launch')
     parser.add_argument('--preview-base',action='store_true')
+    parser.add_argument('--checksums',action='store_true',help='emit the portable UTF-8 SHA list with LF only')
     args=parser.parse_args()
+    if args.checksums and args.root:
+        parser.error('use --root separately to verify an installed client')
     rows=expected(args.manifest,args.preview_base)
+    if not args.preview_base and (len(rows)!=2644 or table_hash(rows)!='46b0f2a8f4ebe70dc1d193c18399f44f1e17e083338f37aefd71854d8ce8e9aa'):
+        raise ValueError('unexpected full profile')
+    if args.checksums:
+        sys.stdout.buffer.write(checksums(rows))
+        raise SystemExit(0)
     print('base' if args.preview_base else 'player',len(rows),'expected SHA',table_hash(rows))
     if args.root:
         errors=compare(rows,args.root)
