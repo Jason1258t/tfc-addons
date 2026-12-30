@@ -150,20 +150,20 @@ public final class IntegratedEconomyTest {
     private static void give(ServerPlayer p,ItemStack s){if(!s.isEmpty())check(p.getInventory().add(s.copy()),"inventory delivery "+s);}
     private static ItemStack item(String id,int n){return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)),n);}
     private static String key(ItemStack s){return BuiltInRegistries.ITEM.getKey(s.getItem()).toString();}
-    private static long count(ServerPlayer p,String id){long v=0;for(int i=0;i<p.getInventory().getContainerSize();i++){var s=p.getInventory().getItem(i);if(key(s).equals(id))v+=s.getCount();}return v;}
-    private static long cash(ServerPlayer p){long v=0;for(var e:VALUES.entrySet())v+=count(p,"numismatics:"+e.getKey())*e.getValue();return v;}
-    private static long mass(ServerPlayer a,ServerPlayer b,Object aa,Object bb)throws Exception{return cash(a)+cash(b)+balance(aa)+balance(bb);}
-    private static Object account(ServerPlayer p)throws Exception{Object manager=Class.forName(N+"Numismatics").getField("BANK").get(null);return manager.getClass().getMethod("getAccount",Player.class).invoke(manager,p);}
-    private static int balance(Object account)throws Exception{return ((Number)account.getClass().getMethod("getBalance").invoke(account)).intValue();}
+    static long count(ServerPlayer p,String id){long v=0;for(int i=0;i<p.getInventory().getContainerSize();i++){var s=p.getInventory().getItem(i);if(key(s).equals(id))v+=s.getCount();}return v;}
+    static long cash(ServerPlayer p){long v=0;for(var e:VALUES.entrySet())v+=count(p,"numismatics:"+e.getKey())*e.getValue();return v;}
+    static long mass(ServerPlayer a,ServerPlayer b,Object aa,Object bb)throws Exception{return cash(a)+cash(b)+balance(aa)+balance(bb);}
+    static Object account(ServerPlayer p)throws Exception{Object manager=Class.forName(N+"Numismatics").getField("BANK").get(null);return manager.getClass().getMethod("getAccount",Player.class).invoke(manager,p);}
+    static int balance(Object account)throws Exception{return ((Number)account.getClass().getMethod("getBalance").invoke(account)).intValue();}
     private static AbstractContainerMenu bank(ServerPlayer p,Object account){return ((net.minecraft.world.MenuProvider)account).createMenu(18,p.getInventory(),p);}
-    private static void depositAll(ServerPlayer p,Object account)throws Exception{
+    static void depositAll(ServerPlayer p,Object account)throws Exception{
         var menu=bank(p,account);long before=cash(p)+balance(account);
         for(int i=0;i<menu.slots.size();i++){var s=menu.getSlot(i);if(s.container==p.getInventory()&&key(s.getItem()).startsWith("numismatics:"))menu.quickMoveStack(p,i);}
         check(cash(p)==0&&balance(account)==before,"actual bank deposit inventory conservation");
     }
     private static int denomIndex(String denomination)throws Exception{Class<?> c=Class.forName(N+"content.backend.Coin");Object[] coins=c.getEnumConstants();for(int i=0;i<coins.length;i++){if(((Enum<?>)coins[i]).name().equalsIgnoreCase(denomination)){check(c.getField("value").getInt(coins[i])==VALUES.get(denomination),"actual denomination");return i;}}throw new IllegalStateException(denomination);}
     private static void withdraw(ServerPlayer p,Object a,String denom)throws Exception{var menu=bank(p,a);menu.quickMoveStack(p,denomIndex(denom));}
-    private static void withdrawExact(ServerPlayer p,Object a,String denom,int n)throws Exception{
+    static void withdrawExact(ServerPlayer p,Object a,String denom,int n)throws Exception{
         var menu=bank(p,a);int slot=denomIndex(denom);long before=cash(p)+balance(a);var carried=menu.getSlot(slot).tryRemove(n,n,p).orElseThrow();check(carried.getCount()==n,"actual bank output-slot exact amount");give(p,carried);
         check(cash(p)+balance(a)==before,"actual exact withdrawal conservation");
     }

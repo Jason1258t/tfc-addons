@@ -60,7 +60,7 @@ final class MailBagT18 {
         return receipt;
     }
 
-    static void setup() throws Exception {
+    static void prepareRoute() throws Exception {
         // The narrow opening west of the first address lies on the direct path to the second.
         for (int x=22;x<=31;x++) if (x!=24 && x!=25) {
             var p=BASE.offset(x,0,11);
@@ -73,6 +73,10 @@ final class MailBagT18 {
         place(guests[0],FIRST);
         place(guests[1],SECOND);
         role("courier","courier");
+    }
+
+    static void setup() throws Exception {
+        prepareRoute();
         role("keeper","warehouse_keeper");
         role("courier","courier");
         owner.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.BUNDLE));
