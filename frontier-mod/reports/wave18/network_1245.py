@@ -30,7 +30,9 @@ def expected(manifest, base=False):
     if (m['id'],m['mc'],m['loader']) != (SNAPSHOT,'1.21.1','neoforge-21.1.251'):
         raise ValueError('wrong profile')
     rows = {r['path']:r['sha256'] for r in m['files'] if r['kind'] in {'config','kubejs','mod'}}
-    record = json.loads((ROOT/'reports/wave18/8a95ac2e.json').read_bytes())
+    record = json.loads((ROOT/'reports/wave18/c43e17af.json').read_bytes())
+    if record['main']!={'frontier-0.1.0-beta.1.jar':'966a4623849f29cce032150a860703e40c0690c19b1f53bcb1969011732b8794'}:
+        raise ValueError('wrong hand-cart candidate')
     guide = record['guide']
     if not base:
         for name, value in {**record['dependencies'],**record['main']}.items():

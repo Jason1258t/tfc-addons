@@ -1,12 +1,15 @@
-"""Offline-only. Compare the opt-in hand-cart build to the released-for-testing player jar."""
+"""Offline-only. Check the courier candidate against the pre-hitch release profile."""
 import json
 from zipfile import ZipFile
 
 from candidate import ROOT, git, inventory, require, sha
-from probes_1245 import HERE, TOW, CONFIG, CONFIG_MARK, BASE, VARIANT, verify_overlay, read
+from probes_1245 import HERE, CONFIG, BASE, read
+from guide_profile import files
 
-REV = '53d203e2'
-PILOT = '099911e1f8832c628e62468f9a5f7e74881f534f69a97b456ea6a5006e2db4ff'
+CONFIG_MARK = 'tow config=astikorcartsredux-common.toml sha256=' + BASE + ' pull_animals=[minecraft:player]'
+
+REV = 'c43e17af'
+GAME = '966a4623849f29cce032150a860703e40c0690c19b1f53bcb1969011732b8794'
 
 
 def differences(before, after, extra, changed):
@@ -21,22 +24,29 @@ def plan():
     before = read(HERE/'8def5e9a.json')
     frozen = read(HERE/(REV+'.json'))
     require(frozen==inventory(REV) and before==inventory('8def5e9a'), 'pair drift')
-    require(all(before[k]==frozen[k] for k in ('main','dependencies','guide','standSha256')), 'base drift')
-    require(not git('diff','--name-only',REV,'--','src','reports/wave18/tow','build.gradle','gradle.properties'),
+    require(all(before[k]==frozen[k] for k in ('dependencies','guide','standSha256')), 'base drift')
+    require(not git('diff','--name-only',REV,'--','src','stand.json','build.gradle','gradle.properties'),
             'source drift')
-    common = {'mods/'+name:value for name,value in frozen['dependencies'].items()}
-    verify_overlay(TOW,common)
+    deps = ROOT/'build/d1-overlay/mods'
+    require(files(deps)==frozen['dependencies'], 'dependencies drift')
+    guide = frozen['guide']
+    from receipts import FILES
+    require(sha(FILES/'6dff.manifest.json')==guide['manifestSha256'],'manifest drift')
+    manifest = read(FILES/'6dff.manifest.json')
+    require(manifest['id']==guide['snapshot'] and [r['sha256'] for r in manifest['files']
+            if r['path']==str(CONFIG)]==[BASE], 'wrong shipped config')
     base = ROOT/'build/wave18'
     main = next(iter(frozen['main']))
     dev = next(iter(frozen['devtest']))
-    pilot = base/(REV+'-pilot')/main
+    game = base/REV/main
     tests = base/REV/dev
-    require(sha(pilot)==PILOT and list(pilot.parent.iterdir())==[pilot], 'wrong pilot')
+    require(sha(game)==GAME, 'wrong game jar')
     config = 'frontier.mixins.json'
-    differences(base/REV/main,pilot,{'frontier/PostalHitch.class','frontier/PostalHitch$Offer.class',
-                                    'frontier/mixin/PostalHitchMixin.class'},{config})
+    differences(base/'8def5e9a'/main,game,{'frontier/PostalHitch.class','frontier/mixin/PostalHitchMixin.class'},
+                {config,'frontier/MailMenu$Offer.class','frontier/MailMenu.class','frontier/MailStaff.class',
+                 'assets/frontier/lang/en_us.json','assets/frontier/lang/ru_ru.json'})
     differences(base/'8def5e9a'/dev,tests,set(),{'frontier/devtest/'+n+'.class' for n in ('PizzaCounterT18','MailTowT18')})
-    with ZipFile(pilot) as jar, ZipFile(base/REV/main) as original:
+    with ZipFile(game) as jar, ZipFile(base/'8def5e9a'/main) as original:
         descriptor = json.loads(original.read(config))
         descriptor['mixins'].append('PostalHitchMixin')
         require(descriptor==json.loads(jar.read(config)), 'wrong mixins')
@@ -45,11 +55,11 @@ def plan():
                                    'frontier-counter18-test report'],expect=expect,
                     failOn=['ASSERTFAIL'],save=save,**other)
     return dict(previewOnly=True,commit=frozen['commit'],snapshot=frozen['guide']['snapshot'],
-                manifest=frozen['guide']['manifestSha256'], mods={str(p.relative_to(ROOT)):sha(p) for p in (pilot,tests)},
-                commonFiles=common,overlay=str(TOW.relative_to(ROOT)),config=str(CONFIG),before=BASE,after=VARIANT,
+                manifest=frozen['guide']['manifestSha256'], mods={str(p.relative_to(ROOT)):sha(p) for p in (game,tests,*sorted(deps.glob('*.jar')))},
+                levelType='minecraft:flat',config=str(CONFIG),configSha256=BASE,
                 steps=[
                     step('handover',145,[CONFIG_MARK,'handover unsigned=blocked foreignAttached=1 foreignOffer=blocked',
-                         'handover owner=attached offered=1 released=1','handover confirmed=1 foreign=blocked replay=blocked',
+                         'handover owner=attached offered=1 released=1','handover confirmed=1 foreign=blocked replay=blocked transfer=blocked',
                          'tow state=after pulling=true drawn=true mobLookup=true cartLookup=true',
                          'FRONTIER COUNTER18 SAVED tow=hand paired=2 paid=112 xp=2'],True),
                     step('handback',18,['tow state=linked pulling=true drawn=true mobLookup=true cartLookup=true',
