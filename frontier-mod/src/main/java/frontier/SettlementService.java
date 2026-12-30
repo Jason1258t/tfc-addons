@@ -460,14 +460,15 @@ public final class SettlementService {
         UUID npc=event.getEntity().getUUID();
         var town=roster.townOf(npc);
         if (town==null) return;
-        // Only municipal residents can leave a payroll contract through this handler.
+        // Kitchen couriers also carry paid orders. Only a municipal death closes municipal payroll.
         var employee=town.resident(npc);
-        if (employee==null || employee.phase()==SettlementRoster.Phase.RETIRING) return;
+        var mailJob=MailRescue.carrierJob(town,npc);
+        if (employee==null && mailJob==null || employee!=null && employee.phase()==SettlementRoster.Phase.RETIRING) return;
         var found=EasyNpcBridge.find(npc,level);
         if (found.ok() && found.handle()!=null && EasyNpcBridge.owned(identity(level,town,npc),level,found.handle())) {
-            if (EasyNpcBridge.entity(found.handle())==event.getEntity())
-                MailRescue.death(level,event.getEntity(),event.getSource());
-            leaving(level,town,employee,SettlementPayroll.Reason.DIED);
+            if (EasyNpcBridge.entity(found.handle())!=event.getEntity()) return;
+            if (mailJob!=null) MailRescue.death(level,event.getEntity(),event.getSource(),mailJob);
+            if (employee!=null) leaving(level,town,employee,SettlementPayroll.Reason.DIED);
         }
     }
 

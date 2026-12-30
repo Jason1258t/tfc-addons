@@ -63,8 +63,10 @@ public final class StaffChecks {
                 SettlementResidency.Form.PRIVATE,SettlementResidency.Stage.SETTLED,
                 new SettlementResidency.Contract(kitchen,owner,p(8)));
         var initial=roster.signPrivate(town,person);
+        check(MailRescue.carrierJob(town,kitchen)==null);
         reject(()->roster.transferLogistics(town,person,COURIER));
         var active=roster.updatePrivate(town,initial,initial.transition(State.ACTIVE));
+        check(kitchen.equals(MailRescue.carrierJob(town,kitchen)));
         var paid=new Account(person,State.ACTIVE,401,25,1,0);
         roster.updatePrivate(town,active,paid);
         var keeper=town.residence(city);
@@ -98,6 +100,10 @@ public final class StaffChecks {
         check(!j.roster.quarantined() && !j.book.quarantined());
         var t=j.roster.town(p(0));
         check(t.residences().size()==3 && t.vacancies().size()==2);
+        check(MailRescue.carrierJob(t,owner)==null);
+        check(MailRescue.carrierJob(t,kitchen).equals(kitchen) && j.book.account(kitchen)==null);
+        check(MailRescue.carrierJob(t,city).equals(t.resident(city).vacancy()));
+        check(MailRescue.carrierJob(t,backup).equals(t.resident(backup).vacancy()));
         var municipal=t.residence(city);
         check(municipal.profession().equals(COURIER) && municipal.bed()==p(2) && municipal.work()==p(3)
                 && municipal.since()==1 && !t.freeHome(p(2)) && j.book.account(city).paidTotal()==64);

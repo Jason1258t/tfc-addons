@@ -101,10 +101,18 @@ public final class MailRescue {
         book.changed();
     }
 
-    static void death(ServerLevel l,LivingEntity npc,DamageSource source) {
+    // Resolve the original assignment even if work is currently suspended or the NPC has zero health.
+    static UUID carrierJob(SettlementRoster.Town town,UUID worker) {
+        var person=town.residence(worker);
+        if (!MailStaff.eligible(person,town.owner())) return null;
+        return person.form()==SettlementResidency.Form.PRIVATE
+                ?person.contract().id():town.resident(worker).vacancy();
+    }
+
+    static void death(ServerLevel l,LivingEntity npc,DamageSource source,UUID job) {
         var book=MailRoutes.get(l);
         if (book.quarantined()) return;
-        for (var t:book.trips.values()) if (npc.getUUID().equals(t.worker) && t.phase!=Phase.HELD) {
+        for (var t:book.trips.values()) if (npc.getUUID().equals(t.worker) && job.equals(t.job) && t.phase!=Phase.HELD) {
             try {
                 if (t.phase==Phase.WAIT || t.phase==Phase.COLLECT) { book.cancel(t); return; }
                 String cause=source.typeHolder().unwrapKey().map(k->k.location().toString()).orElse("");
