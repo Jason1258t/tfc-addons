@@ -61,7 +61,8 @@ final class MetallurgyCategory extends CreateRecipeCategory<MetallurgyRecipe> {
         }
         if (r.catalystItem() != null)
             g.drawCenteredString(font, Component.translatable("jei.destroy_extras.metallurgy.keep"), 88, 37, 0xFFFFFF);
-        g.drawString(font, "→", 52, 25, 0x454545, false);
-        g.drawString(font, "→", 115, 25, 0x454545, false);
+        int arrowY = r.regeneration() ? 36 + (16 - font.lineHeight) / 2 : 25;
+        g.drawString(font, "→", 52, arrowY, 0x454545, false);
+        g.drawString(font, "→", 115, arrowY, 0x454545, false);
     }
 }

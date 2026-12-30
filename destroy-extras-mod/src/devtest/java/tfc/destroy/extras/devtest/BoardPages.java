@@ -4,6 +4,7 @@ import static petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules.*;
 
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.EmiRecipe;
+import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.jemi.JemiRecipe;
 import ee.extras.pcb.PcbItems;
@@ -70,29 +71,56 @@ final class BoardPages {
         var jei = Internal.getJeiRuntime().getRecipeManager();
         var count = jei.createRecipeLookup(RecipeTypes.CRAFTING).get().filter(p -> p.id().equals(holder.id())).count();
         scene.note("JEI crafting " + holder.id() + " count=" + count);
-        var page = exactPage(holder.id());
-        var inputs = page.getInputs().stream()
-            .flatMap(i -> i.getEmiStacks().stream()).map(EmiStack::getItemStack).toList();
-        var outputs = page.getOutputs().stream().map(EmiStack::getItemStack).toList();
-        scene.check("EMI рецепт ручной маски совпадает с верстаком " + page.getId(),
-            inputs.size() == 2 && inputs.stream().anyMatch(i -> i.is(Items.PAPER))
-            && inputs.stream().anyMatch(i -> i.is(Items.BLACK_DYE))
-            && outputs.size() == 1 && ItemStack.matches(mask, outputs.getFirst()));
+        var candidates = EmiApi.getRecipeManager().getRecipes().stream()
+            .filter(p -> holder.id().equals(p.getId()) || fromJei(p, holder.id())).toList();
+        for (var p : candidates) {
+            scene.note("EMI mask class=" + p.getClass().getName() + " category=" + p.getCategory().getId()
+                + " id=" + p.getId() + " original=" + (p instanceof JemiRecipe<?> j ? j.originalId : p.getId())
+                + " holder=" + (p instanceof JemiRecipe<?> j && j.recipe instanceof RecipeHolder<?> h ? h.id() : "-")
+                + " inputs=" + p.getInputs().stream()
+                    .map(i -> i.getEmiStacks().stream().map(BoardPages::describe).toList()).toList()
+                + " outputs=" + p.getOutputs().stream().map(BoardPages::describe).toList());
+        }
+        // У JEMI исходный ID может совпадать с верстаком у другой машины.
+        var crafting = candidates.stream().filter(p -> !(p instanceof JemiRecipe<?>)
+            && p.getCategory() == VanillaEmiRecipeCategories.CRAFTING && holder.id().equals(p.getId())).toList();
+        var page = unique(crafting, "EMI crafting " + holder.id());
+        boolean matches = matchesCraft(page, input, mask);
+        scene.check("EMI рецепт ручной маски совпадает с верстаком " + page.getId(), matches);
+        if (!matches) return;
         EmiApi.displayRecipe(page);
     }
 
-    private static EmiRecipe exactPage(ResourceLocation id) {
-        var pages = EmiApi.getRecipeManager().getRecipes().stream()
-            .filter(p -> id.equals(p.getId()) || p instanceof JemiRecipe<?> jemi
-                && (id.equals(jemi.originalId) || jemi.recipe instanceof RecipeHolder<?> h && id.equals(h.id())))
-            .toList();
-        if (pages.size() != 1) throw new IllegalStateException("EMI " + id + " count=" + pages.size());
+    private static String describe(EmiStack stack) {
+        return stack.getAmount() + "x" + stack.getId() + stack.getComponentChanges();
+    }
+
+    private static boolean matchesCraft(EmiRecipe page, CraftingInput input, ItemStack mask) {
+        var slots = page.getInputs();
+        var outputs = page.getOutputs();
+        if (slots.size() != 2 || slots.stream().anyMatch(i -> i.getAmount() != 1 || i.getEmiStacks().size() != 1)
+                || outputs.size() != 1 || !ItemStack.matches(mask, outputs.getFirst().getItemStack())) return false;
+        var a = slots.get(0).getEmiStacks().getFirst().getItemStack();
+        var b = slots.get(1).getEmiStacks().getFirst().getItemStack();
+        return ItemStack.matches(input.getItem(0), a) && ItemStack.matches(input.getItem(1), b)
+            || ItemStack.matches(input.getItem(0), b) && ItemStack.matches(input.getItem(1), a);
+    }
+
+    private static boolean fromJei(EmiRecipe page, ResourceLocation id) {
+        return page instanceof JemiRecipe<?> jemi
+            && (id.equals(jemi.originalId) || jemi.recipe instanceof RecipeHolder<?> h && id.equals(h.id()));
+    }
+
+    private static EmiRecipe unique(List<EmiRecipe> pages, String label) {
+        if (pages.size() != 1) throw new IllegalStateException(label + " count=" + pages.size());
         return pages.getFirst();
     }
 
     static void showReturn(Scene scene) {
         var id = DestroyExtras.rl("metallurgy/regenerate_etchant_l1");
-        var page = exactPage(id);
+        var page = unique(EmiApi.getRecipeManager().getRecipes().stream()
+            .filter(p -> fromJei(p, id) && ExtrasRecipeTypes.METALLURGY_ID.equals(p.getCategory().getId()))
+            .toList(), "JEMI " + id);
         scene.check("EMI страница " + id + " " + page.getId(),
             ExtrasRecipeTypes.METALLURGY_ID.equals(page.getCategory().getId()));
         EmiApi.displayRecipe(page);
