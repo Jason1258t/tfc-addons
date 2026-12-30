@@ -59,7 +59,7 @@ public final class MetalsTest {
 
     @SubscribeEvent public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("industrymetals").requires(s -> s.hasPermission(2));
-        for (String step : List.of("build", "feed", "release", "selection", "digest", "recycle", "calcine", "power", "metal", "entry", "paths", "returns", "dust", "dustResult"))
+        for (String step : List.of("build", "feed", "buildLine", "loadLine", "release", "selection", "digest", "recycle", "calcine", "power", "metal", "entry", "paths", "returns", "basins", "recover", "dust", "dustResult"))
             root.then(Commands.literal(step).executes(c -> new MetalsTest(c.getSource()).run(step)));
         event.getDispatcher().register(root);
     }
@@ -67,6 +67,8 @@ public final class MetalsTest {
     private int run(String step) {
         try {
             if (step.equals("dust")) DustTest.run(source);
+            else if (step.equals("basins")) DustTest.install(source);
+            else if (step.equals("recover")) DustTest.recover(source);
             else if (step.equals("dustResult")) DustTest.result(source);
             else if (step.equals("entry")) { copperWire(); entry(); }
             else if (step.equals("paths")) paths();
@@ -92,7 +94,7 @@ public final class MetalsTest {
         BlockPos side = pos.south(2), mill = pos.south(4);
         int n = grade.portions(), volume = grade.volume();
         boolean generator = grade.name.equals("normal") && sample == 3;
-        if (step.equals("build")) {
+        if (step.equals("build") || step.equals("buildLine")) {
             for (BlockPos center : List.of(pos, side)) {
                 if (center.equals(pos) && generator) {
                     alternator(pos);
@@ -100,6 +102,7 @@ public final class MetalsTest {
                 }
                 M13Test.install(level, center);
             }
+            if (step.equals("buildLine")) return;
             level.setBlockAndUpdate(mill.below(), Blocks.STONE.defaultBlockState());
             level.setBlockAndUpdate(mill, BuiltInRegistries.BLOCK.get(id("tfc:quern")).defaultBlockState());
             return;
@@ -114,7 +117,7 @@ public final class MetalsTest {
             + (generator ? " rpm=" + motor(pos).getSpeed() : " source=" + batteryVoltage(pos));
         var digest = (MetallurgyRecipe) level.getRecipeManager().byKey(grade.digest()).orElseThrow().value();
         switch (step) {
-            case "feed" -> {
+            case "feed", "loadLine" -> {
                 // Configure after block initialization, as in the M13 digest and wash fixtures.
                 if (generator) motor(pos).generatedSpeed.setValue(56);
                 else {
@@ -122,12 +125,18 @@ public final class MetalsTest {
                     M13Test.power(level, pos.east(2), 240);
                 }
                 M13Test.power(level, side.east(2), 240);
-                quern.setHandstoneFromOutsideWorld();
-                quern.getInventory().setStackInSlot(1, grade.ore());
-                require(quern.startGrinding(), label + " quern");
+                if (step.equals("feed")) {
+                    quern.setHandstoneFromOutsideWorld();
+                    quern.getInventory().setStackInSlot(1, grade.ore());
+                    require(quern.startGrinding(), label + " quern");
+                }
                 var cell = (MembraneElectrolysisRecipe) level.getRecipeManager()
                     .byKey(DestroyExtras.rl("electrolysis/salt_water")).orElseThrow().value();
                 p.items.setStackInSlot(sample % 2, grade.ore());
+                if (step.equals("loadLine")) {
+                    require(p.input.fill(cell.getFluidResults().get(2).copyWithAmount(volume), EXECUTE) == volume, label);
+                    return;
+                }
                 p.input.setFluid(cell.getFluidResults().get(2).copyWithAmount(volume - (sample == 0 ? 1 : 0)));
                 if (sample == 1) p.output.setFluid(digest.getFluidResults().getFirst().copyWithAmount(8001 - volume));
                 if (sample == 2) p.items.setStackInSlot(3, new ItemStack(DestroyExtras.RED_MUD.get(), 65 - n));
@@ -159,6 +168,7 @@ public final class MetalsTest {
                 require(p.batches == 1 && p.input.isEmpty() && p.items.getStackInSlot(sample % 2).isEmpty()
                     && FluidStack.matches(p.output.getFluid(), digest.getFluidResults().getFirst())
                     && p.output.getFluidAmount() == volume, label);
+                if (sample == 3) say("B1 digest " + label);
                 var mud = p.items.extractItem(3, 64, false);
                 require(mud.is(DestroyExtras.RED_MUD.get()) && mud.getCount() == n, label);
                 wash.items.setStackInSlot(0, mud);
@@ -176,6 +186,8 @@ public final class MetalsTest {
                 require(wash.input.fill(p.output.drain(volume, EXECUTE), EXECUTE) == n * 225
                     && wash.input.fill(wash.output.drain(volume, EXECUTE), EXECUTE) == n * 25
                     && digest.getFluidIngredients().getFirst().test(wash.input.getFluid()), label + " return");
+                if (sample == 3) say("B1 recycle " + grade.name + " recovered=" + wash.input.getFluidAmount()
+                    + " leftover=" + p.output.getFluidAmount() + "/" + wash.output.getFluidAmount());
                 if (generator) motor(pos).generatedSpeed.setValue(139);
                 else M13Test.power(level, pos.east(2), 600);
                 p.items.setStackInSlot(0, solid);

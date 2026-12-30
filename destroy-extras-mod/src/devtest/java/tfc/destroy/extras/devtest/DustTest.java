@@ -25,6 +25,7 @@ import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
 import petrolpark.mc.destroy.chemistry.legacy.LegacySpecies;
 import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
 import petrolpark.mc.destroy.core.chemistry.basinreaction.ReactionInBasinRecipe;
+import petrolpark.mc.destroy.core.chemistry.basinreaction.ExtendedBasinBehaviour;
 
 /** Three static controls and three dynamo runs, fed only by recovered solution. */
 final class DustTest {
@@ -62,9 +63,27 @@ final class DustTest {
             float c = new float[]{.30F, .40F, .50F}[i];
             measure(source, basin(source, i), copper, salt(COPPER_II, c, 149), "control" + c);
         }
+    }
+
+    // Create publishes BlockEntityBehaviourEvent during initialization on the first server tick.
+    static void install(CommandSourceStack source) {
+        for (int i = 3; i < 9; i++) basin(source, i);
+    }
+
+    private static BasinBlockEntity ready(CommandSourceStack source, int i) {
+        var bowl = (BasinBlockEntity) source.getLevel().getBlockEntity(BASE.east(i * 3));
+        require(bowl != null && bowl.isEmpty() && bowl.getBehaviour(ExtendedBasinBehaviour.TYPE) != null,
+            "basin not initialized or not empty " + i);
+        return bowl;
+    }
+
+    static void recover(CommandSourceStack source) {
+        var level = source.getLevel();
+        var copper = (BasinRecipe) level.getRecipeManager().byKey(id("destroy:electrolysis/copper_electrolysis"))
+            .orElseThrow().value();
         // Six actual dust inputs supply 54 units. Use water to target the nominal and two edge compositions.
         for (int i = 0; i < 3; i++) {
-            var bowl = basin(source, i + 3);
+            var bowl = ready(source, i + 3);
             int target = new int[]{136, 176, 109}[i];
             int volume = target;
             // Adjust for the ions' own volume and Destroy's truncation before rounding the liquid phase.
@@ -97,7 +116,7 @@ final class DustTest {
             require(BasinRecipe.match(bowl, reaction) && BasinRecipe.apply(bowl, reaction), "dissolution transaction");
             var drained = bowl.getTanks().getSecond().getCapability().drain(1000, EXECUTE);
             require(FluidStack.matches(drained, product) && bowl.isEmpty(), "dissolution balance " + drained);
-            var cell = basin(source, i + 6);
+            var cell = ready(source, i + 6);
             int ml = drained.getAmount();
             float c = read(drained).getConcentrationOf(COPPER_II);
             int expected = copper.getFluidIngredients().getFirst().test(drained) ? ml / 25 : 0;
