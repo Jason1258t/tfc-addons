@@ -53,16 +53,15 @@ final class DustTest {
                 boolean match = in.test(salt(ion, c, 25));
                 accepted.append(match ? '1' : '0');
             }
-            require(accepted.toString().equals("0111110") || accepted.toString().equals("0001110"), pair + " " + accepted);
+            require(accepted.toString().equals("0001110"), pair + " " + accepted);
             require(!in.test(salt(ion, .4F, 24)) && !in.test(MixtureFluid.of(25, new LegacyMixture().addMolecule(ion, .4F))),
                 pair + " missing volume or counter-ion");
             source.sendSystemMessage(Component.literal("B1 window " + pair + " " + accepted + " dose=" + in.amount()));
         }
-        // Independent, exactly bounded input controls plus a nonintegral remainder.
-        for (int i = 0; i < 3; i++) {
-            float c = new float[]{.30F, .40F, .50F}[i];
-            measure(source, basin(source, i), copper, salt(COPPER_II, c, 149), "control" + c);
-        }
+        // A whole batch at the new inclusive limit, one mB short, and the previous float.
+        measure(source, basin(source, 0), copper, salt(COPPER_II, .36F, 150), "limit");
+        measure(source, basin(source, 1), copper, salt(COPPER_II, .36F, 149), "short");
+        measure(source, basin(source, 2), copper, salt(COPPER_II, Math.nextDown(.36F), 150), "below");
     }
 
     // Create publishes BlockEntityBehaviourEvent during initialization on the first server tick.
@@ -84,7 +83,7 @@ final class DustTest {
         // Six actual dust inputs supply 54 units. Use water to target the nominal and two edge compositions.
         for (int i = 0; i < 3; i++) {
             var bowl = ready(source, i + 3);
-            int target = new int[]{136, 176, 109}[i];
+            int target = new int[]{146, 176, 152}[i];
             int volume = target;
             // Adjust for the ions' own volume and Destroy's truncation before rounding the liquid phase.
             float ambient = PollutionHelper.getLocalTemperature(level, bowl.getBlockPos());
@@ -120,6 +119,7 @@ final class DustTest {
             int ml = drained.getAmount();
             float c = read(drained).getConcentrationOf(COPPER_II);
             int expected = copper.getFluidIngredients().getFirst().test(drained) ? ml / 25 : 0;
+            require((c >= .36F) == (i == 0) && expected == (i == 0 ? ml / 25 : 0), "wrong guard " + c);
             TRIALS[i] = new Trial(ml, c, expected);
             source.sendSystemMessage(Component.literal("B1 dissolve dust=6 Cu=" + units + " acid=" + volume
                 + " H+=112 liquid=" + ml + " c=" + c + " CuLiquid=" + ml*c + " expected=" + expected));
@@ -160,6 +160,8 @@ final class DustTest {
                 + " in=" + trial.input + " drained=" + (trial.input-left) + " left=" + left + " dust=6->" + dust;
             source.sendSystemMessage(Component.literal(text));
             require(Math.abs(dynamo.getSpeed()) == 128 && dust == trial.expected && left == trial.input - dust * 25, text);
+            require(dust <= 6 && dust * 9 <= (trial.input - left) * trial.concentration + .0001F, text);
+            require(dust * 9 + left * trial.concentration <= 54.001F, text);
         }
     }
 
