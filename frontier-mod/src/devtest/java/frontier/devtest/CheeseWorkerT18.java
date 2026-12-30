@@ -906,6 +906,30 @@ public final class CheeseWorkerT18 {
         System.out.println(LOG+"cellar="+cellarOrder+" wheel="+order+" floor="+FLOOR+" stale=blocked");
     }
 
+    private static String lastRoute="";
+    private static int routeLines;
+    // Observe the actual path without asking the navigation to create, replace or retry it.
+    private static void logRoute() {
+        if (routeLines>=18 || !(level.getEntity(worker) instanceof net.minecraft.world.entity.Mob mob)
+                || !(mob.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation nav)) return;
+        var seen=ResidentRoutineData.get(level).observation(worker);
+        if (seen==null) return;
+        var path=nav.getPath();
+        boolean crosses=false;
+        if (path!=null) for (int i=0;i<path.getNodeCount();i++)
+            if (DOOR.equals(path.getNodePos(i))) { crosses=true; break; }
+        var state=seen.state()+" request="+seen.retry().requests()+" dest="
+                +(seen.target()==null?"none":BlockPos.of(seen.target()).toShortString())
+                +" pass="+nav.canPassDoors()+" open="+nav.canOpenDoors()
+                +" reachable="+(path==null?"none":path.canReach())+" crosses="+crosses
+                +" insideDoor="+mob.blockPosition().equals(DOOR);
+        if (lastRoute.equals(state)) return;
+        lastRoute=state;
+        routeLines++;
+        System.out.println(LOG+"route tick="+ticks+" worker="+mob.blockPosition().toShortString()+" "+state
+                +" path="+(path==null?"none":path.getNextNodeIndex()+"/"+path.getNodeCount()+" to="+path.getTarget().toShortString()));
+    }
+
     private static void watchCellar() throws Exception {
         walk();
         if (BlockPos.containing(npc).equals(DOOR)) passedDoor=true;
@@ -956,6 +980,8 @@ public final class CheeseWorkerT18 {
                     require(room.tracked(CELLAR) && SettlementService.balance(context())==128
                             && SettlementPayroll.get(level).account(worker).paidTotal()==64,"room or wages");
                     if (serviceMode) {
+                        System.out.println(LOG+"CHECKPOINT cellar=RIPEN count=4 aging=true door=open stale=blocked"
+                                +" replay=blocked once=true walk=true wheel="+order+" cellar="+cellarOrder);
                         service=new CheeseServiceT18(book,MENU,WORK,CELLAR,clock);
                         service.begin(cellarOrder);
                         return;
@@ -991,6 +1017,7 @@ public final class CheeseWorkerT18 {
                 npc=level.getEntity(worker).position();
             } else if (ticks==90) setup();
             if (ticks>=(refill?2000:manual?6400:serviceMode?7800:cellarMode?5400:wheelMode?4000:3000)) throw new AssertionError("timeout "+last+" worker="+npc+" "+ResidentRoutines.status(context()));
+            if (cellarMode && (service!=null || cellarOrder!=null)) logRoute();
             if (service!=null) {
                 walk();
                 result=service.step(npc,manual);
