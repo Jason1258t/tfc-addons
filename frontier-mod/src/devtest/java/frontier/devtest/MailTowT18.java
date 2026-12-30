@@ -24,14 +24,42 @@ final class MailTowT18 {
     private static Vec3 loadedCart, loadedMob;
     private static int motion;
 
+    private static boolean gate(Entity vehicle,Mob mob,String name) throws Exception {
+        var base=Class.forName("com.jusipat.astikorcartsredux.entity.AbstractDrawnEntity");
+        var predicate=base.getDeclaredMethod(name,Entity.class);
+        predicate.setAccessible(true);
+        return (boolean)predicate.invoke(vehicle,mob);
+    }
+
+    private static void trace(String stage,Entity vehicle,Mob mob) throws Exception {
+        var nifty=Class.forName("com.jusipat.astikorcartsredux.util.NiftyWorld");
+        var world=nifty.getMethod("get",net.minecraft.world.level.Level.class).invoke(null,level);
+        var back=(java.util.Optional<?>)nifty.getMethod("getDrawn",Entity.class).invoke(world,mob);
+        var puller=vehicle.getClass().getMethod("getPulling").invoke(vehicle);
+        System.out.println(LOG+"tow state="+stage+" pulling="+(puller==mob)+" drawn="+(back.orElse(null)==vehicle)
+                +" mobLookup="+(level.getEntity(worker)==mob)+" cartLookup="+(level.getEntity(cart)==vehicle)
+                +" mobAlive="+mob.isAlive()+" cartAlive="+vehicle.isAlive()
+                +" passenger="+vehicle.hasPassenger(mob)+" d2="+vehicle.distanceToSqr(mob)
+                +" inventory="+(vehicle instanceof Container c?c.getContainerSize()+"/empty="+c.isEmpty():"absent")
+                +" kit="+MailKitT18.inspect(mob)+" tick="+ticks);
+    }
+
     private static Mob linked() throws Exception {
         var mob=(Mob)level.getEntity(worker);
         var vehicle=level.getEntity(cart);
-        require(mob!=null && mob.isAlive() && vehicle instanceof Container inv && inv.isEmpty()
-                && vehicle.isAlive() && inv.getContainerSize()==10
-                && vehicle.getClass().getMethod("getPulling").invoke(vehicle)==mob,"lost or occupied hand cart");
-        // inspect also checks NiftyWorld.getDrawn, distance, item filters and the precise TFC cart kind.
-        require(MailKitT18.capacity(MailKitT18.inspect(mob),"HAND_CART")==640,"missing reverse hitch");
+        require(mob!=null,"missing worker "+worker);
+        require(vehicle!=null,"missing cart "+cart);
+        require(mob.isAlive(),"dead worker");
+        require(vehicle.isAlive(),"dead cart");
+        require(vehicle instanceof Container,"cart without inventory");
+        var inv=(Container)vehicle;
+        require(inv.getContainerSize()==10,"cart size "+inv.getContainerSize());
+        require(inv.isEmpty(),"occupied cart");
+        boolean forward=vehicle.getClass().getMethod("getPulling").invoke(vehicle)==mob;
+        var kit=MailKitT18.inspect(mob);
+        if (!forward || ticks==155 || ticks%200==0) trace("linked",vehicle,mob);
+        require(forward,"missing forward hitch tick="+ticks);
+        require(MailKitT18.capacity(kit,"HAND_CART")==640,"insufficient cart capacity");
         return mob;
     }
 
@@ -67,7 +95,15 @@ final class MailTowT18 {
         require(placed && level.addFreshEntity(vehicle),"cart site");
         cart=vehicle.getUUID();
         MailKitT18.capacity(MailKitT18.inspect(mob),"HANDS");
+        trace("before",vehicle,mob);
+        System.out.println(LOG+"tow predicates canPull="+gate(vehicle,mob,"canPull")
+                +" canBePulledBy="+gate(vehicle,mob,"canBePulledBy")
+                +" saddleable="+(mob instanceof net.minecraft.world.entity.Saddleable s?s.isSaddleable():"n/a")
+                +" tame="+(mob instanceof net.minecraft.world.entity.TamableAnimal t?t.isTame():"n/a")
+                +" mob="+mob.getClass().getName()+" type="+net.minecraft.world.entity.EntityType.getKey(mob.getType())
+                +" worker="+worker+" cart="+cart);
         vehicle.getClass().getMethod("setPulling",Entity.class).invoke(vehicle,mob);
+        trace("after",vehicle,mob);
         linked();
         first=ship(0);
         second=ship(1);
