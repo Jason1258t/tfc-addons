@@ -30,6 +30,22 @@ public class CellarPassageChecks {
                 || CellarPassage.atStand(dest,wheel,p,body.move(0,0,-2))
                 || !CellarPassage.atStand(dest,wheel,dest,body.move(0,0,-0.75)))
             throw new AssertionError("PLACE must clear wheel after 095818-b0c6 overshoot");
+        // 110709-274b reached RIPEN but never got back through the door for the knife.
+        var id=java.util.UUID.randomUUID();
+        var work=new BlockPos(1612,200,1601);
+        var staff=new CheeseJob.Staff(id,id,work.west(6),id,id,work);
+        var other=new CheeseJob.Staff(id,id,staff.core(),id,java.util.UUID.randomUUID(),work);
+        var plan=new CellarJob.Plan(staff,id,wheel.below());
+        var feet=BlockPos.containing(1617.381062383382,200,1609.300000011921);
+        if (!CellarPassage.returning(CellarJob.Phase.RIPEN,plan,staff,feet)
+                || !CellarPassage.returning(CellarJob.Phase.RIPEN,plan,staff,p)
+                || CellarPassage.returning(CellarJob.Phase.RIPEN,plan,other,feet)
+                || CellarPassage.returning(CellarJob.Phase.RIPEN,plan,staff,feet.above())
+                || CellarPassage.returning(CellarJob.Phase.RIPEN,plan,staff,p.north())
+                || CellarPassage.returning(CellarJob.Phase.PLACE,plan,staff,feet)
+                || CellarPassage.returning(CellarJob.Phase.HELD,plan,staff,feet))
+            throw new AssertionError("return to the assigned work chest only after placement");
+        var reverse=new Path(List.of(new Node(1617,200,1609),new Node(1617,200,1608),new Node(1617,200,1607)),p.north(),true);
         var path=new Path(List.of(new Node(1617,200,1607),new Node(1617,200,1608),new Node(1617,200,1609)),dest,true);
         var door=Blocks.IRON_DOOR;
         int ok=0;
@@ -44,9 +60,13 @@ public class CellarPassageChecks {
             var accepted=CellarPassage.allowed(path,(i&32)==0?dest:p,door,
                     q->(flags&64)!=0 && q.equals(p.above())?null:world.getOrDefault(q,Blocks.AIR.defaultBlockState()),
                     q->(flags&128)==0);
+            var back=CellarPassage.allowed(reverse,(i&32)==0?p.north():p,door,
+                    q->(flags&64)!=0 && q.equals(p.above())?null:world.getOrDefault(q,Blocks.AIR.defaultBlockState()),
+                    q->(flags&128)==0);
+            if (back!=accepted) throw new AssertionError("direction "+i);
             if (accepted!=(i==0)) throw new AssertionError(i);
             if (accepted) ok++;
         }
-        System.out.println("PASS CellarPassage accepted="+ok+" rejected="+(256-ok));
+        System.out.println("PASS CellarPassage both directions, each accepted="+ok+" rejected="+(256-ok));
     }
 }

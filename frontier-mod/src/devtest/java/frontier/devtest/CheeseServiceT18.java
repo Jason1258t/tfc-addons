@@ -217,6 +217,7 @@ final class CheeseServiceT18 {
         if (knife.isEmpty() && !away) {
             require((state==Step.PRIVATE || state==Step.RESERVE || state==Step.REFILL)
                     && npc.distanceToSqr(Vec3.atCenterOf(work))<=9 && cutDate<0,"unexpected knife pickup "+state+" "+npc);
+            System.out.println(LOG+"knife pickup="+state+" worker="+npc+" tick="+ticks);
             away=true;
         }
         int count=quarters("aged");

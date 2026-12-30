@@ -25,6 +25,22 @@ final class CellarPassage {
         return stand.equals(feet) && !body.intersects(new net.minecraft.world.phys.AABB(wheel));
     }
 
+    // RIPEN no longer owns the worker's routine. The first return for a knife is a work
+    // commute starting inside the cellar, even with no standing order or active cut.
+    static boolean leaving(ServerLevel level,CheeseJob.Staff staff) {
+        var book=CellarJob.get(level);
+        var delivery=book.jobs.get(staff.worker());
+        var npc=level.getEntity(staff.worker());
+        return !book.quarantined() && delivery!=null && npc!=null
+                && returning(delivery.phase,delivery.plan,staff,npc.blockPosition());
+    }
+
+    static boolean returning(CellarJob.Phase phase,CellarJob.Plan plan,CheeseJob.Staff staff,BlockPos feet) {
+        var wheel=plan.floor().above();
+        return phase==CellarJob.Phase.RIPEN && plan.staff().equals(staff)
+                && feet.getY()==wheel.getY() && feet.distSqr(wheel)<=4;
+    }
+
     static boolean allowed(Path path,BlockPos target,Block door,Function<BlockPos,BlockState> read,
                            Predicate<BlockPos> permitted) {
         if (path==null || !path.canReach() || !target.equals(path.getTarget())) return false;

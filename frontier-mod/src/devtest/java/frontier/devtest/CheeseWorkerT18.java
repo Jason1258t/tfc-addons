@@ -941,7 +941,7 @@ public final class CheeseWorkerT18 {
     private static int routeLines;
     // Observe the actual path without asking the navigation to create, replace or retry it.
     private static void logRoute() {
-        if (routeLines>=18 || !(level.getEntity(worker) instanceof net.minecraft.world.entity.Mob mob)
+        if (routeLines>=(service==null?18:36) || !(level.getEntity(worker) instanceof net.minecraft.world.entity.Mob mob)
                 || !(mob.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation nav)) return;
         var seen=ResidentRoutineData.get(level).observation(worker);
         if (seen==null) return;

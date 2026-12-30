@@ -113,10 +113,13 @@ public final class ResidentRoutines {
     else if(policy.mayRequest(retry,now)){
         retry=policy.requested(retry,now);
         boolean commute=phase.activity()==Activity.REST || phase.activity()==Activity.WORK && dairy==null && kitchen==null && pizza==null && cheese==null && milk==null && cellar==null && (service==null || !service.busy());
-        boolean cellarTrip=cellar!=null && cellar.phase==CellarJob.Phase.PLACE || service!=null
+        boolean exit=commute && phase.activity()==Activity.WORK && v.role().equals("cheesemaker")
+                && dest.focus.asLong()==v.work() && CellarPassage.leaving(level,
+                new CheeseJob.Staff(town.id(),town.owner(),corePos,resident.npc(),v.id(),dest.focus));
+        boolean cellarTrip=exit || cellar!=null && cellar.phase==CellarJob.Phase.PLACE || service!=null
                 && (service.phase==CheeseService.Phase.CUT || service.phase==CheeseService.Phase.RETURN);
         var requested=EasyNpcBridge.requestRoutine(id,level,dest.stand,policy.maxRouteDistance,
-                commute?BlockPos.of(v.bed()):null,cellarTrip);
+                commute && !exit?BlockPos.of(v.bed()):null,cellarTrip);
         state=requested==EasyNpcBridge.RoutineMotion.MOVING?State.MOVING:requested==EasyNpcBridge.RoutineMotion.MISSING||requested==EasyNpcBridge.RoutineMotion.UNAVAILABLE?State.UNKNOWN_ENTITY:State.UNREACHABLE;
     }
     else state=State.UNREACHABLE;
