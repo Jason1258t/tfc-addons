@@ -31,6 +31,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import tfcstudio.goingnuclearextras.DeskStatus;
 import tfcstudio.goingnuclearextras.GameMaterialTable;
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,21 +52,41 @@ public final class GoingLabelDevtest {
     private static Object pairedProbe(String method,Class<?>[] sig,Object... args) {
         check(version("ee_extras").equals("2.32.0-label-candidate"),"paired fixture requires exact EE candidate");
         try{return Class.forName("tfcstudio.goingnuclearextras.devtest.PcbWorldLabelProbe").getMethod(method,sig).invoke(null,args);}
+        catch(InvocationTargetException ex){
+            Throwable cause=ex.getCause();
+            if(cause instanceof RuntimeException runtime)throw runtime;
+            if(cause instanceof Error error)throw error;
+            throw new IllegalStateException("GOING1080_ASSERTFAIL paired fixture dispatch",cause);
+        }
         catch(ReflectiveOperationException ex){throw new IllegalStateException("GOING1080_ASSERTFAIL paired fixture dispatch",ex);}
     }
     static String version(String mod) { return ModList.get().getModContainerById(mod).map(c->c.getModInfo().getVersion().toString()).orElse("absent"); }
     static void check(boolean yes,String message) { if(!yes) throw new IllegalStateException("GOING1080_ASSERTFAIL "+message); }
     static int ok(CommandSourceStack s,String message) { s.sendSuccess(()->Component.literal("GOING1080_PASS "+message+" passed=1"),false);return 1; }
+    /** Return a bounded, explicit RCON failure (never a PASS) rather than generic wrapped Brigadier error. */
+    private static int checked(CommandSourceStack s,String action,java.util.function.IntSupplier body){
+        try{return body.getAsInt();}
+        catch(RuntimeException|LinkageError|AssertionError ex){
+            Throwable root=ex;
+            for(int depth=0;depth<8&&root.getCause()!=null&&root.getCause()!=root;depth++)root=root.getCause();
+            String message=String.valueOf(root.getMessage()).replaceAll("[\\r\\n\\t]"," ");
+            if(message.length()>750)message=message.substring(0,750);
+            var stack=root.getStackTrace();String where=stack.length==0?"":(" at "+stack[0].getClassName()+"."+stack[0].getMethodName()+":"+stack[0].getLineNumber());
+            String marker="GOING1080_ASSERTFAIL "+action+" "+root.getClass().getName()+": "+message+where;
+            System.err.println(marker);
+            s.sendFailure(Component.literal(marker));return 0;
+        }
+    }
     private static void commands(RegisterCommandsEvent e) {
         var root=Commands.literal("goinglabelcheck").requires(s->s.hasPermission(2));
-        root.then(Commands.literal("paired").executes(c->profile(c.getSource(),"2.32.0-label-candidate")))
-            .then(Commands.literal("absent").executes(c->profile(c.getSource(),"absent")))
-            .then(Commands.literal("old").executes(c->profile(c.getSource(),"2.22.1")))
-            .then(Commands.literal("table").executes(c->table(c.getSource())))
-            .then(Commands.literal("desk").executes(c->desk(c.getSource())));
+        root.then(Commands.literal("paired").executes(c->checked(c.getSource(),"paired",()->profile(c.getSource(),"2.32.0-label-candidate"))))
+            .then(Commands.literal("absent").executes(c->checked(c.getSource(),"absent",()->profile(c.getSource(),"absent"))))
+            .then(Commands.literal("old").executes(c->checked(c.getSource(),"old",()->profile(c.getSource(),"2.22.1"))))
+            .then(Commands.literal("table").executes(c->checked(c.getSource(),"table",()->table(c.getSource()))))
+            .then(Commands.literal("desk").executes(c->checked(c.getSource(),"desk",()->desk(c.getSource()))));
         var l3=Commands.literal("l3");
         for (String action:List.of("build","a","b","duplicate","remove","restore","desk-ambiguous","desk-only","unloaded-guard","expect-a","expect-b","expect-unavailable"))
-            l3.then(Commands.literal(action).executes(c->{check(version("ee_extras").equals("2.32.0-label-candidate"),"L3 fixture requires exact EE candidate");return (Integer)pairedProbe("command",new Class<?>[]{CommandSourceStack.class,String.class},c.getSource(),action);}));
+            l3.then(Commands.literal(action).executes(c->checked(c.getSource(),"l3 "+action,()->{check(version("ee_extras").equals("2.32.0-label-candidate"),"L3 fixture requires exact EE candidate");return (Integer)pairedProbe("command",new Class<?>[]{CommandSourceStack.class,String.class},c.getSource(),action);})));
         root.then(l3);e.getDispatcher().register(root);
     }
     private static int profile(CommandSourceStack s,String expected) {

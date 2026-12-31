@@ -16,6 +16,7 @@ import ee.extras.pcb.PcbItems;
 import ee.extras.pcb.PcbTopology;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -34,7 +35,7 @@ import static tfcstudio.goingnuclearextras.devtest.GoingLabelDevtest.*;
  * No private Going access, no controller, no direct CPU tick or injected device state. Reflection only
  * reuses EE package-private topology/check facade as the existing production-repo devtest does. */
 public final class PcbWorldLabelProbe {
-    private static final BlockPos BOARD=new BlockPos(100,-60,100), SUPPLY=BOARD.east(4), FIRST=BOARD.north(), SECOND=BOARD.south();
+    private static final BlockPos BOARD=new BlockPos(100,-60,100), SUPPLY=BOARD.east(4), FIRST=BOARD.south(), SECOND=BOARD.west();
     private static final int CPU=34, LABEL=40, ROM=135, CLOCK=108;
     private static final int A=101,B=202;
     private static final String PROGRAM="iteration = 0\nwhile True:\n    observed = snapshot.token\n    iteration += 1\n    pin(\"P0\", observed + 1)\n    wait(2)\n";
@@ -95,11 +96,12 @@ public final class PcbWorldLabelProbe {
     private static void placeDesk(ServerLevel l,BlockPos p){var id=ResourceLocation.parse("goingnuclear:control_desk");check(BuiltInRegistries.BLOCK.containsKey(id),"actual desk block registered");l.setBlockAndUpdate(p,BuiltInRegistries.BLOCK.get(id).defaultBlockState());check(l.getBlockEntity(p) instanceof com.example.goingnuclear.desk.ControlDeskBlockEntity,"actual unlinked desk entity");}
     private static void wire(ServerLevel l,BlockPos a,int na,BlockPos b,int nb){for(var p:new BlockPos[]{a,b}){var st=l.getBlockState(p);if(st.getBlock() instanceof ElectricalDeviceBlock<?> eb)eb.ensureNodesExist(l,p,st);}InfrastructureSavedData.load(l).connect(new InWorldNode(na,a),new InWorldNode(nb,b),CEEWireTypes.COPPER.get());}
     private static int build(CommandSourceStack s){
-        var l=s.getLevel();for(var p:new BlockPos[]{BOARD,SUPPLY,FIRST,SECOND,BOARD.east(),BOARD.west()})check(l.isLoaded(p),"fixture positions already loaded");
+        var l=s.getLevel();for(var p:new BlockPos[]{BOARD,SUPPLY,FIRST,SECOND,BOARD.east(),BOARD.north()})check(l.isLoaded(p),"fixture positions already loaded");
         var tag=topology(); // fail before world placement if geometry is invalid
-        for(var p:new BlockPos[]{BOARD,SUPPLY,FIRST,SECOND,BOARD.east(),BOARD.west()})l.setBlockAndUpdate(p,Blocks.AIR.defaultBlockState());
+        for(var p:new BlockPos[]{BOARD,SUPPLY,FIRST,SECOND,BOARD.east(),BOARD.north()})l.setBlockAndUpdate(p,Blocks.AIR.defaultBlockState());
         l.setBlockAndUpdate(BOARD,PcbItems.CIRCUIT_BLOCK.get().defaultBlockState().setValue(PcbCircuitBlock.CUSTOM,true));
-        for(var p:new BlockPos[]{BOARD.east(),BOARD.west()})l.setBlockAndUpdate(p,Blocks.REDSTONE_BLOCK.defaultBlockState());
+        // Default UP-facing board activates its VM from mounted NORTH redstone, not from either label source.
+        l.setBlockAndUpdate(BOARD.north(),Blocks.REDSTONE_BLOCK.defaultBlockState());
         l.setBlockAndUpdate(SUPPLY,CEEBlocks.CREATIVE_BATTERY.getDefaultState());
         placeChest(l,FIRST,true);
         var stack=PcbItems.L3_BOARD.toStack();PcbTopology.attach(stack,tag);stack.set(PcbItems.EEPROM_SOURCE.get(),PROGRAM);
@@ -108,6 +110,9 @@ public final class PcbWorldLabelProbe {
         var parts=circuit.getList("Circuit",Tag.TAG_COMPOUND);check(parts.stream().anyMatch(t->((CompoundTag)t).getString("Kind").equals("L3_EXTERNAL_LABEL")&&((CompoundTag)t).getInt("ModuleType")==55),"actual placed slot55");
         check(parts.stream().anyMatch(t->((CompoundTag)t).getString("Kind").equals("L3_EEPROM")),"paid physical EEPROM");
         check(circuit.getInt("Terminals")==2,"actual two exposed board contacts");
+        var clock=parts.stream().map(t->(CompoundTag)t).filter(t->t.getString("Kind").equals("CLOCK")).findFirst().orElseThrow(()->new IllegalStateException("GOING1080_ASSERTFAIL physical clock absent"));
+        check(clock.getInt("A")==0&&clock.getInt("CoilA")==0&&clock.getInt("B")==1,"actual clock supply and enable share terminal 0, return terminal 1");
+        checkEnable(l);
         wire(l,SUPPLY,1,BOARD,0);wire(l,SUPPLY,0,BOARD,1);
         var battery=DevicesSavedData.load(l).getDevice(SUPPLY,CreativeBatteryDevice.class);check(battery!=null,"actual game test supply");
         battery.voltage=5;battery.acFrequency=0;
@@ -118,13 +123,26 @@ public final class PcbWorldLabelProbe {
         check(d.readBusRegByName("snapshot","token",-1)==-1,"legacy name path cannot read new token");
         previousIteration=0;return ok(s,"l3 placed slot55+EEPROM program natural ticks ready");
     }
+    private static int checkEnable(ServerLevel l){
+        Direction input=(Direction)invoke(PcbCircuitBlock.class,null,"mountedDirection",new Class[]{Direction.class,Direction.class},Direction.NORTH,l.getBlockState(BOARD).getValue(PcbCircuitBlock.FACING));
+        check(input==Direction.NORTH&&!BOARD.relative(input).equals(FIRST)&&!BOARD.relative(input).equals(SECOND),"board enable separate from label sources");
+        int signal=l.getSignal(BOARD.relative(input),input);
+        check(l.getBlockState(BOARD.relative(input)).is(Blocks.REDSTONE_BLOCK)&&signal>0,"actual board enable redstone signal="+signal);
+        return signal;
+    }
     private static int expect(CommandSourceStack s,int wanted){
         var l=s.getLevel();var d=device(l);var board=l.getBlockEntity(BOARD);check(board!=null,"actual board entity");
-        CompoundTag tag=board.getUpdateTag(l.registryAccess()).getCompound("Cpu"+CPU);var vars=tag.getCompound("variables");
-        int iteration=vars.getInt("iteration");check(tag.getBoolean("EepromLoaded")&&tag.getBoolean("Running")&&vars.contains("observed")&&iteration>previousIteration,"naturally advancing actual CPU iteration: "+iteration+" previous="+previousIteration);
-        int observed=vars.getInt("observed");int[] outputs=tag.getIntArray("Outputs");
-        check(observed==wanted&&outputs.length==4&&outputs[0]==wanted+1,"actual CPU observed="+observed+" wanted="+wanted+" output encoding");
-        var saved=new CompoundTag();d.write(saved);check(!saved.getBoolean("Burnt"),"board remains intact");previousIteration=iteration;
+        int signal=checkEnable(l);
+        var all=board.getUpdateTag(l.registryAccess());
+        var tag=all.getCompound("Cpu"+CPU);var vars=tag.getCompound("variables");
+        int iteration=vars.getInt("iteration"),observed=vars.getInt("observed");int[] outputs=tag.getIntArray("Outputs");
+        var saved=new CompoundTag();d.write(saved);
+        var cpu=(ee.extras.pcb.PcbProgramPackets.CpuStatus)invoke(PcbCircuitDevice.class,d,"cpuStatus",new Class[]{int.class},0);
+        // Diagnostic does not execute the VM, inject a token or substitute a direct provider read for its output.
+        String diagnostic="enable="+signal+" cpuTag="+all.contains("Cpu"+CPU)+" loaded="+tag.getBoolean("EepromLoaded")+" running="+tag.getBoolean("Running")+" halted="+cpu.halted()+" errored="+cpu.errored()+" budget="+cpu.budget()+" pc="+cpu.pc()+" iteration="+iteration+" previous="+previousIteration+" observed="+observed+" wanted="+wanted+" outputs="+Arrays.toString(outputs)+" burnt="+saved.getBoolean("Burnt")+" loadError="+cpu.loadError()+" error="+cpu.error();
+        check(all.contains("Cpu"+CPU)&&tag.getBoolean("EepromLoaded")&&tag.getBoolean("Running")&&!cpu.halted()&&!cpu.errored()&&vars.contains("observed")&&iteration>previousIteration,"naturally advancing actual CPU: "+diagnostic);
+        check(observed==wanted&&outputs.length==4&&outputs[0]==wanted+1,"actual CPU output encoding: "+diagnostic);
+        check(!saved.getBoolean("Burnt"),"board remains intact: "+diagnostic);previousIteration=iteration;
         return ok(s,"l3 cpu_token="+observed+" iteration="+iteration+" pin0="+outputs[0]);
     }
     public static int command(CommandSourceStack s,String action){
