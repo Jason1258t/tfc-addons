@@ -1,0 +1,1143 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "ivory": "destroy_extras:block/machines/refrigerator_ivory",
+    "body": "destroy_extras:block/machines/refrigerator_body",
+    "iron": "destroy_extras:block/machines/refrigerator_iron",
+    "black": "destroy_extras:block/machines/refrigerator_black",
+    "copper": "destroy_extras:block/machines/refrigerator_copper",
+    "snow": "destroy_extras:block/machines/refrigerator_snow",
+    "particle": "destroy_extras:block/machines/refrigerator_ivory",
+    "lamp": "destroy_extras:block/machines/refrigerator_off"
+  },
+  "elements": [
+    {
+      "name": "Base",
+      "to": [
+        15,
+        1,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        1,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "Compressor",
+      "to": [
+        15.5,
+        4,
+        14.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      },
+      "from": [
+        0.5,
+        1,
+        1.5
+      ]
+    },
+    {
+      "name": "Cabinet",
+      "to": [
+        15.5,
+        15,
+        14.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ivory"
+        },
+        "south": {
+          "texture": "#ivory"
+        },
+        "west": {
+          "texture": "#ivory"
+        },
+        "east": {
+          "texture": "#ivory"
+        },
+        "up": {
+          "texture": "#ivory"
+        },
+        "down": {
+          "texture": "#ivory"
+        }
+      },
+      "from": [
+        0.5,
+        4,
+        2
+      ]
+    },
+    {
+      "name": "Countertop",
+      "to": [
+        15.75,
+        16,
+        14.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      },
+      "from": [
+        0.25,
+        15,
+        1.25
+      ]
+    },
+    {
+      "name": "Door gasket",
+      "to": [
+        15.25,
+        14.9,
+        2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        0.75,
+        4.1,
+        1.5
+      ]
+    },
+    {
+      "name": "Door",
+      "to": [
+        15,
+        14.65,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ivory"
+        },
+        "south": {
+          "texture": "#ivory"
+        },
+        "west": {
+          "texture": "#ivory"
+        },
+        "east": {
+          "texture": "#ivory"
+        },
+        "up": {
+          "texture": "#ivory"
+        },
+        "down": {
+          "texture": "#ivory"
+        }
+      },
+      "from": [
+        1,
+        4.35,
+        1
+      ]
+    },
+    {
+      "name": "Badge",
+      "to": [
+        10,
+        13.5,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#snow",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#snow"
+        },
+        "west": {
+          "texture": "#snow"
+        },
+        "east": {
+          "texture": "#snow"
+        },
+        "up": {
+          "texture": "#snow"
+        },
+        "down": {
+          "texture": "#snow"
+        }
+      },
+      "from": [
+        6,
+        9.5,
+        0.85
+      ]
+    },
+    {
+      "name": "Hinge",
+      "to": [
+        15.5,
+        6.5,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      },
+      "from": [
+        14.5,
+        5,
+        0.75
+      ]
+    },
+    {
+      "name": "Hinge",
+      "to": [
+        15.5,
+        13.5,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      },
+      "from": [
+        14.5,
+        12,
+        0.75
+      ]
+    },
+    {
+      "name": "Handle post",
+      "to": [
+        3.5,
+        8,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        2,
+        7,
+        0.5
+      ]
+    },
+    {
+      "name": "Handle post",
+      "to": [
+        3.5,
+        12.25,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        2,
+        11.25,
+        0.5
+      ]
+    },
+    {
+      "name": "Handle",
+      "to": [
+        3.25,
+        12.5,
+        0.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      },
+      "from": [
+        2.25,
+        6.75,
+        0
+      ]
+    },
+    {
+      "name": "Grille",
+      "to": [
+        14.5,
+        3.75,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        5,
+        1.25,
+        1
+      ]
+    },
+    {
+      "name": "Louvre",
+      "to": [
+        14.25,
+        1.75,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      },
+      "from": [
+        5.25,
+        1.5,
+        0.75
+      ]
+    },
+    {
+      "name": "Louvre",
+      "to": [
+        14.25,
+        2.5,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      },
+      "from": [
+        5.25,
+        2.25,
+        0.75
+      ]
+    },
+    {
+      "name": "Louvre",
+      "to": [
+        14.25,
+        3.25,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron"
+        },
+        "south": {
+          "texture": "#iron"
+        },
+        "west": {
+          "texture": "#iron"
+        },
+        "east": {
+          "texture": "#iron"
+        },
+        "up": {
+          "texture": "#iron"
+        },
+        "down": {
+          "texture": "#iron"
+        }
+      },
+      "from": [
+        5.25,
+        3,
+        0.75
+      ]
+    },
+    {
+      "name": "Lamp case",
+      "to": [
+        3.75,
+        3.5,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        1.75,
+        1.5,
+        1
+      ]
+    },
+    {
+      "name": "Cooling",
+      "to": [
+        3.5,
+        3.25,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lamp"
+        },
+        "south": {
+          "texture": "#lamp"
+        },
+        "west": {
+          "texture": "#lamp"
+        },
+        "east": {
+          "texture": "#lamp"
+        },
+        "up": {
+          "texture": "#lamp"
+        },
+        "down": {
+          "texture": "#lamp"
+        }
+      },
+      "from": [
+        2,
+        1.75,
+        0.875
+      ]
+    },
+    {
+      "name": "Condenser",
+      "to": [
+        14.5,
+        14,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        1.5,
+        5,
+        14.5
+      ]
+    },
+    {
+      "name": "Coil",
+      "to": [
+        14,
+        6.0,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        2,
+        5.5,
+        15
+      ]
+    },
+    {
+      "name": "Return",
+      "to": [
+        14.0,
+        7.0,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        13.5,
+        6.0,
+        15
+      ]
+    },
+    {
+      "name": "Coil",
+      "to": [
+        14,
+        7.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        2,
+        7.0,
+        15
+      ]
+    },
+    {
+      "name": "Return",
+      "to": [
+        2.5,
+        8.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        2,
+        7.5,
+        15
+      ]
+    },
+    {
+      "name": "Coil",
+      "to": [
+        14,
+        9.0,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        2,
+        8.5,
+        15
+      ]
+    },
+    {
+      "name": "Return",
+      "to": [
+        14.0,
+        10.0,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        13.5,
+        9.0,
+        15
+      ]
+    },
+    {
+      "name": "Coil",
+      "to": [
+        14,
+        10.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        2,
+        10.0,
+        15
+      ]
+    },
+    {
+      "name": "Return",
+      "to": [
+        2.5,
+        11.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        2,
+        10.5,
+        15
+      ]
+    },
+    {
+      "name": "Coil",
+      "to": [
+        14,
+        12.0,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        2,
+        11.5,
+        15
+      ]
+    },
+    {
+      "name": "Return",
+      "to": [
+        14.0,
+        13.0,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        13.5,
+        12.0,
+        15
+      ]
+    },
+    {
+      "name": "Coil",
+      "to": [
+        14,
+        13.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        2,
+        13.0,
+        15
+      ]
+    },
+    {
+      "name": "Insulator",
+      "to": [
+        6.5,
+        4.5,
+        15.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        4.5,
+        2.5,
+        14.5
+      ]
+    },
+    {
+      "name": "Terminal",
+      "to": [
+        6.0,
+        4,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        5.0,
+        3,
+        15.25
+      ]
+    },
+    {
+      "name": "Insulator",
+      "to": [
+        11.5,
+        4.5,
+        15.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      },
+      "from": [
+        9.5,
+        2.5,
+        14.5
+      ]
+    },
+    {
+      "name": "Terminal",
+      "to": [
+        11.0,
+        4,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper"
+        },
+        "south": {
+          "texture": "#copper"
+        },
+        "west": {
+          "texture": "#copper"
+        },
+        "east": {
+          "texture": "#copper"
+        },
+        "up": {
+          "texture": "#copper"
+        },
+        "down": {
+          "texture": "#copper"
+        }
+      },
+      "from": [
+        10.0,
+        3,
+        15.25
+      ]
+    }
+  ]
+}

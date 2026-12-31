@@ -94,6 +94,7 @@ public final class DestroyExtrasTest {
         M4Test.register(modBus);
         modBus.addListener(DestroyExtrasTest::capabilities);
         NeoForge.EVENT_BUS.addListener(DestroyExtrasTest::commands);
+        NeoForge.EVENT_BUS.addListener(GlassDynamoTest::commands);
         NeoForge.EVENT_BUS.addListener(M4Test::commands);
         NeoForge.EVENT_BUS.addListener(EtchingBathTest::commands);
         // Во время миграции стенд также запускает Extras 0.11.1 без жидкостного интерфейса.

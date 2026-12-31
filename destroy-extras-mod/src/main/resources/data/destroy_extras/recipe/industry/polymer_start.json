@@ -1,0 +1,43 @@
+{
+  "type": "destroy_extras:metallurgy",
+  "ingredients": [
+    { "item": "destroy:calcium_carbide" },
+    { "item": "tfc:powder/saltpeter" },
+    {
+      "type": "destroy:mixture_with_molecule",
+      "molecule": "destroy:ethene",
+      "min_concentration": 0.18,
+      "max_concentration": 0.20,
+      "amount": 100
+    },
+    { "type": "neoforge:single", "fluid": "minecraft:water", "amount": 250 }
+  ],
+  "results": [
+    {
+      "id": "destroy:mixture",
+      "amount": 250,
+      "components": {
+        "destroy:mixture": {
+          "Contents": [
+            { "Molecule": "destroy:water", "Concentration": 55.5 },
+            { "Molecule": "destroy:aibn", "Concentration": 0.004 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "destroy:mixture",
+      "amount": 100,
+      "components": {
+        "destroy:mixture": {
+          "Contents": [
+            { "Molecule": "destroy:ethene", "Concentration": 0.10 }
+          ]
+        }
+      }
+    }
+  ],
+  "processing_time": 300,
+  "voltage": 600,
+  "current": 8
+}

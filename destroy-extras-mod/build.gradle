@@ -119,3 +119,59 @@ side = "BOTH"''')
     }
 }
 tasks.named('check') { dependsOn verifyPair }
+
+// Автономные проверки без запуска NeoForge и внешних зависимостей.
+def checkMetallurgy = tasks.register('checkMetallurgy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'tfc.destroy.extras.metallurgy.BatchRulesCheck'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    def recipes = file('src/main/resources/data/destroy_extras/recipe/metallurgy')
+    inputs.dir(recipes)
+    doFirst {
+        def priority = { id -> new groovy.json.JsonSlurper().parse(new File(recipes, id + '.json')).priority }
+        assert priority('cement_copper') > priority('electrowin_copper')
+        assert priority('precipitate_nickel') > priority('electrowin_nickel')
+        assert priority('bayer_precipitation_seeded') > priority('bayer_precipitation')
+        assert priority('red_mud_washing') == priority('stabilize_red_mud')
+    }
+}
+tasks.named('check') { dependsOn checkMetallurgy }
+
+def checkFractions = tasks.register('checkFractions', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'tfc.destroy.extras.separation.FractionMathCheck'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    def fixtures = file('src/devtest/fixtures/fractions')
+    inputs.dir(fixtures)
+    doFirst {
+        def rows = { name -> new groovy.json.JsonSlurper().parse(new File(fixtures, "1219-own-${name}.json")).cases }
+        args rows('density').collect { id, a, b -> id + '=' + (a || b ? a + '/' + b : '') }
+        args rows('boiling').collect { id, cuts -> id + '=' + cuts }
+        args rows('round').collect { id, ml -> id + '=' + ml.join(',') }
+    }
+}
+tasks.named('check') { dependsOn checkFractions }
+
+// Полный снимок сам поставляет рецепты. Не заслоняем их примерами минимального профиля.
+tasks.register('industryStandJar', Jar) {
+    archiveClassifier = 'industry-stand'
+    destinationDirectory = layout.buildDirectory.dir('industry')
+    from(sourceSets.devtest.output) { exclude 'data/**', 'assets/**' }
+    doLast {
+        def files = zipTree(archiveFile.get().asFile)
+        assert files.matching { include 'data/**', 'assets/**' }.isEmpty()
+        assert files.matching { include '**/ColumnLineTest.class' }.files.size() == 1
+    }
+}
+
+// Контракт входов чаши из devtest без запуска Minecraft.
+sourceSets.test.compileClasspath += sourceSets.devtest.output.classesDirs
+def checkBasinInputs = tasks.register('checkBasinInputs', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.output + sourceSets.devtest.output.classesDirs
+    mainClass = 'tfc.destroy.extras.devtest.BasinInputsCheck'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+tasks.named('check') { dependsOn checkBasinInputs }

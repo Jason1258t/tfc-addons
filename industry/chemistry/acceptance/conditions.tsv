@@ -1,0 +1,46 @@
+№	quest	Задание	Предшественники	Опционально	task	Условие
+1	192A6070F2E7B0AA	Химия: смеси, а не рецепты	3216401F1B6C669A	нет	1CE74C2EAC16777E	☐ Прочтите и нажмите «Подтвердить»
+2	1A78AA6B20803882	Лабораторные очки	1	да	0A08D6CFEDA00C9F	destroy:laboratory_goggles
+3	05AC4D5D1D9A8A61	Средства защиты	1	да	46EE1F30EE2FE4A4	destroy:gas_mask
+4	7ED01637134E07A3	Нержавеющая сталь	1	нет	5F177B1346305C28	firmalife:metal/ingot/stainless_steel или destroy:stainless_steel_ingot
+5	7BCC2E04448D62D5	Листы нержавейки	4	нет	3F2F32A6DA0E2AB9	firmalife:metal/sheet/stainless_steel или destroy:stainless_steel_sheet ×6
+6	15F8855974B9F275	Сетка	1	нет	280900D4A512D8FE	destroy:mesh
+7	60690E6DA85809DA	Кремнезём	1	нет	27BEA60839134B29	destroy:silica
+8	2BC62D7090E6E1BA	Цеолит	7	нет	2240CE50BB85F1F7	destroy:zeolite
+9	0026E39819305828	Газовый фильтр	5, 6, 8	нет	657D2219E5527314	destroy:gas_filter
+10	22FDCBC4C348E286	Контроллер чана	9	нет	049356D43B926FF0	destroy:vat_controller
+11	5C6553F4E8AB5661	Первый чан	10	нет	55BAC9795D100EC5	☐ Чан собран
+12	4C75794921A96F6E	Центрифуга	1	нет	5AC092705B81960C	destroy:centrifuge
+13	1280C6122F0F0133	Масла и сливки	12	нет	0F7A87C19B1CFCE4	☐ Получено масло или сливки
+14	702737A8CA8937AE	Мембранный электролизёр	11	нет	705C35631616F770	destroy_extras:membrane_electrolyzer
+15	149676887874B2C5	Ионообменная мембрана	14	нет	6C3AFF16A010A367	destroy_extras:membrane
+16	1B765AD113643299	Водород, хлор и щёлочь	15	нет	5643A8BEDB007392	☐ Получены H₂, Cl₂ и NaOH
+17	3F2B5EDE36EC1393	Хлороводород для травления	16	нет	00AB2888DB83E5DF	☐ Хлороводород подан в реактор или получена соляная кислота в чане
+18	7FDD89B50EF38001	Раствор для травления	17	нет	29FB8B54B44B0D94	☐ Раствор для травления готов
+19	5C386F70C0C66B4D	Травильная ванна	11	нет	0570B24A7F92F0B0	destroy_extras:etching_bath
+20	2B1A29F49B2EB7A3	Заготовка и трафарет L1	19	нет	0BF2A3C5343A183A	ee_extras:l1_board_blank
+20	2B1A29F49B2EB7A3	Заготовка и трафарет L1	19	нет	107D98C4FA30912C	ee_extras:l1_mask
+21	4495B1AC212FA7B6	Плата L1	18, 20	нет	5C3B67003142A8D3	ee_extras:l1_board
+22	6C2291771CC477D7	Воздух из отдушины	11	нет	3493ABFDDCF4F95F	☐ Сделана отдушина
+23	124512594525976C	Серная кислота	22	нет	3143ECFF488ADB50	destroy_extras:platinum_dust
+23	124512594525976C	Серная кислота	22	нет	35655ADD074EAC2B	☐ В чане получена серная кислота
+24	17289E2786B330E8	Аммиак и азотная кислота	22, 16	нет	2D57DC755490EF60	#c:dusts/nickel
+24	17289E2786B330E8	Аммиак и азотная кислота	22, 16	нет	39C34396E382C3C8	☐ В чане получена азотная кислота
+25	57922E2D6D0ABA4C	Перегонная колонна	11	нет	18336D90F53281CA	destroy:bubble_cap ×6
+26	3BD92DA937B3ACE0	Пластик	25	нет	0DE96485B9073E81	destroy:polyethene или destroy:polypropene или destroy:polyvinyl_chloride
+27	20B2459194946549	Синтетическая резина	26	нет	2B8983E2EDF3327E	destroy:polystyrene_butadiene
+28	6DFACD314074C676	Газовые трубки и вентиль	14	нет	6E400F8B0BDEE41F	destroy_extras:gas_pipe ×3
+28	6DFACD314074C676	Газовые трубки и вентиль	14	нет	432DD053292397FD	destroy_extras:gas_valve
+29	7630511D45BAA441	Два газовых бака	28	нет	790A5B8AC15BEE2B	destroy_extras:gas_tank_controller_compact ×2
+30	7F2AF7CE42320A3E	Развести и проверить газовые линии	29, 16	нет	6BB8156AF7697AC8	☐ Водород и хлор идут в разные баки
+30	7F2AF7CE42320A3E	Развести и проверить газовые линии	29, 16	нет	29353DA37F9713FB	☐ Проверено перекрытие потока
+31	1E53419647A94C6B	Узел заправки и баллон	30	нет	7975DA437080DFDF	destroy_extras:gas_filling_station
+31	1E53419647A94C6B	Узел заправки и баллон	30	нет	2CA90266BACDA20C	destroy_extras:gas_cylinder_steel
+32	66E6F7E0097B4E61	Доставить газ	31	нет	4867EB30A376DFEA	☐ Приёмник получил газ из баллона
+33	0B6CC1AA118E2838	Боксит в работу	16	да	202A086B71B1CCAC	destroy_extras:metallurgical_processor
+33	0B6CC1AA118E2838	Боксит в работу	16	да	77FDD42DE472221C	tfc_ie_addon:powder/bauxite
+34	194D96F3461B72AE	Оставьте затравку	33	да	7D09E452BCBE5E9A	destroy_extras:aluminum_hydroxide
+35	23589F622D085354	Куда девать шлам	34	да	28659B8BF01ADC3E	destroy_extras:iron_residue
+35	23589F622D085354	Куда девать шлам	34	да	671AE6325E1A58C1	destroy_extras:stabilized_tailings
+36	0F0335BD958D1F51	Алюминий для цеха	34	да	233FB2A37F331E8A	destroy_extras:alumina
+36	0F0335BD958D1F51	Алюминий для цеха	34	да	05D85F9E4A302969	immersiveengineering:ingot_aluminum

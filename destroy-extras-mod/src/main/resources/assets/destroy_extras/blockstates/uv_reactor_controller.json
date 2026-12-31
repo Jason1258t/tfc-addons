@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "destroy_extras:block/uv_reactor_controller"
+    }
+  }
+}

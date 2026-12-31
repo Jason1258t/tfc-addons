@@ -1,0 +1,1 @@
+{"columns":["left","right","kelvin","volumePct","visible"],"cases":[["none","none",298,100,0],["none","vacuum",298,200,1],["none","compressor",298,50,1],["heater","none",650,100,1],["heater","vacuum",650,200,2],["heater","compressor",650,50,2],["cooler","none",293,100,1],["cooler","vacuum",293,200,2],["cooler","compressor",293,50,2]]}

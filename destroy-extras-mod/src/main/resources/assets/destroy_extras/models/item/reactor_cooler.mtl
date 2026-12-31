@@ -1,0 +1,3 @@
+newmtl reactor_cooler
+Kd 1.0 1.0 1.0
+map_Kd destroy_extras:item/reactor_cooler

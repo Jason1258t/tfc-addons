@@ -5,6 +5,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import petrolpark.mc.destroy.DestroyDataComponents;
 import petrolpark.mc.destroy.DestroyFluids;
 import tfc.destroy.extras.fluids.IdentifiedFluids;
+import tfc.destroy.extras.fluids.ProcessFraction;
 import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
 import petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules;
 import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
@@ -15,18 +16,27 @@ public final class EtchingChemistry {
 
     private EtchingChemistry() {}
 
+    /** Не передавать на пересборку в Destroy составы, которые он прочитает лишь частично. */
+    public static boolean intact(FluidStack stack) {
+        if (stack.isEmpty()) return true;
+        if (DestroyFluids.isMixture(stack) || stack.is(IdentifiedFluids.ETCHANT.get())
+            || stack.is(IdentifiedFluids.FLOWING_ETCHANT.get()) || stack.has(DestroyDataComponents.MIXTURE))
+            return ProcessFraction.read(stack) != null;
+        return true;
+    }
+
     static boolean isPureAcidGas(FluidStack stack) {
-        if (stack.isEmpty()) return false;
+        if (stack.isEmpty() || !intact(stack)) return false;
         LegacyMixture acid = mixture(stack);
         return acid.getContents(false).size() == 1 && acid.getConcentrationOf(DestroyMolecules.HYDROCHLORIC_ACID) > 0;
     }
 
     public static boolean canEtch(FluidStack input, int amount, float copperMoles) {
-        return !input.isEmpty() && input.has(DestroyDataComponents.MIXTURE)
-            && (DestroyFluids.isMixture(input) || input.is(IdentifiedFluids.ETCHANT.get()) || input.is(IdentifiedFluids.FLOWING_ETCHANT.get()))
-            && Double.isFinite(moles(input, DestroyMolecules.IRON_III))
-            && input.getAmount() >= amount && amount > 0 && copperMoles > 0
-            && moles(input, DestroyMolecules.IRON_III) + 0.0001 >= 2.0 * copperMoles;
+        if (input.isEmpty() || input.getAmount() < amount || amount <= 0 || !Float.isFinite(copperMoles)
+            || copperMoles <= 0 || !input.has(DestroyDataComponents.MIXTURE) || !intact(input)) return false;
+        double ferric = mixture(input).getConcentrationOf(DestroyMolecules.IRON_III) * (double) amount;
+        return Double.isFinite(ferric) && ferric + 0.0001 >= 2.0 * copperMoles
+            && (DestroyFluids.isMixture(input) || input.is(IdentifiedFluids.ETCHANT.get()) || input.is(IdentifiedFluids.FLOWING_ETCHANT.get()));
     }
 
     /** Сохраняет объём, температуру и все не участвующие в реакции компоненты входной смеси. */
@@ -41,7 +51,7 @@ public final class EtchingChemistry {
     }
 
     public static double moles(FluidStack stack, petrolpark.mc.destroy.chemistry.legacy.LegacySpecies molecule) {
-        return stack.isEmpty() ? 0 : mixture(stack).getConcentrationOf(molecule) * stack.getAmount();
+        return stack.isEmpty() || !intact(stack) ? 0 : mixture(stack).getConcentrationOf(molecule) * stack.getAmount();
     }
 
     private static LegacyMixture mixture(FluidStack stack) {

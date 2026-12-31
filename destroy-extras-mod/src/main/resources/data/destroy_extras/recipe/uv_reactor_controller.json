@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "destroy_extras:reactor_controller"
+    },
+    {
+      "item": "destroy_extras:vat_uv_lamp"
+    }
+  ],
+  "result": {
+    "id": "destroy_extras:uv_reactor_controller",
+    "count": 1
+  }
+}

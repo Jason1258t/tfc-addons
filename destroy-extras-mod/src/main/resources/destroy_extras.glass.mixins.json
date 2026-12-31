@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "tfc.destroy.extras.compat.glass.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["BlowpipeAirCurrentMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

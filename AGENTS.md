@@ -9,8 +9,22 @@ the **catalog release** (`catalog-YYYY.MM.DD`: `addons-catalog.tar.gz` with `add
 with verified jar links/sha256, `SHA256SUMS`), not mod sources. Agent rules, workflow and skills (`addon-dev`,
 `addon-release`) live in tfc-plans: `AGENTS.md`, `docs/addons.md`, `docs/state/addons.md`, `.claude/skills/`.
 
-- **Workflow:** branch from `origin/main` in this repo (`feat/<short>`), commit (message `Аддон <mod>: что сделано`,
-  or `Каталог: …` for catalog/repo changes) and merge into `main` here. A standalone clone anywhere is enough.
+- **One isolated Git worktree per repo per session**; the canonical checkout stays in place. Without a worktree,
+  read and answer only. Reuse an existing handoff worktree when continuing that task. For new work on Mac create a
+  named worktree under `~/vscodeProjects/.worktrees/tfc-addons/` from this canonical repo using `git worktree add`;
+  branch from `origin/main` (`feat/<short>`) or the explicitly agreed integration/release base. Check `git worktree list`
+  and overlapping paths first. Never edit or switch the shared checkout, create a per-task clone or a new organizational
+  project. An initial canonical clone on a machine without one (or an isolated CI/remote environment) is fine.
+- **Workflow:** commit in your worktree (message `Аддон <mod>: что сделано`, or `Каталог: …` for catalog/repo changes)
+  and merge into `main` here via the agreed ship procedure. One task may span explicitly named canonical repositories,
+  with separate worktrees/PRs and joint acceptance. Reuse the existing Frontier/Industry organizational project views
+  of this monorepo; they are not new clones. Start with `dev-session` / `addon-dev` in tfc-plans.
+- **Cleanup after every task:** remove your obsolete reproducible builds, caches and temporary copies after checking
+  they are unused and recoverable. Preserve source, dirty changes and unique acceptance evidence; check live processes
+  and handoff references, then `git worktree remove` the finished clean tree only after verifying its retained Git refs
+  and artifacts. No force or bulk deletion; check free space. Keep existing active handoff paths and communicate this rule
+  to workers and subagents. For stand results, prefer remote metadata and bounded logs/screenshots; use compact/no local
+  bulk hydration by default. Download a full archive/world only for an explicit acceptance or recovery need.
 - Versions come from the pack (jars in the snapshot cache, `npm run pack:fetch` in tfc-plans or any copy of the
   pack cache), not "latest". Game facts about target mods — from their jars via MCP (`class_info`, `decompile`,
   `code_refs`, `mixins`), not from memory.

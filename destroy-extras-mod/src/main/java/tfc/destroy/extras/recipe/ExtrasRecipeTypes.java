@@ -11,6 +11,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.Registries;
 import tfc.destroy.extras.DestroyExtras;
+import tfc.destroy.extras.separation.SeparationRecipe;
 
 /** Типы машин Extras не подменяют штатные рецепты Destroy. */
 public final class ExtrasRecipeTypes {
@@ -18,6 +19,11 @@ public final class ExtrasRecipeTypes {
         DeferredRegister.create(Registries.RECIPE_SERIALIZER, DestroyExtras.MOD_ID);
     private static final DeferredRegister<RecipeType<?>> TYPES =
         DeferredRegister.create(Registries.RECIPE_TYPE, DestroyExtras.MOD_ID);
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<SeparationRecipe>> SEPARATION_SERIALIZER =
+        SERIALIZERS.register("separation", SeparationRecipe.Serializer::new);
+    public static final DeferredHolder<RecipeType<?>, RecipeType<SeparationRecipe>> SEPARATION_TYPE =
+        TYPES.register("separation", () -> RecipeType.simple(DestroyExtras.rl("separation")));
 
     public static final ResourceLocation ELECTROLYSIS_ID = DestroyExtras.rl("electrolysis");
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<MembraneElectrolysisRecipe>> ELECTROLYSIS_SERIALIZER =

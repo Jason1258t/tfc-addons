@@ -4,7 +4,9 @@ import com.george_vi.electroenergetics.devices.device.DevicesSavedData;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.content.processing.recipe.ProcessingOutput;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -24,6 +26,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 import tfc.destroy.bridge.electric.ProcessPowerDevice;
 import tfc.destroy.extras.DestroyExtras;
 import tfc.destroy.extras.recipe.ExtrasRecipeTypes;
@@ -38,14 +41,19 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
     public final ItemStackHandler items = new ItemStackHandler(5) {
         @Override public boolean isItemValid(int slot, ItemStack stack) { return slot < 3; }
         @Override protected void onContentsChanged(int slot) {
-            if (slot < 3) { progress = 0; recipe = null; recipeId = null; nextRecipeScan = 0; }
+            if (slot < 3) inputsChanged();
+            if (slot >= 2 && level instanceof ServerLevel) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
             setChanged();
         }
     };
+    private final IItemHandler automation = new ProcessorItemPort(this, false);
+    private final IItemHandler northPort = new ProcessorItemPort(this, true);
+    private boolean automationEnabled;
     private ProcessPowerDevice device;
     private RecipeManager recipeManager;
     private RecipeHolder<MetallurgyRecipe> recipe;
     private ResourceLocation recipeId;
+    private ResourceLocation syncedRecipeId;
     private long nextRecipeScan;
     private MetallurgyStatus status = MetallurgyStatus.IDLE;
     public int progress;
@@ -57,8 +65,56 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
 
     private FluidTank tank() {
         return new FluidTank(8000) {
-            @Override protected void onContentsChanged() { setChanged(); }
+            @Override public void setFluid(FluidStack fluid) {
+                super.setFluid(fluid);
+                onContentsChanged();
+            }
+            @Override protected void onContentsChanged() {
+                if (this == input || this == reagent) inputsChanged();
+                setChanged();
+            }
         };
+    }
+
+    private void inputsChanged() {
+        // При загрузке NBT выбор ещё не восстановлен. Сверяем его с менеджером на первом тике.
+        if (recipe != null && (progress == 0 || !hasItems(recipe.value()) || !hasFluids(recipe.value())))
+            clearSelection();
+        nextRecipeScan = 0;
+    }
+
+    public boolean automationEnabled() { return automationEnabled; }
+
+    public void setAutomationEnabled(boolean enabled) {
+        if (automationEnabled == enabled) return;
+        automationEnabled = enabled;
+        setChanged();
+        if (level != null) {
+            level.invalidateCapabilities(worldPosition);
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    public IItemHandler itemPort(Direction side) {
+        if (!automationEnabled) return items;
+        return side == Direction.NORTH ? northPort : automation;
+    }
+
+    boolean isCatalyst(ItemStack stack) {
+        if (level == null) return false;
+        for (var holder : level.getRecipeManager().getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get())) {
+            Item catalyst = holder.value().catalystItem();
+            if (catalyst != null && stack.is(catalyst)) return true;
+        }
+        return false;
+    }
+
+    boolean isRawMaterial(ItemStack stack) {
+        if (level == null) return false;
+        for (var holder : level.getRecipeManager().getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get()))
+            for (var ingredient : holder.value().getIngredients()) if (ingredient.test(stack)) return true;
+        return false;
     }
 
     public void tick() {
@@ -88,29 +144,58 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
         if (!outputs || !device.hasWorkingPower()) { sync(previous); return; }
         progress++;
         if (progress < value.getProcessingDuration()) { setChanged(); sync(previous); return; }
-        if (!canComplete(value) || !completeFluids(value)) {
+        int slots = inputSlots(value);
+        if (slots < 0 || !canComplete(value)) {
             status = MetallurgyStatus.BLOCKED_OUTPUT;
             sync(previous);
             return;
         }
-        consumeItems(value);
+        completeFluids(value);
+        consumeItems(slots);
         outputItems(value);
         damageCatalyst(value);
-        progress = 0;
+        clearSelection();
         batches++;
         status = MetallurgyStatus.IDLE;
         setChanged();
         sync(previous);
     }
 
+    private int inputSlots(MetallurgyRecipe value) {
+        return BatchRules.slots(value.getIngredients(), items.getStackInSlot(0), items.getStackInSlot(1), Ingredient::test);
+    }
+
     private boolean hasItems(MetallurgyRecipe value) {
-        List<Ingredient> ingredients = value.getIngredients();
-        for (int i = 0; i < ingredients.size(); i++) if (!ingredients.get(i).test(items.getStackInSlot(i))) return false;
+        if (inputSlots(value) < 0) return false;
         Item catalyst = value.catalystItem();
         return catalyst == null || items.getStackInSlot(2).is(catalyst);
     }
 
+    private MetallurgyRecipe plannedRecipe;
+    private FluidStack plannedFeed = FluidStack.EMPTY, plannedGas = FluidStack.EMPTY;
+    private List<FluidStack> products = List.of();
+
+    private List<FluidStack> fluidProducts(MetallurgyRecipe value) {
+        if (!value.regeneration()) return value.getFluidResults();
+        if (plannedRecipe != value || !FluidStack.matches(plannedFeed, input.getFluid())
+            || !FluidStack.matches(plannedGas, reagent.getFluid())) {
+            plannedRecipe = value;
+            plannedFeed = input.getFluid().copy();
+            plannedGas = reagent.getFluid().copy();
+            products = EtchantRegeneration.plan(value, plannedFeed, plannedGas);
+        }
+        return products;
+    }
+
+    private boolean hasFluids(RecipeHolder<MetallurgyRecipe> holder) {
+        // Старая копия datapack с фиксированными выходами на этих ID небезопасна.
+        if (!holder.value().regeneration() && (holder.id().equals(DestroyExtras.rl("metallurgy/regenerate_etchant"))
+            || holder.id().equals(DestroyExtras.rl("metallurgy/regenerate_etchant_l1")))) return false;
+        return hasFluids(holder.value());
+    }
+
     private boolean hasFluids(MetallurgyRecipe value) {
+        if (value.regeneration()) return fluidProducts(value).size() == 2;
         List<SizedFluidIngredient> ingredients = value.getFluidIngredients();
         FluidTank[] tanks = {input, reagent};
         for (int i = 0; i < ingredients.size(); i++) {
@@ -128,7 +213,7 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
             if (inputs[i].drain(ingredients.get(i).amount(), FluidTank.FluidAction.SIMULATE).getAmount() != ingredients.get(i).amount()) return false;
         }
         FluidTank[] outputs = {output, secondaryOutput};
-        List<FluidStack> results = value.getFluidResults();
+        List<FluidStack> results = fluidProducts(value);
         for (int i = 0; i < results.size(); i++) if (outputs[i].fill(results.get(i).copy(), FluidTank.FluidAction.SIMULATE) != results.get(i).getAmount()) return false;
         List<ProcessingOutput> itemResults = value.getRollableResults();
         for (int i = 0; i < itemResults.size(); i++) if (!canInsert(3 + i, itemResults.get(i).getStack())) return false;
@@ -141,18 +226,17 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
             && existing.getCount() + stack.getCount() <= stack.getMaxStackSize();
     }
 
-    private boolean completeFluids(MetallurgyRecipe value) {
+    private void completeFluids(MetallurgyRecipe value) {
+        List<FluidStack> results = fluidProducts(value);
         FluidTank[] inputs = {input, reagent};
         List<SizedFluidIngredient> ingredients = value.getFluidIngredients();
         for (int i = 0; i < ingredients.size(); i++) inputs[i].drain(ingredients.get(i).amount(), FluidTank.FluidAction.EXECUTE);
         FluidTank[] outputs = {output, secondaryOutput};
-        List<FluidStack> results = value.getFluidResults();
         for (int i = 0; i < results.size(); i++) outputs[i].fill(results.get(i).copy(), FluidTank.FluidAction.EXECUTE);
-        return true;
     }
 
-    private void consumeItems(MetallurgyRecipe value) {
-        for (int i = 0; i < value.getIngredients().size(); i++) items.extractItem(i, 1, false);
+    private void consumeItems(int slots) {
+        for (int i = 0; i < 2; i++) if ((slots & (1 << i)) != 0) items.extractItem(i, 1, false);
     }
 
     private void outputItems(MetallurgyRecipe value) {
@@ -180,15 +264,11 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
         if (recipe != null) clearSelection();
         if (level == null || level.getGameTime() < nextRecipeScan) return;
         nextRecipeScan = level.getGameTime() + 20;
-        RecipeHolder<MetallurgyRecipe> best = null;
-        for (RecipeHolder<MetallurgyRecipe> candidate : manager.getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get())) {
-            if (!hasItems(candidate.value()) || !hasFluids(candidate.value())) continue;
-            // Продолжаем уже начатую допустимую партию при перезапуске.
-            if (candidate.id().equals(recipeId) && progress > 0) { best = candidate; break; }
-            if (best == null || candidate.value().priority() > best.value().priority()) best = candidate;
-        }
+        var best = BatchRules.select(manager.getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get()),
+            recipeId, progress, candidate -> hasItems(candidate.value()) && hasFluids(candidate),
+            RecipeHolder::id, candidate -> candidate.value().priority());
         if (best != null) setRecipe(best);
-        else if (recipeId != null) clearSelection();
+        else if (recipeId != null || progress != 0) clearSelection();
     }
 
     private void clearSelection() {
@@ -200,13 +280,16 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
     }
 
     private void setRecipe(RecipeHolder<MetallurgyRecipe> value) {
-        if (recipeId != null && !recipeId.equals(value.id())) progress = 0;
+        if (!value.id().equals(recipeId)) progress = 0;
         recipe = value;
         recipeId = value.id();
     }
 
     private void sync(MetallurgyStatus previous) {
-        if (status != previous && level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        if (level != null && (status != previous || !Objects.equals(syncedRecipeId, recipeId))) {
+            syncedRecipeId = recipeId;
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
     }
 
     public MetallurgyStatus status() { return status; }
@@ -215,9 +298,23 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
 
     @Override public boolean addToGoggleTooltip(List<Component> tooltip, boolean sneaking) {
         tooltip.add(Component.translatable("goggles.destroy_extras.metallurgy.status", status.text()));
-        if (recipe != null) tooltip.add(Component.translatable("goggles.destroy_extras.metallurgy.power", recipe.value().voltage(), recipe.value().current()));
+        tooltip.add(automationEnabled ? Component.translatable("goggles.destroy_extras.metallurgy.protected")
+            : Component.translatable("goggles.destroy_extras.metallurgy.shared"));
+        tooltip.add(Component.translatable("goggles.destroy_extras.metallurgy.slots",
+            describeSlot(2), describeSlot(3), describeSlot(4)));
+        if (level != null && recipeId != null) {
+            var selected = level.getRecipeManager().byKey(recipeId).orElse(null);
+            if (selected != null && selected.value() instanceof MetallurgyRecipe value)
+                tooltip.add(Component.translatable("goggles.destroy_extras.metallurgy.power", value.voltage(), value.current()));
+            if (sneaking) tooltip.add(Component.literal(recipeId.toString()));
+        }
         return true;
     }
+    private Component describeSlot(int slot) {
+        ItemStack stack = items.getStackInSlot(slot);
+        return stack.isEmpty() ? Component.literal("—") : stack.getHoverName().copy().append(" ×" + stack.getCount());
+    }
+
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveCustomOnly(registries); }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
     @Override protected void collectImplicitComponents(DataComponentMap.Builder builder) {
@@ -235,6 +332,7 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
         tag.put("Items", items.serializeNBT(registries));
         tag.putInt("Progress", progress);
         tag.putInt("Batches", batches);
+        tag.putBoolean("ProtectedAutomation", automationEnabled);
         tag.putString("Status", status.id());
         if (recipeId != null) tag.putString("Recipe", recipeId.toString());
     }
@@ -247,10 +345,13 @@ public final class MetallurgicalProcessorBlockEntity extends BlockEntity impleme
         items.deserializeNBT(registries, tag.getCompound("Items"));
         progress = tag.getInt("Progress");
         batches = tag.getInt("Batches");
+        automationEnabled = tag.getBoolean("ProtectedAutomation");
         recipeId = tag.contains("Recipe") ? ResourceLocation.tryParse(tag.getString("Recipe")) : null;
         recipe = null;
         recipeManager = null;
         device = null;
         status = MetallurgyStatus.IDLE;
+        for (MetallurgyStatus saved : MetallurgyStatus.values())
+            if (saved.id().equals(tag.getString("Status"))) status = saved;
     }
 }

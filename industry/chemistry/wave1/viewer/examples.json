@@ -1,0 +1,14 @@
+[
+  {"name": "vessel", "columns": "volume concentration", "rows": [[100, 1], [820, 1], [821, 1], [410, 2], [411, 2], [3283, 1], [3284, 1], [1642, 2], [9851, 1], [9852, 1], [4926, 2], [2462, 4]], "file": "1241-gas-vessel.json", "expected": "SSNSNNBBBXXB"},
+  {"name": "charge", "columns": "offered free concentration", "rows": [[25, 30, 1], [25, 24, 1], [15, 11, 2], [7, 14, 2], [7, 15, 2], [25, 0, 1], [25, 1, 2], [60, 80, 2], [5, 30, 4], [12, 39, 4]], "file": "1241-gas-charge.json", "expected": [25, 24, 5, 7, 7, 0, 0, 25, 5, 9]},
+  {"name": "gate", "columns": "supported warm clear phase", "rows": [[1, 1, 1, 1], [1, 1, 1, 2], [1, 1, 0, 1], [0, 1, 1, 1], [1, 0, 1, 1], [1, 1, 1, 0], [1, 0, 1, 0], [0, 1, 1, 0], [1, 1, 0, 0], [1, 1, 0, 2], [1, 0, 0, 1], [0, 0, 0, 2]], "file": "1241-gas-gate.json", "expected": "GXXXXLXXXXXX"},
+  {"name": "outlets", "columns": "hydrogen chlorine catholyte", "rows": [[0, 0, 0], [250, 250, 500], [3750, 0, 0], [3751, 0, 0], [0, 3751, 0], [0, 0, 3501], [3750, 3750, 3500], [3751, 3751, 3501], [4000, 0, 3500], [0, 4000, 3501], [3500, 3500, 4000], [3749, 3749, 3499]], "file": "1241-gas-outlets.json", "expected": "YYYNNNYNNNNY"},
+  {"name": "supply", "columns": "spent chlorine", "rows": [[0, 6], [249, 3], [250, 2], [250, 3], [500, 5], [500, 6], [8000, 95], [8000, 96]], "file": "1222-l1-supply.json", "expected": [0, 0, 0, 1, 1, 2, 31, 32]},
+  {"name": "space", "columns": "eastFree southFree", "rows": [[0, 0], [199, 50], [200, 49], [200, 50], [399, 100], [400, 100], [8000, 1599], [6400, 8000]], "file": "1222-l1-space.json", "expected": [0, 0, 0, 1, 1, 2, 31, 32]},
+  {"name": "reuse", "columns": "return water", "rows": [[0, 50], [199, 50], [200, 49], [200, 50], [201, 50], [400, 99], [400, 100], [6400, 1600]], "file": "1222-l1-reuse.json", "expected": [0, 0, 0, 1, 1, 1, 2, 32]},
+  {"name": "ticks", "columns": "boards mixer", "rows": [[1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1], [10, 1], [32, 0]], "file": "1222-l1-ticks.json", "expected": [700, 500, 1400, 1000, 2100, 1500, 5000, 22400]},
+  {"name": "casting", "columns": "stored", "rows": [[0], [1], [5], [25], [90], [95], [99], [100]], "file": "1224-al-casting.json", "expected": [20, 20, 19, 15, 2, 1, 1, 0]},
+  {"name": "recovery", "columns": "a b c", "rows": [[1, 0, 0], [1, 0, 1], [1, 1, 1], [2, 1, 2], [4, 3, 4], [20, 0, 20], [20, 19, 20], [20, 20, 20]], "file": "1224-al-recovery.json", "expected": [200, 225, 250, 475, 975, 4500, 4975, 5000]},
+  {"name": "precipitation", "columns": "n k", "rows": [[1, 0], [1, 1], [2, 1], [4, 3], [10, 0], [20, 0], [20, 19], [20, 20]], "file": "1224-al-precipitation.json", "expected": [400, 200, 600, 1000, 4000, 8000, 4200, 4000]},
+  {"name": "capacity", "columns": "metalFree gasFree", "rows": [[0, 0], [5, 49], [4, 50], [5, 50], [100, 999], [99, 1000], [100, 1000], [8000, 8000]], "file": "1224-al-capacity.json", "expected": [0, 0, 0, 1, 19, 19, 20, 160]}
+]

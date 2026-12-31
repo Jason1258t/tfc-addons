@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Химическое оборудование · TFC Industry</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;color:#193e3c;background:#edece6;font:16px system-ui}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 3vw;background:#f8f7f2}
+header{border-bottom:1px solid #d6dad1}strong{font-size:14px;letter-spacing:2px}
+footer{border-top:1px solid #d6dad1;font-size:13px}
+article{display:grid;grid-template-columns: minmax(240px,22vw) 1fr}
+aside{padding:24px 12px 24px 2vw;overflow:auto;background:#f8f7f2}
+small,label{display:block;color:#56726e;font-size:12px;letter-spacing:1px;font-weight:600}
+aside small{padding:10px 12px}
+section{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:radial-gradient(ellipse at 50% 45%,#fffdf8,#e0dfd6);min-width:0}
+main{position:relative;min-height:0}canvas,img{position:absolute;inset:0;cursor:grab}canvas:active{cursor:grabbing}img{width:100%;height:100%;object-fit:contain}
+button,select{color:inherit;border:1px solid #153f382a;border-radius:6px;padding:.65em .84em;font:600 14px system-ui;background:#ffffffaf;cursor:pointer}
+aside button{display:block;text-align:left;width:100%;margin-bottom:1px;background:none;border-color:transparent;font-weight:500}
+button[aria-pressed=true]{color:white;background:#235753}button:hover,select:hover{border-color:#235753}
+h1{font-size:clamp(22px,2.4vw,36px);margin:0 0 6px;letter-spacing:-.7px;line-height:1.12}
+#caption{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 3vw 0}
+#caption p{max-width:680px;margin:6px 0;font-size:15px;line-height:1.4;color:#415857}
+#kit{gap:16px;justify-content:center;flex-wrap:wrap;margin:0 15px 20px}
+#kit:not([hidden]){display:flex}select{display:block;width:100%;margin-top:5px}
+#phone{display:none}#state{color:#985022}
+@media(max-width:780px){article{grid-template-columns:1fr}aside,header small{display:none}#phone{display:block;width:52%;margin:0}header,footer{padding:10px 12px}#caption{padding:14px 4vw 0}#caption p{font-size:13px}#kit{gap:8px;margin:0 6px 12px}#kit label{letter-spacing:0;font-size:11px;width:46%}select,button{padding:.54em;font-size:13px}strong{font-size:12px}footer{font-size:11px}}
+#reset,#manual{white-space:nowrap}#manual{background:#235753;color:white}
+dialog{max-width:min(920px,96vw);width:100%;height:90dvh;padding:0;border:1px solid #738a86;border-radius:12px;color:#213b39;background:#fffef9}
+dialog::backdrop{background:#182f2c99}
+dialog nav{display:flex;position:sticky;z-index:3;top:0;padding:12px;background:#eeeee6;gap:8px;align-items:center}
+dialog nav button:last-child{margin-left:auto}
+#book{padding:10px 4vw 50px;line-height:1.55;overflow-wrap:anywhere}
+#book img{position:static;width:100%;height:auto;cursor:auto;border-radius:6px}
+#book h1,#book h2{scroll-margin-top:82px;margin-top:24px}
+#book a{color:#17665a}#book code{color:#85532c;font-size:.94em}
+#book table{border-collapse:collapse;font-size:14px;display:block;overflow:auto}
+#book td,#book th{border:1px solid #d5dad6;padding:6px 9px;min-width:98px;text-align:left;vertical-align:top}
+#book th{background:#e2ebe6}
+@media(min-width:781px) and (max-height:820px){aside{padding-top:10px}aside button{padding-block:.42em}aside small{padding-block:6px}}
+@media(max-width:780px){header strong{display:none}header #phone{width:60%}#reset{font-size:12px}#book table{font-size:13px}}
+.calc{scroll-margin-top:94px}
+.calc fieldset{margin:1.6em 0;min-width:0;padding:1em 1.25em;border-radius:10px;border:1px solid #bdcdc6}
+.calc legend{font-weight:650;padding:0 6px}
+.calc p{font-size:.94em;margin:.4em 0 .85em}
+.calc .calc-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.calc label{letter-spacing:.1px;font-size:13px;color:#235753}
+.calc input,.calc select{display:block;width:100%;margin-top:.35em;border:1px solid #aebdb6;border-radius:5px;font:inherit;font-size:15px;color:#183d39;padding:8px;background:#fff}
+.calc input[type=checkbox]{display:inline-block;width:auto;accent-color:#286357}
+.calc summary{cursor:pointer;color:#17665a}
+#aluminum-calc th,#aluminum-calc td{min-width:0;overflow-wrap:normal}
+.calc input:invalid{border-color:#b55224}
+.calc meter{display:block;width:100%;height:16px;margin-top:.3em;accent-color:#286357}
+.calc output{white-space:pre-line;display:block;background:#e4efe8;padding:12px;border-left:4px solid #34725e;margin:1em 0;min-height:4em}
+@media(max-width:680px){
+ dialog nav{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px}
+ dialog nav button:last-child{margin:0}
+ dialog nav button{padding:7px 4px;font-size:13px}
+ .calc .calc-row{grid-template-columns:1fr}
+ .calc fieldset{padding:12px}
+ #book h1,#book h2{scroll-margin-top:98px}
+}
+</style>
+<header><strong>TFC INDUSTRY</strong><small>ПЕРВАЯ ВОЛНА　 /　 14 МОДЕЛЕЙ</small><select id="phone" aria-label="Оборудование"></select><button id="manual">Справочник</button></header>
+<article><aside></aside><section>
+<div id="caption"><div><h1>Химический чан</h1><small id="state"></small><p id="desc"></p></div><button id="reset">Сбросить вид</button></div>
+<main><img alt="Чан и УФ-реактор с модулями" src="WAVE_PREVIEW"></main>
+<div id="kit" hidden><label>ЛЕВОЕ ГНЕЗДО<select id="left"></select></label><label>ПРАВОЕ ГНЕЗДО<select id="right"></select></label></div>
+</section></article>
+<footer><span>Вращайте мышью или пальцем · Колесо или щипок для масштаба</span><span id="meter"></span></footer>
+<dialog><nav><button id="toc">Оглавление</button><button id="line">Три платы L1</button><button id="gas">Газовые линии</button><button id="close">Закрыть</button></nav><div id="book">WAVE_BOOK
+WAVE_GAS
+WAVE_RETURN
+WAVE_ALUMINUM</div></dialog>
+<script>
+const bookDialog=document.querySelector('dialog');
+const jumpTo=key=>document.getElementById(key).scrollIntoView();
+document.getElementById('manual').onclick=()=>{bookDialog.showModal();bookDialog.scrollTop=0;};
+document.getElementById('close').onclick=()=>bookDialog.close();
+document.getElementById('toc').onclick=()=>bookDialog.scrollTop=0;
+document.getElementById('line').onclick=()=>jumpTo('route');
+document.getElementById('gas').onclick=()=>jumpTo('газовые-линии');
+WAVE_CALCULATOR
+</script>
+<script>WAVE_SCRIPT</script></html>

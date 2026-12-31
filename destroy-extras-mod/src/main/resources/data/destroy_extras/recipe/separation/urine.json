@@ -1,0 +1,30 @@
+{
+  "type": "destroy_extras:separation",
+  "machine": "column",
+  "feed": {
+    "type": "neoforge:tag",
+    "tag": "c:urine",
+    "amount": 500
+  },
+  "outputs": [
+    {
+      "amount": 500,
+      "id": "destroy:mixture",
+      "components": {
+        "destroy:mixture": {
+          "Contents": [
+            {
+              "Molecule": "destroy:water",
+              "Concentration": 55.555556
+            },
+            {
+              "Molecule": "destroy:ammonia",
+              "Concentration": 1.0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "duration": 100
+}
