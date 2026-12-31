@@ -11,6 +11,47 @@ import java.util.List;
 /** Actual v9 topology normalization and scoped VM contract fixture, without a world. */
 public final class PcbExternalLabelCheck {
     private static void check(boolean yes, String message) { if (!yes) throw new AssertionError(message); }
+    private static PcbCpuBus physicalBus(int cpuType) {
+        var tag = PcbTopology.create(3);
+        int cpuAnchor=34, labelAnchor=40;
+        int[] anchors={cpuAnchor,labelAnchor}, types={cpuType,55};
+        String[] names={"cpu","snapshot"};
+        var blocked=new java.util.HashSet<Integer>();
+        int[] busPins=new int[2];
+        for (int i=0;i<2;i++) {
+            int anchor=anchors[i], def=PcbWiring.component(types[i],0,5,3,false);
+            var module=PcbModules.ALL[types[i]];
+            PcbTopology.set(tag,0,anchor,PcbTopology.COMPONENT);
+            PcbTopology.setPart(tag,0,anchor,def);
+            PcbModuleBusNames.put(tag,anchor,names[i]);
+            for(int y=0;y<module.height();y++) for(int x=0;x<module.width();x++)
+                check(blocked.add(anchor+16*y+x),"physical module overlap");
+            for(int pin=0;pin<module.pins();pin++) {
+                int p=PcbWiring.pinCell(anchor,def,pin);
+                check(p>=0,"physical pin on board");
+                if(pin==module.busPin()) busPins[i]=p;
+                else { blocked.add(p); PcbTopology.set(tag,0,p,PcbTopology.TRACE); }
+            }
+        }
+        var prev=new int[256]; java.util.Arrays.fill(prev,-2); prev[busPins[0]]=-1;
+        var queue=new java.util.ArrayDeque<Integer>(); queue.add(busPins[0]);
+        while(!queue.isEmpty() && prev[busPins[1]]==-2) {
+            int p=queue.remove();
+            for(int n:new int[]{p%16>0?p-1:-1,p%16<15?p+1:-1,p>=16?p-16:-1,p<240?p+16:-1})
+                if(n>=0 && !blocked.contains(n) && prev[n]==-2) { prev[n]=p; queue.add(n); }
+        }
+        check(prev[busPins[1]]!=-2,"wire physical reader to CPU");
+        for(int p=busPins[1];p!=-1;p=prev[p]) PcbTopology.set(tag,0,p,PcbTopology.BUS);
+        PcbFootprint.rebuildPinCuts(tag);
+        var compiled=PcbWiring.compileAll(tag);
+        check(compiled.error()==null,"physical slot55 drawing compiles: "+compiled.error());
+        var binding=compiled.bus().stream().filter(b->b.name().equals("snapshot")).findFirst().orElseThrow();
+        var part=compiled.parts().get(binding.moduleIndex());
+        check(part.kind()==Kind.L3_EXTERNAL_LABEL && part.moduleIndex()==labelAnchor,"physical slot55 binding identity");
+        var bus=new PcbCpuBus(compiled.parts(),compiled.bus(),cpuAnchor);
+        check(bus.resolve("snapshot","token",-1,false).kind()==Kind.L3_EXTERNAL_LABEL,"physical CPU sees module");
+        return bus;
+    }
     public static void main(String[] args) throws Exception {
         check(PcbTopology.VERSION==9 && PcbModules.ALL.length==56 && PcbModules.ALL[55].kind()==Kind.L3_EXTERNAL_LABEL,
             "append-only slot55");
@@ -29,6 +70,8 @@ public final class PcbExternalLabelCheck {
             check(PcbWiring.type(definition)==type && PcbWiring.KINDS[type]==PcbModules.ALL[type].kind(),"decode slot "+type);
         }
         int cpuType=java.util.Arrays.asList(PcbWiring.KINDS).indexOf(Kind.L3_CPU);
+        var physical=physicalBus(cpuType);
+        Compiler.compile(new Parser(new Lexer("x = snapshot.token\nhalt()\n").tokenize()).parse(),physical.contract());
         var cpu=new PcbCircuitDevice.Part(Kind.L3_CPU,0,1,1e9,2,0,1,false,34,cpuType);
         var label=new PcbCircuitDevice.Part(Kind.L3_EXTERNAL_LABEL,0,1,1e9,2,0,1,false,88,55);
         var bus=new PcbCpuBus(List.of(cpu,label), List.of(new PcbWiring.BusBinding(0,"cpu",0),new PcbWiring.BusBinding(1,"snapshot",1)),34);
