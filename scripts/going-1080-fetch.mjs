@@ -22,9 +22,16 @@ function require(ok, message) { if (!ok) throw new Error(message); }
 
 async function get(url, headers, size, digest, what) {
   // Never send the pack token to another host; any redirect is a refusal.
-  const r = await fetch(url, {headers,redirect:'error',signal:AbortSignal.timeout(120_000)});
+  const r = await fetch(url, {headers:{...headers,'Accept-Encoding':'identity'},redirect:'error',signal:AbortSignal.timeout(120_000)});
   require(r.ok, `${what}: HTTP status ${r.status}`);
-  require(Number(r.headers.get('content-length')) === size, `${what}: content length mismatch`);
+  // Pack's snapshot GET may be chunked/gzipped by its authorized proxy. Validate the
+  // decoded stream incrementally to the exact byte cap; require advertised length only
+  // if the transfer is uncompressed and provides one. The final SHA and size are mandatory.
+  const encoding=r.headers.get('content-encoding');
+  const length=r.headers.get('content-length');
+  require(!encoding || encoding==='identity' || encoding==='gzip',`${what}: unexpected encoding`);
+  if(length!==null && (!encoding || encoding==='identity'))
+    require(Number(length)===size,`${what}: content length mismatch`);
   const chunks=[]; let bytes=0;
   for await (const chunk of r.body) {
     bytes += chunk.length; require(bytes<=size, `${what}: size limit`); chunks.push(chunk);
