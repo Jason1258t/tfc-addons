@@ -32,6 +32,18 @@ jobs:
           TFC_PACK_TOKEN: ${{ secrets.TFC_PACK_TOKEN }}
       - name: Build and verify paired official .256 source candidate
         run: bash scripts/going-1080-ci.sh
+      - name: Retain only our two candidate JARs and compact receipt
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: going-1080-paired-256-candidate-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/going-1080-output/ee-extras-2.32.0-label-candidate.jar
+            ${{ runner.temp }}/going-1080-output/going-nuclear-extras-0.1.0-candidate.jar
+            ${{ runner.temp }}/going-1080-output/SHA256SUMS
+            ${{ runner.temp }}/going-1080-output/receipt.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Cleanup all transient jars and caches
         if: always()
         run: |

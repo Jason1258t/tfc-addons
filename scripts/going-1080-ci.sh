@@ -56,7 +56,7 @@ if find "$neo_cache" -type f -name neoforge-21.1.256-sources.jar | grep -q .; th
   verify_maven "$neo_cache" neoforge-21.1.256-sources.jar f4fb32a6b34ef7cb1f529dcccd2e9980eb2edf5298b4de0832af4b9bcfa86b81
 fi
 # Verify actual official NeoForm mapped .256 output, not previous .251 or a diagnostic JAR.
-python3 - "$GRADLE_USER_HOME" <<'PYMAP'
+MAPPED_JSON=$(python3 - "$GRADLE_USER_HOME" <<'PYMAP'
 import sys,pathlib,json,hashlib
 r=pathlib.Path(sys.argv[1])/'caches/neoformruntime/intermediate_results'
 found=[]
@@ -65,8 +65,10 @@ for m in r.glob('compiledWithNeoForge_*.txt'):
  assert '/neoforge/21.1.256/' in a and a.endswith('neoforge-21.1.256-universal.jar'), 'unexpected mapped NeoForge input'
  j=m.with_name(m.stem+'_output.jar');assert j.is_file();found.append(j)
 assert len(found)==1, 'expected exactly one mapped .256 artifact'
-j=found[0];print('MAPPED .256',j.name,j.stat().st_size,hashlib.sha256(j.read_bytes()).hexdigest())
+j=found[0];print(json.dumps(dict(name=j.name,size=j.stat().st_size,sha256=hashlib.sha256(j.read_bytes()).hexdigest(),neoforge='21.1.256')))
 PYMAP
+)
+printf 'MAPPED .256 %s\n' "$MAPPED_JSON"
 EE_JAR="$ROOT/ee-extras-mod/build/libs/ee-extras-2.32.0-label-candidate.jar"
 [[ -f $EE_JAR ]]; EE_SHA=$(sha "$EE_JAR")
 (cd going-nuclear-extras-mod; EE_LABEL_API_JAR="$EE_JAR" EE_LABEL_API_SHA256="$EE_SHA" GOING_NUCLEAR_JAR="$INPUTS/goingnuclear-0.512-5-1.jar" CREATE_JAR="$INPUTS/create-1.21.1-6.0.10.jar" ./libs.sh; ./verify-contract.sh; ./gradlew "${args[@]}" build)
@@ -86,4 +88,13 @@ for path,mod,cls in ((sys.argv[1],'ee_extras','ee/extras/api/ExternalGameLabels.
 PY
 cp -- "$EE_JAR" "$GOING_JAR" "$OUT/"
 ( cd "$OUT"; sha256sum ./*.jar > SHA256SUMS; cat SHA256SUMS )
+# Compact provenance only: no environment dump, secrets, source paths or dependency JARs.
+python3 - "$OUT" "$MAPPED_JSON" "$(git rev-parse HEAD)" <<'PYRECEIPT'
+import sys,os,pathlib,json,hashlib
+out=pathlib.Path(sys.argv[1]); mapped=json.loads(sys.argv[2]); head=sys.argv[3]
+names=['ee-extras-2.32.0-label-candidate.jar','going-nuclear-extras-0.1.0-candidate.jar']
+assert set(p.name for p in out.iterdir())==set(names+['SHA256SUMS'])
+receipt={'status':'PASS_SOURCE_BUILD_ONLY','sourceCommit':head,'githubRunId':os.getenv('GITHUB_RUN_ID',''),'githubRunAttempt':os.getenv('GITHUB_RUN_ATTEMPT',''),'neoforge':'21.1.256','java':'21.0.13','gradle':'8.14.3','mappedArtifact':mapped,'inputSnapshot':'20261117-180033-6dff','inputSnapshotSha256':'283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029','goingInputSha256':'aa645231f9ebece38aaa64c9692b0a0c06a2a76da66835c6af9242ec0ce27961','checks':['EE Gradle build/check .256','EE pure registry fixture','Going Gradle build/check .256','Going pure contract','candidate ZIP identity/no embedded third-party JARs'],'jars':[{'name':n,'size':(out/n).stat().st_size,'sha256':hashlib.sha256((out/n).read_bytes()).hexdigest()} for n in names],'gameAcceptance':False,'release':False}
+(out/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+PYRECEIPT
 printf 'GRADLE_PAIRED_256_PASS (source build + checks only; NO GAME / NO RELEASE)\n'
