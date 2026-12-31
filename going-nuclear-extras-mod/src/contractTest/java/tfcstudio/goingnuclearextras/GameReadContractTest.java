@@ -36,7 +36,33 @@ public final class GameReadContractTest {
         equal(p + "power", DeskStatus.label(true, true, true, false, "POWER"));
         equal(p + "no_data", DeskStatus.label(true, false, true, false, "POWER"));
 
+        // Proposal-only gate for a future public L3 snapshot provider: wrong identity is never a numeric zero.
+        String ee = ProposedL3SnapshotView.CHECKED_EE_VERSION;
+        String source = ProposedL3SnapshotView.CHECKED_SOURCE_VERSION;
+        String desk = ProposedL3SnapshotView.SOURCE_BLOCK_ID;
+        var good = new ProposedL3SnapshotView.Context(ee, source, desk, true, true, true);
+        var cached = new ProposedL3SnapshotView.Snapshot(true, true, false, "POWER");
+        equal(p + "power", ProposedL3SnapshotView.label(good, cached));
+        for (String version : java.util.Arrays.asList(null, "", "2.30.0", "2.31.0-dev", "2.31.1"))
+            equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(version, source, desk, true, true, true), cached));
+        for (String version : java.util.Arrays.asList(null, "", "future", "0.512-5-1-dev"))
+            equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(ee, version, desk, true, true, true), cached));
+        for (String id : java.util.Arrays.asList(null, "", "minecraft:air", "other:control_desk", "goingnuclear:control_desk_fake"))
+            equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(ee, source, id, true, true, true), cached));
+        equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(ee, source, desk, false, true, true), cached));
+        equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(ee, source, desk, true, false, true), cached));
+        equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(ee, source, desk, true, true, false), cached));
+        equal(p + "no_data", ProposedL3SnapshotView.label(null, cached));
+        equal(p + "no_data", ProposedL3SnapshotView.label(good, null));
+        equal(p + "no_data", ProposedL3SnapshotView.label(good, new ProposedL3SnapshotView.Snapshot(false, true, false, "POWER")));
+        equal(p + "not_assembled", ProposedL3SnapshotView.label(good, new ProposedL3SnapshotView.Snapshot(true, false, false, "COLD")));
+        equal(p + "no_data", ProposedL3SnapshotView.label(good, new ProposedL3SnapshotView.Snapshot(true, true, false, "FUTURE_UNKNOWN")));
+        equal(p + "game_stop", ProposedL3SnapshotView.label(good, new ProposedL3SnapshotView.Snapshot(true, true, true, "POWER")));
+        // A valid previous observation must not be retained after the source disappears.
+        equal(p + "power", ProposedL3SnapshotView.label(good, cached));
+        equal(p + "no_data", ProposedL3SnapshotView.label(good, null));
+
         if (args.length == 1 && args[0].equals("--list-ids")) all.keySet().stream().sorted().forEach(System.out::println);
-        else System.out.println("PASS: 80 immutable exact game-item labels; snapshot status and unavailable states");
+        else System.out.println("PASS: 80 immutable exact game-item labels; snapshot status, unavailable states and unregistered L3 view gate");
     }
 }
