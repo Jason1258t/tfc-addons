@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import petrolpark.mc.destroy.DestroyItems;
 import petrolpark.mc.destroy.chemistry.legacy.LegacyReaction;
+import petrolpark.mc.destroy.core.chemistry.vat.VatSideFluidCapability;
 import tfc.destroy.extras.DestroyExtras;
 import tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlockEntity;
 import tfc.destroy.extras.metallurgy.MetallurgyStatus;
@@ -39,7 +40,7 @@ public final class PolymerBatchTest {
     private static final BlockPos PROCESSOR = new BlockPos(22, -49, 8);
     private static final BlockPos BATTERY = PROCESSOR.east(2);
     private static final ResourceLocation RECIPE = DestroyExtras.rl("industry/polymer_start");
-    private static final List<String> STEPS = List.of("build", "short", "feed", "power", "transfer", "wire", "balance");
+    private static final List<String> STEPS = List.of("build", "short", "feed", "power", "transfer", "inject", "wire", "balance");
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
@@ -131,17 +132,38 @@ public final class PolymerBatchTest {
                         && Math.abs(amount(gas, ETHENE) - 10) < .001 && amount(starter, ETHENE) == 0, "раздельный выход");
                     for (var product : List.of(starter, gas)) for (var input : recipe.getFluidIngredients())
                         require(!input.ingredient().test(product), "петля возврата");
+                    // Стенка передаёт содержимое своего буфера контроллеру только на серверном тике.
                     fill(level, starter);
-                    require(quantity(vat, AIBN) > 0 && quantity(vat, ETHENE) == 0 && count(level) == 0, "первая порция");
+                    var pending = buffer(level);
+                    require(pending.getAmount() == 250 && Math.abs(amount(pending, AIBN) - 1) < .001,
+                        "буфер первой порции " + pending.getAmount());
+                    state.put("South", gas.save(level.registryAccess()));
+                    state.putLong("PortTick", level.getGameTime());
+                    yield "east=250 south=100 returnRejected=4 buffered=250 tick=" + level.getGameTime();
+                }
+                case "inject" -> {
+                    var reading = afterTransfer(level, state.getLong("PortTick"));
+                    require(Math.abs(quantity(vat, AIBN) - 1) < .02 && quantity(vat, ETHENE) == 0 && count(level) == 0,
+                        "первая порция " + reading);
+                    var gas = FluidStack.parseOptional(level.registryAccess(), state.getCompound("South"));
+                    require(gas.getAmount() == 100 && Math.abs(amount(gas, ETHENE) - 10) < .001
+                        && amount(gas, AIBN) == 0, "сохранённый выход " + gas.getAmount());
                     fill(level, gas);
-                    double a = quantity(vat, AIBN), e = quantity(vat, ETHENE);
-                    require(Math.abs(a - 1) < .02 && Math.abs(e - 10) < .02, "порт " + a + "/" + e);
-                    yield "east=250 south=100 returnRejected=4 vatAibn=" + a + " vatEthene=" + e;
+                    var pending = buffer(level);
+                    double supplied = amount(pending, ETHENE);
+                    require(pending.getAmount() == 100 && Math.abs(supplied - 10) < .02,
+                        "буфер второй порции " + pending.getAmount() + " ethene=" + supplied);
+                    state.remove("South");
+                    state.putLong("PortTick", level.getGameTime());
+                    yield reading + " buffered=100 supplied=" + supplied;
                 }
                 case "wire" -> {
+                    // После тика часть второго выхода уже может быть в предметах PE.
+                    var reading = afterTransfer(level, state.getLong("PortTick"));
                     int n = count(level);
                     double a = quantity(vat, AIBN), e = quantity(vat, ETHENE);
-                    require(n > 0 && n * 3 + e <= 10.02 && a > 0 && a <= 1.02, "PE=" + n + " ethene=" + e + " aibn=" + a);
+                    require(!state.contains("South") && n > 0 && e >= 0 && n * 3 + e <= 10.02
+                        && a > 0 && a <= 1.02, reading);
                     var grid = new ArrayList<ItemStack>();
                     for (int i = 0; i < 9; i++) grid.add(i == 4 ? takePolymer(level) : stack("electroenergetics:copper_wire", 1));
                     var wire = new ScrapCraftTest(level, m -> {}).takeCraft(ResourceLocation.parse("electroenergetics:crafting/insulated_wire"),
@@ -149,7 +171,7 @@ public final class PolymerBatchTest {
                     require(count(level) == n - 1, "расход PE");
                     state.putInt("PE", n);
                     state.put("Wire", wire.save(level.registryAccess()));
-                    yield "PE=" + n + " used=1 wire=" + wire.getCount() + " left=" + count(level) + " ethene=" + e + " aibn=" + a;
+                    yield reading + " used=1 wire=" + wire.getCount() + " left=" + count(level);
                 }
                 case "balance" -> {
                     empty(machine);
@@ -172,6 +194,24 @@ public final class PolymerBatchTest {
             src.sendFailure(Component.literal("PE1252 ASSERTFAIL " + step + " " + error + " " + error.getStackTrace()[0]));
             return 0;
         }
+    }
+
+    private static FluidStack buffer(ServerLevel level) {
+        var port = level.getCapability(Capabilities.FluidHandler.BLOCK, VAT.north(2), NORTH);
+        require(port instanceof VatSideFluidCapability, "нет входного порта чана");
+        return ((VatSideFluidCapability) port).getInput().getFluidInTank(0);
+    }
+
+    private static String afterTransfer(ServerLevel level, long sent) {
+        long tick = level.getGameTime();
+        require(sent > 0 && tick > sent, "нет тика переноса sent=" + sent + " tick=" + tick);
+        var vat = chamber(level, VAT, false);
+        int pending = buffer(level).getAmount();
+        String reading = "sent=" + sent + " tick=" + tick + " pending=" + pending
+            + " liquid=" + vat.getLiquidTankContents().getAmount() + " gas=" + vat.getGasTankContents().getAmount()
+            + " aibn=" + quantity(vat, AIBN) + " ethene=" + quantity(vat, ETHENE) + " PE=" + count(level);
+        require(pending == 0, reading);
+        return reading;
     }
 
     private static double sourceVoltage(ServerLevel level) {
