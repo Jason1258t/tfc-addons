@@ -166,11 +166,13 @@ public final class PcbTopology {
             PcbModuleIds.put(tag, index, 0);
             PcbModuleBusNames.put(tag, index, "");
         }
+        // Default names inspect the authoritative definition. Commit it before ensure;
+        // existing names and identities survive edits of the same type.
+        tag.putIntArray(PcbWiring.KEY, parts);
         if (PcbWiring.valid(definition)) {
             PcbModuleIds.ensure(tag, index);
             PcbModuleBusNames.ensure(tag, index);
         }
-        tag.putIntArray(PcbWiring.KEY, parts);
         PcbFootprint.rebuildPinCuts(tag);
     }
 

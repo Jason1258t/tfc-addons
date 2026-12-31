@@ -23,7 +23,12 @@ public final class PcbExternalLabelCheck {
             var module=PcbModules.ALL[types[i]];
             PcbTopology.set(tag,0,anchor,PcbTopology.COMPONENT);
             PcbTopology.setPart(tag,0,anchor,def);
+            check(PcbModuleBusNames.get(tag,anchor).equals(names[i]+"1"),"default name immediately after placement");
+            // Explicit rename, then same-type edit keeps the authoritative saved name/identity.
             PcbModuleBusNames.put(tag,anchor,names[i]);
+            long id=PcbModuleIds.get(tag,anchor);
+            PcbTopology.setPart(tag,0,anchor,def);
+            check(id!=0 && PcbModuleIds.get(tag,anchor)==id && PcbModuleBusNames.get(tag,anchor).equals(names[i]),"same-type identity/name remains");
             for(int y=0;y<module.height();y++) for(int x=0;x<module.width();x++)
                 check(blocked.add(anchor+16*y+x),"physical module overlap");
             for(int pin=0;pin<module.pins();pin++) {

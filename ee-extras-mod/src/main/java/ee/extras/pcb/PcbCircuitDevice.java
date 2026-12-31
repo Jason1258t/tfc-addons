@@ -1157,7 +1157,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
     private int externalLabelReadCount;
 
     private int readExternalLabel() {
-        if (!powered || burnt || !(level instanceof ServerLevel server) || !server.isLoaded(pos)
+        if (!powered || burnt || !(level instanceof ServerLevel server) || !server.getServer().isSameThread() || !server.isLoaded(pos)
                 || !(server.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) || board.isRemoved()
                 || board.getLevel() != server || !board.getBlockPos().equals(pos)
                 || DevicesSavedData.load(server).getDevice(pos, PcbCircuitDevice.class) != this)
