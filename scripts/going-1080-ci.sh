@@ -27,6 +27,7 @@ check "$INPUTS/create-1.21.1-6.0.10.jar" ef87fe5709f1ba1f5b8bb20a2925b5afb4669e1
 check "$INPUTS/electroenergetics-1.21.1-1.1.2.jar" 6789d11eb8e6bb00aa24c192a5ea471d3b710fffc9c45a03e79bc1979f48c233
 check "$INPUTS/goingnuclear-0.512-5-1.jar" aa645231f9ebece38aaa64c9692b0a0c06a2a76da66835c6af9242ec0ce27961
 printf 'SOURCE %s\n' "$(git rev-parse HEAD)"
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/test-going-1080-toolchain.py
 # setup-java's exact SemVer cache key 21.0.13+2 identifies the security-patched
 # runner JDK observed in run 52971282121. Check actual vendor + patch + build.
 java_version=$("$JAVA_HOME/bin/java" -version 2>&1)
@@ -39,47 +40,21 @@ java_settings=$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1)
 [[ $(awk -F ' = ' '/^[[:space:]]*java.runtime.version = / {print $2}' <<< "$java_settings") == '21.0.13.1+2-LTS' ]]
 args=(--no-daemon --max-workers=2 --console=plain -Pneo_version=21.1.256 -Dorg.gradle.java.installations.auto-detect=false -Dorg.gradle.java.installations.auto-download=false -Dorg.gradle.java.installations.paths="$JAVA_HOME")
 (cd ee-extras-mod; MODS="$INPUTS" ./libs.sh; ./verify-game-label-registry.sh; ./gradlew "${args[@]}" build)
-# The .256 toolchain input JARs must be the official published artifacts, not the diagnostic .251 artifact.
-maven_cache="$GRADLE_USER_HOME/caches/modules-2/files-2.1/net.neoforged"
-neo_cache="$maven_cache/neoforge/21.1.256"
-verify_maven() {
-  local dir=$1 name=$2 expected=$3
-  local -a found=()
-  # Only exact filename under pinned Maven version; duplicates are rejected.
-  mapfile -t found < <(find "$dir" -type f -name "$name")
-  [[ ${#found[@]} == 1 ]]; check "${found[0]}" "$expected"; printf 'MAVEN PIN %s %s\n' "$name" "$expected"
-}
-verify_maven "$neo_cache" neoforge-21.1.256-universal.jar e0a08bae5cea95be96c09770530f5643bb183af8af59c64694eb346cb4c93fa4
-verify_maven "$neo_cache" neoforge-21.1.256-userdev.jar c6959e3d8f8a79a91210e7c2c69c4d0f57a6c2b8764ed9821e82ac69757ab22a
-verify_maven "$neo_cache" neoforge-21.1.256-moddev-config.json 7516e36ed920a1004e5ea1c786bd51c80b5ae7b50ccd92e1352d8596d1bebd4e
-verify_maven "$maven_cache/neoform/1.21.1-20240808.144430" neoform-1.21.1-20240808.144430.zip 3fcdf0f0d115774cfceaf206a05a6dc964e2189bfd00f5b5f863e37f4b7733c7
-verify_maven "$maven_cache/moddev-gradle/2.0.148" moddev-gradle-2.0.148.jar e4cab1e28fcede52101ffc5bb5052fe8a4dd41b699992c52c8ec1c267e306017
-verify_maven "$maven_cache/neoform-runtime/2.0.31" neoform-runtime-2.0.31-all.jar 6f5b0aae7e423efeea21cb848c5096e76fc4eec40256cbefdcfaa1583b197c07
-# Gradle module metadata may omit the POM from the artifact cache. If consumed, verify it.
-if find "$neo_cache" -type f -name neoforge-21.1.256.pom | grep -q .; then
-  verify_maven "$neo_cache" neoforge-21.1.256.pom 5db4973b7e7287af664ee745c106dd1b5720ee5fdb82ae23f2ec230a417fdcb3
-fi
-# sources artifact might be unused by a command-line build; verify it if present, no unnecessary fetch.
-if find "$neo_cache" -type f -name neoforge-21.1.256-sources.jar | grep -q .; then
-  verify_maven "$neo_cache" neoforge-21.1.256-sources.jar f4fb32a6b34ef7cb1f529dcccd2e9980eb2edf5298b4de0832af4b9bcfa86b81
-fi
-# Verify actual official NeoForm mapped .256 output, not previous .251 or a diagnostic JAR.
-MAPPED_JSON=$(python3 - "$GRADLE_USER_HOME" <<'PYMAP'
-import sys,pathlib,json,hashlib
-r=pathlib.Path(sys.argv[1])/'caches/neoformruntime/intermediate_results'
-found=[]
-for m in r.glob('compiledWithNeoForge_*.txt'):
- d=json.loads(m.read_text()); a=str(d.get('components',{}).get('injectSource[0].cache-key',{}).get('annotation',''))
- assert '/neoforge/21.1.256/' in a and a.endswith('neoforge-21.1.256-universal.jar'), 'unexpected mapped NeoForge input'
- j=m.with_name(m.stem+'_output.jar');assert j.is_file();found.append(j)
-assert len(found)==1, 'expected exactly one mapped .256 artifact'
-j=found[0];print(json.dumps(dict(name=j.name,size=j.stat().st_size,sha256=hashlib.sha256(j.read_bytes()).hexdigest(),neoforge='21.1.256')))
-PYMAP
-)
-printf 'MAPPED .256 %s\n' "$MAPPED_JSON"
+# Verify exact dependencies actually consumed by the resolved NFR manifest, embedded
+# userdev config, and the actual binary-mapped .256 compiler JAR. No speculative
+# requirement for separately downloaded moddev-config or source-recompiled output.
+MAPPED_JSON=$(python3 scripts/going-1080-toolchain.py "$GRADLE_USER_HOME" "$ROOT/ee-extras-mod")
+printf 'MAPPED EE .256 %s\n' "$MAPPED_JSON"
 EE_JAR="$ROOT/ee-extras-mod/build/libs/ee-extras-2.32.0-label-candidate.jar"
 [[ -f $EE_JAR ]]; EE_SHA=$(sha "$EE_JAR")
 (cd going-nuclear-extras-mod; EE_LABEL_API_JAR="$EE_JAR" EE_LABEL_API_SHA256="$EE_SHA" GOING_NUCLEAR_JAR="$INPUTS/goingnuclear-0.512-5-1.jar" CREATE_JAR="$INPUTS/create-1.21.1-6.0.10.jar" ./libs.sh; ./verify-contract.sh; ./gradlew "${args[@]}" build)
+GOING_MAPPED_JSON=$(python3 scripts/going-1080-toolchain.py "$GRADLE_USER_HOME" "$ROOT/going-nuclear-extras-mod")
+python3 - "$MAPPED_JSON" "$GOING_MAPPED_JSON" <<'PYMAPMATCH'
+import json,sys
+x,y=map(json.loads,sys.argv[1:]);keys=('neoforge','mode','name','size','sha256','metadataSha256','embeddedConfigSha256','officialPins')
+assert all(x[k]==y[k] for k in keys),'paired projects resolved different mapped .256 compiler artifacts'
+PYMAPMATCH
+printf 'MAPPED Going .256 %s\n' "$GOING_MAPPED_JSON"
 GOING_JAR="$ROOT/going-nuclear-extras-mod/build/libs/going-nuclear-extras-0.1.0-candidate.jar"
 [[ -f $GOING_JAR ]]
 # Archive integrity and provenance. Never include dependency jars or third-party classes in candidate.
@@ -97,12 +72,12 @@ PY
 cp -- "$EE_JAR" "$GOING_JAR" "$OUT/"
 ( cd "$OUT"; sha256sum ./*.jar > SHA256SUMS; cat SHA256SUMS )
 # Compact provenance only: no environment dump, secrets, source paths or dependency JARs.
-python3 - "$OUT" "$MAPPED_JSON" "$(git rev-parse HEAD)" <<'PYRECEIPT'
+python3 - "$OUT" "$MAPPED_JSON" "$GOING_MAPPED_JSON" "$(git rev-parse HEAD)" <<'PYRECEIPT'
 import sys,os,pathlib,json,hashlib
-out=pathlib.Path(sys.argv[1]); mapped=json.loads(sys.argv[2]); head=sys.argv[3]
+out=pathlib.Path(sys.argv[1]); mapped=json.loads(sys.argv[2]); going_mapped=json.loads(sys.argv[3]); head=sys.argv[4]
 names=['ee-extras-2.32.0-label-candidate.jar','going-nuclear-extras-0.1.0-candidate.jar']
 assert set(p.name for p in out.iterdir())==set(names+['SHA256SUMS'])
-receipt={'status':'PASS_SOURCE_BUILD_ONLY','sourceCommit':head,'githubRunId':os.getenv('GITHUB_RUN_ID',''),'githubRunAttempt':os.getenv('GITHUB_RUN_ATTEMPT',''),'neoforge':'21.1.256','java':'Temurin 21.0.13.1+2-LTS','javaSetupSemVer':'21.0.13+2','gradle':'8.14.3','mappedArtifact':mapped,'inputSnapshot':'20261117-180033-6dff','inputSnapshotSha256':'283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029','goingInputSha256':'aa645231f9ebece38aaa64c9692b0a0c06a2a76da66835c6af9242ec0ce27961','checks':['EE Gradle build/check .256','EE pure registry fixture','Going Gradle build/check .256','Going pure contract','candidate ZIP identity/no embedded third-party JARs'],'jars':[{'name':n,'size':(out/n).stat().st_size,'sha256':hashlib.sha256((out/n).read_bytes()).hexdigest()} for n in names],'gameAcceptance':False,'release':False}
+receipt={'status':'PASS_SOURCE_BUILD_ONLY','sourceCommit':head,'githubRunId':os.getenv('GITHUB_RUN_ID',''),'githubRunAttempt':os.getenv('GITHUB_RUN_ATTEMPT',''),'neoforge':'21.1.256','java':'Temurin 21.0.13.1+2-LTS','javaSetupSemVer':'21.0.13+2','gradle':'8.14.3','mappedArtifact':mapped,'goingMappedArtifact':going_mapped,'inputSnapshot':'20261117-180033-6dff','inputSnapshotSha256':'283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029','goingInputSha256':'aa645231f9ebece38aaa64c9692b0a0c06a2a76da66835c6af9242ec0ce27961','checks':['EE Gradle build/check .256','EE pure registry fixture','Going Gradle build/check .256','Going pure contract','candidate ZIP identity/no embedded third-party JARs'],'jars':[{'name':n,'size':(out/n).stat().st_size,'sha256':hashlib.sha256((out/n).read_bytes()).hexdigest()} for n in names],'gameAcceptance':False,'release':False}
 (out/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
 PYRECEIPT
 printf 'GRADLE_PAIRED_256_PASS (source build + checks only; NO GAME / NO RELEASE)\n'
