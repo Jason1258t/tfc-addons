@@ -24,7 +24,8 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: '21.0.13'
+          # setup-java SemVer cache key for verified Temurin 21.0.13.1+2
+          java-version: '21.0.13+2'
       - name: Fetch six exact local compile inputs, no pack clone
         run: node scripts/going-1080-fetch.mjs
         env:

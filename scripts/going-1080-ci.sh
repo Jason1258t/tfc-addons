@@ -27,8 +27,16 @@ check "$INPUTS/create-1.21.1-6.0.10.jar" ef87fe5709f1ba1f5b8bb20a2925b5afb4669e1
 check "$INPUTS/electroenergetics-1.21.1-1.1.2.jar" 6789d11eb8e6bb00aa24c192a5ea471d3b710fffc9c45a03e79bc1979f48c233
 check "$INPUTS/goingnuclear-0.512-5-1.jar" aa645231f9ebece38aaa64c9692b0a0c06a2a76da66835c6af9242ec0ce27961
 printf 'SOURCE %s\n' "$(git rev-parse HEAD)"
-java -version; javac -version
-[[ $(javac -version 2>&1) == 'javac 21.0.13' ]]
+# setup-java's exact SemVer cache key 21.0.13+2 identifies the security-patched
+# runner JDK observed in run 52971282121. Check actual vendor + patch + build.
+java_version=$("$JAVA_HOME/bin/java" -version 2>&1)
+printf '%s\n' "$java_version"
+"$JAVA_HOME/bin/javac" -version
+[[ $("$JAVA_HOME/bin/javac" -version 2>&1) == 'javac 21.0.13.1' ]]
+grep -Fxq 'OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)' <<< "$java_version"
+java_settings=$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1)
+[[ $(awk -F ' = ' '/^[[:space:]]*java.vendor = / {print $2}' <<< "$java_settings") == 'Eclipse Adoptium' ]]
+[[ $(awk -F ' = ' '/^[[:space:]]*java.runtime.version = / {print $2}' <<< "$java_settings") == '21.0.13.1+2-LTS' ]]
 args=(--no-daemon --max-workers=2 --console=plain -Pneo_version=21.1.256 -Dorg.gradle.java.installations.auto-detect=false -Dorg.gradle.java.installations.auto-download=false -Dorg.gradle.java.installations.paths="$JAVA_HOME")
 (cd ee-extras-mod; MODS="$INPUTS" ./libs.sh; ./verify-game-label-registry.sh; ./gradlew "${args[@]}" build)
 # The .256 toolchain input JARs must be the official published artifacts, not the diagnostic .251 artifact.
@@ -94,7 +102,7 @@ import sys,os,pathlib,json,hashlib
 out=pathlib.Path(sys.argv[1]); mapped=json.loads(sys.argv[2]); head=sys.argv[3]
 names=['ee-extras-2.32.0-label-candidate.jar','going-nuclear-extras-0.1.0-candidate.jar']
 assert set(p.name for p in out.iterdir())==set(names+['SHA256SUMS'])
-receipt={'status':'PASS_SOURCE_BUILD_ONLY','sourceCommit':head,'githubRunId':os.getenv('GITHUB_RUN_ID',''),'githubRunAttempt':os.getenv('GITHUB_RUN_ATTEMPT',''),'neoforge':'21.1.256','java':'21.0.13','gradle':'8.14.3','mappedArtifact':mapped,'inputSnapshot':'20261117-180033-6dff','inputSnapshotSha256':'283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029','goingInputSha256':'aa645231f9ebece38aaa64c9692b0a0c06a2a76da66835c6af9242ec0ce27961','checks':['EE Gradle build/check .256','EE pure registry fixture','Going Gradle build/check .256','Going pure contract','candidate ZIP identity/no embedded third-party JARs'],'jars':[{'name':n,'size':(out/n).stat().st_size,'sha256':hashlib.sha256((out/n).read_bytes()).hexdigest()} for n in names],'gameAcceptance':False,'release':False}
+receipt={'status':'PASS_SOURCE_BUILD_ONLY','sourceCommit':head,'githubRunId':os.getenv('GITHUB_RUN_ID',''),'githubRunAttempt':os.getenv('GITHUB_RUN_ATTEMPT',''),'neoforge':'21.1.256','java':'Temurin 21.0.13.1+2-LTS','javaSetupSemVer':'21.0.13+2','gradle':'8.14.3','mappedArtifact':mapped,'inputSnapshot':'20261117-180033-6dff','inputSnapshotSha256':'283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029','goingInputSha256':'aa645231f9ebece38aaa64c9692b0a0c06a2a76da66835c6af9242ec0ce27961','checks':['EE Gradle build/check .256','EE pure registry fixture','Going Gradle build/check .256','Going pure contract','candidate ZIP identity/no embedded third-party JARs'],'jars':[{'name':n,'size':(out/n).stat().st_size,'sha256':hashlib.sha256((out/n).read_bytes()).hexdigest()} for n in names],'gameAcceptance':False,'release':False}
 (out/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
 PYRECEIPT
 printf 'GRADLE_PAIRED_256_PASS (source build + checks only; NO GAME / NO RELEASE)\n'
