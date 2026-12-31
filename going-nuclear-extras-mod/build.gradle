@@ -8,16 +8,31 @@ group = 'tfcstudio.goingnuclearextras'
 base { archivesName = 'going-nuclear-extras' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// Separate test-only source set. Runtime artifact remains the exact official CI candidate;
+// devtest compiles against pinned official Going/EE JARs, not against main source output.
+sourceSets { devtest { java.srcDir 'src/devtest/java' } }
+configurations { devtestCompileOnly.extendsFrom compileOnly }
+
 neoForge {
     version = neo_version
     mods {
         going_nuclear_extras { sourceSet sourceSets.main }
+        going_nuclear_extras_devtest { sourceSet sourceSets.devtest }
     }
+    addModdingDependenciesTo(sourceSets.devtest)
 }
 
 dependencies {
     // Только для компиляции; libs.sh принимает уже имеющиеся артефакты и проверяет хеши.
     compileOnly fileTree(dir: 'libs', include: '*.jar')
+    devtestCompileOnly fileTree(dir: 'test-libs', include: '*.jar')
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// Build only the fixture (`./gradlew devtestJar`); never package fixture classes in the main JAR.
+tasks.register('devtestJar', Jar) {
+    dependsOn tasks.named('devtestClasses')
+    archiveClassifier = 'devtest'
+    from sourceSets.devtest.output
+}

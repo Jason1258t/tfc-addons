@@ -4,3 +4,5 @@ run/
 libs/
 
 .libs-candidate.*/
+
+/test-libs/
