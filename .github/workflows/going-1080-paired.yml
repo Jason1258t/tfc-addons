@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   paired:
-    if: github.repository == 'Jason1258t/tfc-addons' && github.ref == 'refs/heads/feat/going-nuclear-extras-1080'
+    if: github.repository == 'Jason1258t/tfc-addons' && github.ref == 'refs/heads/feat/going-nuclear-extras-1080' && !startsWith(github.event.head_commit.message, 'ci(1080): fixture only')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

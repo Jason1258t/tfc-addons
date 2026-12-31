@@ -47,6 +47,9 @@ async function save(dest, [name,size,sha], b) {
   console.log(`PIN ${name} ${size} ${sha}`);
 }
 
+const fixture=process.argv[2]==='fixture';
+require(process.argv.length===2 || (process.argv.length===3 && fixture),'unknown input set');
+const selected=fixture?MODS.filter(([name])=>name.startsWith('create-')||name.startsWith('electroenergetics-')):MODS;
 const runner=process.env.RUNNER_TEMP;
 require(process.env.GITHUB_ACTIONS==='true' && runner && path.isAbsolute(runner),'CI-only input staging');
 const dest=path.join(runner,'going-1080-inputs');
@@ -61,7 +64,7 @@ try {
   const raw=await get(`${root}/pack/snapshots/${SNAPSHOT}`,headers,467048,SNAP_HASH,'snapshot');
   const snap=JSON.parse(raw.toString('utf8'));
   require(snap.id===SNAPSHOT && snap.mc==='1.21.1' && snap.loader==='neoforge-21.1.251' && snap.files.length===2641,'snapshot identity');
-  for(const [name,size,sha] of MODS){
+  for(const [name,size,sha] of selected){
     const rows=snap.files.filter(f=>f.path===`mods/${name}`);
     require(rows.length===1 && rows[0].kind==='mod' && rows[0].size===size && rows[0].sha256===sha,`${name}: snapshot pin`);
     const b=await get(`${root}/blobs/${sha}`,headers,size,sha,name);
@@ -69,7 +72,7 @@ try {
   }
   // This public dependency comes straight from the published coordinate, without pack credentials.
   await save(dest,GOING,await get(GOING_URL,{},GOING[1],GOING[2],GOING[0]));
-  console.log(`PIN snapshot ${SNAPSHOT} ${SNAP_HASH}; six total input jars only`);
+  console.log(`PIN snapshot ${SNAPSHOT} ${SNAP_HASH}; ${selected.length+1} total input jars only`);
 } catch(e) {
   await rm(dest,{recursive:true,force:true});
   // Do not echo token, URLs, response body, or request details in public logs.
