@@ -35,3 +35,22 @@ python3 -B reports/wave18/upgrade_1245.py "$F"/upgrade.{request.json,receipt.txt
 Метод take теперь принимает строго девять позиций и пишет отдельную строку для каждого результата. Вместо повторного изготовления каркасов выдаются два входных каркаса для ядра и ящика. Проверка книги перенесена перед верстаком. Сбой чтения не стирает отдельные показания верстака, а итоговая проверка отвергает любой ASSERTFAIL. Пять локальных тестов, включая воспроизведение старой ошибки и пропуск правого прута при девяти позициях, прошли.
 
 Служебный архив build/upgrade-remainder/probe · 15448c9146e5af3f5b318f4a34d6a14b97ff0964763e3d0a24550923962aa028. Отличается от d78a3e8b только Upgrade18.class. Новая сверка `python3 -B reports/wave18/upgrade_remainder.py` даёт SHA-256 dc180fa70654b8d57076d7cce0c7fbbf50d646af194c36619db737f12b64a7d7. План сам по себе не разрешает запуск. Текущий статус сверять в [NEXT-1245.md](../NEXT-1245.md).
+
+## 31 декабря · 20261231-073555-4763 · PASS остатка #1245.4
+
+По поручению Ивана через Dot оператор 01a2c800 выполнил FR18-UPGRADE-ae80caf6-02 на отдельной копии e099. Сохранение копии отключено. Каркас из afc9 не повторяли. [Паспорт перед отправкой](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight/upgrade02.intent.json) совпал с локальным планом, включая пять JAR и оба SNBT. Пустой файл upgrade02.issued.json относится к остановленной локальной подготовке до обращения к API. Единственное назначение ID зафиксировано в квитанции ниже.
+
+| Свидетельство | SHA-256 |
+|---|---|
+| [upgrade02.request.json](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight/upgrade02.request.json) | 3fe200ea0dde2e95f39d5873db3d1a9847965e7a19bf0696da5542188588368c |
+| [upgrade02.receipt.txt](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight/upgrade02.receipt.txt) | 351d87c202357af50af1695ddbc297698684d7da46cddafd5789dcd2118190c3 |
+| [upgrade02.metadata.txt](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight/upgrade02.metadata.txt) | 94dc8987322c518ca426164ef14df28c91c5736c12782224e49711ee317e75c1 |
+| [upgrade02.markers.txt](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight/upgrade02.markers.txt) | 6600e784bc8dff4c7732879fe41e9157dad82d00168cb1c653fb12b57948b288 |
+
+Оператор и ведущий независимо сверили четыре файла через [upgrade_remainder.py](../upgrade_remainder.py). [Результат](file:///Users/ivan/.local/share/forge-spirits/industry-handoff-20261229/forge-1230-preflight/upgrade02.proof.json) совпал. В latest восемь строк от Upgrade18 на серверном потоке, затем штатная остановка и сохранение измерений. Отказов в выборке нет.
+
+* BOOK подтвердил 25 заданий, 26 целей, 32 связи и отсутствие наград. Восстановлены 10 отметок с P7. PATH прошёл ещё 15 доступных отметок в отдельной TeamData, после сериализации завершены все 25. В отдельной контрольной команде проверены P0, P1 и P7. Игровое чтение страниц человеком и подключение сетевого клиента не проверялись.
+* Служебный игрок в survival забрал с верстака три навеса, ядро, планировщик и почтовый ящик. Все четыре раза слоты пусты после выдачи, оба подготовленных каркаса израсходованы. Первая раскладка имеет косвенное подтверждение из стека afc9, четыре другие имеют прямые TAKE в 4763.
+* Двор II сохранил UUID 0ffcc1ac-cbb3-4079-a51c-abbbe046a4c0, оборот 2, две категории, лимит 16384, выплаты 64 и остаток 64. Исходная запись в сундуке совпала до и после проверки.
+
+Ключ 02 закрыт. В 10:39:21 МСК ведущий освободил окно. Forge подтвердил в 10:39:28. В [#1245](https://tfc-plans-fd2c.web.app/dev?task=1245) п. 4 принят, note:11303. Отказ afc9 сохранён отдельно.
