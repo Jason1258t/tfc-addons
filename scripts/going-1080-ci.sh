@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# One paired Gradle build against NeoForge .256. Not a game test, publish or release.
+set -euo pipefail
+[[ ${GITHUB_ACTIONS:-} == true && -n ${RUNNER_TEMP:-} && -n ${JAVA_HOME:-} ]]
+cd "$(dirname "$0")/.."
+ROOT="$PWD"
+INPUTS="$RUNNER_TEMP/going-1080-inputs"
+OUT="$RUNNER_TEMP/going-1080-output"
+[[ -d "$INPUTS" && ! -e "$OUT" && ! -e ee-extras-mod/libs && ! -e going-nuclear-extras-mod/libs ]]
+mkdir -m 700 "$OUT"
+# This step receives no secrets, only exact files. Never package third-party jars.
+[[ -z ${TFC_PACK_TOKEN:-} && -z ${TFC_PACK_URL:-} ]]
+export GRADLE_USER_HOME="$RUNNER_TEMP/going-1080-gradle"
+[[ ! -e "$GRADLE_USER_HOME" ]]
+mkdir -m 700 "$GRADLE_USER_HOME"
+sha() { sha256sum "$1" | awk '{print $1}'; }
+check() { [[ $(sha "$1") == "$2" ]] || { echo "PIN mismatch: $(basename "$1")" >&2; exit 1; }; }
+# Actual wrapper identity and official release BIN checksum; both separate existing projects share version.
+for sub in ee-extras-mod going-nuclear-extras-mod; do
+  check "$sub/gradle/wrapper/gradle-wrapper.jar" 7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172
+  grep -Fxq 'distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531' "$sub/gradle/wrapper/gradle-wrapper.properties"
+done
+check "$INPUTS/ImmersiveEngineering-1.21.1-12.4.2-194.jar" 45942985a4a4aebf265b8e22a0c54a96208637471f36f2532ff5d4911322debc
+check "$INPUTS/TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar" 46582bee3ad7f9086abc648970a0d0acb62993bfa30cdaa68a7195f6daae08e3
+check "$INPUTS/cc-tweaked-1.21.1-forge-1.120.2.jar" e8651fe24b384e925e563c9ad077644744474e2e7c0adb8e6d5b4757598dce9f
+check "$INPUTS/create-1.21.1-6.0.10.jar" ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a
+check "$INPUTS/electroenergetics-1.21.1-1.1.2.jar" 6789d11eb8e6bb00aa24c192a5ea471d3b710fffc9c45a03e79bc1979f48c233
+check "$INPUTS/goingnuclear-0.512-5-1.jar" aa645231f9ebece38aaa64c9692b0a0c06a2a76da66835c6af9242ec0ce27961
+printf 'SOURCE %s\n' "$(git rev-parse HEAD)"
+java -version; javac -version
+[[ $(javac -version 2>&1) == 'javac 21.0.13' ]]
+args=(--no-daemon --max-workers=2 --console=plain -Pneo_version=21.1.256 -Dorg.gradle.java.installations.auto-detect=false -Dorg.gradle.java.installations.auto-download=false -Dorg.gradle.java.installations.paths="$JAVA_HOME")
+(cd ee-extras-mod; MODS="$INPUTS" ./libs.sh; ./verify-game-label-registry.sh; ./gradlew "${args[@]}" build)
+# The .256 toolchain input JARs must be the official published artifacts, not the diagnostic .251 artifact.
+maven_cache="$GRADLE_USER_HOME/caches/modules-2/files-2.1/net.neoforged"
+neo_cache="$maven_cache/neoforge/21.1.256"
+verify_maven() {
+  local dir=$1 name=$2 expected=$3
+  local -a found=()
+  # Only exact filename under pinned Maven version; duplicates are rejected.
+  mapfile -t found < <(find "$dir" -type f -name "$name")
+  [[ ${#found[@]} == 1 ]]; check "${found[0]}" "$expected"; printf 'MAVEN PIN %s %s\n' "$name" "$expected"
+}
+verify_maven "$neo_cache" neoforge-21.1.256-universal.jar e0a08bae5cea95be96c09770530f5643bb183af8af59c64694eb346cb4c93fa4
+verify_maven "$neo_cache" neoforge-21.1.256-userdev.jar c6959e3d8f8a79a91210e7c2c69c4d0f57a6c2b8764ed9821e82ac69757ab22a
+verify_maven "$neo_cache" neoforge-21.1.256-moddev-config.json 7516e36ed920a1004e5ea1c786bd51c80b5ae7b50ccd92e1352d8596d1bebd4e
+verify_maven "$maven_cache/neoform/1.21.1-20240808.144430" neoform-1.21.1-20240808.144430.zip 3fcdf0f0d115774cfceaf206a05a6dc964e2189bfd00f5b5f863e37f4b7733c7
+verify_maven "$maven_cache/moddev-gradle/2.0.148" moddev-gradle-2.0.148.jar e4cab1e28fcede52101ffc5bb5052fe8a4dd41b699992c52c8ec1c267e306017
+verify_maven "$maven_cache/neoform-runtime/2.0.31" neoform-runtime-2.0.31-all.jar 6f5b0aae7e423efeea21cb848c5096e76fc4eec40256cbefdcfaa1583b197c07
+# Gradle module metadata may omit the POM from the artifact cache. If consumed, verify it.
+if find "$neo_cache" -type f -name neoforge-21.1.256.pom | grep -q .; then
+  verify_maven "$neo_cache" neoforge-21.1.256.pom 5db4973b7e7287af664ee745c106dd1b5720ee5fdb82ae23f2ec230a417fdcb3
+fi
+# sources artifact might be unused by a command-line build; verify it if present, no unnecessary fetch.
+if find "$neo_cache" -type f -name neoforge-21.1.256-sources.jar | grep -q .; then
+  verify_maven "$neo_cache" neoforge-21.1.256-sources.jar f4fb32a6b34ef7cb1f529dcccd2e9980eb2edf5298b4de0832af4b9bcfa86b81
+fi
+# Verify actual official NeoForm mapped .256 output, not previous .251 or a diagnostic JAR.
+python3 - "$GRADLE_USER_HOME" <<'PYMAP'
+import sys,pathlib,json,hashlib
+r=pathlib.Path(sys.argv[1])/'caches/neoformruntime/intermediate_results'
+found=[]
+for m in r.glob('compiledWithNeoForge_*.txt'):
+ d=json.loads(m.read_text()); a=str(d.get('components',{}).get('injectSource[0].cache-key',{}).get('annotation',''))
+ assert '/neoforge/21.1.256/' in a and a.endswith('neoforge-21.1.256-universal.jar'), 'unexpected mapped NeoForge input'
+ j=m.with_name(m.stem+'_output.jar');assert j.is_file();found.append(j)
+assert len(found)==1, 'expected exactly one mapped .256 artifact'
+j=found[0];print('MAPPED .256',j.name,j.stat().st_size,hashlib.sha256(j.read_bytes()).hexdigest())
+PYMAP
+EE_JAR="$ROOT/ee-extras-mod/build/libs/ee-extras-2.32.0-label-candidate.jar"
+[[ -f $EE_JAR ]]; EE_SHA=$(sha "$EE_JAR")
+(cd going-nuclear-extras-mod; EE_LABEL_API_JAR="$EE_JAR" EE_LABEL_API_SHA256="$EE_SHA" GOING_NUCLEAR_JAR="$INPUTS/goingnuclear-0.512-5-1.jar" CREATE_JAR="$INPUTS/create-1.21.1-6.0.10.jar" ./libs.sh; ./verify-contract.sh; ./gradlew "${args[@]}" build)
+GOING_JAR="$ROOT/going-nuclear-extras-mod/build/libs/going-nuclear-extras-0.1.0-candidate.jar"
+[[ -f $GOING_JAR ]]
+# Archive integrity and provenance. Never include dependency jars or third-party classes in candidate.
+python3 - "$EE_JAR" "$GOING_JAR" "$EE_SHA" <<'PY'
+import sys,hashlib,zipfile,tomllib,pathlib
+for path,mod,cls in ((sys.argv[1],'ee_extras','ee/extras/api/ExternalGameLabels.class'),(sys.argv[2],'going_nuclear_extras','tfcstudio/goingnuclearextras/OptionalEeLabelBridge.class')):
+ p=pathlib.Path(path);b=p.read_bytes();sha=hashlib.sha256(b).hexdigest()
+ with zipfile.ZipFile(p) as z:
+  names=z.namelist();assert z.testzip() is None and len(names)==len(set(names)) and cls in names
+  assert not any(n.lower().endswith('.jar') or n.startswith(('com/example/goingnuclear/','com/simibubi/create/')) for n in names)
+  d=tomllib.loads(z.read('META-INF/neoforge.mods.toml').decode());assert [x['modId'] for x in d['mods']]==[mod]
+ if mod=='ee_extras': assert sha==sys.argv[3]
+ print('CANDIDATE',mod,p.stat().st_size,sha,len(names))
+PY
+cp -- "$EE_JAR" "$GOING_JAR" "$OUT/"
+( cd "$OUT"; sha256sum ./*.jar > SHA256SUMS; cat SHA256SUMS )
+printf 'GRADLE_PAIRED_256_PASS (source build + checks only; NO GAME / NO RELEASE)\n'
