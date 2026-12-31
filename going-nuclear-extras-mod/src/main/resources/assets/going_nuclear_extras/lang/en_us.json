@@ -1,0 +1,17 @@
+{
+  "going_nuclear_extras.desk.source": "Game desk snapshot",
+  "going_nuclear_extras.desk.no_data": "Snapshot: no data",
+  "going_nuclear_extras.desk.not_assembled": "Snapshot: not assembled",
+  "going_nuclear_extras.desk.game_stop": "Snapshot: game stop",
+  "going_nuclear_extras.desk.cold": "Snapshot: cold",
+  "going_nuclear_extras.desk.heating": "Snapshot: heating",
+  "going_nuclear_extras.desk.critical": "Snapshot: critical",
+  "going_nuclear_extras.desk.power": "Snapshot: running",
+  "going_nuclear_extras.desk.overheated": "Snapshot: overheated",
+  "going_nuclear_extras.desk.fuel_damage": "Snapshot: damage",
+  "going_nuclear_extras.desk.meltdown": "Snapshot: incident",
+  "going_nuclear_extras.material.ore": "Game label: ore material",
+  "going_nuclear_extras.material.powder": "Game label: powder",
+  "going_nuclear_extras.material.ingot": "Game label: ingot",
+  "going_nuclear_extras.material.other": "Game label: material"
+}

@@ -1,0 +1,38 @@
+modLoader = "javafml"
+loaderVersion = "[2,)"
+license = "MIT"
+
+[[mods]]
+modId = "going_nuclear_extras"
+version = "0.1.0-candidate"
+displayName = "Going Nuclear Extras"
+authors = "TFC Studio"
+description = "Кандидат: только метки игровых материалов и снимок состояния игрового пульта для табло Create."
+
+[[dependencies.going_nuclear_extras]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.256,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.going_nuclear_extras]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.going_nuclear_extras]]
+modId = "create"
+type = "required"
+versionRange = "[6.0.10]"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.going_nuclear_extras]]
+modId = "goingnuclear"
+type = "required"
+versionRange = "[0.512-5-1]"
+ordering = "AFTER"
+side = "BOTH"

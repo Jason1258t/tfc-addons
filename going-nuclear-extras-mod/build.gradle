@@ -1,0 +1,23 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = mod_version
+group = 'tfcstudio.goingnuclearextras'
+base { archivesName = 'going-nuclear-extras' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = neo_version
+    mods {
+        going_nuclear_extras { sourceSet sourceSets.main }
+    }
+}
+
+dependencies {
+    // Только для компиляции; libs.sh принимает уже имеющиеся артефакты и проверяет хеши.
+    compileOnly fileTree(dir: 'libs', include: '*.jar')
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
