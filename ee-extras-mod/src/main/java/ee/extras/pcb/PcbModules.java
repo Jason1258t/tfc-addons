@@ -111,7 +111,7 @@ final class PcbModules {
                 case ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR -> "Питание";
                 case MECHANICAL_TIMER, CLOCK -> "Время";
                 case TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR,
-                     L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR -> "Датчики";
+                     L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR, L3_EXTERNAL_LABEL -> "Датчики";
                 case COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, LOGIC_GATES -> "Логика";
                 default -> "Коммутация";
             };
@@ -194,6 +194,7 @@ final class PcbModules {
             new Module(Kind.L3_CC_PORT, "Порт CC: Tweaked", "cc_port", 3, 2, 3),
             new Module(Kind.L3_STRIP, "Адресуемая полоса L3", "l3_strip", 2, 5, 3, 5),
             new Module(Kind.L3_NVRAM, "NVRAM данных L3", "counter", 3, 2, 3),
+            new Module(Kind.L3_EXTERNAL_LABEL, "Чтение игровой метки L3", "l3_external_label", 3, 2, 3),
     };
 
     private PcbModules() {}

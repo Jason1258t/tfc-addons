@@ -505,5 +505,6 @@
   "ee_extras.pcb.probe.glow_off": "Не горит",
   "ee_extras.pcb.probe.error": "Ошибка сессии",
   "ee_extras.pcb.probe.timedout": "Тайм-аут сессии",
-  "ee_extras.pcb.probe.limited": "Лимит напряжения/мощности превышен"
+  "ee_extras.pcb.probe.limited": "Лимит напряжения/мощности превышен",
+  "item.ee_extras.pcb_l3_external_label": "Считыватель игровой метки L3"
 }

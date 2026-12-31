@@ -2,11 +2,11 @@ package tfcstudio.goingnuclearextras;
 
 /**
  * Pure, unregistered view contract to review before any EE Extras L3 integration.
- * Nothing here is an EE API or a runtime registration: EE 2.31.0 has no confirmed public
- * external snapshot-provider registry. The result is a qualitative cached game label only.
+ * Fixture-side counterpart to the candidate API gate; this class is not the runtime registration.
+ * The result is a qualitative cached game label only.
  */
 final class ProposedL3SnapshotView {
-    static final String CHECKED_EE_VERSION = "2.31.0";
+    static final String CHECKED_EE_VERSION = "2.32.0-label-candidate";
     static final String CHECKED_SOURCE_VERSION = "0.512-5-1";
     static final String SOURCE_BLOCK_ID = "goingnuclear:control_desk";
     private static final String NO_DATA = "going_nuclear_extras.desk.no_data";

@@ -43,6 +43,7 @@ final class PcbModuleBusNames {
             case L3_CPU -> "cpu";
             case L3_RAM -> "ram";
             case L3_NVRAM -> "nvram";
+            case L3_EXTERNAL_LABEL -> "snapshot";
             case L3_KEYBOARD -> "kbd";
             case L3_DISPLAY -> "display";
             case L3_TIMER -> "timer";

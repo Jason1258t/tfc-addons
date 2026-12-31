@@ -43,7 +43,7 @@ public final class GameReadContractTest {
         var good = new ProposedL3SnapshotView.Context(ee, source, desk, true, true, true);
         var cached = new ProposedL3SnapshotView.Snapshot(true, true, false, "POWER");
         equal(p + "power", ProposedL3SnapshotView.label(good, cached));
-        for (String version : java.util.Arrays.asList(null, "", "2.30.0", "2.31.0-dev", "2.31.1"))
+        for (String version : java.util.Arrays.asList(null, "", "2.30.0", "2.31.0", "2.32.0"))
             equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(version, source, desk, true, true, true), cached));
         for (String version : java.util.Arrays.asList(null, "", "future", "0.512-5-1-dev"))
             equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(ee, version, desk, true, true, true), cached));
@@ -61,6 +61,16 @@ public final class GameReadContractTest {
         // A valid previous observation must not be retained after the source disappears.
         equal(p + "power", ProposedL3SnapshotView.label(good, cached));
         equal(p + "no_data", ProposedL3SnapshotView.label(good, null));
+
+        var tokens = DeskLabelTokens.vocabulary();
+        equal(9, tokens.size());
+        equal(9L, tokens.values().stream().distinct().count());
+        equal("going_nuclear_extras:desk/power", DeskLabelTokens.id(p + "power"));
+        equal(null, DeskLabelTokens.id(p + "no_data"));
+        equal(null, DeskLabelTokens.id(p + "unknown"));
+        equal(null, DeskLabelTokens.id(null));
+        try { tokens.clear(); throw new AssertionError("mutable label tokens"); }
+        catch (UnsupportedOperationException expected) { }
 
         if (args.length == 1 && args[0].equals("--list-ids")) all.keySet().stream().sorted().forEach(System.out::println);
         else System.out.println("PASS: 80 immutable exact game-item labels; snapshot status, unavailable states and unregistered L3 view gate");

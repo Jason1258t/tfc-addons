@@ -192,3 +192,12 @@ def pcbCompilerIfCheck = tasks.register('pcbCompilerIfCheck', JavaExec) {
     mainClass = 'ee.extras.pcb.lang.CompilerIfCheck'
 }
 tasks.named('check') { dependsOn pcbCompilerIfCheck }
+
+// External categorical label: exact old v9 topology and scoped read-only register verification.
+def pcbExternalLabelCheck = tasks.register('pcbExternalLabelCheck', JavaExec) {
+    dependsOn tasks.named('pcbBindingVerificationClasses')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.pcbBindingVerification.output + sourceSets.pcbBindingVerification.compileClasspath
+    mainClass = 'ee.extras.pcb.PcbExternalLabelCheck'
+}
+tasks.named('check') { dependsOn pcbExternalLabelCheck }
