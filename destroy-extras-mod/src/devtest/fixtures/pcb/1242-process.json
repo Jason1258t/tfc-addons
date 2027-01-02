@@ -1,0 +1,1 @@
+{"columns":["stage","a","b","dust","out","fluid"],"cases":[["DARK",0,0,0,0,null],["UV",50,50,0,100,"destroy_extras:hydrogen_chloride"],["BASIC",100,400,2,500,"destroy:mixture"],["ANALYSE",500,0,0,500,"destroy_extras:etching_solution"]]}

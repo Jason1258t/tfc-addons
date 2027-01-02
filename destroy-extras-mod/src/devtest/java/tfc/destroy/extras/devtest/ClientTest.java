@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -39,6 +40,62 @@ public final class ClientTest {
 
     public ClientTest() {
         String requested = Scene.requested();
+        if ("industry-board".equals(requested) || "industry-board-pages".equals(requested)) {
+            scene = new Scene(requested);
+            scene.ticks(600).client("EMI ручная маска", () -> BoardPages.mask(scene))
+                .ticks(30).client("Окно маски", () -> check("Открыта маска", recipeScreen())).shot("mask-l1")
+                .client("Закрыть рецепт маски", () -> mc().setScreen(null))
+                .ticks(10).client("EMI оборот раствора", () -> {
+                    if ("industry-board-pages".equals(requested)) BoardPages.showReturn(scene);
+                    else BoardPages.regeneration(scene);
+                })
+                .ticks(30).client("Окно возврата", () -> check("Открыт возврат", recipeScreen())).shot("return-l1")
+                .client("Закрыть возврат", () -> mc().setScreen(null));
+            Scene.launch(scene::start);
+            return;
+        }
+        if ("industry-process".equals(requested)) {
+            scene = new Scene(requested);
+            scene.ticks(600).client("JEI химические процессы", () -> {
+                jei("chemical_process");
+                ProcessPages.check(scene);
+            });
+            scene.ticks(30).client("Окно химических процессов", () -> check("Открыты процессы", recipeScreen()))
+                .shot("chemical-process").client("Закрыть процессы", () -> mc().setScreen(null));
+            Scene.launch(scene::start);
+            return;
+        }
+        if ("industry-wave".equals(requested)) {
+            scene = IndustryScene.create();
+            for (String id : List.of("centrifuge", "column")) {
+                scene.client("JEI " + id, () -> {
+                    jei(id);
+                    IndustryScene.checkRecipes(scene, id);
+                });
+                scene.ticks(30).client("окно JEI " + id, () -> check("открыт список " + id, recipeScreen()))
+                    .shot("jei-" + id).client("закрыть JEI", () -> mc().setScreen(null));
+                scene.client("Показать пример разделения смеси " + id, () -> showFractions(id));
+                scene.ticks(25).client("Окно фракций " + id, () -> check("Открыт пример " + id, recipeScreen()))
+                    .shot("fractions-" + id).client("Закрыть пример", () -> mc().setScreen(null));
+            }
+            scene.client("Проверить рецепты анализатора", () -> {
+                var manager = EmiApi.getRecipeManager();
+                var category = manager.getCategories().stream()
+                    .filter(c -> DestroyExtras.rl("chemical_process").equals(c.getId())).findFirst().orElseThrow();
+                for (var entry : tfc.destroy.extras.fluids.ProcessFraction.values()) {
+                    if (entry.molecule() == null) continue;
+                    var id = BuiltInRegistries.FLUID.getKey(entry.fluid());
+                    var matches = manager.getRecipes(category).stream()
+                        .filter(r -> r.getOutputs().stream().anyMatch(f -> id.equals(f.getId()))).toList();
+                    check("Анализатор EMI " + id, matches.size() == 1);
+                    if (matches.size() == 1 && id.getPath().equals("ethanol")) EmiApi.displayRecipe(matches.getFirst());
+                }
+            });
+            scene.ticks(25).client("Окно анализатора", () -> check("Открыт этанол", recipeScreen()))
+                .shot("analysis-ethanol").client("Закрыть анализатор", () -> mc().setScreen(null));
+            Scene.launch(scene::start);
+            return;
+        }
         if ("vat-uv".equals(requested)) {
             scene = new Scene("vat-uv");
             NeoForge.EVENT_BUS.addListener(this::screen);
@@ -50,7 +107,7 @@ public final class ClientTest {
                 jei("metallurgy");
                 var manager = Internal.getJeiRuntime().getRecipeManager();
                 var type = manager.getRecipeType(DestroyExtras.rl("metallurgy")).orElseThrow();
-                check("JEI: все 23 рецепта процессора", manager.createRecipeLookup(type).get().count() == 23);
+                check("JEI: все рецепты процессора", manager.createRecipeLookup(type).get().count() == BoardPages.metallurgyIds().size());
             });
             scene.ticks(35).client("окно JEI", () -> check("открыт список JEI", recipeScreen())).shot("jei");
             scene.client("EMI металлургия", () -> {
@@ -59,7 +116,7 @@ public final class ClientTest {
                 var manager = EmiApi.getRecipeManager();
                 var category = manager.getCategories().stream()
                     .filter(v -> DestroyExtras.rl("metallurgy").equals(v.getId())).findFirst().orElseThrow();
-                check("EMI: все 23 рецепта процессора", manager.getRecipes(category).size() == 23);
+                check("EMI: все рецепты процессора", manager.getRecipes(category).size() == BoardPages.metallurgyIds().size());
             });
             scene.ticks(35).client("окно EMI", () -> check("открыт список EMI", recipeScreen())).shot("emi");
             scene.client("закрыть рецепты", () -> mc().setScreen(null));
@@ -362,6 +419,18 @@ public final class ClientTest {
             mc().setScreen(null);
             Internal.getJeiRuntime().getRecipesGui().showTypes(List.of(type));
         }
+    }
+
+    // JemiRecipesGui.showRecipes открывает всю категорию. Для отдельного кадра выбираем рецепт по его выходу.
+    private void showFractions(String machine) {
+        var manager = EmiApi.getRecipeManager();
+        var category = manager.getCategories().stream()
+            .filter(c -> DestroyExtras.rl(machine).equals(c.getId())).findFirst().orElseThrow();
+        var water = DestroyExtras.rl("process_water");
+        var demos = manager.getRecipes(category).stream()
+            .filter(r -> r.getOutputs().stream().anyMatch(f -> water.equals(f.getId()))).toList();
+        check("Один пример " + machine + " с технологической водой", demos.size() == 1);
+        if (demos.size() == 1) EmiApi.displayRecipe(demos.getFirst());
     }
 
     private void emi(String category) {

@@ -1,12 +1,12 @@
 {
   "id": "destroy_bridge",
   "name": "Destroy Bridge — ранний прототип",
-  "version": "0.2.0",
-  "jar": "destroy-bridge-0.2.0.jar",
-  "sha256": "10cca73ce745a1e485915b72dccb553468f066c13c1f3d0fe1945600e8d116e1",
+  "version": "0.2.1",
+  "jar": "destroy-bridge-0.2.1.jar",
+  "sha256": "0b201969c79e7a7531cd8f3691345c1ba440a0546ad8bd7f8ecc4a69083c7de2",
   "order": 800,
   "side": "both",
   "summary": "Техническая зависимость Destroy Extras: адаптеры TFC/Destroy, атомарные операции и настраиваемые режимы питания EE 240/300/600 В.",
-  "needs": "Сервер и все игроки вместе с Destroy Extras 0.5.0, Destroy 0.4.6-eligibbs, Petrolpark 1.5.11 и Electro Energetics 1.1.2+. Самостоятельных блоков и рецептов нет.",
+  "needs": "Сервер и все игроки вместе с Destroy Extras 0.13.2, Destroy 0.4.6-eligibbs, Petrolpark 1.5.11, Create 6.0.10 и Electro Energetics 1.1.2+. Принят интеграционный профиль NeoForge 21.1.251, EE Extras 2.31.0. Самостоятельных блоков и рецептов нет.",
   "blocks": []
 }

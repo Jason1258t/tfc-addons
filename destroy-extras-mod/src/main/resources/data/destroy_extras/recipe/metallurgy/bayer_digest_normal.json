@@ -1,0 +1,54 @@
+{
+  "type": "destroy_extras:metallurgy",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "tfc_ie_addon"
+    }
+  ],
+  "ingredients": [
+    {
+      "item": "tfc_ie_addon:ore/normal_bauxite"
+    },
+    {
+      "type": "destroy:mixture_with_salt",
+      "cation": "destroy:sodium_ion",
+      "anion": "destroy:hydroxide",
+      "concentration": 1.0,
+      "amount": 1250
+    }
+  ],
+  "results": [
+    {
+      "id": "destroy_extras:red_mud",
+      "count": 5
+    },
+    {
+      "id": "destroy:mixture",
+      "amount": 1250,
+      "components": {
+        "destroy:mixture": {
+          "TranslationKey": "destroy_extras.fluid.sodium_aluminate",
+          "Contents": [
+            {
+              "Molecule": "destroy:sodium_ion",
+              "Concentration": 1
+            },
+            {
+              "Molecule": "destroy:hydroxide",
+              "Concentration": 1
+            },
+            {
+              "Molecule": "destroy:water",
+              "Concentration": 4
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "processing_time": 1500,
+  "voltage": 240,
+  "current": 6,
+  "priority": 0
+}

@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "textures": {
+    "particle": "destroy_extras:block/centrifuge/wave1"
+  },
+  "model": "destroy_extras:models/block/centrifuge/inner.obj"
+}

@@ -1,0 +1,20 @@
+{
+  "type": "destroy_extras:separation",
+  "machine": "centrifuge",
+  "feed": {
+    "type": "neoforge:single",
+    "fluid": "tfc:olive_oil_water",
+    "amount": 250
+  },
+  "outputs": [
+    {
+      "id": "minecraft:water",
+      "amount": 200
+    },
+    {
+      "id": "tfc:olive_oil",
+      "amount": 50
+    }
+  ],
+  "duration": 125
+}

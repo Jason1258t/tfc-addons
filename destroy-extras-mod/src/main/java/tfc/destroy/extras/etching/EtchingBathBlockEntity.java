@@ -100,8 +100,13 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
         }
     };
 
-    /** Все стороны принимают раствор; откачка начинает с отдельного бака отработки. Старые баки доступны для возврата. */
-    public final IFluidHandler fluids = new IFluidHandler() {
+    /** Подача сохранена с шести сторон. Снизу можно откачать только отработку. */
+    public final IFluidHandler wasteOutlet = new BathPort(true);
+    public final IFluidHandler fluids = new BathPort(false);
+
+    private final class BathPort implements IFluidHandler {
+        private final boolean wasteOnly;
+        BathPort(boolean wasteOnly) { this.wasteOnly = wasteOnly; }
         private FluidTank tankAt(int index) { return switch (index) { case 0 -> spent; case 1 -> input; case 2 -> hydrochloricAcid; default -> water; }; }
         public int getTanks() {
             return 4;
@@ -116,23 +121,32 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
             return tank == 1 && input.isFluidValid(stack);
         }
         public int fill(FluidStack stack, FluidAction action) {
+            // Подпитка возврата M13. Воду учитывает тот же бак Destroy, что и исходный раствор.
+            if (stack.is(Fluids.WATER) && !stack.isEmpty() && input.getFluidAmount() < 250
+                && petrolpark.mc.destroy.DestroyFluids.isMixture(input.getFluid())
+                && EtchingChemistry.moles(input.getFluid(), petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules.IRON_III) > 0) {
+                int n = Math.min(250 - input.getFluidAmount(), stack.getAmount());
+                var water = petrolpark.mc.destroy.chemistry.legacy.LegacyMixture.pure(
+                    petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules.WATER);
+                return input.fill(petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid.of(n, water), action);
+            }
             return input.fill(stack, action);
         }
         public FluidStack drain(FluidStack stack, FluidAction action) {
-            for (int i = 0; i < getTanks(); i++) {
+            for (int i = 0; i < (wasteOnly ? 1 : getTanks()); i++) {
                 FluidStack result = tankAt(i).drain(stack, action);
                 if (!result.isEmpty()) return result;
             }
             return FluidStack.EMPTY;
         }
         public FluidStack drain(int amount, FluidAction action) {
-            for (int i = 0; i < getTanks(); i++) {
+            for (int i = 0; i < (wasteOnly ? 1 : getTanks()); i++) {
                 FluidStack result = tankAt(i).drain(amount, action);
                 if (!result.isEmpty()) return result;
             }
             return FluidStack.EMPTY;
         }
-    };
+    }
 
     private RecipeManager recipeManager;
     private RecipeHolder<EtchingRecipe> recipe;
@@ -151,7 +165,7 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
         return new GeniusFluidTank(capacity, stack -> {}) {
             @Override
             public boolean isFluidValid(FluidStack stack) {
-                return validator.test(stack);
+                return EtchingChemistry.intact(stack) && EtchingChemistry.intact(getFluid()) && validator.test(stack);
             }
 
             @Override
@@ -270,7 +284,8 @@ public final class EtchingBathBlockEntity extends SmartBlockEntity implements IH
 
     /** Survival-граница M3: 25 мБ чистого HCl + 250 мБ воды атомарно дают 275 мБ кислоты. */
     private void absorbAcid() {
-        if (hydrochloricAcid.getFluidAmount() < 25 || water.getFluidAmount() < 250) return;
+        if (hydrochloricAcid.getFluidAmount() < 25 || water.getFluidAmount() < 250
+            || !EtchingChemistry.isPureAcidGas(hydrochloricAcid.getFluid()) || !EtchingChemistry.intact(water.getFluid())) return;
         FluidStack waterStack = water.getFluid().copyWithAmount(250);
         if (waterStack.getFluid() == Fluids.WATER) {
             waterStack = MixtureFluid.of(250, new LegacyMixture().addMolecule(DestroyMolecules.WATER,

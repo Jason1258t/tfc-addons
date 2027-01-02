@@ -135,11 +135,13 @@ public final class FluidInterfaceBlockEntity extends BlockEntity implements IHav
         FluidStack stack = diagnosticFluid();
         if (!stack.isEmpty()) {
             tooltip.add(Component.translatable("fluid_interface.destroy_extras.fluid", stack.getHoverName()));
-            double ferric = EtchingChemistry.moles(stack, DestroyMolecules.IRON_III) / Math.max(1, stack.getAmount());
-            tooltip.add(Component.translatable("fluid_interface.destroy_extras.ferric", String.format(Locale.ROOT, "%.4f", ferric), IdentifiedFluids.MINIMUM_FERRIC_CONCENTRATION));
-            if (status == Status.UNRECOGNISED) tooltip.add(Component.translatable("fluid_interface.destroy_extras.low_iron"));
-            if (stack.is(IdentifiedFluids.ETCHANT.get()) && !EtchingChemistry.canEtch(stack.copyWithAmount(250), 250, 3))
-                tooltip.add(Component.translatable("fluid_interface.destroy_extras.invalid_etchant"));
+            if (ProcessGas.detect(stack) == null && (stack.is(IdentifiedFluids.ETCHANT.get()) || EtchingChemistry.moles(stack, DestroyMolecules.IRON_III) > 0)) {
+                double ferric = EtchingChemistry.moles(stack, DestroyMolecules.IRON_III) / Math.max(1, stack.getAmount());
+                tooltip.add(Component.translatable("fluid_interface.destroy_extras.ferric", String.format(Locale.ROOT, "%.4f", ferric), IdentifiedFluids.MINIMUM_FERRIC_CONCENTRATION));
+                if (status == Status.UNRECOGNISED) tooltip.add(Component.translatable("fluid_interface.destroy_extras.low_iron"));
+                if (stack.is(IdentifiedFluids.ETCHANT.get()) && !EtchingChemistry.canEtch(stack.copyWithAmount(250), 250, 3))
+                    tooltip.add(Component.translatable("fluid_interface.destroy_extras.invalid_etchant"));
+            }
         }
         tooltip.add(Component.translatable("fluid_interface.destroy_extras.power", (int) VOLTAGE, (int) CURRENT));
         tooltip.add(Component.translatable("fluid_interface.destroy_extras.input_side"));

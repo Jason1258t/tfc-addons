@@ -1,0 +1,57 @@
+diff --git a/config/ftbquests/quests/chapters/chemistry.snbt b/config/ftbquests/quests/chapters/chemistry.snbt
+index 002b19d80088c3ac926d4a82cabeb74737f33e56..8d94aad67420e7b8bb8b355d2989473873eae64c 100644
+--- a/config/ftbquests/quests/chapters/chemistry.snbt
++++ b/config/ftbquests/quests/chapters/chemistry.snbt
+@@ -71,7 +71,7 @@
+ 			}]
+ 			tasks: [{
+ 				id: "5F177B1346305C28"
+-				item: { count: 1, id: "firmalife:metal/ingot/stainless_steel" }
++				item: { components: { "ftbfiltersystem:filter": "or(item(firmalife:metal/ingot/stainless_steel) item(destroy:stainless_steel_ingot))" }, count: 1, id: "ftbfiltersystem:smart_filter" }
+ 				type: "item"
+ 			}]
+ 			x: 1.5d
+@@ -88,7 +88,7 @@
+ 			tasks: [{
+ 				count: 6L
+ 				id: "3F2F32A6DA0E2AB9"
+-				item: { count: 1, id: "firmalife:metal/sheet/stainless_steel" }
++				item: { components: { "ftbfiltersystem:filter": "or(item(firmalife:metal/sheet/stainless_steel) item(destroy:stainless_steel_sheet))" }, count: 1, id: "ftbfiltersystem:smart_filter" }
+ 				type: "item"
+ 			}]
+ 			x: 3.0d
+diff --git a/config/ftbquests/quests/lang/ru_ru.snbt b/config/ftbquests/quests/lang/ru_ru.snbt
+index d075f4ec4747526eb13adb20281ff41a9cf8670a..832cdaee1eac2dd31dd72d3ee842f08c20363c0f 100644
+--- a/config/ftbquests/quests/lang/ru_ru.snbt
++++ b/config/ftbquests/quests/lang/ru_ru.snbt
+@@ -4997,12 +4997,14 @@
+ 	quest.05AC4D5D1D9A8A61.quest_desc: ["Некоторые вещества Destroy ядовиты, а газ из отдушины чана загрязняет воздух. Противогаз и костюм химзащиты собираются на механическом крафтере Create."]
+ 	quest.7ED01637134E07A3.title: "Нержавеющая сталь"
+ 	quest.7ED01637134E07A3.quest_desc: [
+-		"Нержавейка — главный материал химического оборудования и самая дорогая часть начала."
+-		""
+-		"Смешивание в &cнагретой&r чаше: 2 кусочка хрома + 1 никелевый слиток + 1 древесный уголь + 2 железных слитка. Хром — из хромита Firmalife, никель — из гарниерита TFC."
++		"Получите слиток нержавеющей стали. Для задания подходит слиток Firmalife или Destroy."
++		"Для газового фильтра и контроллера понадобятся листы Destroy. Посмотрите в JEI рецепт прессования слитка Destroy."
+ 	]
+ 	quest.7BCC2E04448D62D5.title: "Листы нержавейки"
+-	quest.7BCC2E04448D62D5.quest_desc: ["На газовый фильтр и контроллер чана нужно &e6 листов&r нержавейки. Листы делают под прессом Create или на наковальне."]
++	quest.7BCC2E04448D62D5.quest_desc: [
++		"Соберите шесть листов нержавеющей стали. Для зачёта подходят листы Firmalife и Destroy."
++		"Для сборки отложите &e6 листов Destroy&r. Два уйдут на газовый фильтр, ещё четыре вместе с этим фильтром — на контроллер чана. Листы Firmalife для этих рецептов не подходят."
++	]
+ 	quest.15F8855974B9F275.title: "Сетка"
+ 	quest.15F8855974B9F275.quest_desc: ["Сетка для газового фильтра: 4 нити в ромб — шерстяная пряжа TFC или ананасовая пряжа Firmalife."]
+ 	quest.60690E6DA85809DA.title: "Кремнезём"
+@@ -5016,9 +5018,9 @@
+ 		"Позже, когда будет щёлочь из электролизёра, есть и химический путь: каолинитовый порошок + кремнезём + раствор NaOH в нагретой чаше."
+ 	]
+ 	quest.0026E39819305828.title: "Газовый фильтр"
+-	quest.0026E39819305828.quest_desc: ["2 листа нержавейки + сетка + уголь (подойдёт древесный, кокс или лигнит) + цеолит."]
++	quest.0026E39819305828.quest_desc: ["Возьмите &e2 листа нержавеющей стали Destroy&r, сетку, цеолит и уголь. Подойдёт древесный уголь, кокс или лигнит."]
+ 	quest.22FDCBC4C348E286.title: "Контроллер чана"
+-	quest.22FDCBC4C348E286.quest_desc: ["Контроллер — сердце чана: 4 листа нержавейки и газовый фильтр."]
++	quest.22FDCBC4C348E286.quest_desc: ["Соедините газовый фильтр с &e4 листами нержавеющей стали Destroy&r. Вместе с фильтром на контроллер уйдёт шесть листов Destroy."]
+ 	task.55BAC9795D100EC5.title: "Чан собран"
+ 	quest.5C6553F4E8AB5661.title: "Первый чан"
+ 	quest.5C6553F4E8AB5661.quest_subtitle: "Медь снизу, стекло сверху"

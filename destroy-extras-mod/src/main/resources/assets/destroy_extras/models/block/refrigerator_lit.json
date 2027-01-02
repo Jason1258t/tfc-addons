@@ -1,0 +1,6 @@
+{
+  "parent": "destroy_extras:block/refrigerator",
+  "textures": {
+    "lamp": "destroy_extras:block/machines/refrigerator_light"
+  }
+}

@@ -1,0 +1,18 @@
+<form id="return-calc" class="calc">
+<h2 id="возврат-l1">Планировщик возврата L1</h2>
+<p>Введите показания баков процессора в мБ. Исходный пример продолжает маршрут двух готовых плат. Для третьей доступно 50 мБ воды. <a href="#route">Открыть маршрут</a>.</p>
+<fieldset>
+<legend>Регенерация и повторное травление</legend>
+<div class="calc-row">
+<label>Запад · отработка<input name="spent" type="number" min="0" max="8000" inputmode="numeric" value="500" required></label>
+<label>Север · чистый хлор<input name="chlorine" type="number" min="0" max="8000" inputmode="numeric" value="50" required></label>
+<label>Вода для долива<input name="water" type="number" min="0" max="8000" inputmode="numeric" value="50" required></label>
+<label>Восток · занято<input name="east" type="number" min="0" max="8000" inputmode="numeric" value="0" required></label>
+<label>Юг · занято<input name="south" type="number" min="0" max="8000" inputmode="numeric" value="0" required></label>
+<label>Мешалка Create<select name="mixer"><option value="0">Нет</option><option value="1">Работает</option></select></label>
+</div>
+<output aria-live="polite"></output>
+<p>Питание постоянно, смеси совместимы, выходы до конца регенерации закрыты. Дозируйте в пустую ванну по 200 мБ возврата, затем 50 мБ воды. Отводите отработку каждой платы. Заготовок и масок хватает. Время перегрузки и повторная переработка в расчёт не входят.</p>
+</fieldset>
+<button type="button">Вернуть исходные значения</button>
+</form>

@@ -159,6 +159,11 @@ public final class DestroyExtras {
         GasTankMultiblock.register();
         GasPipes.register(modBus);
         GasFillingStation.register(modBus);
+        tfc.destroy.extras.air.AirCollector.register(modBus);
+        tfc.destroy.extras.reactor.Reactors.register();
+        tfc.destroy.extras.column.Column.register(modBus);
+        tfc.destroy.extras.centrifuge.Centrifuge.register(modBus);
+        tfc.destroy.extras.cold.Refrigerator.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
@@ -179,7 +184,8 @@ public final class DestroyExtras {
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, FLUID_INTERFACE_BE.get(), (be, side) -> be.port(side));
-        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ETCHING_BATH_BE.get(), (be, side) -> be.fluids);
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ETCHING_BATH_BE.get(),
+            (be, side) -> side == net.minecraft.core.Direction.DOWN ? be.wasteOutlet : be.fluids);
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ETCHING_BATH_BE.get(), (be, side) -> be.automation);
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, METALLURGY_BE.get(), (be, side) -> {
             if (side == Direction.NORTH) return be.reagent;
@@ -187,7 +193,7 @@ public final class DestroyExtras {
             if (side == Direction.SOUTH) return be.secondaryOutput;
             return be.input;
         });
-        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, METALLURGY_BE.get(), (be, side) -> be.items);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, METALLURGY_BE.get(), (be, side) -> be.itemPort(side));
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
@@ -197,6 +203,9 @@ public final class DestroyExtras {
             event.accept(GasPipes.PIPE_ITEM.get());
             event.accept(GasPipes.VALVE_ITEM.get());
             GasFillingStation.addToTab(event);
+            tfc.destroy.extras.air.AirCollector.addToTab(event);
+            event.accept(tfc.destroy.extras.centrifuge.Centrifuge.ITEM.get());
+            tfc.destroy.extras.cold.Refrigerator.addToTab(event);
             event.accept(ETCHING_BATH_ITEM.get());
             event.accept(FLUID_INTERFACE_ITEM.get());
             event.accept(METALLURGY_ITEM.get());

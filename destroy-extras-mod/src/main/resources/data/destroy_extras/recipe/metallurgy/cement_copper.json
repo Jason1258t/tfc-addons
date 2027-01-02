@@ -43,5 +43,5 @@
   "processing_time": 200,
   "voltage": 240,
   "current": 2,
-  "priority": 0
+  "priority": 1
 }

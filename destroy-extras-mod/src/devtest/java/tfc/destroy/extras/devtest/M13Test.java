@@ -41,6 +41,7 @@ import petrolpark.mc.destroy.chemistry.legacy.LegacyMixture;
 import petrolpark.mc.destroy.chemistry.legacy.index.DestroyMolecules;
 import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
 import tfc.destroy.extras.DestroyExtras;
+import tfc.destroy.extras.etching.EtchingChemistry;
 import tfc.destroy.extras.metallurgy.MetallurgicalProcessorBlockEntity;
 import tfc.destroy.extras.metallurgy.MetallurgyStatus;
 import tfc.destroy.extras.recipe.ExtrasRecipeTypes;
@@ -67,6 +68,7 @@ final class M13Test {
             .then(Commands.literal("m13power").then(Commands.argument("volts", DoubleArgumentType.doubleArg(0))
                 .executes(c -> power(c, DoubleArgumentType.getDouble(c, "volts")))))
             .then(Commands.literal("m13restartcase").executes(M13Test::restartCase))
+            .then(Commands.literal("m13balance").executes(M13Test::balance))
             .then(Commands.literal("m13report").executes(c -> {
                 MetallurgicalProcessorBlockEntity p = process(c.getSource().getLevel());
                 say(c, "M13 " + p.status() + " recipe=" + p.recipeId() + " progress=" + p.progress + " batches=" + p.batches
@@ -247,7 +249,14 @@ final class M13Test {
     private static int environment(CommandContext<CommandSourceStack> c) {
         reset();
         var recipes = c.getSource().getLevel().getRecipeManager().getAllRecipesFor(ExtrasRecipeTypes.METALLURGY_TYPE.get());
-        check(c, recipes.size() == 23, "загружены 23 рецепта химической металлургии");
+        boolean bayer = net.neoforged.fml.ModList.get().isLoaded("tfc_ie_addon");
+        int expected = bayer ? 29 : 24;
+        check(c, recipes.size() == expected
+            && recipes.stream().anyMatch(h -> h.id().equals(DestroyExtras.rl("industry/polymer_start")))
+            && recipes.stream().anyMatch(h -> h.id().equals(DestroyExtras.rl("metallurgy/bayer_digest"))) == bayer
+            && recipe(c.getSource().getLevel(), "regenerate_etchant").regeneration()
+            && recipe(c.getSource().getLevel(), "regenerate_etchant_l1").regeneration(),
+            "загружены оба режима регенерации, рецептов " + recipes.size() + "/" + expected + ", Bayer=" + bayer);
         for (RecipeHolder<MetallurgyRecipe> holder : recipes) {
             MetallurgyRecipe r = holder.value();
             check(c, r.voltage() == 240 || r.voltage() == 600, holder.id() + ": допустимый номинал EE");
@@ -284,14 +293,19 @@ final class M13Test {
     private static int build(CommandContext<CommandSourceStack> c) {
         reset();
         ServerLevel level = c.getSource().getLevel();
-        place(level, PROCESS, DestroyExtras.METALLURGY_BLOCK.get().defaultBlockState());
-        place(level, BATTERY, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
-        place(level, SOURCE, DestroyExtrasTest.SOURCE_BLOCK.get().defaultBlockState());
-        wire(level, BATTERY, 0, PROCESS, 0);
-        wire(level, BATTERY, 1, PROCESS, 1);
-        power(level, 600);
+        install(level, PROCESS);
         check(c, level.getBlockEntity(PROCESS) instanceof MetallurgicalProcessorBlockEntity, "процессор и EE-узлы установлены");
         return report(c);
+    }
+
+    static void install(ServerLevel level, BlockPos processor) {
+        BlockPos battery = processor.east(2);
+        place(level, processor, DestroyExtras.METALLURGY_BLOCK.get().defaultBlockState());
+        place(level, battery, CEEBlocks.CREATIVE_BATTERY.getDefaultState());
+        place(level, processor.west(2), DestroyExtrasTest.SOURCE_BLOCK.get().defaultBlockState());
+        wire(level, battery, 0, processor, 0);
+        wire(level, battery, 1, processor, 1);
+        power(level, battery, 600);
     }
 
     private static int load(CommandContext<CommandSourceStack> c, String testCase) {
@@ -303,6 +317,31 @@ final class M13Test {
             default -> 600;
         });
         switch (testCase) {
+            case "regen_l1", "regen_control", "regen_strong", "regen_impure" -> {
+                FluidStack input;
+                if (testCase.equals("regen_l1")) {
+                    // Проба реального бака после industrypcb result. Сам бак не опустошаем.
+                    var tank = level.getCapability(Capabilities.FluidHandler.BLOCK, new BlockPos(30, -60, 20), Direction.WEST);
+                    if (tank == null || tank.getFluidInTank(0).getAmount() != 500)
+                        throw new IllegalStateException("Missing L1 waste tank");
+                    input = tank.drain(250, FluidAction.SIMULATE).copy();
+                } else {
+                    boolean strong = testCase.equals("regen_strong");
+                    var solution = new LegacyMixture().addMolecule(DestroyMolecules.IRON_II, 6)
+                        .addMolecule(DestroyMolecules.CHLORIDE, strong ? 18 : 12).addMolecule(DestroyMolecules.WATER, 20);
+                    if (strong) solution.addMolecule(DestroyMolecules.COPPER_II, 3);
+                    input = MixtureFluid.of(250, solution);
+                }
+                var gas = new LegacyMixture().addMolecule(DestroyMolecules.CHLORINE, 1);
+                if (testCase.equals("regen_impure")) gas.addMolecule(DestroyMolecules.COPPER_II, 1);
+                var chlorine = MixtureFluid.of(50, gas);
+                var inputs = recipe(level, testCase.equals("regen_l1") ? "regenerate_etchant_l1" : "regenerate_etchant").getFluidIngredients();
+                process(level).input.setFluid(input);
+                process(level).reagent.setFluid(chlorine);
+                say(c, "REG feed=" + testCase + " accepted=" + inputs.getFirst().test(input)
+                    + " chlorine=" + inputs.get(1).test(chlorine));
+                return balance(c);
+            }
             case "leach", "blocked" -> {
                 process(level).items.setStackInSlot(0, stack("tfc:powder/malachite", 1));
                 process(level).input.setFluid(mixture(250, 2, 1, 10));
@@ -328,6 +367,27 @@ final class M13Test {
             default -> check(c, false, "неизвестный сценарий " + testCase);
         }
         return Command.SINGLE_SUCCESS;
+    }
+
+    /** Измерение обеих сторон. Наличие выхода не означает сохранения металла. */
+    private static int balance(CommandContext<CommandSourceStack> c) {
+        var level = c.getSource().getLevel();
+        reportBalance(level, PROCESS, line -> say(c, line));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    static void reportBalance(ServerLevel level, BlockPos pos, java.util.function.Consumer<String> out) {
+        var p = (MetallurgicalProcessorBlockEntity) level.getBlockEntity(pos);
+        out.accept("REG tick=" + level.getGameTime() + " recipe=" + p.recipeId() + " batches=" + p.batches
+            + " progress=" + p.progress + " volts=" + (p.device() == null ? 0 : p.device().measuredVoltage()));
+        for (var tank : List.of(p.input, p.reagent, p.output, p.secondaryOutput)) {
+            var stack = tank.getFluid();
+            String role = tank == p.input ? "input" : tank == p.reagent ? "chlorine" : tank == p.output ? "return" : "side";
+            out.accept("REG " + role + " mb=" + stack.getAmount()
+                + " FeIII=" + EtchingChemistry.moles(stack, DestroyMolecules.IRON_III)
+                + " FeII=" + EtchingChemistry.moles(stack, DestroyMolecules.IRON_II)
+                + " CuII=" + EtchingChemistry.moles(stack, DestroyMolecules.COPPER_II));
+        }
     }
 
     private static int assertCase(CommandContext<CommandSourceStack> c, String testCase) {
@@ -417,10 +477,13 @@ final class M13Test {
     }
     private static int power(CommandContext<CommandSourceStack> c, double volts) { power(c.getSource().getLevel(), volts); return Command.SINGLE_SUCCESS; }
     private static void power(ServerLevel level, double volts) {
-        CreativeBatteryDevice b = DevicesSavedData.load(level).getDevice(BATTERY, CreativeBatteryDevice.class);
+        power(level, BATTERY, volts);
+    }
+    static void power(ServerLevel level, BlockPos battery, double volts) {
+        CreativeBatteryDevice b = DevicesSavedData.load(level).getDevice(battery, CreativeBatteryDevice.class);
         b.voltage = volts; b.acFrequency = 0; DevicesSavedData.load(level).setDirty();
     }
-    private static void wire(ServerLevel level, BlockPos a, int na, BlockPos b, int nb) {
+    static void wire(ServerLevel level, BlockPos a, int na, BlockPos b, int nb) {
         for (BlockPos pos : new BlockPos[] {a, b}) if (level.getBlockState(pos).getBlock() instanceof ElectricalDeviceBlock<?> block) block.ensureNodesExist(level, pos, level.getBlockState(pos));
         InfrastructureSavedData.load(level).connect(new InWorldNode(na, a), new InWorldNode(nb, b), CEEWireTypes.COPPER.get());
     }

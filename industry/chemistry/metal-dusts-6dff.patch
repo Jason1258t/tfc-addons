@@ -1,0 +1,10 @@
+--- a/kubejs/server_scripts/tfc_plans/metal_dusts.js
++++ b/kubejs/server_scripts/tfc_plans/metal_dusts.js
+@@ -360,5 +360,6 @@
+       .custom({
+         type: 'destroy:electrolysis',
+-        ingredients: [{ type: 'destroy:mixture_with_ion', molecule: el.molecule, concentration: 0.4, amount: 25 }],
++        // Одна пыль даёт 9 единиц иона. В 25 мБ должно быть не меньше 9.
++        ingredients: [{ type: 'destroy:mixture_with_ion', molecule: el.molecule, min_concentration: 0.36, max_concentration: 0.5, amount: 25 }],
+         results: [{ id: row.dust }],
+         processing_time: 200,

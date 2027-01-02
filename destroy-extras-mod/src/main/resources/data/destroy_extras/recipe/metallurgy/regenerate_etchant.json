@@ -15,60 +15,10 @@
       "amount": 50
     }
   ],
-  "results": [
-    {
-      "id": "destroy:mixture",
-      "amount": 200,
-      "components": {
-        "destroy:mixture": {
-          "TranslationKey": "destroy_extras.fluid.regenerated_ferric_chloride",
-          "Contents": [
-            {
-              "Molecule": "destroy:iron_iii",
-              "Concentration": 6
-            },
-            {
-              "Molecule": "destroy:chloride",
-              "Concentration": 18
-            },
-            {
-              "Molecule": "destroy:copper_ii",
-              "Concentration": 3
-            },
-            {
-              "Molecule": "destroy:water",
-              "Concentration": 20
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "destroy:mixture",
-      "amount": 50,
-      "components": {
-        "destroy:mixture": {
-          "TranslationKey": "destroy_extras.fluid.copper_chloride",
-          "Contents": [
-            {
-              "Molecule": "destroy:copper_ii",
-              "Concentration": 1
-            },
-            {
-              "Molecule": "destroy:chloride",
-              "Concentration": 2
-            },
-            {
-              "Molecule": "destroy:water",
-              "Concentration": 10
-            }
-          ]
-        }
-      }
-    }
-  ],
+  "results": [],
   "processing_time": 300,
   "voltage": 600,
   "current": 8,
-  "priority": 0
+  "priority": 0,
+  "regeneration": true
 }
