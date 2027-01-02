@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "frontier:block/mailbox",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "frontier:block/mailbox",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "frontier:block/mailbox",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "frontier:block/mailbox",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,223 @@
+{
+  "project": "frontier/tradehouse",
+  "revision": 1,
+  "anchorXYZ": [
+    0,
+    0,
+    0
+  ],
+  "coreXYZ": [
+    2,
+    1,
+    1
+  ],
+  "front": "south",
+  "worldAxes": [
+    "+X",
+    "+Y",
+    "-Z"
+  ],
+  "clockwiseDegrees": [
+    0,
+    90,
+    180,
+    270
+  ],
+  "symbols": {
+    ".": "air",
+    "+": "decoration",
+    "?": "future_fixture_air",
+    "~": "reserved_air",
+    "_": "outside"
+  },
+  "blocks": {
+    "o": {
+      "id": "tfc:wood/planks/oak",
+      "state": {}
+    },
+    "s": {
+      "id": "tfc:wood/planks/chestnut",
+      "state": {}
+    },
+    "b": {
+      "id": "tfc:wood/planks/pine",
+      "state": {}
+    },
+    "c": {
+      "id": "tfc:rock/cobble/dacite",
+      "state": {}
+    },
+    "g": {
+      "id": "tfc:rock/bricks/dacite",
+      "state": {}
+    },
+    "r": {
+      "id": "minecraft:bricks",
+      "state": {}
+    },
+    "w": {
+      "id": "minecraft:white_wool",
+      "state": {}
+    },
+    "t": {
+      "id": "minecraft:cyan_wool",
+      "state": {}
+    },
+    "v": {
+      "id": "minecraft:glass",
+      "state": {}
+    },
+    "x": {
+      "id": "tfc:wood/log/oak",
+      "state": {
+        "axis": "x",
+        "branch_direction": "none"
+      }
+    },
+    "y": {
+      "id": "tfc:wood/log/oak",
+      "state": {
+        "axis": "y",
+        "branch_direction": "none"
+      }
+    },
+    "z": {
+      "id": "tfc:wood/log/oak",
+      "state": {
+        "axis": "z",
+        "branch_direction": "none"
+      }
+    },
+    ">": {
+      "id": "tfc:wood/planks/oak_stairs",
+      "state": {
+        "facing": "east",
+        "shape": "straight",
+        "half": "bottom",
+        "waterlogged": "false"
+      }
+    },
+    "<": {
+      "id": "tfc:wood/planks/oak_stairs",
+      "state": {
+        "facing": "west",
+        "shape": "straight",
+        "half": "bottom",
+        "waterlogged": "false"
+      }
+    },
+    "^": {
+      "id": "tfc:wood/planks/chestnut_stairs",
+      "state": {
+        "facing": "north",
+        "shape": "straight",
+        "half": "bottom",
+        "waterlogged": "false"
+      }
+    },
+    "V": {
+      "id": "tfc:wood/planks/chestnut_stairs",
+      "state": {
+        "facing": "south",
+        "shape": "straight",
+        "half": "bottom",
+        "waterlogged": "false"
+      }
+    },
+    "A": {
+      "id": "minecraft:brick_stairs",
+      "state": {
+        "facing": "east",
+        "shape": "straight",
+        "half": "bottom",
+        "waterlogged": "false"
+      }
+    },
+    "H": {
+      "id": "minecraft:brick_stairs",
+      "state": {
+        "facing": "west",
+        "shape": "straight",
+        "half": "bottom",
+        "waterlogged": "false"
+      }
+    },
+    "u": {
+      "id": "tfc:wood/planks/oak_slab",
+      "state": {
+        "type": "bottom",
+        "waterlogged": "false"
+      }
+    },
+    "L": {
+      "id": "minecraft:ladder",
+      "state": {
+        "facing": "south",
+        "waterlogged": "false"
+      }
+    },
+    "K": {
+      "id": "frontier:factoria_core",
+      "state": {
+        "facing": "south",
+        "formed": "false"
+      }
+    },
+    "D": {
+      "id": "tfc:wood/door/oak",
+      "state": {
+        "facing": "north",
+        "half": "lower",
+        "open": "false",
+        "powered": "false",
+        "hinge": "left"
+      }
+    },
+    "d": {
+      "id": "tfc:wood/door/oak",
+      "state": {
+        "facing": "north",
+        "half": "upper",
+        "open": "false",
+        "powered": "false",
+        "hinge": "left"
+      }
+    },
+    "C": {
+      "id": "tfc:wood/chest/oak",
+      "state": {
+        "facing": "south",
+        "type": "single",
+        "waterlogged": "false"
+      }
+    },
+    "N": {
+      "id": "tfc:wood/chest/oak",
+      "state": {
+        "facing": "north",
+        "type": "single",
+        "waterlogged": "false"
+      }
+    },
+    "W": {
+      "id": "tfc:wood/chest/oak",
+      "state": {
+        "facing": "west",
+        "type": "single",
+        "waterlogged": "false"
+      }
+    },
+    "F": {
+      "id": "tfc:wood/bookshelf/oak",
+      "state": {
+        "facing": "east",
+        "slot_0_occupied": "false",
+        "slot_1_occupied": "false",
+        "slot_2_occupied": "false",
+        "slot_3_occupied": "false",
+        "slot_4_occupied": "false",
+        "slot_5_occupied": "false"
+      }
+    }
+  }
+}

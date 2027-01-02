@@ -1,0 +1,25 @@
+tfc:barrel/cyan_wool [tfc:barrel_sealed] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: minecraft:cyan_wool «Бирюзовая шерсть»
+вход: tfc:cyan_dye «Бирюзовый краситель», minecraft:white_wool «Белая шерсть»
+раскладка (как в JEI): Бочка, закрытая [tfc:wood/barrel/maple]
+  вход: minecraft:white_wool; tfc:cyan_dye 25 мБ
+  выход: minecraft:cyan_wool
+  условия: выдержка 1 ч 12 мин игрового времени
+JSON (data/tfc/recipe/barrel/cyan_wool.json):
+{
+ "type": "tfc:barrel_sealed",
+ "duration": 1200,
+ "input_fluid": {
+  "amount": 25,
+  "fluid": "tfc:cyan_dye"
+ },
+ "input_item": {
+  "count": 1,
+  "item": "minecraft:white_wool"
+ },
+ "output_item": {
+  "count": 1,
+  "id": "minecraft:cyan_wool"
+ }
+}

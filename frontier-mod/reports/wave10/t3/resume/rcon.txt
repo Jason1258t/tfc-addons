@@ -1,0 +1,5 @@
+> frontier-t3-test resume
+T3 START resume
+
+> frontier-t3-test report
+FRONTIER T3 RESUME PASS field=5f618317-3d60-48f4-bf8b-b82d399c2d00 road=f144b1a4-647b-483d-a775-7f32d9240dcb planted=1 lost=0 neighbour=protected warehouse=7 unknown=4 wages=64 phase=1 ticks=-1

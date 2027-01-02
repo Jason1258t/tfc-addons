@@ -1,0 +1,84 @@
+{
+  "values": [
+    {
+      "id": "tfc:wood/bookshelf/acacia",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/ash",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/aspen",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/birch",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/blackwood",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/chestnut",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/douglas_fir",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/hickory",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/kapok",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/mangrove",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/maple",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/oak",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/palm",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/pine",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/rosewood",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/sequoia",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/spruce",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/sycamore",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/white_cedar",
+      "required": false
+    },
+    {
+      "id": "tfc:wood/bookshelf/willow",
+      "required": false
+    }
+  ]
+}

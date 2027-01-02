@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileReadinessChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k2/RestaurantChecks.java'),project.file('reports/k4/ReadinessChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k4/classes')
+        }
+        def root=layout.buildDirectory.dir('k4/test-'+UUID.randomUUID()).get().asFile
+        tasks.register('readinessChecks', JavaExec) {
+            dependsOn tasks.named('compileReadinessChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(layout.buildDirectory.dir('k4/classes'),sourceSets.main.runtimeClasspath)
+            mainClass='frontier.ReadinessChecks'
+            args(root.absolutePath)
+        }
+    }
+}

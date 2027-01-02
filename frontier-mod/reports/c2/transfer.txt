@@ -1,0 +1,32 @@
+bind sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+bind sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+[11:04:42] [Server thread/INFO] [Easy NPC: Core/]: Loaded metadata for 31 NPC entities and 0 deleted NPC entities from index
+C2 town=99c63b02-a796-36ba-94f7-5ca00d255495 day=2 paid=2880 owed=64 cog=0 HELD=false neighbour=58 treasury=BlockPos{x=4, y=200, z=2}
+[11:04:49] [Server thread/INFO] [minecraft/MinecraftServer]: C2 PASS move tick=1425
+[11:04:49] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE bind
+unload sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+unload sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+[11:05:52] [Server thread/INFO] [Easy NPC: Core/]: Loaded metadata for 31 NPC entities and 0 deleted NPC entities from index
+[11:05:58] [Server thread/INFO] [minecraft/MinecraftServer]: Unmarked all force loaded chunks in Overworld
+[11:06:24] [Server thread/INFO] [minecraft/MinecraftServer]: C2 PASS unloaded tick=2067
+[11:06:24] [Server thread/INFO] [minecraft/MinecraftServer]: Marked 4 chunks in Overworld from [0, 0] to [1, 1] to be force loaded
+C2 town=99c63b02-a796-36ba-94f7-5ca00d255495 day=3 paid=4864 owed=0 cog=9 HELD=false neighbour=57 treasury=BlockPos{x=30, y=200, z=1}
+[11:06:36] [Server thread/INFO] [minecraft/MinecraftServer]: C2 PASS moved tick=2308
+[11:06:36] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE unload
+reload sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+reload sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+[11:06:48] [Server thread/INFO] [Easy NPC: Core/]: Loaded metadata for 31 NPC entities and 0 deleted NPC entities from index
+C2 town=99c63b02-a796-36ba-94f7-5ca00d255495 day=3 paid=4864 owed=0 cog=9 HELD=false neighbour=57 treasury=BlockPos{x=30, y=200, z=1}
+[11:06:58] [Server thread/INFO] [minecraft/MinecraftServer]: C2 PASS moved tick=2509
+[11:06:58] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE reload
+c1 sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+c1 sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+[11:07:09] [Server thread/INFO] [Easy NPC: Core/]: Loaded metadata for 31 NPC entities and 0 deleted NPC entities from index
+C1 core=549755822280 residents=30 live=30 day=2 paid=2880 owed=64 cog=0 proof=45 accounts=30
+C1 core=3023656984776 residents=1 live=1 day=2 paid=128 owed=0 cog=58 proof=2 accounts=1
+[11:07:18] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify30 tick=1928
+[11:07:18] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE c1

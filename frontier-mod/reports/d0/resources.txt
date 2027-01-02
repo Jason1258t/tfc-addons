@@ -1,0 +1,7 @@
+Проверка ресурсов: аддон ../Frontier-d0/frontier-mod; namespace frontier
+проверено: блоков 4 (состояний 58), предметов 5, моделей 37, ключей перевода 54 (из кода 46), PartialModel 0, моделей из кода 0; классов 119, регистраций в коде 5
+
+✓ Ошибок нет.
+
+⚠ Предупреждения (1):
+• 7 моделей предметов без найденной регистрации и названия — проверены мягко (поломки — не ошибки): frontier:construction_table, frontier:job_board, frontier:market_stall_broker, frontier:market_stall_supplier, frontier:payroll_chest, frontier:stock_ledger, frontier:warehouse_rack

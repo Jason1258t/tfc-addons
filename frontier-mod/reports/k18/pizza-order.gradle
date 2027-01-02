@@ -1,0 +1,41 @@
+allprojects {
+    afterEvaluate {
+        def suites = [pizzaOrder:'PizzaOrderChecks',mail:'MailChecks',rescue:'RescueChecks',inbox:'InboxChecks',dispatch:'DispatchChecks',staff:'StaffChecks',queue:'QueueChecks',returns:'ReturnChecks',kit:'KitChecks',hold:'HoldChecks',keep:'KeepChecks']
+        tasks.register('compilePizzaOrderChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(suites.values().collect { project.file("reports/k18/${it}.java") })
+            source(project.file('reports/k18/CourierVectors.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k18/pizzaOrder/classes')
+        }
+        tasks.register('courierVectors', JavaExec) {
+            dependsOn tasks.named('compilePizzaOrderChecks')
+            maxHeapSize = '384m'
+            classpath = files(layout.buildDirectory.dir('k18/pizzaOrder/classes'), sourceSets.main.runtimeClasspath)
+            mainClass='frontier.CourierVectors'
+            args(project.findProperty('courierCase')?:'', project.findProperty('courierPath')?:'')
+        }
+        tasks.register('mailVectors', JavaExec) {
+            dependsOn tasks.named('compilePizzaOrderChecks')
+            maxHeapSize = '384m'
+            classpath = files(layout.buildDirectory.dir('k18/pizzaOrder/classes'), sourceSets.main.runtimeClasspath)
+            mainClass='frontier.InboxChecks'
+            args 'vectors',project.findProperty('mailVectorsPath')?:''
+        }
+        def file = layout.buildDirectory.file('k18/pizzaOrder/pizzaOrder-' + UUID.randomUUID() + '.nbt').get().asFile
+        suites.each { prefix, entry ->
+            ['Seed','Checks'].each { stage ->
+                tasks.register(prefix+stage, JavaExec) {
+                    dependsOn tasks.named('compilePizzaOrderChecks')
+                    if (stage=='Checks') dependsOn tasks.named(prefix+'Seed')
+                    maxHeapSize = '384m'
+                    jvmArgs '-XX:ActiveProcessorCount=2'
+                    classpath = files(layout.buildDirectory.dir('k18/pizzaOrder/classes'), sourceSets.main.runtimeClasspath)
+                    mainClass = 'frontier.'+entry
+                    args(stage=='Seed'?'seed':'reload',file.absolutePath+(prefix=='pizzaOrder'?'':'.'+prefix))
+                    if (prefix=='inbox' && project.hasProperty('oldMail')) args(project.property('oldMail'))
+                }
+            }
+        }
+    }
+}

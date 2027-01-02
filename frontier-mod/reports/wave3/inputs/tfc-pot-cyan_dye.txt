@@ -1,0 +1,27 @@
+tfc:pot/cyan_dye [tfc:pot] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:cyan_dye «Бирюзовый краситель»
+вход: minecraft:water, minecraft:cyan_dye «Бирюзовый краситель»
+раскладка (как в JEI): Котелок [tfc:pot]
+  вход: minecraft:cyan_dye; minecraft:water 1000 мБ
+  выход: tfc:cyan_dye 1000 мБ
+  условия: кипятить 2 мин; нагрев от 600 °C
+JSON (data/tfc/recipe/pot/cyan_dye.json):
+{
+ "type": "tfc:pot",
+ "duration": 2400,
+ "fluid_ingredient": {
+  "amount": 1000,
+  "fluid": "minecraft:water"
+ },
+ "fluid_output": {
+  "amount": 1000,
+  "id": "tfc:cyan_dye"
+ },
+ "ingredients": [
+  {
+   "item": "minecraft:cyan_dye"
+  }
+ ],
+ "temperature": 600
+}

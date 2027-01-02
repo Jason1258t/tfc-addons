@@ -1,0 +1,25 @@
+{
+  PresetMetadata:{
+    access:"PUBLIC",
+    author:"TFC Studio",
+    category:"Frontier",
+    entityTypeId:"easy_npc:humanoid",
+    name:"Снабженец фактории",
+    description:"Frontier lifecycle; offers populated once by validated market catalog for this visit",
+    variantType:"STEVE",
+    version:"1.0.0"
+  },
+  data:{
+    id:"easy_npc:humanoid",
+    EasyNPCVersion:3,
+    SkinData:{Type:"RESOURCE_LOCATION",Texture:"frontier:textures/entity/humanoid/trader_supplier.png",DisableLayers:0b},
+    CustomName:'{"text":"Снабженец фактории"}',
+    CustomNameVisible:1b,
+    PersistenceRequired:1b,
+    Invulnerable:1b,
+    CanPickUpLoot:0b,
+    ObjectiveData:{ObjectiveDataSet:[{Type:"LOOK_AT_PLAYER"},{Type:"LOOK_RANDOM_AROUND"}]},
+    Status:{finalized:1b},
+    VariantType:"STEVE"
+  }
+}

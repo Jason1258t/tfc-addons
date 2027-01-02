@@ -1,0 +1,147 @@
+ранняя интеграция K15 на 0b449308 до проверки подхода
+./gradlew --offline --max-workers=1 jar devtestJar -I reports/k1/check.gradle kitchenChecks -I reports/k2/check.gradle restaurantChecks -I reports/k4/check.gradle readinessChecks -I reports/k5/check.gradle municipalLunchChecks -I reports/k6/check.gradle supperChecks -I reports/k7/check.gradle singleMealChecks -I reports/k8/check.gradle workerOrderChecks -I reports/k9/check.gradle bowlChecks -I reports/k10/check.gradle lunchChoiceChecks -I reports/k11/check.gradle keeperOrderChecks -I reports/k12/check.gradle lunchCapacityChecks -I reports/k13/check.gradle mealClaimChecks
+PASS JVM1 same-chunk gate, owner, cook, duplicate, one bowl atomic refusal, snapshot PICKUP
+PASS JVM2 compressed job + real chest, six inputs once, stale marker, held items, custom components
+PASS full chest atomic refusal, two bowls, exact metadata, DONE and CANCELLED restart, retired UUID
+PASS quarantine and preserve invalid rows or duplicate IDs
+PASS municipal payroll, bed, store, cook accepted
+PASS JVM1 altered portion, no money, no change, full bag, 8 minus 2, named dish and chest NBT
+PASS JVM2 foreign and repeat, no bowl before eating, no phantom bowl, two returned, revenue 12 + initial 2
+PASS stale chunk with fresh UUID, pending transfer and missing stamp denied
+PASS K4 explicit title, nine conflicts blocked, old and local kitchen receipts
+PASS K4 sale 6, remaining 1, 20 read-only reports, replay, stale store, missing file and changed plate rejected
+K5 PASS wages=64 survey=4 surveySpent=4 wageSpent=2 balance=62 recovery=held replay=stable
+K6 FIRST address=2 sold=1 till=6 reserved=1
+K6 PASS sold=2 till=12 outstanding=0 replay=stable
+K7 FIRST one ticket one payment till=6
+K7 PASS buyerChanged=true portions=2 till=12 held=blocked cancellation=preserved replay=stable
+FRONTIER K8 MODEL PASS assertions=35 spent=6 foreign=blocked deferred=24000
+K9 SOLD till=6 next=DONE
+K9 SOLD till=6 next=CANCELLED
+K9 PASS next=DONE archivedReturn=1 replay=blocked duplicateSale=blocked
+K9 PASS next=CANCELLED archivedReturn=1 replay=blocked duplicateSale=blocked
+K10 CHOICE checks=25 first=refill charged=0
+K10 PASS checks=15 charged=6 duplicate=blocked split=blocked other=6
+K11 MODEL PAID paid=6 balance=0 till=6
+K11 MODEL PASS paid=6 balance=0 till=6 returned=1 replay=blocked payer=private
+K12 diners=10 journalBytes=817224 kitchenBytes=2818094 kitchenCompressed=80150
+K12 diners=30 journalBytes=827884 kitchenBytes=2818094 kitchenCompressed=82912
+K12 seed PASS checks=28
+K12 reload PASS checks=30
+K11 MODEL PAID paid=6 balance=0 till=6
+K14 MODEL PASS dismissal=blocked cook=matched archived=preserved refund=release replacement=release
+K13 MODEL PASS keeper=6 till=6 replacement=0 repeat=blocked secondRot=refund_only survey=4 wages=2
+BUILD SUCCESSFUL in 51s
+
+9f8117dc
+./gradlew --offline --max-workers=1 jar devtestJar -I reports/k15/check.gradle parallelKitchenChecks -I reports/k10/check.gradle lunchChoiceChecks -I reports/k4/check.gradle readinessChecks -I reports/k5/check.gradle municipalLunchChecks -I reports/t3/check.gradle landReviewChecks -I reports/t2/check.gradle developmentChecks
+K15 seed checks=26 duplicate=blocked parties=isolated
+K15 MODEL PASS checks=12 threeRuns=true reload=true orders=isolated pots=isolated cargo=isolated
+K10 CHOICE checks=25 first=refill charged=0
+K10 PASS checks=15 charged=6 duplicate=blocked split=blocked other=6
+PASS K4 explicit title, nine conflicts blocked, old and local kitchen receipts
+PASS K4 sale 6, remaining 1, 20 read-only reports, replay, stale store, missing file and changed plate rejected
+K5 PASS wages=64 survey=4 surveySpent=4 wageSpent=2 balance=62 recovery=held replay=stable
+FRONTIER T3 OFFLINE PASS assertions=26
+FRONTIER T2 OFFLINE PASS assertions=241
+BUILD SUCCESSFUL in 20s
+
+сервер T14 · 355bd056
+./gradlew --offline --max-workers=1 jar devtestJar -I reports/wave15/check.gradle binChecks -I reports/wave9/check.gradle bookChecks
+PASS WarehouseSupplyProtocol synthetic replies, exact requests and stale confirmations
+T13 MODEL PASS checks=55 legacy=off signature=once swapped=blocked second=on busy=both
+PASS first boundary preview, 4096 free cells, overlapping owner blocked
+PASS gallery eight unique locations and token, reject duplicate, incomplete, conflict, registered
+PASS advance signature, hire, recipient, time and amount bounds
+PASS land book 36 actions and 441 cells
+PASS wave8 saved field 36/36 protected, no new orders, manual MILL v2 intact
+PASS archived T2 v1 -> v2 reload x3, original NPC, 512 blocks, 4 held, no new income
+BUILD SUCCESSFUL in 9s
+
+63bb673f
+./gradlew --offline --max-workers=1 jar devtestJar -I reports/wave15/check.gradle binChecks -I reports/l1/check.gradle courierChecks -I reports/l2/check.gradle supplyChecks -I reports/l3/check.gradle freightChecks -I reports/l4/check.gradle freightRestartChecks -I reports/l5/check.gradle spoilageChecks
+PASS WarehouseSupplyProtocol synthetic replies, exact requests and stale confirmations
+T13 MODEL PASS checks=60 legacy=off signature=once swapped=blocked second=on busy=both
+PASS JVM 1: actual chest slot 0, persisted reservation, pickup, compressed order and chest NBT (2/4/0)
+PASS JVM 2: restored both chests and cargo, 100 missing arrivals and wrong endpoint, exact components, 20 DONE replays (2/0/4)
+PASS shortage, edited components, replacement source/receiver, stale pickup stamp, full receiver, exact merge 60+4
+PASS owner, conflicting UUID, second booking, foreign stamp, cancel before/after pickup, blocked return, physical return to slot 0
+PASS six malformed images, duplicate UUID, stale cargo against delivery receipt
+PASS interrupted write HELD
+PASS real C2 roster and payroll gates, C3 private employer binding, municipal/private treasuries, reserved farm and routine food protected
+PASS JVM1 F2->L2->L1: buyer 12 -> 6, seller 0 -> 6, city 0, stock 6 -> 4, reserved 2, one payment
+PASS JVM2 supply restored, receipt replay RESERVED/CARRYING/DONE, exact components, stale save, item/limit/count/owner and L1 collisions, corrupt product
+PASS deterministic price/UUID, stock, money, full inventory, occupied source, full or stamped target, funded retry, cancelled delivery keeps paid goods
+PASS changed components and permission loss after payment, goods retained by buyer, no second debit
+PASS JVM 1 private order, occupied cart and fallback on foot denied, 6/0/0 -> 2/4/0, exact stack, no Cargo in journal
+PASS JVM 2 restored, empty cart cannot recreate cargo, changed components and full receiver blocked, exact 60+4, 20 replays
+PASS saved return waits for source, 6/0/0 CANCELLED, dual cargo, wrong lane and lost manifest quarantined
+PASS L4 2079 positions, lengths 6..32, stop before obstacle and back away
+PASS L4 DONE during FOOD, occupied slot, replay x20, no second sale
+PASS L4 CANCELLED during FOOD, occupied slot, replay x20, no second sale
+PASS L5 comparison limited to original nonnegative date -> -4, unchanged receipt, six tamper cases
+PASS L5 missing, repeated and wrong seals rejected, absent, empty and unrelated custom data round-trip
+PASS L5 reject sealed pickup and two invalid receipts, unchanged input, ordinary legacy shipment delivered
+BUILD SUCCESSFUL in 32s
+
+игровая часть f1b6d6e9 с аудитом F15 до добавления отдельной пробы T14
+./gradlew --offline --max-workers=1 jar devtestJar -I reports/wave15/check.gradle binChecks -I reports/k15/check.gradle parallelKitchenChecks -I reports/k10/check.gradle lunchChoiceChecks -I reports/k4/check.gradle readinessChecks
+PASS WarehouseSupplyProtocol synthetic replies, exact requests and stale confirmations
+T13 MODEL PASS checks=60 legacy=off signature=once swapped=blocked second=on busy=both
+K15 seed checks=26 duplicate=blocked parties=isolated
+K15 MODEL PASS checks=12 threeRuns=true reload=true orders=isolated pots=isolated cargo=isolated
+K10 CHOICE checks=25 first=refill charged=0
+K10 PASS checks=15 charged=6 duplicate=blocked split=blocked other=6
+PASS K4 explicit title, nine conflicts blocked, old and local kitchen receipts
+PASS K4 sale 6, remaining 1, 20 read-only reports, replay, stale store, missing file and changed plate rejected
+BUILD SUCCESSFUL in 19s
+
+f894e958
+./gradlew --offline --max-workers=1 jar devtestJar
+BUILD SUCCESSFUL in 4s
+
+84969e8255da914a4daa8cbd54f7a0447972b37edba7f1359c7e6263171b2c1d  build/libs/frontier-0.1.0-beta.1-devtest.jar
+bf9fd602b27aa5f52e0f88573a0e7b3c91b723e0ee3e083b66a0dc421bf1efef  build/libs/frontier-0.1.0-beta.1.jar
+python3 reports/f15/check.py
+PASS jars=20 blockstates=512
+python3 reports/wave9/locale.py
+PASS land book RU/EN 239 keys, including 238 screen keys
+
+Проверка ресурсов: аддон ../Frontier-wave7-test/frontier-mod; namespace frontier
+проверено: блоков 4 (состояний 58), предметов 5, моделей 37, ключей перевода 65 (из кода 57), PartialModel 0, моделей из кода 0; классов 407, регистраций в коде 5
+
+✓ Ошибок нет.
+
+⚠ Предупреждения (1):
+• 7 моделей предметов без найденной регистрации и названия — проверены мягко (поломки — не ошибки): frontier:construction_table, frontier:job_board, frontier:market_stall_broker, frontier:market_stall_supplier, frontier:payroll_chest, frontier:stock_ledger, frontier:warehouse_rack
+
+20261228-204740-1a5a
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-55e4dbb6.jar 55e4dbb6c6f5c5defdf84f1fe51808c3457e64be955d0fa37916a910bb8f2250; frontier-0.1.0-beta.1-devtest-6e818990.jar 6e818990e4f29c754b97910eb55fa5680a11e3d1b712f2b4ef576924ced55575
+FRONTIER T9 PASS blocked=7 multi=both hands=both support=stone hoe=ok crop=cabbage released=1 ticks=90
+
+20261228-205136-6c77
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-devtest.jar 74b72a12e632f8b950e500508ed34bdca90ff8c06de1f8e3a7eae5163ab1619b; frontier-0.1.0-beta.1.jar dbd12c1df45513d2d1387aa5aa50256319cbd1718f7815d931e18d1f8535aa0d
+FRONTIER D4 GROWN parcel=1835673a-9ebf-4699-9451-2ef7319963f6 sales=2 paid=64 till=64 limit=16384 damage=4096 repair=16384 gallery=8
+
+20261228-204926-48aa
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОВАЛЕНА.
+свои sha256: frontier-0.1.0-beta.1-74b49da6.jar 74b49da63ff0c2f2bfd6cf5941e48ec3b82a682e3268ac06502ecef6821bd22b; frontier-0.1.0-beta.1-devtest-c8619f31.jar c8619f31c55beec4d03126a3c440f4f489c8d048d564c4de96adf291f282c7e3
+FRONTIER F10 RUNNING
+FRONTIER F10 ASSERTFAIL java.lang.IllegalStateException: ray missed shelf net.minecraft.world.phys.BlockHitResult@257e897d ticks=150
+
+20261228-205429-fac9
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-devtest.jar b99e1b4ddfe7dd0e2a47342fd6d0f3fed42d2a2edaa0b982c8481b88ff1d35d0; frontier-0.1.0-beta.1.jar 0678c00fcf827715665d160fcdb5f6b283130b4a0d371b64c2fdace06db82e03
+FRONTIER K11 PAID keeper=62e07b9b-91d7-458c-a2a8-7c30fbb5c24c order=e4cf1fda-c5c6-3358-858c-dea19b43c681 ticket=0d356718-7387-4064-9bf6-2e71e880fd8a artisan=90062956-63e6-4a1c-b513-346af3d58ec2 first=00000000-0000-000d-0000-000000000050 private=0 municipal=0 paid=6 treasury=122 till=12 bowls=0 pot=USED walk=15.021366694109869 eating=0 ticks=2685
+
+20261228-212259-017a
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-devtest.jar 858c455db704580e545c82c884baaac42a58783664bf380c87d71e9b7a215052; frontier-0.1.0-beta.1.jar a8c70daf4c9ec88e3384eac37bf5ad96c27d8a0443820d395ddffa79bb36b791
+FRONTIER K13 PASS mode=paid tick=536 worker=90062956-63e6-4a1c-b513-346af3d58ec2 cook=304bac5c-787f-4659-8aa5-b7baf3007073 receipt=7a3b8266-f277-4de0-bbbc-48acf2bf67a4 phase=SPOILED walk=16.762924596398342 paidAt=170 ageAt=170 expiry=7206857 using=0 consumed=0 returnedAt=180 debtTicks=141 stableTicks=141 sales=1 refunds=6 wallet=6 treasury=122 till=0 rotten=1 emptyBowls=0 dayTime=9677500

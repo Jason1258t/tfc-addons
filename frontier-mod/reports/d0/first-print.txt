@@ -1,0 +1,6 @@
+SCENE FAIL D0 setup 1 java.lang.IllegalArgumentException: Несовместимое состояние Placement[cell=Cell[pos=Pos[x=0, y=1, z=-5], role=frame, slot=frame/tfc:wood/log/oak, source=State[id=tfc:wood/log/oak, properties={axis=y, branch_direction=none}, fill=null]], state=State[id=tfc:wood/log/maple, properties={axis=y, branch_direction=none}, fill=null], keep=false]
+SCENE NOTE D0 oak formed=false owner=null
+SCENE OK D0 oak cells=170 diff=0
+SCENE NOTE D0 skin Block{tfc:wood/planks/maple} 1 tfc:wood/planks/maple
+SCENE OK D0 skin
+SCENE END FAIL 1 frontier-d0-print

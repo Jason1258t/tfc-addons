@@ -1,0 +1,28 @@
+20261228-153119-a0d4
+[28Dec2026 15:43:45.429] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 adopted=12 mature=1 seeds=0 order=00000000-0000-0007-0000-000000000005 farmer=129fac23-0b08-46e3-aacd-f25ea946a843 tick=279
+[28Dec2026 15:44:10.412] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1627, 199, 1607 seeds=1 food=9 tick=779
+20261228-153124-dbf0
+[28Dec2026 15:47:02.775] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 restored cargo=1 growing=11 tick=90
+[28Dec2026 15:47:25.988] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1627, 199, 1604 seeds=1 food=9 tick=555
+[28Dec2026 15:47:36.952] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1628, 199, 1604 seeds=1 food=7 tick=775
+[28Dec2026 15:47:48.958] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1629, 199, 1604 seeds=1 food=7 tick=1015
+[28Dec2026 15:48:01.956] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1627, 199, 1605 seeds=1 food=7 tick=1275
+[28Dec2026 15:48:13.957] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1628, 199, 1605 seeds=1 food=8 tick=1515
+[28Dec2026 15:48:27.958] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1629, 199, 1605 seeds=1 food=8 tick=1795
+[28Dec2026 15:48:40.956] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1627, 199, 1606 seeds=1 food=10 tick=2055
+[28Dec2026 15:48:53.955] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1628, 199, 1606 seeds=1 food=6 tick=2315
+[28Dec2026 15:49:07.955] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1629, 199, 1606 seeds=1 food=7 tick=2595
+[28Dec2026 15:49:21.955] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1628, 199, 1607 seeds=1 food=8 tick=2875
+[28Dec2026 15:49:36.948] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:72]: FRONTIER F6 pickup=1629, 199, 1607 seeds=1 food=7 tick=3175
+20261228-160721-6b37
+[28Dec2026 16:09:46.476] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:74]: FRONTIER F6 seller walking from=(1611.4889751938774, 200.0, 1609.7812590579633) to=BlockPos{x=1608, y=200, z=1604} tick=90
+[28Dec2026 16:09:48.394] [Server thread/INFO] [STDOUT/]: [frontier.devtest.F6Test:log:74]: FRONTIER F6 seller at counter=(1608.7780541973625, 200.0, 1604.503957309494) tick=129
+[28Dec2026 16:10:04.191] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 sale refusedAt=2 paid=3 replay=RESERVED item={components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/cabbage"} tick=90
+[28Dec2026 16:10:05.537] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 PASS provision worker=22539272-d657-4e58-baf3-09b65a8ad195 order=00000000-0000-0005-0000-000000000003 cargo={components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/cabbage"} tick=126
+[28Dec2026 16:10:09.394] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 delivered motion=59 item={components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/cabbage"} tick=206
+[28Dec2026 16:11:43.401] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 PASS serve cook=00e1d951-f2bc-4cc7-8f83-f67384a2c933 motion=60 elapsed=1880 meals=2 farmer=3 private=5 city=64 tick=2086
+[28Dec2026 16:11:56.736] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 K3 refusedAt=5 repaid=6 city=64 date=7056000 from=(1624.5617223449194, 200.0, 1607.4999978258181) worker=22539272-d657-4e58-baf3-09b65a8ad195 tick=2346
+[28Dec2026 16:11:57.477] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 FRONTIER K3 PAID source=harvest refusedAt=5 paid=6 balance=0 till=6 soup=1 bowls=0 walk=1.8502413548114003 worker=22539272-d657-4e58-baf3-09b65a8ad195 order=00000000-0000-0005-0000-000000000003 meal=00000000-0000-0006-0000-000000000004 receipt=00000000-0000-0008-0000-000000000003 city=64 farmer=3 sourceDate=7056000 ingredientDate=7056000 tick=2361
+20261228-160731-0c9d
+[28Dec2026 16:15:42.489] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 K3 View[worker=22539272-d657-4e58-baf3-09b65a8ad195, meal=00000000-0000-0006-0000-000000000004, receipt=00000000-0000-0008-0000-000000000003, phase=EATING, paid=6, balance=0, fed=false] mob=(1625.4171987697007, 200.0, 1606.4230905444401) held=1 tfc:food/vegetables_soup eatingTicks=8 tick=100
+[28Dec2026 16:15:44.296] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 FRONTIER K3 PASS worker=22539272-d657-4e58-baf3-09b65a8ad195 receipt=00000000-0000-0008-0000-000000000003 paid=6 balance=0 owed=0 till=6 soup=1 bowls=1 replay=stable eatingTicks=32 city=64 farmer=3 cabbageDate=7056000 tick=133

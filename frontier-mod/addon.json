@@ -5,12 +5,240 @@
   "jar": "frontier-0.1.0.jar",
   "order": 175,
   "side": "both",
-  "summary": "Визуальная основа фактории и рынка: каркас, парусиновый навес, контроллер, торговая лавка и планировщик площади.",
-  "needs": "Сервер и все игроки. Это подготовительная версия ресурсов, экономика и расписание NPC ещё не включены.",
+  "summary": "Первое поселение I–II: стройте факторию и двор, открывайте рынок, нанимайте жителей и обеспечивайте их жильём, зарплатой и едой. Освойте хозяйства, молочную цепочку, полив, почту и перевозки, затем развивайте поселение.",
+  "needs": "Сервер и все игроки. Minecraft 1.21.1, проверенный профиль NeoForge 21.1.251/TerraFirmaCraft 4.2.9, Create 6.0.10. Для сценариев населения и экономики проверены Easy NPC 7.20.0 (включая Config UI) и Create Numismatics 1.1.0. Глава FTB Quests и русские ключи устанавливаются отдельным проверенным overlay; совместимость иных профилей и старых миров не заявлена.",
   "blocks": [
-    { "id": "frontier:factoria_frame", "name": "Каркас фактории" },
-    { "id": "frontier:factoria_roof", "name": "Навес фактории" },
-    { "id": "frontier:factoria_core", "name": "Ядро фактории" },
-    { "id": "frontier:market_stall", "name": "Торговая лавка" }
-  ]
+    {
+      "id": "frontier:factoria_frame",
+      "name": "Каркас фактории",
+      "image": "factoria_frame.png",
+      "recipe": {
+        "pattern": [
+          "PPP",
+          "R R",
+          "PPP"
+        ],
+        "key": {
+          "P": {
+            "item": "minecraft:oak_planks",
+            "tag": "minecraft:planks"
+          },
+          "R": {
+            "item": "tfc:metal/rod/wrought_iron"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:factoria_roof",
+      "name": "Навес фактории",
+      "image": "factoria_roof.png",
+      "recipe": {
+        "pattern": [
+          "CCC",
+          "R R"
+        ],
+        "key": {
+          "C": {
+            "item": "tfc:burlap_cloth"
+          },
+          "R": {
+            "item": "tfc:metal/rod/wrought_iron"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:factoria_core",
+      "name": "Ядро фактории",
+      "image": "factoria_core.png",
+      "recipe": {
+        "pattern": [
+          "RPR",
+          "BFB",
+          "BBB"
+        ],
+        "key": {
+          "R": {
+            "item": "tfc:metal/rod/wrought_iron"
+          },
+          "P": {
+            "item": "minecraft:paper"
+          },
+          "B": {
+            "item": "minecraft:oak_planks",
+            "tag": "minecraft:planks"
+          },
+          "F": {
+            "item": "frontier:factoria_frame",
+            "image": "factoria_frame.png",
+            "name": "Каркас фактории"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:market_stall",
+      "name": "Торговая лавка",
+      "image": "market_stall.png",
+      "recipe": {
+        "pattern": [
+          "CCC",
+          " F ",
+          "FFF"
+        ],
+        "key": {
+          "C": {
+            "item": "tfc:burlap_cloth"
+          },
+          "F": {
+            "item": "frontier:factoria_frame",
+            "image": "factoria_frame.png",
+            "name": "Каркас фактории"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:market_planner",
+      "name": "Планировщик рынка",
+      "image": "market_planner.png",
+      "recipe": {
+        "pattern": [
+          " P ",
+          "PRP",
+          " P "
+        ],
+        "key": {
+          "P": {
+            "item": "minecraft:paper"
+          },
+          "R": {
+            "item": "tfc:metal/rod/wrought_iron"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:mailbox",
+      "name": "Почтовый ящик",
+      "image": "mailbox.png",
+      "recipe": {
+        "pattern": [
+          "PPP",
+          "R R",
+          " F "
+        ],
+        "key": {
+          "P": {
+            "item": "minecraft:oak_planks",
+            "tag": "minecraft:planks"
+          },
+          "R": {
+            "item": "tfc:metal/sheet/copper"
+          },
+          "F": {
+            "item": "frontier:factoria_frame",
+            "image": "factoria_frame.png",
+            "name": "Каркас фактории"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:irrigation_pipe",
+      "name": "Поливная труба",
+      "image": "irrigation_pipe.png",
+      "recipe": {
+        "pattern": [
+          "PCP"
+        ],
+        "key": {
+          "P": {
+            "item": "minecraft:oak_planks",
+            "tag": "minecraft:planks"
+          },
+          "C": {
+            "item": "tfc:metal/sheet/copper"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:irrigation_valve",
+      "name": "Полевой вентиль",
+      "image": "irrigation_valve.png",
+      "recipe": {
+        "pattern": [
+          " R ",
+          "CCC",
+          "PFP"
+        ],
+        "key": {
+          "R": {
+            "item": "tfc:metal/rod/wrought_iron"
+          },
+          "C": {
+            "item": "tfc:metal/sheet/copper"
+          },
+          "P": {
+            "item": "minecraft:oak_planks",
+            "tag": "minecraft:planks"
+          },
+          "F": {
+            "item": "frontier:factoria_frame",
+            "image": "factoria_frame.png",
+            "name": "Каркас фактории"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:milk_vat",
+      "name": "Кран молочного накопителя",
+      "image": "milk_vat.png",
+      "recipe": {
+        "pattern": [
+          " R ",
+          " V ",
+          " A "
+        ],
+        "key": {
+          "R": {
+            "item": "tfc:metal/rod/bronze"
+          },
+          "V": {
+            "item": "frontier:milk_vat_section",
+            "image": "milk_vat_section.png",
+            "name": "Алюминиевая секция молочного накопителя"
+          },
+          "A": {
+            "item": "tfc_ie_addon:metal/sheet/aluminum"
+          }
+        }
+      }
+    },
+    {
+      "id": "frontier:milk_vat_section",
+      "name": "Алюминиевая секция молочного накопителя",
+      "image": "milk_vat_section.png",
+      "recipe": {
+        "pattern": [
+          " P ",
+          "PAP",
+          " P "
+        ],
+        "key": {
+          "P": {
+            "item": "minecraft:oak_planks",
+            "tag": "minecraft:planks"
+          },
+          "A": {
+            "item": "tfc_ie_addon:metal/sheet/aluminum"
+          }
+        }
+      }
+    }
+  ],
+  "sha256": "0624352032b9156d85d7010ea308a01f81976dfc996f32f580f7e91015b36f98"
 }

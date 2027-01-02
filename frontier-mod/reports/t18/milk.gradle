@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('t18/milk')
+        tasks.register('compileMilkRunChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/t18/MilkRunChecks.java'), project.file('reports/t18/MilkCartPayloadChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('milkRunChecks', JavaExec) {
+            dependsOn tasks.named('compileMilkRunChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.client.MilkRunChecks'
+        }
+    }
+}

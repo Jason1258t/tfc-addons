@@ -1,0 +1,18 @@
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 8s
+07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587  build/libs/frontier-0.1.0-beta.1-devtest.jar
+b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3  build/libs/frontier-0.1.0-beta.1.jar

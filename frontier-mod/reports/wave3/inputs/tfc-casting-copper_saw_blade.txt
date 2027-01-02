@@ -1,0 +1,22 @@
+tfc:casting/copper_saw_blade [tfc:casting] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:metal/saw_blade/copper «Полотно медной пилы»
+вход: tfc:metal/copper «Медь», tfc:ceramic/saw_blade_mold «Форма полотна пилы»
+раскладка (как в JEI): Литьё в форму [tfc:ceramic/ingot_mold]
+  вход: tfc:ceramic/saw_blade_mold (форма); tfc:metal/copper 100 мБ
+  выход: tfc:metal/saw_blade/copper
+JSON (data/tfc/recipe/casting/copper_saw_blade.json):
+{
+ "type": "tfc:casting",
+ "fluid": {
+  "amount": 100,
+  "fluid": "tfc:metal/copper"
+ },
+ "mold": {
+  "item": "tfc:ceramic/saw_blade_mold"
+ },
+ "result": {
+  "count": 1,
+  "id": "tfc:metal/saw_blade/copper"
+ }
+}

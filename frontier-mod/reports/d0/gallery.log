@@ -1,0 +1,1459 @@
+SCENE START frontier-d0-gallery
+SCENE NOTE мир tfc:overworld, сид 20261113
+SCENE STEP мир открыт, экранов загрузки нет
+SCENE NOTE мир открыт, экранов загрузки нет: через 12 тиков
+SCENE STEP встроенный сервер догнал клиент
+SCENE NOTE встроенный сервер догнал клиент: через 271 тиков
+SCENE STEP площадка у точки появления
+SCENE NOTE площадка: середина 20996, 74, -11629, радиус 12, высота 10, генератор TFCChunkGenerator
+SCENE STEP площадка у клиента
+SCENE NOTE площадка у клиента: клиент видит 7500 блоков сервера через 2 тиков
+SCENE STEP интерфейс скрыт
+SCENE STEP площадки B
+SCENE NOTE D0 site 0 null anchor=BlockPos{x=20984, y=152, z=-11619}
+SCENE NOTE D0 site 1 null anchor=BlockPos{x=20986, y=137, z=-11641}
+SCENE NOTE D0 site 2 null anchor=BlockPos{x=21008, y=122, z=-11639}
+SCENE NOTE D0 site 3 null anchor=BlockPos{x=21006, y=107, z=-11617}
+SCENE STEP FOV
+SCENE NOTE D0 FOV 70
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP пристройка I 0
+SCENE NOTE D0 site 0 I snapshot before 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+SCENE NOTE D0 site 0 I dict before 0 Block{minecraft:air}
+SCENE NOTE D0 site 0 I before tick=364 occupied=0 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 I before
+SCENE NOTE D0 site 0 I added=170 tick=364
+SCENE STEP пристройка I 1
+SCENE NOTE D0 site 1 I snapshot before 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+SCENE NOTE D0 site 1 I dict before 0 Block{minecraft:air}
+SCENE NOTE D0 site 1 I before tick=366 occupied=0 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 1 I before
+SCENE NOTE D0 site 1 I added=170 tick=366
+SCENE STEP пристройка I 2
+SCENE NOTE D0 site 2 I snapshot before 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+SCENE NOTE D0 site 2 I dict before 0 Block{minecraft:air}
+SCENE NOTE D0 site 2 I before tick=369 occupied=0 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 2 I before
+SCENE NOTE D0 site 2 I added=170 tick=369
+SCENE STEP пристройка I 3
+SCENE NOTE D0 site 3 I snapshot before 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+SCENE NOTE D0 site 3 I dict before 0 Block{minecraft:air}
+SCENE NOTE D0 site 3 I before tick=371 occupied=0 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 3 I before
+SCENE NOTE D0 site 3 I added=170 tick=371
+SCENE STEP пауза 65
+SCENE STEP сверка I 0
+SCENE NOTE D0 site 0 I snapshot after 00000000000000011111001111100111110000000000000002134252111116121112522272111121127289898AAAAAAABBBBBBAAAAAAAC11DC1B2B1DC1BB1DC1BB1DC1BB1DC1B2B1DC11DC1DC1DC1DC1DC1DC1DC1D
+SCENE NOTE D0 site 0 I dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 I dict after 1 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 I dict after 2 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 I dict after 3 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 I dict after 4 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 I dict after 5 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 I dict after 6 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 I dict after 7 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 I dict after 8 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 I dict after 9 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 I dict after 10 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 I dict after 11 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 I dict after 12 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 I dict after 13 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 I after tick=443 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 I after
+SCENE OK D0 occupied 0 I
+SCENE NOTE D0 site 0 I core formed=false owner=null
+SCENE STEP контакты I 0
+SCENE OK D0 contact 0 I customer
+SCENE OK D0 contact 0 I clerk
+SCENE OK D0 contact 0 I cash
+SCENE OK D0 contact 0 I stock
+SCENE OK D0 door 0 I BlockPos{x=20989, y=153, z=-11620} true
+SCENE OK D0 door 0 I BlockPos{x=20989, y=153, z=-11624} true
+SCENE OK D0 path 0 I customer
+SCENE OK D0 path 0 I clerk
+SCENE OK D0 path 0 I cash
+SCENE OK D0 path 0 I stock
+SCENE OK D0 door 0 I BlockPos{x=20989, y=153, z=-11620} false
+SCENE OK D0 door 0 I BlockPos{x=20989, y=153, z=-11624} false
+SCENE STEP сверка I 1
+SCENE NOTE D0 site 1 I snapshot after 00000000000000011111001111100111110000000000000002134252111116121112522272111121127289898AAAAAAABBBBBBAAAAAAAC11DC1B2B1DC1BB1DC1BB1DC1BB1DC1B2B1DC11DC1DC1DC1DC1DC1DC1DC1D
+SCENE NOTE D0 site 1 I dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 1 I dict after 1 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 1 I dict after 2 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 1 I dict after 3 Block{frontier:factoria_core}[facing=west,formed=false]
+SCENE NOTE D0 site 1 I dict after 4 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 I dict after 5 Block{tfc:wood/door/oak}[facing=east,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 I dict after 6 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 I dict after 7 Block{tfc:wood/door/oak}[facing=east,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 I dict after 8 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 1 I dict after 9 Block{minecraft:white_wool}
+SCENE NOTE D0 site 1 I dict after 10 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 1 I dict after 11 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 1 I dict after 12 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 I dict after 13 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 I after tick=448 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 1 I after
+SCENE OK D0 occupied 1 I
+SCENE NOTE D0 site 1 I core formed=false owner=null
+SCENE STEP контакты I 1
+SCENE OK D0 contact 1 I customer
+SCENE OK D0 contact 1 I clerk
+SCENE OK D0 contact 1 I cash
+SCENE OK D0 contact 1 I stock
+SCENE OK D0 door 1 I BlockPos{x=20987, y=138, z=-11636} true
+SCENE OK D0 door 1 I BlockPos{x=20991, y=138, z=-11636} true
+SCENE OK D0 path 1 I customer
+SCENE OK D0 path 1 I clerk
+SCENE OK D0 path 1 I cash
+SCENE OK D0 path 1 I stock
+SCENE OK D0 door 1 I BlockPos{x=20987, y=138, z=-11636} false
+SCENE OK D0 door 1 I BlockPos{x=20991, y=138, z=-11636} false
+SCENE STEP сверка I 2
+SCENE NOTE D0 site 2 I snapshot after 00000000000000011111001111100111110000000000000002134252111116121112522272111121127289898AAAAAAABBBBBBAAAAAAAC11DC1B2B1DC1BB1DC1BB1DC1BB1DC1B2B1DC11DC1DC1DC1DC1DC1DC1DC1D
+SCENE NOTE D0 site 2 I dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 2 I dict after 1 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 2 I dict after 2 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 2 I dict after 3 Block{frontier:factoria_core}[facing=north,formed=false]
+SCENE NOTE D0 site 2 I dict after 4 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 I dict after 5 Block{tfc:wood/door/oak}[facing=south,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 I dict after 6 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 I dict after 7 Block{tfc:wood/door/oak}[facing=south,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 I dict after 8 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 2 I dict after 9 Block{minecraft:white_wool}
+SCENE NOTE D0 site 2 I dict after 10 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 2 I dict after 11 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 2 I dict after 12 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 I dict after 13 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 I after tick=453 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 2 I after
+SCENE OK D0 occupied 2 I
+SCENE NOTE D0 site 2 I core formed=false owner=null
+SCENE STEP контакты I 2
+SCENE OK D0 contact 2 I customer
+SCENE OK D0 contact 2 I clerk
+SCENE OK D0 contact 2 I cash
+SCENE OK D0 contact 2 I stock
+SCENE OK D0 door 2 I BlockPos{x=21003, y=123, z=-11638} true
+SCENE OK D0 door 2 I BlockPos{x=21003, y=123, z=-11634} true
+SCENE OK D0 path 2 I customer
+SCENE OK D0 path 2 I clerk
+SCENE OK D0 path 2 I cash
+SCENE OK D0 path 2 I stock
+SCENE OK D0 door 2 I BlockPos{x=21003, y=123, z=-11638} false
+SCENE OK D0 door 2 I BlockPos{x=21003, y=123, z=-11634} false
+SCENE STEP сверка I 3
+SCENE NOTE D0 site 3 I snapshot after 00000000000000011111001111100111110000000000000002134252111116121112522272111121127289898AAAAAAABBBBBBAAAAAAAC11DC1B2B1DC1BB1DC1BB1DC1BB1DC1B2B1DC11DC1DC1DC1DC1DC1DC1DC1D
+SCENE NOTE D0 site 3 I dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 3 I dict after 1 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 3 I dict after 2 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 3 I dict after 3 Block{frontier:factoria_core}[facing=east,formed=false]
+SCENE NOTE D0 site 3 I dict after 4 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 I dict after 5 Block{tfc:wood/door/oak}[facing=west,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 I dict after 6 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 I dict after 7 Block{tfc:wood/door/oak}[facing=west,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 I dict after 8 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 3 I dict after 9 Block{minecraft:white_wool}
+SCENE NOTE D0 site 3 I dict after 10 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 3 I dict after 11 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 3 I dict after 12 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 I dict after 13 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 I after tick=456 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 3 I after
+SCENE OK D0 occupied 3 I
+SCENE NOTE D0 site 3 I core formed=false owner=null
+SCENE STEP контакты I 3
+SCENE OK D0 contact 3 I customer
+SCENE OK D0 contact 3 I clerk
+SCENE OK D0 contact 3 I cash
+SCENE OK D0 contact 3 I stock
+SCENE OK D0 door 3 I BlockPos{x=21005, y=108, z=-11622} true
+SCENE OK D0 door 3 I BlockPos{x=21001, y=108, z=-11622} true
+SCENE OK D0 path 3 I customer
+SCENE OK D0 path 3 I clerk
+SCENE OK D0 path 3 I cash
+SCENE OK D0 path 3 I stock
+SCENE OK D0 door 3 I BlockPos{x=21005, y=108, z=-11622} false
+SCENE OK D0 door 3 I BlockPos{x=21001, y=108, z=-11622} false
+SCENE STEP пауза 25
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP i-market
+SCENE NOTE i-market: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация i-market
+SCENE NOTE синхронизация i-market: через 3 тиков
+SCENE STEP кадр i-market
+SCENE SHOT i-market: Снимок экрана сохранён как scene-frontier-d0-gallery-i-market.png
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP i-yard
+SCENE NOTE i-yard: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация i-yard
+SCENE NOTE синхронизация i-yard: через 5 тиков
+SCENE STEP кадр i-yard
+SCENE SHOT i-yard: Снимок экрана сохранён как scene-frontier-d0-gallery-i-yard.png
+SCENE STEP камера на 0.0 81.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP i-top
+SCENE NOTE i-top: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация i-top
+SCENE NOTE синхронизация i-top: через 3 тиков
+SCENE STEP кадр i-top
+SCENE SHOT i-top: Снимок экрана сохранён как scene-frontier-d0-gallery-i-top.png
+SCENE STEP камера на -10.0 79.6 9.0
+SCENE STEP камера: загрузка вида
+SCENE STEP i-counter
+SCENE NOTE i-counter: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация i-counter
+SCENE NOTE синхронизация i-counter: через 3 тиков
+SCENE STEP кадр i-counter
+SCENE SHOT i-counter: Снимок экрана сохранён как scene-frontier-d0-gallery-i-counter.png
+SCENE STEP камера на -9.0 82.4 7.0
+SCENE STEP камера: загрузка вида
+SCENE STEP i-roof
+SCENE NOTE i-roof: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация i-roof
+SCENE NOTE синхронизация i-roof: через 6 тиков
+SCENE STEP кадр i-roof
+SCENE SHOT i-roof: Снимок экрана сохранён как scene-frontier-d0-gallery-i-roof.png
+SCENE STEP слой снега
+SCENE NOTE D0 site 0 I snow placed=21 rejected=28
+SCENE NOTE D0 site 0 I snow [0, 4, 0] base=Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE NOTE D0 site 0 I snow [3, 5, 3] base=Block{tfc:wood/planks/oak} above=Block{minecraft:snow}[layers=1]
+SCENE NOTE D0 site 0 I snow [2, 3, 0] base=Block{minecraft:cyan_wool} above=Block{minecraft:air}
+SCENE STEP пауза 25
+SCENE STEP снег после тиков
+SCENE OK D0 snow I
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP i-snow
+SCENE NOTE i-snow: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация i-snow
+SCENE NOTE синхронизация i-snow: через 3 тиков
+SCENE STEP кадр i-snow
+SCENE SHOT i-snow: Снимок экрана сохранён как scene-frontier-d0-gallery-i-snow.png
+SCENE STEP камера на -9.0 82.4 7.0
+SCENE STEP камера: загрузка вида
+SCENE STEP i-snow-roof
+SCENE NOTE i-snow-roof: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация i-snow-roof
+SCENE NOTE синхронизация i-snow-roof: через 5 тиков
+SCENE STEP кадр i-snow-roof
+SCENE SHOT i-snow-roof: Снимок экрана сохранён как scene-frontier-d0-gallery-i-snow-roof.png
+SCENE STEP снятие снежного слоя
+SCENE STEP пауза 30
+SCENE STEP нет остатков
+SCENE OK D0 thaw I
+SCENE NOTE D0 site 0 I snapshot thaw 00000000000000011111001111100111110000000000000002134252111116121112522272111121127289898AAAAAAABBBBBBAAAAAAAC11DC1B2B1DC1BB1DC1BB1DC1BB1DC1B2B1DC11DC1DC1DC1DC1DC1DC1DC1D
+SCENE NOTE D0 site 0 I dict thaw 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 I dict thaw 1 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 I dict thaw 2 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 I dict thaw 3 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 I dict thaw 4 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 I dict thaw 5 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 I dict thaw 6 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 I dict thaw 7 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 I dict thaw 8 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 I dict thaw 9 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 I dict thaw 10 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 I dict thaw 11 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 I dict thaw 12 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 I dict thaw 13 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 I thaw tick=808 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 I thaw
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP i-thaw
+SCENE NOTE i-thaw: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация i-thaw
+SCENE NOTE синхронизация i-thaw: через 3 тиков
+SCENE STEP кадр i-thaw
+SCENE SHOT i-thaw: Снимок экрана сохранён как scene-frontier-d0-gallery-i-thaw.png
+SCENE STEP пристройка II 0
+SCENE NOTE D0 site 0 II snapshot before 00000001111111100000001111111102222201111111102222201111111102222201111111100000001111111100000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111132453632222272322236311111111111111111111111111113383222232238311111111111111111119A9A9BBBBBBBCCCCCCBBBBBBB1111111111111111111111111D22ED2C3C2ED2CC2ED2CC2ED2CC2ED2C3C2ED22E111111111111111111111111111111111111111111111111111111111111D2ED2ED2ED2ED2ED2ED2E111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+SCENE NOTE D0 site 0 II dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 II dict before 1 Block{minecraft:air}
+SCENE NOTE D0 site 0 II dict before 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 II dict before 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 II dict before 4 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 II dict before 5 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict before 6 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict before 7 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict before 8 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict before 9 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 II dict before 10 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 II dict before 11 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 II dict before 12 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 II dict before 13 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict before 14 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II before tick=846 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 II before
+SCENE NOTE D0 site 0 II added=398 tick=846
+SCENE STEP пристройка II 1
+SCENE NOTE D0 site 1 II snapshot before 00000001111111100000001111111102222201111111102222201111111102222201111111100000001111111100000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111132453632222272322236311111111111111111111111111113383222232238311111111111111111119A9A9BBBBBBBCCCCCCBBBBBBB1111111111111111111111111D22ED2C3C2ED2CC2ED2CC2ED2CC2ED2C3C2ED22E111111111111111111111111111111111111111111111111111111111111D2ED2ED2ED2ED2ED2ED2E111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+SCENE NOTE D0 site 1 II dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 1 II dict before 1 Block{minecraft:air}
+SCENE NOTE D0 site 1 II dict before 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 1 II dict before 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 1 II dict before 4 Block{frontier:factoria_core}[facing=west,formed=false]
+SCENE NOTE D0 site 1 II dict before 5 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 II dict before 6 Block{tfc:wood/door/oak}[facing=east,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 II dict before 7 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 II dict before 8 Block{tfc:wood/door/oak}[facing=east,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 II dict before 9 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 1 II dict before 10 Block{minecraft:white_wool}
+SCENE NOTE D0 site 1 II dict before 11 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 1 II dict before 12 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 1 II dict before 13 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 II dict before 14 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 II before tick=848 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 1 II before
+SCENE NOTE D0 site 1 II added=398 tick=848
+SCENE STEP пристройка II 2
+SCENE NOTE D0 site 2 II snapshot before 00000001111111100000001111111102222201111111102222201111111102222201111111100000001111111100000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111132453632222272322236311111111111111111111111111113383222232238311111111111111111119A9A9BBBBBBBCCCCCCBBBBBBB1111111111111111111111111D22ED2C3C2ED2CC2ED2CC2ED2CC2ED2C3C2ED22E111111111111111111111111111111111111111111111111111111111111D2ED2ED2ED2ED2ED2ED2E111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+SCENE NOTE D0 site 2 II dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 2 II dict before 1 Block{minecraft:air}
+SCENE NOTE D0 site 2 II dict before 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 2 II dict before 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 2 II dict before 4 Block{frontier:factoria_core}[facing=north,formed=false]
+SCENE NOTE D0 site 2 II dict before 5 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 II dict before 6 Block{tfc:wood/door/oak}[facing=south,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 II dict before 7 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 II dict before 8 Block{tfc:wood/door/oak}[facing=south,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 II dict before 9 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 2 II dict before 10 Block{minecraft:white_wool}
+SCENE NOTE D0 site 2 II dict before 11 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 2 II dict before 12 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 2 II dict before 13 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 II dict before 14 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 II before tick=851 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 2 II before
+SCENE NOTE D0 site 2 II added=398 tick=851
+SCENE STEP пристройка II 3
+SCENE NOTE D0 site 3 II snapshot before 00000001111111100000001111111102222201111111102222201111111102222201111111100000001111111100000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111132453632222272322236311111111111111111111111111113383222232238311111111111111111119A9A9BBBBBBBCCCCCCBBBBBBB1111111111111111111111111D22ED2C3C2ED2CC2ED2CC2ED2CC2ED2C3C2ED22E111111111111111111111111111111111111111111111111111111111111D2ED2ED2ED2ED2ED2ED2E111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+SCENE NOTE D0 site 3 II dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 3 II dict before 1 Block{minecraft:air}
+SCENE NOTE D0 site 3 II dict before 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 3 II dict before 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 3 II dict before 4 Block{frontier:factoria_core}[facing=east,formed=false]
+SCENE NOTE D0 site 3 II dict before 5 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 II dict before 6 Block{tfc:wood/door/oak}[facing=west,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 II dict before 7 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 II dict before 8 Block{tfc:wood/door/oak}[facing=west,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 II dict before 9 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 3 II dict before 10 Block{minecraft:white_wool}
+SCENE NOTE D0 site 3 II dict before 11 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 3 II dict before 12 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 3 II dict before 13 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 II dict before 14 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 II before tick=853 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 3 II before
+SCENE NOTE D0 site 3 II added=398 tick=853
+SCENE STEP пауза 65
+SCENE STEP сверка II 0
+SCENE NOTE D0 site 0 II snapshot after 000000010000100000000010000100022222010000100022222010000100022222010000100000000010000100000000010000100000000010000100111111111111111000000010000100000000010000100000000010000100000000010000100000000010000100111111111111111324536322222723222363121717177777738883888388838333932222322393333338A838A838A8383BCBCBDDDDDDDEEEEEEDDDDDDD3CC3BB3CC3388838883888383F22GF2E3E2GF2EE2GF2EE2GF2EE2GF2E3E2GF22GHHHHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDIIIIIIIIIIIIIIIF2GF2GF2GF2GF2GF2GF2GHHHHHHHHHHHHHHHJ8888888888888JJ8888888888888JIIIIIIIIIIIIIIIHHHHHHHHHHHHHHHIIIIIIIIIIIIIII
+SCENE NOTE D0 site 0 II dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 II dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 II dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 II dict after 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 II dict after 4 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 II dict after 5 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 6 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict after 7 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 8 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 II dict after 9 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict after 10 Block{minecraft:glass}
+SCENE NOTE D0 site 0 II dict after 11 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 II dict after 12 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 II dict after 13 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 II dict after 14 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 II dict after 15 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 16 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 17 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 18 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 19 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 II after tick=922 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 II after
+SCENE OK D0 occupied 0 II
+SCENE NOTE D0 site 0 II core formed=false owner=null
+SCENE STEP контакты II 0
+SCENE OK D0 contact 0 II customer
+SCENE OK D0 contact 0 II clerk
+SCENE OK D0 contact 0 II cash
+SCENE OK D0 contact 0 II stock
+SCENE OK D0 contact 0 II bin1
+SCENE OK D0 contact 0 II bin3
+SCENE OK D0 contact 0 II bin5
+SCENE OK D0 contact 0 II bin7
+SCENE OK D0 contact 0 II bin9
+SCENE OK D0 contact 0 II bin11
+SCENE OK D0 contact 0 II orders
+SCENE OK D0 contact 0 II orders_back
+SCENE OK D0 contact 0 II intake
+SCENE OK D0 contact 0 II intake_back
+SCENE OK D0 contact 0 II shipping
+SCENE OK D0 contact 0 II shipping_back
+SCENE OK D0 contact 0 II transfer
+SCENE OK D0 door 0 II BlockPos{x=20989, y=153, z=-11620} true
+SCENE OK D0 door 0 II BlockPos{x=20989, y=153, z=-11624} true
+SCENE OK D0 path 0 II customer
+SCENE OK D0 path 0 II clerk
+SCENE OK D0 path 0 II cash
+SCENE OK D0 path 0 II stock
+SCENE OK D0 path 0 II bin1
+SCENE OK D0 path 0 II bin3
+SCENE OK D0 path 0 II bin5
+SCENE OK D0 path 0 II bin7
+SCENE OK D0 path 0 II bin9
+SCENE OK D0 path 0 II bin11
+SCENE OK D0 path 0 II orders
+SCENE OK D0 path 0 II orders_back
+SCENE OK D0 path 0 II intake
+SCENE OK D0 path 0 II intake_back
+SCENE OK D0 path 0 II shipping
+SCENE OK D0 path 0 II shipping_back
+SCENE OK D0 path 0 II transfer
+SCENE OK D0 door 0 II BlockPos{x=20989, y=153, z=-11620} false
+SCENE OK D0 door 0 II BlockPos{x=20989, y=153, z=-11624} false
+SCENE NOTE D0 site 0 II passage x=13..14 z=0..8 clear=12
+SCENE OK D0 passage 0 II 13
+SCENE NOTE D0 site 0 II passage x=13..14 z=0..12 clear=3
+SCENE OK D0 passage 0 II 13
+SCENE OK D0 floor42 0 II
+SCENE STEP сверка II 1
+SCENE NOTE D0 site 1 II snapshot after 000000010000100000000010000100022222010000100022222010000100022222010000100000000010000100000000010000100000000010000100111111111111111000000010000100000000010000100000000010000100000000010000100000000010000100111111111111111324536322222723222363121717177777738883888388838333932222322393333338A838A838A8383BCBCBDDDDDDDEEEEEEDDDDDDD3CC3BB3CC3388838883888383F22GF2E3E2GF2EE2GF2EE2GF2EE2GF2E3E2GF22GHHHHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDIIIIIIIIIIIIIIIF2GF2GF2GF2GF2GF2GF2GHHHHHHHHHHHHHHHJ8888888888888JJ8888888888888JIIIIIIIIIIIIIIIHHHHHHHHHHHHHHHIIIIIIIIIIIIIII
+SCENE NOTE D0 site 1 II dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 1 II dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 1 II dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 1 II dict after 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 1 II dict after 4 Block{frontier:factoria_core}[facing=west,formed=false]
+SCENE NOTE D0 site 1 II dict after 5 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 II dict after 6 Block{tfc:wood/door/oak}[facing=east,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 II dict after 7 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 II dict after 8 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 1 II dict after 9 Block{tfc:wood/door/oak}[facing=east,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 II dict after 10 Block{minecraft:glass}
+SCENE NOTE D0 site 1 II dict after 11 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 1 II dict after 12 Block{minecraft:white_wool}
+SCENE NOTE D0 site 1 II dict after 13 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 1 II dict after 14 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 1 II dict after 15 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 II dict after 16 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 II dict after 17 Block{tfc:wood/planks/chestnut_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 II dict after 18 Block{tfc:wood/planks/chestnut_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 II dict after 19 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 1 II after tick=926 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 1 II after
+SCENE OK D0 occupied 1 II
+SCENE NOTE D0 site 1 II core formed=false owner=null
+SCENE STEP контакты II 1
+SCENE OK D0 contact 1 II customer
+SCENE OK D0 contact 1 II clerk
+SCENE OK D0 contact 1 II cash
+SCENE OK D0 contact 1 II stock
+SCENE OK D0 contact 1 II bin1
+SCENE OK D0 contact 1 II bin3
+SCENE OK D0 contact 1 II bin5
+SCENE OK D0 contact 1 II bin7
+SCENE OK D0 contact 1 II bin9
+SCENE OK D0 contact 1 II bin11
+SCENE OK D0 contact 1 II orders
+SCENE OK D0 contact 1 II orders_back
+SCENE OK D0 contact 1 II intake
+SCENE OK D0 contact 1 II intake_back
+SCENE OK D0 contact 1 II shipping
+SCENE OK D0 contact 1 II shipping_back
+SCENE OK D0 contact 1 II transfer
+SCENE OK D0 door 1 II BlockPos{x=20987, y=138, z=-11636} true
+SCENE OK D0 door 1 II BlockPos{x=20991, y=138, z=-11636} true
+SCENE OK D0 path 1 II customer
+SCENE OK D0 path 1 II clerk
+SCENE OK D0 path 1 II cash
+SCENE OK D0 path 1 II stock
+SCENE OK D0 path 1 II bin1
+SCENE OK D0 path 1 II bin3
+SCENE OK D0 path 1 II bin5
+SCENE OK D0 path 1 II bin7
+SCENE OK D0 path 1 II bin9
+SCENE OK D0 path 1 II bin11
+SCENE OK D0 path 1 II orders
+SCENE OK D0 path 1 II orders_back
+SCENE OK D0 path 1 II intake
+SCENE OK D0 path 1 II intake_back
+SCENE OK D0 path 1 II shipping
+SCENE OK D0 path 1 II shipping_back
+SCENE OK D0 path 1 II transfer
+SCENE OK D0 door 1 II BlockPos{x=20987, y=138, z=-11636} false
+SCENE OK D0 door 1 II BlockPos{x=20991, y=138, z=-11636} false
+SCENE NOTE D0 site 1 II passage x=13..14 z=0..8 clear=12
+SCENE OK D0 passage 1 II 13
+SCENE NOTE D0 site 1 II passage x=13..14 z=0..12 clear=3
+SCENE OK D0 passage 1 II 13
+SCENE OK D0 floor42 1 II
+SCENE STEP сверка II 2
+SCENE NOTE D0 site 2 II snapshot after 000000010000100000000010000100022222010000100022222010000100022222010000100000000010000100000000010000100000000010000100111111111111111000000010000100000000010000100000000010000100000000010000100000000010000100111111111111111324536322222723222363121717177777738883888388838333932222322393333338A838A838A8383BCBCBDDDDDDDEEEEEEDDDDDDD3CC3BB3CC3388838883888383F22GF2E3E2GF2EE2GF2EE2GF2EE2GF2E3E2GF22GHHHHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDIIIIIIIIIIIIIIIF2GF2GF2GF2GF2GF2GF2GHHHHHHHHHHHHHHHJ8888888888888JJ8888888888888JIIIIIIIIIIIIIIIHHHHHHHHHHHHHHHIIIIIIIIIIIIIII
+SCENE NOTE D0 site 2 II dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 2 II dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 2 II dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 2 II dict after 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 2 II dict after 4 Block{frontier:factoria_core}[facing=north,formed=false]
+SCENE NOTE D0 site 2 II dict after 5 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 II dict after 6 Block{tfc:wood/door/oak}[facing=south,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 II dict after 7 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 II dict after 8 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 2 II dict after 9 Block{tfc:wood/door/oak}[facing=south,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 II dict after 10 Block{minecraft:glass}
+SCENE NOTE D0 site 2 II dict after 11 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 2 II dict after 12 Block{minecraft:white_wool}
+SCENE NOTE D0 site 2 II dict after 13 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 2 II dict after 14 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 2 II dict after 15 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 II dict after 16 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 II dict after 17 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 II dict after 18 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 II dict after 19 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 2 II after tick=930 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 2 II after
+SCENE OK D0 occupied 2 II
+SCENE NOTE D0 site 2 II core formed=false owner=null
+SCENE STEP контакты II 2
+SCENE OK D0 contact 2 II customer
+SCENE OK D0 contact 2 II clerk
+SCENE OK D0 contact 2 II cash
+SCENE OK D0 contact 2 II stock
+SCENE OK D0 contact 2 II bin1
+SCENE OK D0 contact 2 II bin3
+SCENE OK D0 contact 2 II bin5
+SCENE OK D0 contact 2 II bin7
+SCENE OK D0 contact 2 II bin9
+SCENE OK D0 contact 2 II bin11
+SCENE OK D0 contact 2 II orders
+SCENE OK D0 contact 2 II orders_back
+SCENE OK D0 contact 2 II intake
+SCENE OK D0 contact 2 II intake_back
+SCENE OK D0 contact 2 II shipping
+SCENE OK D0 contact 2 II shipping_back
+SCENE OK D0 contact 2 II transfer
+SCENE OK D0 door 2 II BlockPos{x=21003, y=123, z=-11638} true
+SCENE OK D0 door 2 II BlockPos{x=21003, y=123, z=-11634} true
+SCENE OK D0 path 2 II customer
+SCENE OK D0 path 2 II clerk
+SCENE OK D0 path 2 II cash
+SCENE OK D0 path 2 II stock
+SCENE OK D0 path 2 II bin1
+SCENE OK D0 path 2 II bin3
+SCENE OK D0 path 2 II bin5
+SCENE OK D0 path 2 II bin7
+SCENE OK D0 path 2 II bin9
+SCENE OK D0 path 2 II bin11
+SCENE OK D0 path 2 II orders
+SCENE OK D0 path 2 II orders_back
+SCENE OK D0 path 2 II intake
+SCENE OK D0 path 2 II intake_back
+SCENE OK D0 path 2 II shipping
+SCENE OK D0 path 2 II shipping_back
+SCENE OK D0 path 2 II transfer
+SCENE OK D0 door 2 II BlockPos{x=21003, y=123, z=-11638} false
+SCENE OK D0 door 2 II BlockPos{x=21003, y=123, z=-11634} false
+SCENE NOTE D0 site 2 II passage x=13..14 z=0..8 clear=12
+SCENE OK D0 passage 2 II 13
+SCENE NOTE D0 site 2 II passage x=13..14 z=0..12 clear=3
+SCENE OK D0 passage 2 II 13
+SCENE OK D0 floor42 2 II
+SCENE STEP сверка II 3
+SCENE NOTE D0 site 3 II snapshot after 000000010000100000000010000100022222010000100022222010000100022222010000100000000010000100000000010000100000000010000100111111111111111000000010000100000000010000100000000010000100000000010000100000000010000100111111111111111324536322222723222363121717177777738883888388838333932222322393333338A838A838A8383BCBCBDDDDDDDEEEEEEDDDDDDD3CC3BB3CC3388838883888383F22GF2E3E2GF2EE2GF2EE2GF2EE2GF2E3E2GF22GHHHHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDIIIIIIIIIIIIIIIF2GF2GF2GF2GF2GF2GF2GHHHHHHHHHHHHHHHJ8888888888888JJ8888888888888JIIIIIIIIIIIIIIIHHHHHHHHHHHHHHHIIIIIIIIIIIIIII
+SCENE NOTE D0 site 3 II dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 3 II dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 3 II dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 3 II dict after 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 3 II dict after 4 Block{frontier:factoria_core}[facing=east,formed=false]
+SCENE NOTE D0 site 3 II dict after 5 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 II dict after 6 Block{tfc:wood/door/oak}[facing=west,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 II dict after 7 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 II dict after 8 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 3 II dict after 9 Block{tfc:wood/door/oak}[facing=west,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 II dict after 10 Block{minecraft:glass}
+SCENE NOTE D0 site 3 II dict after 11 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 3 II dict after 12 Block{minecraft:white_wool}
+SCENE NOTE D0 site 3 II dict after 13 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 3 II dict after 14 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 3 II dict after 15 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 II dict after 16 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 II dict after 17 Block{tfc:wood/planks/chestnut_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 II dict after 18 Block{tfc:wood/planks/chestnut_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 II dict after 19 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 3 II after tick=934 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 3 II after
+SCENE OK D0 occupied 3 II
+SCENE NOTE D0 site 3 II core formed=false owner=null
+SCENE STEP контакты II 3
+SCENE OK D0 contact 3 II customer
+SCENE OK D0 contact 3 II clerk
+SCENE OK D0 contact 3 II cash
+SCENE OK D0 contact 3 II stock
+SCENE OK D0 contact 3 II bin1
+SCENE OK D0 contact 3 II bin3
+SCENE OK D0 contact 3 II bin5
+SCENE OK D0 contact 3 II bin7
+SCENE OK D0 contact 3 II bin9
+SCENE OK D0 contact 3 II bin11
+SCENE OK D0 contact 3 II orders
+SCENE OK D0 contact 3 II orders_back
+SCENE OK D0 contact 3 II intake
+SCENE OK D0 contact 3 II intake_back
+SCENE OK D0 contact 3 II shipping
+SCENE OK D0 contact 3 II shipping_back
+SCENE OK D0 contact 3 II transfer
+SCENE OK D0 door 3 II BlockPos{x=21005, y=108, z=-11622} true
+SCENE OK D0 door 3 II BlockPos{x=21001, y=108, z=-11622} true
+SCENE OK D0 path 3 II customer
+SCENE OK D0 path 3 II clerk
+SCENE OK D0 path 3 II cash
+SCENE OK D0 path 3 II stock
+SCENE OK D0 path 3 II bin1
+SCENE OK D0 path 3 II bin3
+SCENE OK D0 path 3 II bin5
+SCENE OK D0 path 3 II bin7
+SCENE OK D0 path 3 II bin9
+SCENE OK D0 path 3 II bin11
+SCENE OK D0 path 3 II orders
+SCENE OK D0 path 3 II orders_back
+SCENE OK D0 path 3 II intake
+SCENE OK D0 path 3 II intake_back
+SCENE OK D0 path 3 II shipping
+SCENE OK D0 path 3 II shipping_back
+SCENE OK D0 path 3 II transfer
+SCENE OK D0 door 3 II BlockPos{x=21005, y=108, z=-11622} false
+SCENE OK D0 door 3 II BlockPos{x=21001, y=108, z=-11622} false
+SCENE NOTE D0 site 3 II passage x=13..14 z=0..8 clear=12
+SCENE OK D0 passage 3 II 13
+SCENE NOTE D0 site 3 II passage x=13..14 z=0..12 clear=3
+SCENE OK D0 passage 3 II 13
+SCENE OK D0 floor42 3 II
+SCENE STEP пауза 25
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP ii-market
+SCENE NOTE ii-market: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация ii-market
+SCENE NOTE синхронизация ii-market: через 3 тиков
+SCENE STEP кадр ii-market
+SCENE SHOT ii-market: Снимок экрана сохранён как scene-frontier-d0-gallery-ii-market.png
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP ii-yard
+SCENE NOTE ii-yard: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация ii-yard
+SCENE NOTE синхронизация ii-yard: через 3 тиков
+SCENE STEP кадр ii-yard
+SCENE SHOT ii-yard: Снимок экрана сохранён как scene-frontier-d0-gallery-ii-yard.png
+SCENE STEP камера на 0.0 81.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP ii-top
+SCENE NOTE ii-top: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация ii-top
+SCENE NOTE синхронизация ii-top: через 3 тиков
+SCENE STEP кадр ii-top
+SCENE SHOT ii-top: Снимок экрана сохранён как scene-frontier-d0-gallery-ii-top.png
+SCENE STEP камера на -10.0 79.6 9.0
+SCENE STEP камера: загрузка вида
+SCENE STEP ii-counter
+SCENE NOTE ii-counter: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация ii-counter
+SCENE NOTE синхронизация ii-counter: через 3 тиков
+SCENE STEP кадр ii-counter
+SCENE SHOT ii-counter: Снимок экрана сохранён как scene-frontier-d0-gallery-ii-counter.png
+SCENE STEP камера на -9.0 82.4 7.0
+SCENE STEP камера: загрузка вида
+SCENE STEP ii-roof
+SCENE NOTE ii-roof: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация ii-roof
+SCENE NOTE синхронизация ii-roof: через 5 тиков
+SCENE STEP кадр ii-roof
+SCENE SHOT ii-roof: Снимок экрана сохранён как scene-frontier-d0-gallery-ii-roof.png
+SCENE STEP слой снега
+SCENE NOTE D0 site 0 II snow placed=21 rejected=118
+SCENE NOTE D0 site 0 II snow [0, 4, 0] base=Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE NOTE D0 site 0 II snow [3, 5, 3] base=Block{tfc:wood/planks/oak} above=Block{minecraft:snow}[layers=1]
+SCENE NOTE D0 site 0 II snow [2, 3, 0] base=Block{minecraft:cyan_wool} above=Block{minecraft:air}
+SCENE NOTE D0 site 0 II snow [14, 4, 9] base=Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE NOTE D0 site 0 II snow [7, 6, 11] base=Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE STEP пауза 25
+SCENE STEP снег после тиков
+SCENE OK D0 snow II
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP ii-snow
+SCENE NOTE ii-snow: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация ii-snow
+SCENE NOTE синхронизация ii-snow: через 3 тиков
+SCENE STEP кадр ii-snow
+SCENE SHOT ii-snow: Снимок экрана сохранён как scene-frontier-d0-gallery-ii-snow.png
+SCENE STEP камера на -9.0 82.4 7.0
+SCENE STEP камера: загрузка вида
+SCENE STEP ii-snow-roof
+SCENE NOTE ii-snow-roof: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация ii-snow-roof
+SCENE NOTE синхронизация ii-snow-roof: через 5 тиков
+SCENE STEP кадр ii-snow-roof
+SCENE SHOT ii-snow-roof: Снимок экрана сохранён как scene-frontier-d0-gallery-ii-snow-roof.png
+SCENE STEP снятие снежного слоя
+SCENE STEP пауза 30
+SCENE STEP нет остатков
+SCENE OK D0 thaw II
+SCENE NOTE D0 site 0 II snapshot thaw 000000010000100000000010000100022222010000100022222010000100022222010000100000000010000100000000010000100000000010000100111111111111111000000010000100000000010000100000000010000100000000010000100000000010000100111111111111111324536322222723222363121717177777738883888388838333932222322393333338A838A838A8383BCBCBDDDDDDDEEEEEEDDDDDDD3CC3BB3CC3388838883888383F22GF2E3E2GF2EE2GF2EE2GF2EE2GF2E3E2GF22GHHHHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDIIIIIIIIIIIIIIIF2GF2GF2GF2GF2GF2GF2GHHHHHHHHHHHHHHHJ8888888888888JJ8888888888888JIIIIIIIIIIIIIIIHHHHHHHHHHHHHHHIIIIIIIIIIIIIII
+SCENE NOTE D0 site 0 II dict thaw 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 II dict thaw 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 II dict thaw 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 II dict thaw 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 II dict thaw 4 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 II dict thaw 5 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict thaw 6 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict thaw 7 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict thaw 8 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 II dict thaw 9 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict thaw 10 Block{minecraft:glass}
+SCENE NOTE D0 site 0 II dict thaw 11 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 II dict thaw 12 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 II dict thaw 13 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 II dict thaw 14 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 II dict thaw 15 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict thaw 16 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict thaw 17 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict thaw 18 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict thaw 19 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 II thaw tick=1284 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 II thaw
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP ii-thaw
+SCENE NOTE ii-thaw: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация ii-thaw
+SCENE NOTE синхронизация ii-thaw: через 4 тиков
+SCENE STEP кадр ii-thaw
+SCENE SHOT ii-thaw: Снимок экрана сохранён как scene-frontier-d0-gallery-ii-thaw.png
+SCENE STEP пристройка III 0
+SCENE NOTE D0 site 0 III snapshot before 00000001000010022222222220000000100001002222222222033333010000100222222222203333301000010022222222220333330100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222200000001000010022222222220000000100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222222222222222222222222222222222222222222222222222222222222222222243564742222222223322222222332222222383222222243334742222222222222222222222222222131818188888849994999499949444A42222222332222222223322224334A4222222222222222222222444449B949B949B9494CDCDCEEEEEEE222222FF22222FF222FF222EEEEEEE22222222222222222224DD4CC4DD4499949994999494G33HG3F4F3H222222G3FF3H22222222222G3FF3H2222222G3FF3H2222222G3F4F3H2222222G33H222222222222222IIIIIIIIIIIIIIIEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEJJJJJJJJJJJJJJJG3HG3H22222222222222G3H22222222222G3H2222G3H2222G3H22222G3H222222222222222222IIIIIIIIIIIIIIIK9999999999999KK9999999999999KJJJJJJJJJJJJJJJ2222222222222222222222222222222222222222222222IIIIIIIIIIIIIIIJJJJJJJJJJJJJJJ222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222
+SCENE NOTE D0 site 0 III dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 III dict before 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 III dict before 2 Block{minecraft:air}
+SCENE NOTE D0 site 0 III dict before 3 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 III dict before 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 III dict before 5 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 III dict before 6 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 7 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict before 8 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 9 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 III dict before 10 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict before 11 Block{minecraft:glass}
+SCENE NOTE D0 site 0 III dict before 12 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 III dict before 13 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 III dict before 14 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 III dict before 15 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 III dict before 16 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 17 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 18 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 19 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 20 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 III before tick=1323 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 III before
+SCENE NOTE D0 site 0 III added=684 tick=1323
+SCENE STEP пристройка III 1
+SCENE NOTE D0 site 1 III snapshot before 00000001000010022222222220000000100001002222222222033333010000100222222222203333301000010022222222220333330100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222200000001000010022222222220000000100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222222222222222222222222222222222222222222222222222222222222222222243564742222222223322222222332222222383222222243334742222222222222222222222222222131818188888849994999499949444A42222222332222222223322224334A4222222222222222222222444449B949B949B9494CDCDCEEEEEEE222222FF22222FF222FF222EEEEEEE22222222222222222224DD4CC4DD4499949994999494G33HG3F4F3H222222G3FF3H22222222222G3FF3H2222222G3FF3H2222222G3F4F3H2222222G33H222222222222222IIIIIIIIIIIIIIIEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEJJJJJJJJJJJJJJJG3HG3H22222222222222G3H22222222222G3H2222G3H2222G3H22222G3H222222222222222222IIIIIIIIIIIIIIIK9999999999999KK9999999999999KJJJJJJJJJJJJJJJ2222222222222222222222222222222222222222222222IIIIIIIIIIIIIIIJJJJJJJJJJJJJJJ222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222
+SCENE NOTE D0 site 1 III dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 1 III dict before 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 1 III dict before 2 Block{minecraft:air}
+SCENE NOTE D0 site 1 III dict before 3 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 1 III dict before 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 1 III dict before 5 Block{frontier:factoria_core}[facing=west,formed=false]
+SCENE NOTE D0 site 1 III dict before 6 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 III dict before 7 Block{tfc:wood/door/oak}[facing=east,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 III dict before 8 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 III dict before 9 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 1 III dict before 10 Block{tfc:wood/door/oak}[facing=east,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 III dict before 11 Block{minecraft:glass}
+SCENE NOTE D0 site 1 III dict before 12 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 1 III dict before 13 Block{minecraft:white_wool}
+SCENE NOTE D0 site 1 III dict before 14 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 1 III dict before 15 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 1 III dict before 16 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict before 17 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict before 18 Block{tfc:wood/planks/chestnut_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict before 19 Block{tfc:wood/planks/chestnut_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict before 20 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 1 III before tick=1325 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 1 III before
+SCENE NOTE D0 site 1 III added=684 tick=1325
+SCENE STEP пристройка III 2
+SCENE NOTE D0 site 2 III snapshot before 00000001000010022222222220000000100001002222222222033333010000100222222222203333301000010022222222220333330100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222200000001000010022222222220000000100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222222222222222222222222222222222222222222222222222222222222222222243564742222222223322222222332222222383222222243334742222222222222222222222222222131818188888849994999499949444A42222222332222222223322224334A4222222222222222222222444449B949B949B9494CDCDCEEEEEEE222222FF22222FF222FF222EEEEEEE22222222222222222224DD4CC4DD4499949994999494G33HG3F4F3H222222G3FF3H22222222222G3FF3H2222222G3FF3H2222222G3F4F3H2222222G33H222222222222222IIIIIIIIIIIIIIIEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEJJJJJJJJJJJJJJJG3HG3H22222222222222G3H22222222222G3H2222G3H2222G3H22222G3H222222222222222222IIIIIIIIIIIIIIIK9999999999999KK9999999999999KJJJJJJJJJJJJJJJ2222222222222222222222222222222222222222222222IIIIIIIIIIIIIIIJJJJJJJJJJJJJJJ222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222
+SCENE NOTE D0 site 2 III dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 2 III dict before 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 2 III dict before 2 Block{minecraft:air}
+SCENE NOTE D0 site 2 III dict before 3 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 2 III dict before 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 2 III dict before 5 Block{frontier:factoria_core}[facing=north,formed=false]
+SCENE NOTE D0 site 2 III dict before 6 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 III dict before 7 Block{tfc:wood/door/oak}[facing=south,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 III dict before 8 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 III dict before 9 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 2 III dict before 10 Block{tfc:wood/door/oak}[facing=south,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 III dict before 11 Block{minecraft:glass}
+SCENE NOTE D0 site 2 III dict before 12 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 2 III dict before 13 Block{minecraft:white_wool}
+SCENE NOTE D0 site 2 III dict before 14 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 2 III dict before 15 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 2 III dict before 16 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict before 17 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict before 18 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict before 19 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict before 20 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 2 III before tick=1329 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 2 III before
+SCENE NOTE D0 site 2 III added=684 tick=1329
+SCENE STEP пристройка III 3
+SCENE NOTE D0 site 3 III snapshot before 00000001000010022222222220000000100001002222222222033333010000100222222222203333301000010022222222220333330100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222200000001000010022222222220000000100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222222222222222222222222222222222222222222222222222222222222222222243564742222222223322222222332222222383222222243334742222222222222222222222222222131818188888849994999499949444A42222222332222222223322224334A4222222222222222222222444449B949B949B9494CDCDCEEEEEEE222222FF22222FF222FF222EEEEEEE22222222222222222224DD4CC4DD4499949994999494G33HG3F4F3H222222G3FF3H22222222222G3FF3H2222222G3FF3H2222222G3F4F3H2222222G33H222222222222222IIIIIIIIIIIIIIIEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEJJJJJJJJJJJJJJJG3HG3H22222222222222G3H22222222222G3H2222G3H2222G3H22222G3H222222222222222222IIIIIIIIIIIIIIIK9999999999999KK9999999999999KJJJJJJJJJJJJJJJ2222222222222222222222222222222222222222222222IIIIIIIIIIIIIIIJJJJJJJJJJJJJJJ222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222
+SCENE NOTE D0 site 3 III dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 3 III dict before 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 3 III dict before 2 Block{minecraft:air}
+SCENE NOTE D0 site 3 III dict before 3 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 3 III dict before 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 3 III dict before 5 Block{frontier:factoria_core}[facing=east,formed=false]
+SCENE NOTE D0 site 3 III dict before 6 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 III dict before 7 Block{tfc:wood/door/oak}[facing=west,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 III dict before 8 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 III dict before 9 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 3 III dict before 10 Block{tfc:wood/door/oak}[facing=west,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 III dict before 11 Block{minecraft:glass}
+SCENE NOTE D0 site 3 III dict before 12 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 3 III dict before 13 Block{minecraft:white_wool}
+SCENE NOTE D0 site 3 III dict before 14 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 3 III dict before 15 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 3 III dict before 16 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict before 17 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict before 18 Block{tfc:wood/planks/chestnut_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict before 19 Block{tfc:wood/planks/chestnut_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict before 20 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 3 III before tick=1331 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 3 III before
+SCENE NOTE D0 site 3 III added=684 tick=1331
+SCENE STEP пауза 65
+SCENE STEP сверка III 0
+SCENE NOTE D0 site 0 III snapshot after 00000001000010000100000010000000100001000010000001022222010000100001000000102222201000010000100000010222220100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100000001000010000100000010000000100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100100000010010000001001000000100100000010010000001111111111132242564744741143222218111221221913221282191322142224741A1322147411413221132211122112181818888884BBB4BBB4BBB4B444C44C4DE4F22DDGGGE9EE22E9EE4224C4DADFG4C4DD4GEGFEGGGGG44444BEB4BEB4BEB4B4HIHIHJJJJJJJ4E4DE4KKDDGGGKKEEEKKEEEJJJJJJJDADG4E4DD4GEGEGGGGG4II4HH4II44BBB4BBB4BBB4B4L22ML2K4K2MJJJJJJL2KK2MK2222KJJJJJL2KK2MK2222KKL2KK2MK2222KKL2K4K2MK222AKKL22MJJJJJJKKKKJJJJJNNNNNNNNNNNNNNNJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJOOOOOOOOOOOOOOOL2ML2M4E4DE4K333K33KL2MD2D1JJJ1GG1L2MEEGGL2MEEGGL2MDAD11L2M4E4DD4GGGG1JJJ1GG1NNNNNNNNNNNNNNNDBBBBBBBBBBBBBDDBBBBBBBBBBBBBDOOOOOOOOOOOOOOO4E4DE4DDGEEEGEEGEEEEEEEEDDGG4E4DD4EEEEGEEEGEEGNNNNNNNNNNNNNNNOOOOOOOOOOOOOOOJJJJJJKKGEEEGEEGKKEEKKEEKKGGJJJJJJEEEEGEEEGEEGPQPD44DQPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPD44DQGGGGGGGGGGGGGGGGGGGGGGGGPQPEEQP22QGGGP22QP22QP22QGGPEEQGGGPQPQPQPQPQPQPQ
+SCENE NOTE D0 site 0 III dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 III dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 III dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 III dict after 3 Block{tfc:wood/planks/oak_slab}[type=bottom,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 III dict after 5 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 III dict after 6 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 7 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict after 8 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 9 Block{tfc:wood/bookshelf/oak}[facing=east,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]
+SCENE NOTE D0 site 0 III dict after 10 Block{minecraft:ladder}[facing=south,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 11 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 III dict after 12 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict after 13 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 III dict after 14 Block{minecraft:glass}
+SCENE NOTE D0 site 0 III dict after 15 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 16 Block{minecraft:bricks}
+SCENE NOTE D0 site 0 III dict after 17 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 III dict after 18 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 III dict after 19 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 III dict after 20 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 III dict after 21 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 22 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 23 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 24 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 25 Block{minecraft:brick_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 26 Block{minecraft:brick_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III after tick=1401 occupied=1252 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 III after
+SCENE OK D0 occupied 0 III
+SCENE NOTE D0 site 0 III core formed=false owner=null
+SCENE STEP контакты III 0
+SCENE OK D0 contact 0 III customer
+SCENE OK D0 contact 0 III clerk
+SCENE OK D0 contact 0 III cash
+SCENE OK D0 contact 0 III stock
+SCENE OK D0 contact 0 III bin1
+SCENE OK D0 contact 0 III bin3
+SCENE OK D0 contact 0 III bin5
+SCENE OK D0 contact 0 III bin7
+SCENE OK D0 contact 0 III bin9
+SCENE OK D0 contact 0 III bin11
+SCENE OK D0 contact 0 III orders
+SCENE OK D0 contact 0 III orders_back
+SCENE OK D0 contact 0 III intake
+SCENE OK D0 contact 0 III intake_back
+SCENE OK D0 contact 0 III shipping
+SCENE OK D0 contact 0 III shipping_back
+SCENE OK D0 contact 0 III transfer
+SCENE OK D0 contact 0 III files
+SCENE OK D0 contact 0 III archive3
+SCENE OK D0 contact 0 III archive4
+SCENE OK D0 contact 0 III desk
+SCENE OK D0 contact 0 III dock1
+SCENE OK D0 contact 0 III dock5
+SCENE OK D0 contact 0 III dock7
+SCENE OK D0 door 0 III BlockPos{x=20989, y=153, z=-11620} true
+SCENE OK D0 door 0 III BlockPos{x=20989, y=153, z=-11624} true
+SCENE OK D0 door 0 III BlockPos{x=20992, y=153, z=-11620} true
+SCENE OK D0 door 0 III BlockPos{x=20992, y=153, z=-11625} true
+SCENE OK D0 path 0 III customer
+SCENE OK D0 path 0 III clerk
+SCENE OK D0 path 0 III cash
+SCENE OK D0 path 0 III stock
+SCENE OK D0 path 0 III bin1
+SCENE OK D0 path 0 III bin3
+SCENE OK D0 path 0 III bin5
+SCENE OK D0 path 0 III bin7
+SCENE OK D0 path 0 III bin9
+SCENE OK D0 path 0 III bin11
+SCENE OK D0 path 0 III orders
+SCENE OK D0 path 0 III orders_back
+SCENE OK D0 path 0 III intake
+SCENE OK D0 path 0 III intake_back
+SCENE OK D0 path 0 III shipping
+SCENE OK D0 path 0 III shipping_back
+SCENE OK D0 path 0 III transfer
+SCENE OK D0 path 0 III files
+SCENE OK D0 path 0 III archive3
+SCENE OK D0 path 0 III archive4
+SCENE OK D0 door 0 III BlockPos{x=20989, y=153, z=-11620} false
+SCENE OK D0 door 0 III BlockPos{x=20989, y=153, z=-11624} false
+SCENE OK D0 door 0 III BlockPos{x=20992, y=153, z=-11620} false
+SCENE OK D0 door 0 III BlockPos{x=20992, y=153, z=-11625} false
+SCENE NOTE D0 site 0 III passage x=13..16 z=0..8 clear=12
+SCENE OK D0 passage 0 III 13
+SCENE NOTE D0 site 0 III passage x=13..14 z=0..12 clear=3
+SCENE OK D0 passage 0 III 13
+SCENE OK D0 floor42 0 III
+SCENE NOTE D0 site 0 III passage x=18..20 z=0..8 clear=4
+SCENE OK D0 passage 0 III 18
+SCENE OK D0 ladder 0 1
+SCENE OK D0 ladder 0 2
+SCENE OK D0 ladder 0 3
+SCENE OK D0 ladder 0 4
+SCENE OK D0 ladder 0 5
+SCENE STEP сверка III 1
+SCENE NOTE D0 site 1 III snapshot after 00000001000010000100000010000000100001000010000001022222010000100001000000102222201000010000100000010222220100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100000001000010000100000010000000100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100100000010010000001001000000100100000010010000001111111111132242564744741143222218111221221913221282191322142224741A1322147411413221132211122112181818888884BBB4BBB4BBB4B444C44C4DE4F22DDGGGE9EE22E9EE4224C4DADFG4C4DD4GEGFEGGGGG44444BEB4BEB4BEB4B4HIHIHJJJJJJJ4E4DE4KKDDGGGKKEEEKKEEEJJJJJJJDADG4E4DD4GEGEGGGGG4II4HH4II44BBB4BBB4BBB4B4L22ML2K4K2MJJJJJJL2KK2MK2222KJJJJJL2KK2MK2222KKL2KK2MK2222KKL2K4K2MK222AKKL22MJJJJJJKKKKJJJJJNNNNNNNNNNNNNNNJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJOOOOOOOOOOOOOOOL2ML2M4E4DE4K333K33KL2MD2D1JJJ1GG1L2MEEGGL2MEEGGL2MDAD11L2M4E4DD4GGGG1JJJ1GG1NNNNNNNNNNNNNNNDBBBBBBBBBBBBBDDBBBBBBBBBBBBBDOOOOOOOOOOOOOOO4E4DE4DDGEEEGEEGEEEEEEEEDDGG4E4DD4EEEEGEEEGEEGNNNNNNNNNNNNNNNOOOOOOOOOOOOOOOJJJJJJKKGEEEGEEGKKEEKKEEKKGGJJJJJJEEEEGEEEGEEGPQPD44DQPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPD44DQGGGGGGGGGGGGGGGGGGGGGGGGPQPEEQP22QGGGP22QP22QP22QGGPEEQGGGPQPQPQPQPQPQPQ
+SCENE NOTE D0 site 1 III dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 1 III dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 1 III dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 1 III dict after 3 Block{tfc:wood/planks/oak_slab}[type=bottom,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 1 III dict after 5 Block{frontier:factoria_core}[facing=west,formed=false]
+SCENE NOTE D0 site 1 III dict after 6 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 7 Block{tfc:wood/door/oak}[facing=east,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 III dict after 8 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 9 Block{tfc:wood/bookshelf/oak}[facing=south,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]
+SCENE NOTE D0 site 1 III dict after 10 Block{minecraft:ladder}[facing=west,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 11 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 1 III dict after 12 Block{tfc:wood/door/oak}[facing=east,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 1 III dict after 13 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 1 III dict after 14 Block{minecraft:glass}
+SCENE NOTE D0 site 1 III dict after 15 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 16 Block{minecraft:bricks}
+SCENE NOTE D0 site 1 III dict after 17 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 1 III dict after 18 Block{minecraft:white_wool}
+SCENE NOTE D0 site 1 III dict after 19 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 1 III dict after 20 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 1 III dict after 21 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 22 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 23 Block{tfc:wood/planks/chestnut_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 24 Block{tfc:wood/planks/chestnut_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 25 Block{minecraft:brick_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III dict after 26 Block{minecraft:brick_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 1 III after tick=1405 occupied=1252 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 1 III after
+SCENE OK D0 occupied 1 III
+SCENE NOTE D0 site 1 III core formed=false owner=null
+SCENE STEP контакты III 1
+SCENE OK D0 contact 1 III customer
+SCENE OK D0 contact 1 III clerk
+SCENE OK D0 contact 1 III cash
+SCENE OK D0 contact 1 III stock
+SCENE OK D0 contact 1 III bin1
+SCENE OK D0 contact 1 III bin3
+SCENE OK D0 contact 1 III bin5
+SCENE OK D0 contact 1 III bin7
+SCENE OK D0 contact 1 III bin9
+SCENE OK D0 contact 1 III bin11
+SCENE OK D0 contact 1 III orders
+SCENE OK D0 contact 1 III orders_back
+SCENE OK D0 contact 1 III intake
+SCENE OK D0 contact 1 III intake_back
+SCENE OK D0 contact 1 III shipping
+SCENE OK D0 contact 1 III shipping_back
+SCENE OK D0 contact 1 III transfer
+SCENE OK D0 contact 1 III files
+SCENE OK D0 contact 1 III archive3
+SCENE OK D0 contact 1 III archive4
+SCENE OK D0 contact 1 III desk
+SCENE OK D0 contact 1 III dock1
+SCENE OK D0 contact 1 III dock5
+SCENE OK D0 contact 1 III dock7
+SCENE OK D0 door 1 III BlockPos{x=20987, y=138, z=-11636} true
+SCENE OK D0 door 1 III BlockPos{x=20991, y=138, z=-11636} true
+SCENE OK D0 door 1 III BlockPos{x=20987, y=138, z=-11633} true
+SCENE OK D0 door 1 III BlockPos{x=20992, y=138, z=-11633} true
+SCENE OK D0 path 1 III customer
+SCENE OK D0 path 1 III clerk
+SCENE OK D0 path 1 III cash
+SCENE OK D0 path 1 III stock
+SCENE OK D0 path 1 III bin1
+SCENE OK D0 path 1 III bin3
+SCENE OK D0 path 1 III bin5
+SCENE OK D0 path 1 III bin7
+SCENE OK D0 path 1 III bin9
+SCENE OK D0 path 1 III bin11
+SCENE OK D0 path 1 III orders
+SCENE OK D0 path 1 III orders_back
+SCENE OK D0 path 1 III intake
+SCENE OK D0 path 1 III intake_back
+SCENE OK D0 path 1 III shipping
+SCENE OK D0 path 1 III shipping_back
+SCENE OK D0 path 1 III transfer
+SCENE OK D0 path 1 III files
+SCENE OK D0 path 1 III archive3
+SCENE OK D0 path 1 III archive4
+SCENE OK D0 door 1 III BlockPos{x=20987, y=138, z=-11636} false
+SCENE OK D0 door 1 III BlockPos{x=20991, y=138, z=-11636} false
+SCENE OK D0 door 1 III BlockPos{x=20987, y=138, z=-11633} false
+SCENE OK D0 door 1 III BlockPos{x=20992, y=138, z=-11633} false
+SCENE NOTE D0 site 1 III passage x=13..16 z=0..8 clear=12
+SCENE OK D0 passage 1 III 13
+SCENE NOTE D0 site 1 III passage x=13..14 z=0..12 clear=3
+SCENE OK D0 passage 1 III 13
+SCENE OK D0 floor42 1 III
+SCENE NOTE D0 site 1 III passage x=18..20 z=0..8 clear=4
+SCENE OK D0 passage 1 III 18
+SCENE OK D0 ladder 1 1
+SCENE OK D0 ladder 1 2
+SCENE OK D0 ladder 1 3
+SCENE OK D0 ladder 1 4
+SCENE OK D0 ladder 1 5
+SCENE STEP сверка III 2
+SCENE NOTE D0 site 2 III snapshot after 00000001000010000100000010000000100001000010000001022222010000100001000000102222201000010000100000010222220100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100000001000010000100000010000000100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100100000010010000001001000000100100000010010000001111111111132242564744741143222218111221221913221282191322142224741A1322147411413221132211122112181818888884BBB4BBB4BBB4B444C44C4DE4F22DDGGGE9EE22E9EE4224C4DADFG4C4DD4GEGFEGGGGG44444BEB4BEB4BEB4B4HIHIHJJJJJJJ4E4DE4KKDDGGGKKEEEKKEEEJJJJJJJDADG4E4DD4GEGEGGGGG4II4HH4II44BBB4BBB4BBB4B4L22ML2K4K2MJJJJJJL2KK2MK2222KJJJJJL2KK2MK2222KKL2KK2MK2222KKL2K4K2MK222AKKL22MJJJJJJKKKKJJJJJNNNNNNNNNNNNNNNJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJOOOOOOOOOOOOOOOL2ML2M4E4DE4K333K33KL2MD2D1JJJ1GG1L2MEEGGL2MEEGGL2MDAD11L2M4E4DD4GGGG1JJJ1GG1NNNNNNNNNNNNNNNDBBBBBBBBBBBBBDDBBBBBBBBBBBBBDOOOOOOOOOOOOOOO4E4DE4DDGEEEGEEGEEEEEEEEDDGG4E4DD4EEEEGEEEGEEGNNNNNNNNNNNNNNNOOOOOOOOOOOOOOOJJJJJJKKGEEEGEEGKKEEKKEEKKGGJJJJJJEEEEGEEEGEEGPQPD44DQPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPD44DQGGGGGGGGGGGGGGGGGGGGGGGGPQPEEQP22QGGGP22QP22QP22QGGPEEQGGGPQPQPQPQPQPQPQ
+SCENE NOTE D0 site 2 III dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 2 III dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 2 III dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 2 III dict after 3 Block{tfc:wood/planks/oak_slab}[type=bottom,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 2 III dict after 5 Block{frontier:factoria_core}[facing=north,formed=false]
+SCENE NOTE D0 site 2 III dict after 6 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 7 Block{tfc:wood/door/oak}[facing=south,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 III dict after 8 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 9 Block{tfc:wood/bookshelf/oak}[facing=west,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]
+SCENE NOTE D0 site 2 III dict after 10 Block{minecraft:ladder}[facing=north,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 11 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 2 III dict after 12 Block{tfc:wood/door/oak}[facing=south,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 2 III dict after 13 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 2 III dict after 14 Block{minecraft:glass}
+SCENE NOTE D0 site 2 III dict after 15 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 16 Block{minecraft:bricks}
+SCENE NOTE D0 site 2 III dict after 17 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 2 III dict after 18 Block{minecraft:white_wool}
+SCENE NOTE D0 site 2 III dict after 19 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 2 III dict after 20 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 2 III dict after 21 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 22 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 23 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 24 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 25 Block{minecraft:brick_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III dict after 26 Block{minecraft:brick_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 2 III after tick=1409 occupied=1252 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 2 III after
+SCENE OK D0 occupied 2 III
+SCENE NOTE D0 site 2 III core formed=false owner=null
+SCENE STEP контакты III 2
+SCENE OK D0 contact 2 III customer
+SCENE OK D0 contact 2 III clerk
+SCENE OK D0 contact 2 III cash
+SCENE OK D0 contact 2 III stock
+SCENE OK D0 contact 2 III bin1
+SCENE OK D0 contact 2 III bin3
+SCENE OK D0 contact 2 III bin5
+SCENE OK D0 contact 2 III bin7
+SCENE OK D0 contact 2 III bin9
+SCENE OK D0 contact 2 III bin11
+SCENE OK D0 contact 2 III orders
+SCENE OK D0 contact 2 III orders_back
+SCENE OK D0 contact 2 III intake
+SCENE OK D0 contact 2 III intake_back
+SCENE OK D0 contact 2 III shipping
+SCENE OK D0 contact 2 III shipping_back
+SCENE OK D0 contact 2 III transfer
+SCENE OK D0 contact 2 III files
+SCENE OK D0 contact 2 III archive3
+SCENE OK D0 contact 2 III archive4
+SCENE OK D0 contact 2 III desk
+SCENE OK D0 contact 2 III dock1
+SCENE OK D0 contact 2 III dock5
+SCENE OK D0 contact 2 III dock7
+SCENE OK D0 door 2 III BlockPos{x=21003, y=123, z=-11638} true
+SCENE OK D0 door 2 III BlockPos{x=21003, y=123, z=-11634} true
+SCENE OK D0 door 2 III BlockPos{x=21000, y=123, z=-11638} true
+SCENE OK D0 door 2 III BlockPos{x=21000, y=123, z=-11633} true
+SCENE OK D0 path 2 III customer
+SCENE OK D0 path 2 III clerk
+SCENE OK D0 path 2 III cash
+SCENE OK D0 path 2 III stock
+SCENE OK D0 path 2 III bin1
+SCENE OK D0 path 2 III bin3
+SCENE OK D0 path 2 III bin5
+SCENE OK D0 path 2 III bin7
+SCENE OK D0 path 2 III bin9
+SCENE OK D0 path 2 III bin11
+SCENE OK D0 path 2 III orders
+SCENE OK D0 path 2 III orders_back
+SCENE OK D0 path 2 III intake
+SCENE OK D0 path 2 III intake_back
+SCENE OK D0 path 2 III shipping
+SCENE OK D0 path 2 III shipping_back
+SCENE OK D0 path 2 III transfer
+SCENE OK D0 path 2 III files
+SCENE OK D0 path 2 III archive3
+SCENE OK D0 path 2 III archive4
+SCENE OK D0 door 2 III BlockPos{x=21003, y=123, z=-11638} false
+SCENE OK D0 door 2 III BlockPos{x=21003, y=123, z=-11634} false
+SCENE OK D0 door 2 III BlockPos{x=21000, y=123, z=-11638} false
+SCENE OK D0 door 2 III BlockPos{x=21000, y=123, z=-11633} false
+SCENE NOTE D0 site 2 III passage x=13..16 z=0..8 clear=12
+SCENE OK D0 passage 2 III 13
+SCENE NOTE D0 site 2 III passage x=13..14 z=0..12 clear=3
+SCENE OK D0 passage 2 III 13
+SCENE OK D0 floor42 2 III
+SCENE NOTE D0 site 2 III passage x=18..20 z=0..8 clear=4
+SCENE OK D0 passage 2 III 18
+SCENE OK D0 ladder 2 1
+SCENE OK D0 ladder 2 2
+SCENE OK D0 ladder 2 3
+SCENE OK D0 ladder 2 4
+SCENE OK D0 ladder 2 5
+SCENE STEP сверка III 3
+SCENE NOTE D0 site 3 III snapshot after 00000001000010000100000010000000100001000010000001022222010000100001000000102222201000010000100000010222220100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100000001000010000100000010000000100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100100000010010000001001000000100100000010010000001111111111132242564744741143222218111221221913221282191322142224741A1322147411413221132211122112181818888884BBB4BBB4BBB4B444C44C4DE4F22DDGGGE9EE22E9EE4224C4DADFG4C4DD4GEGFEGGGGG44444BEB4BEB4BEB4B4HIHIHJJJJJJJ4E4DE4KKDDGGGKKEEEKKEEEJJJJJJJDADG4E4DD4GEGEGGGGG4II4HH4II44BBB4BBB4BBB4B4L22ML2K4K2MJJJJJJL2KK2MK2222KJJJJJL2KK2MK2222KKL2KK2MK2222KKL2K4K2MK222AKKL22MJJJJJJKKKKJJJJJNNNNNNNNNNNNNNNJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJOOOOOOOOOOOOOOOL2ML2M4E4DE4K333K33KL2MD2D1JJJ1GG1L2MEEGGL2MEEGGL2MDAD11L2M4E4DD4GGGG1JJJ1GG1NNNNNNNNNNNNNNNDBBBBBBBBBBBBBDDBBBBBBBBBBBBBDOOOOOOOOOOOOOOO4E4DE4DDGEEEGEEGEEEEEEEEDDGG4E4DD4EEEEGEEEGEEGNNNNNNNNNNNNNNNOOOOOOOOOOOOOOOJJJJJJKKGEEEGEEGKKEEKKEEKKGGJJJJJJEEEEGEEEGEEGPQPD44DQPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPD44DQGGGGGGGGGGGGGGGGGGGGGGGGPQPEEQP22QGGGP22QP22QP22QGGPEEQGGGPQPQPQPQPQPQPQ
+SCENE NOTE D0 site 3 III dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 3 III dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 3 III dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 3 III dict after 3 Block{tfc:wood/planks/oak_slab}[type=bottom,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 3 III dict after 5 Block{frontier:factoria_core}[facing=east,formed=false]
+SCENE NOTE D0 site 3 III dict after 6 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 7 Block{tfc:wood/door/oak}[facing=west,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 III dict after 8 Block{tfc:wood/chest/oak}[facing=east,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 9 Block{tfc:wood/bookshelf/oak}[facing=north,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]
+SCENE NOTE D0 site 3 III dict after 10 Block{minecraft:ladder}[facing=east,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 11 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 3 III dict after 12 Block{tfc:wood/door/oak}[facing=west,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 3 III dict after 13 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 3 III dict after 14 Block{minecraft:glass}
+SCENE NOTE D0 site 3 III dict after 15 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 16 Block{minecraft:bricks}
+SCENE NOTE D0 site 3 III dict after 17 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 3 III dict after 18 Block{minecraft:white_wool}
+SCENE NOTE D0 site 3 III dict after 19 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 3 III dict after 20 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 3 III dict after 21 Block{tfc:wood/planks/oak_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 22 Block{tfc:wood/planks/oak_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 23 Block{tfc:wood/planks/chestnut_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 24 Block{tfc:wood/planks/chestnut_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 25 Block{minecraft:brick_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III dict after 26 Block{minecraft:brick_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 3 III after tick=1413 occupied=1252 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 3 III after
+SCENE OK D0 occupied 3 III
+SCENE NOTE D0 site 3 III core formed=false owner=null
+SCENE STEP контакты III 3
+SCENE OK D0 contact 3 III customer
+SCENE OK D0 contact 3 III clerk
+SCENE OK D0 contact 3 III cash
+SCENE OK D0 contact 3 III stock
+SCENE OK D0 contact 3 III bin1
+SCENE OK D0 contact 3 III bin3
+SCENE OK D0 contact 3 III bin5
+SCENE OK D0 contact 3 III bin7
+SCENE OK D0 contact 3 III bin9
+SCENE OK D0 contact 3 III bin11
+SCENE OK D0 contact 3 III orders
+SCENE OK D0 contact 3 III orders_back
+SCENE OK D0 contact 3 III intake
+SCENE OK D0 contact 3 III intake_back
+SCENE OK D0 contact 3 III shipping
+SCENE OK D0 contact 3 III shipping_back
+SCENE OK D0 contact 3 III transfer
+SCENE OK D0 contact 3 III files
+SCENE OK D0 contact 3 III archive3
+SCENE OK D0 contact 3 III archive4
+SCENE OK D0 contact 3 III desk
+SCENE OK D0 contact 3 III dock1
+SCENE OK D0 contact 3 III dock5
+SCENE OK D0 contact 3 III dock7
+SCENE OK D0 door 3 III BlockPos{x=21005, y=108, z=-11622} true
+SCENE OK D0 door 3 III BlockPos{x=21001, y=108, z=-11622} true
+SCENE OK D0 door 3 III BlockPos{x=21005, y=108, z=-11625} true
+SCENE OK D0 door 3 III BlockPos{x=21000, y=108, z=-11625} true
+SCENE OK D0 path 3 III customer
+SCENE OK D0 path 3 III clerk
+SCENE OK D0 path 3 III cash
+SCENE OK D0 path 3 III stock
+SCENE OK D0 path 3 III bin1
+SCENE OK D0 path 3 III bin3
+SCENE OK D0 path 3 III bin5
+SCENE OK D0 path 3 III bin7
+SCENE OK D0 path 3 III bin9
+SCENE OK D0 path 3 III bin11
+SCENE OK D0 path 3 III orders
+SCENE OK D0 path 3 III orders_back
+SCENE OK D0 path 3 III intake
+SCENE OK D0 path 3 III intake_back
+SCENE OK D0 path 3 III shipping
+SCENE OK D0 path 3 III shipping_back
+SCENE OK D0 path 3 III transfer
+SCENE OK D0 path 3 III files
+SCENE OK D0 path 3 III archive3
+SCENE OK D0 path 3 III archive4
+SCENE OK D0 door 3 III BlockPos{x=21005, y=108, z=-11622} false
+SCENE OK D0 door 3 III BlockPos{x=21001, y=108, z=-11622} false
+SCENE OK D0 door 3 III BlockPos{x=21005, y=108, z=-11625} false
+SCENE OK D0 door 3 III BlockPos{x=21000, y=108, z=-11625} false
+SCENE NOTE D0 site 3 III passage x=13..16 z=0..8 clear=12
+SCENE OK D0 passage 3 III 13
+SCENE NOTE D0 site 3 III passage x=13..14 z=0..12 clear=3
+SCENE OK D0 passage 3 III 13
+SCENE OK D0 floor42 3 III
+SCENE NOTE D0 site 3 III passage x=18..20 z=0..8 clear=4
+SCENE OK D0 passage 3 III 18
+SCENE OK D0 ladder 3 1
+SCENE OK D0 ladder 3 2
+SCENE OK D0 ladder 3 3
+SCENE OK D0 ladder 3 4
+SCENE OK D0 ladder 3 5
+SCENE STEP пауза 25
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP iii-market
+SCENE NOTE iii-market: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация iii-market
+SCENE NOTE синхронизация iii-market: через 3 тиков
+SCENE STEP кадр iii-market
+SCENE SHOT iii-market: Снимок экрана сохранён как scene-frontier-d0-gallery-iii-market.png
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP iii-yard
+SCENE NOTE iii-yard: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация iii-yard
+SCENE NOTE синхронизация iii-yard: через 3 тиков
+SCENE STEP кадр iii-yard
+SCENE SHOT iii-yard: Снимок экрана сохранён как scene-frontier-d0-gallery-iii-yard.png
+SCENE STEP камера на 0.0 81.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP iii-top
+SCENE NOTE iii-top: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация iii-top
+SCENE NOTE синхронизация iii-top: через 3 тиков
+SCENE STEP кадр iii-top
+SCENE SHOT iii-top: Снимок экрана сохранён как scene-frontier-d0-gallery-iii-top.png
+SCENE STEP камера на -10.0 79.6 9.0
+SCENE STEP камера: загрузка вида
+SCENE STEP iii-counter
+SCENE NOTE iii-counter: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация iii-counter
+SCENE NOTE синхронизация iii-counter: через 3 тиков
+SCENE STEP кадр iii-counter
+SCENE SHOT iii-counter: Снимок экрана сохранён как scene-frontier-d0-gallery-iii-counter.png
+SCENE STEP камера на -9.0 82.4 7.0
+SCENE STEP камера: загрузка вида
+SCENE STEP iii-roof
+SCENE NOTE iii-roof: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация iii-roof
+SCENE NOTE синхронизация iii-roof: через 5 тиков
+SCENE STEP кадр iii-roof
+SCENE SHOT iii-roof: Снимок экрана сохранён как scene-frontier-d0-gallery-iii-roof.png
+SCENE STEP слой снега
+SCENE NOTE D0 site 0 III snow placed=80 rejected=165
+SCENE NOTE D0 site 0 III snow [0, 4, 0] base=Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE NOTE D0 site 0 III snow [3, 5, 3] base=Block{tfc:wood/planks/oak} above=Block{minecraft:snow}[layers=1]
+SCENE NOTE D0 site 0 III snow [2, 3, 0] base=Block{minecraft:cyan_wool} above=Block{minecraft:air}
+SCENE NOTE D0 site 0 III snow [14, 4, 9] base=Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE NOTE D0 site 0 III snow [7, 6, 11] base=Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE NOTE D0 site 0 III snow [7, 8, 0] base=Block{minecraft:brick_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE NOTE D0 site 0 III snow [9, 10, 3] base=Block{minecraft:brick_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false] above=Block{minecraft:air}
+SCENE NOTE D0 site 0 III snow [17, 9, 2] base=Block{minecraft:bricks} above=Block{minecraft:snow}[layers=1]
+SCENE NOTE D0 site 0 III snow [20, 8, 5] base=Block{minecraft:bricks} above=Block{minecraft:snow}[layers=1]
+SCENE STEP пауза 25
+SCENE STEP снег после тиков
+SCENE OK D0 snow III
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP iii-snow
+SCENE NOTE iii-snow: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация iii-snow
+SCENE NOTE синхронизация iii-snow: через 3 тиков
+SCENE STEP кадр iii-snow
+SCENE SHOT iii-snow: Снимок экрана сохранён как scene-frontier-d0-gallery-iii-snow.png
+SCENE STEP камера на -9.0 82.4 7.0
+SCENE STEP камера: загрузка вида
+SCENE STEP iii-snow-roof
+SCENE NOTE iii-snow-roof: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация iii-snow-roof
+SCENE NOTE синхронизация iii-snow-roof: через 6 тиков
+SCENE STEP кадр iii-snow-roof
+SCENE SHOT iii-snow-roof: Снимок экрана сохранён как scene-frontier-d0-gallery-iii-snow-roof.png
+SCENE STEP снятие снежного слоя
+SCENE STEP пауза 30
+SCENE STEP нет остатков
+SCENE OK D0 thaw III
+SCENE NOTE D0 site 0 III snapshot thaw 00000001000010000100000010000000100001000010000001022222010000100001000000102222201000010000100000010222220100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100000001000010000100000010000000100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100100000010010000001001000000100100000010010000001111111111132242564744741143222218111221221913221282191322142224741A1322147411413221132211122112181818888884BBB4BBB4BBB4B444C44C4DE4F22DDGGGE9EE22E9EE4224C4DADFG4C4DD4GEGFEGGGGG44444BEB4BEB4BEB4B4HIHIHJJJJJJJ4E4DE4KKDDGGGKKEEEKKEEEJJJJJJJDADG4E4DD4GEGEGGGGG4II4HH4II44BBB4BBB4BBB4B4L22ML2K4K2MJJJJJJL2KK2MK2222KJJJJJL2KK2MK2222KKL2KK2MK2222KKL2K4K2MK222AKKL22MJJJJJJKKKKJJJJJNNNNNNNNNNNNNNNJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJOOOOOOOOOOOOOOOL2ML2M4E4DE4K333K33KL2MD2D1JJJ1GG1L2MEEGGL2MEEGGL2MDAD11L2M4E4DD4GGGG1JJJ1GG1NNNNNNNNNNNNNNNDBBBBBBBBBBBBBDDBBBBBBBBBBBBBDOOOOOOOOOOOOOOO4E4DE4DDGEEEGEEGEEEEEEEEDDGG4E4DD4EEEEGEEEGEEGNNNNNNNNNNNNNNNOOOOOOOOOOOOOOOJJJJJJKKGEEEGEEGKKEEKKEEKKGGJJJJJJEEEEGEEEGEEGPQPD44DQPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPD44DQGGGGGGGGGGGGGGGGGGGGGGGGPQPEEQP22QGGGP22QP22QP22QGGPEEQGGGPQPQPQPQPQPQPQ
+SCENE NOTE D0 site 0 III dict thaw 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 III dict thaw 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 III dict thaw 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 III dict thaw 3 Block{tfc:wood/planks/oak_slab}[type=bottom,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 III dict thaw 5 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 III dict thaw 6 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 7 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict thaw 8 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 9 Block{tfc:wood/bookshelf/oak}[facing=east,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]
+SCENE NOTE D0 site 0 III dict thaw 10 Block{minecraft:ladder}[facing=south,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 11 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 III dict thaw 12 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict thaw 13 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 III dict thaw 14 Block{minecraft:glass}
+SCENE NOTE D0 site 0 III dict thaw 15 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 16 Block{minecraft:bricks}
+SCENE NOTE D0 site 0 III dict thaw 17 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 III dict thaw 18 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 III dict thaw 19 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 III dict thaw 20 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 III dict thaw 21 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 22 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 23 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 24 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 25 Block{minecraft:brick_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict thaw 26 Block{minecraft:brick_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III thaw tick=1763 occupied=1252 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 III thaw
+SCENE STEP камера на 0.0 82.0 0.0
+SCENE STEP камера: загрузка вида
+SCENE STEP iii-thaw
+SCENE NOTE iii-thaw: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация iii-thaw
+SCENE NOTE синхронизация iii-thaw: через 3 тиков
+SCENE STEP кадр iii-thaw
+SCENE SHOT iii-thaw: Снимок экрана сохранён как scene-frontier-d0-gallery-iii-thaw.png
+SCENE STEP снять конёк
+SCENE STEP пауза 45
+SCENE STEP камера на -9.0 82.4 7.0
+SCENE STEP камера: загрузка вида
+SCENE STEP broken
+SCENE NOTE broken: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация broken
+SCENE NOTE синхронизация broken: через 4 тиков
+SCENE STEP кадр broken
+SCENE SHOT broken: Снимок экрана сохранён как scene-frontier-d0-gallery-broken.png
+SCENE STEP ремонт конька
+SCENE STEP пауза 45
+SCENE STEP камера на -9.0 82.4 7.0
+SCENE STEP камера: загрузка вида
+SCENE STEP repaired
+SCENE NOTE repaired: клиент видит 6300 блоков сервера через 1 тиков
+SCENE STEP кадры
+SCENE STEP синхронизация repaired
+SCENE NOTE синхронизация repaired: через 6 тиков
+SCENE STEP кадр repaired
+SCENE SHOT repaired: Снимок экрана сохранён как scene-frontier-d0-gallery-repaired.png
+SCENE STEP проверить ремонт
+SCENE NOTE D0 site 0 III snapshot repair 00000001000010000100000010000000100001000010000001022222010000100001000000102222201000010000100000010222220100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100000001000010000100000010000000100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100100000010010000001001000000100100000010010000001111111111132242564744741143222218111221221913221282191322142224741A1322147411413221132211122112181818888884BBB4BBB4BBB4B444C44C4DE4F22DDGGGE9EE22E9EE4224C4DADFG4C4DD4GEGFEGGGGG44444BEB4BEB4BEB4B4HIHIHJJJJJJJ4E4DE4KKDDGGGKKEEEKKEEEJJJJJJJDADG4E4DD4GEGEGGGGG4II4HH4II44BBB4BBB4BBB4B4L22ML2K4K2MJJJJJJL2KK2MK2222KJJJJJL2KK2MK2222KKL2KK2MK2222KKL2K4K2MK222AKKL22MJJJJJJKKKKJJJJJNNNNNNNNNNNNNNNJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJOOOOOOOOOOOOOOOL2ML2M4E4DE4K333K33KL2MD2D1JJJ1GG1L2MEEGGL2MEEGGL2MDAD11L2M4E4DD4GGGG1JJJ1GG1NNNNNNNNNNNNNNNDBBBBBBBBBBBBBDDBBBBBBBBBBBBBDOOOOOOOOOOOOOOO4E4DE4DDGEEEGEEGEEEEEEEEDDGG4E4DD4EEEEGEEEGEEGNNNNNNNNNNNNNNNOOOOOOOOOOOOOOOJJJJJJKKGEEEGEEGKKEEKKEEKKGGJJJJJJEEEEGEEEGEEGPQPD44DQPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPD44DQGGGGGGGGGGGGGGGGGGGGGGGGPQPEEQP22QGGGP22QP22QP22QGGPEEQGGGPQPQPQPQPQPQPQ
+SCENE NOTE D0 site 0 III dict repair 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 III dict repair 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 III dict repair 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 III dict repair 3 Block{tfc:wood/planks/oak_slab}[type=bottom,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 III dict repair 5 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 III dict repair 6 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 7 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict repair 8 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 9 Block{tfc:wood/bookshelf/oak}[facing=east,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]
+SCENE NOTE D0 site 0 III dict repair 10 Block{minecraft:ladder}[facing=south,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 11 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 III dict repair 12 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict repair 13 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 III dict repair 14 Block{minecraft:glass}
+SCENE NOTE D0 site 0 III dict repair 15 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 16 Block{minecraft:bricks}
+SCENE NOTE D0 site 0 III dict repair 17 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 III dict repair 18 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 III dict repair 19 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 III dict repair 20 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 III dict repair 21 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 22 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 23 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 24 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 25 Block{minecraft:brick_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict repair 26 Block{minecraft:brick_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III repair tick=1973 occupied=1252 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 III repair
+SCENE STEP маршрут Easy NPC
+SCENE OK D0 door 0 III BlockPos{x=20989, y=153, z=-11620} true
+SCENE OK D0 door 0 III BlockPos{x=20989, y=153, z=-11624} true
+SCENE OK D0 door 0 III BlockPos{x=20992, y=153, z=-11620} true
+SCENE OK D0 door 0 III BlockPos{x=20992, y=153, z=-11625} true
+SCENE NOTE D0 site 0 III npc=7ae97376-5b67-4150-b13f-24c7a438a0e5 initial=(20986.5, 153.0, -11620.5)
+SCENE STEP путь cash
+SCENE NOTE D0 site 0 III route cash pos=(20986.5, 153.0, -11620.5) target=BlockPos{x=20987, y=153, z=-11621} canReach=true nodes=2 requested=true
+SCENE STEP пауза 145
+SCENE STEP прибытие cash
+SCENE NOTE D0 site 0 III arrival cash pos=(20985.493153239044, 153.875, -11622.571622147694) distance=3.0140798338427413 arrived=false
+SCENE STEP путь stock
+SCENE NOTE D0 site 0 III route stock pos=(20985.493153239044, 153.875, -11622.571622147694) target=BlockPos{x=20985, y=153, z=-11622} canReach=true nodes=2 requested=true
+SCENE STEP пауза 145
+SCENE STEP прибытие stock
+SCENE NOTE D0 site 0 III arrival stock pos=(20985.497685661536, 153.0, -11620.568784961222) distance=0.9312179146732241 arrived=true
+SCENE STEP путь intake
+SCENE NOTE D0 site 0 III route intake pos=(20985.497685661536, 153.0, -11620.568784961222) target=BlockPos{x=20990, y=153, z=-11628} canReach=false nodes=5 requested=true
+SCENE STEP пауза 145
+SCENE STEP прибытие intake
+SCENE NOTE D0 site 0 III arrival intake pos=(20989.69999998808, 153.0, -11622.33934529188) distance=5.222294231035452 arrived=false
+SCENE STEP путь bin11
+SCENE NOTE D0 site 0 III route bin11 pos=(20989.69999998808, 153.0, -11622.33934529188) target=BlockPos{x=20995, y=153, z=-11631} canReach=false nodes=1 requested=true
+SCENE STEP пауза 145
+SCENE STEP прибытие bin11
+SCENE NOTE D0 site 0 III arrival bin11 pos=(20989.69999998808, 153.0, -11622.33934529188) distance=10.011807299555388 arrived=false
+SCENE STEP путь files
+SCENE NOTE D0 site 0 III route files pos=(20989.69999998808, 153.0, -11622.33934529188) target=BlockPos{x=20993, y=153, z=-11621} canReach=false nodes=3 requested=true
+SCENE STEP пауза 145
+SCENE STEP прибытие files
+SCENE NOTE D0 site 0 III arrival files pos=(20989.35351921699, 153.0, -11620.300000011921) distance=4.151301347661187 arrived=false
+SCENE STEP путь desk
+SCENE NOTE D0 site 0 III route desk pos=(20989.35351921699, 153.0, -11620.300000011921) target=BlockPos{x=20994, y=157, z=-11622} canReach=false nodes=2 requested=true
+SCENE STEP пауза 145
+SCENE STEP прибытие desk
+SCENE NOTE D0 site 0 III arrival desk pos=(20989.530641921086, 153.0, -11621.795249584235) distance=6.386054496592838 arrived=false
+SCENE STEP пауза 30
+SCENE END PASS frontier-d0-gallery

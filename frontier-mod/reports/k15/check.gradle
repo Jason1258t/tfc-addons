@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileParallelKitchenChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k15/ParallelKitchenChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k15/classes')
+        }
+        def file = layout.buildDirectory.file('k15/parallelKitchen-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['parallelKitchenSeed', 'parallelKitchenChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileParallelKitchenChecks')
+                if (name == 'parallelKitchenChecks') dependsOn tasks.named('parallelKitchenSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k15/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.ParallelKitchenChecks'
+                args(name == 'parallelKitchenSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}

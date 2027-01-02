@@ -1,0 +1,5 @@
+> frontier-k2-test start
+K2 started
+
+> frontier-k2-test report
+FRONTIER K2 PASS K2 PASS sales=2 gross=12 change=2 till=14 eaten=2 bowls=2 stock=0 swapped=blocked replay=stable elapsed=3639 phase=2 ticks=-1 DONE

@@ -1,0 +1,187 @@
+{
+  "com.eerussianguy.firmalife.common.blockentities.ClimateReceiver": {
+    "jar": "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+    "lines": 51
+  },
+  "com.eerussianguy.firmalife.common.blocks.CheeseWheelBlock": {
+    "directMixins": 0,
+    "jar": "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+    "lines": 212
+  },
+  "com.eerussianguy.firmalife.common.items.FLFoodTraits": {
+    "jar": "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+    "lines": 79
+  },
+  "com.eerussianguy.firmalife.common.util.FoodAge": {
+    "jar": "Firmalife-NeoForge-1.21.1-3.0.14.jar",
+    "lines": 43
+  },
+  "com.yukimods.firmalifehardcore.event.CellarEventHandler": {
+    "jar": "firmalifehardcore-neoforge-0.3.4-beta.jar",
+    "lines": 103
+  },
+  "com.yukimods.firmalifehardcore.mixin.ClimateMixin": {
+    "jar": "firmalifehardcore-neoforge-0.3.4-beta.jar",
+    "lines": 87
+  },
+  "com.yukimods.firmalifehardcore.util.CellarDetector": {
+    "jar": "firmalifehardcore-neoforge-0.3.4-beta.jar",
+    "lines": 307
+  },
+  "com.yukimods.firmalifehardcore.util.CellarInventoryHelper": {
+    "jar": "firmalifehardcore-neoforge-0.3.4-beta.jar",
+    "lines": 81
+  },
+  "com.yukimods.firmalifehardcore.util.CellarSpace": {
+    "jar": "firmalifehardcore-neoforge-0.3.4-beta.jar",
+    "lines": 70
+  },
+  "com.yukimods.firmalifehardcore.util.CellarTracker": {
+    "jar": "firmalifehardcore-neoforge-0.3.4-beta.jar",
+    "lines": 502
+  },
+  "io.github.notenoughmail.kubejstfc.util.mixin.CropHelpersMixin": {
+    "jar": "kubejs_tfc-1.21.1-2.0.2.jar",
+    "lines": 48
+  },
+  "net.dries007.tfc.ForgeEventHandler": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 1199
+  },
+  "net.dries007.tfc.common.blockentities.AbstractFirepitBlockEntity": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 410
+  },
+  "net.dries007.tfc.common.blockentities.BarrelBlockEntity": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 655
+  },
+  "net.dries007.tfc.common.blockentities.FarmlandBlockEntity": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 193
+  },
+  "net.dries007.tfc.common.blockentities.FirepitBlockEntity": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 100
+  },
+  "net.dries007.tfc.common.blockentities.IPotInventory": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 14
+  },
+  "net.dries007.tfc.common.blockentities.PotBlockEntity": {
+    "directMixins": 0,
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 298
+  },
+  "net.dries007.tfc.common.blocks.crop.Crop": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 211
+  },
+  "net.dries007.tfc.common.blocks.crop.CropBlock": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 217
+  },
+  "net.dries007.tfc.common.blocks.crop.CropHelpers": {
+    "directMixins": 1,
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 245
+  },
+  "net.dries007.tfc.common.blocks.crop.DefaultCropBlock": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 63
+  },
+  "net.dries007.tfc.common.blocks.crop.WildCropBlock": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 86
+  },
+  "net.dries007.tfc.common.blocks.devices.BarrelBlock": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 290
+  },
+  "net.dries007.tfc.common.blocks.devices.FirepitBlock": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 262
+  },
+  "net.dries007.tfc.common.blocks.devices.PotBlock": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 131
+  },
+  "net.dries007.tfc.common.blocks.soil.FarmlandBlock": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 250
+  },
+  "net.dries007.tfc.common.component.Bowl": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 38
+  },
+  "net.dries007.tfc.common.component.food.FoodCapability": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 259
+  },
+  "net.dries007.tfc.common.component.food.FoodComponent": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 143
+  },
+  "net.dries007.tfc.common.component.food.IFood": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 126
+  },
+  "net.dries007.tfc.common.entities.livestock.DairyAnimal": {
+    "directMixins": 0,
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 96
+  },
+  "net.dries007.tfc.common.entities.livestock.ProducingAnimal": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 67
+  },
+  "net.dries007.tfc.common.entities.livestock.ProducingMammal": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 67
+  },
+  "net.dries007.tfc.common.entities.livestock.TFCAnimal": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 217
+  },
+  "net.dries007.tfc.common.entities.livestock.TFCAnimalProperties": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 328
+  },
+  "net.dries007.tfc.common.items.TFCItems": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 541
+  },
+  "net.dries007.tfc.common.recipes.BarrelRecipe": {
+    "directMixins": 0,
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 274
+  },
+  "net.dries007.tfc.common.recipes.PotRecipe": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 108
+  },
+  "net.dries007.tfc.common.recipes.SealedBarrelRecipe": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 110
+  },
+  "net.dries007.tfc.common.recipes.SoupPotRecipe": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 157
+  },
+  "net.dries007.tfc.util.calendar.ICalendarTickable": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 33
+  },
+  "net.dries007.tfc.util.calendar.ServerCalendar": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 120
+  },
+  "net.dries007.tfc.util.climate.ClimateRange": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 150
+  },
+  "net.dries007.tfc.util.loot.CropYieldProvider": {
+    "jar": "TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar",
+    "lines": 27
+  }
+}

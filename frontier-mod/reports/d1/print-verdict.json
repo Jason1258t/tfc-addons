@@ -1,0 +1,38 @@
+{
+  "ok": false,
+  "job": "20261228-075825-225c",
+  "scene": "frontier-d1-print",
+  "worldJob": null,
+  "main": {
+    "file": "frontier-0.1.0-beta.1-131c5afb.jar",
+    "sha256": "131c5afb4fce77e3a2854d6b75576dcbb94adac7db2c0658d3f49910dfadf3f0"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-2e038002.jar",
+    "sha256": "2e038002ef07a30a296632f2d3bd33dcfacc1f3c63e9d4769fc8ae600118be3f"
+  },
+  "git": {
+    "commit": "5624e64d4bc1301fa417ce25d16656b340803891",
+    "dirty": 5
+  },
+  "checks": [
+    "✗ прогон кончился штатно (done, код 1)",
+    "✓ latest.log забран со стенда",
+    "✗ SCENE END нет frontier-d1-print",
+    "✗ нет краш-отчёта",
+    "✓ на стенде замороженные jar (frontier-0.1.0-beta.1-131c5afb.jar, frontier-0.1.0-beta.1-devtest-2e038002.jar)",
+    "✓ неожиданных отказов: 0",
+    "✗ кадров сцены: 0",
+    "✗ обязательный кадр window (stand.json)"
+  ],
+  "fails": [
+    "прогон кончился штатно (done, код 1)",
+    "SCENE END нет frontier-d1-print",
+    "нет краш-отчёта",
+    "кадров сцены: 0",
+    "обязательный кадр window (stand.json)"
+  ],
+  "shots": [],
+  "results": "/Users/ivan/.cache/tfc-plans/stand-queue/20261228-075825-225c",
+  "judgedAt": "2026-12-28T08:29:33.296Z"
+}

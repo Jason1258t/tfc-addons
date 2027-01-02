@@ -1,0 +1,39 @@
+PASS 12 birch + 4 maple
+PASS order
+PASS 3 fixed + 1
+PASS short 1 strict
+PASS no reselection on confirm
+PASS no mixing started
+PASS mix consent
+PASS save
+PASS stock
+PASS tie
+PASS project
+PASS slot over source
+PASS backtrack
+PASS occupied
+PASS shape tfc:wood/chest/maple
+PASS shape tfc:wood/log/maple
+PASS shape tfc:wood/door/maple
+PASS shape tfc:wood/planks/maple_stairs
+PASS shape tfc:wood/planks/maple_slab
+PASS optional absent
+PASS skin bill
+PASS turn 0 170/168
+PASS turn 0 state
+PASS turn 0 preserve 170
+PASS bad axis 0
+PASS turn 1 170/168
+PASS turn 1 state
+PASS turn 1 preserve 170
+PASS bad axis 1
+PASS turn 2 170/168
+PASS turn 2 state
+PASS turn 2 preserve 170
+PASS bad axis 2
+PASS turn 3 170/168
+PASS turn 3 state
+PASS turn 3 preserve 170
+PASS bad axis 3
+PASS 47 groups, 768 concrete choices
+PASS 1680 automatic I plans (20 woods x 21 rocks x 4 rotations)

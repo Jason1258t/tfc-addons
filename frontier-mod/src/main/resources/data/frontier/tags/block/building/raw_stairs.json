@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/raw/andesite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/basalt_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/chalk_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/chert_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/claystone_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/conglomerate_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/dacite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/diorite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/dolomite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/gabbro_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/gneiss_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/granite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/limestone_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/marble_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/phyllite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/quartzite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/rhyolite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/schist_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/shale_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/slate_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/tuff_stairs",
+      "required": false
+    }
+  ]
+}

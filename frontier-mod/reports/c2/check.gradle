@@ -1,0 +1,24 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileC2Checks',JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/c2/RecoveryChecks.java'))
+            source(project.file('reports/c2/CrashProof.java'),project.file('reports/c1/CheckWorlds.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('c2/classes')
+        }
+        tasks.register('c2CrashProof', JavaExec) {
+            dependsOn tasks.named('compileC2Checks')
+            maxHeapSize = "256m"
+            classpath = files(layout.buildDirectory.dir('c2/classes'),sourceSets.main.runtimeClasspath)
+            mainClass = 'CrashProof'
+            if (!project.hasProperty('exportCrash')) args 'reports/c2/crash.zip'
+        }
+        tasks.register('c2Checks', JavaExec) {
+            dependsOn tasks.named('compileC2Checks')
+            maxHeapSize = "320m"
+            classpath = files(layout.buildDirectory.dir('c2/classes'),sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.RecoveryChecks'
+        }
+    }
+}

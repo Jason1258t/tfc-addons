@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontier · Три ступени фактории</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#233431;--brand:#126861;--paper:#f6f1e7;--line:#cfc3af}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1570px,94%);margin:32px auto}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-top:5px solid var(--ink);padding:16px 0}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.2}
+h1{font-size:clamp(34px,4.7vw,72px);letter-spacing:-.04em}
+h2{font-size:36px;margin-bottom:16px} h3{font-size:clamp(23px,2vw,34px)}
+small,.tag{font:bold 12px/1.6 system-ui,sans-serif;color:var(--brand);text-transform:uppercase;letter-spacing:.1em}
+a{color:var(--brand);text-underline-offset:4px}small{display:block}
+nav,footer{border-block:1px solid var(--line);padding:12px 0;margin:16px 0}
+.buttons{display:flex;flex-wrap:wrap;gap:4px}
+button,select{cursor:pointer;border:none;background:transparent;color:inherit;font:inherit;padding:6px 12px}
+select{max-width:100%;border:1px solid var(--line)}
+button:hover,button:focus-visible{background:#e5ddcb}button[aria-pressed=true]{background:var(--brand);color:white}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw;margin:25px 0 42px}
+article{border-top:2px solid currentColor;padding-top:10px}
+article:first-child{color:#92591c}article:nth-child(2){color:var(--brand)}article:last-child{color:#97422d}
+article p{color:var(--ink);padding-top:12px;border-top:1px solid var(--line)}
+img{display:block;width:100%;height:auto}article a{display:block;margin:10px 0;cursor:zoom-in}
+article a:hover{outline:2px solid var(--line)}
+.layers{display:grid;grid-template-columns:1fr 1.3fr;gap:3vw;padding:26px 0;border-top:3px solid}
+aside{min-width:0}aside>*{margin-bottom:18px}
+#grid{display:grid;gap:1px;align-self:start;max-width:780px;width:100%;margin:auto}
+#grid>*{aspect-ratio:1;display:grid;place-items:center;line-height:1;padding:0;min-width:0;position:relative}
+#grid button{font:600 clamp(8px,1.3vw,19px) monospace}
+#grid span{font-size:clamp(9px,.95vw,16px)}
+#grid button:hover,#grid .picked{outline:3px solid #d03c1a;z-index:1}
+#grid .station:after{content:'';position:absolute;top:3%;right:3%;background:#c4471e;width:26%;height:26%;border-radius:50%}
+code{font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+output{display:block;min-height:110px;border-left:4px solid var(--brand);padding:8px 14px;background:#fffcf5}
+#slider{width:65%;accent-color:var(--brand)}
+@media(max-width:850px){.cards,.layers{grid-template-columns:1fr;gap:28px}main{margin:16px auto}nav{position:sticky;top:0;background:var(--paper);z-index:3;font-size:14px}nav button{padding:5px 8px}#grid button{font-size:clamp(8px,2.2vw,17px)}}
+</style>
+<main>
+<header><div><div class="tag">Frontier &nbsp; / &nbsp; Пакет B &nbsp; / &nbsp; 01</div><h1>Три ступени фактории</h1></div>
+<div><small>Технические проекции</small>Одна точка отсчёта · без сноса</div></header>
+<nav><div class="buttons" id="views"></div><a href="comparison.png">Общий масштаб ↗</a></nav>
+<section class="cards">
+<article><h3>I · Лавка</h3><div>7 × 7 × 6 &nbsp; / &nbsp; 170 клеток</div>
+<a><img alt="Лавка"></a><p>Бирюзовая маркиза над книгой. Касса справа от книги, дверь для сотрудника ещё правее. Запас у задней стены.</p></article>
+<article><h3>II · Торговый двор</h3><div>15 × 15 × 7 &nbsp; / &nbsp; +398 клеток</div>
+<a><img alt="Двор"></a><p>Три пролёта галереи. Под белой полосой слева место доски, под бирюзовой приёмка, справа отгрузка. Въезд по X 13–14.</p></article>
+<article><h3>III · Контора</h3><div>25 × 21 × 11 &nbsp; / &nbsp; +684 клетки</div>
+<a><img alt="Контора"></a><p>Архив за второй дверью. <a style="display:inline" href="views/III-office.png">Кабинет наверху ↗</a> Въезд по X 13–16 ведёт к складу. За воротами отдельная грузовая платформа.</p></article>
+</section>
+<section class="layers">
+<aside>
+<small>Строительный чертёж · XYZ</small>
+<h2>Послойный план</h2>
+<div class="buttons" id="levels"></div>
+<div class="row"><label for="slider" id="elevation"></label><input id="slider" type="range" min="0" value="1"></div>
+<div><select id="jobs" aria-label="Перейти к рабочей клетке"></select></div>
+<label style="display:block"><input type="checkbox" id="delta"> Приглушить прежние блоки</label>
+<output id="detail" aria-live="polite"></output>
+<p>Рынок сверху. X растёт вправо, Z вглубь. Красная точка отмечает ноги работника или покупателя. Выберите клетку, чтобы увидеть блок и его состояние.</p>
+<p><b>·</b> воздух &nbsp; <b>+</b> декор &nbsp; <b>~</b> резерв конторы &nbsp; <b>?</b> место будущей функции &nbsp; <b>_</b> вне участка</p>
+</aside>
+<div id="grid"></div>
+</section>
+<footer><span>Проверено локально · 4 поворота · 0 удалений · 0 замен</span><a href="bill.json">Смета JSON</a><a href="README.md">Пояснения и стенд</a></footer>
+</main>
+<script src="layers.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const {plans,blocks} = atlas;
+const views = {market:'Рынок',street:'С улицы',east:'Восток',yard:'Север',west:'Запад',top:'Сверху',cut:'Разрез'};
+const empty = {'.':'Обязательный воздух','+':'Свободное украшение','~':'Воздух под будущую контору','?':'Место будущей функции, оставить воздух','_':'Вне проекта'};
+const colors = {'xyz':'#bc915c','o<>u':'#ebc48a','s^V':'#c38962','b':'#decfb3','c':'#d6d4cb','g':'#acb8b2','rAH':'#d68a74','CNWFK':'#ffc95d','DdL':'#caa27b','t':'#5bbab6','v':'#bcdfdf','w.':'#fffdfa','+':'#dbe6ca','~':'#c5e7db','?':'#ffdba4','_':'transparent'};
+const slider=el('slider'), jobs=el('jobs'), grid=el('grid');
+let stage=0, focusCell=[2,1,1];
+function buttons(container,entries,select){
+  for(const [key,title] of entries){
+    const button=document.createElement('button');
+    button.textContent=title;
+    container.append(button);
+    button.onclick=()=>{
+      for(const b of container.children)b.setAttribute('aria-pressed',String(b===button));
+      select(key);
+    };
+  }
+  container.firstChild.click();
+}
+buttons(el('views'), Object.entries(views), key=>{
+  document.querySelectorAll('article img').forEach((img,i)=>{
+    const path='views/'+plans[i].stage+'-'+key+'.png';
+    img.src=path; img.parentNode.href=path; img.alt=plans[i].stage+' · '+views[key];
+  });
+});
+function show(x,y,z){
+  const plan=plans[stage], k=plan.layers[y][z][x];
+  focusCell=[x,y,z];
+  grid.querySelector('.picked')?.classList.remove('picked');
+  el('p'+x+'-'+z).classList.add('picked');
+  const label=Object.values(plan.work).filter(w=>[w.feet,w.target].some(p=>String(p)===String(focusCell))).map(w=>w.label);
+  if(k==='?')label.push(plan.fixtures.find(f=>String(f.xyz)===String(focusCell)).label);
+  el('detail').replaceChildren('('+focusCell.join(', ')+')  '+label.join(' · '),document.createElement('br'));
+  const line=document.createElement('code');
+  line.textContent=blocks[k]||empty[k];
+  el('detail').append(line);
+}
+function draw(){
+  const plan=plans[stage], [width,height,depth]=plan.sizeXYZ, y=+slider.value;
+  el('elevation').textContent='Y = '+y+' / '+(height-1);
+  grid.replaceChildren();
+  grid.style.gridTemplateColumns='repeat('+(width+1)+',1fr)';
+  grid.style.maxWidth=Math.min(780,(width+1)*58)+'px';
+  const axis=text=>{const span=document.createElement('span');span.textContent=text;grid.append(span)};
+  axis('Z↓');
+  for(let x=0;x<width;x++)axis(x);
+  for(let z=0;z<depth;z++){
+    axis(z);
+    for(let x=0;x<width;x++){
+      const k=plan.layers[y][z][x], button=document.createElement('button');
+      button.id='p'+x+'-'+z;
+      button.textContent=k==='.'?'·':k;
+      button.title=[x,y,z].join(', ')+' / '+(blocks[k]||empty[k]);
+      button.setAttribute('aria-label',button.title);
+      button.style.background=Object.entries(colors).find(([keys])=>keys.includes(k))[1];
+      if(el('delta').checked && blocks[k] && plans[stage-1]?.layers[y]?.[z]?.[x]===k)button.style.opacity='.32';
+      if(Object.values(plan.work).some(w=>String(w.feet)===String([x,y,z])))button.className='station';
+      button.onclick=()=>{jobs.value='';show(x,y,z)};
+      grid.append(button);
+    }
+  }
+  show(Math.min(width-1,focusCell[0]),y,Math.min(depth-1,focusCell[2]));
+}
+buttons(el('levels'),plans.map((p,i)=>[i,p.stage+' · '+['Лавка','Двор','Контора'][i]]),i=>{
+  stage=i;
+  slider.max=plans[i].sizeXYZ[1]-1;
+  el('delta').disabled=!i;
+  jobs.replaceChildren(new Option('Перейти к рабочей клетке…',''));
+  for(const [key,w] of Object.entries(plans[i].work))jobs.add(new Option(w.feet.join(' / ')+' — '+w.label,key));
+  draw();
+});
+slider.oninput=()=>{jobs.value='';draw()};
+el('delta').onchange=draw;
+jobs.onchange=()=>{
+  if(!jobs.value)return;
+  focusCell=plans[stage].work[jobs.value].feet;slider.value=focusCell[1];draw();
+};
+</script>
+</html>

@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('t5/classes')
+        tasks.register('compileYardLandChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/t5/YardLandChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('yardLandChecks', JavaExec) {
+            dependsOn tasks.named('compileYardLandChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.YardLandChecks'
+        }
+    }
+}

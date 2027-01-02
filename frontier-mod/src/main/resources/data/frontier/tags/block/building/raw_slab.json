@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/raw/andesite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/basalt_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/chalk_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/chert_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/claystone_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/conglomerate_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/dacite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/diorite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/dolomite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/gabbro_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/gneiss_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/granite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/limestone_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/marble_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/phyllite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/quartzite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/rhyolite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/schist_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/shale_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/slate_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/raw/tuff_slab",
+      "required": false
+    }
+  ]
+}

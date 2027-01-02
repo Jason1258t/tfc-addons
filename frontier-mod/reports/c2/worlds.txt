@@ -1,0 +1,31 @@
+599880f061a4dea8c80b34e046c66142278e1fabea6da6614f4ef8df641bd812  build/c1/expand/data/frontier_settlement_journal.dat
+599880f061a4dea8c80b34e046c66142278e1fabea6da6614f4ef8df641bd812  build/c1/first/data/frontier_settlement_journal.dat
+599880f061a4dea8c80b34e046c66142278e1fabea6da6614f4ef8df641bd812  build/c1/second/data/frontier_settlement_journal.dat
+frontier_resident_routines backup PASS
+frontier_settlement_payroll backup PASS
+frontier_settlement_roster backup PASS
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :jarJar NO-SOURCE
+> Task :jar UP-TO-DATE
+
+> Task :c1Worlds
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+legacy town=7cda8b42-5b27-36e1-87d1-86fc68f4d7b2 core=5722133340127388 living=1 closed=3 paid=256 writtenOff=256 rev=7 proofAccounts=2 single=true replay=SKIPPED
+combined town=a6b42c26-0728-305e-8ab5-388bdd831882 core=5805696224460870 living=1 closed=3 paid=320 writtenOff=256 rev=9 proofAccounts=1 single=false replay=SKIPPED
+seed town=99c63b02-a796-36ba-94f7-5ca00d255495 core=549755822280 living=16 closed=0 paid=1024 writtenOff=0 rev=16 proofAccounts=16 single=false replay=SKIPPED
+seed town=4126e706-7c2a-36be-a0c1-71740466420b core=3023656984776 living=1 closed=0 paid=64 writtenOff=0 rev=1 proofAccounts=1 single=false replay=SKIPPED
+expand town=99c63b02-a796-36ba-94f7-5ca00d255495 core=549755822280 living=30 closed=0 paid=2880 writtenOff=0 rev=45 proofAccounts=30 single=false replay=SKIPPED
+expand town=4126e706-7c2a-36be-a0c1-71740466420b core=3023656984776 living=1 closed=0 paid=128 writtenOff=0 rev=2 proofAccounts=1 single=false replay=SKIPPED
+first town=99c63b02-a796-36ba-94f7-5ca00d255495 core=549755822280 living=30 closed=0 paid=2880 writtenOff=0 rev=45 proofAccounts=30 single=false replay=SKIPPED
+first town=4126e706-7c2a-36be-a0c1-71740466420b core=3023656984776 living=1 closed=0 paid=128 writtenOff=0 rev=2 proofAccounts=1 single=false replay=SKIPPED
+second town=99c63b02-a796-36ba-94f7-5ca00d255495 core=549755822280 living=30 closed=0 paid=2880 writtenOff=0 rev=45 proofAccounts=30 single=false replay=SKIPPED
+second town=4126e706-7c2a-36be-a0c1-71740466420b core=3023656984776 living=1 closed=0 paid=128 writtenOff=0 rev=2 proofAccounts=1 single=false replay=SKIPPED
+C1 FILES PASS 16->30 with unchanged originals, 30+1 x2, receipts, history and replay
+
+BUILD SUCCESSFUL in 4s
+5 actionable tasks: 1 executed, 4 up-to-date

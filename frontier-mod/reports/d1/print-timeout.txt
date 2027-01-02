@@ -1,0 +1,37 @@
+result.json → steps[0].result.process {'status': 'timeout', 'exitCode': None, 'signal': 'SIGKILL'}
+crash-2026-12-28_08.25.52-server.txt 0 bytes
+2026-12-28T08:00:08.991Z validate
+2026-12-28T08:00:09.158Z prepare
+2026-12-28T08:00:22.743Z execute
+2026-12-28T08:27:42.587Z check
+2026-12-28T08:28:00.612Z archive
+2026-12-28T08:29:06.161Z step-finished
+2026-12-28T08:29:06.161Z cleanup
+2026-12-28T08:29:06.186Z finished
+
+20261228-075825-225c / latest.log
+[28Dec2026 08:15:01.630] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE START frontier-d1-print
+[28Dec2026 08:19:41.112] [Server thread/INFO] [net.minecraft.client.server.IntegratedServer/]: Starting integrated minecraft server version 1.21.1
+[28Dec2026 08:20:02.533] [Server thread/INFO] [spark/]: Starting background profiler...
+[28Dec2026 08:24:41.600] [Server thread/INFO] [net.yazloysasha.tfcrealworld.TFCRealWorld/]: Server config created from common.toml
+[28Dec2026 08:24:45.842] [Server thread/INFO] [dev.ryanhcode.sable.Sable/]: Creating physics pipeline for ResourceKey[minecraft:dimension / minecraft:overworld] using RapierPhysicsPipelineProvider
+[28Dec2026 08:25:16.904] [Server thread/ERROR] [dev.ryanhcode.sable.Sable/]: Failed to apply tag physics properties. Unknown block: copycats:copycat_catwalk
+SCENE STEP count 0
+[28Dec2026 08:25:40.123] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: TFC MENU BLOCKED 1798446340123
+[28Dec2026 08:25:40.123] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: TFC WORLD BLOCKED 1798446340123
+[28Dec2026 08:25:40.362] [Thread-10/INFO] [euphoria_patcher/]: EuphoriaPatcher: Stopping shaderpacks folder watcher
+
+20261228-074706-767c / latest.log
+[28Dec2026 07:50:53.899] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE START frontier-d1-routes
+[28Dec2026 07:51:19.705] [Server thread/INFO] [net.minecraft.client.server.IntegratedServer/]: Starting integrated minecraft server version 1.21.1
+[28Dec2026 07:51:20.690] [Server thread/INFO] [spark/]: Starting background profiler...
+[28Dec2026 07:51:22.789] [Server thread/INFO] [net.yazloysasha.tfcrealworld.TFCRealWorld/]: Server config created from common.toml
+[28Dec2026 07:51:22.841] [Server thread/INFO] [dev.ryanhcode.sable.Sable/]: Creating physics pipeline for ResourceKey[minecraft:dimension / minecraft:overworld] using RapierPhysicsPipelineProvider
+[28Dec2026 07:51:23.329] [Server thread/ERROR] [dev.ryanhcode.sable.Sable/]: Failed to apply tag physics properties. Unknown block: copycats:copycat_catwalk
+[28Dec2026 07:51:32.972] [Server thread/ERROR] [dev.ryanhcode.sable.Sable/]: Failed to apply tag physics properties. Unknown block: copycats:copycat_catwalk
+[28Dec2026 07:51:33.080] [Server thread/ERROR] [dev.ryanhcode.sable.Sable/]: Failed to apply tag physics properties. Unknown block: copycats:copycat_catwalk
+[28Dec2026 07:51:33.250] [Server thread/ERROR] [dev.ryanhcode.sable.Sable/]: Failed to apply tag physics properties. Unknown block: copycats:copycat_catwalk
+[28Dec2026 07:51:33.496] [Server thread/ERROR] [dev.ryanhcode.sable.Sable/]: Failed to apply tag physics properties. Unknown block: copycats:copycat_catwalk
+[28Dec2026 07:52:09.558] [Render thread/ERROR] [dev.ryanhcode.sable.Sable/]: Failed to apply tag physics properties. Unknown block: copycats:copycat_catwalk
+[28Dec2026 07:52:11.559] [Render thread/INFO] [net.minecraft.server.LoggedPrintStream/]: [STDOUT]: SCENE STEP мир открыт, экранов загрузки нет
+SCENE STEP count 101

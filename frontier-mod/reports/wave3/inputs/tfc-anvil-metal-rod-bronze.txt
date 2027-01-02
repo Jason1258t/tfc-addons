@@ -1,0 +1,28 @@
+tfc:anvil/metal/rod/bronze [tfc:anvil] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:metal/rod/bronze «Бронзовый стержень»
+вход: #c:ingots/bronze
+раскладка (как в JEI): Наковальня [tfc:metal/anvil/bronze]
+  вход: #c:ingots/bronze
+  выход: tfc:metal/rod/bronze (×2)
+  условия: наковальня, ярус от II (бронза)
+  шаг 1: удар — последним
+  шаг 2: удар — предпоследним
+  шаг 3: удар — третьим с конца
+JSON (data/tfc/recipe/anvil/metal/rod/bronze.json):
+{
+ "type": "tfc:anvil",
+ "ingredient": {
+  "tag": "c:ingots/bronze"
+ },
+ "result": {
+  "count": 2,
+  "id": "tfc:metal/rod/bronze"
+ },
+ "rules": [
+  "hit_last",
+  "hit_second_last",
+  "hit_third_last"
+ ],
+ "tier": 2
+}

@@ -1,0 +1,14 @@
+PASS JVM1 all 22 strips, marker, replay, skipped and mixed 36-bed pickup saved
+PASS JVM2 pending pickup restored, no replant, skipped counted separately, 10 malformed plans isolated
+PASS JVM1: active plot exclusive, idempotent permission, GROW saved
+PASS JVM2: restart, owner, stale chest, wall and distance gates, DONE replay, retired UUID, HELD components, corrupt input quarantined
+PASS inventory: atomic refusal, market 1+7, occupied slots, components, no phantom goods
+PASS TFC climate: ClimateRange[minHydration=10, maxHydration=65, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] / ClimateRange[minHydration=15, maxHydration=85, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] + stock, seeds, maturity
+PASS limits, rectangle, duplicate UUID, secondary plot exclusivity, 8 x 16 complete
+PASS JVM1 dry and seedless yield, single route, cargo, holds, crop mix, stale receipt, cycles 2+1 saved
+PASS JVM2 chest and ledger, independent beds, replay, 4/4, released plots, retired UUID and F3 handoff
+PASS 8 malformed plan snapshots quarantined and retained, two simultaneous loads rejected
+PASS JVM1 allowed width, overlapping lanes, direction and length, mask, inventory conservation, two strips saved
+PASS JVM2 order identities, two in-progress lanes, eight changed records quarantined without rewriting
+BUILD SUCCESSFUL in 27s
+16 actionable tasks: 13 executed, 3 up-to-date

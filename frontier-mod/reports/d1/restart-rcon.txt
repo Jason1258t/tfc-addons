@@ -1,0 +1,2 @@
+> frontierd1 restart
+FRONTIER D1 restart PASS turns=4 stages=3 keep=169/167 stock=7 trader=16816ee0-afc1-47a1-a946-a1b47df79422 rope=4 bevel=1 turnover=1 uses=1 repairedAfterTrade=true

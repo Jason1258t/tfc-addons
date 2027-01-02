@@ -1,0 +1,127 @@
+tfc-pack / recipes_for — действующие рецепты, выборка для проверенных этапов
+• minecraft:cyan_dye [minecraft:crafting_shapeless] — работает; minecraft
+• tfc:anvil/metal/chisel_head/copper [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/hammer_head/copper [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/ingot/wrought_iron [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/knife_blade/copper [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/pickaxe_head/bronze [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/pickaxe_head/copper [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/rod/bronze [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/rod/copper [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/rod/wrought_iron [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:anvil/metal/saw_blade/copper [tfc:anvil] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:barrel/bleach_ceramic/unfired_vessel [tfc:barrel_sealed] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:barrel/bleach_wool [tfc:barrel_sealed] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:barrel/cyan_wool [tfc:barrel_sealed] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:barrel/jute_fiber [tfc:barrel_sealed] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:barrel/soaked_papyrus_strip [tfc:barrel_sealed] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/bronze_pickaxe_head [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/copper_chisel_head [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/copper_fire_ingot [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/copper_hammer_head [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/copper_ingot [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/copper_knife_blade [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/copper_pickaxe_head [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/copper_saw_blade [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/wrought_iron_fire_ingot [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:casting/wrought_iron_ingot [tfc:casting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:chisel/rock/smooth/andesite [tfc:chisel] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:chisel/wood/planks/maple_stairs [tfc:chisel] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/blue_dye [minecraft:crafting_shapeless] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/green_dye [minecraft:crafting_shapeless] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/handstone [minecraft:crafting_shaped] — работает; скрипт KubeJS kubejs/pack/server_scripts/recipes/tfc/tfc.js:74
+• tfc:crafting/metal/anvil/bronze [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/metal/anvil/copper [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/metal/hammer/copper [tfc:advanced_shaped_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/metal/saw/copper [tfc:advanced_shaped_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/paper [minecraft:crafting_shapeless] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/papyrus_strip [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/powder/flux [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/quern [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/rock/smooth/andesite [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/rope [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/spindle [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/barrel/maple [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/chest/maple [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/door/maple [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/loom/maple [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/lumber/maple_from_logs [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/lumber/maple_from_planks [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/lumber/maple_from_slabs [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/lumber/maple_from_stairs [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/planks/maple [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/planks/maple_stairs [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/sluice/maple [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wood/workbench/maple [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wooden_bucket [minecraft:crafting_shaped] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:crafting/wool_yarn [tfc:advanced_shapeless_crafting] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:heating/ceramic/ingot_mold [tfc:heating] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:heating/ceramic/jug [tfc:heating] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:heating/ceramic/pot [tfc:heating] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:heating/ceramic/saw_blade_mold [tfc:heating] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:heating/ceramic/spindle_head [tfc:heating] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:heating/ceramic/vessel [tfc:heating] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:heating/ore/small_native_copper [tfc:heating] — работает; tfcorewashing-1.21.1-neoforge-1.1.4
+• tfc:knapping/ceramic/unfired_ingot_mold [tfc:knapping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:knapping/ceramic/unfired_knife_blade_mold [tfc:knapping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:knapping/ceramic/unfired_pot [tfc:knapping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:knapping/ceramic/unfired_saw_blade_mold [tfc:knapping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:knapping/ceramic/unfired_spindle_head [tfc:knapping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:knapping/ceramic/unfired_vessel [tfc:knapping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:loom/unrefined_paper [tfc:loom] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:loom/white_wool [tfc:loom] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:loom/wool_cloth [tfc:loom] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:lumber_cut/create/cutting/maple_from_stripped_log [create:cutting] — работает; скрипт KubeJS kubejs/pack/server_scripts/recipes/tfc/lumber_cut.js:42
+• tfc:lumber_cut/create/cutting/maple_from_stripped_wood [create:cutting] — работает; скрипт KubeJS kubejs/pack/server_scripts/recipes/tfc/lumber_cut.js:45
+• tfc:pot/cyan_dye [tfc:pot] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:quern/blue_dye [tfc:quern] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:quern/green_dye [tfc:quern] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:quern/powder/flux [tfc:quern] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:quern/powder/flux_from_borax [tfc:quern] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:scraping/large_raw_hide [tfc:scraping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:scraping/medium_raw_hide [tfc:scraping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:scraping/paper [tfc:scraping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:scraping/small_raw_hide [tfc:scraping] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:welding/metal/double_ingot/copper [tfc:welding] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+• tfc:welding/metal/shears/copper [tfc:welding] — работает; TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+
+tfc-pack / tag_members
+#tfc:fluxstone (item)
+источники: TerraFirmaCraft-NeoForge-1.21.1-4.2.9: +17
+Состав (вложенные теги раскрыты):
+Всего 17; показаны 1–17.
+  tfc:food/shellfish «Сырой рак»
+  tfc:groundcover/mollusk «Раковина улитки»
+  tfc:groundcover/clam «Раковина-гребешок»
+  tfc:groundcover/mussel «Мидия»
+  tfc:groundcover/sea_urchin «Морской ёж»
+  minecraft:turtle_scute «Черепаший щиток»
+  minecraft:armadillo_scute «Щиток броненосца»
+  tfc:rock/loose/limestone «Камешек известняка»
+  tfc:rock/mossy_loose/limestone «Замшелый камешек известняка»
+  tfc:rock/loose/dolomite «Камешек доломита»
+  tfc:rock/mossy_loose/dolomite «Замшелый камешек доломита»
+  tfc:rock/loose/chalk «Камешек мела»
+  tfc:rock/mossy_loose/chalk «Замшелый камешек мела»
+  tfc:rock/loose/marble «Камешек мрамора»
+  tfc:rock/mossy_loose/marble «Замшелый камешек мрамора»
+  tfc:plant/mussels «Мидии»
+  tfc:plant/barnacles «Мшанки»
+#c:tools/hammer (item)
+источники: TerraFirmaCraft-NeoForge-1.21.1-4.2.9: +14
+Состав (вложенные теги раскрыты):
+Всего 14; показаны 1–14.
+  tfc:metal/hammer/bismuth_bronze «Молот из висмутовой бронзы»
+  tfc:metal/hammer/black_bronze «Молот из чёрной бронзы»
+  tfc:metal/hammer/bronze «Бронзовый молот»
+  tfc:metal/hammer/copper «Медный молот»
+  tfc:metal/hammer/wrought_iron «Молот из кованого железа»
+  tfc:metal/hammer/steel «Стальной молот»
+  tfc:metal/hammer/black_steel «Молот из чёрной стали»
+  tfc:metal/hammer/blue_steel «Молот из синей стали»
+  tfc:metal/hammer/red_steel «Молот из красной стали»
+  tfc:stone/hammer/igneous_extrusive «Каменный молот»
+  tfc:stone/hammer/igneous_intrusive «Каменный молот»
+  tfc:stone/hammer/metamorphic «Каменный молот»
+  tfc:stone/hammer/sedimentary «Каменный молот»
+  tfc:obsidian_hammer «Obsidian Hammer»

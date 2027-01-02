@@ -1,0 +1,43 @@
+20261228-214431-baf1 15ccc1a000039ebcac6cd0aae1c122e8609a7f5a7311250fb1452229d9dfb218
+FRONTIER D4 RESUMED parcel=1835673a-9ebf-4699-9451-2ef7319963f6 sales=2 paid=64 till=64 limit=16384 damage=4096 repair=16384 gallery=8
+20261228-215546-564c 907190399639104e5157d94b2422477a990835b6fe8632260f5e1962b856d21f
+FRONTIER K11 PASS keeper=62e07b9b-91d7-458c-a2a8-7c30fbb5c24c order=e4cf1fda-c5c6-3358-858c-dea19b43c681 ticket=0d356718-7387-4064-9bf6-2e71e880fd8a artisan=90062956-63e6-4a1c-b513-346af3d58ec2 first=00000000-0000-000d-0000-000000000050 private=0 municipal=0 paid=6 treasury=122 till=12 bowls=1 pot=USED walk=0.0 eating=32 ticks=295
+20261228-215848-b080 ad0922fa7f015a0d39732a41d1356bda90fddb7e690743b72de07e0abde189c2
+FRONTIER K13 PASS mode=eating tick=536 worker=90062956-63e6-4a1c-b513-346af3d58ec2 cook=304bac5c-787f-4659-8aa5-b7baf3007073 receipt=7a3b8266-f277-4de0-bbbc-48acf2bf67a4 phase=SPOILED walk=16.762924596398342 paidAt=170 ageAt=175 expiry=7206857 using=1 consumed=0 returnedAt=185 debtTicks=141 stableTicks=141 sales=1 refunds=6 wallet=6 treasury=122 till=0 rotten=1 emptyBowls=0 dayTime=9677500
+20261228-215617-3544 af10ef2014c79e58b5cb52a2d527d00c63755f3f21885ca18a7fe7cb644e292e
+FRONTIER F15 AUDIT total=512 matched=512 missing=0 create=6/6 better_fluids=5/5 functionalstorage=49/49 item=tfcsbu:fridge_upgrade recipe=kubejs:crafting/fridge_upgrade result=tfcsbu:fridge_upgrade count=1 grid=3x3 original=none cards=512 status=ALIGNED afc=140/140 barrels_2012=true beneath=10/10 cold_sweat=1/1 create_connected=1/1 createdeco=16/16 destroy=1/1 destroy_extras=15/15 dndecor=1/1 farmersdelight=11/11 firmalife=100/100 firmalifehardcore=true immersiveengineering=6/6 minecraft=21/21 sophisticatedbackpacks=6/6 tfc=117/117 tfcsbu=6/6
+FRONTIER T12 PASS status=ACTIVE installed=39 paid=64 treasury=64 replay=blocked empty=2 worker=a30d4605-c028-46c6-9014-30244e059b25 entry=178 goal=1622, 200, 1606 steps=40 distance=12.762958148362667 ticks=198
+20261228-215624-54cc a571aabed385be2a82aa2f2bdb0a7b9fec2d6e9ac5e90d91cee9a07e0b990134
+FRONTIER T13 PASS first=4 private=3 source=2 replay=blocked busy=blocked walk=20.28397511273421 ticks=314
+20261228-215632-4b52 bc0ac7b35eb6a7c051b6ff88108e68716392bf3d3f314a7a405f99b7f7f76983
+FRONTIER T13 RESUMED disconnected=both source=2 first=4 second=3 ticks=90
+20261228-215638-4d3f d4ee686731022976259b3527b00842a7ac380376d99eefd0245df6569de9bf18
+FRONTIER T14 PASS source=2 receiver=4 invite=blocked hire=blocked capture=blocked break=both walk=11.952641551958363 ticks=274
+20261228-215646-4921 a4a3b04b14e3cf848775a9199fc9db246001fe541bdbbc2497bc9e24e8ad1198
+FRONTIER F10 PASS readiness=fixture owner=visible guest=denied foreign=hidden otherSession=hidden outsideWall=denied staleRoom=denied damagedYard=denied raw=unchanged expires=10158372 ticks=152
+20261228-214848-0d71 ad53b9dbb26f482217df035c1313cfd86586f3651a8971a53e445b2fb7974d06
+FRONTIER K15 COOKING mode=start tick=318 bothLit=true overlap=20 cookA=6ea3fba6-b3fd-452d-b51c-ed5e9678b919 cookB=21cd826e-d870-4e5b-9f92-59c76c51b54b walkA=12.789020336788647 walkB=17.175343035244772 treasury=186 wallet=6
+20261228-214853-7a55 c6366d92d0f47aa58edb54ef6758b64640d7b8ca2509cc7e3abca58abe00f8cb
+FRONTIER K15 ASSERTFAIL mode=resume tick=3500 java.lang.AssertionError: timeout mode=resume tick=3450 A=View[order=00000000-0000-000f-0000-000000000001, cook=6ea3fba6-b3fd-452d-b51c-ed5e9678b919, phase=COOK, served=0, reason=Нужен свободный подход] B=View[order=00000000-0000-000f-0000-000000000002, cook=21cd826e-d870-4e5b-9f92-59c76c51b54b, phase=COOK, served=0, reason=Нужен свободный подход] day=9676723
+20261228-221833-8f62 7273c3cb7fb6f66f86a495f2f9e30318458be5832f6191472568fadf3943f4ed
+FRONTIER F16 ASSERTFAIL java.lang.AssertionError: no root BlockPos{x=1620, y=206, z=1609} com.simibubi.create.content.fluids.tank.FluidTankBlockEntity
+---
+frontier-f17-20261228-225424-18ab1afa 1545700a64dff6da2e83715c797eff963b193bbc
+start 20261228-225430-ed6a
+resume 20261228-225437-48eb
+frontier-k17-20261228-225444-c18de594 1545700a64dff6da2e83715c797eff963b193bbc
+send 20261228-225449-2c9f
+receive 20261228-225455-686b
+cook 20261228-225503-5a38
+expired 20261228-225508-949a
+frontier-t17-20261228-225438-762e7ae7 1545700a64dff6da2e83715c797eff963b193bbc
+forecast 20261228-225443-f123
+frontier-w17-20261228-225417-d871ecbc 1545700a64dff6da2e83715c797eff963b193bbc
+water 20261228-225423-f902
+20261228-225423-f902 854795c2df235c6eb2a23bf275154bd97005ee7045e9c9c8951726edb0ed5594
+FRONTIER W17 PASS water=1000-975 repeat=blocked control=dry expired=true before=15 after=35 ticks=159
+20261228-224650-6bff 736d7672f450fc68ddca1f6935a937bb867090def6435eaffc66888957f98175
+FRONTIER K15 ASSERTFAIL mode=resume tick=3500 java.lang.AssertionError: timeout mode=resume tick=3450 A=View[order=00000000-0000-000f-0000-000000000001, cook=6ea3fba6-b3fd-452d-b51c-ed5e9678b919, phase=COOK, served=0, reason=Проверьте огонь и топливо] B=View[order=00000000-0000-000f-0000-000000000002, cook=21cd826e-d870-4e5b-9f92-59c76c51b54b, phase=COOK, served=0, reason=Проверьте огонь и топливо] day=9676723 contact=true,true
+20261228-225430-ed6a b5d518d522996e43ab31bc054000c49109f11af6fe7d31e03c446089a7279c5a
+FRONTIER F17 PASS start create=146+200 better=146+200 ticks=90
+FRONTIER F16 ASSERTFAIL java.lang.AssertionError: missing device BlockPos{x=1620, y=206, z=1609} ticks=140

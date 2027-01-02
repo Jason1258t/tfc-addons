@@ -1,0 +1,25 @@
+{
+  PresetMetadata:{
+    access:"PUBLIC",
+    author:"TFC Studio",
+    category:"Frontier",
+    entityTypeId:"easy_npc:humanoid",
+    name:"Гость фактории",
+    description:"Frontier lifecycle; no trade lots until task #1189",
+    variantType:"STEVE",
+    version:"1.0.0"
+  },
+  data:{
+    id:"easy_npc:humanoid",
+    EasyNPCVersion:3,
+    SkinData:{Type:"RESOURCE_LOCATION",Texture:"frontier:textures/entity/humanoid/guest_traveler.png",DisableLayers:0b},
+    CustomName:'{"text":"Гость фактории"}',
+    CustomNameVisible:1b,
+    PersistenceRequired:1b,
+    Invulnerable:1b,
+    CanPickUpLoot:0b,
+    ObjectiveData:{ObjectiveDataSet:[{Type:"LOOK_AT_PLAYER"},{Type:"LOOK_RANDOM_AROUND"},{Type:"RANDOM_STROLL_AROUND_HOME"}]},
+    Status:{finalized:1b},
+    VariantType:"STEVE"
+  }
+}

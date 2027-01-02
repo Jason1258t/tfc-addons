@@ -2,10 +2,13 @@ package frontier.devtest;
 
 import com.mojang.authlib.GameProfile;
 import frontier.FactoriaCoreBlockEntity;
+import frontier.FactoriaCoreMenu;
+import frontier.MarketZoneRegistry;
+import frontier.PlannerService;
 import frontier.FactoriaCoreBlockEntity.ActiveNpc;
-import frontier.FactoriaCoreBlockEntity.MarketZone;
 import frontier.FormedBlock;
 import frontier.Frontier;
+import frontier.MarketZone;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -44,9 +47,34 @@ public final class FirstStepsTest {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("frontiertest").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("guide01").executes(c -> guide(c.getSource())))
                 .then(Commands.literal("build").executes(c -> run(c.getSource(), true, false)))
                 .then(Commands.literal("check").executes(c -> run(c.getSource(), false, false)))
                 .then(Commands.literal("negative").executes(c -> run(c.getSource(), false, true))));
+    }
+
+    /** Observe the loaded recipes without building the historical pavilion or modifying the world. */
+    private static int guide(CommandSourceStack src) {
+        try {
+            var level = src.getLevel();
+            String plank = "tfc:wood/planks/oak", rod = "tfc:metal/rod/wrought_iron", paper = "minecraft:paper";
+            String frame = "frontier:factoria_frame", copper = "tfc:metal/sheet/copper";
+            check(SupplyTest.item(plank).is(net.minecraft.tags.ItemTags.PLANKS), "oak absent from minecraft:planks");
+            craft(level, "factoria_frame", 3, 3, plank, plank, plank, rod, "", rod, plank, plank, plank);
+            craft(level, "factoria_core", 3, 3, rod, paper, rod, plank, frame, plank, plank, plank, plank);
+            craft(level, "market_planner", 3, 3, "", paper, "", paper, rod, paper, "", paper, "");
+            craft(level, "mailbox", 3, 3, plank, plank, plank, copper, "", copper, "", frame, "");
+            for (String id : List.of("tfc:rope", "tfc:ceramic/bowl", "tfc:food/carrot", "tfc:food/cabbage"))
+                check(BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(id)), "missing item " + id);
+            String marker = "FRONTIER GUIDE01 recipes=frame,core,planner,mailbox oak=planks registry=rope,bowl,carrot,cabbage";
+            System.out.println(marker);
+            src.sendSuccess(() -> Component.literal(marker), false);
+            return 1;
+        } catch (RuntimeException | AssertionError error) {
+            System.out.println("ASSERTFAIL FRONTIER GUIDE01 " + error);
+            src.sendFailure(Component.literal("ASSERTFAIL FRONTIER GUIDE01 " + error.getMessage()));
+            return 0;
+        }
     }
 
     private static int run(CommandSourceStack src, boolean build, boolean negative) {
@@ -98,6 +126,11 @@ public final class FirstStepsTest {
                 "tfc:burlap_cloth", "tfc:burlap_cloth", "tfc:burlap_cloth",
                 "", "frontier:factoria_frame", "",
                 "frontier:factoria_frame", "frontier:factoria_frame", "frontier:factoria_frame");
+        ItemStack planner = craft(level, "market_planner", 3, 3,
+                "", "minecraft:paper", "",
+                "minecraft:paper", "tfc:metal/rod/wrought_iron", "minecraft:paper",
+                "", "minecraft:paper", "");
+        check(planner.is(Frontier.MARKET_PLANNER.get()) && planner.getCount() == 1, "рецепт планировщика рынка");
         frames.shrink(5); // Один каркас ушёл в ядро, ещё четыре — в лавку.
         var player = FakePlayerFactory.get(level, PROFILE);
         player.setPos(Vec3.atCenterOf(pos.offset(0, 0, -4)));
@@ -114,7 +147,49 @@ public final class FirstStepsTest {
         check(core.canManage(player), "установивший ядро игрок — владелец");
         var stranger = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("5e8a1064-b0cc-479e-a538-36e5ac4a0fea"), "Stranger"));
         check(!core.canManage(stranger), "посторонний не управляет ядром");
-        core.setMarketZone(zone(pos));
+        check(core.isFormed(), "23 части сформированы");
+        BlockPos gap = pos.east();
+        level.setBlock(gap, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        check(!core.refresh(), "занятая клетка воздуха ломает форму");
+        level.setBlock(gap, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        check(core.refresh(), "после очистки форма восстановлена");
+        MarketZone zone = zone(pos);
+        BlockPos first = new BlockPos(zone.minX(), zone.y(), zone.minZ());
+        BlockPos last = new BlockPos(zone.maxX(), zone.y(), zone.maxZ());
+        PlannerService.useOnBlock(level, stranger, pos, false);
+        PlannerService.useOnBlock(level, stranger, first, false);
+        PlannerService.useOnBlock(level, stranger, last, false);
+        check(core.marketZone() == null, "посторонний не привязал планировщик");
+        PlannerService.useOnBlock(level, player, pos, false);
+        PlannerService.useOnBlock(level, player, first, false);
+        PlannerService.useOnBlock(level, player, last.above(), false);
+        check(core.marketZone() == null, "углы на разных Y не приняты");
+        PlannerService.useOnBlock(level, player, last, false);
+        check(zone.equals(core.marketZone()) && zone.equals(MarketZoneRegistry.get(level).zoneAt(pos)), "валидная разметка и реестр");
+        PlannerService.useOnBlock(level, stranger, pos, true);
+        check(zone.equals(core.marketZone()), "чужая зона не сброшена");
+        // Отказ в GUI, включая специально вызванный серверный обработчик.
+        stranger.setPos(Vec3.atCenterOf(pos.offset(0, 0, -3)));
+        var deniedMenu = new FactoriaCoreMenu(1, stranger.getInventory(), pos);
+        check(!deniedMenu.clickMenuButton(stranger, FactoriaCoreMenu.ACTION_CLEAR_ZONE), "сервер отклоняет чужую кнопку");
+        player.setPos(Vec3.atCenterOf(pos.offset(0, 0, -3)));
+        var ownerMenu = new FactoriaCoreMenu(2, player.getInventory(), pos);
+        check(ownerMenu.clickMenuButton(player, FactoriaCoreMenu.ACTION_REFRESH), "владелец имеет право проверить сборку");
+        check(ownerMenu.clickMenuButton(player, FactoriaCoreMenu.ACTION_CLEAR_ZONE) && core.marketZone() == null, "владелец может очистить площадь");
+        PlannerService.useOnBlock(level, player, pos, false);
+        PlannerService.useOnBlock(level, player, first, false);
+        PlannerService.useOnBlock(level, player, last, false);
+        check(zone.equals(core.marketZone()), "разметка после сброса работает");
+        BlockPos secondPos = pos.offset(12, 0, 0);
+        // Проверка пересечения реального реестра без присвоения владельца через /setblock.
+        level.setBlock(secondPos, Frontier.FACTORIA_CORE.get().defaultBlockState(), Block.UPDATE_ALL);
+        var second = (FactoriaCoreBlockEntity) level.getBlockEntity(secondPos);
+        check(second.owner() == null, "ядро из setblock без владельца");
+        rejected(() -> MarketZoneRegistry.get(level).claim(secondPos, zone));
+        check(zone.equals(MarketZoneRegistry.get(level).zoneAt(pos)) && MarketZoneRegistry.get(level).zoneAt(secondPos) == null, "пересечение не изменило реестр");
+        level.setBlock(secondPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        PlannerService.clearSession(player.getUUID());
+        PlannerService.clearSession(stranger.getUUID());
         core.setActiveNpcs(List.of(new ActiveNpc(NPC, "trader_supplier", 100, 24000, pos.offset(5, -1, 0))));
         core.setTurnover(37);
         core.setSchedule(48000, 12000);
@@ -159,12 +234,18 @@ public final class FirstStepsTest {
     }
 
     public static void verify(ServerLevel level, FactoriaCoreBlockEntity core) {
+        verify(level, core, 48000, 12000);
+    }
+
+    static void verify(ServerLevel level, FactoriaCoreBlockEntity core, long traderAt, long guestAt) {
         BlockPos pos = position(level);
         check(core.owner() != null && core.owner().equals(OWNER), "UUID владельца");
         check(zone(pos).equals(core.marketZone()), "координаты площади");
         check(core.activeNpcs().equals(List.of(new ActiveNpc(NPC, "trader_supplier", 100, 24000, pos.offset(5, -1, 0)))), "данные NPC и лавки");
-        check(core.turnover() == 37 && core.nextTraderAt() == 48000 && core.nextGuestAt() == 12000, "оборот и расписание");
+        check(core.turnover() == 37 && core.nextTraderAt() == traderAt && core.nextGuestAt() == guestAt,
+                "оборот и расписание: " + core.turnover() + "/" + core.nextTraderAt() + "/" + core.nextGuestAt() + " at " + level.getGameTime());
         check(level.getBlockState(pos).getValue(FormedBlock.FORMED), "сформированность после загрузки");
+        check(zone(pos).equals(MarketZoneRegistry.get(level).zoneAt(pos)), "реестр площади пережил перезапуск");
         check(core.getUpdatePacket() != null && core.getUpdateTag(level.registryAccess()).hasUUID("Owner"), "пакет и начальный тег синхронизации");
     }
 

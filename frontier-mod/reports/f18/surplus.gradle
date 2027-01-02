@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/surplus')
+        tasks.register('compileSurplusChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/SurplusChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=target
+        }
+        tasks.register('surplusChecks', JavaExec) {
+            dependsOn tasks.named('compileSurplusChecks')
+            maxHeapSize='256m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath=files(target,sourceSets.main.runtimeClasspath)
+            mainClass='frontier.SurplusChecks'
+        }
+    }
+}

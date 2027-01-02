@@ -1,0 +1,1318 @@
+[
+  {
+    "family": "wood",
+    "shape": "planks",
+    "roles": [
+      "wall",
+      "floor",
+      "roof",
+      "trim"
+    ],
+    "tag": "minecraft:planks",
+    "ids": [
+      "tfc:wood/planks/acacia",
+      "tfc:wood/planks/ash",
+      "tfc:wood/planks/aspen",
+      "tfc:wood/planks/birch",
+      "tfc:wood/planks/blackwood",
+      "tfc:wood/planks/chestnut",
+      "tfc:wood/planks/douglas_fir",
+      "tfc:wood/planks/hickory",
+      "tfc:wood/planks/kapok",
+      "tfc:wood/planks/mangrove",
+      "tfc:wood/planks/maple",
+      "tfc:wood/planks/oak",
+      "tfc:wood/planks/palm",
+      "tfc:wood/planks/pine",
+      "tfc:wood/planks/rosewood",
+      "tfc:wood/planks/sequoia",
+      "tfc:wood/planks/spruce",
+      "tfc:wood/planks/sycamore",
+      "tfc:wood/planks/white_cedar",
+      "tfc:wood/planks/willow"
+    ],
+    "fill": []
+  },
+  {
+    "family": "wood",
+    "shape": "beam",
+    "roles": [
+      "frame"
+    ],
+    "tag": "minecraft:logs",
+    "ids": [
+      "tfc:wood/log/acacia",
+      "tfc:wood/log/ash",
+      "tfc:wood/log/aspen",
+      "tfc:wood/log/birch",
+      "tfc:wood/log/blackwood",
+      "tfc:wood/log/chestnut",
+      "tfc:wood/log/douglas_fir",
+      "tfc:wood/log/hickory",
+      "tfc:wood/log/kapok",
+      "tfc:wood/log/mangrove",
+      "tfc:wood/log/maple",
+      "tfc:wood/log/oak",
+      "tfc:wood/log/palm",
+      "tfc:wood/log/pine",
+      "tfc:wood/log/rosewood",
+      "tfc:wood/log/sequoia",
+      "tfc:wood/log/spruce",
+      "tfc:wood/log/sycamore",
+      "tfc:wood/log/white_cedar",
+      "tfc:wood/log/willow"
+    ],
+    "fill": []
+  },
+  {
+    "family": "wood",
+    "shape": "stairs",
+    "roles": [
+      "roof",
+      "steps"
+    ],
+    "tag": "minecraft:wooden_stairs",
+    "ids": [
+      "tfc:wood/planks/acacia_stairs",
+      "tfc:wood/planks/ash_stairs",
+      "tfc:wood/planks/aspen_stairs",
+      "tfc:wood/planks/birch_stairs",
+      "tfc:wood/planks/blackwood_stairs",
+      "tfc:wood/planks/chestnut_stairs",
+      "tfc:wood/planks/douglas_fir_stairs",
+      "tfc:wood/planks/hickory_stairs",
+      "tfc:wood/planks/kapok_stairs",
+      "tfc:wood/planks/mangrove_stairs",
+      "tfc:wood/planks/maple_stairs",
+      "tfc:wood/planks/oak_stairs",
+      "tfc:wood/planks/palm_stairs",
+      "tfc:wood/planks/pine_stairs",
+      "tfc:wood/planks/rosewood_stairs",
+      "tfc:wood/planks/sequoia_stairs",
+      "tfc:wood/planks/spruce_stairs",
+      "tfc:wood/planks/sycamore_stairs",
+      "tfc:wood/planks/white_cedar_stairs",
+      "tfc:wood/planks/willow_stairs"
+    ],
+    "fill": []
+  },
+  {
+    "family": "wood",
+    "shape": "slab",
+    "roles": [
+      "floor",
+      "trim"
+    ],
+    "tag": "minecraft:wooden_slabs",
+    "ids": [
+      "tfc:wood/planks/acacia_slab",
+      "tfc:wood/planks/ash_slab",
+      "tfc:wood/planks/aspen_slab",
+      "tfc:wood/planks/birch_slab",
+      "tfc:wood/planks/blackwood_slab",
+      "tfc:wood/planks/chestnut_slab",
+      "tfc:wood/planks/douglas_fir_slab",
+      "tfc:wood/planks/hickory_slab",
+      "tfc:wood/planks/kapok_slab",
+      "tfc:wood/planks/mangrove_slab",
+      "tfc:wood/planks/maple_slab",
+      "tfc:wood/planks/oak_slab",
+      "tfc:wood/planks/palm_slab",
+      "tfc:wood/planks/pine_slab",
+      "tfc:wood/planks/rosewood_slab",
+      "tfc:wood/planks/sequoia_slab",
+      "tfc:wood/planks/spruce_slab",
+      "tfc:wood/planks/sycamore_slab",
+      "tfc:wood/planks/white_cedar_slab",
+      "tfc:wood/planks/willow_slab"
+    ],
+    "fill": []
+  },
+  {
+    "family": "wood",
+    "shape": "door",
+    "roles": [
+      "entrance"
+    ],
+    "tag": "minecraft:wooden_doors",
+    "ids": [
+      "tfc:wood/door/acacia",
+      "tfc:wood/door/ash",
+      "tfc:wood/door/aspen",
+      "tfc:wood/door/birch",
+      "tfc:wood/door/blackwood",
+      "tfc:wood/door/chestnut",
+      "tfc:wood/door/douglas_fir",
+      "tfc:wood/door/hickory",
+      "tfc:wood/door/kapok",
+      "tfc:wood/door/mangrove",
+      "tfc:wood/door/maple",
+      "tfc:wood/door/oak",
+      "tfc:wood/door/palm",
+      "tfc:wood/door/pine",
+      "tfc:wood/door/rosewood",
+      "tfc:wood/door/sequoia",
+      "tfc:wood/door/spruce",
+      "tfc:wood/door/sycamore",
+      "tfc:wood/door/white_cedar",
+      "tfc:wood/door/willow"
+    ],
+    "fill": []
+  },
+  {
+    "family": "wood",
+    "shape": "chest",
+    "roles": [
+      "storage",
+      "cash"
+    ],
+    "tag": "c:chests/wooden",
+    "ids": [
+      "tfc:wood/chest/acacia",
+      "tfc:wood/chest/ash",
+      "tfc:wood/chest/aspen",
+      "tfc:wood/chest/birch",
+      "tfc:wood/chest/blackwood",
+      "tfc:wood/chest/chestnut",
+      "tfc:wood/chest/douglas_fir",
+      "tfc:wood/chest/hickory",
+      "tfc:wood/chest/kapok",
+      "tfc:wood/chest/mangrove",
+      "tfc:wood/chest/maple",
+      "tfc:wood/chest/oak",
+      "tfc:wood/chest/palm",
+      "tfc:wood/chest/pine",
+      "tfc:wood/chest/rosewood",
+      "tfc:wood/chest/sequoia",
+      "tfc:wood/chest/spruce",
+      "tfc:wood/chest/sycamore",
+      "tfc:wood/chest/white_cedar",
+      "tfc:wood/chest/willow"
+    ],
+    "fill": []
+  },
+  {
+    "family": "wood",
+    "shape": "shelf",
+    "roles": [
+      "archive"
+    ],
+    "tag": "frontier:building/shelf",
+    "ids": [
+      "tfc:wood/bookshelf/acacia",
+      "tfc:wood/bookshelf/ash",
+      "tfc:wood/bookshelf/aspen",
+      "tfc:wood/bookshelf/birch",
+      "tfc:wood/bookshelf/blackwood",
+      "tfc:wood/bookshelf/chestnut",
+      "tfc:wood/bookshelf/douglas_fir",
+      "tfc:wood/bookshelf/hickory",
+      "tfc:wood/bookshelf/kapok",
+      "tfc:wood/bookshelf/mangrove",
+      "tfc:wood/bookshelf/maple",
+      "tfc:wood/bookshelf/oak",
+      "tfc:wood/bookshelf/palm",
+      "tfc:wood/bookshelf/pine",
+      "tfc:wood/bookshelf/rosewood",
+      "tfc:wood/bookshelf/sequoia",
+      "tfc:wood/bookshelf/spruce",
+      "tfc:wood/bookshelf/sycamore",
+      "tfc:wood/bookshelf/white_cedar",
+      "tfc:wood/bookshelf/willow"
+    ],
+    "fill": []
+  },
+  {
+    "family": "rock",
+    "shape": "cobble",
+    "roles": [
+      "foundation"
+    ],
+    "tag": "c:cobblestones/normal",
+    "ids": [
+      "tfc:rock/cobble/andesite",
+      "tfc:rock/cobble/basalt",
+      "tfc:rock/cobble/chalk",
+      "tfc:rock/cobble/chert",
+      "tfc:rock/cobble/claystone",
+      "tfc:rock/cobble/conglomerate",
+      "tfc:rock/cobble/dacite",
+      "tfc:rock/cobble/diorite",
+      "tfc:rock/cobble/dolomite",
+      "tfc:rock/cobble/gabbro",
+      "tfc:rock/cobble/gneiss",
+      "tfc:rock/cobble/granite",
+      "tfc:rock/cobble/limestone",
+      "tfc:rock/cobble/marble",
+      "tfc:rock/cobble/phyllite",
+      "tfc:rock/cobble/quartzite",
+      "tfc:rock/cobble/rhyolite",
+      "tfc:rock/cobble/schist",
+      "tfc:rock/cobble/shale",
+      "tfc:rock/cobble/slate",
+      "tfc:rock/cobble/tuff"
+    ],
+    "fill": []
+  },
+  {
+    "family": "rock",
+    "shape": "masonry",
+    "roles": [
+      "foundation",
+      "wall"
+    ],
+    "tag": "minecraft:stone_bricks",
+    "ids": [
+      "tfc:rock/bricks/andesite",
+      "tfc:rock/bricks/basalt",
+      "tfc:rock/bricks/chalk",
+      "tfc:rock/bricks/chert",
+      "tfc:rock/bricks/claystone",
+      "tfc:rock/bricks/conglomerate",
+      "tfc:rock/bricks/dacite",
+      "tfc:rock/bricks/diorite",
+      "tfc:rock/bricks/dolomite",
+      "tfc:rock/bricks/gabbro",
+      "tfc:rock/bricks/gneiss",
+      "tfc:rock/bricks/granite",
+      "tfc:rock/bricks/limestone",
+      "tfc:rock/bricks/marble",
+      "tfc:rock/bricks/phyllite",
+      "tfc:rock/bricks/quartzite",
+      "tfc:rock/bricks/rhyolite",
+      "tfc:rock/bricks/schist",
+      "tfc:rock/bricks/shale",
+      "tfc:rock/bricks/slate",
+      "tfc:rock/bricks/tuff"
+    ],
+    "fill": []
+  },
+  {
+    "family": "metal",
+    "shape": "inlay",
+    "roles": [
+      "trim"
+    ],
+    "tag": "frontier:building/inlay",
+    "ids": [
+      "tfc:metal/block/wrought_iron",
+      "tfc:metal/block/copper",
+      "tfc:metal/block/brass",
+      "tfc:metal/block/bronze",
+      "tfc:metal/block/steel"
+    ],
+    "fill": []
+  },
+  {
+    "family": "glass",
+    "shape": "glass",
+    "roles": [
+      "window"
+    ],
+    "tag": "frontier:building/glass",
+    "ids": [
+      "minecraft:glass",
+      "minecraft:light_blue_stained_glass"
+    ],
+    "fill": []
+  },
+  {
+    "family": "glass",
+    "shape": "glass_pane",
+    "roles": [
+      "window"
+    ],
+    "tag": "frontier:building/glass_pane",
+    "ids": [
+      "minecraft:glass_pane",
+      "minecraft:light_blue_stained_glass_pane"
+    ],
+    "fill": []
+  },
+  {
+    "family": "create",
+    "shape": "casing",
+    "roles": [
+      "trim"
+    ],
+    "tag": "frontier:building/casing",
+    "ids": [
+      "create:andesite_casing",
+      "create:copper_casing",
+      "create:brass_casing"
+    ],
+    "fill": []
+  },
+  {
+    "family": "copycats",
+    "shape": "skin",
+    "roles": [
+      "trim"
+    ],
+    "tag": "frontier:building/skin",
+    "ids": [
+      "copycats:copycat_block"
+    ],
+    "fill": [
+      "tfc:wood/planks/oak",
+      "tfc:wood/planks/maple",
+      "tfc:wood/planks/birch"
+    ]
+  },
+  {
+    "family": "fixed",
+    "shape": "core",
+    "roles": [
+      "anchor"
+    ],
+    "tag": "frontier:building/core",
+    "ids": [
+      "frontier:factoria_core"
+    ],
+    "fill": []
+  },
+  {
+    "family": "fixed",
+    "shape": "cyan",
+    "roles": [
+      "trim"
+    ],
+    "tag": "frontier:building/cyan",
+    "ids": [
+      "minecraft:cyan_wool"
+    ],
+    "fill": []
+  },
+  {
+    "family": "fixed",
+    "shape": "white",
+    "roles": [
+      "trim"
+    ],
+    "tag": "frontier:building/white",
+    "ids": [
+      "minecraft:white_wool"
+    ],
+    "fill": []
+  },
+  {
+    "family": "fixed",
+    "shape": "kiln",
+    "roles": [
+      "wall"
+    ],
+    "tag": "frontier:building/kiln",
+    "ids": [
+      "minecraft:bricks"
+    ],
+    "fill": []
+  },
+  {
+    "family": "fixed",
+    "shape": "kiln_stairs",
+    "roles": [
+      "roof"
+    ],
+    "tag": "frontier:building/kiln_stairs",
+    "ids": [
+      "minecraft:brick_stairs"
+    ],
+    "fill": []
+  },
+  {
+    "family": "fixed",
+    "shape": "ladder",
+    "roles": [
+      "climb"
+    ],
+    "tag": "frontier:building/ladder",
+    "ids": [
+      "minecraft:ladder"
+    ],
+    "fill": []
+  },
+  {
+    "family": "rock",
+    "shape": "cobble_stairs",
+    "roles": [
+      "steps",
+      "roof"
+    ],
+    "tag": "frontier:building/cobble_stairs",
+    "fill": [],
+    "ids": [
+      "tfc:rock/cobble/andesite_stairs",
+      "tfc:rock/cobble/basalt_stairs",
+      "tfc:rock/cobble/chalk_stairs",
+      "tfc:rock/cobble/chert_stairs",
+      "tfc:rock/cobble/claystone_stairs",
+      "tfc:rock/cobble/conglomerate_stairs",
+      "tfc:rock/cobble/dacite_stairs",
+      "tfc:rock/cobble/diorite_stairs",
+      "tfc:rock/cobble/dolomite_stairs",
+      "tfc:rock/cobble/gabbro_stairs",
+      "tfc:rock/cobble/gneiss_stairs",
+      "tfc:rock/cobble/granite_stairs",
+      "tfc:rock/cobble/limestone_stairs",
+      "tfc:rock/cobble/marble_stairs",
+      "tfc:rock/cobble/phyllite_stairs",
+      "tfc:rock/cobble/quartzite_stairs",
+      "tfc:rock/cobble/rhyolite_stairs",
+      "tfc:rock/cobble/schist_stairs",
+      "tfc:rock/cobble/shale_stairs",
+      "tfc:rock/cobble/slate_stairs",
+      "tfc:rock/cobble/tuff_stairs"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "cobble_slab",
+    "roles": [
+      "floor",
+      "trim"
+    ],
+    "tag": "frontier:building/cobble_slab",
+    "fill": [],
+    "ids": [
+      "tfc:rock/cobble/andesite_slab",
+      "tfc:rock/cobble/basalt_slab",
+      "tfc:rock/cobble/chalk_slab",
+      "tfc:rock/cobble/chert_slab",
+      "tfc:rock/cobble/claystone_slab",
+      "tfc:rock/cobble/conglomerate_slab",
+      "tfc:rock/cobble/dacite_slab",
+      "tfc:rock/cobble/diorite_slab",
+      "tfc:rock/cobble/dolomite_slab",
+      "tfc:rock/cobble/gabbro_slab",
+      "tfc:rock/cobble/gneiss_slab",
+      "tfc:rock/cobble/granite_slab",
+      "tfc:rock/cobble/limestone_slab",
+      "tfc:rock/cobble/marble_slab",
+      "tfc:rock/cobble/phyllite_slab",
+      "tfc:rock/cobble/quartzite_slab",
+      "tfc:rock/cobble/rhyolite_slab",
+      "tfc:rock/cobble/schist_slab",
+      "tfc:rock/cobble/shale_slab",
+      "tfc:rock/cobble/slate_slab",
+      "tfc:rock/cobble/tuff_slab"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "cobble_wall",
+    "roles": [
+      "fence"
+    ],
+    "tag": "frontier:building/cobble_wall",
+    "fill": [],
+    "ids": [
+      "tfc:rock/cobble/andesite_wall",
+      "tfc:rock/cobble/basalt_wall",
+      "tfc:rock/cobble/chalk_wall",
+      "tfc:rock/cobble/chert_wall",
+      "tfc:rock/cobble/claystone_wall",
+      "tfc:rock/cobble/conglomerate_wall",
+      "tfc:rock/cobble/dacite_wall",
+      "tfc:rock/cobble/diorite_wall",
+      "tfc:rock/cobble/dolomite_wall",
+      "tfc:rock/cobble/gabbro_wall",
+      "tfc:rock/cobble/gneiss_wall",
+      "tfc:rock/cobble/granite_wall",
+      "tfc:rock/cobble/limestone_wall",
+      "tfc:rock/cobble/marble_wall",
+      "tfc:rock/cobble/phyllite_wall",
+      "tfc:rock/cobble/quartzite_wall",
+      "tfc:rock/cobble/rhyolite_wall",
+      "tfc:rock/cobble/schist_wall",
+      "tfc:rock/cobble/shale_wall",
+      "tfc:rock/cobble/slate_wall",
+      "tfc:rock/cobble/tuff_wall"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "masonry_stairs",
+    "roles": [
+      "steps",
+      "roof"
+    ],
+    "tag": "frontier:building/masonry_stairs",
+    "fill": [],
+    "ids": [
+      "tfc:rock/bricks/andesite_stairs",
+      "tfc:rock/bricks/basalt_stairs",
+      "tfc:rock/bricks/chalk_stairs",
+      "tfc:rock/bricks/chert_stairs",
+      "tfc:rock/bricks/claystone_stairs",
+      "tfc:rock/bricks/conglomerate_stairs",
+      "tfc:rock/bricks/dacite_stairs",
+      "tfc:rock/bricks/diorite_stairs",
+      "tfc:rock/bricks/dolomite_stairs",
+      "tfc:rock/bricks/gabbro_stairs",
+      "tfc:rock/bricks/gneiss_stairs",
+      "tfc:rock/bricks/granite_stairs",
+      "tfc:rock/bricks/limestone_stairs",
+      "tfc:rock/bricks/marble_stairs",
+      "tfc:rock/bricks/phyllite_stairs",
+      "tfc:rock/bricks/quartzite_stairs",
+      "tfc:rock/bricks/rhyolite_stairs",
+      "tfc:rock/bricks/schist_stairs",
+      "tfc:rock/bricks/shale_stairs",
+      "tfc:rock/bricks/slate_stairs",
+      "tfc:rock/bricks/tuff_stairs"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "masonry_slab",
+    "roles": [
+      "floor",
+      "trim"
+    ],
+    "tag": "frontier:building/masonry_slab",
+    "fill": [],
+    "ids": [
+      "tfc:rock/bricks/andesite_slab",
+      "tfc:rock/bricks/basalt_slab",
+      "tfc:rock/bricks/chalk_slab",
+      "tfc:rock/bricks/chert_slab",
+      "tfc:rock/bricks/claystone_slab",
+      "tfc:rock/bricks/conglomerate_slab",
+      "tfc:rock/bricks/dacite_slab",
+      "tfc:rock/bricks/diorite_slab",
+      "tfc:rock/bricks/dolomite_slab",
+      "tfc:rock/bricks/gabbro_slab",
+      "tfc:rock/bricks/gneiss_slab",
+      "tfc:rock/bricks/granite_slab",
+      "tfc:rock/bricks/limestone_slab",
+      "tfc:rock/bricks/marble_slab",
+      "tfc:rock/bricks/phyllite_slab",
+      "tfc:rock/bricks/quartzite_slab",
+      "tfc:rock/bricks/rhyolite_slab",
+      "tfc:rock/bricks/schist_slab",
+      "tfc:rock/bricks/shale_slab",
+      "tfc:rock/bricks/slate_slab",
+      "tfc:rock/bricks/tuff_slab"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "masonry_wall",
+    "roles": [
+      "fence"
+    ],
+    "tag": "frontier:building/masonry_wall",
+    "fill": [],
+    "ids": [
+      "tfc:rock/bricks/andesite_wall",
+      "tfc:rock/bricks/basalt_wall",
+      "tfc:rock/bricks/chalk_wall",
+      "tfc:rock/bricks/chert_wall",
+      "tfc:rock/bricks/claystone_wall",
+      "tfc:rock/bricks/conglomerate_wall",
+      "tfc:rock/bricks/dacite_wall",
+      "tfc:rock/bricks/diorite_wall",
+      "tfc:rock/bricks/dolomite_wall",
+      "tfc:rock/bricks/gabbro_wall",
+      "tfc:rock/bricks/gneiss_wall",
+      "tfc:rock/bricks/granite_wall",
+      "tfc:rock/bricks/limestone_wall",
+      "tfc:rock/bricks/marble_wall",
+      "tfc:rock/bricks/phyllite_wall",
+      "tfc:rock/bricks/quartzite_wall",
+      "tfc:rock/bricks/rhyolite_wall",
+      "tfc:rock/bricks/schist_wall",
+      "tfc:rock/bricks/shale_wall",
+      "tfc:rock/bricks/slate_wall",
+      "tfc:rock/bricks/tuff_wall"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "smooth",
+    "roles": [
+      "trim",
+      "wall"
+    ],
+    "tag": "frontier:building/smooth",
+    "fill": [],
+    "ids": [
+      "tfc:rock/smooth/andesite",
+      "tfc:rock/smooth/basalt",
+      "tfc:rock/smooth/chalk",
+      "tfc:rock/smooth/chert",
+      "tfc:rock/smooth/claystone",
+      "tfc:rock/smooth/conglomerate",
+      "tfc:rock/smooth/dacite",
+      "tfc:rock/smooth/diorite",
+      "tfc:rock/smooth/dolomite",
+      "tfc:rock/smooth/gabbro",
+      "tfc:rock/smooth/gneiss",
+      "tfc:rock/smooth/granite",
+      "tfc:rock/smooth/limestone",
+      "tfc:rock/smooth/marble",
+      "tfc:rock/smooth/phyllite",
+      "tfc:rock/smooth/quartzite",
+      "tfc:rock/smooth/rhyolite",
+      "tfc:rock/smooth/schist",
+      "tfc:rock/smooth/shale",
+      "tfc:rock/smooth/slate",
+      "tfc:rock/smooth/tuff"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "smooth_stairs",
+    "roles": [
+      "steps",
+      "roof"
+    ],
+    "tag": "frontier:building/smooth_stairs",
+    "fill": [],
+    "ids": [
+      "tfc:rock/smooth/andesite_stairs",
+      "tfc:rock/smooth/basalt_stairs",
+      "tfc:rock/smooth/chalk_stairs",
+      "tfc:rock/smooth/chert_stairs",
+      "tfc:rock/smooth/claystone_stairs",
+      "tfc:rock/smooth/conglomerate_stairs",
+      "tfc:rock/smooth/dacite_stairs",
+      "tfc:rock/smooth/diorite_stairs",
+      "tfc:rock/smooth/dolomite_stairs",
+      "tfc:rock/smooth/gabbro_stairs",
+      "tfc:rock/smooth/gneiss_stairs",
+      "tfc:rock/smooth/granite_stairs",
+      "tfc:rock/smooth/limestone_stairs",
+      "tfc:rock/smooth/marble_stairs",
+      "tfc:rock/smooth/phyllite_stairs",
+      "tfc:rock/smooth/quartzite_stairs",
+      "tfc:rock/smooth/rhyolite_stairs",
+      "tfc:rock/smooth/schist_stairs",
+      "tfc:rock/smooth/shale_stairs",
+      "tfc:rock/smooth/slate_stairs",
+      "tfc:rock/smooth/tuff_stairs"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "smooth_slab",
+    "roles": [
+      "floor",
+      "trim"
+    ],
+    "tag": "frontier:building/smooth_slab",
+    "fill": [],
+    "ids": [
+      "tfc:rock/smooth/andesite_slab",
+      "tfc:rock/smooth/basalt_slab",
+      "tfc:rock/smooth/chalk_slab",
+      "tfc:rock/smooth/chert_slab",
+      "tfc:rock/smooth/claystone_slab",
+      "tfc:rock/smooth/conglomerate_slab",
+      "tfc:rock/smooth/dacite_slab",
+      "tfc:rock/smooth/diorite_slab",
+      "tfc:rock/smooth/dolomite_slab",
+      "tfc:rock/smooth/gabbro_slab",
+      "tfc:rock/smooth/gneiss_slab",
+      "tfc:rock/smooth/granite_slab",
+      "tfc:rock/smooth/limestone_slab",
+      "tfc:rock/smooth/marble_slab",
+      "tfc:rock/smooth/phyllite_slab",
+      "tfc:rock/smooth/quartzite_slab",
+      "tfc:rock/smooth/rhyolite_slab",
+      "tfc:rock/smooth/schist_slab",
+      "tfc:rock/smooth/shale_slab",
+      "tfc:rock/smooth/slate_slab",
+      "tfc:rock/smooth/tuff_slab"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "smooth_wall",
+    "roles": [
+      "fence"
+    ],
+    "tag": "frontier:building/smooth_wall",
+    "fill": [],
+    "ids": [
+      "tfc:rock/smooth/andesite_wall",
+      "tfc:rock/smooth/basalt_wall",
+      "tfc:rock/smooth/chalk_wall",
+      "tfc:rock/smooth/chert_wall",
+      "tfc:rock/smooth/claystone_wall",
+      "tfc:rock/smooth/conglomerate_wall",
+      "tfc:rock/smooth/dacite_wall",
+      "tfc:rock/smooth/diorite_wall",
+      "tfc:rock/smooth/dolomite_wall",
+      "tfc:rock/smooth/gabbro_wall",
+      "tfc:rock/smooth/gneiss_wall",
+      "tfc:rock/smooth/granite_wall",
+      "tfc:rock/smooth/limestone_wall",
+      "tfc:rock/smooth/marble_wall",
+      "tfc:rock/smooth/phyllite_wall",
+      "tfc:rock/smooth/quartzite_wall",
+      "tfc:rock/smooth/rhyolite_wall",
+      "tfc:rock/smooth/schist_wall",
+      "tfc:rock/smooth/shale_wall",
+      "tfc:rock/smooth/slate_wall",
+      "tfc:rock/smooth/tuff_wall"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "mossy_bricks",
+    "roles": [
+      "trim",
+      "wall"
+    ],
+    "tag": "frontier:building/mossy_bricks",
+    "fill": [],
+    "ids": [
+      "tfc:rock/mossy_bricks/andesite",
+      "tfc:rock/mossy_bricks/basalt",
+      "tfc:rock/mossy_bricks/chalk",
+      "tfc:rock/mossy_bricks/chert",
+      "tfc:rock/mossy_bricks/claystone",
+      "tfc:rock/mossy_bricks/conglomerate",
+      "tfc:rock/mossy_bricks/dacite",
+      "tfc:rock/mossy_bricks/diorite",
+      "tfc:rock/mossy_bricks/dolomite",
+      "tfc:rock/mossy_bricks/gabbro",
+      "tfc:rock/mossy_bricks/gneiss",
+      "tfc:rock/mossy_bricks/granite",
+      "tfc:rock/mossy_bricks/limestone",
+      "tfc:rock/mossy_bricks/marble",
+      "tfc:rock/mossy_bricks/phyllite",
+      "tfc:rock/mossy_bricks/quartzite",
+      "tfc:rock/mossy_bricks/rhyolite",
+      "tfc:rock/mossy_bricks/schist",
+      "tfc:rock/mossy_bricks/shale",
+      "tfc:rock/mossy_bricks/slate",
+      "tfc:rock/mossy_bricks/tuff"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "mossy_bricks_stairs",
+    "roles": [
+      "steps",
+      "roof"
+    ],
+    "tag": "frontier:building/mossy_bricks_stairs",
+    "fill": [],
+    "ids": [
+      "tfc:rock/mossy_bricks/andesite_stairs",
+      "tfc:rock/mossy_bricks/basalt_stairs",
+      "tfc:rock/mossy_bricks/chalk_stairs",
+      "tfc:rock/mossy_bricks/chert_stairs",
+      "tfc:rock/mossy_bricks/claystone_stairs",
+      "tfc:rock/mossy_bricks/conglomerate_stairs",
+      "tfc:rock/mossy_bricks/dacite_stairs",
+      "tfc:rock/mossy_bricks/diorite_stairs",
+      "tfc:rock/mossy_bricks/dolomite_stairs",
+      "tfc:rock/mossy_bricks/gabbro_stairs",
+      "tfc:rock/mossy_bricks/gneiss_stairs",
+      "tfc:rock/mossy_bricks/granite_stairs",
+      "tfc:rock/mossy_bricks/limestone_stairs",
+      "tfc:rock/mossy_bricks/marble_stairs",
+      "tfc:rock/mossy_bricks/phyllite_stairs",
+      "tfc:rock/mossy_bricks/quartzite_stairs",
+      "tfc:rock/mossy_bricks/rhyolite_stairs",
+      "tfc:rock/mossy_bricks/schist_stairs",
+      "tfc:rock/mossy_bricks/shale_stairs",
+      "tfc:rock/mossy_bricks/slate_stairs",
+      "tfc:rock/mossy_bricks/tuff_stairs"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "mossy_bricks_slab",
+    "roles": [
+      "floor",
+      "trim"
+    ],
+    "tag": "frontier:building/mossy_bricks_slab",
+    "fill": [],
+    "ids": [
+      "tfc:rock/mossy_bricks/andesite_slab",
+      "tfc:rock/mossy_bricks/basalt_slab",
+      "tfc:rock/mossy_bricks/chalk_slab",
+      "tfc:rock/mossy_bricks/chert_slab",
+      "tfc:rock/mossy_bricks/claystone_slab",
+      "tfc:rock/mossy_bricks/conglomerate_slab",
+      "tfc:rock/mossy_bricks/dacite_slab",
+      "tfc:rock/mossy_bricks/diorite_slab",
+      "tfc:rock/mossy_bricks/dolomite_slab",
+      "tfc:rock/mossy_bricks/gabbro_slab",
+      "tfc:rock/mossy_bricks/gneiss_slab",
+      "tfc:rock/mossy_bricks/granite_slab",
+      "tfc:rock/mossy_bricks/limestone_slab",
+      "tfc:rock/mossy_bricks/marble_slab",
+      "tfc:rock/mossy_bricks/phyllite_slab",
+      "tfc:rock/mossy_bricks/quartzite_slab",
+      "tfc:rock/mossy_bricks/rhyolite_slab",
+      "tfc:rock/mossy_bricks/schist_slab",
+      "tfc:rock/mossy_bricks/shale_slab",
+      "tfc:rock/mossy_bricks/slate_slab",
+      "tfc:rock/mossy_bricks/tuff_slab"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "mossy_bricks_wall",
+    "roles": [
+      "fence"
+    ],
+    "tag": "frontier:building/mossy_bricks_wall",
+    "fill": [],
+    "ids": [
+      "tfc:rock/mossy_bricks/andesite_wall",
+      "tfc:rock/mossy_bricks/basalt_wall",
+      "tfc:rock/mossy_bricks/chalk_wall",
+      "tfc:rock/mossy_bricks/chert_wall",
+      "tfc:rock/mossy_bricks/claystone_wall",
+      "tfc:rock/mossy_bricks/conglomerate_wall",
+      "tfc:rock/mossy_bricks/dacite_wall",
+      "tfc:rock/mossy_bricks/diorite_wall",
+      "tfc:rock/mossy_bricks/dolomite_wall",
+      "tfc:rock/mossy_bricks/gabbro_wall",
+      "tfc:rock/mossy_bricks/gneiss_wall",
+      "tfc:rock/mossy_bricks/granite_wall",
+      "tfc:rock/mossy_bricks/limestone_wall",
+      "tfc:rock/mossy_bricks/marble_wall",
+      "tfc:rock/mossy_bricks/phyllite_wall",
+      "tfc:rock/mossy_bricks/quartzite_wall",
+      "tfc:rock/mossy_bricks/rhyolite_wall",
+      "tfc:rock/mossy_bricks/schist_wall",
+      "tfc:rock/mossy_bricks/shale_wall",
+      "tfc:rock/mossy_bricks/slate_wall",
+      "tfc:rock/mossy_bricks/tuff_wall"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "cracked_bricks",
+    "roles": [
+      "trim",
+      "wall"
+    ],
+    "tag": "frontier:building/cracked_bricks",
+    "fill": [],
+    "ids": [
+      "tfc:rock/cracked_bricks/andesite",
+      "tfc:rock/cracked_bricks/basalt",
+      "tfc:rock/cracked_bricks/chalk",
+      "tfc:rock/cracked_bricks/chert",
+      "tfc:rock/cracked_bricks/claystone",
+      "tfc:rock/cracked_bricks/conglomerate",
+      "tfc:rock/cracked_bricks/dacite",
+      "tfc:rock/cracked_bricks/diorite",
+      "tfc:rock/cracked_bricks/dolomite",
+      "tfc:rock/cracked_bricks/gabbro",
+      "tfc:rock/cracked_bricks/gneiss",
+      "tfc:rock/cracked_bricks/granite",
+      "tfc:rock/cracked_bricks/limestone",
+      "tfc:rock/cracked_bricks/marble",
+      "tfc:rock/cracked_bricks/phyllite",
+      "tfc:rock/cracked_bricks/quartzite",
+      "tfc:rock/cracked_bricks/rhyolite",
+      "tfc:rock/cracked_bricks/schist",
+      "tfc:rock/cracked_bricks/shale",
+      "tfc:rock/cracked_bricks/slate",
+      "tfc:rock/cracked_bricks/tuff"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "cracked_bricks_stairs",
+    "roles": [
+      "steps",
+      "roof"
+    ],
+    "tag": "frontier:building/cracked_bricks_stairs",
+    "fill": [],
+    "ids": [
+      "tfc:rock/cracked_bricks/andesite_stairs",
+      "tfc:rock/cracked_bricks/basalt_stairs",
+      "tfc:rock/cracked_bricks/chalk_stairs",
+      "tfc:rock/cracked_bricks/chert_stairs",
+      "tfc:rock/cracked_bricks/claystone_stairs",
+      "tfc:rock/cracked_bricks/conglomerate_stairs",
+      "tfc:rock/cracked_bricks/dacite_stairs",
+      "tfc:rock/cracked_bricks/diorite_stairs",
+      "tfc:rock/cracked_bricks/dolomite_stairs",
+      "tfc:rock/cracked_bricks/gabbro_stairs",
+      "tfc:rock/cracked_bricks/gneiss_stairs",
+      "tfc:rock/cracked_bricks/granite_stairs",
+      "tfc:rock/cracked_bricks/limestone_stairs",
+      "tfc:rock/cracked_bricks/marble_stairs",
+      "tfc:rock/cracked_bricks/phyllite_stairs",
+      "tfc:rock/cracked_bricks/quartzite_stairs",
+      "tfc:rock/cracked_bricks/rhyolite_stairs",
+      "tfc:rock/cracked_bricks/schist_stairs",
+      "tfc:rock/cracked_bricks/shale_stairs",
+      "tfc:rock/cracked_bricks/slate_stairs",
+      "tfc:rock/cracked_bricks/tuff_stairs"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "cracked_bricks_slab",
+    "roles": [
+      "floor",
+      "trim"
+    ],
+    "tag": "frontier:building/cracked_bricks_slab",
+    "fill": [],
+    "ids": [
+      "tfc:rock/cracked_bricks/andesite_slab",
+      "tfc:rock/cracked_bricks/basalt_slab",
+      "tfc:rock/cracked_bricks/chalk_slab",
+      "tfc:rock/cracked_bricks/chert_slab",
+      "tfc:rock/cracked_bricks/claystone_slab",
+      "tfc:rock/cracked_bricks/conglomerate_slab",
+      "tfc:rock/cracked_bricks/dacite_slab",
+      "tfc:rock/cracked_bricks/diorite_slab",
+      "tfc:rock/cracked_bricks/dolomite_slab",
+      "tfc:rock/cracked_bricks/gabbro_slab",
+      "tfc:rock/cracked_bricks/gneiss_slab",
+      "tfc:rock/cracked_bricks/granite_slab",
+      "tfc:rock/cracked_bricks/limestone_slab",
+      "tfc:rock/cracked_bricks/marble_slab",
+      "tfc:rock/cracked_bricks/phyllite_slab",
+      "tfc:rock/cracked_bricks/quartzite_slab",
+      "tfc:rock/cracked_bricks/rhyolite_slab",
+      "tfc:rock/cracked_bricks/schist_slab",
+      "tfc:rock/cracked_bricks/shale_slab",
+      "tfc:rock/cracked_bricks/slate_slab",
+      "tfc:rock/cracked_bricks/tuff_slab"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "cracked_bricks_wall",
+    "roles": [
+      "fence"
+    ],
+    "tag": "frontier:building/cracked_bricks_wall",
+    "fill": [],
+    "ids": [
+      "tfc:rock/cracked_bricks/andesite_wall",
+      "tfc:rock/cracked_bricks/basalt_wall",
+      "tfc:rock/cracked_bricks/chalk_wall",
+      "tfc:rock/cracked_bricks/chert_wall",
+      "tfc:rock/cracked_bricks/claystone_wall",
+      "tfc:rock/cracked_bricks/conglomerate_wall",
+      "tfc:rock/cracked_bricks/dacite_wall",
+      "tfc:rock/cracked_bricks/diorite_wall",
+      "tfc:rock/cracked_bricks/dolomite_wall",
+      "tfc:rock/cracked_bricks/gabbro_wall",
+      "tfc:rock/cracked_bricks/gneiss_wall",
+      "tfc:rock/cracked_bricks/granite_wall",
+      "tfc:rock/cracked_bricks/limestone_wall",
+      "tfc:rock/cracked_bricks/marble_wall",
+      "tfc:rock/cracked_bricks/phyllite_wall",
+      "tfc:rock/cracked_bricks/quartzite_wall",
+      "tfc:rock/cracked_bricks/rhyolite_wall",
+      "tfc:rock/cracked_bricks/schist_wall",
+      "tfc:rock/cracked_bricks/shale_wall",
+      "tfc:rock/cracked_bricks/slate_wall",
+      "tfc:rock/cracked_bricks/tuff_wall"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "mossy_cobble",
+    "roles": [
+      "trim",
+      "wall"
+    ],
+    "tag": "frontier:building/mossy_cobble",
+    "fill": [],
+    "ids": [
+      "tfc:rock/mossy_cobble/andesite",
+      "tfc:rock/mossy_cobble/basalt",
+      "tfc:rock/mossy_cobble/chalk",
+      "tfc:rock/mossy_cobble/chert",
+      "tfc:rock/mossy_cobble/claystone",
+      "tfc:rock/mossy_cobble/conglomerate",
+      "tfc:rock/mossy_cobble/dacite",
+      "tfc:rock/mossy_cobble/diorite",
+      "tfc:rock/mossy_cobble/dolomite",
+      "tfc:rock/mossy_cobble/gabbro",
+      "tfc:rock/mossy_cobble/gneiss",
+      "tfc:rock/mossy_cobble/granite",
+      "tfc:rock/mossy_cobble/limestone",
+      "tfc:rock/mossy_cobble/marble",
+      "tfc:rock/mossy_cobble/phyllite",
+      "tfc:rock/mossy_cobble/quartzite",
+      "tfc:rock/mossy_cobble/rhyolite",
+      "tfc:rock/mossy_cobble/schist",
+      "tfc:rock/mossy_cobble/shale",
+      "tfc:rock/mossy_cobble/slate",
+      "tfc:rock/mossy_cobble/tuff"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "mossy_cobble_stairs",
+    "roles": [
+      "steps",
+      "roof"
+    ],
+    "tag": "frontier:building/mossy_cobble_stairs",
+    "fill": [],
+    "ids": [
+      "tfc:rock/mossy_cobble/andesite_stairs",
+      "tfc:rock/mossy_cobble/basalt_stairs",
+      "tfc:rock/mossy_cobble/chalk_stairs",
+      "tfc:rock/mossy_cobble/chert_stairs",
+      "tfc:rock/mossy_cobble/claystone_stairs",
+      "tfc:rock/mossy_cobble/conglomerate_stairs",
+      "tfc:rock/mossy_cobble/dacite_stairs",
+      "tfc:rock/mossy_cobble/diorite_stairs",
+      "tfc:rock/mossy_cobble/dolomite_stairs",
+      "tfc:rock/mossy_cobble/gabbro_stairs",
+      "tfc:rock/mossy_cobble/gneiss_stairs",
+      "tfc:rock/mossy_cobble/granite_stairs",
+      "tfc:rock/mossy_cobble/limestone_stairs",
+      "tfc:rock/mossy_cobble/marble_stairs",
+      "tfc:rock/mossy_cobble/phyllite_stairs",
+      "tfc:rock/mossy_cobble/quartzite_stairs",
+      "tfc:rock/mossy_cobble/rhyolite_stairs",
+      "tfc:rock/mossy_cobble/schist_stairs",
+      "tfc:rock/mossy_cobble/shale_stairs",
+      "tfc:rock/mossy_cobble/slate_stairs",
+      "tfc:rock/mossy_cobble/tuff_stairs"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "mossy_cobble_slab",
+    "roles": [
+      "floor",
+      "trim"
+    ],
+    "tag": "frontier:building/mossy_cobble_slab",
+    "fill": [],
+    "ids": [
+      "tfc:rock/mossy_cobble/andesite_slab",
+      "tfc:rock/mossy_cobble/basalt_slab",
+      "tfc:rock/mossy_cobble/chalk_slab",
+      "tfc:rock/mossy_cobble/chert_slab",
+      "tfc:rock/mossy_cobble/claystone_slab",
+      "tfc:rock/mossy_cobble/conglomerate_slab",
+      "tfc:rock/mossy_cobble/dacite_slab",
+      "tfc:rock/mossy_cobble/diorite_slab",
+      "tfc:rock/mossy_cobble/dolomite_slab",
+      "tfc:rock/mossy_cobble/gabbro_slab",
+      "tfc:rock/mossy_cobble/gneiss_slab",
+      "tfc:rock/mossy_cobble/granite_slab",
+      "tfc:rock/mossy_cobble/limestone_slab",
+      "tfc:rock/mossy_cobble/marble_slab",
+      "tfc:rock/mossy_cobble/phyllite_slab",
+      "tfc:rock/mossy_cobble/quartzite_slab",
+      "tfc:rock/mossy_cobble/rhyolite_slab",
+      "tfc:rock/mossy_cobble/schist_slab",
+      "tfc:rock/mossy_cobble/shale_slab",
+      "tfc:rock/mossy_cobble/slate_slab",
+      "tfc:rock/mossy_cobble/tuff_slab"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "mossy_cobble_wall",
+    "roles": [
+      "fence"
+    ],
+    "tag": "frontier:building/mossy_cobble_wall",
+    "fill": [],
+    "ids": [
+      "tfc:rock/mossy_cobble/andesite_wall",
+      "tfc:rock/mossy_cobble/basalt_wall",
+      "tfc:rock/mossy_cobble/chalk_wall",
+      "tfc:rock/mossy_cobble/chert_wall",
+      "tfc:rock/mossy_cobble/claystone_wall",
+      "tfc:rock/mossy_cobble/conglomerate_wall",
+      "tfc:rock/mossy_cobble/dacite_wall",
+      "tfc:rock/mossy_cobble/diorite_wall",
+      "tfc:rock/mossy_cobble/dolomite_wall",
+      "tfc:rock/mossy_cobble/gabbro_wall",
+      "tfc:rock/mossy_cobble/gneiss_wall",
+      "tfc:rock/mossy_cobble/granite_wall",
+      "tfc:rock/mossy_cobble/limestone_wall",
+      "tfc:rock/mossy_cobble/marble_wall",
+      "tfc:rock/mossy_cobble/phyllite_wall",
+      "tfc:rock/mossy_cobble/quartzite_wall",
+      "tfc:rock/mossy_cobble/rhyolite_wall",
+      "tfc:rock/mossy_cobble/schist_wall",
+      "tfc:rock/mossy_cobble/shale_wall",
+      "tfc:rock/mossy_cobble/slate_wall",
+      "tfc:rock/mossy_cobble/tuff_wall"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "raw",
+    "roles": [
+      "trim",
+      "wall"
+    ],
+    "tag": "frontier:building/raw",
+    "fill": [],
+    "ids": [
+      "tfc:rock/raw/andesite",
+      "tfc:rock/raw/basalt",
+      "tfc:rock/raw/chalk",
+      "tfc:rock/raw/chert",
+      "tfc:rock/raw/claystone",
+      "tfc:rock/raw/conglomerate",
+      "tfc:rock/raw/dacite",
+      "tfc:rock/raw/diorite",
+      "tfc:rock/raw/dolomite",
+      "tfc:rock/raw/gabbro",
+      "tfc:rock/raw/gneiss",
+      "tfc:rock/raw/granite",
+      "tfc:rock/raw/limestone",
+      "tfc:rock/raw/marble",
+      "tfc:rock/raw/phyllite",
+      "tfc:rock/raw/quartzite",
+      "tfc:rock/raw/rhyolite",
+      "tfc:rock/raw/schist",
+      "tfc:rock/raw/shale",
+      "tfc:rock/raw/slate",
+      "tfc:rock/raw/tuff"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "raw_stairs",
+    "roles": [
+      "steps",
+      "roof"
+    ],
+    "tag": "frontier:building/raw_stairs",
+    "fill": [],
+    "ids": [
+      "tfc:rock/raw/andesite_stairs",
+      "tfc:rock/raw/basalt_stairs",
+      "tfc:rock/raw/chalk_stairs",
+      "tfc:rock/raw/chert_stairs",
+      "tfc:rock/raw/claystone_stairs",
+      "tfc:rock/raw/conglomerate_stairs",
+      "tfc:rock/raw/dacite_stairs",
+      "tfc:rock/raw/diorite_stairs",
+      "tfc:rock/raw/dolomite_stairs",
+      "tfc:rock/raw/gabbro_stairs",
+      "tfc:rock/raw/gneiss_stairs",
+      "tfc:rock/raw/granite_stairs",
+      "tfc:rock/raw/limestone_stairs",
+      "tfc:rock/raw/marble_stairs",
+      "tfc:rock/raw/phyllite_stairs",
+      "tfc:rock/raw/quartzite_stairs",
+      "tfc:rock/raw/rhyolite_stairs",
+      "tfc:rock/raw/schist_stairs",
+      "tfc:rock/raw/shale_stairs",
+      "tfc:rock/raw/slate_stairs",
+      "tfc:rock/raw/tuff_stairs"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "raw_slab",
+    "roles": [
+      "floor",
+      "trim"
+    ],
+    "tag": "frontier:building/raw_slab",
+    "fill": [],
+    "ids": [
+      "tfc:rock/raw/andesite_slab",
+      "tfc:rock/raw/basalt_slab",
+      "tfc:rock/raw/chalk_slab",
+      "tfc:rock/raw/chert_slab",
+      "tfc:rock/raw/claystone_slab",
+      "tfc:rock/raw/conglomerate_slab",
+      "tfc:rock/raw/dacite_slab",
+      "tfc:rock/raw/diorite_slab",
+      "tfc:rock/raw/dolomite_slab",
+      "tfc:rock/raw/gabbro_slab",
+      "tfc:rock/raw/gneiss_slab",
+      "tfc:rock/raw/granite_slab",
+      "tfc:rock/raw/limestone_slab",
+      "tfc:rock/raw/marble_slab",
+      "tfc:rock/raw/phyllite_slab",
+      "tfc:rock/raw/quartzite_slab",
+      "tfc:rock/raw/rhyolite_slab",
+      "tfc:rock/raw/schist_slab",
+      "tfc:rock/raw/shale_slab",
+      "tfc:rock/raw/slate_slab",
+      "tfc:rock/raw/tuff_slab"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "raw_wall",
+    "roles": [
+      "fence"
+    ],
+    "tag": "frontier:building/raw_wall",
+    "fill": [],
+    "ids": [
+      "tfc:rock/raw/andesite_wall",
+      "tfc:rock/raw/basalt_wall",
+      "tfc:rock/raw/chalk_wall",
+      "tfc:rock/raw/chert_wall",
+      "tfc:rock/raw/claystone_wall",
+      "tfc:rock/raw/conglomerate_wall",
+      "tfc:rock/raw/dacite_wall",
+      "tfc:rock/raw/diorite_wall",
+      "tfc:rock/raw/dolomite_wall",
+      "tfc:rock/raw/gabbro_wall",
+      "tfc:rock/raw/gneiss_wall",
+      "tfc:rock/raw/granite_wall",
+      "tfc:rock/raw/limestone_wall",
+      "tfc:rock/raw/marble_wall",
+      "tfc:rock/raw/phyllite_wall",
+      "tfc:rock/raw/quartzite_wall",
+      "tfc:rock/raw/rhyolite_wall",
+      "tfc:rock/raw/schist_wall",
+      "tfc:rock/raw/shale_wall",
+      "tfc:rock/raw/slate_wall",
+      "tfc:rock/raw/tuff_wall"
+    ]
+  },
+  {
+    "family": "rock",
+    "shape": "chiseled",
+    "roles": [
+      "trim",
+      "wall"
+    ],
+    "tag": "frontier:building/chiseled",
+    "fill": [],
+    "ids": [
+      "tfc:rock/chiseled/andesite",
+      "tfc:rock/chiseled/basalt",
+      "tfc:rock/chiseled/chalk",
+      "tfc:rock/chiseled/chert",
+      "tfc:rock/chiseled/claystone",
+      "tfc:rock/chiseled/conglomerate",
+      "tfc:rock/chiseled/dacite",
+      "tfc:rock/chiseled/diorite",
+      "tfc:rock/chiseled/dolomite",
+      "tfc:rock/chiseled/gabbro",
+      "tfc:rock/chiseled/gneiss",
+      "tfc:rock/chiseled/granite",
+      "tfc:rock/chiseled/limestone",
+      "tfc:rock/chiseled/marble",
+      "tfc:rock/chiseled/phyllite",
+      "tfc:rock/chiseled/quartzite",
+      "tfc:rock/chiseled/rhyolite",
+      "tfc:rock/chiseled/schist",
+      "tfc:rock/chiseled/shale",
+      "tfc:rock/chiseled/slate",
+      "tfc:rock/chiseled/tuff"
+    ]
+  }
+]

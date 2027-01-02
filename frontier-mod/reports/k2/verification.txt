@@ -1,0 +1,9 @@
+PASS JVM1 altered portion, no money, no change, full bag, 8 minus 2, named dish and chest NBT
+PASS JVM2 foreign and repeat, no bowl before eating, no phantom bowl, two returned, revenue 12 + initial 2
+PASS stale chunk with fresh UUID, pending transfer and missing stamp denied
+PASS JVM1 same-chunk gate, owner, cook, duplicate, one bowl atomic refusal, snapshot PICKUP
+PASS JVM2 compressed job + real chest, six inputs once, stale marker, held items, custom components
+PASS full chest atomic refusal, two bowls, exact metadata, DONE and CANCELLED restart, retired UUID
+PASS quarantine and preserve invalid rows or duplicate IDs
+PASS municipal payroll, bed, store, cook accepted
+BUILD SUCCESSFUL in 14s

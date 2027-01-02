@@ -1,0 +1,24 @@
+allprojects {
+    afterEvaluate {
+        def tfc = file(System.getProperty("user.home") + '/.cache/tfc-plans/pack/mods/TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar')
+        def target = layout.buildDirectory.dir('f3/classes')
+        tasks.register('compileFieldChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f3/FieldChecks.java'))
+            classpath = files(sourceSets.main.runtimeClasspath, tfc)
+            destinationDirectory = target
+        }
+        def state = layout.buildDirectory.file('f3/' + UUID.randomUUID() + '.nbt').get().asFile
+        ['fieldSave','fieldChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileFieldChecks')
+                if (name == 'fieldChecks') dependsOn tasks.named('fieldSave')
+                maxHeapSize = "384m"
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath, tfc)
+                mainClass = 'frontier.FieldChecks'
+                args(name, state.absolutePath)
+            }
+        }
+    }
+}

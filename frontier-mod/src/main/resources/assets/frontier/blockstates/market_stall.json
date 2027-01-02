@@ -1,8 +1,34 @@
 {
   "variants": {
-    "facing=north": { "model": "frontier:block/market_stall" },
-    "facing=south": { "model": "frontier:block/market_stall", "y": 180 },
-    "facing=west": { "model": "frontier:block/market_stall", "y": 270 },
-    "facing=east": { "model": "frontier:block/market_stall", "y": 90 }
+    "facing=north,system=false": {
+      "model": "frontier:block/market_stall"
+    },
+    "facing=north,system=true": {
+      "model": "frontier:block/market_stall"
+    },
+    "facing=south,system=false": {
+      "model": "frontier:block/market_stall",
+      "y": 180
+    },
+    "facing=south,system=true": {
+      "model": "frontier:block/market_stall",
+      "y": 180
+    },
+    "facing=west,system=false": {
+      "model": "frontier:block/market_stall",
+      "y": 270
+    },
+    "facing=west,system=true": {
+      "model": "frontier:block/market_stall",
+      "y": 270
+    },
+    "facing=east,system=false": {
+      "model": "frontier:block/market_stall",
+      "y": 90
+    },
+    "facing=east,system=true": {
+      "model": "frontier:block/market_stall",
+      "y": 90
+    }
   }
 }

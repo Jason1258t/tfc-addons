@@ -1,0 +1,42 @@
+frontier-t8-20261228-201413-b2e3ac97
+frontier-0.1.0-beta.1-395a0ab4.jar 395a0ab499968d86e7bf174a1598a113eaaf7811b1aae1e6a80f10a07ce8ef53
+frontier-0.1.0-beta.1-devtest-8b0ff7cd.jar 8b0ff7cdb078160d6ddc753ea6f6a961cbc9d9389f79eec4abd93ccd0969bd1e
+20261228-201420-ad64 seed
+> frontier-t8-test seed
+T8 START seed
+
+> frontier-t8-test report
+FRONTIER T8 SEED PASS {Decree:[I;2068505636,-1856157645,-1304315907,1216547169],Field:[I;-754923435,-259964424,-1297015613,177645974],Finding:[I;1587307786,-329953769,-1473606363,-1280042628],Food:8,Left:[I;-1740073630,1716735865,-1467347526,-2012452948],Neighbour:[I;2131930157,-1815525409,-1260249268,114620691],Private:[I;-1751703115,584207135,-2082809367,-1566614096],Right:[I;2002335563,-866303171,-1682344309,-538509279],Town:[I;258804044,260391106,-1987776527,-1067552213],Water:[I;763378635,784876801,-1117402872,-1333462557]} blocked=10 width=3 late=covered phase=3 ticks=-1
+
+20261228-201427-95ab resume
+> frontier-t8-test resume
+T8 START resume
+
+> frontier-t8-test report
+FRONTIER T8 RESUME PASS field=d300c855-f081-41f8-b2b1-1cc30a96a996 finding=5e9c650a-ec55-4e17-a82a-8d25b3b4197c blocked=13 late=PRIVATE paper=9 sticks=7 harvest=8 flint=3 treasury=11 water=intact decree=renewed warehouse=cbd043e7-f385-4ce4-98a6-2ba0bd2e0c09 cells=174 replay=blocked phase=0 ticks=-1
+
+frontier-f9-20261228-201428-a3d0e39a
+frontier-0.1.0-beta.1-395a0ab4.jar 395a0ab499968d86e7bf174a1598a113eaaf7811b1aae1e6a80f10a07ce8ef53
+frontier-0.1.0-beta.1-devtest-8b0ff7cd.jar 8b0ff7cdb078160d6ddc753ea6f6a961cbc9d9389f79eec4abd93ccd0969bd1e
+20261228-201434-7949 start
+> frontier-f9-test start
+FRONTIER F9 start started
+
+> frontier-f9-test report
+FRONTIER F9 START PASS loose=8112000 f7=9213893 shelf=11417680 tier=2 temperature=7.950676 trait=firmalife:shelved_3 placeEvent=true explicitDirty=false ticks=170
+
+20261228-201439-99e5 expire
+> frontier-f9-test expire
+FRONTIER F9 expire started
+
+> frontier-f9-test report
+FRONTIER F9 EXPIRE PASS loose=8112000 f7=9213893 shelf=11417680 nativeRot=true trackedOnLoad=false explicitDirty=true ticks=170
+
+frontier-k9-20261228-201440-2b00fe68
+frontier-0.1.0-beta.1-395a0ab4.jar 395a0ab499968d86e7bf174a1598a113eaaf7811b1aae1e6a80f10a07ce8ef53
+frontier-0.1.0-beta.1-devtest-8b0ff7cd.jar 8b0ff7cdb078160d6ddc753ea6f6a961cbc9d9389f79eec4abd93ccd0969bd1e
+20261228-201447-1c44 late
+> frontier-k7-test late
+
+> frontier-k7-test report
+FRONTIER K7 LATE returned=1 till=12 replay=stable ticks=2039

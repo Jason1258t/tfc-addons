@@ -1,0 +1,66 @@
+openjdk version "21.0.12.1" 2026-08-18 LTS
+d35ffdb4d7b263abdedc9b06844b7add9c5dcffe401d19e8931458d77a3eb0cf  build/libs/frontier-0.1.0-beta.1-devtest.jar
+ba4739e7a5c89e9bbe441c89b09f32cdbf130db835dfe09b9401760bfbe5e16a  build/libs/frontier-0.1.0-beta.1.jar
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+PASS PREPARED       R0 B0 x2 paid=0 owed=64 cog=4 HELD=true
+PASS PARTIAL_STACK  R0 B0 x2 paid=0 owed=64 cog=3 HELD=true
+PASS STACK          R0 B0 x2 paid=0 owed=64 cog=2 HELD=true
+PASS BOOK           R0 B0 x2 paid=0 owed=64 cog=2 HELD=true
+PASS RECEIPT        R0 B0 x2 paid=128 owed=0 cog=2 HELD=false
+PASS COMMIT         R0 B0 x2 paid=128 owed=0 cog=2 HELD=false
+PASS COMMIT         R1 B0 x2 paid=128 owed=0 cog=2 HELD=false
+PASS COMMIT         R0 B1 x2 paid=128 owed=0 cog=2 HELD=false
+PASS COMMIT         R1 B1 x2 paid=128 owed=0 cog=2 HELD=false
+PASS STALE_CHUNK    R0 B0 x2 paid=128 owed=0 cog=4 HELD=true
+PASS STALE_CHUNK    R1 B0 x2 paid=128 owed=0 cog=4 HELD=true
+PASS STALE_CHUNK    R0 B1 x2 paid=128 owed=0 cog=4 HELD=true
+PASS STALE_CHUNK    R1 B1 x2 paid=128 owed=0 cog=4 HELD=true
+PASS BAD_CHUNK      R0 B0 x2 paid=128 owed=0 cog=2 HELD=true
+PASS BAD_CHUNK      R1 B0 x2 paid=128 owed=0 cog=2 HELD=true
+PASS BAD_CHUNK      R0 B1 x2 paid=128 owed=0 cog=2 HELD=true
+PASS BAD_CHUNK      R1 B1 x2 paid=128 owed=0 cog=2 HELD=true
+PASS hire cut=0 x2 last bed reserved
+PASS hire cut=1 x2 last bed reserved
+PASS hire cut=2 x2 last bed reserved
+PASS hire cut=3 x2 last bed reserved
+PASS hire cut=4 x2 last bed reserved
+PASS eviction after 32 CLOSED x2 replay blocked, paid=64 writtenOff=64
+PASS checksum, truncation and missing journal x2 preserved
+PASS import legacy x2 town=7cda8b42-5b27-36e1-87d1-86fc68f4d7b2 residents=1 paid=256 writtenOff=256
+PASS import combined x2 town=a6b42c26-0728-305e-8ab5-388bdd831882 residents=1 paid=320 writtenOff=256
+PASS import seed x2 town=99c63b02-a796-36ba-94f7-5ca00d255495 residents=16 paid=1024 writtenOff=0
+PASS import seed x2 town=4126e706-7c2a-36be-a0c1-71740466420b residents=1 paid=64 writtenOff=0
+PASS import second x2 town=99c63b02-a796-36ba-94f7-5ca00d255495 residents=30 paid=2880 writtenOff=0
+PASS import second x2 town=4126e706-7c2a-36be-a0c1-71740466420b residents=1 paid=128 writtenOff=0
+PASS rebind previous chunk unavailable -> confirmed x2
+PASS rebind previous chunk unavailable -> stale HELD x2
+PASS orphan account x2 owed=64 writtenOff=0 HELD
+PASS last bed same tick x2 winner=00000000-0000-0002-0000-000000000002 rejected=00000000-0000-0003-0000-000000000003
+PASS last bed same tick x2 winner=00000000-0000-0003-0000-000000000003 rejected=00000000-0000-0002-0000-000000000002
+PASS manual exact post-image after sticky HELD x2 paid=128 owed=0 cog=2
+PASS failed intent write x2 no slot changes
+C2 MATRIX PASS
+PASS second journal=133 saved=133 mainProof=45 paid=2880 owed=64 HELD=false otherPaid=128 pending={}
+PASS cut journal=134 saved=133 mainProof=45 paid=2880 owed=64 HELD=false otherPaid=128 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+PASS recover journal=137 saved=137 mainProof=45 paid=2880 owed=64 HELD=true otherPaid=192 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+PASS repeat journal=137 saved=137 mainProof=45 paid=2880 owed=64 HELD=true otherPaid=192 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+C3 PASS consent, foreign/missing marker, interest, interrupted import x2, UUID recovery x2, 30 days without payroll
+C3 PASS last bed and work in both orders, cancellation, stale claim, other town, treasury and move conflicts
+C3 PASS C2 municipal migration, private payer+chest, 3 forms, foreign contract denial, 8 corruptions quarantined
+C3 PASS failed journal before spawn, confirmed single recovery, payroll conflict quarantined
+C3 PASS delayed neighbour, market owner marker distinct from lot owner, existing HELD preserved
+BUILD SUCCESSFUL in 14s
+19 actionable tasks: 11 executed, 8 up-to-date

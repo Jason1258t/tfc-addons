@@ -1,0 +1,24 @@
+9a06cd9 · JDK 21 · offline · C1 regression + developmentChecks + foundationChecks
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 7s
+15 actionable tasks: 8 executed, 7 up-to-date
+96fa0a76e1ecd3a37edce632e9c147dfc6bfc8715e4b18e8110466dea2b8a013  build/libs/frontier-0.1.0-beta.1-devtest.jar
+783c469cb1f0607b40d3e27a1a6bea5a82519f091ba883d1f8e955e4130f2b18  build/libs/frontier-0.1.0-beta.1.jar
+FRONTIER T2 OFFLINE PASS assertions=109
+PASS ordinary TFC stick accepted, hot and renamed sticks rejected
+PASS 64 yard growth combinations, all six conditions required
+PASS first post 4 x 294 cells, no partial border, wrong owner and turn, reload before and after acceptance
+PASS 100 previews without claims, stale owner denied, 4 rotations, market outside/foreign/over field denied
+BUILD SUCCESSFUL in 10s
+11 actionable tasks: 8 executed, 3 up-to-date

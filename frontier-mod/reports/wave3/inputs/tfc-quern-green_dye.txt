@@ -1,0 +1,32 @@
+tfc:quern/green_dye [tfc:quern] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: minecraft:green_dye «Зелёный краситель»
+вход: tfc:plant/barrel_cactus «Ежовый кактус», tfc:plant/reindeer_lichen «Лишайник», tfc:plant/silken_pincushion_cactus «Шелковистый кактус-иголка», tfc:plant/prickly_pear «Опунция», tfc:plant/prickly_pear_purple «Пурпурная опунция»
+раскладка (как в JEI): Жернов [tfc:quern]
+  вход: tfc:plant/barrel_cactus / tfc:plant/reindeer_lichen / tfc:plant/silken_pincushion_cactus / tfc:plant/prickly_pear / tfc:plant/prickly_pear_purple
+  выход: minecraft:green_dye (×2)
+JSON (data/tfc/recipe/quern/green_dye.json):
+{
+ "type": "tfc:quern",
+ "ingredient": [
+  {
+   "item": "tfc:plant/barrel_cactus"
+  },
+  {
+   "item": "tfc:plant/reindeer_lichen"
+  },
+  {
+   "item": "tfc:plant/silken_pincushion_cactus"
+  },
+  {
+   "item": "tfc:plant/prickly_pear"
+  },
+  {
+   "item": "tfc:plant/prickly_pear_purple"
+  }
+ ],
+ "result": {
+  "count": 2,
+  "id": "minecraft:green_dye"
+ }
+}

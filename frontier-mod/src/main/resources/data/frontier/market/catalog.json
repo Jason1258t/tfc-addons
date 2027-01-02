@@ -1,0 +1,368 @@
+{
+  "schema": "frontier-market-catalog/v1",
+  "catalogVersion": "2026.12.26-mvp.1",
+  "status": "candidate-offline-not-activated",
+  "description": "Frontier market MVP catalog: 16 bounded lots for supplier and broker. Offline handoff artifact only; not an active pack/game feature.",
+  "provenance": {
+    "packSnapshot": "20261116-131400-c7ed",
+    "itemIds": "context/verified-item-candidates.json — exact IDs from the current pack snapshot; no guessed IDs",
+    "coinValues": "context/coin-enum-bytecode.txt — Coin enum: SPUR=1, BEVEL=8, SPROCKET=16, COG=64, CROWN=512, SUN=4096 (Numismatics 1.1.0 candidate bytecode)",
+    "coinItems": "context/coin-jar-index.txt — assets/numismatics/models/item/{spur,bevel,sprocket,cog,crown,sun}.json (candidate jar; candidate-only, not in-game verified)",
+    "candidateArtifactsSha256": {
+      "CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar": "d33a33b46f923462ae6806a024851afaefa473ced0e95bf405f8ebc13abce767",
+      "easy_npc-neoforge-1.21.1-7.20.0.jar": "b64cb27539108c4874274f4813bdb1622b873fff2e760aad34e6954d4625a4c1",
+      "easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar": "4bcdf7c21d096e64ca9de3e1523d8254412766449566f47461e0accd25c13dda",
+      "easy_npc_bundle-neoforge-1.21.1-7.20.0.jar": "fb62445a1e4dc7cd349d0b9367b6854df2a56815248331e7ecdce0953527df66"
+    },
+    "notProvenHere": [
+      "static/offline direct same-item price check only; it does not prove absence of crafting, recipe, mint, bank/depositor or cross-item cycles",
+      "real block interaction tests for market_stall/factoria_core",
+      "real recipe/mint availability or balance; no mint recipes are defined or claimed by this catalog",
+      "bank/depositor cycle tests",
+      "Easy NPC ON_TRADE runtime delivery, sourceId format and exactly-once deduplication",
+      "Easy NPC preset loading, spawn/despawn, maxUses wiring or in-game trading UI",
+      "mod compatibility/mixin checks or stand acceptance"
+    ]
+  },
+  "currency": {
+    "mod": "numismatics",
+    "unit": "spur",
+    "candidateOnlyItemIds": true,
+    "denominations": [
+      {"denomination": "spur", "item": "numismatics:spur", "valueSpur": 1},
+      {"denomination": "bevel", "item": "numismatics:bevel", "valueSpur": 8},
+      {"denomination": "sprocket", "item": "numismatics:sprocket", "valueSpur": 16},
+      {"denomination": "cog", "item": "numismatics:cog", "valueSpur": 64},
+      {"denomination": "crown", "item": "numismatics:crown", "valueSpur": 512},
+      {"denomination": "sun", "item": "numismatics:sun", "valueSpur": 4096}
+    ],
+    "mvpDenominations": ["spur", "bevel", "sprocket", "cog"],
+    "maxCoinStacks": 2,
+    "maxCoinsPerStack": 64,
+    "paymentPolicy": "player_buys: paymentStacks/coinStacks are 1-2 coin stacks; canonical stack set minimizes total coin count subject to <=2 stacks and <=64 coins per stack (e.g. 73 spur = 1 cog + 9 spur, not 1 cog + 1 bevel + 1 spur).",
+    "buybackPayoutPolicy": {
+      "maxStacks": 1,
+      "sameDenomination": true,
+      "maxCount": 64,
+      "note": "player_sells: trader pays exactly one stack of one numismatics coin denomination with count 1..64; no multi-denomination payout."
+    },
+    "note": "crown/sun denominations are validated against the candidate bytecode but excluded from all MVP lots; no zero-price/free lots and no unconfirmed mint recipes are included."
+  },
+  "levels": {
+    "metric": "completedDeals",
+    "thresholds": [
+      {"tier": 0, "minCompletedDeals": 0},
+      {"tier": 1, "minCompletedDeals": 50},
+      {"tier": 2, "minCompletedDeals": 200}
+    ],
+    "monetaryVolumeSeparate": true,
+    "note": "Tier is derived ONLY from completed successful deals (thresholds 0/50/200). monetaryVolumeSpur is a separate reporting metric and never affects tier. Old roadmap thresholds 512/2048 are NOT used."
+  },
+  "visitPolicy": {
+    "replenish": "nextUniqueVisitorOnly",
+    "uniqueVisitId": true,
+    "duplicateVisitId": "rejectNoStateChange",
+    "restart": "restoreSnapshotNoRestock",
+    "tierCapturedAtVisitStart": true,
+    "budgets": "perRolePerVisitByTier",
+    "transaction": "deal_id_idempotent_atomic_and_all_or_nothing"
+  },
+  "roles": {
+    "supplier": {
+      "preset": "frontier:easy_npc/preset/trader_supplier.npc.snbt",
+      "labelRu": "Снабженец",
+      "labelEn": "Supplier"
+    },
+    "broker": {
+      "preset": "frontier:easy_npc/preset/trader_broker.npc.snbt",
+      "labelRu": "Скупщик",
+      "labelEn": "Broker"
+    }
+  },
+  "roleVisits": {
+    "supplier": {"buybackBudgetSpurByTier": [40, 60, 80]},
+    "broker": {"buybackBudgetSpurByTier": [96, 144, 192]}
+  },
+  "lots": [
+    {
+      "id": "sup_salt",
+      "slot": "supplier_1",
+      "role": "supplier",
+      "direction": "player_buys",
+      "minTier": 0,
+      "item": {"id": "tfc:powder/salt", "count": 4, "labelRu": "Соль", "labelEn": "Salt"},
+      "priceSpur": 16,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 1}
+      ],
+      "paymentStacks": [{"item": "numismatics:sprocket", "count": 1}],
+      "resultStacks": [{"item": "tfc:powder/salt", "count": 4}],
+      "maxUsesByTier": [2, 2, 3],
+      "notes": "Supplier sale: non-perishable cooking preservative; tier 2 adds one use."
+    },
+    {
+      "id": "sup_seeds",
+      "slot": "supplier_2",
+      "role": "supplier",
+      "direction": "player_buys",
+      "minTier": 0,
+      "item": {"id": "tfc:seeds/cabbage", "count": 4, "labelRu": "Семена капусты", "labelEn": "Cabbage Seeds"},
+      "priceSpur": 12,
+      "coinStacks": [
+        {"item": "numismatics:bevel", "denomination": "bevel", "valueSpur": 8, "count": 1},
+        {"item": "numismatics:spur", "denomination": "spur", "valueSpur": 1, "count": 4}
+      ],
+      "paymentStacks": [
+        {"item": "numismatics:bevel", "count": 1},
+        {"item": "numismatics:spur", "count": 4}
+      ],
+      "resultStacks": [{"item": "tfc:seeds/cabbage", "count": 4}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Supplier sale: seed starter; fresh stack is produced at trade time, no buyback of seeds."
+    },
+    {
+      "id": "sup_glass",
+      "slot": "supplier_3",
+      "role": "supplier",
+      "direction": "player_buys",
+      "minTier": 0,
+      "item": {"id": "tfc:poured_glass", "count": 4, "labelRu": "Литое стекло", "labelEn": "Poured Glass"},
+      "priceSpur": 24,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 1},
+        {"item": "numismatics:bevel", "denomination": "bevel", "valueSpur": 8, "count": 1}
+      ],
+      "paymentStacks": [
+        {"item": "numismatics:sprocket", "count": 1},
+        {"item": "numismatics:bevel", "count": 1}
+      ],
+      "resultStacks": [{"item": "tfc:poured_glass", "count": 4}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Supplier sale: non-perishable building/crafting glass."
+    },
+    {
+      "id": "sup_rope",
+      "slot": "supplier_4",
+      "role": "supplier",
+      "direction": "player_buys",
+      "minTier": 0,
+      "item": {"id": "tfc:rope", "count": 4, "labelRu": "Верёвка", "labelEn": "Rope"},
+      "priceSpur": 20,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 1},
+        {"item": "numismatics:spur", "denomination": "spur", "valueSpur": 1, "count": 4}
+      ],
+      "paymentStacks": [
+        {"item": "numismatics:sprocket", "count": 1},
+        {"item": "numismatics:spur", "count": 4}
+      ],
+      "resultStacks": [{"item": "tfc:rope", "count": 4}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Supplier sale: non-perishable utility rope; overlaps sup_buy_rope safely (buy 2 <= 0.65 * sell 5 spur/unit)."
+    },
+    {
+      "id": "sup_buy_rope",
+      "slot": "supplier_5",
+      "role": "supplier",
+      "direction": "player_sells",
+      "minTier": 0,
+      "item": {"id": "tfc:rope", "count": 4, "labelRu": "Верёвка", "labelEn": "Rope"},
+      "priceSpur": 8,
+      "coinStacks": [
+        {"item": "numismatics:bevel", "denomination": "bevel", "valueSpur": 8, "count": 1}
+      ],
+      "paymentStacks": [{"item": "tfc:rope", "count": 4}],
+      "resultStacks": [{"item": "numismatics:bevel", "count": 1}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Supplier buyback: one bevel stack (8 spur) for 4 non-perishable rope."
+    },
+    {
+      "id": "sup_buy_wool_cloth",
+      "slot": "supplier_6",
+      "role": "supplier",
+      "direction": "player_sells",
+      "minTier": 0,
+      "item": {"id": "tfc:wool_cloth", "count": 4, "labelRu": "Шерстяная ткань", "labelEn": "Wool Cloth"},
+      "priceSpur": 12,
+      "coinStacks": [
+        {"item": "numismatics:spur", "denomination": "spur", "valueSpur": 1, "count": 12}
+      ],
+      "paymentStacks": [{"item": "tfc:wool_cloth", "count": 4}],
+      "resultStacks": [{"item": "numismatics:spur", "count": 12}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Supplier buyback: one spur stack (12 pieces, 12 spur) for 4 non-perishable wool cloth; cross-role overlap with brk_wool_cloth is safe (3 <= 0.65 * 8 spur/unit)."
+    },
+    {
+      "id": "sup_knife",
+      "slot": "supplier_7",
+      "role": "supplier",
+      "direction": "player_buys",
+      "minTier": 1,
+      "item": {"id": "tfc:metal/knife/copper", "count": 1, "labelRu": "Медный нож", "labelEn": "Copper Knife"},
+      "priceSpur": 48,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 3}
+      ],
+      "paymentStacks": [{"item": "numismatics:sprocket", "count": 3}],
+      "resultStacks": [{"item": "tfc:metal/knife/copper", "count": 1}],
+      "maxUsesByTier": [0, 1, 2],
+      "notes": "Supplier tier-1 tool: copper knife, one stack output; introduced at tier 1 (50 completed deals)."
+    },
+    {
+      "id": "sup_vanilla",
+      "slot": "supplier_8",
+      "role": "supplier",
+      "direction": "player_buys",
+      "minTier": 2,
+      "item": {"id": "firmalife:spice/vanilla", "count": 2, "labelRu": "Ваниль", "labelEn": "Vanilla"},
+      "priceSpur": 24,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 1},
+        {"item": "numismatics:bevel", "denomination": "bevel", "valueSpur": 8, "count": 1}
+      ],
+      "paymentStacks": [
+        {"item": "numismatics:sprocket", "count": 1},
+        {"item": "numismatics:bevel", "count": 1}
+      ],
+      "resultStacks": [{"item": "firmalife:spice/vanilla", "count": 2}],
+      "maxUsesByTier": [0, 0, 1],
+      "notes": "Supplier tier-2 limited spice lot: Firmalife vanilla; no buyback to avoid perishable freshness ambiguity."
+    },
+    {
+      "id": "brk_buy_copper_ingot",
+      "slot": "broker_1",
+      "role": "broker",
+      "direction": "player_sells",
+      "minTier": 0,
+      "item": {"id": "tfc:metal/ingot/copper", "count": 2, "labelRu": "Медный слиток", "labelEn": "Copper Ingot"},
+      "priceSpur": 16,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 1}
+      ],
+      "paymentStacks": [{"item": "tfc:metal/ingot/copper", "count": 2}],
+      "resultStacks": [{"item": "numismatics:sprocket", "count": 1}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Broker buyback: one sprocket stack for 2 copper ingots; no mint recipe or bank cycle is asserted."
+    },
+    {
+      "id": "brk_buy_oak_planks",
+      "slot": "broker_2",
+      "role": "broker",
+      "direction": "player_sells",
+      "minTier": 0,
+      "item": {"id": "tfc:wood/planks/oak", "count": 8, "labelRu": "Дубовые доски", "labelEn": "Oak Planks"},
+      "priceSpur": 8,
+      "coinStacks": [
+        {"item": "numismatics:bevel", "denomination": "bevel", "valueSpur": 8, "count": 1}
+      ],
+      "paymentStacks": [{"item": "tfc:wood/planks/oak", "count": 8}],
+      "resultStacks": [{"item": "numismatics:bevel", "count": 1}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Broker buyback: one bevel stack for 8 TFC oak planks."
+    },
+    {
+      "id": "brk_buy_treated_hide",
+      "slot": "broker_3",
+      "role": "broker",
+      "direction": "player_sells",
+      "minTier": 0,
+      "item": {"id": "tfc:treated_hide", "count": 2, "labelRu": "Обработанная шкура", "labelEn": "Treated Hide"},
+      "priceSpur": 12,
+      "coinStacks": [
+        {"item": "numismatics:spur", "denomination": "spur", "valueSpur": 1, "count": 12}
+      ],
+      "paymentStacks": [{"item": "tfc:treated_hide", "count": 2}],
+      "resultStacks": [{"item": "numismatics:spur", "count": 12}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Broker buyback: one spur stack (12 pieces) for 2 processed treated hides; no raw/fresh perishable hides."
+    },
+    {
+      "id": "brk_buy_flux",
+      "slot": "broker_4",
+      "role": "broker",
+      "direction": "player_sells",
+      "minTier": 0,
+      "item": {"id": "tfc:powder/flux", "count": 4, "labelRu": "Флюс", "labelEn": "Flux"},
+      "priceSpur": 12,
+      "coinStacks": [
+        {"item": "numismatics:spur", "denomination": "spur", "valueSpur": 1, "count": 12}
+      ],
+      "paymentStacks": [{"item": "tfc:powder/flux", "count": 4}],
+      "resultStacks": [{"item": "numismatics:spur", "count": 12}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Broker buyback: one spur stack (12 pieces) for 4 non-perishable flux."
+    },
+    {
+      "id": "brk_wool_cloth",
+      "slot": "broker_5",
+      "role": "broker",
+      "direction": "player_buys",
+      "minTier": 0,
+      "item": {"id": "tfc:wool_cloth", "count": 4, "labelRu": "Шерстяная ткань", "labelEn": "Wool Cloth"},
+      "priceSpur": 32,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 2}
+      ],
+      "paymentStacks": [{"item": "numismatics:sprocket", "count": 2}],
+      "resultStacks": [{"item": "tfc:wool_cloth", "count": 4}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Broker sale: non-perishable wool cloth; cross-role overlap with sup_buy_wool_cloth is safe (buy 3 <= 0.65 * sell 8 spur/unit)."
+    },
+    {
+      "id": "brk_reinforced_glass",
+      "slot": "broker_6",
+      "role": "broker",
+      "direction": "player_buys",
+      "minTier": 0,
+      "item": {"id": "firmalife:reinforced_glass", "count": 2, "labelRu": "Усиленное стекло", "labelEn": "Reinforced Glass"},
+      "priceSpur": 24,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 1},
+        {"item": "numismatics:bevel", "denomination": "bevel", "valueSpur": 8, "count": 1}
+      ],
+      "paymentStacks": [
+        {"item": "numismatics:sprocket", "count": 1},
+        {"item": "numismatics:bevel", "count": 1}
+      ],
+      "resultStacks": [{"item": "firmalife:reinforced_glass", "count": 2}],
+      "maxUsesByTier": [2, 3, 4],
+      "notes": "Broker sale: Firmalife reinforced glass, non-perishable manufactured good."
+    },
+    {
+      "id": "brk_pickaxe",
+      "slot": "broker_7",
+      "role": "broker",
+      "direction": "player_buys",
+      "minTier": 1,
+      "item": {"id": "tfc:metal/pickaxe/copper", "count": 1, "labelRu": "Медная кирка", "labelEn": "Copper Pickaxe"},
+      "priceSpur": 64,
+      "coinStacks": [
+        {"item": "numismatics:cog", "denomination": "cog", "valueSpur": 64, "count": 1}
+      ],
+      "paymentStacks": [{"item": "numismatics:cog", "count": 1}],
+      "resultStacks": [{"item": "tfc:metal/pickaxe/copper", "count": 1}],
+      "maxUsesByTier": [0, 1, 2],
+      "notes": "Broker tier-1 tool: copper pickaxe for one cog; introduced at tier 1 (50 completed deals)."
+    },
+    {
+      "id": "brk_brass_casing",
+      "slot": "broker_8",
+      "role": "broker",
+      "direction": "player_buys",
+      "minTier": 2,
+      "item": {"id": "create:brass_casing", "count": 2, "labelRu": "Латунный корпус", "labelEn": "Brass Casing"},
+      "priceSpur": 40,
+      "coinStacks": [
+        {"item": "numismatics:sprocket", "denomination": "sprocket", "valueSpur": 16, "count": 2},
+        {"item": "numismatics:bevel", "denomination": "bevel", "valueSpur": 8, "count": 1}
+      ],
+      "paymentStacks": [
+        {"item": "numismatics:sprocket", "count": 2},
+        {"item": "numismatics:bevel", "count": 1}
+      ],
+      "resultStacks": [{"item": "create:brass_casing", "count": 2}],
+      "maxUsesByTier": [0, 0, 1],
+      "notes": "Broker tier-2 crafted lot: 2 Create brass casings; introduced at tier 2 (200 completed deals)."
+    }
+  ]
+}

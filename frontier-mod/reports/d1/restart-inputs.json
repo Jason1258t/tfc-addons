@@ -1,0 +1,21 @@
+{
+  "job": "20261228-080104-f291",
+  "snapshot": "20261117-180033-6dff",
+  "sha256": "283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029",
+  "overlay": {
+    "mods/CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar": "d33a33b46f923462ae6806a024851afaefa473ced0e95bf405f8ebc13abce767",
+    "mods/easy_npc-neoforge-1.21.1-7.20.0.jar": "b64cb27539108c4874274f4813bdb1622b873fff2e760aad34e6954d4625a4c1",
+    "mods/easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar": "4bcdf7c21d096e64ca9de3e1523d8254412766449566f47461e0accd25c13dda",
+    "mods/frontier-0.1.0-beta.1-41ffea08.jar": "41ffea08da0354f3e6dabee6197f3363e31574521531d15d249c862e4d51bdb9",
+    "mods/frontier-0.1.0-beta.1-devtest-b8fa051f.jar": "b8fa051f6bbae7e4682e45c14d4bd9bddc32b4d8ad0c8aa4c5106aa263e9a83a"
+  },
+  "loopback": true,
+  "config": {
+    "config/create-server.toml": "678d734436a6d30e6fa8d817c5c1e31a3917ec7f2359386bddc1efc4ab94732a",
+    "config/createfastschematiccannon-common.toml": "c22beb811ba0d64687ac589516cbac5a6abaef7886f0cd0faa391ae664dbd7de",
+    "config/tfc-server.toml": "a4c33b9872a8ad8ba1ce781a88bc8baed1f16f0d6597105a30298f14b36cb7a4",
+    "kubejs/server_scripts/recipes/tfc/ore.js": "838fd9a538078293acd4f786b9485188ca3a1c0427c0d4bc1a208e5dade5b36e",
+    "kubejs/server_scripts/recipes/tfc/tfc.js": "04a7a0375f2671dab76a3663f3c49c5963a29a1ddfee3b909688a7dc80e7a195",
+    "mods/tfcorewashing-1.21.1-neoforge-1.1.4.jar": "10f245f601e70aac3f60dc984b25e00413e0a0fccfc3e1d7542a6d5c8b48fe05"
+  }
+}

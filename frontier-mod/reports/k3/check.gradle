@@ -1,0 +1,17 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileLunchChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k3/LunchChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k3/classes')
+        }
+        tasks.register('lunchChecks', JavaExec) {
+            dependsOn tasks.named('compileLunchChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(layout.buildDirectory.dir('k3/classes'), sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.LunchChecks'
+        }
+    }
+}

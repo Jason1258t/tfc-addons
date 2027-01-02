@@ -1,4 +1,6 @@
-# Исходники ресурсов
+# История исходников до c850bddc
+
+Текущие ресурсы, проверочные листы и порядок пересборки описаны в [художественном стандарте](pilots/README.md). Ниже сохранены исходные задания для сравнения.
 
 Референсы: `tfc:block/wood/planks/oak` (палитра и плотность деталей), `tfc:block/metal/block/wrought_iron` (металл), ванильные развёртки `minecraft:entity/villager/villager` и `profession/librarian` (UV).
 

@@ -1,0 +1,45 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k18/trade')
+        tasks.register('compileTradeChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k18/StandPurchaseChecks.java'),project.file('reports/k18/FarmClosingChecks.java'),
+                    project.file('reports/k18/TradeChecks.java'),project.file('reports/k18/MixedTradeChecks.java'),
+                    project.file('reports/k18/fixtures/FoodCapability.java'),project.file('reports/k18/fixtures/IFood.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('standPurchaseChecks', JavaExec) {
+            dependsOn tasks.named('compileTradeChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.StandPurchaseChecks'
+            args project.findProperty('standQueue') ?: (System.getProperty('user.home') + '/.cache/tfc-plans/stand-queue')
+        }
+        def path = layout.buildDirectory.dir('k18/order-' + UUID.randomUUID()).get().asFile
+        ['farmClosingChecks','farmPairListingChecks'].each { checkName ->
+            tasks.register(checkName, JavaExec) {
+                dependsOn tasks.named('compileTradeChecks')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.FarmClosingChecks'
+                args(project.findProperty('standQueue') ?: (System.getProperty('user.home') + '/.cache/tfc-plans/stand-queue'),
+                        new File(path,checkName).absolutePath)
+                if (checkName=='farmPairListingChecks') args 'pair'
+            }
+        }
+        ['tradeSeed', 'tradeChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileTradeChecks')
+                if (name == 'tradeChecks') dependsOn tasks.named('tradeSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.TradeChecks'
+                args(name == 'tradeSeed' ? 'seed' : 'reload', path.absolutePath,project.file('reports/k18/fixtures/single').absolutePath)
+            }
+        }
+    }
+}

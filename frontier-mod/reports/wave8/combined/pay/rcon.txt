@@ -1,0 +1,20 @@
+> frontier-f6-test continue
+FRONTIER F6 RUNNING continue
+
+> frontier-f6-test report
+FRONTIER F6 PASS order=00000000-0000-0007-0000-000000000005 farmer=129fac23-0b08-46e3-aacd-f25ea946a843 harvested=12 seeds=12 food=93 home=92 ground=0 carrying=0 motion=0 market=1 price=3 item={components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/cabbage"} mode=continue step=0 ticks=129
+
+> frontier-w8-test restart
+FRONTIER W8 LAND restart PASS parcel=4093490a-8abc-4069-8c57-734c55c2fa65 farmer=129fac23-0b08-46e3-aacd-f25ea946a843 beds=12 stopped=true blocked=true lost=0 hand=blocked
+
+> frontier-w8-test move
+FRONTIER W8 MOVE PASS relocated=true at=1616, 200, 1604 spent=1
+
+> frontier-k3-test harvest
+K3 harvest
+
+> frontier-k3-test report
+FRONTIER K3 PAID source=harvest refusedAt=5 paid=6 balance=0 till=6 soup=1 bowls=0 walk=1.8502413548114003 worker=22539272-d657-4e58-baf3-09b65a8ad195 order=00000000-0000-0005-0000-000000000003 meal=00000000-0000-0006-0000-000000000004 receipt=00000000-0000-0008-0000-000000000003 city=64 farmer=3 sourceDate=7056000 ingredientDate=7056000 stage=walking ticks=2361
+
+> frontier-f6-test release
+FRONTIER F6 RELEASED

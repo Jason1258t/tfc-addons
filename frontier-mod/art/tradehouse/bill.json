@@ -1,0 +1,151 @@
+{
+  "columns": [
+    "I",
+    "II",
+    "III",
+    "I→II",
+    "II→III"
+  ],
+  "items": {
+    "frontier:factoria_core": [
+      1,
+      1,
+      1,
+      0,
+      0
+    ],
+    "minecraft:brick_stairs": [
+      0,
+      0,
+      42,
+      0,
+      42
+    ],
+    "minecraft:bricks": [
+      0,
+      0,
+      114,
+      0,
+      114
+    ],
+    "minecraft:cyan_wool": [
+      3,
+      5,
+      5,
+      2,
+      0
+    ],
+    "minecraft:glass": [
+      0,
+      3,
+      77,
+      3,
+      74
+    ],
+    "minecraft:ladder": [
+      0,
+      0,
+      5,
+      0,
+      5
+    ],
+    "minecraft:white_wool": [
+      2,
+      6,
+      6,
+      4,
+      0
+    ],
+    "tfc:rock/bricks/dacite": [
+      0,
+      60,
+      159,
+      60,
+      99
+    ],
+    "tfc:rock/cobble/dacite": [
+      34,
+      154,
+      298,
+      120,
+      144
+    ],
+    "tfc:wood/bookshelf/oak": [
+      0,
+      0,
+      4,
+      0,
+      4
+    ],
+    "tfc:wood/chest/oak": [
+      2,
+      10,
+      14,
+      8,
+      4
+    ],
+    "tfc:wood/door/oak": [
+      2,
+      2,
+      4,
+      0,
+      2
+    ],
+    "tfc:wood/log/oak": [
+      44,
+      97,
+      205,
+      53,
+      108
+    ],
+    "tfc:wood/planks/chestnut": [
+      0,
+      53,
+      53,
+      53,
+      0
+    ],
+    "tfc:wood/planks/chestnut_stairs": [
+      0,
+      90,
+      90,
+      90,
+      0
+    ],
+    "tfc:wood/planks/oak": [
+      52,
+      53,
+      95,
+      1,
+      42
+    ],
+    "tfc:wood/planks/oak_slab": [
+      0,
+      0,
+      12,
+      0,
+      12
+    ],
+    "tfc:wood/planks/oak_stairs": [
+      28,
+      28,
+      28,
+      0,
+      0
+    ],
+    "tfc:wood/planks/pine": [
+      0,
+      4,
+      36,
+      4,
+      32
+    ]
+  },
+  "totals": [
+    168,
+    566,
+    1248,
+    398,
+    682
+  ]
+}

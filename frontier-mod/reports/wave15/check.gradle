@@ -1,0 +1,24 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileBinChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/l1/CourierChecks.java'),project.file('reports/wave15/BinChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('wave15/classes')
+        }
+        tasks.register('supplyProtocol', JavaExec) {
+            dependsOn tasks.named('devtestClasses')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = sourceSets.devtest.runtimeClasspath
+            mainClass = 'frontier.devtest.WarehouseSupplyProtocol'
+        }
+        tasks.register('binChecks', JavaExec) {
+            dependsOn tasks.named('compileBinChecks'),tasks.named('supplyProtocol')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(layout.buildDirectory.dir('wave15/classes'),sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.BinChecks'
+        }
+    }
+}

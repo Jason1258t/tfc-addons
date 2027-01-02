@@ -1,0 +1,4 @@
+BUILD SUCCESSFUL in 5s
+PASS JVM1 allowed width, overlapping lanes, direction and length, mask, inventory conservation, two strips saved
+PASS JVM2 order identities, two in-progress lanes, eight changed records quarantined without rewriting
+BUILD SUCCESSFUL in 8s

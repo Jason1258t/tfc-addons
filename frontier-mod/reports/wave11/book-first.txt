@@ -1,0 +1,36 @@
+20261228-184745-b985
+2bb2cafb1e948345b637bf5f65aa61c750b7c1ee52c698ad86846ffe179fe9fb  scene-frontier-land-book-conflicts.png
+7b1af3b9482d11b5581a739a53f034562f15497513a5521efff0b62df949b78b  scene-frontier-land-book-corrected.png
+4eeaa7a32bc0b78f2d8490c168becaabe1fc9f955c85b33656a19c1cf86db695  scene-frontier-land-book-found.png
+e2216647a904158c1c8ed21a699b6f46d9449d7efe3261c0f1424063731756ff  scene-frontier-land-book-proposal.png
+SCENE NOTE мир tfc:overworld, сид 20261113
+SCENE NOTE мир открыт, экранов загрузки нет: через 1 тиков
+SCENE NOTE встроенный сервер догнал клиент: через 207 тиков
+SCENE NOTE площадка: середина 20996, 74, -11629, радиус 21, высота 19, генератор TFCChunkGenerator
+SCENE NOTE площадка у клиента: клиент видит 38829 блоков сервера через 1 тиков
+SCENE NOTE клиент получил меню: через 0 тиков
+SCENE NOTE первоначальная карта: через 1 тиков
+SCENE NOTE предварительная проверка: через 4 тиков
+SCENE OK участок свободен
+SCENE NOTE граница утверждена: через 2 тиков
+SCENE OK 18 на 18
+SCENE OK прежний рынок
+SCENE NOTE карточка находки: через 4 тиков
+SCENE NOTE ручная правка принята: через 2 тиков
+SCENE OK выделена мастерская
+SCENE OK левый и правый объекты
+SCENE NOTE карта обновлена: через 2 тиков
+SCENE NOTE пересечение с полем: через 0 тиков
+SCENE FAIL свободная площадка: не дождались за 200 тиков
+SCENE FAIL бронировать: java.lang.AssertionError: button book
+SCENE FAIL бронь получена: не дождались за 200 тиков
+SCENE FAIL проверить размер: java.lang.NullPointerException: Cannot invoke "frontier.Territory$Parcel.cells()" because the return value of "frontier.Territory.at(net.minecraft.core.BlockPos)" is null
+SCENE FAIL бронь видна владельцу: не дождались за 200 тиков
+SCENE FAIL освободить нетронутую площадку: java.lang.AssertionError: button withdraw
+SCENE FAIL отмена брони: не дождались за 200 тиков
+SCENE OK поле осталось
+SCENE NOTE предмет в руке: через 0 тиков
+SCENE OK поле защищено
+SCENE FAIL установка рядом: java.lang.AssertionError: survival chest required
+SCENE FAIL установлен один сундук
+SCENE END FAIL 9 frontier-land-book

@@ -1,0 +1,10 @@
+f41b11a70d4b6a770cf4010a9da9dfedb9bf12f8
+b99e1b4ddfe7dd0e2a47342fd6d0f3fed42d2a2edaa0b982c8481b88ff1d35d0  build/wave14/k11/frontier-0.1.0-beta.1-devtest.jar
+0678c00fcf827715665d160fcdb5f6b283130b4a0d371b64c2fdace06db82e03  build/wave14/k11/frontier-0.1.0-beta.1.jar
+FRONTIER K8 MODEL PASS assertions=35 spent=6 foreign=blocked deferred=24000
+BUILD SUCCESSFUL in 14s
+K11 MODEL PAID paid=6 balance=0 till=6
+K11 MODEL PASS paid=6 balance=0 till=6 returned=1 replay=blocked payer=private
+K10 CHOICE checks=25 first=refill charged=0
+K10 PASS checks=15 charged=6 duplicate=blocked split=blocked other=6
+20261228-205429-fac9 keeper from 20261228-200528-243f

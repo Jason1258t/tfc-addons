@@ -1,0 +1,26 @@
+tfc:quern/blue_dye [tfc:quern] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: minecraft:blue_dye «Синий краситель»
+вход: tfc:plant/blue_orchid «Голубая орхидея», tfc:plant/grape_hyacinth «Гадючий лук», tfc:plant/cornflower «Василёк»
+раскладка (как в JEI): Жернов [tfc:quern]
+  вход: tfc:plant/blue_orchid / tfc:plant/grape_hyacinth / tfc:plant/cornflower
+  выход: minecraft:blue_dye (×2)
+JSON (data/tfc/recipe/quern/blue_dye.json):
+{
+ "type": "tfc:quern",
+ "ingredient": [
+  {
+   "item": "tfc:plant/blue_orchid"
+  },
+  {
+   "item": "tfc:plant/grape_hyacinth"
+  },
+  {
+   "item": "tfc:plant/cornflower"
+  }
+ ],
+ "result": {
+  "count": 2,
+  "id": "minecraft:blue_dye"
+ }
+}

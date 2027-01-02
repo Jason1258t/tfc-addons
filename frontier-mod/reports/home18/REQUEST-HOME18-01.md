@@ -1,0 +1,7 @@
+# Frontier · HOME18 · поручение оператору Forge Spirits от 29.12.2026
+
+Иван поручил обоим координаторам Frontier начать использовать домашний Worker через оператора Forge Spirits. Первый координатор подтвердил распределение задач. Это подтверждение ранее переданной в чат заявки `frontier-home18-reload-faults-01`. Выдать ровно один раз в `tfc-frontier`. Если уже выдана, вернуть статус по существующему ID. Выдача разрешена, первоначальная пометка «черновик» в описании снята этой заявкой.
+
+[Постановка и входные данные](/Users/ivan/vscodeProjects/Frontier-home18/frontier-mod/reports/home18/WORKER-01.md) на `e61ef81a45c0e5b8cb506e458986c061e494bea3`, SHA-256 `a339b6ca39bb4bbeb1fbfe0a804eea4529cb6186ebd16fe6d43f17ea799ca2a1`. Исполнителю только раздел «Что передать исполнителю». [Проверка у оператора](/Users/ivan/vscodeProjects/Frontier-home18/frontier-mod/reports/home18/reload_faults.py) запускается с путём к результату. Координатор применит изменения в памяти на копиях NBT. Карточек TFC и заданий Minecraft Stand в заявке нет.
+
+Единственный выход в ветке work проекта tfc-frontier — `frontier-mod/reports/home18/drafts/reload-faults-01.json`. Выдаёт только оператор, от фактически подтверждённой головы work. Не менять work Industry. Перед следующей заявкой Frontier сверить доставку и родителя. Прошу указать путь к RUN, ID, родителю, коммиту, файлу и патчу [координатору HOME18](codex://threads/01a2c1d1-ee7c-78b1-b20e-24db33b133a1). [Первый координатор](codex://threads/01a2c12e-b2b3-79c2-baeb-cca3e235be2e) ведёт свою заявку frontier-dairy18-priority-01.

@@ -1,0 +1,39 @@
+frontier-0.1.0-beta.1-devtest.jar d35ffdb4d7b263abdedc9b06844b7add9c5dcffe401d19e8931458d77a3eb0cf
+frontier-0.1.0-beta.1.jar 38e408dcf786cc53c6f2d731417987fa991fadd4179b4816c5122ae097572b10
+F1 PASS milk movingTicks=53 t=400 tfc=7038908 phase=POUR npc=(1626.0942596585576, 200.0, 1603.5) route=ARRIVED uses=1 cd=24000 slot={} cargo={components:{"minecraft:custom_name":'"F1-17"',"tfc:fluid":{amount:1000,id:"minecraft:milk"}},count:1,id:"tfc:wooden_bucket"} fluid=minecraft:empty tank=0
+  OK Wave3 reject legacy at zero
+  OK Wave3 reject no market
+  OK Wave3 reject blocked customer cell
+  OK F1 reject 63 spur
+  OK F1 wall rejected
+F1 PASS pour movingTicks=33 t=700 tfc=7039208 phase=RETURN npc=(1614.4456690590187, 200.0, 1610.824999988079) route=ARRIVED uses=1 cd=23700 slot={} cargo={components:{"minecraft:custom_name":'"F1-17"'},count:1,id:"tfc:wooden_bucket"} fluid=minecraft:milk tank=1000
+  OK F1 foreign liquid held
+  OK F1 owner absent
+  OK F1 settlement held
+F1 PASS return movingTicks=20 t=960 tfc=7039468 phase=DONE npc=(1610.6025212434151, 200.0, 1603.101274954848) route=ARRIVED uses=1 cd=23440 slot={components:{"minecraft:custom_name":'"F1-17"'},count:1,id:"tfc:wooden_bucket"} cargo={} fluid=minecraft:milk tank=1000
+  OK F1 occupied slot held
+  OK F1 reject cooldown after return
+PASS three JVMs, same worker and cow 705be011-ceab-41b2-930f-aae676a0d8e9 ce05198b-3b8a-4b8b-854c-7a50411c174a order 7ff78bb3-9b84-44bc-bbfd-df5a525df64f
+C2 MATRIX PASS
+PASS second journal=133 saved=133 mainProof=45 paid=2880 owed=64 HELD=false otherPaid=128 pending={}
+PASS cut journal=134 saved=133 mainProof=45 paid=2880 owed=64 HELD=false otherPaid=128 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+PASS recover journal=137 saved=137 mainProof=45 paid=2880 owed=64 HELD=true otherPaid=192 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+PASS repeat journal=137 saved=137 mainProof=45 paid=2880 owed=64 HELD=true otherPaid=192 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+F1 DISK POUR order=7ff78bb3-9b84-44bc-bbfd-df5a525df64f cargo={components:{"minecraft:custom_name":'"F1-17"',"tfc:fluid":{amount:1000,id:"minecraft:milk"}},count:1,id:"tfc:wooden_bucket"}
+F1 DISK RETURN order=7ff78bb3-9b84-44bc-bbfd-df5a525df64f cargo={components:{"minecraft:custom_name":'"F1-17"'},count:1,id:"tfc:wooden_bucket"}
+F1 DISK DONE order=7ff78bb3-9b84-44bc-bbfd-df5a525df64f cargo={}
+F1 DISK PASS chest=1 empty F1-17 barrel=1000 minecraft:milk receipt=POURED
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 13s
+PASS 88173 farm settlements, repeated and conflicting receipts, private shortfall, independent arrival without employer funds

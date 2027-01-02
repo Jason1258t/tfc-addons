@@ -1,0 +1,28 @@
+d9727a1, Gradle --offline, JDK 21. Initial test before adding PICKUP assertions.
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources
+> Task :classes
+> Task :compileFieldChecks
+
+> Task :fieldSave
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+PASS JVM1: active plot exclusive, idempotent permission, GROW saved
+
+> Task :fieldChecks
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+[11:57:44] [main/WARN] [frontier/]: FieldLedger locked: java.lang.IllegalArgumentException: invalid field order
+PASS JVM2: restart, owner, stale chest, wall and distance gates, DONE replay, retired UUID, HELD components, corrupt input quarantined
+PASS inventory: atomic refusal, market 1+7, occupied slots, components, no phantom goods
+PASS TFC climate: ClimateRange[minHydration=10, maxHydration=65, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] / ClimateRange[minHydration=15, maxHydration=85, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] + stock, seeds, maturity
+
+BUILD SUCCESSFUL in 21s
+6 actionable tasks: 4 executed, 2 up-to-date
+
+46ca2f7, JDK 21 javac -proc:none -J-Xmx96m -J-XX:ActiveProcessorCount=1 -J-XX:+UseSerialGC using existing compiled classes, NeoForge 21.1.251, TFC 4.2.9 and local artifact manifest: Field*.java and FieldChecks.java compiled (deprecation notes).
+
+Separate 48 MiB JVM with a synthetic NBT record and FieldLedger.Drop.matches:
+
+PASS pending evidence only: disk NBT, UUID match, reject replacement and quantity change

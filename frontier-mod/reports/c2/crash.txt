@@ -1,0 +1,5 @@
+PASS second journal=133 saved=133 mainProof=45 paid=2880 owed=64 HELD=false otherPaid=128 pending={}
+PASS cut journal=134 saved=133 mainProof=45 paid=2880 owed=64 HELD=false otherPaid=128 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+PASS recover journal=137 saved=137 mainProof=45 paid=2880 owed=64 HELD=true otherPaid=192 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+PASS repeat journal=137 saved=137 mainProof=45 paid=2880 owed=64 HELD=true otherPaid=192 pending={Contract:[I;1393085583,-248230626,-1720314547,273374211],Due:64L,Period:3L,Slots:[I;0,2,40,1],Tick:1440L,Vacancy:[I;2077249809,-1839316593,-2097393135,1835236197]}
+BUILD SUCCESSFUL in 8s
