@@ -2,8 +2,10 @@
   "type": "create:compacting",
   "ingredients": [
     {
-      "item": "minecraft:paper",
-      "count": 2
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:paper"
     },
     {
       "type": "neoforge:single",

@@ -2,8 +2,10 @@
   "type": "create:mixing",
   "ingredients": [
     {
-      "item": "tfc_aeronautics:powder/zinc",
-      "count": 2
+      "item": "tfc_aeronautics:powder/zinc"
+    },
+    {
+      "item": "tfc_aeronautics:powder/zinc"
     },
     {
       "item": "tfc:powder/sulfur"
