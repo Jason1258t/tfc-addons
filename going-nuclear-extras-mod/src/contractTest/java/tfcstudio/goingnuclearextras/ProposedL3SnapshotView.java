@@ -6,7 +6,7 @@ package tfcstudio.goingnuclearextras;
  * The result is a qualitative cached game label only.
  */
 final class ProposedL3SnapshotView {
-    static final String CHECKED_EE_VERSION = "2.32.0-label-candidate";
+    static final String CHECKED_EE_VERSION = "2.32.0";
     static final String CHECKED_SOURCE_VERSION = "0.512-5-1";
     static final String SOURCE_BLOCK_ID = "goingnuclear:control_desk";
     private static final String NO_DATA = "going_nuclear_extras.desk.no_data";

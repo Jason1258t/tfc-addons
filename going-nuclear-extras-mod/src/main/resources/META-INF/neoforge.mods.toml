@@ -4,10 +4,10 @@ license = "MIT"
 
 [[mods]]
 modId = "going_nuclear_extras"
-version = "0.1.0-candidate"
+version = "0.1.0"
 displayName = "Going Nuclear Extras"
 authors = "TFC Studio"
-description = "Кандидат: только метки игровых материалов и снимок состояния игрового пульта для табло Create."
+description = "Метки игровых материалов, снимок состояния игрового пульта для табло Create и совместимые read-only метки L3."
 
 [[dependencies.going_nuclear_extras]]
 modId = "neoforge"

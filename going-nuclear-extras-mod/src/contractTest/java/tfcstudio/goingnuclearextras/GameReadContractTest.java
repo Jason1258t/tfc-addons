@@ -43,7 +43,7 @@ public final class GameReadContractTest {
         var good = new ProposedL3SnapshotView.Context(ee, source, desk, true, true, true);
         var cached = new ProposedL3SnapshotView.Snapshot(true, true, false, "POWER");
         equal(p + "power", ProposedL3SnapshotView.label(good, cached));
-        for (String version : java.util.Arrays.asList(null, "", "2.30.0", "2.31.0", "2.32.0"))
+        for (String version : java.util.Arrays.asList(null, "", "2.30.0", "2.31.0", "2.32.0-label-candidate", "2.32.1", "2.33.0"))
             equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(version, source, desk, true, true, true), cached));
         for (String version : java.util.Arrays.asList(null, "", "future", "0.512-5-1-dev"))
             equal(p + "no_data", ProposedL3SnapshotView.label(new ProposedL3SnapshotView.Context(ee, version, desk, true, true, true), cached));

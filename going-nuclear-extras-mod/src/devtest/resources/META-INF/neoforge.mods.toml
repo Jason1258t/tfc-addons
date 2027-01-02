@@ -8,7 +8,7 @@ displayName="Going Nuclear Extras isolated label fixture"
 [[dependencies.going_nuclear_extras_devtest]]
 modId="going_nuclear_extras"
 type="required"
-versionRange="[0.1.0-candidate]"
+versionRange="[0.1.0]"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.going_nuclear_extras_devtest]]

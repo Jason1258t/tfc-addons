@@ -30,7 +30,7 @@ public final class GoingNuclearExtras {
                 DisplaySource.BY_BLOCK.add(BuiltInRegistries.BLOCK.get(DESK), DESK_STATUS.get());
             // Optional compatibility: old shipped EE 2.31.0 has no public provider API.
             // Version plus protocol are checked; a missing class/method does not disable Create labels.
-            if (versionIs("ee_extras", "2.32.0-label-candidate") && versionIs("goingnuclear", "0.512-5-1")) {
+            if (versionIs("ee_extras", "2.32.0") && versionIs("goingnuclear", "0.512-5-1")) {
                 try { OptionalEeLabelBridge.register(); }
                 catch (LinkageError incompatible) { /* no EE provider; fail closed */ }
             }

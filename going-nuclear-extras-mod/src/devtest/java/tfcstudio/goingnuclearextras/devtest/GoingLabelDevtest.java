@@ -43,14 +43,14 @@ public final class GoingLabelDevtest {
     private static final BlockPos DESK_POS=new BlockPos(84,-60,84), LINK=DESK_POS.east();
     public GoingLabelDevtest(IEventBus modBus) {
         modBus.addListener((FMLCommonSetupEvent e)->e.enqueueWork(()->{
-            if (version("ee_extras").equals("2.32.0-label-candidate")) pairedProbe("registerProvider",new Class<?>[0]);
+            if (version("ee_extras").equals("2.32.0")) pairedProbe("registerProvider",new Class<?>[0]);
         }));
         NeoForge.EVENT_BUS.addListener(GoingLabelDevtest::commands);
     }
     // Fixture itself must load without EE. Resolve the public test helper only on exact paired profile.
     // No private reflection into Going or any production integration.
     private static Object pairedProbe(String method,Class<?>[] sig,Object... args) {
-        check(version("ee_extras").equals("2.32.0-label-candidate"),"paired fixture requires exact EE candidate");
+        check(version("ee_extras").equals("2.32.0"),"paired fixture requires exact EE candidate");
         try{return Class.forName("tfcstudio.goingnuclearextras.devtest.PcbWorldLabelProbe").getMethod(method,sig).invoke(null,args);}
         catch(InvocationTargetException ex){
             Throwable cause=ex.getCause();
@@ -79,19 +79,19 @@ public final class GoingLabelDevtest {
     }
     private static void commands(RegisterCommandsEvent e) {
         var root=Commands.literal("goinglabelcheck").requires(s->s.hasPermission(2));
-        root.then(Commands.literal("paired").executes(c->checked(c.getSource(),"paired",()->profile(c.getSource(),"2.32.0-label-candidate"))))
+        root.then(Commands.literal("paired").executes(c->checked(c.getSource(),"paired",()->profile(c.getSource(),"2.32.0"))))
             .then(Commands.literal("absent").executes(c->checked(c.getSource(),"absent",()->profile(c.getSource(),"absent"))))
             .then(Commands.literal("old").executes(c->checked(c.getSource(),"old",()->profile(c.getSource(),"2.22.1"))))
             .then(Commands.literal("table").executes(c->checked(c.getSource(),"table",()->table(c.getSource()))))
             .then(Commands.literal("desk").executes(c->checked(c.getSource(),"desk",()->desk(c.getSource()))));
         var l3=Commands.literal("l3");
         for (String action:List.of("build","a","b","duplicate","remove","restore","desk-ambiguous","desk-only","unloaded-guard","expect-a","expect-b","expect-unavailable"))
-            l3.then(Commands.literal(action).executes(c->checked(c.getSource(),"l3 "+action,()->{check(version("ee_extras").equals("2.32.0-label-candidate"),"L3 fixture requires exact EE candidate");return (Integer)pairedProbe("command",new Class<?>[]{CommandSourceStack.class,String.class},c.getSource(),action);})));
+            l3.then(Commands.literal(action).executes(c->checked(c.getSource(),"l3 "+action,()->{check(version("ee_extras").equals("2.32.0"),"L3 fixture requires exact EE candidate");return (Integer)pairedProbe("command",new Class<?>[]{CommandSourceStack.class,String.class},c.getSource(),action);})));
         root.then(l3);e.getDispatcher().register(root);
     }
     private static int profile(CommandSourceStack s,String expected) {
         check(version("goingnuclear").equals("0.512-5-1"),"Going exact version");
-        check(version("going_nuclear_extras").equals("0.1.0-candidate"),"Going Extras candidate");
+        check(version("going_nuclear_extras").equals("0.1.0"),"Going Extras candidate");
         check(version("ee_extras").equals(expected),"EE version expected "+expected+" actual "+version("ee_extras"));
         var block=BuiltInRegistries.BLOCK.get(DESK);var source=DisplaySource.get(SOURCE);
         check(BuiltInRegistries.BLOCK.containsKey(DESK)&&source!=null,"actual registry entries");
