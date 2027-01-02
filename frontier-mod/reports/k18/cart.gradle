@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k18/milkcart')
+        tasks.register('compileMilkCartChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k18/MilkCartChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        def path = layout.buildDirectory.dir('k18/milk-' + UUID.randomUUID()).get().asFile
+        ['milkCartSeed','milkCartChecks'].each { task ->
+            tasks.register(task, JavaExec) {
+                dependsOn tasks.named('compileMilkCartChecks')
+                if (task=='milkCartChecks') dependsOn tasks.named('milkCartSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(target, sourceSets.main.runtimeClasspath)
+                mainClass='frontier.MilkCartChecks'
+                args(task=='milkCartSeed'?'seed':'verify',path.absolutePath)
+            }
+        }
+    }
+}

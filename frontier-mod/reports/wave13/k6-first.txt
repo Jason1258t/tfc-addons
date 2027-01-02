@@ -1,0 +1,18 @@
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОВАЛЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-ed8a8be3.jar, frontier-0.1.0-beta.1-devtest-58d4ce2a.jar
+свои sha256: frontier-0.1.0-beta.1-ed8a8be3.jar ed8a8be3dba4c2c9cd15653c79d88cb8e3ef6758601b8502a27f2c93595d477a; frontier-0.1.0-beta.1-devtest-58d4ce2a.jar 58d4ce2a27cce36eb96772b740f645be3684354a1e3705ce13bbd84da9b6babf
+сервер загрузился за 108 с
+мир сохранён: /home/master/tfc-stand/queue/jobs/20261228-192505-8dab/standalone/legacy/world
+Провал: Ответы RCON
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-192505-8dab/standalone/results
+> frontier-k6-test start
+FRONTIER K6 start
+
+> frontier-k6-test report
+FRONTIER K6 ASSERTFAIL tick=90 java.lang.AssertionError: first order Orders[served=false, sold=0, canPrepare=false, route=true, meal=null, cook=6756401a-4466-439f-bbd6-1ab09ac0cbe5, store=BlockPos{x=1625, y=200, z=1607}, reason=methods with same signature kjs$self() but incompatible return types: [interface net.minecraft.world.item.crafting.RecipeInput, interface net.neoforged.neoforge.items.IItemHandler]]
+
+[28Dec2026 19:44:07.757] [Server thread/INFO] [STDOUT/]: [frontier.devtest.ColdStorageProbe:log:30]: FRONTIER COLD kubejs:crafting/fridge_upgrade matches=true result=tfcsbu:fridge_upgrade inputs=[1 tfc:metal/sheet/steel, 1 tfc:ceramic/unfired_large_vessel, 1 tfc:metal/sheet/steel, 1 tfc:wool, 1 sophisticatedbackpacks:upgrade_base, 1 tfc:wool, 1 firmalife:sealed_bricks, 1 tfc:wool, 1 firmalife:sealed_bricks]
+[28Dec2026 19:44:07.773] [Server thread/INFO] [STDOUT/]: [frontier.devtest.KitchenVesselF7:verify:137]: FRONTIER F7 PASS nativeAge=true detached=true partial=1 leftover=2 staleSource=blocked marked=blocked empty=retained

@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('wave7/classes')
+        tasks.register('compileWaterChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/wave7/WaterChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('waterChecks', JavaExec) {
+            dependsOn tasks.named('compileWaterChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.WaterChecks'
+        }
+    }
+}

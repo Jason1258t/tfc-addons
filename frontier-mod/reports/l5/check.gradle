@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileSpoilageChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/l1/CourierChecks.java'),
+                    project.file('reports/l3/FreightChecks.java'),
+                    project.file('reports/l5/SpoilageChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('l5/classes')
+        }
+        tasks.register('spoilageChecks', JavaExec) {
+            dependsOn tasks.named('compileSpoilageChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(layout.buildDirectory.dir('l5/classes'), sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.SpoilageChecks'
+        }
+    }
+}

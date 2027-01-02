@@ -1,0 +1,5 @@
+> frontier-t1-test seed
+T1 START seed
+
+> frontier-t1-test report
+FRONTIER T1 SEED PASS field=3b8d93d1-e902-42de-8e76-723917f0b5f0 food=10 stopped=true busy=blocked secondOrder=1332d7af-5d49-43f3-9213-ad204d12b149 survey=a6785c6a-c44d-416b-bd75-7e21b2084962 corrected=MILL width=3 revision=2 goods=7 title=unchanged split=52f9eae4-26db-496a-976a-5631c8ca3251 protected=3 review=2 phase=3 ticks=-1

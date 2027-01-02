@@ -1,0 +1,50 @@
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :jarJar NO-SOURCE
+> Task :jar UP-TO-DATE
+> Task :assemble UP-TO-DATE
+> Task :compileDevtestJava
+> Task :processDevtestResources UP-TO-DATE
+> Task :devtestClasses
+> Task :devtestJarJar NO-SOURCE
+> Task :devtestJar
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+> Task :check UP-TO-DATE
+> Task :build UP-TO-DATE
+> Task :foundationSelfTest
+FRONTIER FOUNDATION SELFTEST PASS
+> Task :visitorSelfTest
+FRONTIER VISITOR SELFTEST PASS
+> Task :tradeAccountingSelfTest
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+> Task :marketCatalogSelfTest
+FRONTIER MARKET CATALOG SELFTEST PASS
+> Task :settlementRosterSelfTest
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+> Task :settlementPayrollSelfTest
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+> Task :residentRoutineSelfTest
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+> Task :easyNpcContractTest
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 10s
+cb0340623aca2c9ace38dcb38336f1391eeb0b283e5a83ff51dc58c051362678  build/libs/frontier-0.1.0-beta.1-devtest.jar
+184a102d8be722f7cae968da3bcca3cf8dbf64ec563adf2f4a8f510923a4edc5  build/libs/frontier-0.1.0-beta.1.jar
+build/c1/original/frontier-0.1.0-beta.1-devtest.jar
+cdaed42e434956073bf1c8d2bd6411954a0f8570d6fb29a056f2143c9616f289  -
+build/c1/local/mods/frontier-0.1.0-beta.1-devtest.jar
+cdaed42e434956073bf1c8d2bd6411954a0f8570d6fb29a056f2143c9616f289  -
+build/libs/frontier-0.1.0-beta.1-devtest.jar
+cdaed42e434956073bf1c8d2bd6411954a0f8570d6fb29a056f2143c9616f289  -

@@ -1,0 +1,5 @@
+> frontier-water-test start
+WATER START
+
+> frontier-water-test report
+FRONTIER WATER PASS first=70 second=70 dry=35 outliers=blocked preview=15–30% → 70–70% · снять 1, досыпать 1 · подслой · песок или гравий 0, земля 1, глина 0 · продлить акведук да elapsed=439 70–70% · Готово · 2 из 2 · 70–70% ticks=-1

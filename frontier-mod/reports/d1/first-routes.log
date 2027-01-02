@@ -1,0 +1,364 @@
+SCENE START frontier-d1-routes
+SCENE NOTE мир tfc:overworld, сид 20261113
+SCENE STEP мир открыт, экранов загрузки нет
+SCENE NOTE мир открыт, экранов загрузки нет: через 1 тиков
+SCENE STEP встроенный сервер догнал клиент
+SCENE NOTE встроенный сервер догнал клиент: через 88 тиков
+SCENE STEP площадка у точки появления
+SCENE NOTE площадка: середина 20996, 74, -11629, радиус 12, высота 10, генератор TFCChunkGenerator
+SCENE STEP площадка у клиента
+SCENE NOTE площадка у клиента: клиент видит 7500 блоков сервера через 1 тиков
+SCENE STEP интерфейс скрыт
+SCENE STEP площадка
+SCENE NOTE D0 site 0 null anchor=BlockPos{x=20984, y=152, z=-11619}
+SCENE STEP камера на -6.0 81.0 3.0
+SCENE STEP камера: загрузка вида
+SCENE STEP пристройка I
+SCENE NOTE D0 site 0 I snapshot before 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+SCENE NOTE D0 site 0 I dict before 0 Block{minecraft:air}
+SCENE NOTE D0 site 0 I before tick=411 occupied=0 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 I before
+SCENE NOTE D0 site 0 I added=170 tick=411
+SCENE STEP пауза 65
+SCENE STEP сверка I
+SCENE NOTE D0 site 0 I snapshot after 00000000000000011111001111100111110000000000000002134252111116121112522272111121127289898AAAAAAABBBBBBAAAAAAAC11DC1B2B1DC1BB1DC1BB1DC1BB1DC1B2B1DC11DC1DC1DC1DC1DC1DC1DC1D
+SCENE NOTE D0 site 0 I dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 I dict after 1 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 I dict after 2 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 I dict after 3 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 I dict after 4 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 I dict after 5 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 I dict after 6 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 I dict after 7 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 I dict after 8 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 I dict after 9 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 I dict after 10 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 I dict after 11 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 I dict after 12 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 I dict after 13 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 I after tick=500 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 I after
+SCENE OK D0 occupied 0 I
+SCENE NOTE D0 site 0 I core formed=false owner=null
+SCENE STEP пристройка II
+SCENE NOTE D0 site 0 II snapshot before 00000001111111100000001111111102222201111111102222201111111102222201111111100000001111111100000001111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111132453632222272322236311111111111111111111111111113383222232238311111111111111111119A9A9BBBBBBBCCCCCCBBBBBBB1111111111111111111111111D22ED2C3C2ED2CC2ED2CC2ED2CC2ED2C3C2ED22E111111111111111111111111111111111111111111111111111111111111D2ED2ED2ED2ED2ED2ED2E111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+SCENE NOTE D0 site 0 II dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 II dict before 1 Block{minecraft:air}
+SCENE NOTE D0 site 0 II dict before 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 II dict before 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 II dict before 4 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 II dict before 5 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict before 6 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict before 7 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict before 8 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict before 9 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 II dict before 10 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 II dict before 11 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 II dict before 12 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 II dict before 13 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict before 14 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II before tick=501 occupied=170 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 II before
+SCENE NOTE D0 site 0 II added=398 tick=501
+SCENE STEP пауза 65
+SCENE STEP сверка II
+SCENE NOTE D0 site 0 II snapshot after 000000010000100000000010000100022222010000100022222010000100022222010000100000000010000100000000010000100000000010000100111111111111111000000010000100000000010000100000000010000100000000010000100000000010000100111111111111111324536322222723222363121717177777738883888388838333932222322393333338A838A838A8383BCBCBDDDDDDDEEEEEEDDDDDDD3CC3BB3CC3388838883888383F22GF2E3E2GF2EE2GF2EE2GF2EE2GF2E3E2GF22GHHHHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDIIIIIIIIIIIIIIIF2GF2GF2GF2GF2GF2GF2GHHHHHHHHHHHHHHHJ8888888888888JJ8888888888888JIIIIIIIIIIIIIIIHHHHHHHHHHHHHHHIIIIIIIIIIIIIII
+SCENE NOTE D0 site 0 II dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 II dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 II dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 II dict after 3 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 II dict after 4 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 II dict after 5 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 6 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict after 7 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 8 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 II dict after 9 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 II dict after 10 Block{minecraft:glass}
+SCENE NOTE D0 site 0 II dict after 11 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 II dict after 12 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 II dict after 13 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 II dict after 14 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 II dict after 15 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 16 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 17 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 18 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 II dict after 19 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 II after tick=590 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 II after
+SCENE OK D0 occupied 0 II
+SCENE NOTE D0 site 0 II core formed=false owner=null
+SCENE STEP пристройка III
+SCENE NOTE D0 site 0 III snapshot before 00000001000010022222222220000000100001002222222222033333010000100222222222203333301000010022222222220333330100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222200000001000010022222222220000000100001002222222222000000010000100222222222200000001000010022222222220000000100001002222222222111111111111111222222222222222222222222222222222222222222222222222222222222222222222222243564742222222223322222222332222222383222222243334742222222222222222222222222222131818188888849994999499949444A42222222332222222223322224334A4222222222222222222222444449B949B949B9494CDCDCEEEEEEE222222FF22222FF222FF222EEEEEEE22222222222222222224DD4CC4DD4499949994999494G33HG3F4F3H222222G3FF3H22222222222G3FF3H2222222G3FF3H2222222G3F4F3H2222222G33H222222222222222IIIIIIIIIIIIIIIEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEJJJJJJJJJJJJJJJG3HG3H22222222222222G3H22222222222G3H2222G3H2222G3H22222G3H222222222222222222IIIIIIIIIIIIIIIK9999999999999KK9999999999999KJJJJJJJJJJJJJJJ2222222222222222222222222222222222222222222222IIIIIIIIIIIIIIIJJJJJJJJJJJJJJJ222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222
+SCENE NOTE D0 site 0 III dict before 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 III dict before 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 III dict before 2 Block{minecraft:air}
+SCENE NOTE D0 site 0 III dict before 3 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 III dict before 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 III dict before 5 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 III dict before 6 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 7 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict before 8 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 9 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 III dict before 10 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict before 11 Block{minecraft:glass}
+SCENE NOTE D0 site 0 III dict before 12 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 III dict before 13 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 III dict before 14 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 III dict before 15 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 III dict before 16 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 17 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 18 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 19 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict before 20 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 III before tick=594 occupied=568 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 III before
+SCENE NOTE D0 site 0 III added=684 tick=594
+SCENE STEP пауза 65
+SCENE STEP сверка III
+SCENE NOTE D0 site 0 III snapshot after 00000001000010000100000010000000100001000010000001022222010000100001000000102222201000010000100000010222220100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100000001000010000100000010000000100001000010000001000000010000100001000000100000001000010000100000010000000100001000010000001111111111111111111111111100100000010010000001001000000100100000010010000001111111111132242564744741143222218111221221913221282191322142224741A1322147411413221132211122112181818888884BBB4BBB4BBB4B444C44C4DE4F22DDGGGE9EE22E9EE4224C4DADFG4C4DD4GEGFEGGGGG44444BEB4BEB4BEB4B4HIHIHJJJJJJJ4E4DE4KKDDGGGKKEEEKKEEEJJJJJJJDADG4E4DD4GEGEGGGGG4II4HH4II44BBB4BBB4BBB4B4L22ML2K4K2MJJJJJJL2KK2MK2222KJJJJJL2KK2MK2222KKL2KK2MK2222KKL2K4K2MK222AKKL22MJJJJJJKKKKJJJJJNNNNNNNNNNNNNNNJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJOOOOOOOOOOOOOOOL2ML2M4E4DE4K333K33KL2MD2D1JJJ1GG1L2MEEGGL2MEEGGL2MDAD11L2M4E4DD4GGGG1JJJ1GG1NNNNNNNNNNNNNNNDBBBBBBBBBBBBBDDBBBBBBBBBBBBBDOOOOOOOOOOOOOOO4E4DE4DDGEEEGEEGEEEEEEEEDDGG4E4DD4EEEEGEEEGEEGNNNNNNNNNNNNNNNOOOOOOOOOOOOOOOJJJJJJKKGEEEGEEGKKEEKKEEKKGGJJJJJJEEEEGEEEGEEGPQPD44DQPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPKKQGGGGGGGGPD44DQGGGGGGGGGGGGGGGGGGGGGGGGPQPEEQP22QGGGP22QP22QP22QGGPEEQGGGPQPQPQPQPQPQPQ
+SCENE NOTE D0 site 0 III dict after 0 Block{tfc:rock/cobble/dacite}
+SCENE NOTE D0 site 0 III dict after 1 Block{tfc:rock/bricks/dacite}
+SCENE NOTE D0 site 0 III dict after 2 Block{tfc:wood/planks/oak}
+SCENE NOTE D0 site 0 III dict after 3 Block{tfc:wood/planks/oak_slab}[type=bottom,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 4 Block{tfc:wood/log/oak}[axis=y,branch_direction=none]
+SCENE NOTE D0 site 0 III dict after 5 Block{frontier:factoria_core}[facing=south,formed=false]
+SCENE NOTE D0 site 0 III dict after 6 Block{tfc:wood/chest/oak}[facing=north,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 7 Block{tfc:wood/door/oak}[facing=north,half=lower,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict after 8 Block{tfc:wood/chest/oak}[facing=south,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 9 Block{tfc:wood/bookshelf/oak}[facing=east,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]
+SCENE NOTE D0 site 0 III dict after 10 Block{minecraft:ladder}[facing=south,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 11 Block{tfc:wood/planks/chestnut}
+SCENE NOTE D0 site 0 III dict after 12 Block{tfc:wood/door/oak}[facing=north,half=upper,hinge=left,open=false,powered=false]
+SCENE NOTE D0 site 0 III dict after 13 Block{tfc:wood/planks/pine}
+SCENE NOTE D0 site 0 III dict after 14 Block{minecraft:glass}
+SCENE NOTE D0 site 0 III dict after 15 Block{tfc:wood/chest/oak}[facing=west,type=single,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 16 Block{minecraft:bricks}
+SCENE NOTE D0 site 0 III dict after 17 Block{minecraft:cyan_wool}
+SCENE NOTE D0 site 0 III dict after 18 Block{minecraft:white_wool}
+SCENE NOTE D0 site 0 III dict after 19 Block{tfc:wood/log/oak}[axis=x,branch_direction=none]
+SCENE NOTE D0 site 0 III dict after 20 Block{tfc:wood/log/oak}[axis=z,branch_direction=none]
+SCENE NOTE D0 site 0 III dict after 21 Block{tfc:wood/planks/oak_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 22 Block{tfc:wood/planks/oak_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 23 Block{tfc:wood/planks/chestnut_stairs}[facing=north,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 24 Block{tfc:wood/planks/chestnut_stairs}[facing=south,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 25 Block{minecraft:brick_stairs}[facing=east,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III dict after 26 Block{minecraft:brick_stairs}[facing=west,half=bottom,shape=straight,waterlogged=false]
+SCENE NOTE D0 site 0 III after tick=665 occupied=1252 removed=0 replaced=0 changed=0 diff=0
+SCENE OK D0 preserved 0 III after
+SCENE OK D0 occupied 0 III
+SCENE NOTE D0 site 0 III core formed=false owner=null
+SCENE STEP гость
+SCENE NOTE D0 site 0 III D1 npc=da98b23f-2b65-4e13-8153-c57818a29ff8 dimensions=EntityDimensions[width=0.6, height=1.95, eyeHeight=1.62, attachments=net.minecraft.world.entity.EntityAttachments@1ad402ad, fixed=false] goals={WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal, WrappedGoal}
+SCENE STEP ход intake
+SCENE NOTE D0 site 0 III D1 start intake feet=(20986.5, 153.0, -11620.5) onGround=false passDoors=false openMalus=0.0 nativeEnd=null reachable=false
+SCENE STEP замер intake
+SCENE NOTE замер intake: через 3 тиков
+SCENE STEP итог intake
+SCENE NOTE D0 site 0 III D1 result intake exit=0 entry=0 maxHold=0 worst=0.0 state=BLOCKED plans=1 final=(20986.5, 153.0, -11620.5) via=[BlockPos{x=20986, y=153, z=-11621}]
+SCENE OK D1 intake refusal
+SCENE STEP открыть
+SCENE OK D0 door 0 III BlockPos{x=20989, y=153, z=-11620} true
+SCENE OK D0 door 0 III BlockPos{x=20989, y=153, z=-11624} true
+SCENE OK D0 door 0 III BlockPos{x=20992, y=153, z=-11620} true
+SCENE OK D0 door 0 III BlockPos{x=20992, y=153, z=-11625} true
+SCENE STEP ход cash
+SCENE NOTE D0 site 0 III D1 start cash feet=(20986.5, 153.0, -11620.5) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20987, y=153, z=-11621} reachable=true
+SCENE STEP замер cash
+SCENE NOTE D0 site 0 III D1 trace cash t=60 feet=(20987.51795104863, 153.0, -11620.5) state=WAITING next=[]
+SCENE NOTE D0 site 0 III D1 trace cash t=120 feet=(20987.51795104863, 153.0, -11620.5) state=WAITING next=[]
+SCENE NOTE замер cash: через 123 тиков
+SCENE STEP итог cash
+SCENE NOTE D0 site 0 III D1 result cash exit=3 entry=3 maxHold=155 worst=0.30952319035714027 state=WAITING plans=1 final=(20987.51795104863, 153.0, -11620.5) via=[BlockPos{x=20986, y=153, z=-11621}, BlockPos{x=20987, y=153, z=-11621}]
+SCENE OK D1 cash walk
+SCENE STEP ход stock
+SCENE NOTE D0 site 0 III D1 start stock feet=(20987.51795104863, 153.0, -11620.5) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20985, y=153, z=-11622} reachable=true
+SCENE STEP замер stock
+SCENE NOTE замер stock: через 19 тиков
+SCENE STEP итог stock
+SCENE NOTE D0 site 0 III D1 result stock exit=3 entry=13 maxHold=25 worst=0.2826215802567747 state=WAITING plans=1 final=(20985.448335223184, 153.0, -11621.504265598476) via=[BlockPos{x=20987, y=153, z=-11621}, BlockPos{x=20987, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20985, y=153, z=-11622}]
+SCENE OK D1 stock walk
+SCENE STEP ход intake
+SCENE NOTE D0 site 0 III D1 start intake feet=(20985.448335223184, 153.0, -11621.504265598476) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20989, y=153, z=-11623} reachable=false
+SCENE STEP замер intake
+SCENE NOTE D0 site 0 III D1 trace intake t=60 feet=(20990.545304074756, 153.0, -11627.630539645907) state=WAITING next=[]
+SCENE NOTE замер intake: через 54 тиков
+SCENE STEP итог intake
+SCENE NOTE D0 site 0 III D1 result intake exit=4 entry=47 maxHold=25 worst=0.3396114129913478 state=WAITING plans=1 final=(20990.545304074756, 153.0, -11627.630539645907) via=[BlockPos{x=20985, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11623}, BlockPos{x=20987, y=153, z=-11623}, BlockPos{x=20988, y=153, z=-11623}, BlockPos{x=20989, y=153, z=-11623}, BlockPos{x=20989, y=153, z=-11624}, BlockPos{x=20989, y=153, z=-11625}, BlockPos{x=20989, y=153, z=-11626}, BlockPos{x=20989, y=153, z=-11627}, BlockPos{x=20989, y=153, z=-11628}, BlockPos{x=20990, y=153, z=-11628}]
+SCENE OK D1 intake walk
+SCENE STEP ход bin11
+SCENE NOTE D0 site 0 III D1 start bin11 feet=(20990.545304074756, 153.0, -11627.630539645907) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20995, y=153, z=-11631} reachable=true
+SCENE STEP замер bin11
+SCENE NOTE замер bin11: через 53 тиков
+SCENE STEP итог bin11
+SCENE NOTE D0 site 0 III D1 result bin11 exit=3 entry=34 maxHold=25 worst=0.2832386615286443 state=WAITING plans=1 final=(20995.57107706603, 153.0, -11630.503891544622) via=[BlockPos{x=20990, y=153, z=-11628}, BlockPos{x=20991, y=153, z=-11628}, BlockPos{x=20991, y=153, z=-11629}, BlockPos{x=20991, y=153, z=-11630}, BlockPos{x=20991, y=153, z=-11631}, BlockPos{x=20992, y=153, z=-11631}, BlockPos{x=20993, y=153, z=-11631}, BlockPos{x=20994, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11631}]
+SCENE OK D1 bin11 walk
+SCENE STEP ход files
+SCENE NOTE D0 site 0 III D1 start files feet=(20995.57107706603, 153.0, -11630.503891544622) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20993, y=153, z=-11619} reachable=false
+SCENE STEP замер files
+SCENE NOTE D0 site 0 III D1 trace files t=60 feet=(20993.49318386075, 153.0, -11620.619524838085) state=WALKING next=[BlockPos{x=20993, y=153, z=-11621}]
+SCENE NOTE замер files: через 81 тиков
+SCENE STEP итог files
+SCENE NOTE D0 site 0 III D1 result files exit=3 entry=59 maxHold=25 worst=0.2818032753602685 state=WAITING plans=1 final=(20993.49318386075, 153.0, -11620.429645373528) via=[BlockPos{x=20995, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11630}, BlockPos{x=20995, y=153, z=-11629}, BlockPos{x=20995, y=153, z=-11628}, BlockPos{x=20995, y=153, z=-11627}, BlockPos{x=20995, y=153, z=-11626}, BlockPos{x=20994, y=153, z=-11626}, BlockPos{x=20993, y=153, z=-11626}, BlockPos{x=20992, y=153, z=-11626}, BlockPos{x=20992, y=153, z=-11625}, BlockPos{x=20992, y=153, z=-11624}, BlockPos{x=20993, y=153, z=-11624}, BlockPos{x=20993, y=153, z=-11623}, BlockPos{x=20993, y=153, z=-11622}, BlockPos{x=20993, y=153, z=-11621}]
+SCENE OK D1 files walk
+SCENE STEP камера на -2.0 79.8 8.0
+SCENE STEP камера: загрузка вида
+SCENE STEP кадр files
+SCENE SHOT files: Снимок экрана сохранён как scene-frontier-d1-routes-files.png
+SCENE STEP ход bin11
+SCENE NOTE D0 site 0 III D1 start bin11 feet=(20993.49318386075, 153.0, -11620.429645373528) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20995, y=153, z=-11624} reachable=false
+SCENE STEP замер bin11
+SCENE NOTE D0 site 0 III D1 trace bin11 t=60 feet=(20994.66681241185, 153.0, -11630.572146714194) state=WALKING next=[BlockPos{x=20995, y=153, z=-11631}]
+SCENE NOTE замер bin11: через 84 тиков
+SCENE STEP итог bin11
+SCENE NOTE D0 site 0 III D1 result bin11 exit=4 entry=62 maxHold=25 worst=0.2829856760339566 state=WAITING plans=1 final=(20995.551993789464, 153.0, -11630.504524740285) via=[BlockPos{x=20993, y=153, z=-11621}, BlockPos{x=20993, y=153, z=-11622}, BlockPos{x=20993, y=153, z=-11623}, BlockPos{x=20993, y=153, z=-11624}, BlockPos{x=20992, y=153, z=-11624}, BlockPos{x=20992, y=153, z=-11625}, BlockPos{x=20992, y=153, z=-11626}, BlockPos{x=20992, y=153, z=-11627}, BlockPos{x=20992, y=153, z=-11628}, BlockPos{x=20993, y=153, z=-11628}, BlockPos{x=20993, y=153, z=-11629}, BlockPos{x=20993, y=153, z=-11630}, BlockPos{x=20993, y=153, z=-11631}, BlockPos{x=20994, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11631}]
+SCENE OK D1 bin11 walk
+SCENE STEP ход intake
+SCENE NOTE D0 site 0 III D1 start intake feet=(20995.551993789464, 153.0, -11630.504524740285) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20990, y=153, z=-11628} reachable=true
+SCENE STEP замер intake
+SCENE NOTE замер intake: через 55 тиков
+SCENE STEP итог intake
+SCENE NOTE D0 site 0 III D1 result intake exit=3 entry=33 maxHold=25 worst=0.17026299403344833 state=WAITING plans=1 final=(20990.329739684432, 153.0, -11627.500955028725) via=[BlockPos{x=20995, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11630}, BlockPos{x=20995, y=153, z=-11629}, BlockPos{x=20995, y=153, z=-11628}, BlockPos{x=20994, y=153, z=-11628}, BlockPos{x=20993, y=153, z=-11628}, BlockPos{x=20992, y=153, z=-11628}, BlockPos{x=20991, y=153, z=-11628}, BlockPos{x=20990, y=153, z=-11628}]
+SCENE OK D1 intake walk
+SCENE STEP ход stock
+SCENE NOTE D0 site 0 III D1 start stock feet=(20990.329739684432, 153.0, -11627.500955028725) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20985, y=153, z=-11625} reachable=false
+SCENE STEP замер stock
+SCENE NOTE D0 site 0 III D1 trace stock t=60 feet=(20985.425928837845, 153.0, -11621.501949431573) state=WAITING next=[]
+SCENE NOTE замер stock: через 70 тиков
+SCENE STEP итог stock
+SCENE NOTE D0 site 0 III D1 result stock exit=6 entry=48 maxHold=25 worst=0.2652343030471813 state=WAITING plans=1 final=(20985.425928837845, 153.0, -11621.501949431573) via=[BlockPos{x=20990, y=153, z=-11628}, BlockPos{x=20990, y=153, z=-11627}, BlockPos{x=20990, y=153, z=-11626}, BlockPos{x=20990, y=153, z=-11625}, BlockPos{x=20989, y=153, z=-11625}, BlockPos{x=20989, y=153, z=-11624}, BlockPos{x=20989, y=153, z=-11623}, BlockPos{x=20989, y=153, z=-11622}, BlockPos{x=20988, y=153, z=-11622}, BlockPos{x=20987, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20985, y=153, z=-11622}]
+SCENE OK D1 stock walk
+SCENE STEP ход cash
+SCENE NOTE D0 site 0 III D1 start cash feet=(20985.425928837845, 153.0, -11621.501949431573) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20987, y=153, z=-11621} reachable=true
+SCENE STEP замер cash
+SCENE NOTE D0 site 0 III D1 trace cash t=60 feet=(20987.583059884586, 153.0, -11620.483021825925) state=WAITING next=[]
+SCENE NOTE D0 site 0 III D1 trace cash t=120 feet=(20987.583059884586, 153.0, -11620.483021825925) state=WAITING next=[]
+SCENE NOTE замер cash: через 165 тиков
+SCENE STEP итог cash
+SCENE NOTE D0 site 0 III D1 result cash exit=4 entry=13 maxHold=155 worst=0.32839336603042213 state=WAITING plans=1 final=(20987.583059884586, 153.0, -11620.483021825925) via=[BlockPos{x=20985, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20987, y=153, z=-11622}, BlockPos{x=20987, y=153, z=-11621}]
+SCENE OK D1 cash walk
+SCENE STEP ход clerk
+SCENE NOTE D0 site 0 III D1 start clerk feet=(20987.583059884586, 153.0, -11620.483021825925) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20986, y=153, z=-11621} reachable=true
+SCENE STEP замер clerk
+SCENE NOTE замер clerk: через 26 тиков
+SCENE STEP итог clerk
+SCENE NOTE D0 site 0 III D1 result clerk exit=3 entry=4 maxHold=25 worst=0.18672715551059796 state=WAITING plans=1 final=(20986.48194214211, 153.0, -11620.491499089307) via=[BlockPos{x=20987, y=153, z=-11621}, BlockPos{x=20986, y=153, z=-11621}]
+SCENE OK D1 clerk walk
+SCENE STEP камера на -10.0 79.6 9.0
+SCENE STEP камера: загрузка вида
+SCENE STEP кадр book
+SCENE SHOT book: Снимок экрана сохранён как scene-frontier-d1-routes-book.png
+SCENE STEP ход cash
+SCENE NOTE D0 site 0 III D1 start cash feet=(20986.48194214211, 153.0, -11620.491499089307) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20987, y=153, z=-11621} reachable=true
+SCENE STEP замер cash
+SCENE NOTE D0 site 0 III D1 trace cash t=60 feet=(20987.560804428427, 153.0, -11620.598802981762) state=WAITING next=[]
+SCENE NOTE D0 site 0 III D1 trace cash t=120 feet=(20987.560804428427, 153.0, -11620.598802981762) state=WAITING next=[]
+SCENE NOTE замер cash: через 157 тиков
+SCENE STEP итог cash
+SCENE NOTE D0 site 0 III D1 result cash exit=4 entry=5 maxHold=155 worst=0.23118571662678628 state=WAITING plans=1 final=(20987.560804428427, 153.0, -11620.598802981762) via=[BlockPos{x=20986, y=153, z=-11621}, BlockPos{x=20987, y=153, z=-11621}]
+SCENE OK D1 cash walk
+SCENE STEP ход stock
+SCENE NOTE D0 site 0 III D1 start stock feet=(20987.560804428427, 153.0, -11620.598802981762) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20985, y=153, z=-11622} reachable=true
+SCENE STEP замер stock
+SCENE NOTE замер stock: через 36 тиков
+SCENE STEP итог stock
+SCENE NOTE D0 site 0 III D1 result stock exit=3 entry=14 maxHold=25 worst=0.27688077405471073 state=WAITING plans=1 final=(20985.441890651447, 153.0, -11621.514740018449) via=[BlockPos{x=20987, y=153, z=-11621}, BlockPos{x=20987, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20985, y=153, z=-11622}]
+SCENE OK D1 stock walk
+SCENE STEP ход intake
+SCENE NOTE D0 site 0 III D1 start intake feet=(20985.441890651447, 153.0, -11621.514740018449) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20989, y=153, z=-11623} reachable=false
+SCENE STEP замер intake
+SCENE NOTE D0 site 0 III D1 trace intake t=60 feet=(20990.545304146435, 153.0, -11627.630539700502) state=WAITING next=[]
+SCENE NOTE замер intake: через 69 тиков
+SCENE STEP итог intake
+SCENE NOTE D0 site 0 III D1 result intake exit=4 entry=47 maxHold=25 worst=0.33961145128116227 state=WAITING plans=1 final=(20990.545304146435, 153.0, -11627.630539700502) via=[BlockPos{x=20985, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11623}, BlockPos{x=20987, y=153, z=-11623}, BlockPos{x=20988, y=153, z=-11623}, BlockPos{x=20989, y=153, z=-11623}, BlockPos{x=20989, y=153, z=-11624}, BlockPos{x=20989, y=153, z=-11625}, BlockPos{x=20989, y=153, z=-11626}, BlockPos{x=20989, y=153, z=-11627}, BlockPos{x=20989, y=153, z=-11628}, BlockPos{x=20990, y=153, z=-11628}]
+SCENE OK D1 intake walk
+SCENE STEP ход bin11
+SCENE NOTE D0 site 0 III D1 start bin11 feet=(20990.545304146435, 153.0, -11627.630539700502) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20995, y=153, z=-11631} reachable=true
+SCENE STEP замер bin11
+SCENE NOTE замер bin11: через 56 тиков
+SCENE STEP итог bin11
+SCENE NOTE D0 site 0 III D1 result bin11 exit=3 entry=34 maxHold=25 worst=0.28323865561616424 state=WAITING plans=1 final=(20995.571077071807, 153.0, -11630.503891535467) via=[BlockPos{x=20990, y=153, z=-11628}, BlockPos{x=20991, y=153, z=-11628}, BlockPos{x=20991, y=153, z=-11629}, BlockPos{x=20991, y=153, z=-11630}, BlockPos{x=20991, y=153, z=-11631}, BlockPos{x=20992, y=153, z=-11631}, BlockPos{x=20993, y=153, z=-11631}, BlockPos{x=20994, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11631}]
+SCENE OK D1 bin11 walk
+SCENE STEP ход files
+SCENE NOTE D0 site 0 III D1 start files feet=(20995.571077071807, 153.0, -11630.503891535467) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20993, y=153, z=-11619} reachable=false
+SCENE STEP замер files
+SCENE NOTE D0 site 0 III D1 trace files t=60 feet=(20993.49318386048, 153.0, -11620.619524819775) state=WALKING next=[BlockPos{x=20993, y=153, z=-11621}]
+SCENE NOTE замер files: через 81 тиков
+SCENE STEP итог files
+SCENE NOTE D0 site 0 III D1 result files exit=3 entry=59 maxHold=25 worst=0.2818032535149572 state=WAITING plans=1 final=(20993.49318386048, 153.0, -11620.429645359369) via=[BlockPos{x=20995, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11630}, BlockPos{x=20995, y=153, z=-11629}, BlockPos{x=20995, y=153, z=-11628}, BlockPos{x=20995, y=153, z=-11627}, BlockPos{x=20995, y=153, z=-11626}, BlockPos{x=20994, y=153, z=-11626}, BlockPos{x=20993, y=153, z=-11626}, BlockPos{x=20992, y=153, z=-11626}, BlockPos{x=20992, y=153, z=-11625}, BlockPos{x=20992, y=153, z=-11624}, BlockPos{x=20993, y=153, z=-11624}, BlockPos{x=20993, y=153, z=-11623}, BlockPos{x=20993, y=153, z=-11622}, BlockPos{x=20993, y=153, z=-11621}]
+SCENE OK D1 files walk
+SCENE STEP ход bin11
+SCENE NOTE D0 site 0 III D1 start bin11 feet=(20993.49318386048, 153.0, -11620.429645359369) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20995, y=153, z=-11624} reachable=false
+SCENE STEP замер bin11
+SCENE NOTE D0 site 0 III D1 trace bin11 t=60 feet=(20994.66681240905, 153.0, -11630.572146714017) state=WALKING next=[BlockPos{x=20995, y=153, z=-11631}]
+SCENE NOTE замер bin11: через 84 тиков
+SCENE STEP итог bin11
+SCENE NOTE D0 site 0 III D1 result bin11 exit=4 entry=62 maxHold=25 worst=0.2829856788032769 state=WAITING plans=1 final=(20995.551993786663, 153.0, -11630.504524740109) via=[BlockPos{x=20993, y=153, z=-11621}, BlockPos{x=20993, y=153, z=-11622}, BlockPos{x=20993, y=153, z=-11623}, BlockPos{x=20993, y=153, z=-11624}, BlockPos{x=20992, y=153, z=-11624}, BlockPos{x=20992, y=153, z=-11625}, BlockPos{x=20992, y=153, z=-11626}, BlockPos{x=20992, y=153, z=-11627}, BlockPos{x=20992, y=153, z=-11628}, BlockPos{x=20993, y=153, z=-11628}, BlockPos{x=20993, y=153, z=-11629}, BlockPos{x=20993, y=153, z=-11630}, BlockPos{x=20993, y=153, z=-11631}, BlockPos{x=20994, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11631}]
+SCENE OK D1 bin11 walk
+SCENE STEP ход intake
+SCENE NOTE D0 site 0 III D1 start intake feet=(20995.551993786663, 153.0, -11630.504524740109) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20990, y=153, z=-11628} reachable=true
+SCENE STEP замер intake
+SCENE NOTE замер intake: через 55 тиков
+SCENE STEP итог intake
+SCENE NOTE D0 site 0 III D1 result intake exit=3 entry=33 maxHold=25 worst=0.17026299728924307 state=WAITING plans=1 final=(20990.329739681158, 153.0, -11627.500955025456) via=[BlockPos{x=20995, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11630}, BlockPos{x=20995, y=153, z=-11629}, BlockPos{x=20995, y=153, z=-11628}, BlockPos{x=20994, y=153, z=-11628}, BlockPos{x=20993, y=153, z=-11628}, BlockPos{x=20992, y=153, z=-11628}, BlockPos{x=20991, y=153, z=-11628}, BlockPos{x=20990, y=153, z=-11628}]
+SCENE OK D1 intake walk
+SCENE STEP ход stock
+SCENE NOTE D0 site 0 III D1 start stock feet=(20990.329739681158, 153.0, -11627.500955025456) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20985, y=153, z=-11625} reachable=false
+SCENE STEP замер stock
+SCENE NOTE D0 site 0 III D1 trace stock t=60 feet=(20985.42592883775, 153.0, -11621.501949443547) state=WAITING next=[]
+SCENE NOTE замер stock: через 70 тиков
+SCENE STEP итог stock
+SCENE NOTE D0 site 0 III D1 result stock exit=6 entry=48 maxHold=25 worst=0.2652343030473559 state=WAITING plans=1 final=(20985.42592883775, 153.0, -11621.501949443547) via=[BlockPos{x=20990, y=153, z=-11628}, BlockPos{x=20990, y=153, z=-11627}, BlockPos{x=20990, y=153, z=-11626}, BlockPos{x=20990, y=153, z=-11625}, BlockPos{x=20989, y=153, z=-11625}, BlockPos{x=20989, y=153, z=-11624}, BlockPos{x=20989, y=153, z=-11623}, BlockPos{x=20989, y=153, z=-11622}, BlockPos{x=20988, y=153, z=-11622}, BlockPos{x=20987, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20985, y=153, z=-11622}]
+SCENE OK D1 stock walk
+SCENE STEP ход cash
+SCENE NOTE D0 site 0 III D1 start cash feet=(20985.42592883775, 153.0, -11621.501949443547) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20987, y=153, z=-11621} reachable=true
+SCENE STEP замер cash
+SCENE NOTE D0 site 0 III D1 trace cash t=60 feet=(20987.58305988449, 153.0, -11620.4830218379) state=WAITING next=[]
+SCENE NOTE D0 site 0 III D1 trace cash t=120 feet=(20987.58305988449, 153.0, -11620.4830218379) state=WAITING next=[]
+SCENE NOTE замер cash: через 165 тиков
+SCENE STEP итог cash
+SCENE NOTE D0 site 0 III D1 result cash exit=4 entry=13 maxHold=155 worst=0.32839337770201177 state=WAITING plans=1 final=(20987.58305988449, 153.0, -11620.4830218379) via=[BlockPos{x=20985, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20987, y=153, z=-11622}, BlockPos{x=20987, y=153, z=-11621}]
+SCENE OK D1 cash walk
+SCENE STEP ход clerk
+SCENE NOTE D0 site 0 III D1 start clerk feet=(20987.58305988449, 153.0, -11620.4830218379) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20986, y=153, z=-11621} reachable=true
+SCENE STEP замер clerk
+SCENE NOTE замер clerk: через 26 тиков
+SCENE STEP итог clerk
+SCENE NOTE D0 site 0 III D1 result clerk exit=3 entry=4 maxHold=25 worst=0.186727154870964 state=WAITING plans=1 final=(20986.481942142014, 153.0, -11620.491499101281) via=[BlockPos{x=20987, y=153, z=-11621}, BlockPos{x=20986, y=153, z=-11621}]
+SCENE OK D1 clerk walk
+SCENE STEP ход intake
+SCENE NOTE D0 site 0 III D1 start intake feet=(20986.481942142014, 153.0, -11620.491499101281) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20989, y=153, z=-11623} reachable=false
+SCENE STEP замер intake
+SCENE NOTE D0 site 0 III D1 trace intake t=60 feet=(20990.545298599445, 153.0, -11627.630539063186) state=WAITING next=[]
+SCENE NOTE замер intake: через 67 тиков
+SCENE STEP итог intake
+SCENE NOTE D0 site 0 III D1 result intake exit=3 entry=45 maxHold=25 worst=0.33960889811964484 state=WAITING plans=1 final=(20990.545298599445, 153.0, -11627.630539063186) via=[BlockPos{x=20986, y=153, z=-11621}, BlockPos{x=20986, y=153, z=-11622}, BlockPos{x=20986, y=153, z=-11623}, BlockPos{x=20987, y=153, z=-11623}, BlockPos{x=20988, y=153, z=-11623}, BlockPos{x=20989, y=153, z=-11623}, BlockPos{x=20989, y=153, z=-11624}, BlockPos{x=20989, y=153, z=-11625}, BlockPos{x=20989, y=153, z=-11626}, BlockPos{x=20989, y=153, z=-11627}, BlockPos{x=20989, y=153, z=-11628}, BlockPos{x=20990, y=153, z=-11628}]
+SCENE OK D1 intake walk
+SCENE STEP ход bin11
+SCENE NOTE D0 site 0 III D1 start bin11 feet=(20990.545298599445, 153.0, -11627.630539063186) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20995, y=153, z=-11631} reachable=true
+SCENE STEP замер bin11
+SCENE NOTE D0 site 0 III D1 trace bin11 t=60 feet=(20995.570396441257, 153.0, -11630.492986634805) state=WAITING next=[]
+SCENE NOTE замер bin11: через 59 тиков
+SCENE STEP итог bin11
+SCENE NOTE D0 site 0 III D1 result bin11 exit=3 entry=37 maxHold=25 worst=0.2818344114205535 state=WAITING plans=2 final=(20995.570396441257, 153.0, -11630.492986634805) via=[BlockPos{x=20990, y=153, z=-11628}, BlockPos{x=20991, y=153, z=-11628}, BlockPos{x=20991, y=153, z=-11629}, BlockPos{x=20991, y=153, z=-11630}, BlockPos{x=20992, y=153, z=-11630}, BlockPos{x=20992, y=153, z=-11631}, BlockPos{x=20993, y=153, z=-11631}, BlockPos{x=20994, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11631}]
+SCENE OK D1 bin11 walk
+SCENE STEP ход landing
+SCENE NOTE D0 site 0 III D1 start landing feet=(20995.570396441257, 153.0, -11630.492986634805) onGround=true passDoors=false openMalus=0.0 nativeEnd=Node{x=20994, y=153, z=-11626} reachable=false
+SCENE STEP замер landing
+SCENE NOTE D0 site 0 III D1 trace landing t=60 feet=(20994.551458547794, 153.0, -11623.495853362516) state=WAITING next=[]
+SCENE NOTE замер landing: через 72 тиков
+SCENE STEP итог landing
+SCENE NOTE D0 site 0 III D1 result landing exit=3 entry=50 maxHold=25 worst=0.2842092497003544 state=WAITING plans=1 final=(20994.551458547794, 153.0, -11623.495853362516) via=[BlockPos{x=20995, y=153, z=-11631}, BlockPos{x=20995, y=153, z=-11630}, BlockPos{x=20995, y=153, z=-11629}, BlockPos{x=20995, y=153, z=-11628}, BlockPos{x=20995, y=153, z=-11627}, BlockPos{x=20995, y=153, z=-11626}, BlockPos{x=20994, y=153, z=-11626}, BlockPos{x=20993, y=153, z=-11626}, BlockPos{x=20992, y=153, z=-11626}, BlockPos{x=20992, y=153, z=-11625}, BlockPos{x=20992, y=153, z=-11624}, BlockPos{x=20993, y=153, z=-11624}, BlockPos{x=20994, y=153, z=-11624}]
+SCENE OK D1 landing walk
+SCENE STEP кабинет
+SCENE NOTE D0 site 0 III D1 ladder y=1 state=Block{minecraft:ladder}[facing=south,waterlogged=false] clear=true
+SCENE NOTE D0 site 0 III D1 ladder y=2 state=Block{minecraft:ladder}[facing=south,waterlogged=false] clear=false
+SCENE NOTE D0 site 0 III D1 ladder y=3 state=Block{minecraft:ladder}[facing=south,waterlogged=false] clear=false
+SCENE NOTE D0 site 0 III D1 ladder y=4 state=Block{minecraft:ladder}[facing=south,waterlogged=false] clear=false
+SCENE NOTE D0 site 0 III D1 ladder y=5 state=Block{minecraft:ladder}[facing=south,waterlogged=false] clear=false
+SCENE NOTE D0 site 0 III D1 vertical from=(20994.551458547794, 153.0, -11623.495853362516) onGround=true target=BlockPos{x=20994, y=157, z=-11622} end=Node{x=20994, y=154, z=-11621} nativeReach=false
+SCENE NOTE D0 site 0 III D1 native request=true
+SCENE STEP пауза 145
+SCENE STEP высота
+SCENE NOTE D0 site 0 III D1 vertical final=(20994.44699619359, 153.875, -11620.300000011921) distance=3.347899994755474
+SCENE STEP пауза 10
+SCENE END PASS frontier-d1-routes

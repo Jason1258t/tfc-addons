@@ -1,0 +1,66 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+// Offline L1 shopping list. Load only the frozen game's arithmetic, no level or server.
+allprojects {
+    tasks.register('treasuryBudget') {
+        doLast {
+            def jar = project.file('build/wave18/ae80caf6/frontier-0.1.0-beta.1.jar')
+            assert MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString() ==
+                    '5d5f57016028046a8920e465c9b88a0ad7fd6c8f2b92f185b503ada8138268e4'
+            new URLClassLoader([jar.toURI().toURL()] as URL[], ClassLoader.platformClassLoader).withCloseable { loader ->
+                def payroll = loader.loadClass('frontier.PayrollPlan')
+                def read = { path -> new JsonSlurper().parse(loader.getResource('data/frontier/'+path+'.json')) }
+                def lots = read('market/catalog').lots.collectEntries { [(it.slot):it] }
+                int wage = read('settlement/roles').dailyWageSpur
+                assert wage == 64
+                // The second rope sale belongs to the winner. Never pool wallets.
+                for (String winner in ['owner','neighbor']) {
+                    def purses = [old:new long[6], replacement:new long[6], owner:new long[6], neighbor:new long[6]]
+                    def used = [:].withDefault { 0 }
+                    def goods = [:].withDefault { 0 }
+                    def sell = { visit, slot, uses, purse ->
+                        def offer = lots[slot]
+                        assert offer.direction == 'player_sells' && visit.startsWith(offer.role)
+                        def key = visit+'/'+slot
+                        used[key] += uses
+                        assert used[key] <= offer.maxUsesByTier[0]
+                        goods[purse+'/'+offer.item.id] += offer.item.count*uses
+                        int price = 0
+                        offer.resultStacks.each { stack ->
+                            int d = payroll.denomination(stack.item)
+                            assert d >= 0
+                            purses[purse][d] += stack.count*uses
+                            price += payroll.VALUES[d]*stack.count
+                        }
+                        assert price == offer.priceSpur
+                    }
+                    sell('supplier-A','supplier_5',1,'old')
+                    sell('supplier-A','supplier_5',1,winner)
+                    sell('supplier-A','supplier_6',2,'replacement')
+                    sell('broker-A','broker_4',2,'old')
+                    sell('broker-A','broker_1',2,'old')
+                    sell('broker-A','broker_2',2,'replacement')
+                    sell('broker-A','broker_3',2,'replacement')
+                    sell('broker-B','broker_4',2,'replacement')
+                    sell('broker-B','broker_1',2,'replacement')
+                    sell('broker-B','broker_2',1,'replacement')
+                    assert purses.old.toList() == [0,0,0,2,1,24]
+                    assert purses.replacement.toList() == [0,0,0,2,3,72]
+                    assert purses[winner].toList() == [0,0,0,0,1,0]
+                    assert purses[winner=='owner'?'neighbor':'owner'].sum() == 0
+                    def take = payroll.plan(wage as long, purses.replacement)
+                    assert take.toList() == [0,0,0,2,3,8]
+                    assert payroll.value(take) == wage
+                    for (int i=0;i<6;i++) purses.replacement[i] -= take[i]
+                    assert purses.replacement.toList() == [0,0,0,0,0,64]
+                    assert payroll.value(payroll.plan(wage as long,purses.replacement)) == wage
+                    assert payroll.value(payroll.plan(wage as long,purses.old)) == wage
+                    assert payroll.plan(wage as long,[0,1,0,0,0,0] as long[]) == null
+                    println "Calculated only: last rope sale=${winner}, old=64, new=128, debit=64, reserve=64, separate=8"
+                    println goods
+                }
+            }
+        }
+    }
+}

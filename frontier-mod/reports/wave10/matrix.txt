@@ -1,0 +1,59 @@
+source=051c2c8 job=20261228-183706-7622
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1.jar, frontier-0.1.0-beta.1-devtest.jar
+свои sha256: frontier-0.1.0-beta.1.jar b7dbb8086302ba80a150c00c6d2c54b65455ca9f7117bff9452c2e9a0614119d; frontier-0.1.0-beta.1-devtest.jar 828755af33484fe75d2853fd2cadb975b2ba7a039e50bfaf9a6eaf265a7e5960
+сервер загрузился за 109 с
+мир: копия 20261228-153124-dbf0
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-183706-7622/standalone/results
+> frontier-matrix start
+MATRIX START
+
+> frontier-matrix report
+FRONTIER MATRIX MEASURED fieldBlocked=6 A0=ok B0=ok A40=ok B40=ok A1=ok B1=ok Acontrol=ok Bcontrol=ok
+
+FRONTIER MATRIX 0 tick=90 rightClick BlockPos{x=1627, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 0 tick=90 placed BlockPos{x=1627, y=200, z=1604} cancelled=true
+FRONTIER MATRIX 0 tick=90 field=FAIL
+FRONTIER MATRIX 0 tick=90 floor=Block{minecraft:stone} nearby=[]
+FRONTIER MATRIX 0 tick=90 rightClick BlockPos{x=1628, y=199, z=1613} cancelled=false item=DEFAULT
+FRONTIER MATRIX 0 tick=90 placed BlockPos{x=1628, y=200, z=1613} cancelled=false
+FRONTIER MATRIX 1 tick=102 rightClick BlockPos{x=1627, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 1 tick=102 placed BlockPos{x=1627, y=200, z=1604} cancelled=true
+FRONTIER MATRIX 1 tick=102 field=FAIL
+FRONTIER MATRIX 1 tick=102 floor=Block{minecraft:stone} nearby=[]
+FRONTIER MATRIX 1 tick=102 rightClick BlockPos{x=1616, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 1 tick=102 placed BlockPos{x=1616, y=200, z=1604} cancelled=false
+FRONTIER MATRIX 2 tick=114 rightClick BlockPos{x=1627, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 2 tick=114 placed BlockPos{x=1627, y=200, z=1604} cancelled=true
+FRONTIER MATRIX 2 tick=114 field=FAIL
+FRONTIER MATRIX 2 tick=154 floor=Block{minecraft:stone} nearby=[]
+FRONTIER MATRIX 2 tick=154 rightClick BlockPos{x=1628, y=199, z=1613} cancelled=false item=DEFAULT
+FRONTIER MATRIX 2 tick=154 placed BlockPos{x=1628, y=200, z=1613} cancelled=false
+FRONTIER MATRIX 3 tick=166 rightClick BlockPos{x=1627, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 3 tick=166 placed BlockPos{x=1627, y=200, z=1604} cancelled=true
+FRONTIER MATRIX 3 tick=166 field=FAIL
+FRONTIER MATRIX 3 tick=206 floor=Block{minecraft:stone} nearby=[]
+FRONTIER MATRIX 3 tick=206 rightClick BlockPos{x=1616, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 3 tick=206 placed BlockPos{x=1616, y=200, z=1604} cancelled=false
+FRONTIER MATRIX 4 tick=218 rightClick BlockPos{x=1627, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 4 tick=218 placed BlockPos{x=1627, y=200, z=1604} cancelled=true
+FRONTIER MATRIX 4 tick=218 field=FAIL
+FRONTIER MATRIX 4 tick=219 floor=Block{minecraft:stone} nearby=[]
+FRONTIER MATRIX 4 tick=219 rightClick BlockPos{x=1628, y=199, z=1613} cancelled=false item=DEFAULT
+FRONTIER MATRIX 4 tick=219 placed BlockPos{x=1628, y=200, z=1613} cancelled=false
+FRONTIER MATRIX 5 tick=231 rightClick BlockPos{x=1627, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 5 tick=231 placed BlockPos{x=1627, y=200, z=1604} cancelled=true
+FRONTIER MATRIX 5 tick=231 field=FAIL
+FRONTIER MATRIX 5 tick=232 floor=Block{minecraft:stone} nearby=[]
+FRONTIER MATRIX 5 tick=232 rightClick BlockPos{x=1616, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 5 tick=232 placed BlockPos{x=1616, y=200, z=1604} cancelled=false
+FRONTIER MATRIX 6 tick=244 floor=Block{minecraft:stone} nearby=[]
+FRONTIER MATRIX 6 tick=244 rightClick BlockPos{x=1628, y=199, z=1613} cancelled=false item=DEFAULT
+FRONTIER MATRIX 6 tick=244 placed BlockPos{x=1628, y=200, z=1613} cancelled=false
+FRONTIER MATRIX 7 tick=256 floor=Block{minecraft:stone} nearby=[]
+FRONTIER MATRIX 7 tick=256 rightClick BlockPos{x=1616, y=199, z=1604} cancelled=false item=DEFAULT
+FRONTIER MATRIX 7 tick=256 placed BlockPos{x=1616, y=200, z=1604} cancelled=false
+FRONTIER MATRIX MEASURED fieldBlocked=6 A0=ok B0=ok A40=ok B40=ok A1=ok B1=ok Acontrol=ok Bcontrol=ok

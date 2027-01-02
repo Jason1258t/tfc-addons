@@ -1,0 +1,25 @@
+tfc:barrel/jute_fiber [tfc:barrel_sealed] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:jute_fiber «Джутовое волокно»
+вход: minecraft:water, tfc:jute «Джут»
+раскладка (как в JEI): Бочка, закрытая [tfc:wood/barrel/maple]
+  вход: tfc:jute; minecraft:water 200 мБ
+  выход: tfc:jute_fiber
+  условия: выдержка 7 ч 12 мин игрового времени
+JSON (data/tfc/recipe/barrel/jute_fiber.json):
+{
+ "type": "tfc:barrel_sealed",
+ "duration": 7200,
+ "input_fluid": {
+  "amount": 200,
+  "fluid": "minecraft:water"
+ },
+ "input_item": {
+  "count": 1,
+  "item": "tfc:jute"
+ },
+ "output_item": {
+  "count": 1,
+  "id": "tfc:jute_fiber"
+ }
+}

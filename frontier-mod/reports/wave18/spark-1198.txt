@@ -1,0 +1,10 @@
+profile-2026-12-30_16.13.53.sparkprofile 8558b3d627c9f613dbc0953282fd90e08c1114a098f48058ed79c5f0f9b7c117 entities=0 chunks=74 ticks=400 windowMs=19968 tps=20.00754869 medianMs=5.331829 maxMs=555.985801
+profileMs=20051 ticks=400 interval=4000 samplesMs=19960
+frontier. inclusiveMs=92 share=0.4609%
+frontier.Visitor inclusiveMs=0 share=0.0000%
+de.markusbordihn.easynpc. inclusiveMs=16 share=0.0802%
+profile-2026-12-30_16.14.15.sparkprofile f34c31c11870ef6801be1cc30f7dae0775e735044cbc2ca2558c027ca13a7b04 entities=6 chunks=74 ticks=400 windowMs=20004 tps=20.00753965 medianMs=5.402416 maxMs=555.985801
+profileMs=20033 ticks=400 interval=4000 samplesMs=19988
+frontier. inclusiveMs=68 share=0.3402%
+frontier.Visitor inclusiveMs=4 share=0.0200%
+de.markusbordihn.easynpc. inclusiveMs=752 share=3.7623%

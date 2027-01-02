@@ -1,0 +1,14 @@
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-c1923d47.jar, frontier-0.1.0-beta.1-devtest-7d71258e.jar
+свои sha256: frontier-0.1.0-beta.1-c1923d47.jar c1923d4787260472691c7a231f40249d893b6c6ecaaec6b435807fa3cfeeea36; frontier-0.1.0-beta.1-devtest-7d71258e.jar 7d71258e5dd5ab40c27b3c4ea17a711e2bdb8ccc65721e8d30f58f93aa3ccf78
+сервер загрузился за 109 с
+мир: копия 20261228-204347-3433
+мир сохранён: /home/master/tfc-stand/queue/jobs/20261228-204352-11ac/standalone/legacy/world
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-204352-11ac/standalone/results
+> frontier-automeal-test pickup
+
+> frontier-automeal-test report
+FRONTIER AUTO EATEN worker=0e39ba87-844d-4937-89ee-9239600d81ba order=0a436196-d158-3c80-b58b-1cf740114f14 cook=85af3af7-cc6d-489c-ba2c-1544933e9df2 wallet=6 treasury=116 till=6 bowls=1 pot=FRESH walk=14.261380034465398 eating=32 ticks=365

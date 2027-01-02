@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontier · Пост, двор и контора</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1800px;background:#1f2626;color:#f9edcf;font:16px/1.5 system-ui,sans-serif;padding:clamp(12px,3vw,44px)}
+h1{font:500 clamp(29px,4vw,60px)/1.07 Georgia,serif;margin:20px 0}
+h2{font:500 30px Georgia,serif;margin:36px 0 15px}
+small,p,figcaption{color:#d7cdb5}small{letter-spacing:.14em}
+nav,section{display:flex;flex-wrap:wrap;gap:12px}nav{margin:22px 0}
+button{color:inherit;background:transparent;border:1px solid #78847b;padding:9px 14px;cursor:pointer;border-radius:4px;font:inherit}
+button[aria-pressed=true],button:hover{background:#96d4c7;color:#152523}
+figure{margin:0;flex:1 1 300px;min-width:0}img{display:block;width:100%;aspect-ratio:16/9;background:#141818}figcaption{padding:9px 0}
+a{color:#96d4c7;text-underline-offset:4px}footer{margin-top:30px}
+</style>
+<small>FRONTIER　/　D0　/　MINECRAFT 1.21.1</small>
+<h1>Пост, двор и контора</h1>
+<p>Клиентские кадры эталона B. Площадки собраны по слоям. Для сравнения выберите ракурс. Нажатие на снимок открывает исходный PNG.</p>
+<nav id="views" aria-label="Ракурс"></nav>
+<section id="stages"></section>
+<h2>Повреждение и ремонт конька</h2>
+<section id="repair"></section>
+<h2>Печать первого поста</h2>
+<p>Отдельный прогон пушки Create. Варианты сняты после остановки подачи, дозагрузки шерсти и окончания полёта блоков.</p>
+<section id="print"></section>
+<footer><a href="README.md">Отчёт</a>　<a href="gallery-verdict.json">Проверка кадров</a>　<a href="print-verdict.json">Проверка печати</a>　<a href="differences.csv">Расхождения</a></footer>
+<script>
+const views={market:"Рынок",yard:"Двор",top:"Сверху",counter:"Книга",roof:"Крыша",snow:"Снег", "snow-roof":"Снег на крыше",thaw:"После снятия снега"}
+const labels=["I · Пост","II · Двор","III · Контора"]
+function frames(id,items){
+ const section=document.getElementById(id)
+ section.replaceChildren()
+ for(const [name,title] of items){
+  const fig=document.createElement("figure"),link=document.createElement("a"),img=new Image(),caption=document.createElement("figcaption")
+  link.href=img.src="frames/"+name+".png"
+  img.alt=caption.textContent=title
+  link.append(img)
+  fig.append(link,caption)
+  section.append(fig)
+ }
+}
+for(const [key,text] of Object.entries(views)){
+ const button=document.createElement("button")
+ button.textContent=text
+ button.onclick=()=>{
+  document.querySelectorAll("button").forEach(el=>el.setAttribute("aria-pressed",String(el===button)))
+  frames("stages",labels.map((title,i)=>["gallery-"+"i".repeat(i+1)+"-"+key,title+" · "+text]))
+ }
+ document.getElementById("views").append(button)
+}
+document.querySelector("button").click()
+frames("repair",[["gallery-iii-roof","До снятия"],["gallery-broken","Секция снята"],["gallery-repaired","Секция восстановлена"]])
+frames("print",[["print-running","Работа пушки"],["print-reference","Дуб и дацит"],["print-local","Клён и андезит"],["print-pair","Два поста"]])
+</script>
+</html>

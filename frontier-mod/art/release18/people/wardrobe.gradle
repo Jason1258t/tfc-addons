@@ -1,0 +1,51 @@
+// Build Classic work clothes from the same UV regions as wardrobe.py, without a Python dependency.
+import groovy.json.JsonSlurper
+import javax.imageio.ImageIO
+import java.awt.image.BufferedImage
+
+def output = layout.buildDirectory.dir('generated/frontierWardrobe')
+def buildWardrobe = tasks.register('frontierWardrobe') {
+    def manifest = file('art/release18/people/faces.json')
+    def atlas = file('src/main/resources/assets/frontier/textures/entity/humanoid')
+    def jobs = file('src/main/resources/data/frontier/settlement/roles.json')
+    inputs.files(manifest, jobs)
+    inputs.dir(atlas)
+    outputs.dir(output)
+    doLast {
+        def people = new JsonSlurper().parse(manifest)
+        def jobsById = people.values().findAll { it.use == 'job' }.collect { it.job }
+        assert jobsById.sort() == new JsonSlurper().parse(jobs).roles.collect { it.id }.sort()
+        def outfits = people.values().findAll { it.job || it.skin == 'guest_job_seeker' }
+        def skins = people.collectEntries { key, row ->
+            assert key ==~ /[a-z_]+/
+            def image = ImageIO.read(new File(atlas, row.skin + '.png'))
+            assert image.width == 64 && image.height == 64
+            [(row.skin):image]
+        }
+        def root = output.get().asFile
+        project.delete(root)
+        def dir = new File(root,'assets/frontier/textures/entity/humanoid/wardrobe')
+        dir.mkdirs()
+        new File(root,'frontier-faces.txt').text = people.keySet().sort().join('\n') + '\n'
+        people.each { key, face ->
+            def person = skins[face.skin]
+            def folder = new File(dir,key)
+            folder.mkdirs()
+            outfits.each { job ->
+                def coat = skins[job.skin]
+                def img = new BufferedImage(64,64,BufferedImage.TYPE_INT_ARGB)
+                img.setRGB(0,0,64,64,coat.getRGB(0,0,64,64,null,0,64),0,64)
+                [[0,0,64,16],[40,28,16,4],[32,60,16,4],[48,16,4,4],[40,48,4,4]].each { x,y,w,h ->
+                    img.setRGB(x,y,w,h,person.getRGB(x,y,w,h,null,0,w),0,w)
+                }
+                [23,24].each { x ->
+                    def index = job.tones.indexOf(String.format('%06x',img.getRGB(x,20) & 0xffffff))
+                    if (index >= 0 && (img.getRGB(x,20) >>> 24) == 255)
+                        img.setRGB(x,20, Integer.parseInt(face.tones[index],16) | -16777216)
+                }
+                assert ImageIO.write(img, 'png', new File(folder,(job.job ?: 'applicant') + '.png'))
+            }
+        }
+    }
+}
+tasks.named('processResources') { from(buildWardrobe) }

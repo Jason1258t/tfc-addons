@@ -1,0 +1,28 @@
+#!/bin/bash
+# From an already built checkout. Submit exactly one isolated scene or judge one existing job.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+A="$PWD"
+T="${TFC_SCRIPTS_DIR:-$HOME/vscodeProjects/tfc-taskmanager}"
+export JAVA_HOME="${JAVA_HOME:-$HOME/.gradle/local-tools/jdk21/Contents/Home}"
+export PATH="$JAVA_HOME/bin:$PATH"
+export TFC_PLATFORM_JAR="$A/build/moddev/artifacts/neoforge-21.1.251.jar"
+case "${1:-}" in
+  print|gallery|routes)
+    J="$T/.cache/mcp/candidates"
+    O="$A/build/d0-overlay"
+    mkdir -p "$O/mods"
+    cp "$J/easy_npc-neoforge-1.21.1-7.20.0.jar" "$J/easy_npc_config_ui-neoforge-1.21.1-7.20.0.jar" \
+      "$J/CreateNumismatics-1.1.0+neoforge-mc1.21.1.jar" "$O/mods/"
+    shasum -a 256 build/libs/*.jar "$O"/mods/*.jar
+    cd "$T"
+    node scripts/mcp-call.mjs tfc-pack addon_stand \
+      "{\"addon\":\"$A\",\"scene\":\"frontier-d0-$1\",\"overlay\":\"$O\",\"build\":false}" --timeout 420
+    ;;
+  judge)
+    [[ "$2" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}$ ]]
+    cd "$T"
+    node scripts/mcp-call.mjs tfc-pack addon_stand "{\"job\":\"$2\",\"timeout\":2500}" --timeout 2600
+    ;;
+  *) echo "Use print, gallery, routes or judge JOB"; exit 1;;
+esac

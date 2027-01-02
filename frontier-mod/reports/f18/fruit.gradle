@@ -1,0 +1,25 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/fruit')
+        tasks.register('compileFruitChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/fruitChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=target
+        }
+        def state = layout.buildDirectory.file('f18/' + UUID.randomUUID() + '.nbt').get().asFile
+        def tfc = project.findProperty('tfcJar') ?: System.getProperty('user.home') +
+                '/.cache/tfc-plans/pack/mods/TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar'
+        ['fruitSave','fruitChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileFruitChecks')
+                if (name == 'fruitChecks') dependsOn tasks.named('fruitSave')
+                maxHeapSize='320m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath=files(target,sourceSets.main.runtimeClasspath)
+                mainClass='frontier.FruitChecks'
+                args(name,state.absolutePath,tfc)
+            }
+        }
+    }
+}

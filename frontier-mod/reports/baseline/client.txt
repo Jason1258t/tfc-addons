@@ -1,0 +1,82 @@
+20261227-190413-8771
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-995e350e.jar 995e350e8c302c54afc218d265e9a9505949138b0e9cc0764fb81382600aeb90
+мир: копия 20261226-150420-52d7
+SCENE OK real applicant hired and physical routine points configured
+SCENE OK wrong owner marker cannot order movement
+SCENE OK real position at WORK
+SCENE OK real position at FOOD
+SCENE OK food availability observed, not consumed
+SCENE OK empty food observable
+SCENE OK route to enclosed workplace rejects with bounded retries
+SCENE OK actual resident at valid market square
+SCENE OK real position at LEISURE
+SCENE OK removed destination not claimed reached
+SCENE OK custom route objective removed on missing destination
+SCENE OK real position at REST
+SCENE OK custom route objective removed on arrival
+SCENE OK actual route observation saved and restored
+SCENE END PASS frontier-routine-acceptance
+
+20261227-190434-9187
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-995e350e.jar 995e350e8c302c54afc218d265e9a9505949138b0e9cc0764fb81382600aeb90
+мир: копия 20261226-150420-52d7
+SCENE OK progression rejects before 200 completed deals
+SCENE OK unauthorized player denied
+SCENE OK bed head and foot are one place, two actual homes
+SCENE OK non-bed registration rejected
+SCENE OK empty treasury rejects actual vacancy
+SCENE OK actual physical funds gate reserves one vacancy
+SCENE OK same bed cannot reserve second role
+SCENE OK same funds cannot reserve two vacancies
+SCENE OK actual marked applicant exists
+SCENE OK duplicate invitation rejected
+SCENE OK same real UUID becomes hired
+SCENE OK duplicate hire/wrong home rejected
+SCENE OK no fake payroll or mint
+SCENE OK broken home is recorded during grace, not deleted
+SCENE OK same resident moved to free actual bed
+SCENE OK actual roster NBT preserves bed, vacancy, owner and NPC
+SCENE OK physical chest unchanged after hire/move
+SCENE OK tombstone confirmed and resident released
+SCENE OK vacancy and both housing claims released; no coin change
+SCENE END PASS frontier-settlement-acceptance
+
+20261227-190453-8aa5
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-995e350e.jar 995e350e8c302c54afc218d265e9a9505949138b0e9cc0764fb81382600aeb90
+мир: копия 20261226-150420-52d7
+SCENE OK owner hired one resident; two funded vacancies stay free
+SCENE OK no player within 64 blocks of the core
+SCENE OK funded free vacancies attract nobody while no player is near
+SCENE OK unusable vacancies remain unoccupied
+SCENE OK a funded free vacancy attracted an applicant while the player is near
+SCENE OK automatic applicant is the marked Easy NPC of this settlement and waits for hire
+SCENE OK at most one candidate per vacancy
+SCENE OK the user still hires the automatic applicant
+SCENE OK three vacancies hold three distinct real residents
+SCENE OK every resident is one marked entity; no duplicate NPCs near the homes
+SCENE END PASS frontier-applicant-attraction
+
+20261227-191002-6fd9
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-995e350e.jar 995e350e8c302c54afc218d265e9a9505949138b0e9cc0764fb81382600aeb90
+мир: копия 20261226-150420-52d7
+SCENE OK обе интеграции и точный API загружены
+SCENE OK только ожидаемая фикстура
+SCENE OK после загрузки камеры на рынке день
+SCENE OK найден настоящий маркированный Easy NPC
+SCENE OK системная лавка и журнал визита
+SCENE OK повторный вызов не дублирует визит
+SCENE OK настоящий маркированный гость
+SCENE OK гость не получил торговую лавку
+SCENE OK торговец не загружен и tombstone подтверждён
+SCENE OK claim торговца освобождён
+SCENE OK пользовательская лавка сохранена
+SCENE OK гость завершён, журнал и сущность очищены
+SCENE END PASS frontier-visitor-acceptance

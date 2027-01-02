@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('t1/classes')
+        tasks.register('compileTerritoryChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/t1/TerritoryChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('territoryChecks', JavaExec) {
+            dependsOn tasks.named('compileTerritoryChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.TerritoryChecks'
+        }
+    }
+}

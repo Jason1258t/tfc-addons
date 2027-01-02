@@ -1,0 +1,64 @@
+{
+  "ok": true,
+  "job": "20261227-220059-87a8",
+  "scene": "frontier-d0-print",
+  "worldJob": null,
+  "main": {
+    "file": "frontier-0.1.0-beta.1-01396e19.jar",
+    "sha256": "01396e19537c16ed144987b198a2cef5d566d7d105ae14db8cf15c7b8a09fdc9"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-dd058062.jar",
+    "sha256": "dd0580627649dfdaf717f9090089c301a9468a5a0ac8680ae71a9d16f683533b"
+  },
+  "git": {
+    "commit": "8d27961fcdbb5ed9aecd1675c279e85db6c0bc11",
+    "dirty": 12
+  },
+  "checks": [
+    "✓ прогон кончился штатно (done)",
+    "✓ latest.log забран со стенда",
+    "✓ SCENE END PASS frontier-d0-print",
+    "✓ нет краш-отчёта",
+    "✓ на стенде замороженные jar (frontier-0.1.0-beta.1-01396e19.jar, frontier-0.1.0-beta.1-devtest-dd058062.jar)",
+    "✓ неожиданных отказов: 0",
+    "✓ кадров сцены: 4",
+    "✓ обязательный кадр running (stand.json)",
+    "✓ обязательный кадр reference (stand.json)",
+    "✓ обязательный кадр local (stand.json)",
+    "✓ обязательный кадр pair (stand.json)"
+  ],
+  "fails": [],
+  "shots": [
+    {
+      "shot": "running",
+      "sha256": "30e53dc9d607aaee2b69831ddd018478e0ee8c8af7409ab79f92ba85421c9862",
+      "w": 1280,
+      "h": 720,
+      "std": 54.63058152866763
+    },
+    {
+      "shot": "reference",
+      "sha256": "d0d79666d6879ada0b1a3bee0487ca233c6fc5cb53b5636c1c64060afb589a73",
+      "w": 1280,
+      "h": 720,
+      "std": 58.914317782318
+    },
+    {
+      "shot": "local",
+      "sha256": "3ff1bc2072fcc3875c1eb2c0455b5cd0c98ecb0c5e438f7876558df903b0b403",
+      "w": 1280,
+      "h": 720,
+      "std": 54.49761865544006
+    },
+    {
+      "shot": "pair",
+      "sha256": "03fa1a840814e2085ef3008349e2b1c6cce81feb24e956f7bb7185fdd151a557",
+      "w": 1280,
+      "h": 720,
+      "std": 40.29103475352779
+    }
+  ],
+  "results": "/Users/ivan/.cache/tfc-plans/stand-queue/20261227-220059-87a8",
+  "judgedAt": "2026-12-27T22:22:38.360Z"
+}

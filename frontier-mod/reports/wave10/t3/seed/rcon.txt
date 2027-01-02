@@ -1,0 +1,5 @@
+> frontier-t3-test seed
+T3 START seed
+
+> frontier-t3-test report
+FRONTIER T3 SEED PASS farmer=b2b9f617-012f-46fa-884d-86b2a5135cca order=00000000-0000-0005-0000-000000000002 inTransit=1 warehouse=7 map=absent phase=1 ticks=-1

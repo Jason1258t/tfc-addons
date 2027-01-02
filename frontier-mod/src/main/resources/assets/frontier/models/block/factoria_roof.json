@@ -1,4 +1,8 @@
 {
-  "parent": "minecraft:block/cube_all",
-  "textures": { "all": "frontier:block/factoria_roof" }
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "frontier:block/factoria_roof",
+    "bottom": "frontier:block/factoria_roof_folds",
+    "top": "frontier:block/factoria_roof_folds"
+  }
 }

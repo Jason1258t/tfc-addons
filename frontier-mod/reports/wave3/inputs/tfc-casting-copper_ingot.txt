@@ -1,0 +1,24 @@
+tfc:casting/copper_ingot [tfc:casting] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:metal/ingot/copper «Медный слиток»
+вход: tfc:metal/copper «Медь», tfc:ceramic/ingot_mold «Форма слитка»
+раскладка (как в JEI): Литьё в форму [tfc:ceramic/ingot_mold]
+  вход: tfc:ceramic/ingot_mold (форма); tfc:metal/copper 100 мБ
+  выход: tfc:metal/ingot/copper
+  условия: форма бьётся 10 %
+JSON (data/tfc/recipe/casting/copper_ingot.json):
+{
+ "type": "tfc:casting",
+ "break_chance": 0.1,
+ "fluid": {
+  "amount": 100,
+  "fluid": "tfc:metal/copper"
+ },
+ "mold": {
+  "item": "tfc:ceramic/ingot_mold"
+ },
+ "result": {
+  "count": 1,
+  "id": "tfc:metal/ingot/copper"
+ }
+}

@@ -1,0 +1,22 @@
+tfc:loom/wool_cloth [tfc:loom] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:wool_cloth «Шерстяная ткань»
+вход: tfc:wool_yarn «Шерстяная нить»
+раскладка (как в JEI): Ткацкий станок [tfc:wood/loom/oak]
+  вход: tfc:wool_yarn (×16)
+  выход: tfc:wool_cloth
+  условия: шагов 16
+JSON (data/tfc/recipe/loom/wool_cloth.json):
+{
+ "type": "tfc:loom",
+ "ingredient": {
+  "count": 16,
+  "item": "tfc:wool_yarn"
+ },
+ "result": {
+  "count": 1,
+  "id": "tfc:wool_cloth"
+ },
+ "steps": 16,
+ "texture": "minecraft:block/white_wool"
+}

@@ -1,0 +1,22 @@
+tfc:crafting/rope [minecraft:crafting_shaped] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:rope «Верёвка»
+вход: tfc:jute_fiber «Джутовое волокно»
+JSON (data/tfc/recipe/crafting/rope.json):
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "key": {
+  "X": {
+   "item": "tfc:jute_fiber"
+  }
+ },
+ "pattern": [
+  "X ",
+  " X"
+ ],
+ "result": {
+  "count": 2,
+  "id": "tfc:rope"
+ }
+}

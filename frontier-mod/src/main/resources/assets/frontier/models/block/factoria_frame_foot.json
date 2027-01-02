@@ -1,0 +1,6 @@
+{
+  "parent": "frontier:block/factoria_frame",
+  "textures": {
+    "side": "frontier:block/factoria_frame_foot"
+  }
+}

@@ -62,6 +62,14 @@ public final class ActivationServerTest {
                 stage++;
             } else if (stage == 4 && tick == 140) {
                 check("восстановление повторно активировало 23 части", formedCount(level) == 23);
+                level.setBlock(CORE.offset(1, 0, 0), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                stage++;
+            } else if (stage == 5 && tick == 190) {
+                check("занятая пустая клетка среднего слоя ломает сборку", formedCount(level) == 0);
+                level.setBlock(CORE.offset(1, 0, 0), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                stage++;
+            } else if (stage == 6 && tick == 240) {
+                check("освобождение клетки среднего слоя возвращает сборку", formedCount(level) == 23);
                 level.setBlock(CORE.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 var player = FakePlayerFactory.getMinecraft(level);
                 player.setShiftKeyDown(true);

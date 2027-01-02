@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "frontier.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "FarmlandMoistureMixin",
+    "FarmlandHistoryMixin",
+    "SpreadingFruitMixin",
+    "DecayingFruitMixin",
+    "PostalHitchMixin"
+  ]
+}

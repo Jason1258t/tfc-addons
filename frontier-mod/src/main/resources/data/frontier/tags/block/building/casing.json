@@ -1,0 +1,16 @@
+{
+  "values": [
+    {
+      "id": "create:andesite_casing",
+      "required": false
+    },
+    {
+      "id": "create:copper_casing",
+      "required": false
+    },
+    {
+      "id": "create:brass_casing",
+      "required": false
+    }
+  ]
+}

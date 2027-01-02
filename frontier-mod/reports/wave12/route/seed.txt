@@ -1,0 +1,14 @@
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-e867a252.jar, frontier-0.1.0-beta.1-devtest-e4a37856.jar
+свои sha256: frontier-0.1.0-beta.1-e867a252.jar e867a252a9d0fbaaefe956d73e667e0f2d73091b8abc8571f459465605651ea5; frontier-0.1.0-beta.1-devtest-e4a37856.jar e4a378561285e3ea939d3572d29e4132ed4a6d51311280372350672420e950e8
+сервер загрузился за 110 с
+мир сохранён: /home/master/tfc-stand/queue/jobs/20261228-190855-98f3/standalone/legacy/world
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-190855-98f3/standalone/results
+> frontier-t2-test seed
+T2 START seed
+
+> frontier-t2-test report
+FRONTIER T2 SEED PASS worker=8f86a3a2-20e2-4cac-92b0-4014cf0ec6e3 held=4 paid=0 area=512 closed=true refund=4 phase=0 ticks=-1 BLOCKED 0 Нет пути к точке 1612, 200, 1620

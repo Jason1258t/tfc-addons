@@ -1,0 +1,5 @@
+> frontier-l3-test start
+FRONTIER L3 START
+
+> frontier-l3-test report
+FRONTIER L3 PASS tick=257 stage=4 distance=10.761757836791784 cartTicks=93 keeperTicks=69 paid=3 replay=DONE fullWait=20 source=0 cart=0 receiver=1 {components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/cabbage"}

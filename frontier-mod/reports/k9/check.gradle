@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileBowlChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k9/BowlChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k9/classes')
+        }
+        def file = layout.buildDirectory.file('k9/bowl-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['bowlSeed', 'bowlChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileBowlChecks')
+                if (name == 'bowlChecks') dependsOn tasks.named('bowlSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k9/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.BowlChecks'
+                args(name == 'bowlSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}

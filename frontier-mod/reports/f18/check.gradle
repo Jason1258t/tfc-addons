@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/classes')
+        tasks.register('compileDesignationChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/wave16/NetworkChecks.java'))
+            source(project.file('reports/f18/DesignationChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('designationChecks', JavaExec) {
+            dependsOn tasks.named('compileDesignationChecks')
+            maxHeapSize = "256m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target,sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.DesignationChecks'
+        }
+    }
+}

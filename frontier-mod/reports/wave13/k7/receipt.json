@@ -1,0 +1,39 @@
+{
+  "git": {
+    "commit": "771ea49f73d4da090483289bcc73184c1a18607c",
+    "dirty": 0
+  },
+  "steps": [
+    {
+      "step": "start",
+      "job": "20261228-200458-c61c",
+      "worldJob": null,
+      "sales": 1,
+      "till": 6
+    },
+    {
+      "step": "resume",
+      "job": "20261228-200502-82b3",
+      "worldJob": "20261228-200458-c61c",
+      "sales": 2,
+      "till": 12
+    },
+    {
+      "step": "expired",
+      "job": "20261228-200507-484b",
+      "worldJob": "20261228-200458-c61c",
+      "sales": 1,
+      "till": 6
+    }
+  ],
+  "main": "37146e791d69bc21c1345f3cdc5eedb0c14b477a34afff5af902161b9c5f6f09",
+  "devtest": "e03f613fe19090dbac5b9de4c3ab13de5b0fc2086ae27a136cafd400e302a79b",
+  "cook": "cadfc61b-f7a5-43f6-bb33-aafe371893e9",
+  "order": "00000000-0000-000d-0000-000000000047",
+  "town": "da52eab1-aaea-4aa4-89c6-b3a2f63ccddb",
+  "owner": "00000000-0000-0005-0000-000000000001",
+  "buyer": "00000000-0000-0005-0000-000000000001",
+  "ticket": "7ad095ab-bfb5-4656-8452-35d6879b6dff",
+  "created": 7056000,
+  "seal": "6cbf2d97-bf22-4e96-bfc7-687de7d7bf4a"
+}

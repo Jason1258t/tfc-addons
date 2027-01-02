@@ -1,0 +1,27 @@
+F2 standalone, production classes
+ffae0e678c1ce1f7bb4a02d2d6c3a8099ffc7ec2
+openjdk version "21.0.12.1" 2026-08-18 LTS
+OpenJDK Runtime Environment Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS, mixed mode, sharing)
+./gradlew --offline --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx640m -XX:ActiveProcessorCount=2" -I reports/f2/check.gradle build devtestJar farmChecks farmReload
+> Task :compileJava
+> Task :devtestJar UP-TO-DATE
+> Task :test NO-SOURCE
+> Task :build
+> Task :compileFarmChecks
+> Task :farmChecks
+PASS stock=18 personal=8 promised=4 reserved=6 buyer=-96 seeds=16 farmer=72 tax=8 total=192 replay=stable
+PASS reserve/cancel, refund=6 with component match, carry=6000 -> loss -16 -> carry=6000 -> tax=1 carry=0
+PASS exact change unavailable -> physical change=6, tax DUE=1 twice -> funded -> paid once
+PASS C3 explicit owner required before STOCK, no implicit claim, foreign owner HELD before and after acceptance
+PASS consent, no space, wrong lot/owner, stale chest/player, corrupt journal, interrupted transfer -> HELD
+PASS missing treasury zero tax OK, positive tax DUE, full treasury DUE, cleared slot paid once
+> Task :farmSeed
+PASS first JVM saved STOCK, BUY, CLOSE, endpoint NBT
+> Task :farmReload
+PASS second JVM replayed STOCK, BUY, CLOSE, unchanged journal, buyer goods=1 farmer=9 tax=1, replaced treasury HELD
+BUILD SUCCESSFUL in 31s
+11 actionable tasks: 6 executed, 5 up-to-date
+SHA256 local artifacts
+d35ffdb4d7b263abdedc9b06844b7add9c5dcffe401d19e8931458d77a3eb0cf  build/libs/frontier-0.1.0-beta.1-devtest.jar
+ef96a4d4d0e51668e9bec81c41594e0b9d2ae420cbf7169f97613e7da6cb2985  build/libs/frontier-0.1.0-beta.1.jar

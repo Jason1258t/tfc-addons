@@ -1,0 +1,240 @@
+{
+  "ok": true,
+  "job": "20261227-220133-9ae9",
+  "scene": "frontier-d0-gallery",
+  "worldJob": null,
+  "main": {
+    "file": "frontier-0.1.0-beta.1-01396e19.jar",
+    "sha256": "01396e19537c16ed144987b198a2cef5d566d7d105ae14db8cf15c7b8a09fdc9"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-dd058062.jar",
+    "sha256": "dd0580627649dfdaf717f9090089c301a9468a5a0ac8680ae71a9d16f683533b"
+  },
+  "git": {
+    "commit": "8d27961fcdbb5ed9aecd1675c279e85db6c0bc11",
+    "dirty": 13
+  },
+  "checks": [
+    "✓ прогон кончился штатно (done)",
+    "✓ latest.log забран со стенда",
+    "✓ SCENE END PASS frontier-d0-gallery",
+    "✓ нет краш-отчёта",
+    "✓ на стенде замороженные jar (frontier-0.1.0-beta.1-01396e19.jar, frontier-0.1.0-beta.1-devtest-dd058062.jar)",
+    "✓ неожиданных отказов: 0",
+    "✓ кадров сцены: 26",
+    "✓ обязательный кадр i-market (stand.json)",
+    "✓ обязательный кадр i-yard (stand.json)",
+    "✓ обязательный кадр i-top (stand.json)",
+    "✓ обязательный кадр i-counter (stand.json)",
+    "✓ обязательный кадр i-roof (stand.json)",
+    "✓ обязательный кадр i-snow (stand.json)",
+    "✓ обязательный кадр i-snow-roof (stand.json)",
+    "✓ обязательный кадр i-thaw (stand.json)",
+    "✓ обязательный кадр ii-market (stand.json)",
+    "✓ обязательный кадр ii-yard (stand.json)",
+    "✓ обязательный кадр ii-top (stand.json)",
+    "✓ обязательный кадр ii-counter (stand.json)",
+    "✓ обязательный кадр ii-roof (stand.json)",
+    "✓ обязательный кадр ii-snow (stand.json)",
+    "✓ обязательный кадр ii-snow-roof (stand.json)",
+    "✓ обязательный кадр ii-thaw (stand.json)",
+    "✓ обязательный кадр iii-market (stand.json)",
+    "✓ обязательный кадр iii-yard (stand.json)",
+    "✓ обязательный кадр iii-top (stand.json)",
+    "✓ обязательный кадр iii-counter (stand.json)",
+    "✓ обязательный кадр iii-roof (stand.json)",
+    "✓ обязательный кадр iii-snow (stand.json)",
+    "✓ обязательный кадр iii-snow-roof (stand.json)",
+    "✓ обязательный кадр iii-thaw (stand.json)",
+    "✓ обязательный кадр broken (stand.json)",
+    "✓ обязательный кадр repaired (stand.json)"
+  ],
+  "fails": [],
+  "shots": [
+    {
+      "shot": "i-market",
+      "sha256": "940908d70419d1fa6bf09bf95e6e8bf74c2703312e6a2cb544dc929b5dc6d68b",
+      "w": 1280,
+      "h": 720,
+      "std": 28.09549978111545
+    },
+    {
+      "shot": "i-yard",
+      "sha256": "08943e047a9ddc7fb643e961073ed487c045aa7b6442e8fa841e2bdeb154cec8",
+      "w": 1280,
+      "h": 720,
+      "std": 29.097476043893305
+    },
+    {
+      "shot": "i-top",
+      "sha256": "96ec70e23b70368e95d4d97c6ccbee8e5f9b27821903ece434a32cfe58e980b3",
+      "w": 1280,
+      "h": 720,
+      "std": 23.338320169415226
+    },
+    {
+      "shot": "i-counter",
+      "sha256": "793d1ab208cf0eec303faf5c6b8c3fbef026609b275096dcc96ff1da7fdd6e5c",
+      "w": 1280,
+      "h": 720,
+      "std": 35.904810771380966
+    },
+    {
+      "shot": "i-roof",
+      "sha256": "9e3e3f3dc3ac4f08ee849ca48a584985d3464bc8019a89c93b51b408e97c4402",
+      "w": 1280,
+      "h": 720,
+      "std": 40.69383191182971
+    },
+    {
+      "shot": "i-snow",
+      "sha256": "e40b0bfa69041aa1068fd8afbd881f03e7eedd7661eea70177b3de8ca842bed6",
+      "w": 1280,
+      "h": 720,
+      "std": 27.62380512815393
+    },
+    {
+      "shot": "i-snow-roof",
+      "sha256": "b72ecb36acc33d269337289860585ab4da188320f0dfb14fab83c57eeab7f204",
+      "w": 1280,
+      "h": 720,
+      "std": 41.030677699147574
+    },
+    {
+      "shot": "i-thaw",
+      "sha256": "bfc077e4a60ba44cf1915821a747700e7fdb4c24549ad72280a068c6f21c3eaf",
+      "w": 1280,
+      "h": 720,
+      "std": 27.782828741032244
+    },
+    {
+      "shot": "ii-market",
+      "sha256": "fa08d0d522a62cb03d6e36b8a4de23092716cd579b59e4c2431365705c5a6aa8",
+      "w": 1280,
+      "h": 720,
+      "std": 33.61100209280799
+    },
+    {
+      "shot": "ii-yard",
+      "sha256": "7c729dfebb6189bdb82579efded4b0901a3e065dbdc219be43ddc780bba1d812",
+      "w": 1280,
+      "h": 720,
+      "std": 38.73981629197374
+    },
+    {
+      "shot": "ii-top",
+      "sha256": "e60d9c374796bedfd3c10ee4156327ba9b29b961f2fdd7f5a5bae72a5e362a8e",
+      "w": 1280,
+      "h": 720,
+      "std": 29.726831451961846
+    },
+    {
+      "shot": "ii-counter",
+      "sha256": "65cbe3f6552280dd7cf4869c14469bb216c837498eebffd854afb6275ce1d593",
+      "w": 1280,
+      "h": 720,
+      "std": 35.41427158754342
+    },
+    {
+      "shot": "ii-roof",
+      "sha256": "96e47ca71aa1c1986183cf0a4964033542dd1da7a45d9bbb67ef918da870b495",
+      "w": 1280,
+      "h": 720,
+      "std": 55.287152538247156
+    },
+    {
+      "shot": "ii-snow",
+      "sha256": "08448d4e79ee51065d15a072ac2b3a774c3d616e10378c418897984a4a111a83",
+      "w": 1280,
+      "h": 720,
+      "std": 33.49167741523224
+    },
+    {
+      "shot": "ii-snow-roof",
+      "sha256": "baab1cd84578ca4b581fd648f2d93fc4e968b975c082de45c61f651b66cb0c7c",
+      "w": 1280,
+      "h": 720,
+      "std": 56.72230675341951
+    },
+    {
+      "shot": "ii-thaw",
+      "sha256": "27774030ffd2c3988716f5986942e0aea47385de62d41aa0dfbe82ec57373548",
+      "w": 1280,
+      "h": 720,
+      "std": 33.60565949333802
+    },
+    {
+      "shot": "iii-market",
+      "sha256": "11dfce0bdebfde1387b48ce0e2761b2eb812b69022cb34e5580476b45c221c01",
+      "w": 1280,
+      "h": 720,
+      "std": 41.15688338970639
+    },
+    {
+      "shot": "iii-yard",
+      "sha256": "f6a7b3364989bc8993fca329ba3b0db97a0055000c2406e6b9999740d5ec4af2",
+      "w": 1280,
+      "h": 720,
+      "std": 43.33885695041616
+    },
+    {
+      "shot": "iii-top",
+      "sha256": "1ea1611f19d94d747ae91fdbd5d352b2450d66ff301800012055d422e92ac12e",
+      "w": 1280,
+      "h": 720,
+      "std": 35.0317097951511
+    },
+    {
+      "shot": "iii-counter",
+      "sha256": "18745998ef814a8113df495d7c7236d3b3397f2e67a12a9ec807234808067b42",
+      "w": 1280,
+      "h": 720,
+      "std": 35.39815165291339
+    },
+    {
+      "shot": "iii-roof",
+      "sha256": "378dac0647115d719e02565efbd216f7208a827f436681d6774ead79ad7525ba",
+      "w": 1280,
+      "h": 720,
+      "std": 59.31008175444218
+    },
+    {
+      "shot": "iii-snow",
+      "sha256": "383917f38dac69dd1e12d0cd0163b9caa46648890e1bf11daf9cdccd1a105634",
+      "w": 1280,
+      "h": 720,
+      "std": 40.55805648538275
+    },
+    {
+      "shot": "iii-snow-roof",
+      "sha256": "f4e16ea62cbcaf7644ce6543c2a3f5deece400e2c56ae5238d087afc4e367f5d",
+      "w": 1280,
+      "h": 720,
+      "std": 61.32581769029229
+    },
+    {
+      "shot": "iii-thaw",
+      "sha256": "55e3447e10a46e58443caa32c7f53a6bad12d394d52feb6bd3587a44541bf9c2",
+      "w": 1280,
+      "h": 720,
+      "std": 41.134909504873214
+    },
+    {
+      "shot": "broken",
+      "sha256": "230df7489e719cd01a12c5752c52690b6f74c3cb14a0feacef9611da5a0aef36",
+      "w": 1280,
+      "h": 720,
+      "std": 59.3324004959473
+    },
+    {
+      "shot": "repaired",
+      "sha256": "1e8f6c6a79182889b2224689dfb5a52a81a9fb57db1cf689322463ad9ee433af",
+      "w": 1280,
+      "h": 720,
+      "std": 59.306338986252975
+    }
+  ],
+  "results": "/Users/ivan/.cache/tfc-plans/stand-queue/20261227-220133-9ae9",
+  "judgedAt": "2026-12-27T22:29:18.255Z"
+}

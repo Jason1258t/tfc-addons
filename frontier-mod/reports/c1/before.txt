@@ -1,0 +1,10 @@
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+BUILD SUCCESSFUL in 16s
+Original jars before adding C1ServerTest
+5b17d5b74b24336556d082bf3e67f01953793c1128c9a59b5deb90f6f2910eae  build/libs/frontier-0.1.0-beta.1-devtest.jar
+160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad  build/libs/frontier-0.1.0-beta.1.jar
+Seed jars with C1ServerTest
+267a2adf74c17a8dc230b62a36a606d41c77894dbaa55763377170b5aab94f92  build/c1/original/frontier-0.1.0-beta.1-devtest.jar
+160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad  build/c1/original/frontier-0.1.0-beta.1.jar

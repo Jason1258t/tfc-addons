@@ -1,0 +1,42 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/cellar-journal')
+        tasks.register('compileCellarJournalChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/CheeseChecks.java'), project.file('reports/f18/CellarJournalChecks.java'),
+                    project.file('reports/k18/TradeChecks.java'), project.file('reports/k18/MixedTradeChecks.java'),
+                    project.file('reports/k18/fixtures/FoodCapability.java'),
+                    project.file('reports/k18/fixtures/IFood.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('cellarJournalChecks', JavaExec) {
+            group = 'verification'
+            description = 'Check cellar and portion journals, spoiled goods and all 12,500 dispatch decisions.'
+            dependsOn tasks.named('compileCellarJournalChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass='frontier.CellarJournalChecks'
+            if (project.hasProperty("priorityVectors"))
+                args project.file("reports/wave18/WORKER-DAIRY-01.md"), project.file(project.property("priorityVectors"))
+        }
+    }
+}
+
+allprojects {
+    afterEvaluate {
+        tasks.register('compileCellarPassage', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/CellarPassageChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=layout.buildDirectory.dir('f18/cellar-door')
+        }
+        tasks.register('cellarPassage', JavaExec) {
+            dependsOn tasks.named('compileCellarPassage')
+            maxHeapSize='384m'
+            classpath=files(layout.buildDirectory.dir('f18/cellar-door'),sourceSets.main.runtimeClasspath)
+            mainClass='frontier.CellarPassageChecks'
+        }
+    }
+}

@@ -1,0 +1,10 @@
+Проверка конфликтов: тип minecraft:crafting_shaped.
+Кандидат — выход: frontier:factoria_core; вход: tfc:metal/ingot/copper «Медный слиток», minecraft:paper «Бумага», #minecraft:planks, tfc:rope «Верёвка»
+Активных рецептов этого типа в сборке: 5510.
+
+Конфликтов не найдено.
+Проверка конфликтов: тип minecraft:crafting_shaped.
+Кандидат — выход: frontier:market_planner; вход: minecraft:stick «Палка», minecraft:paper «Бумага»
+Активных рецептов этого типа в сборке: 5510.
+
+Конфликтов не найдено.

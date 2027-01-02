@@ -1,0 +1,59 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :jarJar NO-SOURCE
+> Task :jar UP-TO-DATE
+> Task :assemble UP-TO-DATE
+> Task :compileDevtestJava UP-TO-DATE
+> Task :processDevtestResources UP-TO-DATE
+> Task :devtestClasses UP-TO-DATE
+> Task :devtestJarJar NO-SOURCE
+> Task :devtestJar UP-TO-DATE
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+> Task :check UP-TO-DATE
+> Task :build UP-TO-DATE
+
+> Task :foundationSelfTest
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+FRONTIER FOUNDATION SELFTEST PASS
+
+> Task :visitorSelfTest
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+FRONTIER VISITOR SELFTEST PASS
+
+> Task :tradeAccountingSelfTest
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+
+> Task :marketCatalogSelfTest
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+FRONTIER MARKET CATALOG SELFTEST PASS
+
+> Task :settlementRosterSelfTest
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+
+> Task :settlementPayrollSelfTest
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+
+> Task :residentRoutineSelfTest
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+
+> Task :easyNpcContractTest
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+[01:23:35] [main/WARN] [Easy NPC: Core/]: Rejected preset frontier:trader_supplier, because trader_supplier is not a known preset file format.
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+
+BUILD SUCCESSFUL in 9s
+15 actionable tasks: 8 executed, 7 up-to-date

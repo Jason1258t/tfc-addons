@@ -1,0 +1,12 @@
+{
+  "neoforge:conditions": [
+    {"type":"neoforge:mod_loaded", "modid":"tfc"}
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["PCP"],
+  "key": {
+    "P": {"tag":"minecraft:planks"},
+    "C": {"item":"tfc:metal/sheet/copper"}
+  },
+  "result": {"id":"frontier:irrigation_pipe", "count":4}
+}

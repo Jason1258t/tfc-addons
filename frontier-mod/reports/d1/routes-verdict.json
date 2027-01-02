@@ -1,0 +1,48 @@
+{
+  "ok": true,
+  "job": "20261228-080121-b5bf",
+  "scene": "frontier-d1-routes",
+  "worldJob": null,
+  "main": {
+    "file": "frontier-0.1.0-beta.1-41ffea08.jar",
+    "sha256": "41ffea08da0354f3e6dabee6197f3363e31574521531d15d249c862e4d51bdb9"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-b8fa051f.jar",
+    "sha256": "b8fa051f6bbae7e4682e45c14d4bd9bddc32b4d8ad0c8aa4c5106aa263e9a83a"
+  },
+  "git": {
+    "commit": "456fcc0a9111a522bbfabeb67054026ca9079f9d",
+    "dirty": 5
+  },
+  "checks": [
+    "✓ прогон кончился штатно (done)",
+    "✓ latest.log забран со стенда",
+    "✓ SCENE END PASS frontier-d1-routes",
+    "✓ нет краш-отчёта",
+    "✓ на стенде замороженные jar (frontier-0.1.0-beta.1-41ffea08.jar, frontier-0.1.0-beta.1-devtest-b8fa051f.jar)",
+    "✓ неожиданных отказов: 0",
+    "✓ кадров сцены: 2",
+    "✓ обязательный кадр files (stand.json)",
+    "✓ обязательный кадр book (stand.json)"
+  ],
+  "fails": [],
+  "shots": [
+    {
+      "shot": "files",
+      "sha256": "d580505b53ed7dd99cbe89277fe1943f91203cbd525f1ef463cf81de43c7dec4",
+      "w": 1280,
+      "h": 720,
+      "std": 38.72527417890249
+    },
+    {
+      "shot": "book",
+      "sha256": "46e8bbb4c05195e1d2cedec26bbc4d7b73fdc7c9ad2077764333f4bd51a0c48f",
+      "w": 1280,
+      "h": 720,
+      "std": 35.02042816702293
+    }
+  ],
+  "results": "/Users/ivan/.cache/tfc-plans/stand-queue/20261228-080121-b5bf",
+  "judgedAt": "2026-12-28T08:52:42.157Z"
+}

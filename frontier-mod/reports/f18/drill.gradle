@@ -1,0 +1,20 @@
+allprojects {
+    afterEvaluate {
+        def target=layout.buildDirectory.dir('f18/drill')
+        tasks.register('compileDrillChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f5/SowingChecks.java'))
+            source(project.file('reports/f6/StripChecks.java'))
+            source(project.file('reports/f18/DrillChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=target
+        }
+        tasks.register('drillChecks', JavaExec) {
+            dependsOn tasks.named('compileDrillChecks')
+            maxHeapSize="384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath=files(target,sourceSets.main.runtimeClasspath)
+            mainClass='frontier.DrillChecks'
+        }
+    }
+}

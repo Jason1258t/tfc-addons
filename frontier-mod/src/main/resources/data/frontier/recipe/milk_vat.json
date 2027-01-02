@@ -1,0 +1,33 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "tfc"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "tfc_ie_addon"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    " V ",
+    " A "
+  ],
+  "key": {
+    "R": {
+      "item": "tfc:metal/rod/bronze"
+    },
+    "V": {
+      "item": "frontier:milk_vat_section"
+    },
+    "A": {
+      "item": "tfc_ie_addon:metal/sheet/aluminum"
+    }
+  },
+  "result": {
+    "id": "frontier:milk_vat",
+    "count": 1
+  }
+}

@@ -1,0 +1,5 @@
+> frontier-f6-test start
+FRONTIER F6 RUNNING start
+
+> frontier-f6-test report
+FRONTIER F6 CARRY order=00000000-0000-0007-0000-000000000005 farmer=129fac23-0b08-46e3-aacd-f25ea946a843 growing=11 ground=0 home=0 food=9 seeds=1 mode=start step=3 ticks=779

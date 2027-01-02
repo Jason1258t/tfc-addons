@@ -1,0 +1,18 @@
+{
+  "frontier-mail-rescue18": {
+    "steps": [
+      {"name":"rescue","kind":"server","levelType":"minecraft:flat","save":false,
+       "cmd":["frontier-counter18-test rescue","sleep 170","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS rescue=fall seals=1 quiet=60 takeover=1 second=blocked refunds=56+56 paid=0 replay=blocked"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  },
+  "frontier-mail-danger18": {
+    "steps": [
+      {"name":"danger","kind":"server","levelType":"minecraft:flat","save":false,
+       "cmd":["frontier-counter18-test danger","sleep 170","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS danger=cloud seals=1 takeover=0 refunds=56+56 paid=0 replay=blocked"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  }
+}

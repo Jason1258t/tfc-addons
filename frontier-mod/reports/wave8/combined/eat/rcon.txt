@@ -1,0 +1,5 @@
+> frontier-k3-test resume
+K3 resume
+
+> frontier-k3-test report
+FRONTIER K3 PASS worker=22539272-d657-4e58-baf3-09b65a8ad195 receipt=00000000-0000-0008-0000-000000000003 paid=6 balance=0 owed=0 till=6 soup=1 bowls=1 replay=stable eatingTicks=32 city=64 farmer=3 cabbageDate=7056000 stage=eating ticks=133

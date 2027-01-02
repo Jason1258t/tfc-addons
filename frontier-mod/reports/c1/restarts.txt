@@ -1,0 +1,49 @@
+=== seed ===
+[00:28:36] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:0
+[00:28:43] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS seed tick=100
+C1 core=549755822280 residents=16 live=16 day=1 paid=1024 owed=0 cog=44 proof=16 accounts=16
+C1 core=3023656984776 residents=1 live=1 day=1 paid=64 owed=0 cog=59 proof=1 accounts=1
+[00:28:55] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify16 tick=363
+[00:28:56] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:28:56] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+[00:28:57] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:28:57] [Server thread/INFO] [Easy NPC: Core/]: 🗣 [Easy NPC: Core] NPC files this session: 34 written in 198 ms, 0 failed, 0 read, 17 unchanged unloads skipped. Shutdown wrote 17 file(s) in 100 ms.
+=== expand ===
+[00:33:35] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:0
+[00:33:38] [Server thread/INFO] [Easy NPC: Core/]: Loaded metadata for 17 NPC entities and 0 deleted NPC entities from index
+C1 core=549755822280 residents=16 live=16 day=1 paid=1024 owed=0 cog=44 proof=16 accounts=16
+C1 core=3023656984776 residents=1 live=1 day=1 paid=64 owed=0 cog=59 proof=1 accounts=1
+[00:33:48] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify16 tick=568
+[00:33:49] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS add17 tick=568
+C1 core=549755822280 residents=17 live=17 day=1 paid=1024 owed=0 cog=44 proof=16 accounts=16
+C1 core=3023656984776 residents=1 live=1 day=1 paid=64 owed=0 cog=59 proof=1 accounts=1
+[00:34:00] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify17 tick=793
+[00:34:23] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS add30 tick=793
+[00:34:24] [Server thread/WARN] [minecraft/MinecraftServer]: Can't keep up! Is the server overloaded? Running 24532ms or 490 ticks behind
+C1 core=549755822280 residents=30 live=30 day=2 paid=2880 owed=64 cog=0 proof=45 accounts=30
+C1 core=3023656984776 residents=1 live=1 day=2 paid=128 owed=0 cog=58 proof=2 accounts=1
+[00:34:40] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify30 tick=1121
+[00:34:41] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:34:41] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+[00:34:42] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:34:42] [Server thread/INFO] [Easy NPC: Core/]: 🗣 [Easy NPC: Core] NPC files this session: 27 written in 416 ms, 0 failed, 0 read, 31 unchanged unloads skipped. Shutdown wrote 13 file(s) in 122 ms.
+=== first ===
+[00:39:15] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:0
+[00:39:16] [Server thread/INFO] [Easy NPC: Core/]: Loaded metadata for 31 NPC entities and 0 deleted NPC entities from index
+C1 core=549755822280 residents=30 live=30 day=2 paid=2880 owed=64 cog=0 proof=45 accounts=30
+C1 core=3023656984776 residents=1 live=1 day=2 paid=128 owed=0 cog=58 proof=2 accounts=1
+[00:39:31] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify30 tick=1443
+[00:39:32] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:39:32] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+[00:39:32] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:39:32] [Server thread/INFO] [Easy NPC: Core/]: 🗣 [Easy NPC: Core] NPC files this session: 0 written in 0 ms, 0 failed, 0 read, 31 unchanged unloads skipped. Shutdown wrote 0 file(s) in 0 ms.
+=== second ===
+[00:39:44] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:0
+[00:39:45] [Server thread/INFO] [Easy NPC: Core/]: Loaded metadata for 31 NPC entities and 0 deleted NPC entities from index
+C1 core=549755822280 residents=30 live=30 day=2 paid=2880 owed=64 cog=0 proof=45 accounts=30
+C1 core=3023656984776 residents=1 live=1 day=2 paid=128 owed=0 cog=58 proof=2 accounts=1
+[00:40:00] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify30 tick=1744
+[00:40:00] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:40:00] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+[00:40:00] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:40:00] [Server thread/INFO] [Easy NPC: Core/]: 🗣 [Easy NPC: Core] NPC files this session: 0 written in 0 ms, 0 failed, 0 read, 31 unchanged unloads skipped. Shutdown wrote 0 file(s) in 0 ms.

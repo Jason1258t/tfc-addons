@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileC4Checks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/c4/PrivateChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('c4/classes')
+        }
+        def dir = layout.buildDirectory.dir('c4/check-' + UUID.randomUUID()).get().asFile
+        ['c4Seed','c4Checks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileC4Checks')
+                if (name == 'c4Checks') dependsOn tasks.named('c4Seed')
+                maxHeapSize = "320m"
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('c4/classes'),sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.PrivateChecks'
+                args(name, dir.absolutePath)
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+20261228-184525-8411
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-a508d893.jar, frontier-0.1.0-beta.1-devtest-83524637.jar
+свои sha256: frontier-0.1.0-beta.1-a508d893.jar a508d89334c635d2514acad38203a5313acbe171555efb62960bdbd8dd8ddb6c; frontier-0.1.0-beta.1-devtest-83524637.jar 835246370193cb874948170a05abd8548bafa8e426fe981efbc5e5d0b0f608d4
+сервер загрузился за 107 с
+мир сохранён: /home/master/tfc-stand/queue/jobs/20261228-184525-8411/standalone/legacy/world
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-184525-8411/standalone/results
+> frontier-l4-test start
+FRONTIER L4 start
+
+> frontier-l4-test report
+FRONTIER L4 LOADED stage=blocked tick=202 order=00000000-0000-0005-0000-000000000003 worker=bc0f91d8-8efb-4dda-b848-0245eaf67a1f farmer=f1bb10eb-fa41-46fd-ae21-e6f2457b6034 horse=9962f37c-c47b-43c1-b4a8-01854b386540 cart=ec9680dc-1dee-458d-a42b-80f5afb8a94e date=7056000 buyer=3->0 farmerBalance=3 cartX=1618.6617578124958 horseX=1621.0599999999959 cartTicks=35 horseTicks=38 keeperTicks=33 wall=true K3=blocked source=0 cartLoad=1 receiver=0

@@ -1,0 +1,30 @@
+tfc:crafting/wool_yarn [tfc:advanced_shapeless_crafting] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:wool_yarn «Шерстяная нить»
+вход: tfc:spindle «Веретено», tfc:wool «Шерсть»
+JSON (data/tfc/recipe/crafting/wool_yarn.json):
+{
+ "type": "tfc:advanced_shapeless_crafting",
+ "ingredients": [
+  {
+   "item": "tfc:spindle"
+  },
+  {
+   "item": "tfc:wool"
+  }
+ ],
+ "primary_ingredient": {
+  "item": "tfc:spindle"
+ },
+ "remainder": {
+  "modifiers": [
+   {
+    "type": "tfc:damage_crafting_remainder"
+   }
+  ]
+ },
+ "result": {
+  "count": 8,
+  "id": "tfc:wool_yarn"
+ }
+}

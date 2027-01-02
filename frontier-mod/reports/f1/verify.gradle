@@ -1,0 +1,10 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('verifyDairy', Exec) {
+            doFirst {
+                commandLine "${System.getProperty('java.home')}/bin/java", '-Xmx256m',
+                    '-cp', configurations.runtimeClasspath.asPath, 'reports/f1/VerifyDairy.java', project.property('f1Server')
+            }
+        }
+    }
+}

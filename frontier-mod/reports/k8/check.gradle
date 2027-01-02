@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k8/classes')
+        tasks.register('compileWorkerOrderChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k8/WorkerOrderChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('workerOrderChecks', JavaExec) {
+            dependsOn tasks.named('compileWorkerOrderChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.WorkerOrderChecks'
+        }
+    }
+}

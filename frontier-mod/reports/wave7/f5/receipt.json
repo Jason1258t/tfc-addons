@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "chain": "frontier-f5",
+  "main": {
+    "file": "frontier-0.1.0-beta.1-d500f12b.jar",
+    "sha256": "d500f12b9fcf7a4349fd454fc49ba0051a766791ba97121c6c8bd8946922270a"
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-b3243463.jar",
+    "sha256": "b3243463a86c409841de9261f6d576cfb219733e121227b7c3dddc14b71bf906"
+  },
+  "git": {
+    "commit": "b7683810a1d02bf80040bd3acbdd005b7431b77c",
+    "dirty": 2
+  },
+  "judgedAt": "2026-12-28T14:41:26.504Z",
+  "step": {
+    "step": "f5",
+    "kind": "server",
+    "job": "20261228-143747-b3f8",
+    "checks": [
+      "✓ SHA256 frontier-0.1.0-beta.1-d500f12b.jar на стенде совпал",
+      "✓ SHA256 frontier-0.1.0-beta.1-devtest-b3243463.jar на стенде совпал",
+      "✓ прогон кончился штатно (done)",
+      "✓ сервер загрузился",
+      "✓ нет краш-отчёта",
+      "✓ сценарий RCON: пройден",
+      "✓ полный протокол RCON вернулся (rcon.txt, 189 симв.)",
+      "✓ в ответах RCON есть /FRONTIER F5 PASS/",
+      "✓ неожиданных строк отказа в журнале: 0"
+    ],
+    "ok": true,
+    "fails": []
+  }
+}

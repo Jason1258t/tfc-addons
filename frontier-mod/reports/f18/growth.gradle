@@ -1,0 +1,102 @@
+allprojects {
+    afterEvaluate {
+        def runtime = sourceSets.main.runtimeClasspath
+        def tfc = project.file(project.findProperty('tfcJar') ?: System.getProperty('user.home') +
+                '/.cache/tfc-plans/pack/mods/TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar')
+        tasks.register('growthChecks') {
+            dependsOn tasks.named('classes')
+            doLast {
+                assert tfc.isFile()
+                def paths = (runtime.files + tfc).collect { it.toURI().toURL() }
+                new URLClassLoader(paths as URL[], ClassLoader.getPlatformClassLoader()).withCloseable { loader ->
+                    def model = loader.loadClass('frontier.CropGrowthTime')
+                    def api = { name -> model.declaredMethods.find { it.name == name }.tap { accessible = true } }
+                    def estimate = api('estimate')
+                    def idle = api('budget')
+                    def rate = api('resumedRate')
+                    def helpers = loader.loadClass('net.dries007.tfc.common.blocks.crop.CropHelpers')
+                    def crop = loader.loadClass('net.dries007.tfc.common.blocks.crop.Crop')
+                    def farm = loader.loadClass('net.dries007.tfc.common.blockentities.IFarmland')
+                    def nutrient = loader.loadClass('net.dries007.tfc.common.blockentities.FarmlandBlockEntity$NutrientType')
+                    def block = loader.loadClass('net.dries007.tfc.common.blocks.crop.CropBlock')
+                    def plant = loader.loadClass('net.dries007.tfc.common.blockentities.CropBlockEntity')
+                    assert farm.getMethod('getNutrient',nutrient).returnType == Float.TYPE
+                    ['NITROGEN','PHOSPHOROUS','POTASSIUM'].each { nutrient.getField(it) }
+                    def method = Class.getMethod('getDeclaredMethod',String,Class[])
+                    ['N','P','K'].each {
+                        assert method.invoke(block,"get${it}ForGrowth".toString(),new Class[0]).returnType == Float.TYPE
+                        assert method.invoke(plant,"get${it}Absorbed".toString(),new Class[0]).returnType == Float.TYPE
+                    }
+                    assert method.invoke(plant,'getExpiry',new Class[0]).returnType == Float.TYPE
+                    [BASE:'GROWTH_FACTOR',CONSUMPTION:'NUTRIENT_CONSUMPTION',BONUS:'NUTRIENT_GROWTH_FACTOR',
+                     EXPIRY:'EXPIRY_LIMIT'].each { key,value ->
+                        def constant = model.getDeclaredField(key)
+                        constant.accessible = true
+                        assert constant.get(null) == helpers.getField(value).get(null)
+                    }
+                    def empty = new float[3]
+                    def full = [1,1,1] as float[]
+                    def mixed = [0.5f,0.2f,0.4f] as float[]
+                    def cultivars = [CABBAGE:12,CARROT:13,BARLEY:16,TOMATO:16,PUMPKIN:15]
+                    cultivars.each { name,expected ->
+                        def entry = crop.getField(name).get(null)
+                        float[] need = [entry.getNitrogen(),entry.getPhosphorous(),entry.getPotassium()]
+                        def days = { float[] stock, float growth = 0f, float modifier = 1f, float clock = 1f,
+                                     float speed = 1f, float[] used = empty ->
+                            estimate.invoke(null,growth,modifier,clock,speed,need,stock,used)
+                        }
+                        def budget = { float[] stock, float expiry = 0f, float modifier = 1f, float decay = 1f,
+                                       float clock = 1f, float[] used = empty ->
+                            idle.invoke(null,expiry,modifier,decay,clock,need,stock,used)
+                        }
+                        // Live pack defaults. Game ticks and calendar ticks have different durations.
+                        float packClock = rate.invoke(null,24)
+                        assert days(empty,0,5,packClock) == 100
+                        assert days(full,0,5,packClock) == 50
+                        assert days(empty,0.55f,5,packClock) == 45
+                        assert budget(empty,0,5,0.625f,packClock) > 20*24000
+                        assert days(empty) == 24
+                        assert days(full) == 12
+                        assert days(mixed) == expected
+                        assert days(empty,0,2) == 48
+                        assert days(full,0,2) == 24 // nutrition exhausted after the first 12 days
+                        assert days(empty,0,1,rate.invoke(null,30)) == 16
+                        assert days(empty,0,1,1,0.9f) == 27
+                        assert days(empty,0,1,1,1.1f) == 22
+                        assert days(full,0,1,1,1,full) == 24
+                        assert days(full,1) == 0
+                        assert days(full,Float.NaN) == -1
+                        assert days(mixed,0,0) == -1
+                        assert days(full,0,1,0) == -1
+                        assert days([1,-1,0] as float[]) == -1
+                        assert budget(empty) == 1047272
+                        assert budget(full) == 785454
+                        assert budget(full) <= budget(mixed) && budget(mixed) <= budget(empty)
+                        assert budget(full,0,1,1,1,full) == budget(empty)
+                        assert budget(empty,0,2) == budget(empty)
+                        assert budget(empty,0,1,0.5f) == budget(empty,1)
+                        assert budget(empty,0,1,1,0.5f) == budget(empty,1)
+                        assert budget(full,1.8f) < budget(empty,1.8f)
+                        assert budget(empty,2) == 0
+                        assert budget(empty,Float.NaN) == -1
+                        if (name == 'BARLEY') {
+                            assert days([1,0,0] as float[]) == 12
+                            assert days([0,1,1] as float[]) == 24
+                        }
+                        if (name == 'TOMATO') {
+                            assert days(full,0.5f,1,1,1,full) == 12
+                            assert days(full,0.6f,1,1,1,full) == 10
+                        }
+                        if (name == 'PUMPKIN') {
+                            assert days(full,0.6f,1,1,1,full) == 10
+                            assert days(full,0.72f,1,1,1,full) == 7
+                        }
+                        println "PASS ${name} NPK=${need.toList()} mixedDays=${expected} idleTicks=${budget(mixed)}"
+                    }
+                    assert full.toList() == [1f,1f,1f] && mixed.toList() == [0.5f,0.2f,0.4f]
+                    println 'PASS TFC rates, nutrient caps, growth and expiry settings, frozen day length, repeat harvest and stalled growth'
+                }
+            }
+        }
+    }
+}
