@@ -66,6 +66,7 @@ case DECODER -> PcbItems.DECODER.get();
             case L3_CPU -> PcbItems.L3_CPU_ITEM.get();
             case L3_RAM -> PcbItems.L3_RAM_ITEM.get();
             case L3_NVRAM -> PcbItems.L3_NVRAM_ITEM.get();
+            case L3_EXTERNAL_LABEL -> PcbItems.L3_EXTERNAL_LABEL_ITEM.get();
             case L3_KEYBOARD -> PcbItems.L3_KEYBOARD_ITEM.get();
             case L3_DISPLAY -> PcbItems.L3_DISPLAY_ITEM.get();
             case L3_TIMER -> PcbItems.L3_TIMER_ITEM.get();

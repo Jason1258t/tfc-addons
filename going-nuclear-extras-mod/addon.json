@@ -1,0 +1,12 @@
+{
+  "id": "going_nuclear_extras",
+  "name": "Going Nuclear Extras",
+  "version": "0.1.0",
+  "jar": "going-nuclear-extras-0.1.0.jar",
+  "sha256": "797d8c228dfed2bfb35aacbd94a92086b2af8b0a295fe3a2205dc93e7db65b2c",
+  "order": 810,
+  "side": "both",
+  "summary": "Игровые метки материалов и состояния пульта для табло Create; совместимая read-only метка L3 на проверенной версии EE Extras. При недоступном, неизвестном или устаревшем источнике данные не заявляются.",
+  "needs": "Minecraft 1.21.1, NeoForge 21.1.256+, проверенные Create 6.0.10 и Going Nuclear 0.512-5-1; опционально EE Extras 2.32.0 для L3-меток. На прочих версиях EE L3 не активируется. Установить серверу и игрокам; не заменять EE2.31.0 в рабочем профиле без отдельной совместимой поставки.",
+  "blocks": []
+}

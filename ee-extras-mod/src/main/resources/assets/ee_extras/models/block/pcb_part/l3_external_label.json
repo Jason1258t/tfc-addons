@@ -1,0 +1,7 @@
+{
+  "parent": "ee_extras:block/pcb_part/counter",
+  "textures": {
+    "off": "ee_extras:block/pcb_part/module_dark",
+    "on": "ee_extras:block/pcb_part/module_teal"
+  }
+}

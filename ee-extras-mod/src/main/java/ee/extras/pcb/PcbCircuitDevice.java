@@ -230,9 +230,9 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     public enum Kind {
         TRACE, RESISTOR, RELAY, BUTTON, SWITCH, LAMP, REDSTONE_IN, REDSTONE_OUT,
-        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB, L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR, L3_CC_PORT, L3_STRIP, L3_NVRAM;
+        CAPACITOR, DIODE, FUSE, VOLTMETER, AMMETER, TRANSISTOR, LED, RHEOSTAT, POTENTIOMETER, MECHANICAL_TIMER, CLOCK, LED_PANEL, LED_STRIP, LATCHING_RELAY, THREE_POSITION_SWITCH, COMPARATOR, D_FLIP_FLOP, COUNTER, REGISTER, DECODER, ONBOARD_TRANSFORMER, STEP_UP_TRANSFORMER, BRIDGE_RECTIFIER, VOLTAGE_REGULATOR, TEMPERATURE_SENSOR, LIGHT_SENSOR, ROTATION_SENSOR, OPTOCOUPLER, CONNECTOR_8, ROTARY_KNOB, BUZZER, SEVEN_SEGMENT, LOGIC_GATES, CREATE_INTERFACE, L3_CPU, L3_RAM, L3_KEYBOARD, L3_DISPLAY, L3_TIMER, L3_EEPROM, L3_BUTTON, L3_KNOB, L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR, L3_CC_PORT, L3_STRIP, L3_NVRAM, L3_EXTERNAL_LABEL;
 
-        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB || this == L3_TEMPERATURE_SENSOR || this == L3_LIGHT_SENSOR || this == L3_ROTATION_SENSOR || this == L3_CC_PORT || this == L3_STRIP || this == L3_NVRAM; }
+        boolean busModule() { return this == L3_CPU || this == L3_RAM || this == L3_KEYBOARD || this == L3_DISPLAY || this == L3_TIMER || this == L3_EEPROM || this == L3_BUTTON || this == L3_KNOB || this == L3_TEMPERATURE_SENSOR || this == L3_LIGHT_SENSOR || this == L3_ROTATION_SENSOR || this == L3_CC_PORT || this == L3_STRIP || this == L3_NVRAM || this == L3_EXTERNAL_LABEL; }
 
         /** Адресуемая память данных: ОЗУ либо энергонезависимая (не ПЗУ программы). */
         boolean memory() { return this == L3_RAM || this == L3_NVRAM; }
@@ -1138,6 +1138,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             case L3_KNOB -> positions[part] * 10; // физическое положение 0..100 -> контракт шины 0..1000
             case L3_BUTTON -> l3ButtonPressed[anchor] ? 1000 : 0;
             case L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR -> l3SensorValue[anchor];
+            case L3_EXTERNAL_LABEL -> readExternalLabel();
             case L3_KEYBOARD -> "code".equals(reg) ? l3KeyboardCode[anchor] : l3KeyboardPressedThisTick[anchor] ? 1 : 0;
             case L3_TIMER -> switch (reg) {
                 case "period" -> l3TimerPeriod[anchor];
@@ -1150,6 +1151,33 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
             case CREATE_INTERFACE -> createInterfaces[part].programmaticValue();
             default -> throw new IllegalArgumentException("Модель модуля не поддерживается CPU: " + entry.kind());
         };
+    }
+
+    private long externalLabelReadTick = Long.MIN_VALUE;
+    private int externalLabelReadCount;
+
+    private int readExternalLabel() {
+        if (!powered || burnt || !(level instanceof ServerLevel server) || !server.getServer().isSameThread() || !server.isLoaded(pos)
+                || !(server.getBlockEntity(pos) instanceof PcbCircuitBlockEntity board) || board.isRemoved()
+                || board.getLevel() != server || !board.getBlockPos().equals(pos)
+                || DevicesSavedData.load(server).getDevice(pos, PcbCircuitDevice.class) != this)
+            return ee.extras.api.ExternalGameLabels.UNAVAILABLE;
+        // Bound optional provider work independently from existing VM/CC limits; no cached label.
+        long now = server.getGameTime();
+        if (externalLabelReadTick != now) { externalLabelReadTick = now; externalLabelReadCount = 0; }
+        if (++externalLabelReadCount > 16) return ee.extras.api.ExternalGameLabels.UNAVAILABLE;
+        return ee.extras.api.ExternalGameLabels.readAdjacent(server, pos);
+    }
+
+    // Legacy compatibility access is unscoped. An explicit new binding must fail closed here,
+    // even if its user-given name happens to match a legacy writable register name.
+    private boolean externalLabelBinding(String name) {
+        for (PcbWiring.BusBinding binding : busBindings) {
+            int i = binding.moduleIndex();
+            if (binding.name().equals(name) && i >= 0 && i < circuit.parts.size()
+                    && circuit.parts.get(i).kind == Kind.L3_EXTERNAL_LABEL) return true;
+        }
+        return false;
     }
 
     /** Возвращает число тиков, которое шина держит процессор после записи (цикл записи NVRAM). */
@@ -1212,6 +1240,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     /** Чтение шинного регистра модуля через busBindings (для HostApi CPU и периферии CC). */
     public int readBusReg(int moduleIndex, String module, String reg, int index) {
+        if (externalLabelBinding(module)) return ee.extras.api.ExternalGameLabels.UNAVAILABLE;
         // Память данных — только именованный модуль под питанием; общего массива платы больше нет.
         for (PcbWiring.BusBinding b : busBindings) {
             if (!b.name().equals(module) || b.moduleIndex() != moduleIndex || b.moduleIndex() >= circuit.parts.size()) continue;
@@ -1337,6 +1366,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
      * Порт — отдельный блок в мире, не часть circuit.parts платы, у него нет moduleIndex,
      * поэтому ищет первую привязку busBindings только по имени модуля. */
     public int readBusRegByName(String module, String reg, int index) {
+        if (externalLabelBinding(module)) return ee.extras.api.ExternalGameLabels.UNAVAILABLE;
         // Найти привязку по имени модуля (без проверки moduleIndex).
         PcbWiring.BusBinding binding = null;
         for (PcbWiring.BusBinding b : busBindings) {
@@ -1802,6 +1832,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     /** Запись в шинный регистр модуля через busBindings (для HostApi CPU и периферии CC). */
     public void writeBusReg(String module, String reg, int index, int value) {
+        if (externalLabelBinding(module)) throw new IllegalArgumentException("External game label is read-only");
         if ("create".equals(module) && "value".equals(reg)) {
             for (PcbWiring.BusBinding b : busBindings) {
                 if (!b.name().equals(module)) continue;
@@ -1847,6 +1878,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
      * Порт — отдельный блок в мире, не часть circuit.parts платы, у него нет moduleIndex,
      * поэтому ищет первую привязку busBindings только по имени модуля. */
     public void writeBusRegByName(String module, String reg, int index, int value) {
+        if (externalLabelBinding(module)) throw new IllegalArgumentException("External game label is read-only");
         // Найти привязку по имени модуля (без проверки moduleIndex).
         PcbWiring.BusBinding binding = null;
         for (PcbWiring.BusBinding b : busBindings) {
@@ -1886,6 +1918,7 @@ public final class PcbCircuitDevice extends SimpleElectricalDevice {
 
     /** Запись текстового значения в шинный регистр модуля (для HostApi CPU create.text). */
     void writeBusText(String module, String text) {
+        if (externalLabelBinding(module)) throw new IllegalArgumentException("External game label is read-only");
         if ("create".equals(module) && text != null && !text.isEmpty()) {
             for (PcbWiring.BusBinding b : busBindings) {
                 if (!b.name().equals(module)) continue;

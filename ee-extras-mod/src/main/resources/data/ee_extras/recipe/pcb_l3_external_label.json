@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ee_extras:copper_foil"
+    },
+    {
+      "item": "ee_extras:silicon_wafer"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "ee_extras:l3_board_blank"
+    },
+    {
+      "item": "ee_extras:basic_ic"
+    }
+  ],
+  "result": {
+    "id": "ee_extras:pcb_l3_external_label",
+    "count": 1
+  }
+}

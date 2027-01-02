@@ -64,6 +64,7 @@ final class PcbCpuBus {
         switch (kind) {
             case L3_KNOB, L3_BUTTON, L3_TEMPERATURE_SENSOR, L3_LIGHT_SENSOR, L3_ROTATION_SENSOR ->
                     def.addRegister("value", ModuleContract.Access.READ, false);
+            case L3_EXTERNAL_LABEL -> def.addRegister("token", ModuleContract.Access.READ, false);
             case L3_KEYBOARD -> {
                 def.addRegister("code", ModuleContract.Access.READ, false);
                 def.addRegister("pressed", ModuleContract.Access.READ, false);

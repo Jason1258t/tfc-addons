@@ -1,0 +1,17 @@
+{
+  "going_nuclear_extras.desk.source": "Снимок игрового пульта",
+  "going_nuclear_extras.desk.no_data": "Снимок: нет данных",
+  "going_nuclear_extras.desk.not_assembled": "Снимок: нет сборки",
+  "going_nuclear_extras.desk.game_stop": "Снимок: игровой стоп",
+  "going_nuclear_extras.desk.cold": "Снимок: холодный",
+  "going_nuclear_extras.desk.heating": "Снимок: нагрев",
+  "going_nuclear_extras.desk.critical": "Снимок: критический",
+  "going_nuclear_extras.desk.power": "Снимок: работа",
+  "going_nuclear_extras.desk.overheated": "Снимок: перегрев",
+  "going_nuclear_extras.desk.fuel_damage": "Снимок: повреждение",
+  "going_nuclear_extras.desk.meltdown": "Снимок: авария",
+  "going_nuclear_extras.material.ore": "Игровая метка: рудный материал",
+  "going_nuclear_extras.material.powder": "Игровая метка: порошок",
+  "going_nuclear_extras.material.ingot": "Игровая метка: слиток",
+  "going_nuclear_extras.material.other": "Игровая метка: материал"
+}

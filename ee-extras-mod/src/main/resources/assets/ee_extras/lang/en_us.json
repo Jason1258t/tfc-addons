@@ -470,5 +470,6 @@
   "ee_extras.pcb.module.l3_light_sensor": "Addressable L3 Light Sensor",
   "ee_extras.pcb.module.l3_rotation_sensor": "Addressable L3 Rotation Sensor",
   "ee_extras.pcb.module.l3_strip": "Addressable L3 Strip",
-  "ee_extras.pcb.module.l3_nvram": "L3 Data NVRAM"
+  "ee_extras.pcb.module.l3_nvram": "L3 Data NVRAM",
+  "item.ee_extras.pcb_l3_external_label": "L3 game label reader"
 }
