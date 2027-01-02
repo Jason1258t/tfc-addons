@@ -112,7 +112,7 @@ solder("audio_amplifier", ["ee_extras:control_board_l1", "ee_extras:transistor",
 
 # Полимеры Destroy используются напрямую, без дублирования гранул в EE Extras.
 add("data/ee_extras/recipe/cc/materials/abs_sheet.json", {
-    "type": "create:compacting", "ingredients": [ingredient("destroy:abs", 2)],
+    "type": "create:compacting", "ingredients": [ingredient("destroy:abs"), ingredient("destroy:abs")],
     "heat_requirement": "heated", "results": [result("ee_extras:abs_sheet")],
 })
 add("data/ee_extras/recipe/cc/materials/abs_keyboard_blank.json", {
