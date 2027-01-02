@@ -2,8 +2,10 @@
   "type": "create:compacting",
   "ingredients": [
     {
-      "tag": "c:wires/copper",
-      "count": 2
+      "tag": "c:wires/copper"
+    },
+    {
+      "tag": "c:wires/copper"
     },
     {
       "tag": "tfc:insulation"

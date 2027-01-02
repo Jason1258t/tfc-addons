@@ -224,8 +224,10 @@
       "type": "create:compacting",
       "ingredients": [
         {
-          "tag": "c:wires/copper",
-          "count": 2
+          "tag": "c:wires/copper"
+        },
+        {
+          "tag": "c:wires/copper"
         },
         {
           "tag": "tfc:insulation"
@@ -1843,8 +1845,13 @@
       "type": "create:compacting",
       "ingredients": [
         {
-          "item": "destroy:abs",
-          "count": 3
+          "item": "destroy:abs"
+        },
+        {
+          "item": "destroy:abs"
+        },
+        {
+          "item": "destroy:abs"
         }
       ],
       "heat_requirement": "heated",
@@ -2005,8 +2012,10 @@
       "type": "create:mixing",
       "ingredients": [
         {
-          "item": "tfc_aeronautics:powder/zinc",
-          "count": 2
+          "item": "tfc_aeronautics:powder/zinc"
+        },
+        {
+          "item": "tfc_aeronautics:powder/zinc"
         },
         {
           "item": "tfc:powder/sulfur"
@@ -2055,8 +2064,10 @@
       "type": "create:compacting",
       "ingredients": [
         {
-          "item": "minecraft:paper",
-          "count": 2
+          "item": "minecraft:paper"
+        },
+        {
+          "item": "minecraft:paper"
         },
         {
           "type": "neoforge:single",

@@ -116,7 +116,7 @@ add("data/ee_extras/recipe/cc/materials/abs_sheet.json", {
     "heat_requirement": "heated", "results": [result("ee_extras:abs_sheet")],
 })
 add("data/ee_extras/recipe/cc/materials/abs_keyboard_blank.json", {
-    "type": "create:compacting", "ingredients": [ingredient("destroy:abs", 3)],
+    "type": "create:compacting", "ingredients": [ingredient("destroy:abs"), ingredient("destroy:abs"), ingredient("destroy:abs")],
     "heat_requirement": "heated", "results": [result("ee_extras:abs_keyboard_blank")],
 })
 add("data/ee_extras/recipe/cc/materials/pet_film.json", {
@@ -124,7 +124,7 @@ add("data/ee_extras/recipe/cc/materials/pet_film.json", {
     "heat_requirement": "heated", "results": [result("ee_extras:pet_film", 2)],
 })
 add("data/ee_extras/recipe/cc/materials/rgb_phosphor.json", {
-    "type": "create:mixing", "ingredients": [ingredient("tfc_aeronautics:powder/zinc", 2),
+    "type": "create:mixing", "ingredients": [ingredient("tfc_aeronautics:powder/zinc"), ingredient("tfc_aeronautics:powder/zinc"),
         ingredient("tfc:powder/sulfur"), ingredient("tfcorewashing:chromium_powder"),
         ingredient("tfc_aeronautics:powder/copper"), ingredient("tfc_aeronautics:powder/silver")],
     "heat_requirement": "superheated", "results": [result("ee_extras:rgb_phosphor", 3)],
@@ -160,7 +160,7 @@ add("data/ee_extras/recipe/cc/materials/permanent_magnet.json", {
 })
 add("data/ee_extras/recipe/cc/materials/speaker_cone.json", {
     "type": "create:compacting",
-    "ingredients": [ingredient("minecraft:paper", 2),
+    "ingredients": [ingredient("minecraft:paper"), ingredient("minecraft:paper"),
                     {"type": "neoforge:single", "fluid": "minecraft:water", "amount": 50}],
     "heat_requirement": "heated",
     "results": [result("ee_extras:speaker_cone")],
@@ -269,7 +269,7 @@ mechanical(f"{CC}/wireless_modem_normal.json", [" R ", "NCE", " T "], {"R": "ee_
 mechanical(f"{CC}/wireless_modem_advanced.json", [" R ", "NC ", " T "], {"R": "ee_extras:ender_transceiver",
        "N": "ee_extras:network_port", "C": "ee_extras:peripheral_case", "T": "ee_extras:connector"},
        "computercraft:wireless_modem_advanced", status="changed", note="L3 ender transceiver retains CC range magic")
-add(f"{CC}/cable.json", {"type": "create:compacting", "ingredients": [ingredient("#c:wires/copper", 2),
+add(f"{CC}/cable.json", {"type": "create:compacting", "ingredients": [ingredient("#c:wires/copper"), ingredient("#c:wires/copper"),
        ingredient("#tfc:insulation")], "results": [result("computercraft:cable", 6)]}, "changed",
        "Copper conductors and insulation, six cables per cycle")
 mechanical(f"{CC}/redstone_relay.json", ["TRT", "BMB", " C "], {"T": "ee_extras:connector", "R": "minecraft:redstone",
