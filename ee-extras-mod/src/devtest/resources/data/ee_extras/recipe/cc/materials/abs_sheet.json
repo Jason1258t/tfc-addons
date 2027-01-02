@@ -2,8 +2,10 @@
   "type": "create:compacting",
   "ingredients": [
     {
-      "item": "destroy:abs",
-      "count": 2
+      "item": "destroy:abs"
+    },
+    {
+      "item": "destroy:abs"
     }
   ],
   "heat_requirement": "heated",

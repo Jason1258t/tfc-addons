@@ -1,4 +1,7 @@
 import copy
+import json
+from pathlib import Path
+import runpy
 import unittest
 from audit import compacting_items, can_feed, verify_delta, shaped_inputs
 
@@ -26,6 +29,18 @@ class ConsumerAuditTest(unittest.TestCase):
 
     def test_custom_ingredient_never_guessed(self):
         with self.assertRaises(ValueError): compacting_items({**OLD,'ingredients':[{'tag':'c:example','count':2}]})
+
+    def test_checked_in_mirrors_and_generator(self):
+        ee = Path(__file__).resolve().parents[3] / "ee-extras-mod"
+        target = "data/ee_extras/recipe/cc/materials/abs_sheet.json"
+        generated = runpy.run_path(str(ee / "art/cc_modules.py"))["recipes"][target]
+        source = json.loads((ee / "recipes/cc-cbr" / target).read_text())
+        devtest = json.loads((ee / "src/devtest/resources" / target).read_text())
+        entries = [r["content"] for r in json.loads((ee / "recipes/cc-cbr/entries.json").read_text()) if r["path"] == target]
+        verify_delta(OLD, generated)
+        self.assertEqual(source, generated)
+        self.assertEqual(devtest, generated)
+        self.assertEqual(entries, [generated])
 
     def test_count_repeated_pattern_not_just_keys(self):
         self.assertEqual(shaped_inputs({'pattern':['APA',' P '],'key':{'A':{'item':'x:abs'},'P':{'tag':'x:film'}}}),{'x:abs':2,'#x:film':2})
