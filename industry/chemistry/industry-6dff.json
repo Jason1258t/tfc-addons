@@ -1,0 +1,52 @@
+{
+  "snapshot": "20261117-180033-6dff",
+  "manifestSha256": "283e8d5ce472bfddc661acf3f578a41609c4e33fc132500b810df41dc1fe3029",
+  "minecraft": "1.21.1",
+  "neoforge": "21.1.251",
+  "integration": "eda760b90d1aee980e2891cda556612c0b0dea82",
+  "abc": "aa59c1b5403326bc130b87fde8ca07efbe9c94c3",
+  "p03": "213383fd556e32889b6ba799e6e9f41560b9af37",
+  "main": "b380b5abad9495f1db51d66ed4d1a85b429c60a1",
+  "files": {
+    "mods/destroy-bridge-0.2.1.jar": {
+      "sha256": "0b201969c79e7a7531cd8f3691345c1ba440a0546ad8bd7f8ecc4a69083c7de2",
+      "bytes": 9324,
+      "rollback": {
+        "path": "mods/destroy-bridge-0.2.0.jar",
+        "sha256": "10cca73ce745a1e485915b72dccb553468f066c13c1f3d0fe1945600e8d116e1"
+      }
+    },
+    "mods/destroy-extras-0.13.2.jar": {
+      "sha256": "e32fa9c181eb57324170b35e665f64c36ffb97e829e76639286449cd74485323",
+      "bytes": 899430,
+      "rollback": {
+        "path": "mods/destroy-extras-0.11.1.jar",
+        "sha256": "5b00b2d0ff69d3ff1d80de5888810b1627d0a240dcf62d5a4c3f362ec806a9a4"
+      }
+    },
+    "mods/ee-extras-2.31.0.jar": {
+      "sha256": "e245b3e53acefebf22005c67c6ccda0eec12b2f6950189808a83d5944dff2d7f",
+      "bytes": 1715017,
+      "rollback": {
+        "path": "mods/ee-extras-2.22.1.jar",
+        "sha256": "9171e5c9fa7a45ac84409ecbdff77486faa81e416b09754ce8f42ef0e07a3f65"
+      }
+    },
+    "kubejs/server_scripts/recipes/create/create.js": {
+      "sha256": "3a83c780be5499862a85e92c524d448adaba44106a77d6c26917afbadb33d708",
+      "bytes": 32036,
+      "rollback": {
+        "path": "kubejs/server_scripts/recipes/create/create.js",
+        "sha256": "9df593bc75cfcb5ca8db8f797c5a6992617b17cce335094d480331d751f02e5d"
+      }
+    },
+    "kubejs/server_scripts/tfc_plans/metal_dusts.js": {
+      "sha256": "9187bdd08204842b056155efa2a5b361d6fcd2cd77f668157d30d47b1388beda",
+      "bytes": 12423,
+      "rollback": {
+        "path": "kubejs/server_scripts/tfc_plans/metal_dusts.js",
+        "sha256": "8790b4d477f693bc1a9cf1a990ea94bbd17d3cb03ca930a752f47627945db3fa"
+      }
+    }
+  }
+}

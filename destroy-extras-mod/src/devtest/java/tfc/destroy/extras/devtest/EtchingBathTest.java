@@ -4,16 +4,20 @@ import com.simibubi.create.AllBlocks;
 import com.simibubi.create.api.registry.CreateBuiltInRegistries;
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmBlockEntity;
 import ee.extras.pcb.PcbItems;
+import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
@@ -23,6 +27,8 @@ import petrolpark.mc.destroy.chemistry.minecraft.MixtureFluid;
 import tfc.destroy.extras.DestroyExtras;
 import tfc.destroy.extras.etching.EtchingBathBlockEntity;
 import tfc.destroy.extras.etching.EtchingChemistry;
+import tfc.destroy.extras.recipe.EtchingRecipe;
+import tfc.destroy.extras.recipe.MetallurgyRecipe;
 
 /** Приёмка реальных capability, ПКМ, точки механической руки, химии и сохранения. */
 public final class EtchingBathTest {
@@ -38,7 +44,16 @@ public final class EtchingBathTest {
                 run(level, new BlockPos(0, -59, 0), net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level));
                 context.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("ETCHING ALL PASS"), false);
                 return 1;
-            }).then(net.minecraft.commands.Commands.literal("negative").executes(context -> {
+            }).then(net.minecraft.commands.Commands.literal("industry").executes(context -> {
+                try {
+                    String result = industry(context.getSource().getLevel());
+                    context.getSource().sendSystemMessage(net.minecraft.network.chat.Component.literal(result));
+                    return 1;
+                } catch (RuntimeException error) {
+                    context.getSource().sendFailure(net.minecraft.network.chat.Component.literal("ASSERTFAIL " + error));
+                    return 0;
+                }
+            })).then(net.minecraft.commands.Commands.literal("negative").executes(context -> {
                 var level = context.getSource().getLevel();
                 var pos = new BlockPos(0, -59, 0);
                 level.setBlockAndUpdate(pos, DestroyExtras.ETCHING_BATH_BLOCK.get().defaultBlockState());
@@ -47,6 +62,35 @@ public final class EtchingBathTest {
                 check(bath.input.getFluidAmount() == 101, "контроль: намеренно неверный объём 101 вместо 100");
                 return 1;
             })));
+    }
+
+    /** Отдельный плоский мир. Готовый PE задан оснасткой, производство из чана здесь не проверяется. */
+    private static String industry(ServerLevel level) {
+        var table = ScrapCraftTest.TABLE;
+        var recipes = level.getRecipeManager();
+        var eeVersion = ModList.get().getModContainerById("ee_extras").orElseThrow().getModInfo().getVersion().toString();
+        check(eeVersion.equals("2.31.0"), "EE Extras " + eeVersion);
+        check(recipes.byKey(DestroyExtras.rl("industry/polymer_start")).orElseThrow().value()
+            instanceof MetallurgyRecipe, "polymer_start");
+        check(level.isEmptyBlock(table) && level.isEmptyBlock(table.east(2)) && level.isEmptyBlock(table.east(4)),
+            "свободная площадка");
+        for (int layer = 2; layer <= 3; layer++) {
+            var id = DestroyExtras.rl("etching/l" + layer + "_board");
+            var recipe = (EtchingRecipe) recipes.byKey(id).orElseThrow().value();
+            var other = new ItemStack(PcbItems.PCB_DESIGN.get());
+            ee.extras.pcb.PcbTopology.attach(other, M11Test.topology(layer == 2 ? 3 : 2));
+            check(recipe.industrialLevel() == layer && recipe.input().amount() == 250
+                && !recipe.validMask(other), id + " отклоняет чужой уровень");
+            industrial(level, table.east(2 * (layer - 1)), layer);
+        }
+
+        level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
+        var grid = new ArrayList<ItemStack>();
+        for (int i = 0; i < 9; i++)
+            grid.add(ScrapCraftTest.stack(i == 4 ? "destroy:polyethene" : "electroenergetics:copper_wire", 1));
+        var wire = new ScrapCraftTest(level, m -> {}).takeCraft(
+            ResourceLocation.parse("electroenergetics:crafting/insulated_wire"), grid, "electroenergetics:insulated_wire", 8);
+        return "INDUSTRY ee=" + eeVersion + " l2=4 l3=4 rejected=2 wire=" + wire.getCount() + " passed=1";
     }
 
     public static ItemStack mask() {
