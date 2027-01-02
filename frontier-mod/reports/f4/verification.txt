@@ -1,0 +1,10 @@
+PASS JVM1: active plot exclusive, idempotent permission, GROW saved
+PASS JVM2: restart, owner, stale chest, wall and distance gates, DONE replay, retired UUID, HELD components, corrupt input quarantined
+PASS inventory: atomic refusal, market 1+7, occupied slots, components, no phantom goods
+PASS TFC climate: ClimateRange[minHydration=10, maxHydration=65, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] / ClimateRange[minHydration=15, maxHydration=85, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] + stock, seeds, maturity
+BUILD SUCCESSFUL in 17s
+PASS limits, rectangle, duplicate UUID, secondary plot exclusivity, 8 x 16 complete
+PASS JVM1 dry and seedless yield, single route, cargo, holds, crop mix, stale receipt, cycles 2+1 saved
+PASS JVM2 chest and ledger, independent beds, replay, 4/4, released plots, retired UUID and F3 handoff
+PASS 8 malformed plan snapshots quarantined and retained, two simultaneous loads rejected
+BUILD SUCCESSFUL in 10s

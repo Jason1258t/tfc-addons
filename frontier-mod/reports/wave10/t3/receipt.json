@@ -1,0 +1,60 @@
+{
+  "ok": true,
+  "chain": "frontier-t3",
+  "git": {
+    "commit": "2b42d172ecda7dce13fc0c058dacd46a5dddb09e",
+    "dirty": 0
+  },
+  "judgedAt": "2026-12-28T18:45:09.078Z",
+  "main": {
+    "file": "frontier-0.1.0-beta.1-b7dbb808.jar",
+    "sha256": "b7dbb8086302ba80a150c00c6d2c54b65455ca9f7117bff9452c2e9a0614119d",
+    "size": 922780
+  },
+  "devtest": {
+    "file": "frontier-0.1.0-beta.1-devtest-828755af.jar",
+    "sha256": "828755af33484fe75d2853fd2cadb975b2ba7a039e50bfaf9a6eaf265a7e5960",
+    "size": 489484
+  },
+  "source": "051c2c8",
+  "steps": [
+    {
+      "step": "seed",
+      "kind": "server",
+      "job": "20261228-183629-da62",
+      "worldJob": null,
+      "checks": [
+        "✓ SHA256 frontier-0.1.0-beta.1-b7dbb808.jar на стенде совпал",
+        "✓ SHA256 frontier-0.1.0-beta.1-devtest-828755af.jar на стенде совпал",
+        "✓ прогон кончился штатно (done)",
+        "✓ сервер загрузился",
+        "✓ нет краш-отчёта",
+        "✓ сценарий RCON: пройден",
+        "✓ полный протокол RCON вернулся (rcon.txt, 227 симв.)",
+        "✓ в ответах RCON есть /FRONTIER T3 SEED PASS/",
+        "✓ неожиданных строк отказа в журнале: 0",
+        "✓ стенд сохранил мир, он вернулся (world/level.dat)"
+      ]
+    },
+    {
+      "step": "resume",
+      "kind": "server",
+      "job": "20261228-183637-913d",
+      "worldJob": "20261228-183629-da62",
+      "checks": [
+        "✓ SHA256 frontier-0.1.0-beta.1-b7dbb808.jar на стенде совпал",
+        "✓ SHA256 frontier-0.1.0-beta.1-devtest-828755af.jar на стенде совпал",
+        "✓ прогон кончился штатно (done)",
+        "✓ сервер загрузился",
+        "✓ нет краш-отчёта",
+        "✓ сервер запущен на мире шага seed (20261228-183629-da62)",
+        "✓ сценарий RCON: пройден",
+        "✓ полный протокол RCON вернулся (rcon.txt, 264 симв.)",
+        "✓ в ответах RCON есть /FRONTIER T3 RESUME PASS/",
+        "✓ неожиданных строк отказа в журнале: 0",
+        "✓ стенд сохранил мир, он вернулся (world/level.dat)"
+      ]
+    }
+  ],
+  "verified": "PLANT -> GROW, same farmer and order, 0 -> 3 titles, 7 sticks, 4 flints, 64 spur"
+}

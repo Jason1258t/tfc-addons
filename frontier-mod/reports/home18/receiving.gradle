@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('home18/receiving')
+        tasks.register('compileHomeReceivingChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/l1/CourierChecks.java'),project.file('reports/home18/HomeReceivingChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('homeReceivingChecks', JavaExec) {
+            dependsOn tasks.named('compileHomeReceivingChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target,sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.HomeReceivingChecks'
+        }
+    }
+}

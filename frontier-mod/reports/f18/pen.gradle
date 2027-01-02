@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/pen')
+        tasks.register('compilePenChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/PenChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=target
+        }
+        def nbt = layout.buildDirectory.file('f18/pen-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['penSeed','penChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compilePenChecks')
+                if (name=='penChecks') dependsOn tasks.named('penSeed')
+                maxHeapSize='256m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath=files(target,sourceSets.main.runtimeClasspath)
+                mainClass='frontier.PenChecks'
+                args(name,nbt.absolutePath)
+            }
+        }
+    }
+}

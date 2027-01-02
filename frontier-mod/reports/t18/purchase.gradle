@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('t18/purchase')
+        tasks.register('compileKitchenPurchaseChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/t18/KitchenPurchaseChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('kitchenPurchaseChecks', JavaExec) {
+            dependsOn tasks.named('compileKitchenPurchaseChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.KitchenPurchaseChecks'
+            args layout.buildDirectory.file('t18/kitchen-purchase.dat').get().asFile
+        }
+    }
+}

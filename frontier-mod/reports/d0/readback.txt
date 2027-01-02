@@ -1,0 +1,12 @@
+0 I cells 170 added 170 old changes 0 reference differences 0
+0 II cells 568 added 398 old changes 0 reference differences 0
+0 III cells 1252 added 684 old changes 0 reference differences 0
+90 I cells 170 added 170 old changes 0 reference differences 0
+90 II cells 568 added 398 old changes 0 reference differences 0
+90 III cells 1252 added 684 old changes 0 reference differences 0
+180 I cells 170 added 170 old changes 0 reference differences 0
+180 II cells 568 added 398 old changes 0 reference differences 0
+180 III cells 1252 added 684 old changes 0 reference differences 0
+270 I cells 170 added 170 old changes 0 reference differences 0
+270 II cells 568 added 398 old changes 0 reference differences 0
+270 III cells 1252 added 684 old changes 0 reference differences 0

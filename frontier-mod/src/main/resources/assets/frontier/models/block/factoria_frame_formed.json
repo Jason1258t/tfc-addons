@@ -1,7 +1,6 @@
 {
-  "parent": "minecraft:block/cube_column",
+  "parent": "frontier:block/factoria_frame",
   "textures": {
-    "side": "frontier:block/factoria_frame_formed",
-    "end": "frontier:block/factoria_frame_side"
+    "side": "frontier:block/factoria_frame_formed"
   }
 }

@@ -1,0 +1,25 @@
+20261227-202433-94fb
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-5b17d5b7.jar 5b17d5b74b24336556d082bf3e67f01953793c1128c9a59b5deb90f6f2910eae
+> frontiertest build
+FRONTIER FIRST STEPS PASS: рецепты, владелец, площадь, NPC, оборот, расписание, сформированность
+
+> frontierbaseline hire
+FRONTIER ECONOMY SEED PASS trader=9f384102-2e34-42a6-b146-7962bf520c38 turnover=200 uses=3/3/3 bank=64+64 next=168000/144000
+FRONTIER JOINT hire PASS tick=120000 process=70eb4db4-5602-40b9-867b-6d2afcd2a134 resident=549ee5ca-66f1-42ff-b7cd-3c850cb5ea88 vacancy=1bf74112-a1b7-4391-8cd2-f858c2b98ed7 trader=9f384102-2e34-42a6-b146-7962bf520c38 turnover=200 settled=403 paid=0 treasury=192 route=-
+
+> frontierbaseline save
+FRONTIER JOINT save PASS tick=120513 process=70eb4db4-5602-40b9-867b-6d2afcd2a134 resident=549ee5ca-66f1-42ff-b7cd-3c850cb5ea88 vacancy=1bf74112-a1b7-4391-8cd2-f858c2b98ed7 trader=9f384102-2e34-42a6-b146-7962bf520c38 turnover=200 settled=404 paid=64 treasury=128 route=WORK/ARRIVED
+
+20261227-202439-c571
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-5b17d5b7.jar 5b17d5b74b24336556d082bf3e67f01953793c1128c9a59b5deb90f6f2910eae
+мир: копия 20261227-202433-94fb
+> frontierbaseline reload
+FRONTIER ECONOMY RESTART PASS trader=9f384102-2e34-42a6-b146-7962bf520c38 turnover=200 uses=3/3/3 bank=64+64 next=168000/144000
+FRONTIER JOINT reload PASS tick=120785 process=8860a473-909a-47dd-b0f5-2038ed985f58 resident=549ee5ca-66f1-42ff-b7cd-3c850cb5ea88 vacancy=1bf74112-a1b7-4391-8cd2-f858c2b98ed7 trader=9f384102-2e34-42a6-b146-7962bf520c38 turnover=200 settled=404 paid=64 treasury=128 route=WORK/NO_PLAYER
+
+> frontierbaseline arrive
+FRONTIER JOINT arrive PASS tick=121286 process=8860a473-909a-47dd-b0f5-2038ed985f58 resident=549ee5ca-66f1-42ff-b7cd-3c850cb5ea88 vacancy=1bf74112-a1b7-4391-8cd2-f858c2b98ed7 trader=9f384102-2e34-42a6-b146-7962bf520c38 turnover=200 settled=404 paid=64 treasury=128 route=LEISURE/ARRIVED

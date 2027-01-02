@@ -1,0 +1,34 @@
+{
+  "frontier-mail-bag18": {
+    "steps": [
+      {"name":"bag","kind":"server","levelType":"minecraft:flat","save":true,
+       "cmd":["frontier-counter18-test bag","sleep 145","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 SAVED bag=2 private=true gear=returned promotion=true first=56 death=forced refunds=1"],
+       "failOn":["ASSERTFAIL"],"timeout":1800},
+      {"name":"loss","kind":"server","world":"bag","save":true,
+       "cmd":["frontier-counter18-test loss","sleep 18","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS bag=reload first=issued second=refunded refund=56 kitchen=56 city=0 replay=blocked"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  },
+  "frontier-mail-hold18": {
+    "steps": [
+      {"name":"hold","kind":"server","levelType":"minecraft:flat","save":true,
+       "cmd":["frontier-counter18-test hold","sleep 145","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 SAVED hold=2 blocked=after-pickup retry=200 kitchen=0 city=0"],
+       "failOn":["ASSERTFAIL"],"timeout":1800},
+      {"name":"unblock","kind":"server","world":"hold","save":true,
+       "cmd":["frontier-counter18-test unblock","sleep 50","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS hold=reload pair=retained retry=200 early=blocked death=forced refunds=56+56 paid=0 replay=blocked"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  },
+  "frontier-mail-kit18": {
+    "steps": [
+      {"name":"kit","kind":"server","levelType":"minecraft:flat","save":false,
+       "cmd":["frontier-counter18-test kit","sleep 18","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS kit=capacity hands=0 bag=64 carts=10,45 copies=0 backpack="],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  }
+}

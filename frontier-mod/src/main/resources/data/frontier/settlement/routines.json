@@ -1,0 +1,1 @@
+{"schema":"frontier-resident-routine/v1","retryTicks":100,"maxRequestsPerPhase":3,"maxRouteDistance":64,"playerRadius":128,"phases":[{"until":1000,"activity":"FOOD"},{"until":5500,"activity":"WORK"},{"until":6500,"activity":"FOOD"},{"until":9500,"activity":"WORK"},{"until":10500,"activity":"MARKET"},{"until":11001,"activity":"LEISURE"},{"until":24000,"activity":"REST"}]}

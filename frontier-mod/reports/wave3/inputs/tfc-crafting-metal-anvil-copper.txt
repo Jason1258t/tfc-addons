@@ -1,0 +1,23 @@
+tfc:crafting/metal/anvil/copper [minecraft:crafting_shaped] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:metal/anvil/copper «Медная наковальня»
+вход: #c:double_ingots/copper
+JSON (data/tfc/recipe/crafting/metal/anvil/copper.json):
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "key": {
+  "#": {
+   "tag": "c:double_ingots/copper"
+  }
+ },
+ "pattern": [
+  "###",
+  " # ",
+  "###"
+ ],
+ "result": {
+  "count": 1,
+  "id": "tfc:metal/anvil/copper"
+ }
+}

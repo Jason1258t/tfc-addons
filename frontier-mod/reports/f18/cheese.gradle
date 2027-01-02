@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/cheese')
+        tasks.register('compileCheeseChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/CheeseChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=target
+        }
+        tasks.register('cheeseChecks', JavaExec) {
+            dependsOn tasks.named('compileCheeseChecks')
+            maxHeapSize='320m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath=files(target,sourceSets.main.runtimeClasspath)
+            mainClass='frontier.CheeseChecks'
+        }
+    }
+}

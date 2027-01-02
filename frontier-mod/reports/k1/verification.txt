@@ -1,0 +1,6 @@
+PASS JVM1 same-chunk gate, owner, cook, duplicate, one bowl atomic refusal, snapshot PICKUP
+PASS JVM2 compressed job + real chest, six inputs once, stale marker, held items, custom components
+PASS full chest atomic refusal, two bowls, exact metadata, DONE and CANCELLED restart, retired UUID
+PASS quarantine and preserve invalid rows or duplicate IDs
+PASS municipal payroll, bed, store, artisan denied, cook provided by integration
+BUILD SUCCESSFUL in 10s

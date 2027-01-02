@@ -1,0 +1,7 @@
+c088ba2b388393ddb47a92bab57858bd78282a83edca120f75716fa67166e74b  mods/frontier-0.1.0-beta.1-devtest.jar
+29b632f2586e027dda968296ce8bc40ad4e3d049d5e1f29753f41d13c7d215b6  mods/frontier-0.1.0-beta.1.jar
+[11:43:35] [Server thread/INFO] [STDOUT/]: [frontier.devtest.FreeFarmTest:start:87]: Wave4 start farmer=1fd1e783-302d-4f9a-b184-1a5d1936d300 tax=1000bps treasury=0 owner!=buyer
+[11:43:38] [Server thread/INFO] [STDOUT/]: [frontier.devtest.FreeFarmTest:observe:125]: Wave4 arrived entity.easy_npc.villager vacancy=0 payroll=0 treasury=0 tick=130
+[11:43:40] [Server thread/INFO] [STDOUT/]: [frontier.devtest.FreeFarmTest:observe:153]: Wave4 purchase lot=b98a9990-7b08-4940-8fb3-98c507986296 receipt=c844ed04-0dbc-48fb-bea9-d6ce0d845bfa buyer=18 seeds=4 seller=12 replay=REPLAY oversell=REFUSED
+[11:43:44] [Server thread/INFO] [STDOUT/]: [frontier.devtest.FreeFarmTest:observe:159]: Wave4 PASS sale farmer=1fd1e783-302d-4f9a-b184-1a5d1936d300 lot=b98a9990-7b08-4940-8fb3-98c507986296 treasury=1 balance=11 carry=2000 wage=0 stock=2
+[11:46:19] [Server thread/INFO] [STDOUT/]: [frontier.devtest.FreeFarmTest:observe:118]: Wave4 PASS reload farmer=1fd1e783-302d-4f9a-b184-1a5d1936d300 lot=b98a9990-7b08-4940-8fb3-98c507986296 stock=2 balance=11 treasury=1 carry=2000 replaced=DENIED

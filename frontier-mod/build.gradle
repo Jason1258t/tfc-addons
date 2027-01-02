@@ -45,3 +45,60 @@ tasks.register('devtestJar', Jar) {
     archiveClassifier = 'devtest'
     from sourceSets.devtest.output
 }
+
+tasks.register('foundationSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.FoundationSelfTest'
+}
+
+tasks.register('visitorSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.VisitorSelfTest'
+}
+
+tasks.register('easyNpcContractTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.EasyNpcContractTest'
+    ['easyNpcJar', 'numismaticsJar'].each { key ->
+        if (project.hasProperty(key)) systemProperty "frontier.${key}", project.property(key)
+    }
+}
+
+tasks.register('tradeAccountingSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.TradeAccountingSelfTest'
+}
+
+tasks.register('marketCatalogSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.MarketCatalogSelfTest'
+}
+
+tasks.register('settlementRosterSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.SettlementRosterSelfTest'
+}
+tasks.register('settlementPayrollSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.SettlementPayrollSelfTest'
+}
+tasks.register('residentRoutineSelfTest', JavaExec) {
+    dependsOn tasks.named('devtestClasses')
+    classpath = sourceSets.devtest.runtimeClasspath
+    mainClass = 'frontier.devtest.ResidentRoutineSelfTest'
+}
+
+// Both sides of a restart chain must be reproducible from the same sources.
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+apply from: 'art/release18/people/wardrobe.gradle'

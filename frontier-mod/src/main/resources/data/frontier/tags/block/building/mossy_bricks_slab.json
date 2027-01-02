@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/mossy_bricks/andesite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/basalt_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/chalk_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/chert_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/claystone_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/conglomerate_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/dacite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/diorite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/dolomite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/gabbro_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/gneiss_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/granite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/limestone_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/marble_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/phyllite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/quartzite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/rhyolite_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/schist_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/shale_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/slate_slab",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/mossy_bricks/tuff_slab",
+      "required": false
+    }
+  ]
+}

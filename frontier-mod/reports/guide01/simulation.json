@@ -1,0 +1,29 @@
+{
+  "frontier-guidepair18": {
+    "steps": [
+      {
+        "name": "start", "kind": "server", "levelType": "minecraft:flat", "save": true,
+        "cmd": ["frontiertest guide01", "frontier-guidepair start", "sleep 235", "frontier-guidepair report"],
+        "expect": [
+          "FRONTIER GUIDE01 recipes=frame,core,planner,mailbox oak=planks registry=rope,bowl,carrot,cabbage",
+          "FRONTIER GUIDEPAIR SAVED actors=2 P7=done yard=II gallery=8 trades=2 wage=64 reserve=64 meals=12 foreign=blocked"
+        ],
+        "failOn": ["ASSERTFAIL"], "timeout": 1800
+      },
+      {
+        "name": "resume", "kind": "server", "world": "start", "save": false,
+        "cmd": ["frontier-guidepair resume", "sleep 235", "frontier-guidepair report"],
+        "expect": ["FRONTIER GUIDEPAIR PASS reload=II actors=2 P7=kept guestBook=empty guest=6 till=18 bowl=returned replay=blocked"],
+        "failOn": ["ASSERTFAIL"], "timeout": 1800
+      }
+    ]
+  },
+  "frontier-guide01": {
+    "scene": "frontier-guide01",
+    "shots": ["chapter-default", "yard-default", "chapter-alternate", "yard-alternate", "emi-mailbox", "applicant", "keeper", "courier", "sleeves", "keeper-return"]
+  },
+  "frontier-guide-look18": {
+    "scene": "frontier-guide-look18",
+    "shots": ["chapter-alternate", "applicant", "keeper", "courier", "sleeves", "keeper-return"]
+  }
+}

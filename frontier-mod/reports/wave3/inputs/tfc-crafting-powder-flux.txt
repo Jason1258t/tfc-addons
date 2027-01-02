@@ -1,0 +1,30 @@
+tfc:crafting/powder/flux [tfc:advanced_shapeless_crafting] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:powder/flux «Флюс»
+вход: #tfc:fluxstone, #c:tools/hammer
+JSON (data/tfc/recipe/crafting/powder/flux.json):
+{
+ "type": "tfc:advanced_shapeless_crafting",
+ "ingredients": [
+  {
+   "tag": "tfc:fluxstone"
+  },
+  {
+   "tag": "c:tools/hammer"
+  }
+ ],
+ "primary_ingredient": {
+  "tag": "c:tools/hammer"
+ },
+ "remainder": {
+  "modifiers": [
+   {
+    "type": "tfc:damage_crafting_remainder"
+   }
+  ]
+ },
+ "result": {
+  "count": 2,
+  "id": "tfc:powder/flux"
+ }
+}

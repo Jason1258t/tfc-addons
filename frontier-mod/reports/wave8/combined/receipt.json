@@ -1,0 +1,149 @@
+{
+  "source": "stand-queue",
+  "initialChainAccepted": false,
+  "originalPay": "20261228-153132-b38c",
+  "main": "91c3bfedf4d793c1a6caa3a951c0c4d9f47d48335a6f578854cd11c43667711e",
+  "overlay": [
+    "4bcdf7c21d096e64ca9de3e1523d8254412766449566f47461e0accd25c13dda",
+    "b64cb27539108c4874274f4813bdb1622b873fff2e760aad34e6954d4625a4c1",
+    "d33a33b46f923462ae6806a024851afaefa473ced0e95bf405f8ebc13abce767"
+  ],
+  "steps": [
+    {
+      "step": "sow",
+      "job": "20261228-153119-a0d4",
+      "worldJob": null,
+      "devtest": "26f910afe6788bba958d65ccd3d9f3d34e3da6460f01222e2d43a10114739d07",
+      "world": "7b0a026adad646cc29c302aefd4c6a9ea895219642f514a411f044444405a82f",
+      "runId": "tfc-profile-3459c95d-b0fc-4c97-ab5a-0de4b3e82108",
+      "checks": [
+        {
+          "name": "Готовность процесса",
+          "status": "passed"
+        },
+        {
+          "name": "Действия после готовности завершены",
+          "status": "passed"
+        },
+        {
+          "name": "Ответы RCON",
+          "status": "passed"
+        },
+        {
+          "name": "no-crash",
+          "status": "passed"
+        },
+        {
+          "name": "exit",
+          "status": "passed"
+        },
+        {
+          "name": "saved-world",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "step": "harvest",
+      "job": "20261228-153124-dbf0",
+      "worldJob": "20261228-153119-a0d4",
+      "devtest": "26f910afe6788bba958d65ccd3d9f3d34e3da6460f01222e2d43a10114739d07",
+      "world": "c2cbc014113bc36097451e83bdfacfd0cf2838db4b063ea01774d551314e96df",
+      "runId": "tfc-profile-4fe58e9d-004b-49cd-98a6-17f1c5b6e019",
+      "checks": [
+        {
+          "name": "Готовность процесса",
+          "status": "passed"
+        },
+        {
+          "name": "Действия после готовности завершены",
+          "status": "passed"
+        },
+        {
+          "name": "Ответы RCON",
+          "status": "passed"
+        },
+        {
+          "name": "no-crash",
+          "status": "passed"
+        },
+        {
+          "name": "exit",
+          "status": "passed"
+        },
+        {
+          "name": "saved-world",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "step": "pay",
+      "job": "20261228-160721-6b37",
+      "worldJob": "20261228-153124-dbf0",
+      "devtest": "e4187fbe477bfbb101099ecd03b5fa466142974ed450100de05b631d227289a9",
+      "world": "ec6e763bf28bdc0e32719fcfc96e49a3b0c58307dde6e68b88205211e304f042",
+      "runId": "tfc-profile-b7e44f44-9eed-4a73-ba3e-c63587707f1a",
+      "checks": [
+        {
+          "name": "Готовность процесса",
+          "status": "passed"
+        },
+        {
+          "name": "Действия после готовности завершены",
+          "status": "passed"
+        },
+        {
+          "name": "Ответы RCON",
+          "status": "passed"
+        },
+        {
+          "name": "no-crash",
+          "status": "passed"
+        },
+        {
+          "name": "exit",
+          "status": "passed"
+        },
+        {
+          "name": "saved-world",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "step": "eat",
+      "job": "20261228-160731-0c9d",
+      "worldJob": "20261228-160721-6b37",
+      "devtest": "e4187fbe477bfbb101099ecd03b5fa466142974ed450100de05b631d227289a9",
+      "world": "55ce44d409c853e223a1ec04d9b7b9ff95123b463dc3ab2f2bd01381468aec9c",
+      "runId": "tfc-profile-6da8a2e4-34fa-4fa2-af6f-c673aca446b2",
+      "checks": [
+        {
+          "name": "Готовность процесса",
+          "status": "passed"
+        },
+        {
+          "name": "Действия после готовности завершены",
+          "status": "passed"
+        },
+        {
+          "name": "Ответы RCON",
+          "status": "passed"
+        },
+        {
+          "name": "no-crash",
+          "status": "passed"
+        },
+        {
+          "name": "exit",
+          "status": "passed"
+        },
+        {
+          "name": "saved-world",
+          "status": "passed"
+        }
+      ]
+    }
+  ]
+}

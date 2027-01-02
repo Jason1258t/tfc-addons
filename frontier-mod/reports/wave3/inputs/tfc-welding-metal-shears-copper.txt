@@ -1,0 +1,23 @@
+tfc:welding/metal/shears/copper [tfc:welding] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:metal/shears/copper «Медные ножницы»
+вход: tfc:metal/knife_blade/copper «Лезвие медного ножа»
+раскладка (как в JEI): Сварка на наковальне [tfc:metal/anvil/bronze]
+  вход: tfc:metal/knife_blade/copper; tfc:metal/knife_blade/copper; #tfc:welding_flux (флюс)
+  выход: tfc:metal/shears/copper
+  условия: нагрев обе заготовки — до температуры сварки
+JSON (data/tfc/recipe/welding/metal/shears/copper.json):
+{
+ "type": "tfc:welding",
+ "bonus": "copy_worst",
+ "first_input": {
+  "item": "tfc:metal/knife_blade/copper"
+ },
+ "result": {
+  "count": 1,
+  "id": "tfc:metal/shears/copper"
+ },
+ "second_input": {
+  "item": "tfc:metal/knife_blade/copper"
+ }
+}

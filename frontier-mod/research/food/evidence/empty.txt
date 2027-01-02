@@ -1,0 +1,81 @@
+recipes 21507
+tfc:pot/soup_3 {"ingredients":[{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"}],"fluid_ingredient":{"fluid":"minecraft:water","amount":100},"duration":1200,"temperature":300.0,"type":"tfc:pot_soup"}
+tfc:pot/soup_4 {"ingredients":[{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"}],"fluid_ingredient":{"fluid":"minecraft:water","amount":100},"duration":1200,"temperature":300.0,"type":"tfc:pot_soup"}
+tfc:pot/soup_5 {"ingredients":[{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"},{"children":[{"tag":"tfc:usable_in_soup"},{"type":"tfc:not_rotten"}],"type":"tfc:and"}],"fluid_ingredient":{"fluid":"minecraft:water","amount":100},"duration":1200,"temperature":300.0,"type":"tfc:pot_soup"}
+tfc:barrel/curdled_milk absent
+tfc:barrel/milk_vinegar absent
+tfc:barrel/food/cheese absent
+firmalife:barrel_instant_fluid/milk_vinegar {"primary_fluid":{"tag":"firmalife:milks","amount":9},"added_fluid":{"fluid":"tfc:vinegar","amount":1},"output_fluid":{"id":"tfc:milk_vinegar","amount":10},"type":"tfc:barrel_instant_fluid"}
+firmalife:barrel_sealed/curdled_milk {"output_fluid":{"id":"tfc:curdled_milk","amount":2000},"input_item":{"item":"firmalife:rennet","count":1},"input_fluid":{"fluid":"minecraft:milk","amount":2000},"duration":4000,"type":"tfc:barrel_sealed"}
+firmalife:barrel_sealed/food/milk_curd {"output_item":{"id":"firmalife:food/milk_curd","count":1},"output_fluid":{"id":"firmalife:whey","amount":1000},"input_item":{"item":"firmalife:cheesecloth","count":1},"input_fluid":{"fluid":"tfc:curdled_milk","amount":1000},"duration":1000,"type":"tfc:barrel_sealed"}
+firmalife:crafting/cheesecloth {"key":{"X":{"tag":"tfc:high_quality_cloth"}},"pattern":["XX"],"result":{"id":"firmalife:cheesecloth","count":8},"category":"misc","type":"minecraft:crafting_shaped"}
+firmalife:barrel_sealed/gouda_wheel {"output_item":{"id":"firmalife:gouda_wheel","count":1},"input_item":{"children":[{"item":"firmalife:food/milk_curd"},{"type":"tfc:not_rotten"}],"type":"tfc:and","count":3},"input_fluid":{"fluid":"tfc:salt_water","amount":750},"duration":16000,"type":"tfc:barrel_sealed"}
+tfc:crafting/wooden_bucket {"key":{"L":{"tag":"tfc:lumber"}},"pattern":["L L"," L "],"result":{"id":"tfc:wooden_bucket","count":1},"category":"misc","type":"minecraft:crafting_shaped"}
+tfc:knapping/ceramic/unfired_pot {"knapping_type":"tfc:clay","pattern":["#   #","#   #","#   #","#####"," ### "],"result":{"id":"tfc:ceramic/unfired_pot","count":1},"type":"tfc:knapping"}
+tfc:heating/ceramic/pot {"temperature":1399.0,"ingredient":{"item":"tfc:ceramic/unfired_pot"},"result_item":{"id":"tfc:ceramic/pot","count":1},"type":"tfc:heating"}
+tfc:knapping/ceramic/unfired_bowl {"knapping_type":"tfc:clay","pattern":["#   #"," ### ","     ","#   #"," ### "],"result":{"id":"tfc:ceramic/unfired_bowl","count":4},"type":"tfc:knapping"}
+tfc:heating/ceramic/bowl {"temperature":1399.0,"ingredient":{"item":"tfc:ceramic/unfired_bowl"},"result_item":{"id":"tfc:ceramic/bowl","count":1},"type":"tfc:heating"}
+tfc:crafting/firestarter {"key":{"S":{"tag":"c:rods/wooden"}},"pattern":[" S","S "],"result":{"id":"tfc:firestarter","count":1},"category":"misc","type":"minecraft:crafting_shaped"}
+firmalife:crafting/climate_station absent
+tfc:loom/wool_cloth {"ingredient":{"item":"tfc:wool_yarn","count":16},"result":{"id":"tfc:wool_cloth","count":1},"steps":16,"texture":"minecraft:block/white_wool","type":"tfc:loom"}
+tfc:crafting/wood/barrel/oak {"key":{"L":{"item":"tfc:wood/lumber/oak"}},"pattern":["L L","L L","LLL"],"result":{"id":"tfc:wood/barrel/oak","count":1},"category":"misc","type":"minecraft:crafting_shaped"}
+tfc:crafting/stone/hoe/igneous_extrusive {"key":{"X":{"item":"tfc:stone/hoe_head/igneous_extrusive"},"S":{"tag":"c:rods/wooden"}},"pattern":["X","S"],"result":{"stack":{"id":"tfc:stone/hoe/igneous_extrusive","count":1},"modifiers":[{"type":"tfc:copy_forging_bonus"}]},"type":"tfc:advanced_shaped_crafting"}
+tfc:crafting/stone/knife/igneous_extrusive {"key":{"X":{"item":"tfc:stone/knife_head/igneous_extrusive"},"S":{"tag":"c:rods/wooden"}},"pattern":["X","S"],"result":{"stack":{"id":"tfc:stone/knife/igneous_extrusive","count":1},"modifiers":[{"type":"tfc:copy_forging_bonus"}]},"type":"tfc:advanced_shaped_crafting"}
+use tfc:stone/hoe/igneous_extrusive CONSUME damage=1 hand=1 tfc:stone/hoe/igneous_extrusive target=Block{tfc:farmland/mollisol} above=Block{minecraft:air}
+use tfc:seeds/carrot CONSUME damage=0 hand=0 minecraft:air target=Block{tfc:farmland/mollisol} above=Block{tfc:crop/carrot}[age=0]
+climate carrot ClimateRange[minHydration=15, maxHydration=85, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] valid27=true valid28=false
+use tfc:stone/hoe/igneous_extrusive CONSUME damage=1 hand=1 tfc:stone/hoe/igneous_extrusive target=Block{tfc:farmland/mollisol} above=Block{minecraft:air}
+use tfc:seeds/cabbage CONSUME damage=0 hand=0 minecraft:air target=Block{tfc:farmland/mollisol} above=Block{tfc:crop/cabbage}[age=0]
+climate cabbage ClimateRange[minHydration=10, maxHydration=65, hydrationWiggleRange=0, minTemperature=-10.0, maxTemperature=27.0, temperatureWiggleRange=0.0] valid27=true valid28=false
+cow ADULT ready=true tfc:ceramic/bowl PASS cd=0 uses=0 held={count:1,id:"tfc:ceramic/bowl"}
+cow ADULT ready=true tfc:wooden_bucket CONSUME cd=24000 uses=1 held={components:{"tfc:fluid":{amount:1000,id:"minecraft:milk"}},count:1,id:"tfc:wooden_bucket"}
+pour CONSUME hand={count:1,id:"tfc:wooden_bucket"} barrel={excess:[],inventory:{Items:[],Size:3},tank:{Fluid:{amount:1000,id:"minecraft:milk"}}}
+repeat PASS cd=24000 uses=1 held={count:1,id:"tfc:wooden_bucket"}
+assembly curdled_milk fill=4000 rest=0 minecraft:air matches=true
+result {excess:[],inventory:{Items:[],Size:3},tank:{Fluid:{amount:4000,id:"tfc:curdled_milk"}}}
+assembly food/milk_curd fill=4000 rest=0 minecraft:air matches=true
+result {excess:[],inventory:{Items:[{Slot:2,components:{"tfc:food":{creation_date:7056000L}},count:4,id:"firmalife:food/milk_curd"}],Size:3},tank:{Fluid:{amount:4000,id:"firmalife:whey"}}}
+assembly gouda_wheel fill=1000 rest=0 minecraft:air matches=true
+result {excess:[],inventory:{Items:[{Slot:2,count:1,id:"firmalife:gouda_wheel"}],Size:3},tank:{Fluid:{amount:250,id:"tfc:salt_water"}}}
+use minecraft:stick FAIL damage=0 hand=1 minecraft:stick target=Block{firmalife:gouda_wheel}[age=fresh,aging=false,count=4,rack=false] above=Block{minecraft:air}
+use tfc:stone/knife/igneous_extrusive CONSUME damage=0 hand=1 tfc:stone/knife/igneous_extrusive target=Block{firmalife:gouda_wheel}[age=fresh,aging=false,count=3,rack=false] above=Block{minecraft:air}
+cut {components:{"tfc:food":{creation_date:7056000L,traits:["firmalife:fresh"]}},count:1,id:"firmalife:food/gouda"}
+use firmalife:gouda_wheel CONSUME damage=0 hand=0 minecraft:air target=Block{firmalife:sealed_bricks} above=Block{firmalife:gouda_wheel}[age=fresh,aging=false,count=4,rack=false]
+use tfc:ceramic/pot CONSUME damage=0 hand=0 minecraft:air target=Block{tfc:pot}[axis=x,lit=false,smoke_level=0] above=Block{minecraft:air}
+water 1000
+rotten matches=false {inventory:{Items:[{Slot:4,components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/carrot"},{Slot:5,components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/carrot"},{Slot:6,components:{"tfc:food":{creation_date:-4L}},count:1,id:"tfc:food/cabbage"}],Size:9},tank:{Fluid:{amount:1000,id:"minecraft:water"}}}
+fresh matches=true hot300=false hot301=true noFuelLight=false
+before {inventory:{Items:[{Slot:4,components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/carrot"},{Slot:5,components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/carrot"},{Slot:6,components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/cabbage"}],Size:9},tank:{Fluid:{amount:1000,id:"minecraft:water"}}}
+selected tfc:pot/soup_3
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=41 temperature=0.0 progress=0 output=null
+fuel rest=0 minecraft:air
+fuel {inventory:{Items:[{Slot:0,count:1,id:"tfc:wood/log/oak"},{Slot:4,components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/carrot"},{Slot:5,components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/carrot"},{Slot:6,components:{"tfc:food":{creation_date:7056000L}},count:1,id:"tfc:food/cabbage"}],Size:9},tank:{Fluid:{amount:1000,id:"minecraft:water"}}}
+light=true
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=200 temperature=139.0 progress=0 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=400 temperature=339.0 progress=-38 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=600 temperature=539.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=800 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=1000 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=1200 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=1400 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=1600 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=1800 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=2000 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=2200 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=2400 temperature=728.0 progress=-99 output=null
+cellar Block{firmalife:gouda_wheel}[age=fresh,aging=true,count=4,rack=false]
+tick=2600 temperature=728.0 progress=-99 output=null
+TIMEOUT

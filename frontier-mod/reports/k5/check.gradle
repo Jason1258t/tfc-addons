@@ -1,0 +1,17 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileMunicipalLunchChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k5/MunicipalLunchChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k5/classes')
+        }
+        tasks.register('municipalLunchChecks', JavaExec) {
+            dependsOn tasks.named('compileMunicipalLunchChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(layout.buildDirectory.dir('k5/classes'), sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.MunicipalLunchChecks'
+        }
+    }
+}

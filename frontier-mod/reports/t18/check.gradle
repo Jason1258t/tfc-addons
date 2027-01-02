@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('t18/classes')
+        tasks.register('compileFieldLayoutChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/t18/FieldLayoutChecks.java'), project.file('reports/t18/FieldLayoutMapChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('fieldLayoutChecks', JavaExec) {
+            dependsOn tasks.named('compileFieldLayoutChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.FieldLayoutChecks'
+        }
+    }
+}

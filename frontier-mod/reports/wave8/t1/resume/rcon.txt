@@ -1,0 +1,5 @@
+> frontier-t1-test resume
+T1 START resume
+
+> frontier-t1-test report
+FRONTIER T1 RESUME PASS field=3b8d93d1-e902-42de-8e76-723917f0b5f0 secondOrder=1332d7af-5d49-43f3-9213-ad204d12b149 placement=blocked spentOnDenial=0 moved=1 released=1 replay=blocked water=intact survey=a6785c6a-c44d-416b-bd75-7e21b2084962 corrected=MILL width=3 revision=2 goods=7 title=unchanged split=52f9eae4-26db-496a-976a-5631c8ca3251 protected=3 review=2 phase=0 ticks=-1

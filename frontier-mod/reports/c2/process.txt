@@ -1,0 +1,56 @@
+expand sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+expand sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+C1 core=549755822280 residents=16 live=16 day=1 paid=1024 owed=0 cog=44 proof=16 accounts=16
+C1 core=3023656984776 residents=1 live=1 day=1 paid=64 owed=0 cog=59 proof=1 accounts=1
+[10:53:21] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify16 tick=528
+[10:53:21] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS add17 tick=529
+C1 core=549755822280 residents=17 live=17 day=1 paid=1024 owed=0 cog=44 proof=16 accounts=16
+C1 core=3023656984776 residents=1 live=1 day=1 paid=64 owed=0 cog=59 proof=1 accounts=1
+[10:53:28] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify17 tick=671
+[10:53:29] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS add30 tick=672
+C1 core=549755822280 residents=30 live=30 day=2 paid=2880 owed=64 cog=0 proof=45 accounts=30
+C1 core=3023656984776 residents=1 live=1 day=2 paid=128 owed=0 cog=58 proof=2 accounts=1
+[10:53:41] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify30 tick=923
+[10:53:41] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE expand
+first sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+first sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+C1 core=549755822280 residents=30 live=30 day=2 paid=2880 owed=64 cog=0 proof=45 accounts=30
+C1 core=3023656984776 residents=1 live=1 day=2 paid=128 owed=0 cog=58 proof=2 accounts=1
+[10:54:01] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify30 tick=1105
+[10:54:01] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE first
+second sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+second sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+C1 core=549755822280 residents=30 live=30 day=2 paid=2880 owed=64 cog=0 proof=45 accounts=30
+C1 core=3023656984776 residents=1 live=1 day=2 paid=128 owed=0 cog=58 proof=2 accounts=1
+[10:54:19] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify30 tick=1286
+[10:54:19] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE second
+cut sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+cut sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+C1 core=549755822280 residents=30 live=30 day=2 paid=2880 owed=64 cog=0 proof=45 accounts=30
+C1 core=3023656984776 residents=1 live=1 day=2 paid=128 owed=0 cog=58 proof=2 accounts=1
+[10:54:36] [Server thread/INFO] [minecraft/MinecraftServer]: C1 PASS verify30 tick=1427
+C2 town=99c63b02-a796-36ba-94f7-5ca00d255495 day=2 paid=2880 owed=64 cog=0 HELD=false neighbour=58 treasury=BlockPos{x=4, y=200, z=2}
+[10:54:36] [Server thread/INFO] [minecraft/MinecraftServer]: C2 PASS fund tick=1427
+[10:54:36] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+C2 town=99c63b02-a796-36ba-94f7-5ca00d255495 day=2 paid=2880 owed=64 cog=40 HELD=false neighbour=58 treasury=BlockPos{x=4, y=200, z=2}
+[10:54:36] [Server thread/INFO] [minecraft/MinecraftServer]: C2 PASS arm tick=1429
+C2 INTERRUPT after shrink cog=39 book=2880 tick=1440
+C2 SIGKILL own child confirmed 82250
+DONE cut
+recover sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+recover sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+[10:54:48] [Server thread/INFO] [frontier/]: Restoring settlement journal 134 over roster 133 payroll 133
+[10:54:48] [Server thread/WARN] [frontier/]: Payroll HELD 99c63b02-a796-36ba-94f7-5ca00d255495 касса 1099511636168 договор 5308cc8f-f134-4d1e-9976-154d104b5c03 день 3 сумма 64 spur тик 1440 нет точной квитанции незавершённого списания. Сверьте журнал и чанк кассы с резервной копией. После восстановления точной квитанции выполните payroll-resolve.
+C2 town=99c63b02-a796-36ba-94f7-5ca00d255495 day=3 paid=2880 owed=64 cog=40 HELD=true neighbour=57 treasury=BlockPos{x=4, y=200, z=2}
+[10:55:02] [Server thread/INFO] [minecraft/MinecraftServer]: C2 PASS held tick=1709
+[10:55:02] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE recover
+repeat sha256 frontier-0.1.0-beta.1-devtest.jar 07904f4ac8abef2ea866354ca482aa2f26d5cee4debe81e58e7d5505fd73a587
+repeat sha256 frontier-0.1.0-beta.1.jar b4ceff0d0c4633123a121244e72582063fc99ec11d7b6fb5e3cac22e879f2eb3
+C2 town=99c63b02-a796-36ba-94f7-5ca00d255495 day=3 paid=2880 owed=64 cog=40 HELD=true neighbour=57 treasury=BlockPos{x=4, y=200, z=2}
+[10:55:21] [Server thread/INFO] [minecraft/MinecraftServer]: C2 PASS held tick=1870
+[10:55:21] [Server thread/INFO] [minecraft/MinecraftServer]: Saved the game
+DONE repeat

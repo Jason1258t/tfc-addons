@@ -1,0 +1,20 @@
+be212a417ab2798479813827dba5609e97f9d251
+48c93b012490c13050a6cb35a32168ea055832b90277719e247d1908d79377b7
+b127ba92354fd3576eb96bbc5db2531a2349db2eec66d821f68c2f63c4ff376a
+sow 20261228-151435-9220
+> frontier-f6-test start
+FRONTIER F6 RUNNING start
+
+> frontier-f6-test report
+FRONTIER F6 CARRY order=00000000-0000-0007-0000-000000000005 farmer=01823515-c40c-47b9-ae92-0b36201e2d23 growing=11 ground=0 home=0 food=7 seeds=1 mode=start step=3 ticks=779
+harvest 20261228-151440-ee77
+> frontier-f6-test resume
+FRONTIER F6 RUNNING resume
+
+> frontier-f6-test report
+ASSERTFAIL F6 java.lang.AssertionError: bad planting View[order=00000000-0000-0007-0000-000000000005, soil=BlockPos{x=1627, y=199, z=1604}, phase=SKIPPED, status=CROP_MISSING, crop=cabbage, hydration=30, temperature=23.15384, age=0, seeds=0, food=0] mode=resume step=4 ticks=215
+
+> frontier-w8-test stop
+ASSERTFAIL Wave 8 java.lang.IllegalArgumentException: settlement requires nearby owner/operator and actual core
+
+> frontier-f6-test release

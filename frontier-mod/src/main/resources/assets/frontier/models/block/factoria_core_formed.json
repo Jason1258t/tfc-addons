@@ -1,9 +1,7 @@
 {
-  "parent": "minecraft:block/orientable_with_bottom",
+  "parent": "frontier:block/factoria_core",
   "textures": {
-    "front": "frontier:block/factoria_core_front",
-    "side": "frontier:block/factoria_frame_formed",
-    "top": "frontier:block/factoria_roof",
-    "bottom": "tfc:block/wood/planks/oak"
+    "front": "frontier:block/factoria_core_front_formed",
+    "side": "frontier:block/factoria_core_side_formed"
   }
 }

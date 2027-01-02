@@ -1,0 +1,2 @@
+profile-2026-12-30_16.13.53.sparkprofile entities=0 heapBytes=3137339392 collectionUsageBytes={G1 Eden Space=0, G1 Old Gen=2122317824, G1 Survivor Space=121634816} sumBytes=2243952640
+profile-2026-12-30_16.14.15.sparkprofile entities=6 heapBytes=2134900736 collectionUsageBytes={G1 Eden Space=0, G1 Old Gen=2009071616, G1 Survivor Space=46137344} sumBytes=2055208960

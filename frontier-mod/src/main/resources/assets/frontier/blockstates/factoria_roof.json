@@ -1,6 +1,23 @@
 {
   "variants": {
-    "formed=false": { "model": "frontier:block/factoria_roof" },
-    "formed=true": { "model": "frontier:block/factoria_roof_formed" }
+    "formed=false": {"model": "frontier:block/factoria_roof"},
+    "formed=true,section=center,snowy=false": {"model": "frontier:block/factoria_roof_formed"},
+    "formed=true,section=center,snowy=true": {"model": "frontier:block/factoria_roof_formed_snow"},
+    "formed=true,section=north,snowy=false": {"model": "frontier:block/factoria_roof_edge"},
+    "formed=true,section=north,snowy=true": {"model": "frontier:block/factoria_roof_edge_snow"},
+    "formed=true,section=east,snowy=false": {"model": "frontier:block/factoria_roof_edge", "y": 90},
+    "formed=true,section=east,snowy=true": {"model": "frontier:block/factoria_roof_edge_snow", "y": 90},
+    "formed=true,section=south,snowy=false": {"model": "frontier:block/factoria_roof_edge", "y": 180},
+    "formed=true,section=south,snowy=true": {"model": "frontier:block/factoria_roof_edge_snow", "y": 180},
+    "formed=true,section=west,snowy=false": {"model": "frontier:block/factoria_roof_edge", "y": 270},
+    "formed=true,section=west,snowy=true": {"model": "frontier:block/factoria_roof_edge_snow", "y": 270},
+    "formed=true,section=north_west,snowy=false": {"model": "frontier:block/factoria_roof_corner"},
+    "formed=true,section=north_west,snowy=true": {"model": "frontier:block/factoria_roof_corner_snow"},
+    "formed=true,section=north_east,snowy=false": {"model": "frontier:block/factoria_roof_corner", "y": 90},
+    "formed=true,section=north_east,snowy=true": {"model": "frontier:block/factoria_roof_corner_snow", "y": 90},
+    "formed=true,section=south_east,snowy=false": {"model": "frontier:block/factoria_roof_corner", "y": 180},
+    "formed=true,section=south_east,snowy=true": {"model": "frontier:block/factoria_roof_corner_snow", "y": 180},
+    "formed=true,section=south_west,snowy=false": {"model": "frontier:block/factoria_roof_corner", "y": 270},
+    "formed=true,section=south_west,snowy=true": {"model": "frontier:block/factoria_roof_corner_snow", "y": 270}
   }
 }

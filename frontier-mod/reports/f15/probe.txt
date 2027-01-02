@@ -1,0 +1,22 @@
+cards=43 max(name/kind/resource/cooling/stage/hint)=[30, 25, 22, 30, 23, 101] maxId=49
+afc 140
+barrels_2012 0
+beneath 10
+better_fluids 5
+cold_sweat 1
+create 6
+create_connected 1
+createdeco 16
+destroy 1
+destroy_extras 15
+dndecor 1
+farmersdelight 11
+firmalife 100
+firmalifehardcore 0
+functionalstorage 49
+immersiveengineering 6
+minecraft 21
+sophisticatedbackpacks 6
+tfc 117
+tfcsbu 6
+PASS jars=20 blockstates=512

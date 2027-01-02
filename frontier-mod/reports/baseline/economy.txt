@@ -1,0 +1,17 @@
+20261227-201829-34a8
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-5b17d5b7.jar 5b17d5b74b24336556d082bf3e67f01953793c1128c9a59b5deb90f6f2910eae
+> frontiertest build
+FRONTIER FIRST STEPS PASS: рецепты, владелец, площадь, NPC, оборот, расписание, сформированность
+
+> frontiereconomy seed
+FRONTIER ECONOMY SEED PASS trader=37c82a49-bf93-4f91-ad4a-eeb9f04ebba0 turnover=59 uses=3/3/3 bank=64+64 next=48002/24002
+
+20261227-201836-e9a1
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-5b17d5b7.jar 5b17d5b74b24336556d082bf3e67f01953793c1128c9a59b5deb90f6f2910eae
+мир: копия 20261227-201829-34a8
+> frontiereconomy check
+FRONTIER ECONOMY RESTART PASS trader=37c82a49-bf93-4f91-ad4a-eeb9f04ebba0 turnover=59 uses=3/3/3 bank=64+64 next=48002/24002

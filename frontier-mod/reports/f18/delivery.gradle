@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileDeliveryChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/l1/CourierChecks.java'),project.file('reports/f18/DeliveryChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('f18/delivery')
+        }
+        def file = layout.buildDirectory.file('f18/delivery-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['deliverySeed', 'deliveryChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileDeliveryChecks')
+                if (name == 'deliveryChecks') dependsOn tasks.named('deliverySeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('f18/delivery'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.DeliveryChecks'
+                args(name == 'deliverySeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}

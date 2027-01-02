@@ -1,0 +1,29 @@
+25c9202
+58d4ce2a27cce36eb96772b740f645be3684354a1e3705ce13bbd84da9b6babf  build/wave12/travel/frontier-0.1.0-beta.1-devtest.jar
+ed8a8be3dba4c2c9cd15653c79d88cb8e3ef6758601b8502a27f2c93595d477a  build/wave12/travel/frontier-0.1.0-beta.1.jar
+K6 FIRST address=2 sold=1 till=6 reserved=1
+K6 PASS sold=2 till=12 outstanding=0 replay=stable
+FRONTIER T2 OFFLINE PASS assertions=241
+BUILD SUCCESSFUL in 11s
+12 actionable tasks: 9 executed, 3 up-to-date
+
+20261228-190855-98f3 → 20261228-190900-4221
+> frontier-t2-test seed
+T2 START seed
+
+> frontier-t2-test report
+FRONTIER T2 SEED PASS worker=8f86a3a2-20e2-4cac-92b0-4014cf0ec6e3 held=4 paid=0 area=512 closed=true refund=4 phase=0 ticks=-1 BLOCKED 0 Нет пути к точке 1612, 200, 1620
+
+> frontier-t2-test resume
+T2 START resume
+
+> frontier-t2-test report
+ASSERTFAIL T2 resume java.lang.AssertionError: survey timeout View[id=00000000-0000-0009-0000-000000000002, worker=8f86a3a2-20e2-4cac-92b0-4014cf0ec6e3, low=BlockPos{x=1612, y=199, z=1620}, high=BlockPos{x=1616, y=202, z=1624}, area=25, budget=4, held=4, paid=0, visited=4, total=4, phase=BLOCKED, status=Нет опоры у цели] phase=2 ticks=-1 BLOCKED 4 Нет опоры у цели
+
+[28Dec2026 19:20:36.374] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 WALKING 4 Вернуть рейку tick=229
+[28Dec2026 19:20:36.866] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 WALKING 4 Возвращение 1612, 200, 1605 tick=239
+[28Dec2026 19:20:39.869] [Server thread/INFO] [STDOUT/]: [frontier.devtest.SupplyTest:trace:46]: Wave6 T2 BLOCKED 4 Нет опоры у цели tick=299
+
+world/entities/r.3.3.mca
+b4a978089dc345bb6e135e0cfb3ac324a707c2386bf4f104bdcb39790f86487f
+{'id': String('easy_npc:villager'), 'OnGround': Byte(0), 'NoGravity': None, 'NoAI': None, 'Pos': List[Double]([Double(1612.4999545537198), Double(200.41084062504456), Double(1605.233870606995)]), 'Motion': List[Double]([Double(0.0), Double(-0.30431682745754424), Double(-0.06532266626155525)]), 'FallDistance': Float(0.46415936946868896)}

@@ -1,0 +1,24 @@
+{
+  "values": [
+    {
+      "id": "tfc:metal/block/wrought_iron",
+      "required": false
+    },
+    {
+      "id": "tfc:metal/block/copper",
+      "required": false
+    },
+    {
+      "id": "tfc:metal/block/brass",
+      "required": false
+    },
+    {
+      "id": "tfc:metal/block/bronze",
+      "required": false
+    },
+    {
+      "id": "tfc:metal/block/steel",
+      "required": false
+    }
+  ]
+}

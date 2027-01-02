@@ -1,0 +1,40 @@
+{
+  "git": {
+    "commit": "6442689f2953d74fd2be6d1bc4e2b55563230605",
+    "dirty": 0
+  },
+  "steps": [
+    {
+      "step": "start",
+      "job": "20261228-204347-3433",
+      "worldJob": null,
+      "sales": 0,
+      "till": 0
+    },
+    {
+      "step": "pickup",
+      "job": "20261228-204352-11ac",
+      "worldJob": "20261228-204347-3433",
+      "sales": 1,
+      "till": 6
+    },
+    {
+      "step": "fed",
+      "job": "20261228-204359-c808",
+      "worldJob": "20261228-204352-11ac",
+      "sales": 1,
+      "till": 6
+    }
+  ],
+  "main": "c1923d4787260472691c7a231f40249d893b6c6ecaaec6b435807fa3cfeeea36",
+  "devtest": "7d71258e5dd5ab40c27b3c4ea17a711e2bdb8ccc65721e8d30f58f93aa3ccf78",
+  "cook": "85af3af7-cc6d-489c-ba2c-1544933e9df2",
+  "order": "0a436196-d158-3c80-b58b-1cf740114f14",
+  "town": "bf15fa0d-96f2-4443-abab-fff4838e0234",
+  "owner": "00000000-0000-0005-0000-000000000001",
+  "buyer": "0e39ba87-844d-4937-89ee-9239600d81ba",
+  "ticket": "c1438d2e-bf36-418b-88d1-b9fc1298b8bd",
+  "service": "14413f0b-61d6-4a04-8628-c92811f3fd2e",
+  "created": 7056000,
+  "seal": "8017c965-4ac0-4962-9b15-4ef79ea19c9e"
+}

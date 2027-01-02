@@ -1,3 +1,17 @@
 {
-  "parent": "frontier:block/construction_table"
+  "parent": "frontier:block/construction_table",
+  "display": {
+    "gui": {
+      "rotation": [
+        36,
+        201,
+        0
+      ],
+      "scale": [
+        0.61,
+        0.61,
+        0.61
+      ]
+    }
+  }
 }

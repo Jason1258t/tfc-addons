@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["CPC", "BRB", "BBB"],
+  "key": {
+    "C": {"item":"tfc:metal/ingot/copper"},
+    "P": {"item":"minecraft:paper"},
+    "B": {"tag":"minecraft:planks"},
+    "R": {"item":"tfc:rope"}
+  },
+  "result": {"id":"frontier:factoria_core"}
+}

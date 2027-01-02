@@ -1,0 +1,22 @@
+tfc:casting/copper_knife_blade [tfc:casting] — работает
+источник: TerraFirmaCraft-NeoForge-1.21.1-4.2.9
+выход: tfc:metal/knife_blade/copper «Лезвие медного ножа»
+вход: tfc:metal/copper «Медь», tfc:ceramic/knife_blade_mold «Форма лезвия ножа»
+раскладка (как в JEI): Литьё в форму [tfc:ceramic/ingot_mold]
+  вход: tfc:ceramic/knife_blade_mold (форма); tfc:metal/copper 100 мБ
+  выход: tfc:metal/knife_blade/copper
+JSON (data/tfc/recipe/casting/copper_knife_blade.json):
+{
+ "type": "tfc:casting",
+ "fluid": {
+  "amount": 100,
+  "fluid": "tfc:metal/copper"
+ },
+ "mold": {
+  "item": "tfc:ceramic/knife_blade_mold"
+ },
+ "result": {
+  "count": 1,
+  "id": "tfc:metal/knife_blade/copper"
+ }
+}

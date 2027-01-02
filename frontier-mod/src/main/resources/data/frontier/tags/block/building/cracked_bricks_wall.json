@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/cracked_bricks/andesite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/basalt_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/chalk_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/chert_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/claystone_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/conglomerate_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/dacite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/diorite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/dolomite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/gabbro_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/gneiss_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/granite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/limestone_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/marble_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/phyllite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/quartzite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/rhyolite_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/schist_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/shale_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/slate_wall",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/tuff_wall",
+      "required": false
+    }
+  ]
+}

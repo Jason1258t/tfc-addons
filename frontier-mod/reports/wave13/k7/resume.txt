@@ -1,0 +1,14 @@
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-37146e79.jar, frontier-0.1.0-beta.1-devtest-e03f613f.jar
+свои sha256: frontier-0.1.0-beta.1-37146e79.jar 37146e791d69bc21c1345f3cdc5eedb0c14b477a34afff5af902161b9c5f6f09; frontier-0.1.0-beta.1-devtest-e03f613f.jar e03f613fe19090dbac5b9de4c3ab13de5b0fc2086ae27a136cafd400e302a79b
+сервер загрузился за 108 с
+мир: копия 20261228-200458-c61c
+мир сохранён: /home/master/tfc-stand/queue/jobs/20261228-200502-82b3/standalone/legacy/world
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-200502-82b3/standalone/results
+> frontier-k7-test resume
+
+> frontier-k7-test report
+FRONTIER K7 RESUMED order=00000000-0000-000d-0000-000000000048 date=7056000 served=2 till=12 pot=0 replay=stable ticks=175

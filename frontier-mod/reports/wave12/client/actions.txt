@@ -1,0 +1,37 @@
+20261228-191208-b40e
+e28a1d218251cd1f416b44a9d98bf1faccafadbb3f4b0bf1c310c5c657ea5979  reports/wave12/client/conflicts.png
+9a80c07fc7f0821707a680536b07a1d0efe83d48421c4e55f74f8e987c41ac85  reports/wave12/client/corrected.png
+b413fd97609bc8e7690547740cd8cda1f32510a649c645dc60fe4e4710d5e2ce  reports/wave12/client/found.png
+80f74009f53c3deb16246f32eb6208c8c1d69a222ad6c14fe7eb0b5ba9ff558a  reports/wave12/client/proposal.png
+SCENE NOTE мир tfc:overworld, сид 20261113
+SCENE NOTE мир открыт, экранов загрузки нет: через 12 тиков
+SCENE NOTE встроенный сервер догнал клиент: через 313 тиков
+SCENE NOTE площадка: середина 20996, 74, -11629, радиус 21, высота 19, генератор TFCChunkGenerator
+SCENE NOTE площадка у клиента: клиент видит 38829 блоков сервера через 3 тиков
+SCENE NOTE клиент получил меню: через 0 тиков
+SCENE NOTE первоначальная карта: через 7 тиков
+SCENE NOTE предварительная проверка: через 1 тиков
+SCENE OK участок свободен
+SCENE NOTE граница утверждена: через 3 тиков
+SCENE OK 18 на 18
+SCENE OK прежний рынок
+SCENE NOTE карточка находки: через 3 тиков
+SCENE NOTE ручная правка принята: через 2 тиков
+SCENE OK выделена мастерская
+SCENE OK левый и правый объекты
+SCENE NOTE карта обновлена: через 1 тиков
+SCENE NOTE пересечение с полем: через 2 тиков
+SCENE OK Склад 5×5 и въезд 3×2 · свободно 174 клеток
+SCENE NOTE свободная площадка: через 4 тиков
+SCENE NOTE бронь получена: через 2 тиков
+SCENE OK объём 174
+SCENE NOTE бронь видна владельцу: через 4 тиков
+SCENE NOTE отмена брони: через 5 тиков
+SCENE OK поле осталось
+SCENE NOTE предмет в руке: через 0 тиков
+SCENE OK поле защищено
+SCENE OK виден один сундук после отказа
+SCENE OK установлен один сундук
+SCENE END PASS frontier-land-book
+main c2a032dcea2405d1aff994921528223c2f6a12db877d6755f71862fecedb830e
+devtest 32724d309912164eab47ddc0fe71831a1dc926ceab8e17cda7d880b8cc250b3d

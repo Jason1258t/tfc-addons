@@ -1,0 +1,9 @@
+Самостоятельный стенд 0.13.1; SHA256 04051d5b408e4fad9c8c396af001bbc5d81172706f77b10e810c5f856ae2d0ca.
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОВАЛЕНА.
+Сеть: только loopback; проба воркера и внешняя проверка живой Java сохранены.
+свои: frontier-0.1.0-beta.1-131c5afb.jar, frontier-0.1.0-beta.1-devtest-2e038002.jar
+свои sha256: frontier-0.1.0-beta.1-131c5afb.jar 131c5afb4fce77e3a2854d6b75576dcbb94adac7db2c0658d3f49910dfadf3f0; frontier-0.1.0-beta.1-devtest-2e038002.jar 2e038002ef07a30a296632f2d3bd33dcfacc1f3c63e9d4769fc8ae600118be3f
+Провал: Готовность процесса
+Провал: scene-pass
+Паспорт и полный результат: /home/master/tfc-stand/queue/jobs/20261228-075825-225c/standalone/results

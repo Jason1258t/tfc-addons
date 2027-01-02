@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('wave10/classes')
+        tasks.register('compileFoundationChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/wave10/FoundationChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('foundationChecks', JavaExec) {
+            dependsOn tasks.named('compileFoundationChecks')
+            maxHeapSize = "384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass = 'frontier.FoundationChecks'
+        }
+    }
+}

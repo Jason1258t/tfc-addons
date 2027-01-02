@@ -1,0 +1,32 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "tfc"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "CCC",
+    "PFP"
+  ],
+  "key": {
+    "R": {
+      "item": "tfc:metal/rod/wrought_iron"
+    },
+    "C": {
+      "item": "tfc:metal/sheet/copper"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "F": {
+      "item": "frontier:factoria_frame"
+    }
+  },
+  "result": {
+    "id": "frontier:irrigation_valve",
+    "count": 1
+  }
+}

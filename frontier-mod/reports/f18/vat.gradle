@@ -1,0 +1,25 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/milk-vat')
+        tasks.register('compileMilkVatChecks',JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/MilkVatChecks.java'),project.file('reports/f18/MilkTapChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=target
+        }
+        tasks.register('milkTapChecks',JavaExec) {
+            dependsOn tasks.named('compileMilkVatChecks')
+            maxHeapSize='256m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath=files(target,sourceSets.main.runtimeClasspath)
+            mainClass='frontier.MilkTapChecks'
+        }
+        tasks.register('milkVatChecks',JavaExec) {
+            dependsOn tasks.named('compileMilkVatChecks')
+            maxHeapSize='256m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath=files(target,sourceSets.main.runtimeClasspath)
+            mainClass='frontier.MilkVatChecks'
+        }
+    }
+}

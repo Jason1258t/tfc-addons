@@ -1,0 +1,20 @@
+20261227-190524-5660
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad; frontier-0.1.0-beta.1-devtest-995e350e.jar 995e350e8c302c54afc218d265e9a9505949138b0e9cc0764fb81382600aeb90
+мир: копия 20261226-140337-ea1c
+> frontierpayroll restart
+FRONTIER PAYROLL RESTART READY
+
+> frontierpayroll restart2
+FRONTIER PAYROLL RESTART READY
+
+> frontierpayroll restart3
+FRONTIER PAYROLL RESTART PASS paid=320 writtenOff=256
+
+20261227-201826-3955
+Стенд сборки: снимок 20261117-180033-6dff, neoforge-21.1.251.
+Приёмка: ПРОЙДЕНА.
+свои sha256: frontier-0.1.0-beta.1-devtest-995e350e.jar 995e350e8c302c54afc218d265e9a9505949138b0e9cc0764fb81382600aeb90; frontier-0.1.0-beta.1-160b205b.jar 160b205b3d427ab7af01eae4383d87c85d7104e445b29dc4c524a7fd850ef0ad
+> frontiereconomy check
+FRONTIER ECONOMY RESTART PASS trader=4bc0564d-4e9a-4887-b501-809e8214f523 turnover=59 uses=3/3/3 bank=64+64 next=48002/24002

@@ -1,0 +1,5 @@
+> frontier-f6-tools start
+FRONTIER F6 TOOLS START
+
+> frontier-f6-tools report
+FRONTIER F6 TOOLS MEASURED npcMotion=344 tick=686 lanes=4 npcHorsePlow dz=9.12 tilled=0 wear=0 fakePlayerPlow dz=9.52 tilled=8 wear=8 npcHorseReaper dz=9.12 matureLeft=8 youngLeft=8 food=0 seeds=0 fakePlayerReaper dz=9.52 matureLeft=4 youngLeft=4 food=35 seeds=8

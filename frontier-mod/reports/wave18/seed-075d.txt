@@ -1,0 +1,8 @@
+20261230-163334-075d latest · FRONTIER VISIT18 id= · 12/12 · six, check
+Обе последовательности совпали по всем полям. Одна строка на UUID.
+id=752d1e6b-1f0e-4ecc-894e-4e26fe889273 marker=frontier:visitor/88fead8f-977c-33ce-8c5c-2966a3903cc3 stall=BlockPos{x=3205, y=199, z=3207} leave=30835
+id=ad3c4819-1a2c-4eb3-8562-69377d17fd90 marker=frontier:visitor/8a098875-6a3d-37ec-abb8-77e3d56483ec stall=BlockPos{x=3205, y=199, z=3206} leave=30835
+id=6f481d10-06a1-45c8-bac9-731bfb3f6352 marker=frontier:visitor/60db14e2-24e3-32c8-a433-b2bb490028be stall=BlockPos{x=3205, y=199, z=3208} leave=30835
+id=5d4f1900-a612-4a48-908e-14241a536895 marker=frontier:visitor/23c812b8-0928-38c1-be6e-c826f4577fda stall=null leave=24551
+id=05f0f82a-e1b8-4c55-8558-5ee3d915c84c marker=frontier:visitor/bdf140b0-e608-3de1-96fa-a253f342d078 stall=null leave=24551
+id=f638fbe6-eda9-4fc3-bcbf-79654d3c8322 marker=frontier:visitor/8e99a5db-7488-3411-beda-38ca2dd861cc stall=null leave=24551

@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileLunchChoiceChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k10/LunchChoiceChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k10/classes')
+        }
+        def file = layout.buildDirectory.file('k10/lunchChoice-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['lunchChoiceSeed', 'lunchChoiceChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileLunchChoiceChecks')
+                if (name == 'lunchChoiceChecks') dependsOn tasks.named('lunchChoiceSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k10/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.LunchChoiceChecks'
+                args(name == 'lunchChoiceSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}

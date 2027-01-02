@@ -1,0 +1,61 @@
+seed WORK ARRIVED
+restart LEISURE ARRIVED
+[
+  {
+    "bed": 5777933555380292,
+    "core": 5779307944935493,
+    "day": 404,
+    "deals": 200,
+    "depleted": {
+      "3": "56d1c2cd-6ba4-3a34-9848-09480f47ffee",
+      "4": "3343464a-5838-3879-9604-5130e4cc8ada",
+      "5": "770f8aa7-e196-31b5-9227-756cfa40f624"
+    },
+    "leave": 147917,
+    "leisure": 5780407456583748,
+    "owner": "342eb62c-692d-45cf-b49d-1e728dc93d83",
+    "paid": 64,
+    "proof": 1,
+    "resident": "549ee5ca-66f1-42ff-b7cd-3c850cb5ea88",
+    "schedule": [
+      168000,
+      144000,
+      144000
+    ],
+    "stock": {
+      "numismatics:cog": 2
+    },
+    "trader": "9f384102-2e34-42a6-b146-7962bf520c38",
+    "vacancy": "1bf74112-a1b7-4391-8cd2-f858c2b98ed7",
+    "work": 5777933555421252
+  },
+  {
+    "bed": 5777933555380292,
+    "core": 5779307944935493,
+    "day": 404,
+    "deals": 200,
+    "depleted": {
+      "3": "56d1c2cd-6ba4-3a34-9848-09480f47ffee",
+      "4": "3343464a-5838-3879-9604-5130e4cc8ada",
+      "5": "770f8aa7-e196-31b5-9227-756cfa40f624"
+    },
+    "leave": 147917,
+    "leisure": 5780407456583748,
+    "owner": "342eb62c-692d-45cf-b49d-1e728dc93d83",
+    "paid": 64,
+    "proof": 1,
+    "resident": "549ee5ca-66f1-42ff-b7cd-3c850cb5ea88",
+    "schedule": [
+      168000,
+      144000,
+      144000
+    ],
+    "stock": {
+      "numismatics:cog": 2
+    },
+    "trader": "9f384102-2e34-42a6-b146-7962bf520c38",
+    "vacancy": "1bf74112-a1b7-4391-8cd2-f858c2b98ed7",
+    "work": 5777933555421252
+  }
+]
+FRONTIER ROUTE WORLD MATCH

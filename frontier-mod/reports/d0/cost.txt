@@ -1,0 +1,5 @@
+oak dacite 87 blocks 376 lumber 91 logs 136 loose
+maple andesite 87 blocks 376 lumber 91 logs 136 loose
+planner False 4 rods 2 ingots 1 paper
+planner True 5 rods 3 ingots 5 paper
+4 cloth, 8 wool, 75 mB dye, 3 wool spare

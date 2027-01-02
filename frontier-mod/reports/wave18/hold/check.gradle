@@ -1,0 +1,25 @@
+import java.security.MessageDigest
+allprojects {
+    afterEvaluate {
+        def candidate = project.file('build/wave18/8a95ac2e/frontier-0.1.0-beta.1.jar')
+        assert candidate.isFile(): candidate
+        def cp = project.files(candidate, sourceSets.main.runtimeClasspath - sourceSets.main.output)
+        def compile = tasks.register('compileVisitorHold', JavaCompile) {
+            source project.fileTree('reports/wave18/hold') { include '*.java' }
+            classpath = project.files(candidate, sourceSets.main.compileClasspath)
+            destinationDirectory = layout.buildDirectory.dir('visitor-hold/classes')
+        }
+        tasks.register('visitorHold', JavaExec) {
+            dependsOn compile
+            args project.file('reports/wave18/seed-075d.txt').absolutePath
+            maxHeapSize = '256m'
+            workingDir = project.file('build/visitor-hold')
+            classpath = project.files(compile.flatMap { it.destinationDirectory }, cp)
+            mainClass = 'frontier.VisitorHoldTest'
+            doFirst {
+                assert MessageDigest.getInstance('SHA-256').digest(candidate.bytes).encodeHex().toString() ==
+                    '6f4fc86bc01ea028d1e330d925afafdc383ac7c8c206068298c0dfe91e291f41'
+            }
+        }
+    }
+}

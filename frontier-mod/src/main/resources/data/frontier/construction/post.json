@@ -1,0 +1,27 @@
+{
+  "revision": 1,
+  "layers": [
+    ["ccccccc", "ccccccc", "coooooc", "coooooc", "coooooc", "ccccccc", "ccccccc"],
+    [".......", "yoKNyDy", "o.....o", "o.....o", "oC..+.o", "yoooyDy", "......."],
+    [".......", "y...ydy", "o.....o", ".......", "o.....o", "yo.oydy", "......."],
+    ["twtwt..", "xxxxxxx", "z.....z", "z.....z", "z.....z", "xxxxxxx", "......."],
+    [">o...o<", ">ozyzo<", ">oz.zo<", ">oz.zo<", ">oz.zo<", ">ozyzo<", ">o...o<"],
+    ["..>o<..", "..>o<..", "..>o<..", "..>o<..", "..>o<..", "..>o<..", "..>o<.."]
+  ],
+  "blocks": {
+    "o": {"id": "tfc:wood/planks/oak", "state": {}},
+    "c": {"id": "tfc:rock/cobble/dacite", "state": {}},
+    "w": {"id": "minecraft:white_wool", "state": {}},
+    "t": {"id": "minecraft:cyan_wool", "state": {}},
+    "x": {"id": "tfc:wood/log/oak", "state": {"axis": "x", "branch_direction": "none"}},
+    "y": {"id": "tfc:wood/log/oak", "state": {"axis": "y", "branch_direction": "none"}},
+    "z": {"id": "tfc:wood/log/oak", "state": {"axis": "z", "branch_direction": "none"}},
+    ">": {"id": "tfc:wood/planks/oak_stairs", "state": {"facing": "east", "shape": "straight", "half": "bottom", "waterlogged": "false"}},
+    "<": {"id": "tfc:wood/planks/oak_stairs", "state": {"facing": "west", "shape": "straight", "half": "bottom", "waterlogged": "false"}},
+    "K": {"id": "frontier:factoria_core", "state": {"facing": "south", "formed": "false"}},
+    "D": {"id": "tfc:wood/door/oak", "state": {"facing": "north", "half": "lower", "open": "false", "powered": "false", "hinge": "left"}},
+    "d": {"id": "tfc:wood/door/oak", "state": {"facing": "north", "half": "upper", "open": "false", "powered": "false", "hinge": "left"}},
+    "C": {"id": "tfc:wood/chest/oak", "state": {"facing": "south", "type": "single", "waterlogged": "false"}},
+    "N": {"id": "tfc:wood/chest/oak", "state": {"facing": "north", "type": "single", "waterlogged": "false"}}
+  }
+}

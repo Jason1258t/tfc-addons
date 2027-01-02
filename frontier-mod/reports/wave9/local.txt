@@ -1,0 +1,66 @@
+051c2c8 · JDK 21 · offline
+FRONTIER FOUNDATION SELFTEST PASS
+FRONTIER VISITOR SELFTEST PASS
+FRONTIER TRADE ACCOUNTING SELFTEST PASS
+FRONTIER MARKET CATALOG SELFTEST PASS
+C1 ROSTER PASS v0=16 -> 17 -> 30 x2, admission=32, read=64, rejected=65, duplicate and index checks
+C1 PAYROLL PASS 64 accounts, 64 observations, 21 debts, replay x2 SKIPPED
+C1 HISTORY PASS 30 residents + 32 closed, owed=960 writtenOff=2048 HELD preserved x2
+FRONTIER SETTLEMENT ROSTER SELFTEST PASS
+FRONTIER SETTLEMENT PAYROLL SELFTEST PASS
+FRONTIER RESIDENT ROUTINE SELFTEST PASS
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_supplier.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/trader_broker.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_traveler.png
+FRONTIER SKIN ROUNDTRIP PASS frontier:textures/entity/guest_job_seeker.png
+FRONTIER EASY NPC CONTRACT PASS
+BUILD SUCCESSFUL in 7s
+828755af33484fe75d2853fd2cadb975b2ba7a039e50bfaf9a6eaf265a7e5960  build/libs/frontier-0.1.0-beta.1-devtest.jar
+b7dbb8086302ba80a150c00c6d2c54b65455ca9f7117bff9452c2e9a0614119d  build/libs/frontier-0.1.0-beta.1.jar
+PASS first boundary preview, 4096 free cells, overlapping owner blocked
+PASS land book 18 actions and 441 cells
+PASS wave8 saved field 36/36 protected, no new orders, manual MILL v2 intact
+BUILD SUCCESSFUL in 8s
+PASS land book RU/EN 64 keys, including 64 screen keys
+
+1f48add · before read-only preview · JDK 21 · offline
+FRONTIER T1 OFFLINE PASS assertions=518 randomUnions=400 corrupt=8
+FRONTIER T2 OFFLINE PASS assertions=109
+FRONTIER T3 OFFLINE PASS assertions=20
+PASS JVM 1: actual chest slot 0, persisted reservation, pickup, compressed order and chest NBT (2/4/0)
+PASS JVM 2: restored both chests and cargo, 100 missing arrivals and wrong endpoint, exact components, 20 DONE replays (2/0/4)
+PASS shortage, edited components, replacement source/receiver, stale pickup stamp, full receiver, exact merge 60+4
+PASS owner, conflicting UUID, second booking, foreign stamp, cancel before/after pickup, blocked return, physical return to slot 0
+PASS six malformed images, duplicate UUID, stale cargo against delivery receipt
+PASS interrupted write HELD
+PASS real C2 roster and payroll gates, C3 private employer binding, municipal/private treasuries, reserved farm and routine food protected
+PASS JVM1 F2->L2->L1: buyer 12 -> 6, seller 0 -> 6, city 0, stock 6 -> 4, reserved 2, one payment
+PASS JVM2 supply restored, receipt replay RESERVED/CARRYING/DONE, exact components, stale save, item/limit/count/owner and L1 collisions, corrupt product
+PASS deterministic price/UUID, stock, money, full inventory, occupied source, full or stamped target, funded retry, cancelled delivery keeps paid goods
+PASS changed components and permission loss after payment, goods retained by buyer, no second debit
+PASS JVM 1 private order, occupied cart and fallback on foot denied, 6/0/0 -> 2/4/0, exact stack, no Cargo in journal
+PASS JVM 2 restored, empty cart cannot recreate cargo, changed components and full receiver blocked, exact 60+4, 20 replays
+PASS saved return waits for source, 6/0/0 CANCELLED, dual cargo, wrong lane and lost manifest quarantined
+PASS L4 2079 positions, lengths 6..32, stop before obstacle and back away
+PASS L4 DONE during FOOD, occupied slot, replay x20, no second sale
+PASS L4 CANCELLED during FOOD, occupied slot, replay x20, no second sale
+PASS K3 C4 import, refusal, wage credit, once-only debit, K2 till, NBT reload, dish, bowl, next wage, retirement
+PASS marker via component codec without NeoForgeData, foreign data retained, rewrite denied
+PASS JVM1 all 22 strips, marker, replay, skipped and mixed 36-bed pickup saved
+PASS JVM2 pending pickup restored, no replant, skipped counted separately, 10 malformed plans isolated
+BUILD SUCCESSFUL in 57s
+
+Проверка ресурсов: аддон ../Frontier-wave7-test/frontier-mod; namespace frontier
+проверено: блоков 4 (состояний 58), предметов 5, моделей 37, ключей перевода 61 (из кода 53), PartialModel 0, моделей из кода 0; классов 282, регистраций в коде 5
+
+✓ Ошибок нет.
+
+⚠ Предупреждения (1):
+• 7 моделей предметов без найденной регистрации и названия — проверены мягко (поломки — не ошибки): frontier:construction_table, frontier:job_board, frontier:market_stall_broker, frontier:market_stall_supplier, frontier:payroll_chest, frontier:stock_ledger, frontier:warehouse_rack
+блокстейт assets/frontier/blockstates/factoria_core.json (аддон ../Frontier-wave7-test/frontier-mod); вариант «facing=north,formed=false»
+модель: frontier:block/factoria_core (аддон ../Frontier-wave7-test/frontier-mod) → minecraft:block/orientable_with_bottom (Minecraft) → minecraft:block/cube (Minecraft) → minecraft:block/block (Minecraft)
+свойства в блокстейте: facing=north|south|west|east; formed=false|true
+  текстура frontier:block/factoria_core_top: аддон ../Frontier-wave7-test/frontier-mod
+  текстура frontier:block/factoria_core_front: аддон ../Frontier-wave7-test/frontier-mod
+  текстура frontier:block/factoria_core_side: аддон ../Frontier-wave7-test/frontier-mod
+вид: gui, 256×256, сглаживание 4×

@@ -1,1 +1,17 @@
-{ "parent": "frontier:block/market_stall" }
+{
+  "parent": "frontier:block/market_stall",
+  "display": {
+    "gui": {
+      "rotation": [
+        4,
+        193,
+        0
+      ],
+      "scale": [
+        0.71,
+        0.71,
+        0.71
+      ]
+    }
+  }
+}

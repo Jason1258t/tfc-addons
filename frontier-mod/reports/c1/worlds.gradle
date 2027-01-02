@@ -1,0 +1,11 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('c1Worlds', Exec) {
+            dependsOn tasks.named('jar')
+            doFirst {
+                def cp = files(tasks.named('jar').get().archiveFile.get().asFile, configurations.runtimeClasspath).asPath
+                commandLine "${System.getProperty('java.home')}/bin/java", '-Xmx256m', '-cp', cp, 'reports/c1/CheckWorlds.java'
+            }
+        }
+    }
+}

@@ -1,0 +1,28 @@
+import java.security.MessageDigest
+allprojects {
+    afterEvaluate {
+        def base=project.file('build/wave18/c43e17af')
+        def game=new File(base,'frontier-0.1.0-beta.1.jar')
+        def test=new File(base,'frontier-0.1.0-beta.1-devtest.jar')
+        def digest={ f -> MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+        assert digest(game)=='966a4623849f29cce032150a860703e40c0690c19b1f53bcb1969011732b8794'
+        assert digest(test)=='9c29eebc53f821cc83f8262c91cfc06fce1175c5c09e54089c7a61242838a798'
+        def compile=tasks.register('compileVisitAllocation',JavaCompile) {
+            source project.file('reports/wave18/allocation/VisitAllocation18.java')
+            options.compilerArgs.add("-Xlint:deprecation")
+            classpath=project.files(game,sourceSets.main.compileClasspath)
+            destinationDirectory=layout.buildDirectory.dir('visit-allocation/classes')
+        }
+        tasks.register('visitAllocation',Jar) {
+            dependsOn compile
+            from(project.zipTree(test)) { exclude 'META-INF/MANIFEST.MF' }
+            manifest.from(project.zipTree(test).matching { include 'META-INF/MANIFEST.MF' }.singleFile)
+            from compile.flatMap { it.destinationDirectory }
+            archiveFileName='frontier-0.1.0-beta.1-devtest.jar'
+            destinationDirectory=layout.buildDirectory.dir('visit-allocation/probe')
+            preserveFileTimestamps=false
+            reproducibleFileOrder=true
+            duplicatesStrategy=DuplicatesStrategy.FAIL
+        }
+    }
+}

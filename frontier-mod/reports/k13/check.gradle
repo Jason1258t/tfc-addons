@@ -1,0 +1,22 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('compileMealClaimChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/k13/MealClaimChecks.java'),project.file('reports/k11/KeeperOrderChecks.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = layout.buildDirectory.dir('k13/classes')
+        }
+        def file = layout.buildDirectory.file('k13/mealClaim-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['mealClaimSeed', 'mealClaimChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileMealClaimChecks')
+                if (name == 'mealClaimChecks') dependsOn tasks.named('mealClaimSeed')
+                maxHeapSize = '384m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath = files(layout.buildDirectory.dir('k13/classes'), sourceSets.main.runtimeClasspath)
+                mainClass = 'frontier.MealClaimChecks'
+                args(name == 'mealClaimSeed' ? 'seed' : 'reload', file.absolutePath)
+            }
+        }
+    }
+}

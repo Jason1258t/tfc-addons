@@ -1,0 +1,91 @@
+tfc-pack / decompile — выборка по номерам строк Vineflower и исходников NeoForge 21.1.251
+
+de.markusbordihn.easynpc.entity.easynpc.data.NavigationDataCapable — candidate:easy_npc-neoforge-1.21.1-7.20.0.jar (easy_npc)
+86:    default void refreshGroundNavigation() {
+88:       if (groundPathNavigation != null) {
+89:          EntityAttributes attributeData = this.getNavigationEntityAttributes();
+92:             boolean canOpenDoor = movementAttributes.canOpenDoor();
+93:             boolean canCloseDoor = movementAttributes.canCloseDoor();
+94:             groundPathNavigation.setCanOpenDoors(canOpenDoor);
+95:             groundPathNavigation.setCanPassDoors(movementAttributes.canPassDoor() || canOpenDoor || canCloseDoor);
+96:             groundPathNavigation.setCanFloat(attributeData.getEnvironmentalAttributes().canFloat());
+98:             groundPathNavigation.setCanOpenDoors(true);
+99:             groundPathNavigation.setCanPassDoors(true);
+
+net.minecraft.world.level.pathfinder.WalkNodeEvaluator — minecraft+neoforge 21.1.251
+415:                     boolean flag = this.canPassDoors();
+420:                     if (pathtype == PathType.DOOR_OPEN && !flag) {
+421:                         pathtype = PathType.BLOCKED;
+
+net.minecraft.world.level.pathfinder.WalkNodeEvaluator — minecraft+neoforge 21.1.251
+121:     public int getNeighbors(Node[] p_77640_, Node p_77641_) {
+132:         for (Direction direction : Direction.Plane.HORIZONTAL) {
+133:             Node node = this.findAcceptedNode(p_77641_.x + direction.getStepX(), p_77641_.y, p_77641_.z + direction.getStepZ(), j, d0, direction, pathtype1);
+134:             this.reusableNeighbors[direction.get2DDataValue()] = node;
+140:         for (Direction direction1 : Direction.Plane.HORIZONTAL) {
+141:             Direction direction2 = direction1.getClockWise();
+142:             if (this.isDiagonalValid(p_77641_, this.reusableNeighbors[direction1.get2DDataValue()], this.reusableNeighbors[direction2.get2DDataValue()])) {
+
+net.dries007.tfc.common.blocks.rock.Rock — TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar (tfc)
+41:    ANDESITE(RockDisplayCategory.INTERMEDIATE_IGNEOUS_EXTRUSIVE, MapColor.TERRACOTTA_CYAN),
+
+net.dries007.tfc.common.blocks.rock.RockConvertableToAnvilBlock — TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar (tfc)
+25:    public static Block createForIgneousOnly(Properties properties, RegistryRock rock, boolean naturallySupported) {
+26:       return (Block)(rock.category() != RockCategory.IGNEOUS_EXTRUSIVE && rock.category() != RockCategory.IGNEOUS_INTRUSIVE
+27:          ? (naturallySupported ? new RotatedPillarBlock(properties) : new RawRockBlock(properties))
+28:          : new RockConvertableToAnvilBlock(properties, rock.getAnvil()));
+40:       if (Helpers.isItem(stack, Items.TOOLS_HAMMER)
+41:          && !Helpers.isItem(player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND), Items.TOOLS_CHISEL)
+42:          && hitResult.getDirection() == Direction.UP
+43:          && level.getBlockState(pos.above()).isAir()) {
+44:          BlockState block = this.anvil.get().defaultBlockState();
+45:          level.setBlockAndUpdate(pos, block);
+
+net.dries007.tfc.common.recipes.WeldingRecipe — TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar (tfc)
+29:                Codec.INT.optionalFieldOf("tier", 0).forGetter(c -> c.tier),
+30:                ItemStackProvider.CODEC.fieldOf("result").forGetter(c -> c.output),
+62:    public boolean isCorrectTier(int anvilTier) {
+63:       return anvilTier >= this.tier;
+
+net.dries007.tfc.common.blocks.rock.RockAnvilBlock — TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar (tfc)
+31:       return AnvilBlock.interactWithAnvil(level, pos, player, hand);
+40:    public int getTier() {
+41:       return 0;
+
+net.dries007.tfc.common.blocks.devices.AnvilBlock — TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar (tfc)
+43:    public static ItemInteractionResult interactWithAnvil(Level level, BlockPos pos, Player player, InteractionHand hand) {
+49:          if (!player.isShiftKeyDown()) {
+67:                if (Helpers.isItem(playerStack, Items.TOOLS_HAMMER)) {
+68:                   InteractionResult weld = anvil.weld(player);
+
+net.dries007.tfc.common.entities.livestock.ProducingMammal — TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar (tfc)
+27:    public boolean isReadyForAnimalProduct() {
+28:       return (double)this.getFamiliarity() > this.produceFamiliarity.get() && this.hasProduct();
+
+net.dries007.tfc.common.entities.livestock.WoolyAnimal — TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar (tfc)
+31:    public boolean isReadyForAnimalProduct() {
+32:       return super.isReadyForAnimalProduct() && this.getAgeType() == Age.ADULT;
+49:       return this.getProducedTick() <= 0L || this.getProductsCooldown() <= 0L;
+52:    public ItemStack getWoolItem() {
+53:       int amount = this.getFamiliarity() > 0.99F ? 2 : 1;
+
+net.dries007.tfc.common.blockentities.AnvilBlockEntity — TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar (tfc)
+344:          WeldingRecipe recipe = RecipeHelpers.unbox(RecipeHelpers.getHolder(this.level, TFCRecipeTypes.WELDING, this.inventory));
+346:             if (!recipe.isCorrectTier(this.getTier())) {
+352:                if ((leftHeat == null || leftHeat.canWeld()) && (rightHeat == null || rightHeat.canWeld())) {
+353:                   if (this.inventory.getStackInSlot(3).isEmpty()) {
+354:                      player.displayClientMessage(Component.translatable("tfc.tooltip.no_flux_to_weld"), false);
+361:                      this.inventory.getStackInSlot(3).shrink(1);
+412:    public int getTier() {
+413:       return this.getBlockState().getBlock() instanceof Tiered tiered ? tiered.getTier() : 0;
+
+config/tfc-server.toml
+[mechanics.animals.sheep]
+sheepFamiliarityCap = 0.35
+sheepAdulthoodDays = 56
+sheepUses = 60
+sheepEatsRottenFood = false
+sheepGestationDays = 32
+sheepChildCount = 2
+sheepProduceTicks = 168000
+sheepMinProduceFamiliarity = 0.15

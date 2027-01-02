@@ -1,0 +1,186 @@
+{
+  "stage": "I",
+  "sizeXYZ": [
+    7,
+    6,
+    7
+  ],
+  "index": "layers[y][z][x]",
+  "layers": [
+    [
+      "ccccccc",
+      "ccccccc",
+      "coooooc",
+      "coooooc",
+      "coooooc",
+      "ccccccc",
+      "ccccccc"
+    ],
+    [
+      ".......",
+      "yoKNyDy",
+      "o.....o",
+      "o.....o",
+      "oC..+.o",
+      "yoooyDy",
+      "......."
+    ],
+    [
+      ".......",
+      "y...ydy",
+      "o.....o",
+      ".......",
+      "o.....o",
+      "yo.oydy",
+      "......."
+    ],
+    [
+      "twtwt..",
+      "xxxxxxx",
+      "z.....z",
+      "z.....z",
+      "z.....z",
+      "xxxxxxx",
+      "......."
+    ],
+    [
+      ">o...o<",
+      ">ozyzo<",
+      ">oz.zo<",
+      ">oz.zo<",
+      ">oz.zo<",
+      ">ozyzo<",
+      ">o...o<"
+    ],
+    [
+      "..>o<..",
+      "..>o<..",
+      "..>o<..",
+      "..>o<..",
+      "..>o<..",
+      "..>o<..",
+      "..>o<.."
+    ]
+  ],
+  "doors": {
+    "staff": [
+      5,
+      1,
+      1
+    ],
+    "yard": [
+      5,
+      1,
+      5
+    ]
+  },
+  "fixtures": [],
+  "work": {
+    "customer": {
+      "feet": [
+        2,
+        1,
+        0
+      ],
+      "target": [
+        2,
+        1,
+        1
+      ],
+      "side": "south",
+      "key": "K",
+      "label": "Окно · книга"
+    },
+    "clerk": {
+      "feet": [
+        2,
+        1,
+        2
+      ],
+      "target": [
+        2,
+        1,
+        1
+      ],
+      "side": "north",
+      "key": "K",
+      "label": "Представитель"
+    },
+    "cash": {
+      "feet": [
+        3,
+        1,
+        2
+      ],
+      "target": [
+        3,
+        1,
+        1
+      ],
+      "side": "north",
+      "key": "N",
+      "label": "Касса · сундук, выплаты в проекте"
+    },
+    "stock": {
+      "feet": [
+        1,
+        1,
+        3
+      ],
+      "target": [
+        1,
+        1,
+        4
+      ],
+      "side": "south",
+      "key": "C",
+      "label": "Запас лавки"
+    }
+  },
+  "reserveXYZ": {},
+  "roofs": [
+    {
+      "name": "shop",
+      "origin": [
+        0,
+        0
+      ],
+      "size": [
+        7,
+        7
+      ],
+      "axis": "x",
+      "profile": [
+        [
+          4,
+          ">"
+        ],
+        [
+          4,
+          "o"
+        ],
+        [
+          5,
+          ">"
+        ],
+        [
+          5,
+          "o"
+        ],
+        [
+          5,
+          "<"
+        ],
+        [
+          4,
+          "o"
+        ],
+        [
+          4,
+          "<"
+        ]
+      ]
+    }
+  ],
+  "drive": null
+}

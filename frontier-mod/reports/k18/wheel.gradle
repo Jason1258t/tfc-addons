@@ -1,0 +1,21 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('k18/wheel')
+        tasks.register('compileWheelJobChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/CheeseChecks.java'), project.file('reports/k18/WheelJobChecks.java'),
+                    project.file('reports/k18/TradeChecks.java'), project.file('reports/k18/MixedTradeChecks.java'),
+                    project.file('reports/k18/fixtures/FoodCapability.java'),
+                    project.file('reports/k18/fixtures/IFood.java'))
+            classpath = sourceSets.main.runtimeClasspath
+            destinationDirectory = target
+        }
+        tasks.register('wheelJobChecks', JavaExec) {
+            dependsOn tasks.named('compileWheelJobChecks')
+            maxHeapSize = '384m'
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath = files(target, sourceSets.main.runtimeClasspath)
+            mainClass='frontier.WheelJobChecks'
+        }
+    }
+}

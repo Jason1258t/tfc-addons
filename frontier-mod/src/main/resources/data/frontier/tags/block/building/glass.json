@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "minecraft:glass",
+      "required": false
+    },
+    {
+      "id": "minecraft:light_blue_stained_glass",
+      "required": false
+    }
+  ]
+}

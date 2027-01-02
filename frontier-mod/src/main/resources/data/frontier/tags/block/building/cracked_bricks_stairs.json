@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/cracked_bricks/andesite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/basalt_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/chalk_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/chert_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/claystone_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/conglomerate_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/dacite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/diorite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/dolomite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/gabbro_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/gneiss_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/granite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/limestone_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/marble_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/phyllite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/quartzite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/rhyolite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/schist_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/shale_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/slate_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cracked_bricks/tuff_stairs",
+      "required": false
+    }
+  ]
+}

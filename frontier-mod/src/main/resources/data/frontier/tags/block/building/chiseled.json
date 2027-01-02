@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/chiseled/andesite",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/basalt",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/chalk",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/chert",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/claystone",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/conglomerate",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/dacite",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/diorite",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/dolomite",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/gabbro",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/gneiss",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/granite",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/limestone",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/marble",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/phyllite",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/quartzite",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/rhyolite",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/schist",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/shale",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/slate",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/chiseled/tuff",
+      "required": false
+    }
+  ]
+}

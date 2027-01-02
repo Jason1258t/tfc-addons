@@ -1,0 +1,51 @@
+import java.lang.reflect.Proxy
+
+// Inspect actual, untransformed interfaces. This task never boots Minecraft or compiles the addon.
+allprojects {
+    afterEvaluate {
+        tasks.register('barrelProxyChecks') {
+            doLast {
+                assert Runtime.version().feature() == 21
+                def mods = new File(System.getenv('MODS') ?: System.getProperty('user.home') + '/.cache/tfc-plans/pack/mods')
+                def jars = ['TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar', 'kubejs-neoforge-2101.7.2-build.368.jar',
+                            'rhino-2101.2.8-build.91.jar'].collect { new File(mods,it) }
+                assert jars.every { it.isFile() }
+                def urls = (jars + configurations.runtimeClasspath.files).collect { it.toURI().toURL() } as URL[]
+                new URLClassLoader(urls, ClassLoader.platformClassLoader).withCloseable { loader ->
+                    def barrel = loader.loadClass('net.dries007.tfc.common.recipes.input.BarrelInventory')
+                    def handler = loader.loadClass('net.neoforged.neoforge.items.IItemHandler')
+                    def input = loader.loadClass('net.minecraft.world.item.crafting.RecipeInput')
+                    assert handler.isAssignableFrom(barrel) && input.isAssignableFrom(barrel)
+                    def items = loader.loadClass('dev.latvian.mods.kubejs.core.mixin.IItemHandlerMixin')
+                    def recipe = loader.loadClass('dev.latvian.mods.kubejs.core.mixin.RecipeInputMixin')
+                    def a = items.getMethod('kjs$self')
+                    def b = recipe.getMethod('kjs$self')
+                    println a
+                    println b
+                    assert a.isDefault() && a.returnType == handler
+                    assert b.isDefault() && b.returnType == input
+                    assert !handler.isAssignableFrom(input) && !input.isAssignableFrom(handler)
+                    // Same interface signatures as the two injections in the stand log.
+                    // An assembly failure must precede every call to the recipe selector.
+                    def proxy = { interfaces ->
+                        Proxy.newProxyInstance(loader, interfaces as Class[], { proxy, method, args ->
+                            throw new AssertionError(method.name)
+                        } as java.lang.reflect.InvocationHandler)
+                    }
+                    [[barrel], [barrel, items], [barrel, recipe]].each { control ->
+                        assert barrel.isInstance(proxy(control))
+                    }
+                    try {
+                        proxy([barrel, items, recipe])
+                        throw new AssertionError('Expected incompatible return types')
+                    } catch (IllegalArgumentException rejection) {
+                        println rejection
+                        assert rejection.message.contains('kjs$self()') && rejection.message.contains('incompatible return types')
+                        assert rejection.message.contains(input.name) && rejection.message.contains(handler.name)
+                    }
+                    println 'PASS TFC proxy controls=3 KubeJS return type conflict=kjs$self'
+                }
+            }
+        }
+    }
+}

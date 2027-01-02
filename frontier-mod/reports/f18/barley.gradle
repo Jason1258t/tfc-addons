@@ -1,0 +1,19 @@
+allprojects {
+    afterEvaluate {
+        def tfc=file(System.getProperty("user.home") + '/.cache/tfc-plans/pack/mods/TerraFirmaCraft-NeoForge-1.21.1-4.2.9.jar')
+        def target=layout.buildDirectory.dir('f18/barley')
+        tasks.register('compileBarleyChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/BarleyChecks.java'))
+            classpath=files(sourceSets.main.runtimeClasspath,tfc)
+            destinationDirectory=target
+        }
+        tasks.register('barleyChecks', JavaExec) {
+            dependsOn tasks.named('compileBarleyChecks')
+            maxHeapSize="384m"
+            jvmArgs '-XX:ActiveProcessorCount=2'
+            classpath=files(target,sourceSets.main.runtimeClasspath,tfc)
+            mainClass='frontier.BarleyChecks'
+        }
+    }
+}

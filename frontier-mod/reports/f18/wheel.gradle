@@ -1,0 +1,23 @@
+allprojects {
+    afterEvaluate {
+        def target = layout.buildDirectory.dir('f18/wheel')
+        tasks.register('compileWheelChecks', JavaCompile) {
+            dependsOn tasks.named('classes')
+            source(project.file('reports/f18/WheelChecks.java'))
+            classpath=sourceSets.main.runtimeClasspath
+            destinationDirectory=target
+        }
+        def nbt = layout.buildDirectory.file('f18/wheel-' + UUID.randomUUID() + '.nbt').get().asFile
+        ['wheelSeed','wheelChecks'].each { name ->
+            tasks.register(name, JavaExec) {
+                dependsOn tasks.named('compileWheelChecks')
+                if (name=='wheelChecks') dependsOn tasks.named('wheelSeed')
+                maxHeapSize='256m'
+                jvmArgs '-XX:ActiveProcessorCount=2'
+                classpath=files(target,sourceSets.main.runtimeClasspath)
+                mainClass='frontier.WheelChecks'
+                args(name,nbt.absolutePath)
+            }
+        }
+    }
+}

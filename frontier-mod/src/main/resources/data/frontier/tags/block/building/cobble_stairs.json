@@ -1,0 +1,88 @@
+{
+  "values": [
+    {
+      "id": "tfc:rock/cobble/andesite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/basalt_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/chalk_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/chert_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/claystone_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/conglomerate_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/dacite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/diorite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/dolomite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/gabbro_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/gneiss_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/granite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/limestone_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/marble_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/phyllite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/quartzite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/rhyolite_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/schist_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/shale_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/slate_stairs",
+      "required": false
+    },
+    {
+      "id": "tfc:rock/cobble/tuff_stairs",
+      "required": false
+    }
+  ]
+}

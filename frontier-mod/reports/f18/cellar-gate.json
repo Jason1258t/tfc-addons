@@ -1,0 +1,10 @@
+{
+  "frontier-cellar-gate18": {
+    "steps": [
+      {"name":"passage","kind":"server","levelType":"minecraft:flat","save":false,
+       "cmd":["frontier-cheese-worker18-test passage","sleep 55","frontier-cheese-worker18-test report"],
+       "expect":["FRONTIER CHEESEWORKER18 PASS passage closed=blocked market=blocked unloaded=blocked open=planned flags=restored"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  }
+}

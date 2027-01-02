@@ -1,0 +1,24 @@
+import java.security.MessageDigest
+allprojects {
+    afterEvaluate {
+        def candidate = project.file('build/wave18/8a95ac2e/frontier-0.1.0-beta.1.jar')
+        assert candidate.isFile(): candidate
+        def cp = project.files(candidate, sourceSets.main.runtimeClasspath - sourceSets.main.output)
+        def compile = tasks.register('compileRegistryCost', JavaCompile) {
+            source project.file('reports/wave18/RegistryCost1198.java')
+            classpath = cp
+            destinationDirectory = layout.buildDirectory.dir('registry-cost/classes')
+        }
+        tasks.register('registryCost', JavaExec) {
+            dependsOn compile
+            maxHeapSize = '256m'
+            workingDir = project.file('build/registry-cost')
+            classpath = project.files(compile.flatMap { it.destinationDirectory }, cp)
+            mainClass = 'frontier.RegistryCost1198'
+            doFirst {
+                assert MessageDigest.getInstance('SHA-256').digest(candidate.bytes).encodeHex().toString() ==
+                    '6f4fc86bc01ea028d1e330d925afafdc383ac7c8c206068298c0dfe91e291f41'
+            }
+        }
+    }
+}

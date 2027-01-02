@@ -1,0 +1,8 @@
+{
+  "values": [
+    {
+      "id": "copycats:copycat_block",
+      "required": false
+    }
+  ]
+}

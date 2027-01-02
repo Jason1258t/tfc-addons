@@ -1,0 +1,22 @@
+{
+  "frontier-mail-journey18": {
+    "steps": [
+      {"name":"mail","kind":"server","levelType":"minecraft:flat","save":true,
+       "cmd":["frontier-counter18-test mail","sleep 225","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 SAVED mail=offline gate=retry busy=blocked slots=2 treasury=retry paid=48+8 depot=1 moves="],
+       "failOn":["ASSERTFAIL"],"timeout":1800},
+      {"name":"returns","kind":"server","world":"mail","save":true,
+       "cmd":["frontier-counter18-test returns","sleep 18","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS mail=reload face=kept xp=2 wage=64 pizza=1 sticks=3 full=blocked foreign=blocked replay=blocked paid=48+8"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  },
+  "frontier-mail-queue18": {
+    "steps": [
+      {"name":"queue","kind":"server","levelType":"minecraft:flat","save":false,
+       "cmd":["frontier-counter18-test queue","sleep 280","frontier-counter18-test report"],
+       "expect":["FRONTIER COUNTER18 PASS queue=parcel,pizza,parcel relief=off,on,off busy=kept paid=48+8 keep=cancelled automatic=keeper"],
+       "failOn":["ASSERTFAIL"],"timeout":1800}
+    ]
+  }
+}

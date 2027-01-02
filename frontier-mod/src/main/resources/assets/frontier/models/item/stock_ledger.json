@@ -1,3 +1,22 @@
 {
-  "parent": "frontier:block/stock_ledger"
+  "parent": "frontier:block/stock_ledger",
+  "display": {
+    "gui": {
+      "rotation": [
+        33,
+        200,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ]
+    }
+  }
 }
